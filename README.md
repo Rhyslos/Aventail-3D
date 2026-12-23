@@ -463,6 +463,8 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 
 ### Further ahead
 
+**Next: the viewport overhaul** (the project lead, 2026-12-03): faster, cleaner and better-looking drawing in six milestones, speed and structure first, then new looks offered as choices, the soft studio look staying the standard ([plan](docs/plans/viewport-overhaul.md), [decision 0316](docs/decisions/0316-viewport-overhaul-plan.md); its choices wait for review).
+
 In this order, each planned in detail when its time comes ([decision 0119](docs/decisions/0119-roadmap-after-the-uvs.md), [0123](docs/decisions/0123-no-renderer-for-now.md)):
 
 1. **Seam blending** for the painter, right after Phase 12's milestones (the project lead, 2026-11-07): **Blend seams**, the seam blend brush on the shelf, picking seams in the UV Editor and seams where two materials meet (all built, see above: seam blending is complete).

@@ -1,0 +1,401 @@
+# The viewport overhaul: faster, cleaner, better looking
+
+The working plan for overhauling how the viewport draws ([decision 0316](../decisions/0316-viewport-overhaul-plan.md)). The project lead asked on 2026-12-03: "Do an overhaul of how the viewport renderer works. Improve it." Asked what to aim for, they chose all three of **speed**, **looks** and **cleaner structure**. They also chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into this work.
+
+Nothing here is built yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
+
+**The look stays the look.** The project lead approved a deliberately soft studio look after the first version "felt like Blender" ([decisions 0013](../decisions/0013-viewport-rendering.md) and [0014](../decisions/0014-studio-look-and-accent.md)), then chose the viewport looks ([0230](../decisions/0230-viewport-looks.md)). The first four milestones change nothing you can see, and reference pictures check that. The new looks in milestones 5 and 6 are offered as choices, and the soft look stays the standard unless the project lead chooses otherwise.
+
+**No new keys or mouse actions** anywhere in this plan. The new switches live in Settings → Viewport and the view's Display menu (and the Show list on the Paint and Sculpt pages), next to the switches already there.
+
+Update this plan as milestones are built: tick them off here and in the README tracker, write each one's "What it built", and change a milestone's plan when its design changes.
+
+## Contents
+
+- [What's there now](#whats-there-now)
+- [Where the time goes today](#where-the-time-goes-today)
+- [Competing approaches](#competing-approaches)
+- [Looks to offer](#looks-to-offer)
+- [Milestones](#milestones)
+- [Choices to review](#choices-to-review)
+- [Risks](#risks)
+
+## What's there now
+
+The renderer (`crates/render`) draws each view into an image of its own, which the app shows in egui ([decision 0013](../decisions/0013-viewport-rendering.md)). The app (`crates/app/src/gpu.rs`, `GpuViewport`) owns one renderer per scene tab, shared by the tab's four views, plus up to two more for the Material mode's previews. The interface describes each view in a `ViewportView` (camera, size, look, switches, and the shared `SceneDrawing` and `ComponentOverlay`), and `ViewportView::same_picture` lets a view that asks for an unchanged picture get the last one back ([decision 0231](../decisions/0231-steady-frame-rate.md)).
+
+**A frame**, when something changed, is three render passes recorded by one function (`ViewportRenderer::render`):
+
+1. **Surfaces.** Into a 4× multisampled colour image, a 4× multisampled *facing image* (which way the surface faces at each pixel, in half floats; [decision 0065](../decisions/0065-cavity.md)) and the depth image: the backdrop over the whole view (`sky_fs`), every object's faces (one draw per object, or one per material slot when painted), and outline shells ([decision 0201](../decisions/0201-outlines.md)). The facing image is smoothed into a plain one at the end of the pass.
+2. **Cavity and the selection outline** (only when on): one triangle over the whole view for each ([decisions 0065](../decisions/0065-cavity.md), [0220](../decisions/0220-edges-switch.md)), reading the plain facing image.
+3. **Lines.** The grid (a big square on the ground, which also lays the soft shadows, [decision 0230](../decisions/0230-viewport-looks.md)), the axes, objects' edges as strips read from storage ([decision 0221](../decisions/0221-sizes-in-points.md)) or one-pixel lines for meshes too big for storage, the overlay's tints, every point as a dot, the overlay's points and lines, and helpers drawn on top. The colour image is smoothed into the finished one at the end.
+
+**Heavy shapes** ([decision 0035](../decisions/0035-heavy-meshes.md)) are built for drawing on another thread from 50 000 polygons. They stay on the GPU in their own space, and after a move only the vertices around the moved points are worked out again and uploaded (`MeshGeometry::moved`, [decision 0313](../decisions/0313-sculpting-speed.md)). Dense edges and points fade, and aren't drawn at all once they'd be too dense to see (`leave_out_dense`).
+
+**What's not there:** nothing is skipped for being off screen or too small to see; every changed frame draws everything; the whole frame is drawn again when only the overlay changed (hovering in the Points, Edges and Polygons modes); and the only way to tell what a frame costs is to time it.
+
+### Structural pain points
+
+- **Adding a pipeline touches six places.** `PipelineKind` is matched separately for its shader names, its blending, its depth, whether it writes the facing image, whether it's per object, and which layout it uses (`pipelines.rs`, `ViewportRenderer::new`). The renderer holds 17 pipeline fields by hand.
+- **One long function decides the frame.** `render` hard-codes the pass order and every condition (`show_faces`, "any selected draw", `show_grid || shadow_count > 0`). A new effect means threading it through all three passes.
+- **Settings live in two places.** Some arrive with each frame (`FrameParams`). Others stick to the renderer (`set_show_faces`, `set_show_cavity`, `set_show_grid`, `set_edge_width`, `set_selection_outline`), so the app must set them all again before each of the four views. The same goes for the placements (`set_draws`): there is one buffer per renderer, overwritten for each view, which only works because each view submits its work at once.
+- **The facing image does three jobs** in one half-float picture: the facing for cavity, "a surface is here" (w ≥ 0.99) and "it is selected" (w = 2). A fourth job (ambient occlusion) has no room.
+- **Per-object data is packed by number:** surface modes 0 to 11, `marks.x` as "1 selected plus 2 cut out", and a palette of 64 colours (256 of the object's 480 bytes) sent with every draw.
+- **Two ways to draw faces.** The old test shape (`Shape`, `FaceVertex`, the `Faces` and `PickDepth` pipelines, `face_vs`, `face_fs`) is kept only for tests, and picking repeats the face-drawing loop.
+- **The Material previews build everything again:** each is a whole `GpuViewport`, compiling the same shader and 17 pipelines a second and third time.
+- **No reference pictures.** The GPU tests check single pixels ("the top is lighter than the side"), so a look can drift without a test failing, and a rework of the frame can't prove it changed nothing.
+- **The shader is one file of 1 191 lines** with every look and mode in it.
+- **DESIGN.md §4.6 is out of date:** it promises an ID buffer for picking points, edges and polygons, which the app never needed (they're picked on the processor; the GPU only answers depth).
+
+## Where the time goes today
+
+Measured on 2026-12-23 on the project's build machine, with release builds and nothing else running. The machine has two cores and no graphics card, so Mesa's software Vulkan driver, *lavapipe*, stands in for one. **Lavapipe does the graphics card's work on the processor, so its timings are not a real GPU's.** Use them to compare one frame with another and to see what kind of work dominates, never as frame rates to expect. The measurements were throwaway timing code, not kept in the repository; milestone 1 adds the counts and timings below as tests. The interface side of the heavy-mesh check (`ui`'s `heavy_mesh_check`) wasn't run for this plan: the machine was handed over to the sculpting speed fix's timings. Milestone 1 runs it.
+
+### What the adapter offers (lavapipe, as CI has)
+
+| | lavapipe |
+|---|---|
+| Multisampling | 4× |
+| Largest storage buffer the shaders may read | 134 MB (128 MiB, wgpu's standard limit) |
+| Largest buffer | 268 MB |
+| Compute | yes (256 invocations a workgroup), 8 storage buffers per stage |
+| Indirect drawing with a first instance, multi-draw with a count | no |
+| GPU timestamps | no |
+
+### Processor side
+
+| Step | Measured | Target today |
+|---|---|---|
+| Turn the 3-million-polygon heavy shape into GPU geometry (background) | 2 353 ms | 3 000 ms |
+| Update it after moving a polygon | 0.3 ms | 10 ms |
+| **Update it after a big sculpting dab** (135 000 points) | **47.3 ms** (49 to 65 ms in other runs) | **15 ms: missed** |
+| … of which: working out the shading normals of 136 579 points | 44 to 49 ms on one core (the app shares it between two) | |
+| … of which: finding the points whose shading changes | 4 to 6.5 ms | |
+| … and before it, finding what moved (`moved_since`) | 2.6 to 3.2 ms | |
+| … and after it, uploading 418 ranges, 5 MB (`write_buffer`, on the window's thread) | 5.6 to 6.4 ms | |
+| Check its shading once the stroke stops | 62.1 ms | 100 ms |
+| Shade a mask over half of it | 48.6 ms | 50 ms (close) |
+| Upload the heavy shape | 162 to 205 ms | |
+| Its GPU memory | about 240 MB | |
+| `set_draws` for 200 objects / 1 000 objects | 0.08 to 0.11 / 0.43 to 0.56 ms | |
+| Recording a frame's commands | 0.2 to 1.6 ms | |
+
+The dab's update is the one big processor cost. Each point's normal is worked out from its four polygons, so every polygon's facing is worked out four times. The paused branch's `mesh::reshade_moved` works each polygon out once; it's tested bit for bit against the old way, but has never been timed.
+
+### Graphics side
+
+A frame's work, counted from the code (a 1280 × 800 view, 4× multisampling):
+
+| | Count |
+|---|---|
+| Render passes | 2, or 3 with cavity or the selection outline |
+| Draws over the whole view | backdrop, grid square (most of the view), cavity, selection outline: up to 4 |
+| Smoothing multisampled images into plain ones | 2 (colour and facing) |
+| Draws per object | faces (1, or one per material slot when painted), outline shell, edges, points: up to 4, each setting its bind group |
+| Images per view | colour 4 × 4 bytes, facing 4 × 8, depth 4 × 4, finished colour 4, finished facing 8: **76 bytes a pixel**, so 77 MB for 1280 × 800, 158 MB for 1920 × 1080 and 630 MB for a 4K view |
+| Per-object data | 480 bytes (512 with the GPU's alignment), 256 of them the palette |
+
+Frame times on lavapipe (each the average of five frames):
+
+| Scene | 1280 × 800, 4× smoothing | 1280 × 800, no smoothing | 640 × 400, 4× |
+|---|---|---|---|
+| Empty: backdrop and grid | 83.7 ms | 23.6 ms | 25.6 ms |
+| Empty: backdrop only | 61.7 ms | 10.2 ms | 16.6 ms |
+| 200 objects of 5 000 polygons | 1 103 ms | 385 ms | 936 ms |
+| … with edges | 2 618 ms | 1 348 ms | 2 475 ms |
+| Heavy shape, 3 million polygons, shaded | 1 316 ms | 691 ms | 1 280 ms |
+| … with cavity | 1 262 ms | 760 ms | 1 307 ms |
+| … with cavity and the selection outline | 1 256 ms | 827 ms | 1 286 ms |
+| … with edges (strips, faint) | 4 554 ms | 3 704 ms | 5 424 ms |
+| … with every point as a dot | 4 183 ms | 2 510 ms | 4 116 ms |
+| … with a matcap | 1 513 ms | 747 ms | 1 298 ms |
+| **… behind the camera** (nothing of it on screen) | **300 ms** | 264 ms | 279 ms |
+| **… far away** (a few pixels across) | **1 003 ms** | 905 ms | 562 ms |
+
+What this shows, as far as lavapipe can:
+
+- **Vertex work is about a quarter of a heavy frame, and it's paid even when the shape can't be seen** (300 ms with it behind the camera). Skipping what's off screen saves all of it.
+- **Tiny triangles cost nearly as much as big ones.** A few pixels across, the shape still takes 0.9 to 1 s: the cost is the six million triangles, not the pixels. Only drawing fewer triangles from afar helps.
+- **Edges and dots are the heaviest parts.** Each adds 2 to 3 s for 6 million edges or 3 million points (`leave_out_dense` already leaves them out from afar).
+- **Cavity and the selection outline cost little** next to the surfaces (lost in the noise). The backdrop and grid cost 10 to 24 ms without smoothing.
+- **Multisampling costs lavapipe five or six times over on whole-view work**, and twice on a heavy frame. A real graphics card does it in hardware for much less, but software drivers (and CI) pay this.
+
+**On a real weak laptop GPU**, as an estimate and not a measurement: an Intel UHD 620 class chip draws about a billion triangles a second at best and shares 25 to 35 GB/s of memory with the processor. The heavy shape's 6 million triangles then take about 6 to 12 ms a frame, its edges as 12 million strip triangles another 12 to 25 ms, and a 1080p view's 4× images are about 160 MB of memory traffic a frame. Orbiting the heavy shape on such a laptop runs at about 30 to 60 frames a second today; culling and simpler drawing from afar are what keep it smooth.
+
+## Competing approaches
+
+For each big change, two or three ways compared, judged by **fast** (what it saves), **smooth** (no hitches, no popping) and **robust** (works on every driver CI and users have, and is easy to test). One is recommended; the choice is listed under [Choices to review](#choices-to-review).
+
+### 1. How a frame is put together
+
+| Way | Fast | Smooth | Robust |
+|---|---|---|---|
+| **A render graph**: passes declare what they read and write; the graph orders them, makes their images and leaves out what's unused | same | same | flexible, but a system of its own to test: general machinery for a frame of four to six passes |
+| **A fixed list of stages** (recommended): `Backdrop`, `Surfaces`, `ScreenEffects`, `Lines`, `Overlay`, `OnTop`, each a small type with `enabled(&FrameSetup)` and `record(…)`, run in order by one loop; pipelines made from one table of `PipelineSpec`s (shader, blending, depth, targets, layout), so a new pipeline is one entry | same | same | simple to read and test (each stage on its own, the order in one list); the order is fixed in code, which is what a modelling viewport wants |
+| **Keep the one function** | same | same | every new effect touches the whole function |
+
+Recommended: **a fixed list of stages and a table of pipelines.** With it come:
+- all of a view's settings in one `FrameSetup` (today's `FrameParams` plus the switches now set on the renderer);
+- placements kept per view, so the four views could share one submit later;
+- the pipelines made once per device and shared by the Material previews (`Arc<Pipelines>`);
+- the old test shape's face path removed (tests use object meshes).
+
+### 2. Skipping what's off screen (culling)
+
+| Way | Fast | Smooth | Robust |
+|---|---|---|---|
+| **Per object**: each object's box tested against the view before drawing | saves all of an off-screen object (300 ms of lavapipe's heavy frame) | no change | exact and simple; the boxes exist (`Mesh::bounds`) |
+| **Per chunk as well** (recommended): heavy meshes' triangles grouped by place into chunks of about 16 000 (about 375 for the heavy shape), each with a box refitted when a dab moves its points; only chunks in view are drawn, with neighbours joined into one draw | also saves the part of a heavy shape that's off screen when you zoom in on it | no change | the boxes are worked out on the processor, where the moved points already are; chunks stay inside each material slot's part, so painted surfaces keep working |
+| **On the GPU**: a compute pass tests chunks and writes the draws (indirect drawing) | fastest for huge scenes | same | needs indirect drawing with a first instance and multi-draw with a count, which lavapipe lacks, so CI couldn't test it |
+
+Recommended: **per object, and per chunk for meshes of 200 000 triangles or more**, on the processor. Picking is culled the same way: only objects (and chunks) whose box is crossed by the ray under the mouse are drawn into the pick image, so a cursor-point orbit on the heavy shape no longer draws all of it. Faces stay drawn from both sides (open shapes must show from behind), so there's no back-face culling.
+
+### 3. Simpler drawing for heavy shapes (level of detail)
+
+The app already has game LODs for export ([manual: levels of detail](../manual/levels-of-detail.md)). This is different: a **simplified drawing** used only on screen. Its user-facing name avoids "LOD" to keep the two apart.
+
+| Way | Fast | Smooth | Robust |
+|---|---|---|---|
+| **None**: rely on culling | nothing gained from afar (1 s of lavapipe's frame at a few pixels) | no popping | nothing to go wrong |
+| **A simplified copy, swapped by size on screen** (recommended): for a mesh of 200 000 triangles or more, a copy with about an eighth of the triangles (points merged on a grid, which works for any shape) is built in the background after the shape settles. It's drawn when the shape's edges would be under about 1.5 pixels apart on screen (the spacing `leave_out_dense` already works out); otherwise, and always while its points are moving, the full shape is drawn | about 8× fewer triangles whenever the shape is small on screen | the swap happens only where triangles are smaller than a pixel, so it can't be seen; a stale copy is never shown | simple, tested by pictures; costs memory (about an eighth more) |
+| **A hierarchy of clusters** that changes detail across the shape (as some game engines do) | best | best | far too much machinery for a modelling viewport, and GPU-driven drawing that CI can't test |
+
+Recommended: **a simplified copy swapped by size on screen.** There's also a choice for the project lead: whether it may stand in for the full shape **while the view moves** too. That makes orbiting faster on weak laptops, but the shape looks rougher for a moment. Recommended: no.
+
+### 4. Drawing driven by the GPU
+
+| Way | Fast | Smooth | Robust |
+|---|---|---|---|
+| **Draws recorded on the processor** (recommended, as now) | recording a frame is 0.2 to 1.6 ms and `set_draws` 0.5 ms for 1 000 objects: not where the time goes | same | works on every driver |
+| **Object data in one storage buffer**, read by the draw's instance number | fewer bind-group changes | same | storage in vertex shaders is missing on some old GPUs |
+| **Indirect, GPU-written draws** | only matters for tens of thousands of objects | same | lavapipe lacks the features, so CI can't test it |
+
+Recommended: **keep recording draws on the processor**, and write the uniform buffer only when a view's draws change. Game-asset scenes have tens to hundreds of objects.
+
+### 5. How the drawing follows moved points
+
+The big dab's update takes 47 ms against its 15 ms target, almost all of it working out normals.
+
+| Way | Fast | Smooth | Robust |
+|---|---|---|---|
+| **Each moved polygon once, on the processor** (recommended): the paused branch's `mesh::reshade_moved` looks at each polygon that turned once (its facing and corner angles), then each point adds up its polygons. The vertex buffer is split into two streams: *hot* (position and normal, 24 bytes) and *cold* (material, UV, colour, 16 bytes). A dab then uploads 24 bytes a vertex instead of 40, in joined ranges | about a quarter of the normal work and two-fifths less to upload; expected about 10 to 15 ms on two cores | same | exact, tested bit for bit against the old way; the normals stay the processor's, the same ones export uses |
+| **Keep facings between frames** on the processor, updating only polygons that turned | a little faster again | same | memory for 6 million facings (72 MB) that must never go stale (undo, remesh, masks) |
+| **Normals on the GPU** in a compute pass: upload only the moved positions and work facings and normals out there | fastest on a real GPU (the upload is 12 bytes a point) | same | needs adjacency lists on the GPU (about 100 MB for the heavy shape); normals can differ from the processor's in the last bits; on lavapipe the work is the processor's anyway, so CI shows no gain |
+
+Recommended: **each moved polygon once, with hot and cold streams.** If that can't reach 15 ms on two cores, the next step is keeping facings between frames, and only then (as a recorded choice) changing the target. The GPU way stays a later option for much bigger meshes. The edge strips read positions from the hot stream only.
+
+### 6. Smoothing edges (anti-aliasing)
+
+| Way | Fast | Smooth | Robust |
+|---|---|---|---|
+| **4× multisampling** (as now) | cheap on real GPUs (done in hardware), five or six times the cost on software drivers; four times the memory for the images | clean edges of shapes and lines, nothing shimmers | exact, and works with lines hidden behind surfaces |
+| **A smoothing pass after drawing** (FXAA, SMAA) on single-sample images | the least memory | softens thin lines and the grid, which then shimmer | simple |
+| **Smoothing over time** (TAA) | cheap | ghosts behind moving points and dragged gizmos | needs motion data |
+
+Recommended: **keep 4× multisampling as the standard**, and add to it:
+- **Smooth coverage on strips and dots:** their shaders fade their last pixel by how much of it they cover. Edges and the overlay's lines and points then look smooth with any smoothing, and better than now with 4×.
+- **A Smoothing setting** (Settings → Viewport → Smoothing: Automatic, 4×, Off). Automatic is 4×, except on a software driver (where it costs five times as much), which gets Off.
+- **A smaller facing image:** `Rgb10a2Unorm` (10 bits for each direction, and 2 bits for "surface" and "selected") instead of half floats. That saves 20 bytes a pixel (76 → 56; a 1080p view 158 → 116 MB), with reference pictures checking that cavity is unchanged.
+
+### 7. Cavity and the selection outline
+
+| Way | Fast | Smooth | Robust |
+|---|---|---|---|
+| **One triangle over the whole view for each** (as now) | each reads the facing image at every pixel of the view | fine | works |
+| **One screen-effects stage** (recommended): cavity, the selection outline and (later) soft corners in one shader reading the facing and depth images once, cut to the part of the view the objects cover (a scissor round their boxes on screen) | half the whole-view passes, and nothing for empty parts of the view | same | the same pictures, checked by reference pictures |
+| **Cavity from the mesh's curvature**, worked out per point | no screen pass | the same at every zoom (but crease lines no longer follow screen pixels) | curvature must follow every dab: a heavy cost for sculpting |
+
+Recommended: **one screen-effects stage, cut to what the objects cover.** The facing image's flags get clear names (`SURFACE`, `SELECTED`).
+
+### 8. Drawing again only what changed
+
+| Way | Fast | Smooth | Robust |
+|---|---|---|---|
+| **The whole picture again, or the last picture** (as now) | a hover frame on the heavy shape draws all 6 million triangles again | fine | simple |
+| **Keep the surfaces, draw only the lines and overlay** (recommended): after the surfaces and screen effects, a copy of the multisampled colour is kept and the depth stored. When a view differs from its last picture only in its overlay, edges or points (hovering, selecting elements, the Edges switch), the copy is put back and only the lines and overlay are drawn | a hover frame becomes a copy plus the line stages: on lavapipe from 1.3 s to about a tenth of a second, on a real GPU a millisecond or two | no change | `ViewportView` gains `same_surfaces` beside `same_picture`, every field named once in one of them; the copy costs 16 bytes a pixel and is kept only for heavy views (a million triangles or more) |
+| **Only the part of the view that changed** (scissored redraws) | best for tiny changes | same | the grid, fading lines and perspective make "what changed" hard to know exactly, and stale pixels easy to leave |
+
+Recommended: **keep the surfaces and draw only the lines and overlay**, used when the scene's surfaces are heavy (a million triangles or more), which is where it matters.
+
+### 9. What lavapipe and CI allow
+
+CI runs the GPU tests on lavapipe, as this machine does. Lavapipe allows storage buffers in vertex shaders (up to 134 MB), compute and 4× multisampling, but not indirect drawing with a first instance, multi-draw with a count or GPU timestamps. So:
+
+- **Nothing in the plan needs indirect or GPU-driven drawing.** Nothing in milestones 1 to 6 uses compute (it stays possible for normals later).
+- **Frame cost is counted, not timed, in CI.** Each frame fills a `FrameStats`: passes, draws, triangles and vertices sent, whole-view passes, pixels × samples drawn, and bytes uploaded. Tests check budgets on it, such as "a heavy shape behind the camera sends no triangles" and "a hover-only frame sends no surface triangles". Lavapipe timings are printed by an ignored check, `render`'s `frame_cost_check`, run with the heavy-mesh check.
+- **Reference pictures:** small (256 × 160) pictures of fixed scenes, drawn with lavapipe and compared with stored PNGs. Each pixel must be within 3 levels, with at most 0.5% of pixels further off, since Mesa versions differ slightly. They're stored in `crates/render/tests/pictures/` (with its README), made again on purpose with `BLESS_PICTURES=1`, and looked at before committing. The `image` crate already in the workspace reads and writes them.
+- **The storage limit:** a mesh whose hot stream is over the limit (about 5.5 million points at 24 bytes) keeps one-pixel edges, as now. The split raises today's limit (3.3 million points at 40 bytes).
+
+## Looks to offer
+
+Each look is a choice with a recommended option, its cost on a weak laptop GPU (an Intel UHD 620 class chip at 1080p, estimated), whether it's on as standard, and where its switch lives. **None adds keys or mouse actions.** The soft studio look stays the standard, and the Classic look ([0230](../decisions/0230-viewport-looks.md)) stays exactly as it is, with every new look off.
+
+| Look | What you'd see | Recommended | Cost (weak laptop, 1080p) | On as standard | Switch |
+|---|---|---|---|---|---|
+| **Soft corners** (screen-space ambient occlusion) | a gentle darkening where surfaces meet and in deep folds, so pieces sit together and sculpted forms read | build it, at half resolution, soft and faint | about 1 to 2 ms a frame | **Ask now** (recommended: off, one click away) | Display → Soft corners, beside Cavity; the Show list on the Paint and Sculpt pages |
+| **Baked soft corners for sculpts** (per point) | the same, worked out once on the sculpt | **leave out** | seconds of background work for a heavy sculpt after every stroke | – | – |
+| **Shaped soft shadows** on the ground | each object's real outline as a very soft shadow under it, from the key light, in place of today's round patches | build it: a shadow picture of the objects seen from the key light (about 2048 pixels square, blurred wide), on the ground only, made again only when objects change (the key light is fixed in the world) | about 1 ms when objects change, a fraction of one otherwise; heavy shapes use their simplified copy for it | **Ask now** (recommended: in the looks that have shadows today, Studio, Dusk, and Custom with Soft shadows) | Settings → Viewport → Look (the existing Soft shadows switch gains Round or Shaped) |
+| **Shadows on the objects themselves** | objects darkening each other and themselves | **leave out**: hard to keep soft, fights the studio look, needs care against flicker | 2 to 4 ms | – | – |
+| **Smoother edges and wireframe** | edges, overlay lines and dots with smooth sides at every zoom and slope | build it (part of approach 6) | nothing measurable | on | nothing to switch; Settings → Viewport → Smoothing for the 4× |
+| **No banding in the backdrop** | the smooth grey gradient without visible steps | build it: a faint, fixed noise below one colour level | nothing measurable | on | none |
+| **A gentle highlight roll-off** (tone mapping) | very bright spots (white materials under the key light and shine) fading softly to white instead of flattening | build it in the lit looks, per pixel, leaving mid-tones as they are | nothing measurable | on in Default, Studio, Dusk and Custom; off in Classic | none (Classic is the way back) |
+| **Better matcaps** | matcaps drawn from pictures made in code at start-up instead of a formula, with a soft rim light and two more materials (a soft grey studio clay and a warm skin), so forms read better while sculpting | build it | nothing measurable | Clay stays the standard matcap | Sculpt mode's Look button (as now) |
+| **Glow** (bloom) | painted glow spilling softly round itself, as engines show it | build it **only for the painted Realistic and Godot previews**, where glow maps are checked | about 1 to 2 ms, only in those previews | on in those previews | the preview's list (as now) |
+| **Depth of field** | the background blurred | **leave out**: it blurs what you're working on | – | – | – |
+
+## Milestones
+
+Six milestones, one pull request each, in this order: first the structure and the means to prove nothing changed, then speed, then looks built on both. Each has its reference pictures, its numbers and its tests. No milestone adds keys, mouse actions or file format changes (the new settings are saved with the view options, as the looks are).
+
+Numbers are measured on the build machine (two cores, lavapipe), as above. The "lavapipe frame" rows compare frames; they never promise frame rates.
+
+### Milestone 1: Stages, one table of pipelines, and reference pictures
+
+*Structure. Nothing you can see changes.*
+
+- **Builds:**
+  - the fixed list of stages and `FrameSetup` (every switch in one place, per view);
+  - the table of `PipelineSpec`s, with pipelines made once per device and shared with the Material previews;
+  - placements kept per view;
+  - the old test shape's face path and `PickDepth` removed;
+  - the facing image as `Rgb10a2Unorm` with named flags;
+  - `FrameStats` and its budgets;
+  - the reference-picture harness, with about fifteen scenes blessed from today's drawing *before* the rework (every look, cavity, the selection outline, edges, points, the overlay, painted, checker, stretch, matcaps, the mask, outlines, a flat view, an empty view), so the rework is checked against them;
+  - `frame_cost_check` (ignored, printed with the heavy-mesh check), and the interface's heavy-mesh check run;
+  - a start-up check for storage in vertex shaders, falling back to one-pixel edges;
+  - DESIGN.md §4.6 corrected.
+- **Tests:** the reference pictures (normal); each stage's `enabled` for every combination of switches (edge); an empty scene, a scene of only cutters and a zero-sized view (edge); a broken `PipelineSpec` refused with a plain message in debug builds (failure); `FrameStats` budgets for each scene (regression); every existing GPU test passing unchanged; making a Material preview builds no new pipelines (regression); edges drawn as one-pixel lines when storage in vertex shaders is missing (failure).
+- **Numbers:**
+
+  | What | Today | Target |
+  |---|---|---|
+  | A 1280 × 800 view's images | 77 MB | 57 MB or less |
+  | A 1920 × 1080 view's images | 158 MB | 116 MB or less |
+  | Lavapipe frame, heavy shape shaded, 4× | 1 316 ms | no slower (within 5%) |
+  | Lavapipe frame, empty view | 83.7 ms | no slower (within 5%) |
+  | Opening a Material preview | builds its own shader and 17 pipelines | builds none |
+
+- **You'll notice:** nothing should look different (the reference pictures prove it), a little less graphics memory, and the Material mode's preview opening a touch quicker.
+
+### Milestone 2: The drawing keeps up with sculpting
+
+*Speed. Takes over the renderer part of the paused branch `sculpt/heavy-check-misses`.*
+
+- **Builds:** `mesh::reshade_moved` from the paused branch, used by `MeshGeometry::moved`; the hot and cold vertex streams (the edge strips reading the hot one); upload ranges joined by what an upload costs; `moved_since` on every core; the mask shaded into the cold stream only. If the paused branch's sculpting part merges first with `reshade_moved`, this milestone takes only what's left; if not, it carries `reshade_moved` with its tests.
+- **Tests:** `reshade_moved` bit for bit against the old way (both kinds of shading, hard edges, polygons of many corners, loose points, polygons with no area; from the branch); hot and cold streams giving the same pictures as one stream (reference pictures); a mesh past the storage limit keeping one-pixel edges (edge); undo, a remesh and a mask change after many dabs leaving nothing stale (regression); the heavy geometry check's new rows.
+- **Numbers:**
+
+  | What | Today | Target |
+  |---|---|---|
+  | Update after a big sculpting dab (135 000 points) | 47.3 ms | **15 ms** |
+  | Upload after it (window's thread) | 5.6 to 6.4 ms | 2 ms |
+  | Shade a mask over half the heavy shape | 48.6 ms | 25 ms |
+  | Turn the heavy shape into GPU geometry | 2 353 ms | 3 000 ms (unchanged) |
+  | Its GPU memory | about 240 MB | 240 MB or less |
+
+- **You'll notice:** big brushes on heavy sculpts stutter less. A big dab's frame was about 30 ms of sculpting plus 45 ms of drawing; it becomes about 30 plus 15.
+
+### Milestone 3: Draw only what can be seen
+
+*Speed.*
+
+- **Builds:** objects outside the view skipped; heavy meshes in chunks with boxes refitted after dabs, and only the chunks in view drawn; picking drawing only what the ray under the mouse crosses; `FrameStats` counting what was skipped.
+- **Tests:** an object just inside and just outside each edge of the view (edge); a mirrored and a scaled object's box (normal); chunk boxes after every brush and after undo match boxes worked out afresh (regression); a chunked painted mesh draws every material slot (normal); reference pictures unchanged; picking giving the same answers as before in every pick test (regression); a mesh with one triangle, and one with every triangle in one chunk (edge).
+- **Numbers:**
+
+  | What | Today | Target |
+  |---|---|---|
+  | Lavapipe frame, heavy shape behind the camera | 300 ms | 15 ms |
+  | Lavapipe frame, zoomed so a tenth of the heavy shape is in view | not measured (about the full 1 316 ms) | a third of the full frame or less |
+  | Lavapipe pick on the heavy shape | about the 265 ms of its vertex work | 30 ms |
+  | Refitting chunk boxes after a big dab | – | 2 ms |
+  | Building the heavy shape's geometry, with chunks | 2 353 ms | 3 000 ms |
+
+- **You'll notice:** heavy scenes stay smooth when what's heavy is off screen or you're zoomed in on part of it, and orbiting around the point under the mouse starts quicker on heavy shapes.
+
+### Milestone 4: Simpler drawing from afar, and redrawing only the overlay
+
+*Speed. Needs the answer to question 3.*
+
+- **Builds:** the simplified copy of heavy meshes, built in the background once a shape settles (as the shading check is, [decision 0313](../decisions/0313-sculpting-speed.md)), swapped in by size on screen, never while points move or when stale; `ViewportView::same_surfaces` and the kept surfaces, so hovering and selecting elements in heavy views draws only the lines and overlay.
+- **Tests:** a far heavy shape's reference picture the same with the copy as without, within tolerance (normal); the copy never drawn while points move, nor after an edit until it's made again (regression); a shape that simplifies to nothing (edge); `same_surfaces` and `same_picture` naming every `ViewportView` field between them, so a test fails when a new field is added to neither; a hover-only frame sending no surface triangles (`FrameStats`); the kept surfaces dropped on resize, a look change and sleep ([decision 0267](../decisions/0267-sleeping-tabs.md)); a failed multisampled copy at start falling back to whole frames (failure).
+- **Numbers:**
+
+  | What | Today | Target |
+  |---|---|---|
+  | Lavapipe frame, heavy shape a few pixels across | 1 003 ms | 150 ms |
+  | Lavapipe frame, hovering a polygon of the heavy shape | about 1 316 ms | 100 ms |
+  | Building the simplified copy (background) | – | 1 s |
+  | Its extra GPU memory | – | 35 MB or less |
+  | Memory for the kept surfaces, 1280 × 800 | – | 17 MB, heavy views only |
+
+- **You'll notice:** hovering and selecting points, edges and polygons on heavy shapes feels immediate, and a scene of many heavy pieces seen from afar stays smooth. Nothing looks different.
+
+### Milestone 5: Smoother edges and one screen-effects stage
+
+*Looks and structure. Needs the answer to question 4.*
+
+- **Builds:** cavity and the selection outline in one screen-effects stage cut to what objects cover; smooth coverage on strips and dots; Settings → Viewport → Smoothing (Automatic, 4×, Off); no banding in the backdrop; the gentle highlight roll-off in the lit looks; the manual's Settings and "Seeing and checking" pages.
+- **Tests:** reference pictures of edges at shallow slopes, dots, the overlay and the grid with and without 4× (normal); cavity and outline pictures unchanged within tolerance (regression); Classic's pictures exactly unchanged (regression); the setting saved and read, with an unknown value read as Automatic (round trip, fuzzed with the view options); a software driver choosing Off on Automatic (normal); the backdrop's steps under one level (normal).
+- **Numbers:**
+
+  | What | Today | Target |
+  |---|---|---|
+  | Lavapipe frame, heavy shape, cavity and outline, 4× | 1 256 ms | no slower |
+  | Lavapipe frame, empty view, Smoothing Automatic (Off on lavapipe) | 83.7 ms | 25 ms |
+  | Whole-view passes in a frame with cavity and the outline | 4 | 3 |
+
+- **You'll notice:** crisper, smoother edges and wireframe, no stripes in the backdrop's gradient, softer highlights on white materials, and a Smoothing setting for slow computers.
+
+### Milestone 6: New looks
+
+*Looks. Needs the answers to questions 1 and 2.*
+
+- **Builds:** soft corners (Display → Soft corners and the Show list); shaped soft shadows on the ground (Round or Shaped under Soft shadows); the better matcaps; glow in the Realistic and Godot previews; the manual's pages and concepts (soft corners, shaped shadows, glow); the guide's pictures where they show the viewport.
+- **Tests:** reference pictures of each look on and off, in each viewport look (normal); with soft corners off and Round shadows, exactly milestone 5's pictures (regression); a shadow under an object lifted off the ground fading as the round ones do, and none in flat views (normal, edge); the shadow picture made again only when objects change (`FrameStats`); the settings saved and read (round trip, fuzz); soft corners on a heavy shape and at a tiny and a huge view size (edge).
+- **Numbers:**
+
+  | What | Today | Target |
+  |---|---|---|
+  | Lavapipe frame, Default look, heavy shape, soft corners on | – | at most 15% over the same frame with them off |
+  | Lavapipe frame when only the camera moved, shaped shadows on | – | no shadow picture made |
+  | Lavapipe frame with shaped shadows, after an object moved | – | at most 10% over Round |
+
+- **You'll notice:** if chosen, soft corners that make pieces sit together, real shadow shapes under objects, nicer matcaps for sculpting, and glow previews that look like the engine's.
+
+## Choices to review
+
+Each item gives the question in plain words, what was chosen, the alternatives, and what changing it later would cost. **Ask now** marks the few for the project lead before the milestone that needs them (looks they'll see, defaults and settings); the rest are technical and stand unless someone objects.
+
+1. **Ask now. Shadows under objects.** Chosen: **shaped soft shadows** on the ground in the looks that have shadows (Studio, Dusk, and Custom with Soft shadows), with Round still offered. Alternatives: keep the round patches only; shaped shadows that also fall on the objects themselves. *Cost to change later:* small (a setting's standard).
+2. **Ask now. Soft corners (ambient occlusion).** Chosen: **built, off as standard**, in Display → Soft corners and the Show list. Alternatives: on as standard in every look but Classic; on only in Sculpt mode; not built. *Cost:* small.
+3. **Ask now. Simpler drawing of heavy shapes while the view moves.** Chosen: **no**; the simplified copy is used only where it can't be seen (from afar). Alternatives: also while orbiting, panning and zooming (smoother on weak laptops, with a rougher shape for a moment); a setting. *Cost:* small.
+4. **Ask now. A Smoothing setting.** Chosen: **Settings → Viewport → Smoothing: Automatic (standard), 4×, Off**; Automatic is 4× except on software drivers. Alternatives: always 4× (as now, no setting); Automatic only, with no setting. *Cost:* small.
+5. **The gentle highlight roll-off.** Chosen: on in Default, Studio, Dusk and Custom, off in Classic, with no switch. Alternatives: a switch; nowhere. *Cost:* small.
+6. **Better matcaps.** Chosen: matcaps from pictures made in code at start-up, a soft rim, and two more (soft grey studio clay, warm skin); Clay stays the standard. Alternatives: keep today's three as they are; more. *Cost:* small.
+7. **Glow (bloom).** Chosen: only in the painted Realistic and Godot previews, on there. Alternatives: a switch everywhere; not built. *Cost:* small.
+8. **Left out:** baked soft corners for sculpts, shadows on the objects themselves, depth of field. *Cost:* each could be a milestone later.
+9. **How a frame is put together.** Chosen: a fixed list of stages and a table of pipelines. Alternatives: a render graph; keep the one function. *Cost:* moderate (milestone 1's structure).
+10. **Culling.** Chosen: per object, and per chunk of about 16 000 triangles for meshes of 200 000 or more, on the processor. Alternatives: per object only; on the GPU. *Cost:* small; the chunk size and threshold are constants.
+11. **Simplified copies.** Chosen: an eighth of the triangles by merging points on a grid, built in the background once a shape settles, for meshes of 200 000 triangles or more, swapped in at 1.5 pixels between edges. Alternatives: none; several levels; a cluster hierarchy. *Cost:* small (constants); moderate (another method).
+12. **Drawing on the processor.** Chosen: draws recorded on the processor, with uniform buffers. Alternatives: object data in storage; indirect, GPU-written draws. *Cost:* moderate.
+13. **Following moved points.** Chosen: each moved polygon once on the processor (`reshade_moved`), with hot and cold streams. Alternatives: facings kept between frames; normals on the GPU. *Cost:* moderate.
+14. **If the dab's 15 ms can't be met** after milestone 2: next keep facings between frames, and only then change the target, as a recorded choice. *Cost:* none until needed.
+15. **Smooth coverage on strips and dots**, with 4× multisampling kept. Alternatives: a smoothing pass after drawing; smoothing over time. *Cost:* small.
+16. **The facing image** as `Rgb10a2Unorm` with two flag bits. Alternatives: half floats, as now; 8 bits (risks banding in cavity). *Cost:* small.
+17. **Cavity and the outline** in one screen-effects stage cut to what objects cover. Alternatives: separate passes, as now; cavity from mesh curvature. *Cost:* small.
+18. **Redrawing only the overlay** by keeping a copy of the surfaces, for views of a million triangles or more. Alternatives: always the whole frame; redrawing only the changed part of the view. *Cost:* small; the threshold is a constant.
+19. **Frame cost counted, not timed, in CI** (`FrameStats` budgets), with lavapipe timings printed by an ignored check. Alternative: timing in CI (lavapipe offers no GPU timestamps, and runner timings wander). *Cost:* none.
+20. **Reference pictures** at 256 × 160, each pixel within 3 levels and at most 0.5% further off, blessed on purpose with `BLESS_PICTURES=1`. Alternatives: exact matching (breaks on Mesa updates); bigger pictures (a larger repository). *Cost:* small.
+21. **Names:** "Soft corners", "Shaped" shadows, "Smoothing", "simplified drawing" (never "LOD", which the app uses for export). Alternative: "Ambient occlusion", the common name (explained in the manual's concepts either way). *Cost:* small (text and manual).
+22. **The order:** structure (1), speed (2 to 4), looks (5 and 6). Alternative: looks first (sooner to see, but nothing would prove they don't slow things down). *Cost:* none; milestones 2 and 3 could swap.
+
+## Risks
+
+- **Older and weaker GPUs.** Storage buffers in vertex shaders (wgpu's `VERTEX_STORAGE`) are missing on some old GPUs. The app already uses them for edge strips without checking, so milestone 1 checks at start and falls back to one-pixel edges. The storage limit (128 MiB on most GPUs) still bounds strips; the hot stream raises it to about 5.5 million points. Soft corners and shaped shadows are off or cheap by default, and Smoothing Off is there for the weakest.
+- **Mac (Metal).** Apple's GPUs draw in tiles, where 4× multisampling is nearly free but *keeping* a multisampled image (the kept surfaces, milestone 4) costs memory traffic. Kept surfaces are used only for heavy views, and milestone 4 measures that they're a gain on tile GPUs before turning them on there (otherwise they're off on Metal). Multisampled `Rgb10a2Unorm` images are supported. Older Macs allow buffers of at most 256 MB; a heavy shape's buffers stay under that (its triangle list is 72 MB).
+- **Windows.** wgpu chooses DX12 or Vulkan, and both support everything here. Some older Intel drivers have had trouble copying multisampled images, so milestone 4 tries a tiny test copy at start and falls back to drawing the whole frame.
+- **Software drivers** (lavapipe in CI, WARP on Windows without a driver, virtual machines). Multisampling costs five or six times as much there, so Smoothing Automatic turns it off. Reference pictures drift slightly between Mesa versions, hence the tolerance; a Mesa update that shifts pictures past it means looking at them and blessing them again on purpose.
+- **Memory.** The simplified copies add about an eighth to heavy shapes (about 35 MB for the heavy test shape), and kept surfaces add 16 bytes a pixel on heavy views; the smaller facing image takes 20 bytes a pixel back from every view. Sleeping tabs ([decision 0267](../decisions/0267-sleeping-tabs.md)) let go of all of it, and `scene_memory` counts it.
+- **Exactness.** Chunked triangles change the order triangles are drawn in, so a reference-picture test checks that pixels where two triangles at the same depth meet don't flicker. Hot and cold streams change the vertex layout every pipeline reads; picking and the wide edges are tested on both.
+- **The paused sculpting branch.** If it merges with its own `reshade_moved` before milestone 2, milestone 2 shrinks; if it changes `MeshGeometry::moved` differently, milestone 2 starts from whatever is in `main`. Either way, the target and tests above stand.
