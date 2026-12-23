@@ -459,7 +459,7 @@ pub struct MeshDraw {
     /// [`crate::ViewportRenderer::set_outline`] under the same key.
     pub outline: Option<([f32; 4], f32)>,
     /// Whether the object is selected and outlined round its surfaces
-    /// (decision 0220; [`crate::ViewportRenderer::set_selection_outline`]).
+    /// (decision 0220; [`crate::FrameSetup::selection_outline`]).
     pub selected: bool,
 }
 

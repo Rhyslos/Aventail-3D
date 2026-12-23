@@ -19,8 +19,8 @@
 
 use glam::{Mat4, Vec2, Vec3};
 use render::{
-    FrameLook, FrameParams, MeshDraw, MeshGeometry, Overlay,
-    PALETTE_SIZE, SurfaceDraw, ViewportRenderer, best_sample_count, read_pixels,
+    FrameLook, FrameParams, FrameSetup, FrameStats, MeshDraw, MeshGeometry, Overlay,
+    PALETTE_SIZE, SurfaceDraw, ViewportRenderer, GpuSupport, read_pixels,
 };
 use std::path::{Path, PathBuf};
 use tools::Camera;
@@ -572,9 +572,8 @@ fn checker_image() -> Vec<u8> {
 }
 
 /// Draws `scene` and reads the picture back, with what the frame cost.
-fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, ()) {
-    let mut renderer = ViewportRenderer::new(&gpu.device, best_sample_count(&gpu.adapter));
-    renderer.set_shape(&gpu.device, &render::Shape::default());
+fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
+    let mut renderer = ViewportRenderer::new(&gpu.device, GpuSupport::of(&gpu.adapter));
     let target = renderer.create_target(&gpu.device, SIZE);
     if scene.textures {
         renderer.set_paint_texture(&gpu.device, &gpu.queue, 1, 64, &paint_texture());
@@ -600,7 +599,7 @@ fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, ()) {
             ..object.draw
         });
     }
-    renderer.set_draws(&gpu.device, &gpu.queue, &draws);
+    renderer.set_draws(&gpu.device, &gpu.queue, 0, &draws);
     renderer.set_overlay(&gpu.device, &scene.overlay);
     let size = Vec2::new(SIZE[0] as f32, SIZE[1] as f32);
     let params = FrameParams {
@@ -615,14 +614,15 @@ fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, ()) {
         grid_plane: scene.grid_plane,
         look: scene.look.frame,
     };
-    renderer.set_show_faces(scene.show_faces);
-    renderer.set_show_cavity(scene.show_cavity);
-    renderer.set_show_grid(scene.show_grid);
-    renderer.set_edge_width(scene.edge_width);
-    let (c, w) = scene.selection;
-    renderer.set_selection_outline([c[0], c[1], c[2], 1.0], w);
-    renderer.render(&gpu.device, &gpu.queue, &target, &params);
-    let stats = ();
+    let setup = FrameSetup {
+        show_faces: scene.show_faces,
+        show_cavity: scene.show_cavity,
+        show_grid: scene.show_grid,
+        edge_width: scene.edge_width,
+        selection_outline: scene.selection,
+        ..FrameSetup::new(params)
+    };
+    let stats = renderer.render(&gpu.device, &gpu.queue, &target, &setup);
     (read_pixels(&gpu.device, &gpu.queue, &target).unwrap(), stats)
 }
 
@@ -698,6 +698,8 @@ fn every_scene_looks_as_its_reference_picture() {
             continue;
         }
         let (share, most) = difference(&got, want.as_raw());
+        // Shown with --nocapture.
+        eprintln!("{name}: {:.3}% of pixels off, at most {most} levels", share * 100.0);
         if share > STRAY_SHARE {
             let dir = failed_dir();
             save(&dir.join(format!("{name}.png")), &got);

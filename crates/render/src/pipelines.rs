@@ -1,23 +1,25 @@
-//! The render pipelines: how each kind of geometry is drawn.
+//! The render pipelines: one table says how each kind of geometry is
+//! drawn ([`PipelineSpec`]), and [`Pipelines`] makes them all once per
+//! device, to be shared by every renderer on it (the viewport overhaul,
+//! decision 0316).
 
-use crate::geometry::{FaceVertex, LineVertex, Sprite};
-use crate::mesh_draw::MeshVertex;
-use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, FACING_FORMAT};
+use crate::geometry::{LineVertex, Sprite};
+use crate::mesh_draw::{MeshVertex, ObjectUniforms};
+use crate::outline::OutlineVertex;
+use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, FACING_FORMAT, SHADER_SOURCE};
+use std::cell::Cell;
+use std::sync::Arc;
 
-/// The kinds of geometry the viewport draws, in drawing order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The kinds of geometry the viewport draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum PipelineKind {
     /// The background gradient, behind everything.
     Sky,
-    /// Solid, shaded faces.
-    Faces,
-    /// The ground grid: see-through, hidden behind solids.
+    /// The ground grid (and the soft shadows): see-through, hidden behind
+    /// solids.
     Grid,
-    /// See-through lines hidden behind solids: axes and edges.
+    /// See-through lines hidden behind solids: the axes.
     Lines,
-    /// Faces drawn for depth only, into the one-pixel image used to find
-    /// the point under the mouse (see `pick`).
-    PickDepth,
     /// The overlay's see-through tinted triangles, laid on faces.
     Tints,
     /// The overlay's points and thick lines, a fixed size on screen.
@@ -27,10 +29,12 @@ pub(crate) enum PipelineKind {
     SpritesOnTop,
     /// An object's mesh, placed in the world: its faces.
     MeshFaces,
-    /// The same, for depth only (picking).
+    /// The same, for depth only, into the one-pixel image used to find
+    /// the point under the mouse (see `pick`).
     MeshPickDepth,
     /// An object's edges, as the GPU's own one-pixel lines: for a mesh
-    /// too big to read as storage (see `MeshWideLines`).
+    /// too big to read as storage, or a GPU that can't read storage in
+    /// vertex shaders (see `MeshWideLines`).
     MeshLines,
     /// An object's edges as strips a set width on screen (decision 0221),
     /// each edge two triangles worked out from its ends, read from the
@@ -38,260 +42,730 @@ pub(crate) enum PipelineKind {
     MeshWideLines,
     /// Every point of an object as a small dot.
     MeshPoints,
+    /// An object's outline shell (decision 0201).
+    MeshOutline,
     /// Cavity: one triangle over the view, brightening ridges and
-    /// darkening creases (reads the facing image, bind group 1).
+    /// darkening creases (reads the facing image).
     Cavity,
     /// The selection's outline (decision 0220): one triangle over the
     /// view, after cavity, reading the facing image as cavity does.
     SelectionOutline,
-    /// An object's outline shell (decision 0201).
-    MeshOutline,
 }
 
+/// What a pipeline's vertices are read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VertexInput {
+    /// Nothing: the shader makes its corners from their numbers.
+    None,
+    /// [`LineVertex`] records.
+    Line,
+    /// [`Sprite`] records, one a sprite.
+    Sprite,
+    /// [`MeshVertex`] records.
+    Mesh,
+    /// [`MeshVertex`] records, one a dot.
+    MeshPoint,
+    /// [`OutlineVertex`] records.
+    Outline,
+}
+
+/// Which bind groups a pipeline reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Layout {
+    /// The frame's uniforms only.
+    Frame,
+    /// The frame's, then one object's placement and textures.
+    Object,
+    /// The same, then the mesh's vertices and edges as storage.
+    WideEdges,
+    /// The frame's, then the facing image (screen effects).
+    Screen,
+}
+
+/// How a pipeline uses the depth image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Depth {
+    /// None at all (screen effects, drawn in a pass without depth).
+    None,
+    /// Hidden behind what's nearer; writes nothing.
+    Test,
+    /// Hidden behind what's nearer, and hides what's behind.
+    TestAndWrite,
+    /// Drawn whatever is nearer; writes nothing.
+    Always,
+}
+
+/// What a pipeline draws into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Targets {
+    /// The colour image.
+    Colour,
+    /// The colour and facing images (the surfaces' pass).
+    ColourAndFacing,
+    /// Depth alone, single-sampled (picking).
+    DepthOnly,
+}
+
+/// How one kind of geometry is drawn: everything wgpu needs, in one place.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct PipelineSpec {
+    pub(crate) kind: PipelineKind,
+    pub(crate) label: &'static str,
+    pub(crate) vertex: &'static str,
+    /// The fragment shader; none for depth only.
+    pub(crate) fragment: Option<&'static str>,
+    pub(crate) topology: wgpu::PrimitiveTopology,
+    pub(crate) input: VertexInput,
+    pub(crate) layout: Layout,
+    /// Mixed over what's there by its alpha, or opaque.
+    pub(crate) blend: bool,
+    pub(crate) depth: Depth,
+    /// Pushed back by this much (constant, slope) so lines at the same
+    /// depth draw cleanly on top.
+    pub(crate) bias: (i32, f32),
+    pub(crate) targets: Targets,
+    /// Built only when the GPU reads storage in vertex shaders.
+    pub(crate) needs_vertex_storage: bool,
+}
+
+const TRIANGLES: wgpu::PrimitiveTopology = wgpu::PrimitiveTopology::TriangleList;
+const LINES: wgpu::PrimitiveTopology = wgpu::PrimitiveTopology::LineList;
+
+/// A pipeline drawn over the colour image, hidden behind solids.
+const fn see_through(
+    kind: PipelineKind,
+    label: &'static str,
+    vertex: &'static str,
+    fragment: &'static str,
+    input: VertexInput,
+    layout: Layout,
+) -> PipelineSpec {
+    PipelineSpec {
+        kind,
+        label,
+        vertex,
+        fragment: Some(fragment),
+        topology: TRIANGLES,
+        input,
+        layout,
+        blend: true,
+        depth: Depth::Test,
+        bias: (0, 0.0),
+        targets: Targets::Colour,
+        needs_vertex_storage: false,
+    }
+}
+
+/// Every pipeline, in [`PipelineKind`] order: a new pipeline is one entry.
+pub(crate) const SPECS: [PipelineSpec; 14] = [
+    PipelineSpec {
+        depth: Depth::Always,
+        blend: false,
+        targets: Targets::ColourAndFacing,
+        ..see_through(
+            PipelineKind::Sky,
+            "sky pipeline",
+            "sky_vs",
+            "sky_fs",
+            VertexInput::None,
+            Layout::Frame,
+        )
+    },
+    // The grid is pushed back further than faces, so a shape lying on the
+    // ground (a plane, a disc) hides the grid under it.
+    PipelineSpec {
+        bias: (16, 6.0),
+        ..see_through(
+            PipelineKind::Grid,
+            "grid pipeline",
+            "grid_vs",
+            "grid_fs",
+            VertexInput::None,
+            Layout::Frame,
+        )
+    },
+    PipelineSpec {
+        topology: LINES,
+        ..see_through(
+            PipelineKind::Lines,
+            "line pipeline",
+            "line_vs",
+            "line_fs",
+            VertexInput::Line,
+            Layout::Frame,
+        )
+    },
+    see_through(
+        PipelineKind::Tints,
+        "overlay tint pipeline",
+        "line_vs",
+        "line_fs",
+        VertexInput::Line,
+        Layout::Frame,
+    ),
+    see_through(
+        PipelineKind::Sprites,
+        "overlay sprite pipeline",
+        "sprite_vs",
+        "sprite_fs",
+        VertexInput::Sprite,
+        Layout::Frame,
+    ),
+    PipelineSpec {
+        depth: Depth::Always,
+        ..see_through(
+            PipelineKind::SpritesOnTop,
+            "overlay sprite on top pipeline",
+            "sprite_vs",
+            "sprite_fs",
+            VertexInput::Sprite,
+            Layout::Frame,
+        )
+    },
+    // Faces are pushed very slightly back so their own edges, at exactly
+    // the same depth, are drawn cleanly on top instead of flickering.
+    PipelineSpec {
+        blend: false,
+        depth: Depth::TestAndWrite,
+        bias: (4, 2.0),
+        targets: Targets::ColourAndFacing,
+        ..see_through(
+            PipelineKind::MeshFaces,
+            "object face pipeline",
+            "mesh_face_vs",
+            "mesh_face_fs",
+            VertexInput::Mesh,
+            Layout::Object,
+        )
+    },
+    PipelineSpec {
+        fragment: None,
+        blend: false,
+        depth: Depth::TestAndWrite,
+        targets: Targets::DepthOnly,
+        ..see_through(
+            PipelineKind::MeshPickDepth,
+            "object pick depth pipeline",
+            "mesh_face_vs",
+            "mesh_face_fs",
+            VertexInput::Mesh,
+            Layout::Object,
+        )
+    },
+    PipelineSpec {
+        topology: LINES,
+        ..see_through(
+            PipelineKind::MeshLines,
+            "object edge pipeline",
+            "mesh_line_vs",
+            "line_fs",
+            VertexInput::Mesh,
+            Layout::Object,
+        )
+    },
+    PipelineSpec {
+        needs_vertex_storage: true,
+        ..see_through(
+            PipelineKind::MeshWideLines,
+            "object wide edge pipeline",
+            "mesh_wide_line_vs",
+            "line_fs",
+            VertexInput::None,
+            Layout::WideEdges,
+        )
+    },
+    see_through(
+        PipelineKind::MeshPoints,
+        "object point pipeline",
+        "mesh_point_vs",
+        "sprite_fs",
+        VertexInput::MeshPoint,
+        Layout::Object,
+    ),
+    PipelineSpec {
+        blend: false,
+        depth: Depth::TestAndWrite,
+        targets: Targets::ColourAndFacing,
+        ..see_through(
+            PipelineKind::MeshOutline,
+            "object outline pipeline",
+            "outline_vs",
+            "outline_fs",
+            VertexInput::Outline,
+            Layout::Object,
+        )
+    },
+    PipelineSpec {
+        depth: Depth::None,
+        ..see_through(
+            PipelineKind::Cavity,
+            "cavity pipeline",
+            "cavity_vs",
+            "cavity_fs",
+            VertexInput::None,
+            Layout::Screen,
+        )
+    },
+    PipelineSpec {
+        depth: Depth::None,
+        ..see_through(
+            PipelineKind::SelectionOutline,
+            "selection outline pipeline",
+            "cavity_vs",
+            "selection_fs",
+            VertexInput::None,
+            Layout::Screen,
+        )
+    },
+];
+
+#[cfg(test)]
 impl PipelineKind {
-    /// Whether it draws an object's mesh, and so reads the object's
-    /// placement (bind group 1).
-    pub(crate) fn per_object(self) -> bool {
-        matches!(
-            self,
-            Self::MeshFaces
-                | Self::MeshPickDepth
-                | Self::MeshLines
-                | Self::MeshWideLines
-                | Self::MeshPoints
-                | Self::MeshOutline
-        )
-    }
-
-    /// Whether it is drawn in the first stage, with the surfaces: it also
-    /// writes the facing image cavity reads.
-    pub(crate) fn writes_facing(self) -> bool {
-        matches!(
-            self,
-            Self::Sky | Self::Faces | Self::MeshFaces | Self::MeshOutline
-        )
+    /// Its entry in [`SPECS`].
+    pub(crate) fn spec(self) -> &'static PipelineSpec {
+        &SPECS[self as usize]
     }
 }
 
-/// Builds the pipeline for one kind of geometry.
-pub(crate) fn create_pipeline(
+impl PipelineSpec {
+    /// Whether the spec makes sense, with a plain message saying what's
+    /// wrong if not. `entry_points` are the shader's.
+    pub(crate) fn check(&self, entry_points: &[&str]) -> Result<(), String> {
+        let name = self.label;
+        let fail = |why: &str| Err(format!("The {name} is set up wrongly: {why}."));
+        if !entry_points.contains(&self.vertex) {
+            return fail(&format!("the shader has no \"{}\"", self.vertex));
+        }
+        if let Some(fragment) = self.fragment
+            && !entry_points.contains(&fragment)
+        {
+            return fail(&format!("the shader has no \"{fragment}\""));
+        }
+        match (self.targets, self.fragment) {
+            (Targets::DepthOnly, Some(_)) => {
+                return fail("drawing depth only, it can't have a fragment shader");
+            }
+            (Targets::DepthOnly, None) => {}
+            (_, None) => return fail("drawing colour, it needs a fragment shader"),
+            _ => {}
+        }
+        if self.targets == Targets::DepthOnly && self.depth != Depth::TestAndWrite {
+            return fail("drawing depth only, it must write depth");
+        }
+        if (self.layout == Layout::Screen) != (self.depth == Depth::None) {
+            return fail("screen effects, and only they, are drawn without depth");
+        }
+        if self.layout == Layout::Screen && self.targets != Targets::Colour {
+            return fail("a screen effect reads the facing image, so it can only draw colour");
+        }
+        if self.targets == Targets::ColourAndFacing && self.blend {
+            return fail("the facing image holds flags, which mustn't be blended");
+        }
+        if self.layout == Layout::WideEdges
+            && (self.input != VertexInput::None || !self.needs_vertex_storage)
+        {
+            return fail("strips read their vertices from storage");
+        }
+        let per_object = matches!(
+            self.input,
+            VertexInput::Mesh | VertexInput::MeshPoint | VertexInput::Outline
+        );
+        if per_object && self.layout != Layout::Object {
+            return fail("it draws an object's mesh, so it needs the object's placement");
+        }
+        Ok(())
+    }
+}
+
+/// What the GPU can do that the renderer depends on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GpuSupport {
+    /// Samples per pixel for smooth edges: 4, or 1 for none.
+    pub sample_count: u32,
+    /// Whether vertex shaders can read storage buffers (wgpu's
+    /// `VERTEX_STORAGE`): edges are then drawn as strips a set width
+    /// (decision 0221), otherwise as one-pixel lines.
+    pub vertex_storage: bool,
+}
+
+impl GpuSupport {
+    /// What `adapter` supports.
+    pub fn of(adapter: &wgpu::Adapter) -> Self {
+        Self {
+            sample_count: crate::best_sample_count(adapter),
+            vertex_storage: adapter
+                .get_downlevel_capabilities()
+                .flags
+                .contains(wgpu::DownlevelFlags::VERTEX_STORAGE),
+        }
+    }
+}
+
+thread_local! {
+    /// How many pipelines were made on this thread, for tests.
+    static MADE: Cell<u64> = const { Cell::new(0) };
+}
+
+/// The shader, its bind group layouts and every pipeline, made once per
+/// device and shared (an [`Arc`]) by every renderer on it: the views of
+/// every scene tab and the Material mode's previews.
+#[derive(Debug)]
+pub struct Pipelines {
+    sample_count: u32,
+    vertex_storage: bool,
+    pub(crate) frame_layout: wgpu::BindGroupLayout,
+    pub(crate) object_layout: wgpu::BindGroupLayout,
+    /// How a mesh's vertices and edges are bound for its strips.
+    pub(crate) edge_layout: wgpu::BindGroupLayout,
+    /// How the screen effects read a target's facing image.
+    pub(crate) screen_layout: wgpu::BindGroupLayout,
+    /// By [`PipelineKind`]; `None` where the GPU can't run it.
+    pipelines: Vec<Option<wgpu::RenderPipeline>>,
+    /// Bytes between objects' placements in a uniform buffer (the GPU's
+    /// alignment for them).
+    pub(crate) object_stride: u64,
+}
+
+impl Pipelines {
+    /// Makes the shader and every pipeline on `device`. A broken entry in
+    /// the table stops a debug build with a plain message.
+    pub fn new(device: &wgpu::Device, support: GpuSupport) -> Arc<Self> {
+        let sample_count = if support.sample_count == 4 { 4 } else { 1 };
+        // The adapter may allow storage in vertex shaders while the device
+        // was asked for lower limits.
+        let vertex_storage =
+            support.vertex_storage && device.limits().max_storage_buffers_per_shader_stage >= 2;
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("viewport shader"),
+            source: wgpu::ShaderSource::Wgsl(SHADER_SOURCE.into()),
+        });
+        if cfg!(debug_assertions) {
+            let entry_points = shader_entry_points();
+            let names: Vec<&str> = entry_points.iter().map(String::as_str).collect();
+            for spec in &SPECS {
+                if let Err(why) = spec.check(&names) {
+                    panic!("{why}");
+                }
+            }
+        }
+        let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("frame layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let object_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("object layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: wgpu::BufferSize::new(
+                            std::mem::size_of::<ObjectUniforms>() as u64,
+                        ),
+                    },
+                    count: None,
+                },
+                // The numbered checker, or a painted surface's colour.
+                texture_entry(1),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                // A painted surface's roughness and metal, and its glow
+                // (decision 0207).
+                texture_entry(3),
+                texture_entry(4),
+            ],
+        });
+        let screen_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("screen effects layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            }],
+        });
+        // A mesh's vertices and edges, read as storage by the edges'
+        // strips (decision 0221).
+        let storage = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        };
+        let edge_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("mesh edges layout"),
+            entries: &[storage(0), storage(1)],
+        });
+        let pipeline_layout = |label, groups: &[&wgpu::BindGroupLayout]| {
+            let groups: Vec<Option<&wgpu::BindGroupLayout>> =
+                groups.iter().copied().map(Some).collect();
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(label),
+                bind_group_layouts: &groups,
+                immediate_size: 0,
+            })
+        };
+        let frame_only = pipeline_layout("viewport layout", &[&frame_layout]);
+        let object = pipeline_layout("object layout", &[&frame_layout, &object_layout]);
+        let wide = pipeline_layout(
+            "wide edge layout",
+            &[&frame_layout, &object_layout, &edge_layout],
+        );
+        let screen = pipeline_layout("screen effects layout", &[&frame_layout, &screen_layout]);
+        let pipelines = SPECS
+            .iter()
+            .map(|spec| {
+                if spec.needs_vertex_storage && !vertex_storage {
+                    return None;
+                }
+                let layout = match spec.layout {
+                    Layout::Frame => &frame_only,
+                    Layout::Object => &object,
+                    Layout::WideEdges => &wide,
+                    Layout::Screen => &screen,
+                };
+                Some(build(device, layout, &shader, sample_count, spec))
+            })
+            .collect();
+        let alignment = u64::from(device.limits().min_uniform_buffer_offset_alignment).max(1);
+        let size = std::mem::size_of::<ObjectUniforms>() as u64;
+        Arc::new(Self {
+            sample_count,
+            vertex_storage,
+            frame_layout,
+            object_layout,
+            edge_layout,
+            screen_layout,
+            pipelines,
+            object_stride: size.div_ceil(alignment) * alignment,
+        })
+    }
+
+    /// The pipeline for `kind`, if the GPU can run it.
+    pub(crate) fn get(&self, kind: PipelineKind) -> Option<&wgpu::RenderPipeline> {
+        self.pipelines.get(kind as usize).and_then(Option::as_ref)
+    }
+
+    /// Samples per pixel the pipelines draw with.
+    pub fn sample_count(&self) -> u32 {
+        self.sample_count
+    }
+
+    /// Whether edges are drawn as strips (the GPU reads storage in vertex
+    /// shaders); otherwise as one-pixel lines.
+    pub fn vertex_storage(&self) -> bool {
+        self.vertex_storage
+    }
+
+    /// How many pipelines have been made on this thread so far: making a
+    /// renderer that shares [`Pipelines`] adds none.
+    pub fn made_on_this_thread() -> u64 {
+        MADE.with(Cell::get)
+    }
+}
+
+/// The names of the shader's entry points.
+pub(crate) fn shader_entry_points() -> Vec<String> {
+    wgpu::naga::front::wgsl::parse_str(SHADER_SOURCE)
+        .map(|module| module.entry_points.iter().map(|e| e.name.clone()).collect())
+        .unwrap_or_default()
+}
+
+/// The object layout's entry for a texture at `binding`.
+fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
+/// Builds one pipeline from its spec.
+fn build(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
     shader: &wgpu::ShaderModule,
     sample_count: u32,
-    kind: PipelineKind,
+    spec: &PipelineSpec,
 ) -> wgpu::RenderPipeline {
-    let line_buffers: &[Option<wgpu::VertexBufferLayout<'static>>] = &[Some(LineVertex::LAYOUT)];
-    let face_buffers: &[Option<wgpu::VertexBufferLayout<'static>>] = &[Some(FaceVertex::LAYOUT)];
-    let sprite_buffers: &[Option<wgpu::VertexBufferLayout<'static>>] = &[Some(Sprite::LAYOUT)];
-    let mesh_buffers: &[Option<wgpu::VertexBufferLayout<'static>>] = &[Some(MeshVertex::LAYOUT)];
-    let point_buffers: &[Option<wgpu::VertexBufferLayout<'static>>] =
-        &[Some(MeshVertex::POINT_LAYOUT)];
-    let outline_buffers: &[Option<wgpu::VertexBufferLayout<'static>>] =
-        &[Some(crate::outline::OutlineVertex::LAYOUT)];
-    let (label, vs, fs, topology, buffers) = match kind {
-        PipelineKind::Sky => (
-            "sky pipeline",
-            "sky_vs",
-            "sky_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            &[][..],
-        ),
-        PipelineKind::Faces | PipelineKind::PickDepth => (
-            if kind == PipelineKind::Faces {
-                "face pipeline"
-            } else {
-                "pick depth pipeline"
-            },
-            "face_vs",
-            "face_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            face_buffers,
-        ),
-        PipelineKind::Grid => (
-            "grid pipeline",
-            "grid_vs",
-            "grid_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            &[][..],
-        ),
-        PipelineKind::Lines => (
-            "line pipeline",
-            "line_vs",
-            "line_fs",
-            wgpu::PrimitiveTopology::LineList,
-            line_buffers,
-        ),
-        PipelineKind::Tints => (
-            "overlay tint pipeline",
-            "line_vs",
-            "line_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            line_buffers,
-        ),
-        PipelineKind::Sprites | PipelineKind::SpritesOnTop => (
-            "overlay sprite pipeline",
-            "sprite_vs",
-            "sprite_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            sprite_buffers,
-        ),
-        PipelineKind::MeshFaces | PipelineKind::MeshPickDepth => (
-            if kind == PipelineKind::MeshFaces {
-                "object face pipeline"
-            } else {
-                "object pick depth pipeline"
-            },
-            "mesh_face_vs",
-            "mesh_face_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            mesh_buffers,
-        ),
-        PipelineKind::MeshLines => (
-            "object edge pipeline",
-            "mesh_line_vs",
-            "line_fs",
-            wgpu::PrimitiveTopology::LineList,
-            mesh_buffers,
-        ),
-        PipelineKind::MeshWideLines => (
-            "object wide edge pipeline",
-            "mesh_wide_line_vs",
-            "line_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            &[][..],
-        ),
-        PipelineKind::MeshPoints => (
-            "object point pipeline",
-            "mesh_point_vs",
-            "sprite_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            point_buffers,
-        ),
-        PipelineKind::MeshOutline => (
-            "object outline pipeline",
-            "outline_vs",
-            "outline_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            outline_buffers,
-        ),
-        PipelineKind::Cavity => (
-            "cavity pipeline",
-            "cavity_vs",
-            "cavity_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            &[][..],
-        ),
-        PipelineKind::SelectionOutline => (
-            "selection outline pipeline",
-            "cavity_vs",
-            "selection_fs",
-            wgpu::PrimitiveTopology::TriangleList,
-            &[][..],
-        ),
+    MADE.with(|made| made.set(made.get() + 1));
+    let buffers: &[Option<wgpu::VertexBufferLayout<'static>>] = match spec.input {
+        VertexInput::None => &[],
+        VertexInput::Line => &[Some(LineVertex::LAYOUT)],
+        VertexInput::Sprite => &[Some(Sprite::LAYOUT)],
+        VertexInput::Mesh => &[Some(MeshVertex::LAYOUT)],
+        VertexInput::MeshPoint => &[Some(MeshVertex::POINT_LAYOUT)],
+        VertexInput::Outline => &[Some(OutlineVertex::LAYOUT)],
     };
-    let blend = matches!(
-        kind,
-        PipelineKind::Grid
-            | PipelineKind::Lines
-            | PipelineKind::Tints
-            | PipelineKind::Sprites
-            | PipelineKind::SpritesOnTop
-            | PipelineKind::MeshLines
-            | PipelineKind::MeshWideLines
-            | PipelineKind::MeshPoints
-            | PipelineKind::Cavity
-            | PipelineKind::SelectionOutline
-    )
-    .then_some(wgpu::BlendState::ALPHA_BLENDING);
-    let picking = matches!(kind, PipelineKind::PickDepth | PipelineKind::MeshPickDepth);
-    let faces = matches!(
-        kind,
-        PipelineKind::Faces
-            | PipelineKind::PickDepth
-            | PipelineKind::MeshFaces
-            | PipelineKind::MeshPickDepth
-            | PipelineKind::MeshOutline
-    );
-    let depth_write = faces;
-    let depth_compare = if matches!(kind, PipelineKind::Sky | PipelineKind::SpritesOnTop) {
-        wgpu::CompareFunction::Always
-    } else {
-        wgpu::CompareFunction::LessEqual
-    };
-    // Faces are pushed very slightly back so their own edges, at exactly
-    // the same depth, are drawn cleanly on top instead of flickering. The
-    // grid is pushed back further still, so a shape lying on the ground
-    // (a plane, a disc) hides the grid under it.
-    let bias = match kind {
-        PipelineKind::Faces | PipelineKind::MeshFaces => wgpu::DepthBiasState {
-            constant: 4,
-            slope_scale: 2.0,
-            clamp: 0.0,
-        },
-        PipelineKind::Grid => wgpu::DepthBiasState {
-            constant: 16,
-            slope_scale: 6.0,
-            clamp: 0.0,
-        },
-        _ => wgpu::DepthBiasState::default(),
-    };
-    let color = Some(wgpu::ColorTargetState {
+    let colour = Some(wgpu::ColorTargetState {
         format: COLOR_FORMAT,
-        blend,
+        blend: spec.blend.then_some(wgpu::BlendState::ALPHA_BLENDING),
         write_mask: wgpu::ColorWrites::ALL,
     });
-    let color_only = [color.clone()];
+    let colour_only = [colour.clone()];
     let with_facing = [
-        color,
+        colour,
         Some(wgpu::ColorTargetState {
             format: FACING_FORMAT,
             blend: None,
             write_mask: wgpu::ColorWrites::ALL,
         }),
     ];
+    let depth_only = spec.targets == Targets::DepthOnly;
+    let depth_stencil = match spec.depth {
+        Depth::None => None,
+        depth => Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(depth == Depth::TestAndWrite),
+            depth_compare: Some(if depth == Depth::Always {
+                wgpu::CompareFunction::Always
+            } else {
+                wgpu::CompareFunction::LessEqual
+            }),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState {
+                constant: spec.bias.0,
+                slope_scale: spec.bias.1,
+                clamp: 0.0,
+            },
+        }),
+    };
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
+        label: Some(spec.label),
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module: shader,
-            entry_point: Some(vs),
+            entry_point: Some(spec.vertex),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             buffers,
         },
         primitive: wgpu::PrimitiveState {
-            topology,
+            topology: spec.topology,
             // Both sides of every face are drawn: flat and open shapes (a
             // plane, a cylinder without ends) must show from behind too.
             cull_mode: None,
             ..Default::default()
         },
-        // Cavity and the selection's outline are drawn in a stage of
-        // their own, with no depth.
-        depth_stencil: (!matches!(kind, PipelineKind::Cavity | PipelineKind::SelectionOutline))
-            .then_some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(depth_write),
-                depth_compare: Some(depth_compare),
-                stencil: wgpu::StencilState::default(),
-                bias,
-            }),
+        depth_stencil,
         multisample: wgpu::MultisampleState {
-            count: if picking { 1 } else { sample_count },
+            count: if depth_only { 1 } else { sample_count },
             ..Default::default()
         },
-        // Picking only needs depth: no colour, no fragment shader.
-        fragment: (!picking).then_some(wgpu::FragmentState {
+        fragment: spec.fragment.map(|entry| wgpu::FragmentState {
             module: shader,
-            entry_point: Some(fs),
+            entry_point: Some(entry),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: if kind.writes_facing() {
+            targets: if spec.targets == Targets::ColourAndFacing {
                 &with_facing
             } else {
-                &color_only
+                &colour_only
             },
         }),
         multiview_mask: None,
         cache: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names() -> Vec<String> {
+        shader_entry_points()
+    }
+
+    #[test]
+    fn the_table_is_in_kind_order_and_every_entry_is_sound() {
+        let entry_points = names();
+        let names: Vec<&str> = entry_points.iter().map(String::as_str).collect();
+        for (i, spec) in SPECS.iter().enumerate() {
+            assert_eq!(spec.kind as usize, i, "{}", spec.label);
+            assert_eq!(spec.kind.spec(), spec);
+            spec.check(&names).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_broken_spec_is_refused_with_a_plain_message() {
+        let entry_points = names();
+        let names: Vec<&str> = entry_points.iter().map(String::as_str).collect();
+        let faces = *PipelineKind::MeshFaces.spec();
+        let broken = [
+            PipelineSpec {
+                vertex: "no_such_vs",
+                ..faces
+            },
+            PipelineSpec {
+                fragment: None,
+                ..faces
+            },
+            PipelineSpec {
+                blend: true,
+                ..faces
+            },
+            PipelineSpec {
+                layout: Layout::Frame,
+                ..faces
+            },
+            PipelineSpec {
+                depth: Depth::None,
+                ..faces
+            },
+            PipelineSpec {
+                targets: Targets::ColourAndFacing,
+                ..*PipelineKind::Cavity.spec()
+            },
+            PipelineSpec {
+                fragment: Some("mesh_face_fs"),
+                ..*PipelineKind::MeshPickDepth.spec()
+            },
+            PipelineSpec {
+                needs_vertex_storage: false,
+                ..*PipelineKind::MeshWideLines.spec()
+            },
+        ];
+        for spec in broken {
+            let why = spec.check(&names).unwrap_err();
+            assert!(why.starts_with("The ") && why.contains("is set up wrongly: "), "{why}");
+            assert!(why.ends_with('.'), "{why}");
+        }
+    }
+
+    #[test]
+    fn only_the_strips_need_storage_in_vertex_shaders() {
+        let needing: Vec<PipelineKind> = SPECS
+            .iter()
+            .filter(|s| s.needs_vertex_storage)
+            .map(|s| s.kind)
+            .collect();
+        assert_eq!(needing, [PipelineKind::MeshWideLines]);
+    }
 }

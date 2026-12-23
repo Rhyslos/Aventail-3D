@@ -9,8 +9,7 @@
 
 use glam::{Vec2, Vec3};
 use render::{
-    FrameParams, PickRequest, TEST_CUBE_SIZE, ViewportRenderer, ViewportTarget, best_sample_count,
-    read_pixels,
+    FrameParams, FrameSetup, GpuSupport, PickRequest, ViewportRenderer, ViewportTarget, read_pixels,
 };
 use tools::Camera;
 
@@ -58,6 +57,139 @@ fn gpu() -> Option<Gpu> {
     found
 }
 
+/// Edge length of the test cube, in centimetres (2 m), standing on the
+/// grid at the origin.
+const TEST_CUBE_SIZE: f32 = 200.0;
+/// The key of the test cube's mesh.
+const TEST_CUBE_KEY: u64 = u64::MAX;
+
+/// A renderer with the switches the tests set, kept as the frame's setup
+/// is made from them (`FrameSetup`), and the 2 m test cube every test
+/// starts with unless it takes it away.
+struct Renderer {
+    inner: ViewportRenderer,
+    show_faces: bool,
+    show_cavity: bool,
+    show_grid: bool,
+    edge_width: f32,
+    selection_outline: ([f32; 3], f32),
+    test_cube: bool,
+    draws: Vec<render::MeshDraw>,
+}
+
+impl From<ViewportRenderer> for Renderer {
+    fn from(inner: ViewportRenderer) -> Self {
+        Self {
+            inner,
+            show_faces: true,
+            show_cavity: false,
+            show_grid: true,
+            edge_width: 1.0,
+            selection_outline: ([0.0; 3], 0.0),
+            test_cube: false,
+            draws: Vec::new(),
+        }
+    }
+}
+
+impl std::ops::Deref for Renderer {
+    type Target = ViewportRenderer;
+    fn deref(&self) -> &ViewportRenderer {
+        &self.inner
+    }
+}
+
+impl std::ops::DerefMut for Renderer {
+    fn deref_mut(&mut self) -> &mut ViewportRenderer {
+        &mut self.inner
+    }
+}
+
+impl Renderer {
+    /// A renderer showing the test cube: a cube mesh, grey with faint
+    /// edges.
+    fn with_test_cube(gpu: &Gpu, support: GpuSupport) -> Self {
+        let mut renderer = Self::from(ViewportRenderer::new(&gpu.device, support));
+        let cube = mesh::PrimitiveKind::Cube.standard().mesh();
+        renderer.set_mesh(&gpu.device, TEST_CUBE_KEY, &render::MeshGeometry::new(&cube));
+        renderer.test_cube = true;
+        renderer.place(gpu);
+        renderer
+    }
+
+    fn place(&mut self, gpu: &Gpu) {
+        self.place_on(&gpu.device, &gpu.queue);
+    }
+
+    /// Places the objects drawn, with the test cube if it's there.
+    fn place_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        let mut all = self.draws.clone();
+        if self.test_cube {
+            all.push(render::MeshDraw {
+                key: TEST_CUBE_KEY,
+                model: glam::Mat4::from_scale(Vec3::splat(TEST_CUBE_SIZE / 100.0)),
+                edge_color: render::EDGE_COLOR,
+                edges: true,
+                faces: true,
+                points: None,
+                faintest: 0.0,
+                palette: [0; render::PALETTE_SIZE],
+                surface: render::SurfaceDraw::Plain,
+                outline: None,
+                selected: false,
+            });
+        }
+        self.inner.set_draws(device, queue, 0, &all);
+    }
+
+    fn remove_test_cube(&mut self, gpu: &Gpu) {
+        self.test_cube = false;
+        self.place(gpu);
+    }
+
+    fn set_draws(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, draws: &[render::MeshDraw]) {
+        self.draws = draws.to_vec();
+        self.place_on(device, queue);
+    }
+
+    fn set_show_faces(&mut self, show: bool) {
+        self.show_faces = show;
+    }
+
+    fn shows_faces(&self) -> bool {
+        self.show_faces
+    }
+
+    fn set_show_cavity(&mut self, show: bool) {
+        self.show_cavity = show;
+    }
+
+    fn set_show_grid(&mut self, show: bool) {
+        self.show_grid = show;
+    }
+
+    fn set_edge_width(&mut self, width: f32) {
+        self.edge_width = width;
+    }
+
+    fn set_selection_outline(&mut self, color: [f32; 4], width: f32) {
+        self.selection_outline = ([color[0], color[1], color[2]], width);
+    }
+
+    /// Draws a frame with the switches set.
+    fn draw(&self, gpu: &Gpu, target: &ViewportTarget, frame: FrameParams) -> render::FrameStats {
+        let setup = FrameSetup {
+            show_faces: self.show_faces,
+            show_cavity: self.show_cavity,
+            show_grid: self.show_grid,
+            edge_width: self.edge_width,
+            selection_outline: self.selection_outline,
+            ..FrameSetup::new(frame)
+        };
+        self.inner.render(&gpu.device, &gpu.queue, target, &setup)
+    }
+}
+
 /// A rendered image and the camera that produced it.
 struct Shot {
     pixels: Vec<u8>,
@@ -91,7 +223,7 @@ fn brightness(p: [u8; 4]) -> i32 {
 /// Renders what `camera` sees, with the grid around `focus`.
 fn render(
     gpu: &Gpu,
-    renderer: &ViewportRenderer,
+    renderer: &Renderer,
     target: &ViewportTarget,
     camera: Camera,
     focus: Vec3,
@@ -101,7 +233,7 @@ fn render(
 
 fn render_with(
     gpu: &Gpu,
-    renderer: &ViewportRenderer,
+    renderer: &Renderer,
     target: &ViewportTarget,
     camera: Camera,
     focus: Vec3,
@@ -121,7 +253,7 @@ fn render_with(
 /// Renders with a viewport look (decision 0230).
 fn render_look(
     gpu: &Gpu,
-    renderer: &ViewportRenderer,
+    renderer: &Renderer,
     target: &ViewportTarget,
     camera: Camera,
     focus: Vec3,
@@ -141,7 +273,7 @@ fn render_look(
         grid_plane: render::GROUND_PLANE,
         look,
     };
-    renderer.render(&gpu.device, &gpu.queue, target, &params);
+    renderer.draw(gpu, target, params);
     let pixels = read_pixels(&gpu.device, &gpu.queue, target).unwrap();
     // Set DUMP_DIR to a folder to save every rendered frame there as a PPM
     // image, for looking at what a failing test saw.
@@ -163,8 +295,8 @@ fn render_look(
     }
 }
 
-fn setup(gpu: &Gpu, size: [u32; 2]) -> (ViewportRenderer, ViewportTarget) {
-    let renderer = ViewportRenderer::new(&gpu.device, best_sample_count(&gpu.adapter));
+fn setup(gpu: &Gpu, size: [u32; 2]) -> (Renderer, ViewportTarget) {
+    let renderer = Renderer::with_test_cube(gpu, GpuSupport::of(&gpu.adapter));
     let target = renderer.create_target(&gpu.device, size);
     (renderer, target)
 }
@@ -506,7 +638,7 @@ fn a_broken_pick_request_is_refused() {
 
 /// Renders a flat front view (looking along +Y) of the test cube, with
 /// the grid standing upright in the X–Z plane.
-fn render_front(gpu: &Gpu, renderer: &ViewportRenderer, target: &ViewportTarget) -> Shot {
+fn render_front(gpu: &Gpu, renderer: &Renderer, target: &ViewportTarget) -> Shot {
     let view = tools::Navigator::for_view(tools::ViewKind::Front);
     let camera = *view.camera();
     let size = target.size();
@@ -522,7 +654,7 @@ fn render_front(gpu: &Gpu, renderer: &ViewportRenderer, target: &ViewportTarget)
         grid_plane: [Vec3::X, Vec3::Z],
         look: render::FrameLook::default(),
     };
-    renderer.render(&gpu.device, &gpu.queue, target, &params);
+    renderer.draw(gpu, target, params);
     let pixels = read_pixels(&gpu.device, &gpu.queue, target).unwrap();
     Shot {
         pixels,
@@ -585,7 +717,7 @@ fn without_a_shape_only_the_backdrop_is_drawn_and_nothing_is_picked() {
         .project(centre, Vec2::new(320.0, 200.0))
         .expect("in view");
     let with_cube = render(&gpu, &renderer, &target, camera, Vec3::ZERO);
-    renderer.set_shape(&gpu.device, &render::Shape::default());
+    renderer.remove_test_cube(&gpu);
     let without = render(&gpu, &renderer, &target, camera, Vec3::ZERO);
     assert!(
         brightness(with_cube.at(centre)) > brightness(without.at(centre)) + 60,
@@ -718,8 +850,8 @@ fn lines_on_top_show_through_surfaces() {
 // ---------------------------------------------------------- object meshes ---
 
 /// The cube as an object mesh, the renderer's own test cube removed.
-fn with_object_cube(gpu: &Gpu, renderer: &mut ViewportRenderer) -> render::MeshGeometry {
-    renderer.set_shape(&gpu.device, &render::Shape::default());
+fn with_object_cube(gpu: &Gpu, renderer: &mut Renderer) -> render::MeshGeometry {
+    renderer.remove_test_cube(gpu);
     let cube = mesh::PrimitiveKind::Cube.standard().mesh();
     let geometry = render::MeshGeometry::new(&cube);
     renderer.set_mesh(&gpu.device, 7, &geometry);
@@ -1290,7 +1422,7 @@ fn paint_previews_light_and_show_the_painting_their_own_way() {
     with_object_cube(&gpu, &mut renderer);
     let camera = Camera::default();
     let a = Vec3::new(-25.0, -50.0, 40.0);
-    let show = |renderer: &mut render::ViewportRenderer, preview| {
+    let show = |renderer: &mut Renderer, preview| {
         let mut textures = [0u64; render::PALETTE_SIZE];
         textures[0] = 7;
         let draw = render::MeshDraw {
@@ -1364,7 +1496,7 @@ fn the_realistic_preview_shows_metal_and_glow() {
     with_object_cube(&gpu, &mut renderer);
     let camera = Camera::default();
     let a = Vec3::new(-25.0, -50.0, 40.0);
-    let show = |renderer: &mut render::ViewportRenderer, preview, light| {
+    let show = |renderer: &mut Renderer, preview, light| {
         let mut textures = [0u64; render::PALETTE_SIZE];
         textures[0] = 7;
         let draw = render::MeshDraw {
@@ -1438,7 +1570,7 @@ fn height_and_glow_each_show_on_their_own() {
     with_object_cube(&gpu, &mut renderer);
     let camera = Camera::default();
     let a = Vec3::new(-25.0, -50.0, 40.0);
-    let show = |renderer: &mut render::ViewportRenderer, preview| {
+    let show = |renderer: &mut Renderer, preview| {
         let mut textures = [0u64; render::PALETTE_SIZE];
         textures[0] = 7;
         let draw = render::MeshDraw {
@@ -1497,7 +1629,7 @@ fn painted_height_catches_the_light() {
     let (mut renderer, target) = setup(&gpu, [320, 200]);
     with_object_cube(&gpu, &mut renderer);
     let camera = Camera::default();
-    let show = |renderer: &mut render::ViewportRenderer, bump: f32| {
+    let show = |renderer: &mut Renderer, bump: f32| {
         let mut textures = [0u64; render::PALETTE_SIZE];
         textures[0] = 7;
         let draw = render::MeshDraw {
@@ -1552,7 +1684,7 @@ fn shiny_metal_reflects_its_surroundings_and_exposure_brightens() {
     let (mut renderer, target) = setup(&gpu, [320, 200]);
     with_object_cube(&gpu, &mut renderer);
     let camera = Camera::default();
-    let show = |renderer: &mut render::ViewportRenderer, environment: u32, exposure: f32| {
+    let show = |renderer: &mut Renderer, environment: u32, exposure: f32| {
         let mut textures = [0u64; render::PALETTE_SIZE];
         textures[0] = 7;
         let draw = render::MeshDraw {
@@ -1602,7 +1734,7 @@ fn shiny_metal_reflects_its_surroundings_and_exposure_brightens() {
 fn a_cube_with_rounded_corners_is_drawn_without_holes() {
     let Some(gpu) = gpu() else { return };
     let (mut renderer, target) = setup(&gpu, [480, 360]);
-    renderer.set_shape(&gpu.device, &render::Shape::default());
+    renderer.remove_test_cube(&gpu);
     let mut cube = mesh::PrimitiveKind::Cube.standard().mesh();
     let edges = cube.edges().to_vec();
     mesh::bevel::bevel_edges(
@@ -1646,7 +1778,7 @@ fn a_cube_with_rounded_corners_is_drawn_without_holes() {
 fn a_remeshed_shape_is_drawn_closed_and_facing_out() {
     let Some(gpu) = gpu() else { return };
     let (mut renderer, target) = setup(&gpu, [480, 360]);
-    renderer.set_shape(&gpu.device, &render::Shape::default());
+    renderer.remove_test_cube(&gpu);
     let torus = mesh::PrimitiveKind::Torus.standard().mesh();
     let remeshed = mesh::remesh::remesh(
         &torus,
@@ -1926,7 +2058,10 @@ fn tab_wake_check() {
     println!();
     println!("Sleeping tabs: waking on {:?}", gpu.adapter.get_info().name);
     let start = Instant::now();
-    let mut renderer = ViewportRenderer::new(&gpu.device, best_sample_count(&gpu.adapter));
+    let mut renderer = Renderer::from(ViewportRenderer::new(
+        &gpu.device,
+        GpuSupport::of(&gpu.adapter),
+    ));
     gpu.device
         .poll(wgpu::PollType::Wait {
             submission_index: None,
@@ -1939,7 +2074,7 @@ fn tab_wake_check() {
         ms(start)
     );
     let target = renderer.create_target(&gpu.device, [1280, 800]);
-    let draw = |renderer: &ViewportRenderer| {
+    let draw = |renderer: &Renderer| {
         let size = target.size();
         let camera = Camera::default();
         let params = FrameParams {
@@ -1954,7 +2089,7 @@ fn tab_wake_check() {
             grid_plane: render::GROUND_PLANE,
             look: render::FrameLook::default(),
         };
-        renderer.render(&gpu.device, &gpu.queue, &target, &params);
+        renderer.draw(&gpu, &target, params);
         read_pixels(&gpu.device, &gpu.queue, &target).unwrap();
     };
     draw(&renderer);
@@ -2047,7 +2182,7 @@ fn each_matcap_shows_its_own_material_and_reads_the_forms() {
     let camera = Camera::default();
     let front = Vec3::new(-25.0, -50.0, 40.0);
     let top = Vec3::new(0.0, 0.0, 100.0);
-    let show = |renderer: &mut render::ViewportRenderer, look: u8, at: Vec3| {
+    let show = |renderer: &mut Renderer, look: u8, at: Vec3| {
         let draw = render::MeshDraw {
             surface: render::SurfaceDraw::Matcap {
                 look,
@@ -2084,7 +2219,7 @@ fn a_masked_part_shows_darker_over_the_matcap() {
     let cube = mesh::PrimitiveKind::Cube.standard().mesh();
     let camera = Camera::default();
     let front = Vec3::new(-25.0, -50.0, 40.0);
-    let show = |renderer: &mut render::ViewportRenderer, masked: bool| {
+    let show = |renderer: &mut Renderer, masked: bool| {
         let draw = render::MeshDraw {
             surface: render::SurfaceDraw::Matcap { look: 0, masked },
             ..place(glam::Mat4::IDENTITY)

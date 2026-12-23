@@ -1,6 +1,6 @@
 //! Finding the 3D point under the mouse.
 //!
-//! The scene's faces are drawn once more, into a one-pixel depth image
+//! The objects' faces are drawn once more, into a one-pixel depth image
 //! whose camera is narrowed to exactly the pixel under the mouse. Reading
 //! that single depth value back and undoing the camera's projection gives
 //! the world position of whatever surface is there.
@@ -156,17 +156,14 @@ impl Picker {
         self.pending.is_some()
     }
 
-    /// Asks what is under `request`'s pixel, drawing `faces` with
-    /// `pipeline` (the depth-only face pipeline), and then whatever
-    /// `meshes` draws (the objects' meshes). Returns `false`, doing
+    /// Asks what is under `request`'s pixel, drawing whatever `meshes`
+    /// draws (the objects' faces, depth only). Returns `false`, doing
     /// nothing, while an earlier question is still in flight or when the
     /// request makes no sense (an empty image, a broken camera).
     pub(crate) fn request(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        pipeline: &wgpu::RenderPipeline,
-        faces: Option<(&wgpu::Buffer, u32)>,
         meshes: &dyn Fn(&mut wgpu::RenderPass<'_>),
         request: PickRequest,
     ) -> bool {
@@ -213,11 +210,6 @@ impl Picker {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, &self.bind_group, &[]);
-            if let Some((buffer, count)) = faces {
-                pass.set_pipeline(pipeline);
-                pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.draw(0..count, 0..1);
-            }
             meshes(&mut pass);
         }
         encoder.copy_texture_to_buffer(

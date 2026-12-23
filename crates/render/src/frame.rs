@@ -104,6 +104,71 @@ pub struct FrameParams {
     pub look: FrameLook,
 }
 
+/// Everything one view's frame is drawn with: the camera, backdrop and
+/// look ([`FrameParams`]) and every switch, in one place (the viewport
+/// overhaul, decision 0316). Make one with [`FrameSetup::new`] and change
+/// the switches that differ.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FrameSetup {
+    /// The camera, backdrop and look.
+    pub frame: FrameParams,
+    /// Which view is drawn: the objects placed for it with
+    /// [`crate::ViewportRenderer::set_draws`] are drawn.
+    pub view: usize,
+    /// Whether objects' faces are drawn. With them off only edges and
+    /// points show, and every edge is seen through the shape: a wireframe
+    /// (decision 0063). Picking still finds the faces.
+    pub show_faces: bool,
+    /// Whether ridges are brightened and creases darkened (cavity,
+    /// [decision 0065](../../../docs/decisions/0065-cavity.md)).
+    pub show_cavity: bool,
+    /// Whether the grid and the ground's axis lines are drawn (decision
+    /// 0223).
+    pub show_grid: bool,
+    /// How wide objects' edges are drawn, in pixels (decision 0221): kept
+    /// between 1 and 8.
+    pub edge_width: f32,
+    /// The selected objects' outline ([`crate::MeshDraw::selected`],
+    /// decision 0220): colour (linear) and width in pixels, kept between
+    /// 0 and 8. A width of 0 draws none.
+    pub selection_outline: ([f32; 3], f32),
+}
+
+impl FrameSetup {
+    /// The standard switches for `frame`: view 0, faces and grid shown,
+    /// no cavity, edges one pixel wide, no selection outline.
+    pub fn new(frame: FrameParams) -> Self {
+        Self {
+            frame,
+            view: 0,
+            show_faces: true,
+            show_cavity: false,
+            show_grid: true,
+            edge_width: 1.0,
+            selection_outline: ([0.0; 3], 0.0),
+        }
+    }
+
+    /// The edge width, kept in range.
+    pub(crate) fn edge_width(&self) -> f32 {
+        if self.edge_width.is_finite() {
+            self.edge_width.clamp(1.0, 8.0)
+        } else {
+            1.0
+        }
+    }
+
+    /// The selection outline's width, kept in range.
+    pub(crate) fn selection_width(&self) -> f32 {
+        let width = self.selection_outline.1;
+        if width.is_finite() {
+            width.clamp(0.0, 8.0)
+        } else {
+            0.0
+        }
+    }
+}
+
 /// The ground's grid plane: X and Y.
 pub const GROUND_PLANE: [Vec3; 2] = [Vec3::X, Vec3::Y];
 
@@ -280,9 +345,20 @@ impl FrameUniforms {
         }
     }
 
+    /// The uniforms for a view drawn with `setup` into an image of `size`
+    /// pixels.
+    pub(crate) fn for_setup(setup: &FrameSetup, size: [u32; 2]) -> Self {
+        let [r, g, b] = setup.selection_outline.0;
+        Self::new(&setup.frame)
+            .with_image_size(size)
+            .with_selection([r, g, b, setup.selection_width()])
+            .with_edge_width(setup.edge_width())
+            .with_grid_shown(setup.show_grid)
+    }
+
     /// The same uniforms with the grid's lines hidden unless `shown` (the
     /// grid's pass may still lay the soft shadows).
-    pub(crate) fn with_grid_shown(mut self, shown: bool) -> Self {
+    fn with_grid_shown(mut self, shown: bool) -> Self {
         if !shown {
             self.grid_colour[3] = 0.0;
         }
@@ -290,21 +366,21 @@ impl FrameUniforms {
     }
 
     /// The same uniforms with objects' edges `width` pixels wide.
-    pub(crate) fn with_edge_width(mut self, width: f32) -> Self {
+    fn with_edge_width(mut self, width: f32) -> Self {
         self.lines[0] = width;
         self
     }
 
     /// The same uniforms with the selection outlined in `outline` (rgb
     /// linear, width in pixels).
-    pub(crate) fn with_selection(mut self, outline: [f32; 4]) -> Self {
+    fn with_selection(mut self, outline: [f32; 4]) -> Self {
         self.selection = outline;
         self
     }
 
     /// The same uniforms for an image of `size` pixels: the overlay draws
     /// points and thick lines a fixed number of pixels wide.
-    pub(crate) fn with_image_size(mut self, size: [u32; 2]) -> Self {
+    fn with_image_size(mut self, size: [u32; 2]) -> Self {
         self.view[1] = size[0].max(1) as f32;
         self.view[2] = size[1].max(1) as f32;
         self
@@ -485,6 +561,45 @@ mod tests {
         assert_eq!(usable_plane([Vec3::X, Vec3::X * 2.0]), GROUND_PLANE);
         assert_eq!(usable_plane([Vec3::NAN, Vec3::Y]), GROUND_PLANE);
         assert_eq!(usable_plane([Vec3::Y, Vec3::Z]), [Vec3::Y, Vec3::Z]);
+    }
+
+    #[test]
+    fn a_setups_switches_reach_the_shader_in_range() {
+        let params = FrameParams {
+            view_projection: Mat4::IDENTITY,
+            camera_position: Vec3::ZERO,
+            focus: Vec3::ZERO,
+            sky_top: [0.0; 3],
+            sky_horizon: [0.0; 3],
+            ground: [0.0; 3],
+            fine_spacing: None,
+            flat_height: None,
+            grid_plane: GROUND_PLANE,
+            look: FrameLook::default(),
+        };
+        let standard = FrameUniforms::for_setup(&FrameSetup::new(params), [640, 400]);
+        assert_eq!(standard.lines[0], 1.0);
+        assert_eq!(standard.selection, [0.0; 4]);
+        assert_eq!(standard.grid_colour[3], 1.0);
+        assert_eq!(standard.view[1..3], [640.0, 400.0]);
+        let wild = FrameSetup {
+            edge_width: f32::NAN,
+            selection_outline: ([1.0, 0.5, 0.0], 99.0),
+            show_grid: false,
+            ..FrameSetup::new(params)
+        };
+        let u = FrameUniforms::for_setup(&wild, [0, 0]);
+        assert_eq!(u.lines[0], 1.0);
+        assert_eq!(u.selection, [1.0, 0.5, 0.0, 8.0]);
+        assert_eq!(u.grid_colour[3], 0.0);
+        assert_eq!(u.view[1..3], [1.0, 1.0], "never a zero-sized image");
+        let thick = FrameSetup {
+            edge_width: 30.0,
+            selection_outline: ([0.0; 3], -2.0),
+            ..FrameSetup::new(params)
+        };
+        let u = FrameUniforms::for_setup(&thick, [1, 1]);
+        assert_eq!((u.lines[0], u.selection[3]), (8.0, 0.0));
     }
 
     #[test]
