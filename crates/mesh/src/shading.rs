@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 
 mod moved;
 
-pub use moved::reshade_moved;
+pub use moved::{reshade_moved, reshade_moved_in_parts};
 
 /// What decides where the shading breaks.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

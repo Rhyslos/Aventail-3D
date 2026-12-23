@@ -4,9 +4,10 @@
 //! decision 0316).
 
 use crate::geometry::{LineVertex, Sprite};
-use crate::mesh_draw::{MeshVertex, ObjectUniforms};
+use crate::mesh_draw::ObjectUniforms;
 use crate::outline::OutlineVertex;
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, FACING_FORMAT, SHADER_SOURCE};
+use crate::streams::{ColdVertex, HotVertex};
 use std::cell::Cell;
 use std::sync::Arc;
 
@@ -61,9 +62,12 @@ pub(crate) enum VertexInput {
     Line,
     /// [`Sprite`] records, one a sprite.
     Sprite,
-    /// [`MeshVertex`] records.
+    /// A mesh's two streams side by side: [`HotVertex`] and
+    /// [`ColdVertex`] records.
     Mesh,
-    /// [`MeshVertex`] records, one a dot.
+    /// A mesh's places alone ([`HotVertex`] records): its one-pixel edges.
+    MeshPlaces,
+    /// [`HotVertex`] records, one a dot.
     MeshPoint,
     /// [`OutlineVertex`] records.
     Outline,
@@ -259,7 +263,7 @@ pub(crate) const SPECS: [PipelineSpec; 14] = [
             "object edge pipeline",
             "mesh_line_vs",
             "line_fs",
-            VertexInput::Mesh,
+            VertexInput::MeshPlaces,
             Layout::Object,
         )
     },
@@ -368,7 +372,10 @@ impl PipelineSpec {
         }
         let per_object = matches!(
             self.input,
-            VertexInput::Mesh | VertexInput::MeshPoint | VertexInput::Outline
+            VertexInput::Mesh
+                | VertexInput::MeshPlaces
+                | VertexInput::MeshPoint
+                | VertexInput::Outline
         );
         if per_object && self.layout != Layout::Object {
             return fail("it draws an object's mesh, so it needs the object's placement");
@@ -621,8 +628,9 @@ fn build(
         VertexInput::None => &[],
         VertexInput::Line => &[Some(LineVertex::LAYOUT)],
         VertexInput::Sprite => &[Some(Sprite::LAYOUT)],
-        VertexInput::Mesh => &[Some(MeshVertex::LAYOUT)],
-        VertexInput::MeshPoint => &[Some(MeshVertex::POINT_LAYOUT)],
+        VertexInput::Mesh => &[Some(HotVertex::LAYOUT), Some(ColdVertex::LAYOUT)],
+        VertexInput::MeshPlaces => &[Some(HotVertex::PLACE_LAYOUT)],
+        VertexInput::MeshPoint => &[Some(HotVertex::POINT_LAYOUT)],
         VertexInput::Outline => &[Some(OutlineVertex::LAYOUT)],
     };
     let colour = Some(wgpu::ColorTargetState {

@@ -82,6 +82,34 @@ pub fn in_parallel_from<T: Send>(
     })
 }
 
+/// Runs `work` over `items` split into parts on several threads when
+/// there are at least `per_thread` for each, every part with where it
+/// starts in `items`: for changing each item on its own (the result is
+/// the same however the items are shared out). Small jobs run on the
+/// calling thread, which also takes the first part of a big one.
+pub fn each_part_mut<T: Send>(
+    items: &mut [T],
+    per_thread: usize,
+    work: impl Fn(usize, &mut [T]) + Sync,
+) {
+    let threads = cores().min(items.len() / per_thread.max(1)).max(1);
+    if threads == 1 {
+        return work(0, items);
+    }
+    let part = items.len().div_ceil(threads);
+    std::thread::scope(|scope| {
+        let work = &work;
+        let mut parts = items.chunks_mut(part).enumerate();
+        let first = parts.next();
+        for (t, items) in parts {
+            scope.spawn(move || work(t * part, items));
+        }
+        if let Some((_, items)) = first {
+            work(0, items);
+        }
+    });
+}
+
 /// The sum of `of` over `0..count`, worked out in blocks of `block` on
 /// several threads: each block added up on its own and the blocks added
 /// in order, so the same on any number of cores.
@@ -187,6 +215,34 @@ mod tests {
         // Back to the computer's own afterwards, and never none.
         assert!(cores() >= 1);
         assert_eq!(with_cores(0, cores), 1);
+    }
+
+    #[test]
+    fn each_part_is_changed_once_with_where_it_starts() {
+        for count in [0, 1, 999, 4_000, 4_001] {
+            for pretend in [1, 2, 3, 7, 64] {
+                let mut items = vec![0usize; count];
+                with_cores(pretend, || {
+                    each_part_mut(&mut items, 1000, |first, part| {
+                        for (i, item) in part.iter_mut().enumerate() {
+                            *item += first + i + 1;
+                        }
+                    });
+                });
+                let expected: Vec<usize> = (1..=count).collect();
+                assert_eq!(items, expected, "{count} items, {pretend} cores");
+            }
+        }
+        // A panic in a part reaches the caller, as on one thread.
+        let caught = std::panic::catch_unwind(|| {
+            let mut items = vec![0u8; 4_000];
+            with_cores(4, || {
+                each_part_mut(&mut items, 1000, |first, _| {
+                    assert!(first < 3_000, "the last")
+                });
+            });
+        });
+        assert!(caught.is_err());
     }
 
     #[test]

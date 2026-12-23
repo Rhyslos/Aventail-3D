@@ -973,8 +973,8 @@ fn moved_points_are_updated_in_place_and_mirrors_shade_the_right_way() {
         let p = taller.position(*v).unwrap();
         taller.set_position(*v, p + Vec3::Z * 100.0);
     }
-    let ranges = geometry.moved(&taller, &taller.moved_since(&cube).unwrap());
-    renderer.update_mesh(&gpu.queue, 7, &geometry, &ranges);
+    let update = geometry.moved(&taller, &taller.moved_since(&cube).unwrap());
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
     let high = Vec3::new(0.0, -50.0, 150.0);
     let shot = render(&gpu, &renderer, &target, camera, NO_GRID);
     assert!(
@@ -2239,8 +2239,8 @@ fn a_masked_part_shows_darker_over_the_matcap() {
     let free = show(&mut renderer, true);
     // Every point fully masked: darker, only the vertices uploaded.
     let shade = vec![255u8; cube.point_slot_count()];
-    let ranges = geometry.shade_points(&cube, &shade, None);
-    renderer.update_mesh(&gpu.queue, 7, &geometry, &ranges);
+    let update = geometry.shade_points(&cube, &shade, None);
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
     let masked = show(&mut renderer, true);
     let sum = |c: [u8; 4]| c[..3].iter().map(|x| u32::from(*x)).sum::<u32>();
     assert!(
@@ -2471,4 +2471,308 @@ fn a_frame_counts_what_it_cost() {
     renderer.set_show_grid(false);
     let bare = renderer.draw(&gpu, &target, frame_for(camera, &target));
     assert_eq!((bare.whole_view_draws, bare.lines), (1, 0));
+}
+
+// ------------------------------------------ the overhaul's two streams ---
+
+/// The points of `mesh` within `reach` of `middle` pushed outwards, as a
+/// sculpting dab does.
+fn dabbed(mesh: &mesh::Mesh, middle: Vec3, reach: f32) -> mesh::Mesh {
+    let centre = mesh.bounds().unwrap().centre();
+    let moves: Vec<(mesh::VertexId, Vec3)> = mesh
+        .vertices()
+        .filter(|(_, p)| p.distance(middle) < reach)
+        .map(|(v, p)| {
+            let out = (p - centre).normalize_or_zero();
+            (v, p + out * 12.0 * (1.0 - p.distance(middle) / reach))
+        })
+        .collect();
+    assert!(!moves.is_empty());
+    let mut after = mesh.clone();
+    after.set_positions(&moves);
+    after
+}
+
+/// The most any colour of any pixel differs between two pictures.
+fn most_apart(a: &Shot, b: &Shot) -> u8 {
+    assert_eq!(a.pixels.len(), b.pixels.len());
+    a.pixels
+        .iter()
+        .zip(&b.pixels)
+        .map(|(x, y)| x.abs_diff(*y))
+        .max()
+        .unwrap_or(0)
+}
+
+#[test]
+fn a_dab_uploads_only_places_and_shading_and_a_mask_only_colours() {
+    // Decision 0316, milestone 2: the vertices are two streams, so a dab
+    // sends 24 bytes a vertex and a mask 16, never the whole 40.
+    let Some(gpu) = gpu() else { return };
+    let (mut renderer, target) = setup(&gpu, [64, 40]);
+    renderer.remove_test_cube(&gpu);
+    let ball = mesh::samples::heavy_ball(20_000, 100.0);
+    let mut geometry = render::MeshGeometry::new(&ball);
+    renderer.set_mesh(&gpu.device, 7, &geometry);
+    renderer.set_draws(&gpu.device, &gpu.queue, &[place(glam::Mat4::IDENTITY)]);
+    let frame = frame_for(Camera::default(), &target);
+    let first = renderer.draw(&gpu, &target, frame).uploaded_bytes;
+    let quiet = renderer.draw(&gpu, &target, frame).uploaded_bytes;
+    assert!(
+        first - quiet >= geometry.vertex_count() as u64 * 40,
+        "the whole mesh was uploaded: {first}"
+    );
+    // A dab on its front: several runs of vertices, sent in one go.
+    let after = dabbed(&ball, Vec3::new(0.0, -100.0, 100.0), 30.0);
+    let moved = after.moved_since(&ball).unwrap();
+    let update = geometry.moved(&after, &moved);
+    assert!(update.hot.len() > 5, "{} ranges", update.hot.len());
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
+    let stats = renderer.draw(&gpu, &target, frame);
+    assert_eq!(
+        stats.uploaded_bytes - quiet,
+        update.hot_vertices() as u64 * 24
+    );
+    assert!(update.hot_vertices() < geometry.vertex_count() / 10);
+    // Masking the moved points: only their colours.
+    let mut shade = vec![0u8; after.point_slot_count()];
+    for v in &moved {
+        shade[v.get() as usize] = 255;
+    }
+    let update = geometry.shade_points(&after, &shade, Some(&moved));
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
+    let stats = renderer.draw(&gpu, &target, frame);
+    assert_eq!(
+        stats.uploaded_bytes - quiet,
+        update.cold_vertices() as u64 * 16
+    );
+    assert!(update.cold_vertices() >= moved.len());
+    // The mask over everything: the whole cold stream, in one range.
+    let update = geometry.shade_points(&after, &shade, None);
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
+    let stats = renderer.draw(&gpu, &target, frame);
+    assert_eq!(
+        stats.uploaded_bytes - quiet,
+        geometry.vertex_count() as u64 * 16
+    );
+    // Nothing to upload, an unknown mesh, and ranges past the end: no
+    // bytes sent, nothing broken.
+    let nothing = render::VertexUpdate::default();
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &nothing);
+    renderer.update_mesh(&gpu.device, &gpu.queue, 99, &geometry, &update);
+    let count = geometry.vertex_count();
+    let beyond = render::VertexUpdate {
+        hot: vec![count..count + 4, 7..7],
+        cold: vec![usize::MAX - 1..usize::MAX, count + 1..count + 2],
+    };
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &beyond);
+    assert_eq!(renderer.draw(&gpu, &target, frame).uploaded_bytes, quiet);
+}
+
+#[test]
+fn updates_after_dabs_undo_a_mask_and_a_new_shape_draw_as_a_fresh_upload() {
+    // A shape followed through dabs, undo and a mask (only ranges of its
+    // streams uploaded) must draw as the same shape uploaded whole:
+    // surfaces, edges as strips and dots, which all read the streams.
+    let Some(gpu) = gpu() else { return };
+    let (mut renderer, target) = setup(&gpu, [320, 200]);
+    renderer.remove_test_cube(&gpu);
+    renderer.set_edge_width(2.0);
+    let camera = Camera::looking_at(Vec3::new(120.0, -330.0, 220.0), Vec3::new(0.0, 0.0, 100.0));
+    let draw = |key: u64| render::MeshDraw {
+        key,
+        points: Some(([1.0, 0.9, 0.2, 1.0], 3.0)),
+        surface: render::SurfaceDraw::Matcap {
+            look: 0,
+            masked: true,
+        },
+        ..place(glam::Mat4::IDENTITY)
+    };
+    // The shape under key 7 follows; key 8 is uploaded whole each time.
+    let show = |renderer: &mut Renderer, key: u64| {
+        renderer.set_draws(&gpu.device, &gpu.queue, &[draw(key)]);
+        render(&gpu, renderer, &target, camera, NO_GRID)
+    };
+    // (A followed shape keeps the average edge length it was uploaded
+    // with, which the fading of dense edges and dots goes by: the whole
+    // upload is given the same.)
+    let fresh = |renderer: &mut Renderer, mesh: &mesh::Mesh, shade: Option<&[u8]>, length: f32| {
+        let mut geometry = render::MeshGeometry::new(mesh);
+        if let Some(shade) = shade {
+            geometry.shade_points(mesh, shade, None);
+        }
+        geometry.edge_length = length;
+        renderer.set_mesh(&gpu.device, 8, &geometry);
+        show(renderer, 8)
+    };
+    let start = mesh::samples::heavy_ball(4_000, 100.0);
+    let mut geometry = render::MeshGeometry::new(&start);
+    renderer.set_mesh(&gpu.device, 7, &geometry);
+    let at_start = show(&mut renderer, 7);
+    // Three dabs, the second over the first.
+    let mut shown = start.clone();
+    let mut history = vec![start.clone()];
+    for (middle, reach) in [
+        (Vec3::new(0.0, -100.0, 100.0), 45.0),
+        (Vec3::new(30.0, -95.0, 120.0), 60.0),
+        (Vec3::new(80.0, -40.0, 160.0), 40.0),
+    ] {
+        let after = dabbed(&shown, middle, reach);
+        let update = geometry.moved(&after, &after.moved_since(&shown).unwrap());
+        renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
+        let followed = show(&mut renderer, 7);
+        let whole = fresh(&mut renderer, &after, None, geometry.edge_length);
+        let apart = most_apart(&followed, &whole);
+        assert!(apart <= 2, "after a dab: {apart} levels apart");
+        history.push(after.clone());
+        shown = after;
+    }
+    assert!(
+        most_apart(&show(&mut renderer, 7), &at_start) > 40,
+        "it changed"
+    );
+    // A mask over the left half: only colours uploaded.
+    let shade: Vec<u8> = shown
+        .point_slots()
+        .map(|p| if p.is_some_and(|p| p.x < 0.0) { 255 } else { 0 })
+        .collect();
+    let half: Vec<mesh::VertexId> = (0..shade.len() as u32)
+        .filter(|i| shade[*i as usize] != 0)
+        .map(mesh::VertexId::from_raw)
+        .collect();
+    let before_mask = show(&mut renderer, 7);
+    for part in half.chunks(half.len() / 5 + 1) {
+        let update = geometry.shade_points(&shown, &shade, Some(part));
+        assert!(update.hot.is_empty());
+        renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
+    }
+    let followed = show(&mut renderer, 7);
+    assert!(most_apart(&followed, &before_mask) > 40, "the mask shows");
+    let whole = fresh(&mut renderer, &shown, Some(&shade), geometry.edge_length);
+    let apart = most_apart(&followed, &whole);
+    assert!(apart <= 2, "after a mask: {apart} levels apart");
+    // Undo, step by step back to the start, the mask kept.
+    for before in history.iter().rev().skip(1) {
+        let update = geometry.moved(before, &before.moved_since(&shown).unwrap());
+        renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
+        shown = before.clone();
+        let followed = show(&mut renderer, 7);
+        let whole = fresh(&mut renderer, &shown, Some(&shade), geometry.edge_length);
+        let apart = most_apart(&followed, &whole);
+        assert!(apart <= 2, "after undo: {apart} levels apart");
+    }
+    // Another shape under the same key (a remesh, another detail level):
+    // uploaded whole, and an update still on its way for the old shape
+    // (another number of vertices) changes nothing.
+    let finer = mesh::samples::heavy_ball(9_000, 100.0);
+    let mut finer_geometry = render::MeshGeometry::new(&finer);
+    assert_ne!(finer_geometry.vertex_count(), geometry.vertex_count());
+    renderer.set_mesh(&gpu.device, 7, &finer_geometry);
+    let stale = geometry.shade_points(&shown, &vec![255; shade.len()], None);
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &stale);
+    let replaced = show(&mut renderer, 7);
+    let whole = fresh(&mut renderer, &finer, None, finer_geometry.edge_length);
+    assert_eq!(
+        most_apart(&replaced, &whole),
+        0,
+        "the new shape, as uploaded"
+    );
+    // And the new shape follows its own dabs.
+    let after = dabbed(&finer, Vec3::new(0.0, -100.0, 100.0), 50.0);
+    let update = finer_geometry.moved(&after, &after.moved_since(&finer).unwrap());
+    renderer.update_mesh(&gpu.device, &gpu.queue, 7, &finer_geometry, &update);
+    let followed = show(&mut renderer, 7);
+    let whole = fresh(&mut renderer, &after, None, finer_geometry.edge_length);
+    let apart = most_apart(&followed, &whole);
+    assert!(
+        apart <= 2,
+        "the new shape after a dab: {apart} levels apart"
+    );
+}
+
+/// A GPU device whose shaders may read at most `bytes` of one storage
+/// buffer: a small mesh then stands at the limit a huge one meets on a
+/// real device.
+fn gpu_with_storage_limit(bytes: u64) -> Option<Gpu> {
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle().with_env());
+    let adapter =
+        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+            .ok()?;
+    let descriptor = wgpu::DeviceDescriptor {
+        required_limits: wgpu::Limits {
+            max_storage_buffer_binding_size: bytes,
+            ..wgpu::Limits::default()
+        },
+        ..wgpu::DeviceDescriptor::default()
+    };
+    let (device, queue) = pollster::block_on(adapter.request_device(&descriptor)).ok()?;
+    Some(Gpu {
+        adapter,
+        device,
+        queue,
+    })
+}
+
+#[test]
+fn a_mesh_at_the_storage_limit_keeps_its_strips_and_one_past_it_gets_lines() {
+    // The edges' strips read the places from the hot stream as storage
+    // (decision 0221), so the hot stream alone must fit the GPU's storage
+    // limit: 24 bytes a vertex, where the one record of 40 fitted fewer.
+    if gpu().is_none() {
+        return;
+    }
+    // Few enough polygons that the edges are well apart on screen (dense
+    // ones fade).
+    let ball = mesh::samples::heavy_ball(200, 100.0);
+    let at_limit = render::MeshGeometry::new(&ball);
+    let mut bigger = ball.clone();
+    bigger.add_vertex(Vec3::new(0.0, 0.0, 300.0)).unwrap();
+    let past_limit = render::MeshGeometry::new(&bigger);
+    assert_eq!(past_limit.vertex_count(), at_limit.vertex_count() + 1);
+    let limit = at_limit.vertex_count() as u64 * 24;
+    assert!(
+        at_limit.vertex_count() as u64 * 40 > limit && at_limit.edges.len() as u64 * 4 <= limit
+    );
+    let gpu = gpu_with_storage_limit(limit).expect("a device with a smaller storage limit");
+    let mut renderer = Renderer::from(ViewportRenderer::new(
+        &gpu.device,
+        GpuSupport::of(&gpu.adapter),
+    ));
+    assert!(renderer.pipelines().vertex_storage());
+    let target = renderer.create_target(&gpu.device, [320, 200]);
+    renderer.set_edge_width(6.0);
+    let camera = Camera::looking_at(Vec3::new(0.0, -330.0, 100.0), Vec3::new(0.0, 0.0, 100.0));
+    let mut edges_of = |geometry: &render::MeshGeometry| {
+        renderer.set_mesh(&gpu.device, 7, geometry);
+        let draw = |edges: bool| render::MeshDraw {
+            edges,
+            faces: false,
+            ..place(glam::Mat4::IDENTITY)
+        };
+        renderer.set_draws(&gpu.device, &gpu.queue, &[draw(false)]);
+        let without = renderer.draw(&gpu, &target, frame_for(camera, &target));
+        renderer.set_draws(&gpu.device, &gpu.queue, &[draw(true)]);
+        let with = renderer.draw(&gpu, &target, frame_for(camera, &target));
+        let shot = render(&gpu, &renderer, &target, camera, NO_GRID);
+        let red = shot
+            .pixels
+            .chunks(4)
+            .filter(|p| p[0] > 150 && p[1] < 100)
+            .count();
+        (
+            with.lines - without.lines,
+            with.triangles - without.triangles,
+            red,
+        )
+    };
+    let edges = at_limit.edges.len() as u64 / 2;
+    // At the limit: strips, two triangles an edge, wide.
+    let (lines, triangles, wide) = edges_of(&at_limit);
+    assert_eq!((lines, triangles), (0, edges * 2));
+    // One vertex past it: the GPU's own one-pixel lines, still drawn.
+    let (lines, triangles, thin) = edges_of(&past_limit);
+    assert_eq!((lines, triangles), (edges, 0));
+    assert!(thin > 200, "the edges are drawn: {thin} pixels");
+    assert!(wide > thin * 2, "strips are wider: {wide} against {thin}");
 }

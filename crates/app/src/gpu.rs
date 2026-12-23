@@ -505,7 +505,7 @@ fn shade_mask(
     old: &mut Uploaded,
     mask: &Option<Arc<[u8]>>,
     renderer: &mut render::ViewportRenderer,
-    queue: &wgpu::Queue,
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
     key: u64,
 ) -> bool {
     match (&old.mask, mask) {
@@ -525,8 +525,8 @@ fn shade_mask(
                     .map(|i| mesh::VertexId::from_raw(i as u32))
                     .collect(),
             };
-            let ranges = old.geometry.shade_points(&old.mesh, now, Some(&changed));
-            renderer.update_mesh(queue, key, &old.geometry, &ranges);
+            let update = old.geometry.shade_points(&old.mesh, now, Some(&changed));
+            renderer.update_mesh(device, queue, key, &old.geometry, &update);
             old.mask = Some(Arc::clone(now));
             true
         }
@@ -703,7 +703,7 @@ impl GpuViewport {
                     .is_some_and(|(_, handle)| handle.is_finished());
             match self.meshes.get_mut(&key) {
                 Some(old) if !ready && same(old) && Arc::ptr_eq(&old.mesh, &item.drawn) => {
-                    if shade_mask(old, &item.mask, &mut self.renderer, queue, key) {
+                    if shade_mask(old, &item.mask, &mut self.renderer, (device, queue), key) {
                         // A heavy shape still a moment after its points
                         // last moved: its shading by angle checked once,
                         // and worked out afresh in the background if an
@@ -747,9 +747,9 @@ impl GpuViewport {
                     // (decision 0066): not every frame of a stroke.
                     let follows = heavy || old.geometry.can_follow(&old.mesh, &item.drawn, &moved);
                     if follows {
-                        let ranges = old.geometry.moved(&item.drawn, &moved);
+                        let update = old.geometry.moved(&item.drawn, &moved);
                         self.renderer
-                            .update_mesh(queue, key, &old.geometry, &ranges);
+                            .update_mesh(device, queue, key, &old.geometry, &update);
                         if heavy {
                             let base = old
                                 .unchecked
@@ -758,7 +758,7 @@ impl GpuViewport {
                             old.unchecked = Some((base, Instant::now()));
                         }
                         old.mesh = Arc::clone(&item.drawn);
-                        if !shade_mask(old, &item.mask, &mut self.renderer, queue, key) {
+                        if !shade_mask(old, &item.mask, &mut self.renderer, (device, queue), key) {
                             // The mask went: built afresh on the next frame.
                             self.meshes.remove(&key);
                         }

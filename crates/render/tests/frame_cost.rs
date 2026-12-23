@@ -258,3 +258,103 @@ fn frame_cost_check() {
         memory[2] / 1_000_000
     );
 }
+
+/// How many dabs the upload's time is the average of.
+const DABS: u32 = 5;
+
+/// What bringing the heavy shape on the GPU up to date costs the window's
+/// thread (the viewport overhaul, milestone 2): after each of a stroke's
+/// big sculpting dabs, only the places and shading directions of the
+/// vertices round the moved points; after a mask over half of it, only
+/// the vertices' colours. Printed with the heavy-mesh check, or on its
+/// own with
+/// `REQUIRE_GPU=1 cargo test --release -p render --test frame_cost upload_cost_check -- --ignored --nocapture`.
+#[test]
+#[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
+fn upload_cost_check() {
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle().with_env());
+    let Ok(adapter) =
+        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+    else {
+        assert!(std::env::var_os("REQUIRE_GPU").is_none(), "no GPU");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
+    let (device, queue) = (&device, &queue);
+    let polygons: usize = std::env::var("HEAVY_POLYGONS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3_000_000);
+    let ball = mesh::samples::heavy_ball(polygons, 100.0);
+    let mut geometry = MeshGeometry::shaded(&ball, mesh::Hardness::ByAngle(30.0));
+    let heavy = &mut geometry;
+    let wait = || {
+        device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: None,
+            })
+            .ok();
+    };
+    let mut renderer = ViewportRenderer::new(device, GpuSupport::of(&adapter));
+    let start = Instant::now();
+    renderer.set_mesh(device, HEAVY, heavy);
+    let whole = start.elapsed().as_secs_f64() * 1000.0;
+    wait();
+    println!();
+    println!(
+        "Upload cost check on {} ({polygons} polygons in the heavy shape)",
+        adapter.get_info().name
+    );
+    println!(
+        "{:<58} {:>8.1} ms",
+        "Upload the heavy shape whole (window's thread)", whole
+    );
+    // Every point within 52 cm of the front pushed out a little, as the
+    // heavy geometry check's big dab (about 135 000 points of 3 million).
+    let (front, middle) = (Vec3::new(0.0, -100.0, 100.0), Vec3::new(0.0, 0.0, 100.0));
+    let mut shown = ball.clone();
+    let (mut took, mut ranges, mut bytes) = (0.0f64, 0usize, 0u64);
+    for _ in 0..DABS {
+        let dab: Vec<(mesh::VertexId, Vec3)> = shown
+            .vertices()
+            .filter(|(_, p)| p.distance(front) < 52.0)
+            .map(|(v, p)| {
+                let out = (p - middle).normalize_or_zero();
+                (v, p + out * (1.0 - p.distance(front) / 52.0))
+            })
+            .collect();
+        let mut next = shown.clone();
+        next.set_positions(&dab);
+        let update = heavy.moved(&next, &next.moved_since(&shown).unwrap());
+        let start = Instant::now();
+        renderer.update_mesh(device, queue, HEAVY, heavy, &update);
+        took += start.elapsed().as_secs_f64() * 1000.0;
+        wait();
+        ranges = update.hot.len();
+        bytes = update.bytes();
+        shown = next;
+    }
+    println!(
+        "{:<58} {:>8.1} ms   ({ranges} ranges, {:.1} MB; the average of {DABS} dabs)",
+        "Upload after a big sculpting dab (window's thread)",
+        took / f64::from(DABS),
+        bytes as f64 / 1e6
+    );
+    let shade: Vec<u8> = shown
+        .point_slots()
+        .map(|p| if p.is_some_and(|p| p.x < 0.0) { 255 } else { 0 })
+        .collect();
+    let update = heavy.shade_points(&shown, &shade, None);
+    let start = Instant::now();
+    renderer.update_mesh(device, queue, HEAVY, heavy, &update);
+    println!(
+        "{:<58} {:>8.1} ms   ({:.1} MB)",
+        "Upload a mask over half the heavy shape (window's thread)",
+        start.elapsed().as_secs_f64() * 1000.0,
+        update.bytes() as f64 / 1e6
+    );
+    wait();
+}

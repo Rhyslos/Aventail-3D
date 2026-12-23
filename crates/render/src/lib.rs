@@ -27,6 +27,7 @@ mod pipelines;
 mod readback;
 mod renderer;
 mod stages;
+mod streams;
 
 pub use frame::{
     FrameLook, FrameParams, FrameSetup, GRID_HALF_EXTENT, GRID_MIN_REACH, GRID_REACH_PER_DISTANCE,
@@ -49,6 +50,7 @@ pub use renderer::{
     HeldMemory, SHADER_SOURCE, ViewportRenderer, ViewportTarget, best_sample_count,
 };
 pub use stages::FrameStats;
+pub use streams::{ColdVertex, HotVertex, VertexUpdate};
 
 #[cfg(test)]
 mod shader_tests {
