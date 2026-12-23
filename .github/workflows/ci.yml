@@ -111,6 +111,11 @@ jobs:
       - run: cargo test --locked -p render --test gpu
         env:
           REQUIRE_GPU: "1"
+      # The renderer's reference pictures (decision 0316), compared here
+      # only: they were drawn with this job's driver, lavapipe.
+      - run: cargo test --locked -p render --test pictures
+        env:
+          REQUIRE_GPU: "1"
       # Reference images of the main panels and windows (decision 0126),
       # drawn on the same software GPU they were made with.
       - run: cargo test --locked -p ui --lib reference_

@@ -13,7 +13,10 @@
 //! - A picture that doesn't match is saved beside the target folder's
 //!   `pictures-failed/`, with an image of where it differs, to look at.
 //!
-//! Machines without a GPU skip these, unless `REQUIRE_GPU` is set.
+//! Machines without a GPU skip these, and so do machines with any driver
+//! but lavapipe, which the pictures were drawn with (a real card or
+//! Windows' software driver differs by more than the tolerance). With
+//! `REQUIRE_GPU` set, as in CI's window job, either is a failure.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stderr)]
 
@@ -62,7 +65,38 @@ fn gpu() -> Option<Gpu> {
         );
         eprintln!("No GPU adapter available; skipping reference pictures.");
     }
-    found
+    // The pictures were drawn with Mesa's software Vulkan driver (lavapipe),
+    // as CI's window job has. Another driver (a real card, or Windows' own
+    // software one) draws edges a little differently, by more than the
+    // tolerance, so the pictures are only compared on lavapipe.
+    let found = found?;
+    let info = found.adapter.get_info();
+    if !is_lavapipe(&info.name) {
+        assert!(
+            std::env::var_os("REQUIRE_GPU").is_none(),
+            "REQUIRE_GPU is set, but the adapter is \"{}\", not lavapipe, which the reference pictures were drawn with",
+            info.name
+        );
+        eprintln!(
+            "The adapter is \"{}\", not lavapipe; skipping reference pictures.",
+            info.name
+        );
+        return None;
+    }
+    Some(found)
+}
+
+/// Whether an adapter's name is Mesa's software Vulkan driver's
+/// ("llvmpipe (LLVM 20.1.2, 256 bits)").
+fn is_lavapipe(name: &str) -> bool {
+    name.to_ascii_lowercase().contains("llvmpipe")
+}
+
+#[test]
+fn only_lavapipe_counts_as_the_pictures_driver() {
+    assert!(is_lavapipe("llvmpipe (LLVM 20.1.2, 256 bits)"));
+    assert!(!is_lavapipe("Microsoft Basic Render Driver"));
+    assert!(!is_lavapipe("AMD Radeon RX 7900 XT"));
 }
 
 /// A backdrop and a light: one of the viewport's looks (decision 0230),
