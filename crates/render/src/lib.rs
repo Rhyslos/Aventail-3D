@@ -7,9 +7,15 @@
 //! [`ViewportRenderer::set_mesh`]) and placed in the world as it is drawn
 //! ([`MeshDraw`]).
 //!
+//! A frame is a fixed list of stages (backdrop, surfaces, screen effects,
+//! lines, overlay, on top), drawn with pipelines made once per device from
+//! one table and shared ([`Pipelines`]); see the viewport overhaul,
+//! decision 0316.
+//!
 //! This crate knows nothing about egui or windows: it receives a
-//! [`FrameParams`] (camera matrices, background colours) and produces an
-//! image in a [`ViewportTarget`].
+//! [`FrameSetup`] (camera matrices, background colours, switches) and
+//! produces an image in a [`ViewportTarget`], with what it cost
+//! ([`FrameStats`]).
 
 mod frame;
 mod geometry;
@@ -20,14 +26,15 @@ mod pick;
 mod pipelines;
 mod readback;
 mod renderer;
+mod stages;
 
 pub use frame::{
-    FrameLook, FrameParams, GRID_HALF_EXTENT, GRID_MIN_REACH, GRID_REACH_PER_DISTANCE,
+    FrameLook, FrameParams, FrameSetup, GRID_HALF_EXTENT, GRID_MIN_REACH, GRID_REACH_PER_DISTANCE,
     GRID_SPACINGS, GRID_STRENGTHS, GROUND_PLANE, HALF_METRE_STRENGTH, MAX_SHADOWS, srgb_to_linear,
 };
 pub use geometry::{
-    AXIS_SEGMENT, CUBE_COLOR, EDGE_COLOR, FaceVertex, LineVertex, MeshInstance, Overlay, Shape,
-    Sprite, TEST_CUBE_SIZE, X_AXIS_COLOR, Y_AXIS_COLOR, Z_AXIS_COLOR, Z_AXIS_HEIGHT, ground_axes,
+    AXIS_SEGMENT, EDGE_COLOR, LineVertex, Overlay, Sprite, X_AXIS_COLOR, Y_AXIS_COLOR,
+    Z_AXIS_COLOR, Z_AXIS_HEIGHT, ground_axes,
 };
 pub use mesh_draw::{
     MeshDraw, MeshGeometry, MeshVertex, PALETTE_SIZE, PaintPreview, Palette, SurfaceDraw, palette,
@@ -35,11 +42,13 @@ pub use mesh_draw::{
 pub use outline::{OutlineGeometry, OutlineVertex};
 pub use paint_textures::PaintMap;
 pub use pick::{PickRequest, PickResult};
+pub use pipelines::{GpuSupport, Pipelines};
 pub use readback::read_pixels;
 pub use renderer::{
-    COLOR_FORMAT, DEPTH_FORMAT, DISPLAY_FORMAT, FACING_FORMAT, HeldMemory, SHADER_SOURCE,
-    ViewportRenderer, ViewportTarget, best_sample_count,
+    COLOR_FORMAT, DEPTH_FORMAT, DISPLAY_FORMAT, FACING_FORMAT, FACING_SELECTED, FACING_SURFACE,
+    HeldMemory, SHADER_SOURCE, ViewportRenderer, ViewportTarget, best_sample_count,
 };
+pub use stages::FrameStats;
 
 #[cfg(test)]
 mod shader_tests {
@@ -74,8 +83,6 @@ mod shader_tests {
             [
                 "cavity_fs",
                 "cavity_vs",
-                "face_fs",
-                "face_vs",
                 "grid_fs",
                 "grid_vs",
                 "line_fs",

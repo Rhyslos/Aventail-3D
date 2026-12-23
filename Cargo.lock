@@ -3169,6 +3169,7 @@ version = "0.0.1"
 dependencies = [
  "bytemuck",
  "glam",
+ "image",
  "mesh",
  "pollster 1.0.1",
  "tools",

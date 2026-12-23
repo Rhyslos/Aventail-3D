@@ -54,20 +54,38 @@ struct Frame {
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 
-// What the first stage writes: the colour, and which way the surface
-// faces across the screen for cavity (xy: right and up, z: towards the
-// camera; w: 1 on a surface, 2 on a selected object's surface for its
-// outline, 0 elsewhere).
+// What the surfaces' pass writes: the colour, and the facing image (an
+// Rgba8Unorm picture, `FACING_FORMAT`): which way the surface faces
+// across the screen for cavity (rg: right and up, from -1..1 to 0..1),
+// and two flags, `SELECTED` (b: a selected object's surface, for its
+// outline) and `SURFACE` (a: any surface). Smoothing averages each
+// pixel's samples, so a flag reads 1 only where it covers the whole
+// pixel; 0 everywhere else is nothing.
 struct SceneOut {
     @location(0) color: vec4<f32>,
     @location(1) facing: vec4<f32>,
 };
 
-// A surface's facing across the screen, for `normal` in the world.
-fn screen_facing(normal: vec3<f32>) -> vec4<f32> {
+// The facing image's flags (`FACING_SELECTED`, `FACING_SURFACE`).
+fn facing_is_surface(f: vec4<f32>) -> bool {
+    return f.a > 0.99;
+}
+
+fn facing_is_selected(f: vec4<f32>) -> bool {
+    return f.b > 0.99;
+}
+
+// A surface's facing across the screen, for `normal` in the world,
+// flagged as selected or not.
+fn screen_facing(normal: vec3<f32>, selected: bool) -> vec4<f32> {
     let n = normalize(normal);
-    let toward = cross(frame.screen_right.xyz, frame.screen_up.xyz);
-    return vec4<f32>(dot(n, frame.screen_right.xyz), dot(n, frame.screen_up.xyz), dot(n, toward), 1.0);
+    let across = vec2<f32>(dot(n, frame.screen_right.xyz), dot(n, frame.screen_up.xyz));
+    return vec4<f32>(across * 0.5 + 0.5, select(0.0, 1.0, selected), 1.0);
+}
+
+// The facing across the screen read back from the facing image.
+fn facing_across(f: vec4<f32>) -> vec2<f32> {
+    return f.rg * 2.0 - 1.0;
 }
 
 // ---------------------------------------------------------- background ---
@@ -235,12 +253,6 @@ fn line_fs(in: LineOut) -> @location(0) vec4<f32> {
 
 // --------------------------------------------------------------- faces ---
 
-struct FaceIn {
-    @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) color: vec4<f32>,
-};
-
 struct FaceOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
@@ -251,18 +263,6 @@ struct FaceOut {
     // The vertex colour (decision 0205), sRGB with alpha; white elsewhere.
     @location(4) vertex_colour: vec4<f32>,
 };
-
-@vertex
-fn face_vs(in: FaceIn) -> FaceOut {
-    var out: FaceOut;
-    out.clip = frame.view_proj * vec4<f32>(in.position, 1.0);
-    out.normal = in.normal;
-    out.color = in.color;
-    out.world = in.position;
-    out.uv = vec2<f32>(0.0);
-    out.vertex_colour = vec4<f32>(1.0);
-    return out;
-}
 
 // Soft studio lighting, tuned to feel calm rather than crisp:
 // - a sky-and-ground fill light, so no side is ever dark;
@@ -278,14 +278,6 @@ fn face_vs(in: FaceIn) -> FaceOut {
 // Faces are drawn from both sides; seen from behind (the underside of a
 // plane, the inside of an open cylinder) the light treats the back as the
 // front, a little darker, so the inside of a shape still reads as inside.
-@fragment
-fn face_fs(in: FaceOut, @builtin(front_facing) front: bool) -> SceneOut {
-    var out: SceneOut;
-    out.color = shade(in, front);
-    out.facing = screen_facing(select(-in.normal, in.normal, front));
-    return out;
-}
-
 fn shade(in: FaceOut, front: bool) -> vec4<f32> {
     return shade_turned(in, front, 0.0);
 }
@@ -700,9 +692,9 @@ fn mesh_face_fs(in: FaceOut, @builtin(front_facing) front: bool) -> SceneOut {
     } else {
         out.color = shade(surface, outside);
     }
-    out.facing = screen_facing(select(-in.normal, in.normal, outside));
     // A selected object's surface, for its outline (decision 0220).
-    out.facing.w = select(1.0, 2.0, (u32(object.marks.x + 0.5) & 1u) != 0u);
+    let selected = (u32(object.marks.x + 0.5) & 1u) != 0u;
+    out.facing = screen_facing(select(-in.normal, in.normal, outside), selected);
     return out;
 }
 
@@ -1108,20 +1100,20 @@ fn cavity_vs(@builtin(vertex_index) index: u32) -> CavityOut {
     return out;
 }
 
-// The facing at pixel `p`, or `fallback` off the image or off a surface
-// (so a shape's outline is neither ridge nor crease).
-fn facing_at(p: vec2<i32>, fallback: vec4<f32>) -> vec4<f32> {
+// The facing across the screen at pixel `p`, or `fallback` off the image
+// or off a surface (so a shape's outline is neither ridge nor crease).
+fn facing_at(p: vec2<i32>, fallback: vec2<f32>) -> vec2<f32> {
     let size = vec2<i32>(textureDimensions(facing_image));
     if p.x < 0 || p.y < 0 || p.x >= size.x || p.y >= size.y {
         return fallback;
     }
     let f = textureLoad(facing_image, p, 0);
-    return select(fallback, f, f.w > 0.99);
+    return select(fallback, facing_across(f), facing_is_surface(f));
 }
 
 // How much the facing spreads apart around `p`, `r` pixels each way:
 // above 0 on a ridge, below on a crease.
-fn spread(p: vec2<i32>, here: vec4<f32>, r: i32) -> f32 {
+fn spread(p: vec2<i32>, here: vec2<f32>, r: i32) -> f32 {
     let left = facing_at(p - vec2<i32>(r, 0), here);
     let right = facing_at(p + vec2<i32>(r, 0), here);
     let above = facing_at(p - vec2<i32>(0, r), here);
@@ -1132,10 +1124,10 @@ fn spread(p: vec2<i32>, here: vec4<f32>, r: i32) -> f32 {
 @fragment
 fn cavity_fs(in: CavityOut) -> @location(0) vec4<f32> {
     let p = vec2<i32>(floor(in.clip.xy));
-    let here = facing_at(p, vec4<f32>(0.0));
-    if here.w < 0.99 {
+    if !facing_is_surface(textureLoad(facing_image, p, 0)) {
         discard;
     }
+    let here = facing_at(p, vec2<f32>(0.0));
     // A thin line and a softer one around it.
     let curve = 0.6 * spread(p, here, 1) + 0.4 * spread(p, here, 2);
     let ridge = clamp(curve * 0.5, 0.0, 1.0);
@@ -1160,7 +1152,7 @@ fn selected_at(p: vec2<i32>) -> bool {
     if p.x < 0 || p.y < 0 || p.x >= size.x || p.y >= size.y {
         return false;
     }
-    return textureLoad(facing_image, p, 0).w > 1.5;
+    return facing_is_selected(textureLoad(facing_image, p, 0));
 }
 
 @fragment
