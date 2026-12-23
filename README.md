@@ -32,7 +32,7 @@ Aventail 3D is built in phases. Each ends with a gate the project lead checks be
 `█████████████` 100%
 
 - [x] Repository set up: license, README, security policy, contribution rules
-- [x] Automatic builds for Windows, Linux and macOS on every change
+- [x] Automatic builds on every change (for Windows only since 2026-12-23, [decision 0317](docs/decisions/0317-windows-only.md))
 - [x] Quality checks in CI: formatting, lint, tests, license and vulnerability scans
 - [x] Documentation setup: architecture, contributing guide, changelog, decision records, pull request template, API reference, user manual
 - [x] Workspace split into crates
@@ -789,7 +789,7 @@ cargo run -p app              # build and start the app
 cargo test --workspace        # run every test
 ```
 
-The first build downloads dependencies and takes a few minutes. Ready-made builds for Windows, Linux and macOS are attached to every pull request and change on GitHub, under the Actions tab.
+The first build downloads dependencies and takes a few minutes. Ready-made Windows builds are attached to every pull request and change on GitHub, under the Actions tab.
 
 ## Installing
 
