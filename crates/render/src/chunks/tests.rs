@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::MeshGeometry;
+use crate::streams::Marks;
 use mesh::{Mesh, PrimitiveKind, VertexId};
 use std::sync::Arc;
 
@@ -78,14 +79,27 @@ fn assert_sound(geometry: &MeshGeometry) {
             );
         }
     }
-    // The mesh's box holds every vertex, and is no bigger than needed.
     let all = Bounds::around(geometry.hot.iter().map(|v| Vec3::from(v.position)));
-    assert_eq!(chunks.bounds(), all);
-    // The boxes are what working them out afresh gives.
     let (boxes, whole) = chunks.boxes_afresh(&geometry.hot);
+    assert_eq!(whole, all);
     let kept: Vec<Option<Bounds>> = list.iter().map(|c| c.bounds).collect();
-    assert_eq!(kept, boxes);
-    assert_eq!(chunks.bounds(), whole);
+    if chunks.loose() == 0 {
+        // The boxes are what working them out afresh gives, and the
+        // mesh's holds every vertex and is no bigger than needed.
+        assert_eq!(kept, boxes);
+        assert_eq!(chunks.bounds(), all);
+    } else {
+        // Loose since a big move: never smaller than afresh.
+        let holds = |kept: Option<Bounds>, fresh: Option<Bounds>| match (kept, fresh) {
+            (Some(kept), Some(fresh)) => kept.contains(fresh.min) && kept.contains(fresh.max),
+            (None, _) => true,
+            (Some(_), None) => false,
+        };
+        for (kept, fresh) in kept.iter().zip(&boxes) {
+            assert!(holds(*kept, *fresh), "{kept:?} against {fresh:?}");
+        }
+        assert!(holds(chunks.bounds(), all));
+    }
     // Each vertex knows exactly the chunks that use it.
     if let Some(table) = &chunks.table {
         let mut users = vec![Vec::new(); geometry.vertex_count()];
@@ -452,6 +466,188 @@ fn boxes_follow_moved_points_and_go_back_with_them() {
 }
 
 #[test]
+fn a_box_is_told_without_reading_only_when_it_surely_can_be() {
+    let bounds = |min: f32, max: f32| Bounds {
+        min: Vec3::splat(min),
+        max: Vec3::splat(max),
+    };
+    let old = bounds(0.0, 10.0);
+    // Vertex 1 holds every low side of the old box and vertex 2 every
+    // high side; vertices 5 and 6 are the moved ones.
+    let holders = [1, 1, 1, 2, 2, 2];
+    let moved_to = |low: f32, high: f32| {
+        let mut now = Fitting::default();
+        now.take(5, [low; 3]);
+        now.take(6, [high; 3]);
+        now
+    };
+    let marks = |moved: &[usize]| {
+        let mut marks = Marks::new(10);
+        for v in moved {
+            marks.set(*v);
+        }
+        marks
+    };
+    let told =
+        |now: &Fitting, moved: &[usize]| box_without_reading(old, &holders, now, &marks(moved));
+    // The holders stayed: every side still stands, wherever the moved
+    // ones went inside the box.
+    assert_eq!(told(&moved_to(4.0, 5.0), &[5, 6]), Some((old, holders)));
+    // They went further out: the sides are theirs now.
+    assert_eq!(
+        told(&moved_to(-2.0, 14.0), &[5, 6]),
+        Some((bounds(-2.0, 14.0), [5, 5, 5, 6, 6, 6]))
+    );
+    // The high side's holder moved and the moved ones reach as far, or
+    // further: theirs.
+    assert_eq!(
+        told(&moved_to(3.0, 10.0), &[2, 5, 6]),
+        Some((old, [1, 1, 1, 6, 6, 6]))
+    );
+    assert_eq!(
+        told(&moved_to(3.0, 12.0), &[2, 5, 6]),
+        Some((bounds(0.0, 12.0), [1, 1, 1, 6, 6, 6]))
+    );
+    // A side's holder moved and the moved ones no longer reach it: what
+    // stayed may or may not, so it can't be told.
+    assert_eq!(told(&moved_to(3.0, 9.5), &[2, 5, 6]), None);
+    assert_eq!(told(&moved_to(0.5, 6.0), &[1, 5, 6]), None);
+    // A box with no holder known is read.
+    let unknown = box_without_reading(old, &[NONE; 6], &moved_to(4.0, 5.0), &marks(&[5]));
+    assert_eq!(unknown, None);
+}
+
+#[test]
+fn random_moves_never_leave_a_box_wrong() {
+    // Hundreds of moves of all kinds on a ball in chunks and on a whole
+    // one: out, in, sideways, flattened onto a plane (many vertices at
+    // one height, on a box's side), gathered into one point, and back to
+    // where they started. After each the boxes are what working them
+    // out afresh gives.
+    let ball = ball();
+    let centre = ball.bounds().unwrap().centre();
+    let mut seed = 99u32;
+    let mut roll = move || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 8) as f32 / (1 << 24) as f32
+    };
+    // Fitted exactly at once (as a small move is), and left loose where
+    // that would mean reading (as a sculpting dab is), settled every few
+    // rounds.
+    let ways = [
+        (usize::MAX, chunked(&ball, 150)),
+        (usize::MAX, whole(&ball)),
+    ];
+    let loosely = [(0, chunked(&ball, 150)), (0, whole(&ball))];
+    let (mut left_loose, mut told) = (0, 0);
+    for (exact_up_to, mut geometry) in ways.into_iter().chain(loosely) {
+        let mut shown = ball.clone();
+        for round in 0..150 {
+            let way = Vec3::new(roll() - 0.5, roll() - 0.5, roll() - 0.5).normalize_or(Vec3::X);
+            let (middle, reach) = (centre + way * 50.0, 5.0 + roll() * 60.0);
+            let amount = (roll() - 0.5) * 30.0;
+            let next = match round % 6 {
+                0 => {
+                    pushed(&shown, middle, reach, |p| {
+                        (p - centre).normalize_or_zero() * amount
+                    })
+                    .0
+                }
+                1 => pushed(&shown, middle, reach, |_| way * amount).0,
+                // Flattened onto the plane through the middle.
+                2 => pushed(&shown, middle, reach, |p| -way * (p - middle).dot(way)).0,
+                // Gathered into the middle.
+                3 => pushed(&shown, middle, reach, |p| middle - p).0,
+                // Moved nowhere.
+                4 => pushed(&shown, middle, reach, |_| Vec3::ZERO).0,
+                // Back to the start.
+                _ => ball.clone(),
+            };
+            let moved = next.moved_since(&shown).unwrap();
+            geometry.moved_exact_up_to(&next, &moved, exact_up_to);
+            assert_sound(&geometry);
+            if geometry.chunks().loose() > 0 {
+                left_loose += 1;
+                assert_eq!(exact_up_to, 0, "an exact move leaves nothing loose");
+            } else if !moved.is_empty() {
+                told += 1;
+            }
+            if round % 5 == 4 || exact_up_to != 0 {
+                let loose = geometry.chunks().loose() > 0;
+                assert_eq!(geometry.settle_boxes(), loose);
+                let chunks = geometry.chunks();
+                assert_eq!(
+                    boxes(&geometry),
+                    chunks.boxes_afresh(&geometry.hot),
+                    "round {round}"
+                );
+                assert_eq!(chunks.bounds(), next.bounds(), "round {round}");
+                assert_eq!(chunks.loose(), 0);
+            }
+            shown = next;
+        }
+    }
+    // Both happen often: moves whose boxes are told exactly without
+    // reading, and moves that leave some loose.
+    assert!(
+        left_loose > 40 && told > 200,
+        "{left_loose} loose, {told} told"
+    );
+}
+
+#[test]
+fn a_big_move_leaves_boxes_loose_never_too_small_until_settled() {
+    let ball = ball();
+    let centre = ball.bounds().unwrap().centre();
+    let start = chunked(&ball, 150);
+    let mut geometry = start.clone();
+    // Pushed out: the moved vertices reach further on the sides they
+    // held, which is told without reading anything; the sides facing the
+    // middle of the ball may have drawn in.
+    let (out, moved) = pushed(&ball, centre + Vec3::X * 50.0, 40.0, |p| (p - centre) * 0.2);
+    geometry.moved_exact_up_to(&out, &moved, 0);
+    assert_sound(&geometry);
+    let loose = geometry.chunks().loose();
+    assert!(loose > 0, "some sides may have drawn in");
+    assert!(loose < geometry.chunks().list().len() / 2, "{loose}");
+    // The same move fitted exactly at once leaves none loose, and its
+    // boxes are inside the loose ones.
+    let mut exact = start.clone();
+    exact.moved_exact_up_to(&out, &moved, usize::MAX);
+    assert_eq!(exact.chunks().loose(), 0);
+    assert_sound(&exact);
+    assert_ne!(boxes(&geometry), boxes(&exact));
+    // Back again, loosely: every box still holds its vertices, though
+    // the reached ones are bigger than at the start.
+    let back = ball.moved_since(&out).unwrap();
+    geometry.moved_exact_up_to(&ball, &back, 0);
+    assert_sound(&geometry);
+    assert!(geometry.chunks().loose() >= loose);
+    assert_ne!(boxes(&geometry), boxes(&start));
+    // Settled: exactly the boxes it started with, and nothing left to do.
+    assert!(geometry.settle_boxes());
+    assert_eq!(boxes(&geometry), boxes(&start));
+    assert_eq!(geometry.chunks().loose(), 0);
+    assert!(!geometry.settle_boxes());
+    assert!(!MeshGeometry::new(&Mesh::new()).settle_boxes());
+    // A light mesh's one box is loose and settled the same way.
+    let mut light = whole(&ball);
+    let lights = boxes(&light);
+    light.moved_exact_up_to(&out, &moved, 0);
+    light.moved_exact_up_to(&ball, &back, 0);
+    assert_sound(&light);
+    assert_eq!(light.chunks().loose(), 1);
+    assert!(light.settle_boxes());
+    assert_eq!(boxes(&light), lights);
+    // The standard: a move of a few points is exact at once.
+    let mut standard = start.clone();
+    standard.moved(&out, &moved);
+    assert!(moved.len() < 4096);
+    assert_eq!(standard.chunks().loose(), 0);
+    assert_eq!(boxes(&standard), boxes(&exact));
+}
+
+#[test]
 fn only_the_chunks_a_move_reaches_are_fitted_again() {
     let ball = ball();
     let mut geometry = chunked(&ball, 300);
@@ -532,7 +728,13 @@ fn boxes_are_right_after_every_brush_and_after_undoing_its_stroke() {
     let ball = Arc::new(ball());
     let centre = ball.bounds().unwrap().centre();
     let start = chunked(&ball, 300);
-    for kind in sculpt::BrushKind::ALL {
+    // Each brush's stroke twice: its boxes fitted exactly at once, and
+    // left loose as a big dab's are, then settled.
+    let ways = [usize::MAX, 0];
+    for (kind, exact_up_to) in sculpt::BrushKind::ALL
+        .into_iter()
+        .flat_map(|kind| ways.map(|way| (kind, way)))
+    {
         let mut geometry = start.clone();
         let mut live = sculpt::LiveSculpt::new(Arc::clone(&ball), None);
         let mut shown = Arc::clone(&ball);
@@ -550,8 +752,11 @@ fn boxes_are_right_after_every_brush_and_after_undoing_its_stroke() {
             let next = live.shape();
             let moved = next.moved_since(&shown).expect("a dab keeps the polygons");
             moved_any |= !moved.is_empty();
-            geometry.moved(&next, &moved);
+            geometry.moved_exact_up_to(&next, &moved, exact_up_to);
             assert_sound(&geometry);
+            if exact_up_to != 0 {
+                assert_eq!(geometry.chunks().loose(), 0);
+            }
             shown = next;
         }
         // The mask brush moves nothing; every other brush does.
@@ -559,7 +764,9 @@ fn boxes_are_right_after_every_brush_and_after_undoing_its_stroke() {
         live.cancel();
         let back = live.shape();
         let moved = back.moved_since(&shown).expect("the same polygons");
-        geometry.moved(&back, &moved);
+        geometry.moved_exact_up_to(&back, &moved, exact_up_to);
+        assert_sound(&geometry);
+        geometry.settle_boxes();
         assert_sound(&geometry);
         assert_eq!(boxes(&geometry), boxes(&start), "{kind:?}");
         assert_eq!(geometry.hot, start.hot, "{kind:?}");

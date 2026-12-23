@@ -469,7 +469,6 @@ fn the_boxes_follow_dabs_and_undo_on_the_gpus_side() {
     let size = [320, 200];
     let mut renderer = ViewportRenderer::new(&gpu.device, GpuSupport::of(&gpu.adapter));
     let target = renderer.create_target(&gpu.device, size);
-    let start = heavy(8_000);
     let camera = Camera {
         ortho_height: Some(150.0),
         ..Camera::looking_at(
@@ -482,7 +481,11 @@ fn the_boxes_follow_dabs_and_undo_on_the_gpus_side() {
         edges: true,
         ..plain(key, Mat4::IDENTITY)
     };
-    for chunk_triangles in [400, usize::MAX] {
+    // In chunks and whole, where the dab moves few enough vertices for
+    // the boxes to be fitted exactly at once; and a denser shape, where
+    // it moves so many that they are left loose until settled.
+    for (polygons, chunk_triangles) in [(8_000, 400), (8_000, usize::MAX), (120_000, 2_000)] {
+        let start = heavy(polygons);
         let cut = if chunk_triangles == usize::MAX {
             Chunking::WHOLE
         } else {
@@ -518,13 +521,19 @@ fn the_boxes_follow_dabs_and_undo_on_the_gpus_side() {
             ..setup
         };
         let (whole, _) = shot(&gpu, &renderer, &target, &everything);
+        // The same but for a pixel or two at the pulled part's outline,
+        // where two triangles are at the same depth and the one drawn
+        // last shows: the fresh upload has its chunks in another order.
         let apart = followed
-            .iter()
-            .zip(&whole)
-            .map(|(a, b)| a.abs_diff(*b))
-            .max()
-            .unwrap();
-        assert!(apart <= 2, "after the dab: {apart} levels apart");
+            .chunks(4)
+            .zip(whole.chunks(4))
+            .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 2))
+            .count();
+        assert!(apart <= 4, "after the dab: {apart} pixels apart");
+        // And exactly the same as itself with nothing left out.
+        renderer.set_draws(&gpu.device, &gpu.queue, 0, &[draw(7)]);
+        let (all, _) = shot(&gpu, &renderer, &target, &everything);
+        assert!(followed == all, "leaving out changed the picture");
         if chunk_triangles != usize::MAX {
             assert!(stats.culled_chunks > 5, "{}", stats.culled_chunks);
         }
@@ -534,11 +543,28 @@ fn the_boxes_follow_dabs_and_undo_on_the_gpus_side() {
         renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &mask);
         let (_, masked) = show(&mut renderer, 7);
         assert_eq!(masked.triangles, stats.triangles);
-        // Undo: out of view again, and left out again.
+        // Undo: out of view again.
         let update = geometry.moved(&start, &start.moved_since(&dabbed).unwrap());
         renderer.update_mesh(&gpu.device, &gpu.queue, 7, &geometry, &update);
         let (undone, stats) = show(&mut renderer, 7);
         assert!(undone == nothing, "back to an empty view");
+        // After the big move the boxes may still reach where the dab had
+        // pulled them, until they are settled; after a small one they
+        // are exact at once. Either way it is left out again then.
+        let loose = geometry.chunks().loose();
+        assert_eq!(loose > 0, polygons == 120_000, "{loose} loose");
+        if loose == 0 {
+            assert_eq!((stats.triangles, stats.culled_objects), (3, 1));
+        }
+        assert_eq!(geometry.settle_boxes(), loose > 0);
+        renderer.update_boxes(7, &geometry);
+        let (settled, stats) = show(&mut renderer, 7);
+        assert!(settled == nothing);
+        assert_eq!((stats.triangles, stats.culled_objects), (3, 1));
+        // Boxes meant for another shape are not taken over.
+        renderer.update_boxes(7, &build(&heavy(500)));
+        renderer.update_boxes(99, &geometry);
+        let (_, stats) = show(&mut renderer, 7);
         assert_eq!((stats.triangles, stats.culled_objects), (3, 1));
     }
 }

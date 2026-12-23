@@ -295,6 +295,18 @@ pub(crate) struct GpuMesh {
     pub(crate) chunks: Vec<Chunk>,
 }
 
+impl GpuMesh {
+    /// Takes over the boxes `geometry`'s chunks have now, when it has
+    /// the same chunks.
+    fn take_boxes(&mut self, geometry: &MeshGeometry) {
+        let chunks = geometry.chunks();
+        if self.chunks.len() == chunks.list().len() {
+            self.bounds = chunks.bounds();
+            self.chunks.clone_from_slice(chunks.list());
+        }
+    }
+}
+
 /// An outline shell on the GPU (decision 0201).
 #[derive(Debug)]
 pub(crate) struct GpuOutline {
@@ -639,15 +651,26 @@ impl ViewportRenderer {
             return;
         }
         // Moved points move the boxes what is in view is found by.
-        if !update.hot.is_empty() && mesh.chunks.len() == geometry.chunks().list().len() {
-            mesh.bounds = geometry.chunks().bounds();
-            mesh.chunks.clone_from_slice(geometry.chunks().list());
+        if !update.hot.is_empty() {
+            mesh.take_boxes(geometry);
         }
         let mut upload = RangeUpload::default();
         upload.add(&mesh.hot, &geometry.hot, &update.hot);
         upload.add(&mesh.cold, &geometry.cold, &update.cold);
         let written = upload.send(device, queue);
         self.count_upload(written);
+    }
+
+    /// Takes over the boxes of the chunks of the mesh under `key` from
+    /// `geometry`, which it was uploaded from: after
+    /// [`MeshGeometry::settle_boxes`] fitted them again. Nothing is
+    /// uploaded: the boxes are only used to find what is in view.
+    pub fn update_boxes(&mut self, key: u64, geometry: &MeshGeometry) {
+        if let Some(mesh) = self.meshes.get_mut(&key)
+            && mesh.vertex_count as usize == geometry.hot.len()
+        {
+            mesh.take_boxes(geometry);
+        }
     }
 
     /// Uploads the outline shell of the mesh under `key` (decision 0201),

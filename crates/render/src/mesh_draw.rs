@@ -9,13 +9,19 @@
 //! changing what is selected never rebuilds it: those only change how it
 //! is drawn ([`MeshDraw`]).
 
-use crate::chunks::{Chunking, Chunks};
+use crate::chunks::{Chunking, Chunks, Refit};
 use crate::streams::{ColdVertex, HotVertex, Marks, VertexUpdate};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4, Vec3};
 use mesh::{Mesh, VertexId};
 use std::collections::HashMap;
 use std::ops::Range;
+
+/// A move that writes at most this many vertices (dragging points, edges
+/// or polygons, a small brush) has the boxes of its chunks fitted exactly
+/// at once; a bigger one (a sculpting dab) leaves them loose where that
+/// would cost it time ([`MeshGeometry::settle_boxes`]).
+const EXACT_UP_TO: usize = 4096;
 
 /// Below this many vertices per core, shading every vertex's mask stays
 /// on one core.
@@ -337,20 +343,45 @@ impl MeshGeometry {
     /// was made from moved to where they are in `mesh` (which must have
     /// the same faces: [`Mesh::same_structure`]). Only the vertices around
     /// them are worked out again, in the hot stream alone; returns the
-    /// ranges of it to upload. The boxes of the chunks they reach are
-    /// worked out again too ([`Self::chunks`]). Shaded by angle, check
+    /// ranges of it to upload. The boxes of the chunks they reach follow
+    /// ([`Self::chunks`]): exactly after a small move; after a big one (a
+    /// sculpting dab) a box may be left a little too big, never too
+    /// small, until [`Self::settle_boxes`]. Shaded by angle, check
     /// [`Self::can_follow`] first.
     pub fn moved(&mut self, mesh: &Mesh, moved: &[VertexId]) -> VertexUpdate {
+        self.moved_exact_up_to(mesh, moved, EXACT_UP_TO)
+    }
+
+    /// Fits the boxes a big move left loose again, exactly
+    /// ([`Chunks::loose`]): for when the points have stopped moving.
+    /// Says whether any box was loose; the renderer then wants the boxes
+    /// again ([`crate::ViewportRenderer::update_boxes`]).
+    pub fn settle_boxes(&mut self) -> bool {
+        self.chunks.settle(&self.hot)
+    }
+
+    /// [`Self::moved`], fitting the chunks' boxes exactly at once when at
+    /// most `exact_up_to` vertices are written.
+    pub(crate) fn moved_exact_up_to(
+        &mut self,
+        mesh: &Mesh,
+        moved: &[VertexId],
+        exact_up_to: usize,
+    ) -> VertexUpdate {
         let (corner_vertex, split) = (&self.corner_vertex, &self.split_vertices);
+        let chunks = &self.chunks;
         // Every point whose shading changes (the moved ones and those that
         // share a polygon with one), each turned polygon looked at once,
         // on every core ([`mesh::reshade_moved_in_parts`]): each of its
-        // smooth groups' vertices with its place and new normal.
+        // smooth groups' vertices with its place and new normal. Each
+        // core also gathers where its vertices are now for the boxes of
+        // their chunks, which follow them (decision 0316).
         let parts = mesh::reshade_moved_in_parts(
             mesh,
             &self.groups,
             moved,
-            |out: &mut Vec<(u32, HotVertex)>, v, rep, normal| {
+            |points| (Vec::with_capacity(points), chunks.refitting()),
+            |(out, refit): &mut (Vec<(u32, HotVertex)>, Refit), v, rep, normal| {
                 let (Some(&vertex), Some(place)) =
                     (corner_vertex.get(rep as usize), mesh.position(v))
                 else {
@@ -361,22 +392,25 @@ impl MeshGeometry {
                     normal: normal.to_array(),
                 };
                 out.push((vertex, hot));
+                chunks.moved(refit, vertex, hot.position);
                 if !split.is_empty() {
                     for vertex in split.get(&rep).into_iter().flatten() {
                         out.push((*vertex, hot));
+                        chunks.moved(refit, *vertex, hot.position);
                     }
                 }
             },
         );
+        let mut refit = chunks.refitting();
+        let mut written = 0;
         let mut marks = Marks::new(self.hot.len());
-        // The boxes of the chunks whose vertices move are fitted again:
-        // each vertex is taken into them as it is written.
-        let mut refit = self.chunks.refitting();
-        for (vertex, hot) in parts.into_iter().flatten() {
-            if let Some(slot) = self.hot.get_mut(vertex as usize) {
-                *slot = hot;
-                if marks.set(vertex as usize) {
-                    self.chunks.moved(&mut refit, vertex, hot.position);
+        for (part, gathered) in parts {
+            refit.join(&gathered);
+            written += part.len();
+            for (vertex, hot) in part {
+                if let Some(slot) = self.hot.get_mut(vertex as usize) {
+                    *slot = hot;
+                    marks.set(vertex as usize);
                 }
             }
         }
@@ -393,13 +427,17 @@ impl MeshGeometry {
                     && let Some(slot) = self.hot.get_mut(vertex as usize)
                 {
                     slot.position = place.to_array();
-                    if marks.set(vertex as usize) {
-                        self.chunks.moved(&mut refit, vertex, slot.position);
-                    }
+                    marks.set(vertex as usize);
+                    self.chunks.moved(&mut refit, vertex, slot.position);
+                    written += 1;
                 }
             }
         }
-        self.chunks.refit(&self.hot, &marks, refit);
+        // A small move's boxes are fitted exactly at once; a dab's are
+        // left loose where that would mean reading the vertices that
+        // stayed ([`Self::settle_boxes`]).
+        self.chunks
+            .refit(&self.hot, &marks, &refit, written <= exact_up_to);
         VertexUpdate {
             hot: marks.ranges(std::mem::size_of::<HotVertex>()),
             cold: Vec::new(),

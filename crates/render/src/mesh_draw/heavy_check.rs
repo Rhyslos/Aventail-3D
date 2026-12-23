@@ -12,13 +12,19 @@ const LATER_DABS: u32 = 4;
 /// pushed out a little: a big sculpting dab (decision 0313), as a brush
 /// with about 140 000 points in reach does on the heavy shape.
 fn big_dab(mesh: &Mesh) -> Mesh {
+    big_dab_by(mesh, 1.0)
+}
+
+/// The same dab pushing `by` centimetres at its middle: in, when
+/// negative.
+fn big_dab_by(mesh: &Mesh, by: f32) -> Mesh {
     let (front, middle) = (Vec3::new(0.0, -100.0, 100.0), Vec3::new(0.0, 0.0, 100.0));
     let dab: Vec<(VertexId, Vec3)> = mesh
         .vertices()
         .filter(|(_, p)| p.distance(front) < 52.0)
         .map(|(v, p)| {
             let out = (p - middle).normalize_or_zero();
-            (v, p + out * (1.0 - p.distance(front) / 52.0))
+            (v, p + out * by * (1.0 - p.distance(front) / 52.0))
         })
         .collect();
     let mut dabbed = mesh.clone();
@@ -73,6 +79,8 @@ fn heavy_geometry_check() {
     // up to date round them (shaded by angle: whether edges turned sharp
     // or soft is checked once the stroke stops).
     let dabbed = big_dab(&after);
+    // Kept to fit the chunks' boxes once more, on their own, below.
+    let mut chunks_before = geometry.chunks.clone();
     let start = Instant::now();
     let found = dabbed.moved_since(&after).expect("same faces");
     let finding = start.elapsed();
@@ -81,24 +89,24 @@ fn heavy_geometry_check() {
     // What of that is fitting the boxes of the chunks the dab reached
     // again (milestone 3 of the viewport overhaul): done once more, the
     // same way.
-    let before: Vec<Option<mesh::Bounds>> =
+    let fitted: Vec<Option<mesh::Bounds>> =
         geometry.chunks.list().iter().map(|c| c.bounds).collect();
+    let before = fitted.len();
     let start = Instant::now();
     let mut marks = Marks::new(geometry.hot.len());
-    let mut refit = geometry.chunks.refitting();
+    let mut refit = chunks_before.refitting();
     for range in &big.hot {
         for vertex in range.clone() {
-            if marks.set(vertex) {
-                let place = geometry.hot[vertex].position;
-                geometry.chunks.moved(&mut refit, vertex as u32, place);
-            }
+            marks.set(vertex);
+            chunks_before.moved(&mut refit, vertex as u32, geometry.hot[vertex].position);
         }
     }
-    geometry.chunks.refit(&geometry.hot, &marks, refit);
+    chunks_before.refit(&geometry.hot, &marks, &refit, false);
     let refitted = start.elapsed();
-    let fitted = geometry.chunks.list().iter().map(|c| c.bounds);
-    assert!(fitted.eq(before.iter().copied()), "fitted the same again");
-    let mut touched = Marks::new(before.len());
+    let again = chunks_before.list().iter().map(|c| c.bounds);
+    assert!(again.eq(fitted.iter().copied()), "fitted the same again");
+    let loose = geometry.chunks().loose();
+    let mut touched = Marks::new(before);
     for range in &big.hot {
         for vertex in range.clone() {
             geometry.chunks.each_chunk_of(vertex as u32, |c| {
@@ -123,6 +131,14 @@ fn heavy_geometry_check() {
         later += start.elapsed();
         shown = next;
     }
+    // A dab that digs in: the chunks' boxes draw in, so more of them
+    // have their vertices read again (the viewport overhaul, milestone 3).
+    let dug = big_dab_by(&shown, -1.0);
+    let start = Instant::now();
+    let found_dug = dug.moved_since(&shown).expect("same faces");
+    geometry.moved(&dug, &found_dug);
+    let dug_took = start.elapsed();
+    let shown = dug;
     // The mask over half the shape changing (decision 0310): every
     // point's shade.
     let shade: Vec<u8> = shown
@@ -168,6 +184,7 @@ fn heavy_geometry_check() {
         later / LATER_DABS,
         None,
     );
+    row("  a dab that digs in (boxes read again)", dug_took, None);
     ok &= row(
         "Check its shading once the stroke stops (heavy shapes)",
         checked,
@@ -198,10 +215,25 @@ fn heavy_geometry_check() {
         megabytes((mask.cold_vertices() * vertex) as u64),
     );
     println!(
-        "It is drawn in {} chunks ({:.1} MB kept for them); the dab reached {reached}",
+        "It is drawn in {} chunks ({:.1} MB kept for them); the dab reached {reached} and left \
+         {loose} loose, the stroke {} in all",
         geometry.chunks().list().len(),
         megabytes(geometry.chunks().memory_bytes()),
+        geometry.chunks().loose(),
     );
+    // Once the stroke stops and the shape is shown unchanged again: the
+    // boxes its dabs left loose fitted exactly.
+    let start = Instant::now();
+    assert!(geometry.settle_boxes());
+    row(
+        "Fit its loose boxes again once the stroke stops",
+        start.elapsed(),
+        None,
+    );
+    let (boxes, whole) = geometry.chunks.boxes_afresh(&geometry.hot);
+    let settled = geometry.chunks.list().iter().map(|c| c.bounds);
+    assert!(settled.eq(boxes), "exact once settled");
+    assert_eq!(geometry.chunks.bounds(), whole);
     // Without chunks, to see what cutting it into them costs.
     let start = Instant::now();
     let whole =
