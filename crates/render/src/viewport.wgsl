@@ -917,6 +917,14 @@ fn filmic(color: vec3<f32>) -> vec3<f32> {
 
 // ------------------------------------------------------------ outlines ---
 
+// An object's faces for finding what is under the mouse (see pick.rs):
+// depth alone, so only the places are read (the hot stream). The place
+// on screen is worked out exactly as `mesh_face_vs` does it.
+@vertex
+fn mesh_pick_vs(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
+    return frame.view_proj * vec4<f32>(object_world(position), 1.0);
+}
+
 // An outline (decision 0201): the object's shell, each point pushed out
 // along its smoothed direction by the width, in the world. Only its back
 // is drawn, so it shows as a rim round the object.

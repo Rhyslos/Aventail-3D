@@ -112,7 +112,8 @@ pub(crate) const RANGE_COST_BYTES: usize = 4096;
 
 /// The vertices that changed, marked in a list of bits and read back in
 /// order as ranges: quicker than sorting the hundreds of thousands a
-/// sculpting dab touches (decision 0313).
+/// sculpting dab touches (decision 0313). The chunks a dab reached are
+/// marked the same way.
 #[derive(Debug)]
 pub(crate) struct Marks {
     words: Vec<u64>,
@@ -134,6 +135,22 @@ impl Marks {
             && let Some(word) = self.words.get_mut(i / 64)
         {
             *word |= 1 << (i % 64);
+        }
+    }
+
+    /// Whether anything is marked.
+    pub(crate) fn any(&self) -> bool {
+        self.words.iter().any(|word| *word != 0)
+    }
+
+    /// Calls `each` with every marked number, in order.
+    pub(crate) fn each(&self, mut each: impl FnMut(usize)) {
+        for (w, word) in self.words.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                each(w * 64 + word.trailing_zeros() as usize);
+                word &= word - 1;
+            }
         }
     }
 
@@ -216,6 +233,17 @@ mod tests {
         assert!(marks(&[100, 5000], 100).ranges(hot).is_empty());
         assert_eq!(marks(&[0, 999], 1000).ranges(hot), vec![0..1, 999..1000]);
         assert!(Marks::new(0).ranges(hot).is_empty());
+    }
+
+    #[test]
+    fn marks_are_read_back_in_order_each_once() {
+        let some = marks(&[70, 3, 64, 3, 199, 200], 200);
+        assert!(some.any());
+        let mut read = Vec::new();
+        some.each(|i| read.push(i));
+        assert_eq!(read, [3, 64, 70, 199], "200 is past the end");
+        assert!(!marks(&[], 10).any());
+        assert!(!Marks::new(0).any());
     }
 
     #[test]

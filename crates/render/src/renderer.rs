@@ -5,19 +5,21 @@
 //! shows the finished colour image however it likes; the app hands it to
 //! egui as a texture.
 
+use crate::chunks::Chunk;
+use crate::cull::{InView, LeftOut, Part, Reach, Runs, Volume};
 use crate::frame::{FrameSetup, FrameUniforms, GRID_HALF_EXTENT};
 use crate::geometry::{Overlay, ground_axes};
 use crate::mesh_draw::{MeshDraw, MeshGeometry, ObjectUniforms};
 use crate::outline::OutlineGeometry;
 use crate::paint_textures::PaintMap;
-use crate::pick::{PickRequest, PickResult, Picker};
+use crate::pick::{PickRequest, PickResult, Picker, pick_matrix};
 use crate::pipelines::{GpuSupport, PipelineKind, Pipelines};
 use crate::stages::{Frame, FrameStats, MeshPart, OverlayBuffers, Pass, draw_mesh_parts};
 use crate::streams::VertexUpdate;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use wgpu::util::DeviceExt;
 
 /// Colour format the viewport renders in: 8-bit RGBA, sRGB-encoded, so
@@ -285,6 +287,12 @@ pub(crate) struct GpuMesh {
     /// GPU's storage limit, or a GPU that can't read storage in vertex
     /// shaders, drawn with one-pixel lines instead.
     pub(crate) wide_edges: Option<wgpu::BindGroup>,
+    /// The box round every vertex, in the mesh's own space; `None` when
+    /// it can't be boxed (it is then always drawn).
+    pub(crate) bounds: Option<mesh::Bounds>,
+    /// Its triangles and edges in chunks with their boxes (decision
+    /// 0316): only those in view are drawn.
+    pub(crate) chunks: Vec<Chunk>,
 }
 
 /// An outline shell on the GPU (decision 0201).
@@ -463,6 +471,8 @@ pub struct ViewportRenderer {
     last_view: AtomicUsize,
     /// Bytes uploaded since the last frame, for its [`FrameStats`].
     uploaded: AtomicU64,
+    /// What the last pick drew.
+    last_pick: Mutex<FrameStats>,
 }
 
 impl ViewportRenderer {
@@ -517,6 +527,7 @@ impl ViewportRenderer {
             paint: crate::paint_textures::PaintTextures::new(device, None),
             last_view: AtomicUsize::new(0),
             uploaded: AtomicU64::new(0),
+            last_pick: Mutex::new(FrameStats::default()),
         }
     }
 
@@ -601,15 +612,18 @@ impl ViewportRenderer {
                 slot_ranges: geometry.slot_ranges.clone(),
                 edges,
                 wide_edges,
+                bounds: geometry.chunks().bounds(),
+                chunks: geometry.chunks().list().to_vec(),
             },
         );
     }
 
     /// Uploads only the ranges of an object's vertices in `update`, after
     /// [`MeshGeometry::moved`] (the hot stream) or
-    /// [`MeshGeometry::shade_points`] (the cold one). Does nothing if the
-    /// mesh under `key` has a different number of vertices (upload it
-    /// whole instead).
+    /// [`MeshGeometry::shade_points`] (the cold one), and takes over the
+    /// boxes of its chunks, which follow moved points. Does nothing if
+    /// the mesh under `key` has a different number of vertices (upload
+    /// it whole instead).
     pub fn update_mesh(
         &mut self,
         device: &wgpu::Device,
@@ -618,11 +632,16 @@ impl ViewportRenderer {
         geometry: &MeshGeometry,
         update: &VertexUpdate,
     ) {
-        let Some(mesh) = self.meshes.get(&key) else {
+        let Some(mesh) = self.meshes.get_mut(&key) else {
             return;
         };
         if mesh.vertex_count as usize != geometry.hot.len() || update.is_empty() {
             return;
+        }
+        // Moved points move the boxes what is in view is found by.
+        if !update.hot.is_empty() && mesh.chunks.len() == geometry.chunks().list().len() {
+            mesh.bounds = geometry.chunks().bounds();
+            mesh.chunks.clone_from_slice(geometry.chunks().list());
         }
         let mut upload = RangeUpload::default();
         upload.add(&mesh.hot, &geometry.hot, &update.hot);
@@ -997,7 +1016,9 @@ impl ViewportRenderer {
     /// through [`Self::poll_pick`] on a later frame. Returns `false` (and
     /// does nothing) while an earlier question is still waiting, or for a
     /// request that makes no sense. The faces of the objects placed for
-    /// the view drawn last are looked at.
+    /// the view drawn last are looked at, and of those only the objects
+    /// (and chunks of heavy ones) that the pixel's line of sight crosses
+    /// are drawn (decision 0316).
     pub fn request_pick(
         &mut self,
         device: &wgpu::Device,
@@ -1013,21 +1034,55 @@ impl ViewportRenderer {
             &self.meshes,
             self.pipelines.get(PipelineKind::MeshPickDepth),
         );
+        // What the one pixel shows: everything else is left out.
+        let volume = pick_matrix(&request).map(Volume::of_pixel);
+        let stats = &self.last_pick;
         let draw = |pass: &mut wgpu::RenderPass<'_>| {
-            if let (Some((group, view)), Some(pipeline)) = (placed, pipeline) {
+            if let (Some((group, view)), Some(pipeline), Some(volume)) = (placed, pipeline, volume)
+            {
+                let in_view: Vec<InView> = view
+                    .draws
+                    .iter()
+                    .map(|(draw, _)| InView {
+                        faces: meshes
+                            .get(&draw.key)
+                            .filter(|mesh| draw.faces && mesh.triangles.is_some())
+                            .map_or(Runs::None, |mesh| {
+                                let (model, chunks) = (&draw.model, &mesh.chunks);
+                                let (part, reach) = (Part::Triangles, Reach::default());
+                                crate::cull::runs(&volume, model, mesh.bounds, chunks, part, reach)
+                                    .0
+                            }),
+                        ..InView::default()
+                    })
+                    .collect();
                 pass.set_pipeline(pipeline);
+                let mut drawn = FrameStats::default();
                 draw_mesh_parts(
                     meshes,
                     &view.draws,
+                    &in_view,
                     group,
                     None,
                     pass,
-                    MeshPart::Faces,
-                    &mut FrameStats::default(),
+                    MeshPart::FacePlaces,
+                    &mut drawn,
                 );
+                if let Ok(mut stats) = stats.lock() {
+                    *stats = drawn;
+                }
             }
         };
         self.picker.request(device, queue, &draw, request)
+    }
+
+    /// What the last [`Self::request_pick`] drew: its draws, vertices and
+    /// triangles (the other counts stay 0).
+    pub fn last_pick_stats(&self) -> FrameStats {
+        self.last_pick
+            .lock()
+            .map(|stats| *stats)
+            .unwrap_or_default()
     }
 
     /// The answer to the last [`Self::request_pick`], if the GPU has
@@ -1178,6 +1233,25 @@ impl ViewportRenderer {
         let draws = placements
             .and_then(|p| p.views.get(&setup.view))
             .map_or(&[][..], |v| v.draws.as_slice());
+        // Only what the view shows is drawn (decision 0316): each
+        // object's box, and each chunk's of a heavy mesh, is tested
+        // against it first.
+        let volume = setup
+            .cull
+            .then(|| Volume::of_view(setup.frame.view_projection, target.size));
+        let mut left_out = LeftOut::default();
+        let in_view: Vec<InView> = draws
+            .iter()
+            .map(|(draw, _)| {
+                self.meshes
+                    .get(&draw.key)
+                    .map_or_else(InView::default, |mesh| {
+                        let has_shell = self.outlines.contains_key(&draw.key);
+                        let volume = volume.as_ref();
+                        crate::cull::in_view(volume, setup, draw, mesh, has_shell, &mut left_out)
+                    })
+            })
+            .collect();
         let frame = Frame {
             setup,
             pipelines: &self.pipelines,
@@ -1185,6 +1259,7 @@ impl ViewportRenderer {
             meshes: &self.meshes,
             outlines: &self.outlines,
             draws,
+            in_view: &in_view,
             placements: placements.map(|p| &p.bind_group),
             paint: &self.paint,
             axes: self.axes.as_ref(),
@@ -1193,6 +1268,9 @@ impl ViewportRenderer {
         };
         let mut stats = crate::stages::record_frame(&frame, &mut encoder);
         queue.submit([encoder.finish()]);
+        stats.culled_objects = left_out.objects;
+        stats.culled_chunks = left_out.chunks;
+        stats.culled_triangles = left_out.triangles;
         stats.uploaded_bytes =
             std::mem::size_of::<FrameUniforms>() as u64 + self.uploaded.swap(0, Ordering::Relaxed);
         stats

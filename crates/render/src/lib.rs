@@ -17,6 +17,8 @@
 //! produces an image in a [`ViewportTarget`], with what it cost
 //! ([`FrameStats`]).
 
+mod chunks;
+mod cull;
 mod frame;
 mod geometry;
 mod mesh_draw;
@@ -29,6 +31,7 @@ mod renderer;
 mod stages;
 mod streams;
 
+pub use chunks::{Chunk, Chunking, Chunks};
 pub use frame::{
     FrameLook, FrameParams, FrameSetup, GRID_HALF_EXTENT, GRID_MIN_REACH, GRID_REACH_PER_DISTANCE,
     GRID_SPACINGS, GRID_STRENGTHS, GROUND_PLANE, HALF_METRE_STRENGTH, MAX_SHADOWS, srgb_to_linear,
@@ -92,6 +95,7 @@ mod shader_tests {
                 "mesh_face_fs",
                 "mesh_face_vs",
                 "mesh_line_vs",
+                "mesh_pick_vs",
                 "mesh_point_vs",
                 "mesh_wide_line_vs",
                 "outline_fs",

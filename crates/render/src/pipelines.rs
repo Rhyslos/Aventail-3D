@@ -31,7 +31,7 @@ pub(crate) enum PipelineKind {
     /// An object's mesh, placed in the world: its faces.
     MeshFaces,
     /// The same, for depth only, into the one-pixel image used to find
-    /// the point under the mouse (see `pick`).
+    /// the point under the mouse (see `pick`): only the places are read.
     MeshPickDepth,
     /// An object's edges, as the GPU's own one-pixel lines: for a mesh
     /// too big to read as storage, or a GPU that can't read storage in
@@ -65,7 +65,8 @@ pub(crate) enum VertexInput {
     /// A mesh's two streams side by side: [`HotVertex`] and
     /// [`ColdVertex`] records.
     Mesh,
-    /// A mesh's places alone ([`HotVertex`] records): its one-pixel edges.
+    /// A mesh's places alone ([`HotVertex`] records): its one-pixel
+    /// edges, and its faces when picking.
     MeshPlaces,
     /// [`HotVertex`] records, one a dot.
     MeshPoint,
@@ -250,9 +251,9 @@ pub(crate) const SPECS: [PipelineSpec; 14] = [
         ..see_through(
             PipelineKind::MeshPickDepth,
             "object pick depth pipeline",
-            "mesh_face_vs",
+            "mesh_pick_vs",
             "mesh_face_fs",
-            VertexInput::Mesh,
+            VertexInput::MeshPlaces,
             Layout::Object,
         )
     },

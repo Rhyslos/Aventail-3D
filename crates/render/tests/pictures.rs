@@ -22,8 +22,8 @@
 
 use glam::{Mat4, Vec2, Vec3};
 use render::{
-    FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, MeshDraw, MeshGeometry, Overlay,
-    PALETTE_SIZE, SurfaceDraw, ViewportRenderer, read_pixels,
+    Chunking, FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, MeshDraw, MeshGeometry,
+    Overlay, PALETTE_SIZE, SurfaceDraw, ViewportRenderer, read_pixels,
 };
 use std::path::{Path, PathBuf};
 use tools::Camera;
@@ -207,6 +207,9 @@ struct Object {
     outline: bool,
     /// A mask over its points, by point slot (decision 0310).
     mask: Option<Vec<u8>>,
+    /// How its mesh is cut into chunks (decision 0316): the standard, or
+    /// small chunks so a light mesh is drawn as a heavy one is.
+    chunking: Chunking,
 }
 
 /// A fixed scene to draw.
@@ -272,6 +275,7 @@ fn object(mesh: mesh::Mesh, draw: MeshDraw) -> Object {
         draw,
         outline: false,
         mask: None,
+        chunking: Chunking::STANDARD,
     }
 }
 
@@ -947,6 +951,26 @@ fn culling_scenes(list: &mut Vec<(&'static str, Scene)>) {
             )])
         }
     }));
+    // These scenes' light meshes are cut into small chunks, as heavy
+    // meshes are: the pictures were drawn from whole meshes, so chunks at
+    // the view's edges, mirrored and scaled, of each material slot and of
+    // triangles in the same place must be drawn just as those were.
+    for (name, scene) in list.iter_mut() {
+        let chunk_triangles = match *name {
+            "at_the_edges" => 48,
+            "mirrored_and_scaled" => 2,
+            "reaching_into_a_flat_view" => 4,
+            "painted_slots" => 300,
+            "doubled_faces" => 100,
+            _ => continue,
+        };
+        for object in &mut scene.objects {
+            object.chunking = Chunking {
+                from_triangles: 0,
+                chunk_triangles,
+            };
+        }
+    }
 }
 
 /// A small painted texture: a warm and a cool stripe with a dot. Key 1
@@ -996,6 +1020,12 @@ fn checker_image() -> Vec<u8> {
 
 /// Draws `scene` and reads the picture back, with what the frame cost.
 fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
+    draw_leaving_out(gpu, scene, true)
+}
+
+/// Draws `scene` with what is out of view left out (the standard) or
+/// everything drawn wherever it is.
+fn draw_leaving_out(gpu: &Gpu, scene: &Scene, cull: bool) -> (Vec<u8>, FrameStats) {
     let mut renderer = ViewportRenderer::new(&gpu.device, GpuSupport::of(&gpu.adapter));
     let target = renderer.create_target(&gpu.device, SIZE);
     if scene.textures {
@@ -1008,7 +1038,8 @@ fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
     let mut draws = Vec::new();
     for (i, object) in scene.objects.iter().enumerate() {
         let key = i as u64 + 1;
-        let mut geometry = MeshGeometry::new(&object.mesh);
+        let mut geometry =
+            MeshGeometry::shaded_in_chunks(&object.mesh, mesh::Hardness::Marked, object.chunking);
         if let Some(mask) = &object.mask {
             geometry.shade_points(&object.mesh, mask, None);
         }
@@ -1039,6 +1070,7 @@ fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
         show_grid: scene.show_grid,
         edge_width: scene.edge_width,
         selection_outline: scene.selection,
+        cull,
         ..FrameSetup::new(params)
     };
     let stats = renderer.render(&gpu.device, &gpu.queue, &target, &setup);
@@ -1074,14 +1106,20 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         "outlines" => (2, 6, 555, 2),
         // Milestone 3's scenes, as the renderer drew them before it left
         // anything out: every object whole, wherever it is.
-        "at_the_edges" => (2, 19, 8_295, 2),
-        "mirrored_and_scaled" => (2, 13, 2_851, 2),
-        "reaching_into_a_flat_view" => (2, 11, 1_755, 2),
-        "behind_the_camera" => (2, 10, 4_571, 2),
+        // Milestone 3's scenes. Before anything was left out they cost
+        // 8 295, 2 851, 1 755 and 4 571 triangles, and the dense ball
+        // seen close 605 703.
+        "at_the_edges" => (2, 19, 6_211, 2),
+        // Chunks of two triangles: many draws.
+        "mirrored_and_scaled" => (2, 45, 2_569, 2),
+        "reaching_into_a_flat_view" => (2, 8, 1_719, 2),
+        // The backdrop, the grid and the cube: of the two balls out of
+        // view, nothing.
+        "behind_the_camera" => (2, 4, 15, 2),
         "dense_whole" => (3, 6, 201_616, 3),
-        "dense_close" => (2, 5, 605_703, 2),
-        "painted_slots" => (2, 6, 9_027, 2),
-        "doubled_faces" => (2, 4, 4_419, 2),
+        "dense_close" => (2, 7, 514_107, 2),
+        "painted_slots" => (2, 9, 7_327, 2),
+        "doubled_faces" => (2, 7, 3_239, 2),
         _ => return None,
     })
 }
@@ -1193,12 +1231,15 @@ fn every_scene_looks_as_its_reference_picture() {
         // Shown with --nocapture.
         eprintln!(
             "{name}: {:.3}% of pixels off, at most {most} levels; {} passes, {} draws, {} \
-             triangles, {} over the whole view",
+             triangles, {} over the whole view; left out: {} objects, {} chunks, {} triangles",
             share * 100.0,
             stats.passes,
             stats.draws,
             stats.triangles,
-            stats.whole_view_draws
+            stats.whole_view_draws,
+            stats.culled_objects,
+            stats.culled_chunks,
+            stats.culled_triangles
         );
         if share > STRAY_SHARE {
             let dir = failed_dir();
@@ -1229,6 +1270,47 @@ fn every_scene_looks_as_its_reference_picture() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn leaving_out_what_is_out_of_view_changes_no_pixel() {
+    // Every scene drawn twice, once with everything out of view left out
+    // and once with everything drawn wherever it is: the same picture,
+    // to the last bit (decision 0316).
+    let Some(gpu) = gpu() else { return };
+    let mut left_out = Vec::new();
+    for (name, scene) in scenes() {
+        let (kept, stats) = draw_leaving_out(&gpu, &scene, true);
+        let (all, everything) = draw_leaving_out(&gpu, &scene, false);
+        assert!(kept == all, "{name}: leaving out changed the picture");
+        assert_eq!(
+            (
+                everything.culled_objects,
+                everything.culled_chunks,
+                everything.culled_triangles
+            ),
+            (0, 0, 0),
+            "{name}"
+        );
+        assert!(stats.triangles <= everything.triangles, "{name}");
+        assert!(stats.draws <= everything.draws || stats.culled_chunks > 0);
+        if stats.culled_triangles > 0 {
+            left_out.push(name);
+        }
+    }
+    // The scenes made for it do leave something out; the first nineteen
+    // have everything in view.
+    for name in [
+        "at_the_edges",
+        "mirrored_and_scaled",
+        "reaching_into_a_flat_view",
+        "behind_the_camera",
+        "dense_close",
+        "painted_slots",
+        "doubled_faces",
+    ] {
+        assert!(left_out.contains(&name), "{name} left nothing out");
+    }
 }
 
 #[test]

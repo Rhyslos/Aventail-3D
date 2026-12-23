@@ -27,6 +27,8 @@ pollster.workspace = true
 image.workspace = true
 # Same layer; used to aim the camera in GPU tests.
 tools.workspace = true
+# A lower layer; real brush strokes to check the chunks' boxes follow.
+sculpt.workspace = true
 
 [lints]
 workspace = true
