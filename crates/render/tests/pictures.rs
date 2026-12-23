@@ -549,6 +549,80 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ])
         },
     ));
+    // What a vertex carries besides its place, shading and UV: its
+    // polygon's material and its corner's colour, a band of them where
+    // the surface is smooth (vertices doubled along it).
+    list.push(("vertex_colours", {
+        let coloured = |m: Mat4, colours: &[[f32; 3]]| MeshDraw {
+            palette: palette_of(colours),
+            surface: SurfaceDraw::VertexColours,
+            ..plain(m)
+        };
+        let middle = |mesh: &mesh::Mesh, face: mesh::FaceId| {
+            let own = mesh.face(face).unwrap();
+            own.iter().map(|v| mesh.position(*v).unwrap()).sum::<Vec3>() / own.len() as f32
+        };
+        // Every corner of `mesh` coloured by where it and its polygon's
+        // middle are.
+        let colour_corners = |mesh: &mut mesh::Mesh, of: &dyn Fn(Vec3, Vec3) -> [u8; 4]| {
+            let mut list = Vec::new();
+            for (face, own) in mesh.faces() {
+                let at = middle(mesh, face);
+                for v in own {
+                    list.push((face, *v, of(mesh.position(*v).unwrap(), at)));
+                }
+            }
+            mesh::colours::set_colours(mesh, &list);
+        };
+        let faces_where = |mesh: &mesh::Mesh, is: &dyn Fn(Vec3) -> bool| -> Vec<mesh::FaceId> {
+            let all = mesh.faces().map(|(f, _)| f);
+            all.filter(|f| is(middle(mesh, *f))).collect()
+        };
+        // The cube: its top a second material, the corners of its sides
+        // tinted by where they are, so each side shows a gradient.
+        let mut cube = cube();
+        let bounds = cube.bounds().unwrap();
+        let top = faces_where(&cube, &|at| at.z > bounds.max.z - 1.0);
+        assert_eq!(top.len(), 1);
+        mesh::material::set_material(&mut cube, &top, 1);
+        colour_corners(&mut cube, &|p, middle| {
+            let level = |x: f32| if x > 0.0 { 255 } else { 90 };
+            let from = p - bounds.centre();
+            // The top is left unpainted (alpha 0): its material shows.
+            let alpha = if middle.z > bounds.max.z - 1.0 {
+                0
+            } else {
+                255
+            };
+            [level(from.x), level(-from.y), level(from.z), alpha]
+        });
+        // The ball: its upper half a third material, a band of polygons
+        // round its middle painted red.
+        let mut ball = ball();
+        let height = ball.bounds().unwrap().centre().z;
+        let upper = faces_where(&ball, &|at| at.z > height);
+        assert!(!upper.is_empty());
+        mesh::material::set_material(&mut ball, &upper, 2);
+        colour_corners(&mut ball, &|_, at| {
+            // Unpainted outside the band: the two materials show.
+            if (at.z - height).abs() < 15.0 {
+                [230, 40, 40, 255]
+            } else {
+                [255, 255, 255, 0]
+            }
+        });
+        let grey = [0.75, 0.75, 0.75];
+        scene(vec![
+            object(cube, coloured(Mat4::IDENTITY, &[grey, [0.25, 0.5, 0.9]])),
+            object(
+                ball,
+                coloured(
+                    Mat4::from_translation(AT_BALL),
+                    &[[0.9, 0.65, 0.25], grey, [0.35, 0.7, 0.45]],
+                ),
+            ),
+        ])
+    }));
     list.push(("flat_front", {
         let view = tools::Navigator::for_view(tools::ViewKind::Front);
         Scene {
@@ -664,7 +738,7 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         "empty" => (2, 3, 3, 2),
         // The cube's 12 triangles and the ball's 528.
         "classic" | "standard_look" | "studio_look" | "dusk_look" | "painted" | "checker"
-        | "stretch" => (2, 5, 543, 2),
+        | "stretch" | "vertex_colours" => (2, 5, 543, 2),
         // Cavity: a third pass and one more draw over the view.
         "cavity" => (3, 6, 720, 3),
         "cavity_close" => (3, 6, 9_216, 3),
