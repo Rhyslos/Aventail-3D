@@ -351,6 +351,17 @@ The "before" here is the sculpting fix as merged (pull request 361), on the same
 
 **Keeping facings between frames (choice 14) wasn't needed, and wouldn't have helped here:** every polygon in a dab's reach turns on every dab, so there is nothing kept to reuse. The target stands at 15 ms.
 
+### Between milestones: clean outlines ✅
+
+*Looks. A fault found by the project lead, fixed on its own ([decision 0318](../decisions/0318-surfaces-where-they-are.md)).*
+
+The project lead (2026-12-23): round shapes and sculpts look "odd, like the edge goes outside the shape when it tries to smooth it". Faces were pushed back by their slope so their own edges lie cleanly on them; with both sides of faces drawn, that let the inside of a shape show through for a pixel or two along its outline (specks; with cavity a dark ragged band). The first reference pictures had been drawn with it.
+
+- **Built:** surfaces drawn exactly where they are; a `BehindLines` stage (pass `LineDepth`) that draws them again as depth alone, pushed back as before, only in frames with edges, dots or the overlay; the ground's axes brought forward by the ground's slope; the selection's outline following the smoothed edge; `tests/silhouette.rs`; two reference pictures (`round_outline`, `round_outline_wires`), and fifteen made again (each changed only along its shapes' outlines).
+- **Cost:** frames without lines as before. A frame with edges, dots or the overlay sends its surfaces' triangles twice, the second time as depth alone. Measured on lavapipe, 3 million polygons, 1280 × 800, 4×: see the pull request.
+- **For milestone 4:** the depth kept with the surfaces must be the lines' (pushed) one, made the first time a view has lines; whether a view has lines is then part of what `same_surfaces` compares.
+- **For milestone 5:** the selection's outline already fades by coverage; the one screen-effects stage keeps `selected_share`.
+
 ### Milestone 3: Draw only what can be seen
 
 *Speed.*
@@ -463,6 +474,11 @@ Made while building milestone 2:
 34. **The heavy geometry check's mask target is 25 ms** (this plan's number; it was 50), and the check gains rows without targets: finding the moved points, the stroke's next dabs on average, and what the dab and the mask upload. `upload_cost_check` (beside `frame_cost_check`, run by the heavy-mesh check) times the uploads on the GPU. *Cost:* none.
 35. **A nineteenth reference picture, `vertex_colours`**, drawn by the one-stream renderer before the split (no picture showed a second material or a corner's colour). *Cost:* none.
 36. **`MeshGeometry::vertices` became `hot` and `cold`**, with `MeshVertex` kept as a whole vertex for reading (`vertex(i)`, `vertices()`). Only `render` and its tests used the list. *Cost:* none.
+
+Made while fixing the outlines ([decision 0318](../decisions/0318-surfaces-where-they-are.md)):
+
+37. **Surfaces are drawn unpushed, and lines get a pushed depth of their own**, drawn only in frames with edges, dots or the overlay. Alternatives: pulling the lines towards the camera (they'd be half hidden on steep faces, or show through thin shapes); leaving out the inside of closed shapes (changes what is seen from inside a shape); keeping the push only in frames with lines (the fault would stay in those). *Cost:* small; it's one stage and two pipelines.
+38. **The selection's outline is smoothed from how much of each pixel the selection covers**, searched in eight directions as before (no more samples read than before, plus one ring). Alternative: reading every pixel within the width (smoother corners on wide outlines, several times the reads). *Cost:* small.
 
 ## Risks
 
