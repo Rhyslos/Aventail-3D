@@ -75,7 +75,7 @@ Updating has no keys of its own.
 - **Problem:** I want the app in another folder. **Why:** updates go back into the folder chosen on the first install. **Fix:** uninstall it, then run the setup program again and pick the new folder: it asks again after an uninstall.
 - **Tip:** started from a terminal, `aventail --version` and `aventail --help` print there; the prompt comes back first, as with any window program on Windows.
 - **Tip:** **Help → About** shows the build you're running: *Version 0.0.1 (build 413)*.
-- **Tip:** Linux and macOS don't have a setup program yet: download the zip for them from GitHub's Actions tab.
+- **Tip:** Aventail 3D is made for Windows only: there are no Linux or macOS downloads.
 
 ## Related
 
