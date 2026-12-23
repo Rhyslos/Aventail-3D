@@ -5,11 +5,11 @@ use eframe::egui;
 use eframe::egui_wgpu::RenderState;
 use eframe::wgpu;
 use render::{
-    FrameParams, MeshDraw, MeshGeometry, Overlay, PickRequest, Shape,
+    FrameParams, FrameSetup, GpuSupport, MeshDraw, MeshGeometry, Overlay, PickRequest, Pipelines,
     ViewportRenderer as GpuRenderer, ViewportTarget,
 };
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 use ui::{
     ComponentOverlay, OverlayStyle, PickAsk, PickReply, Picked, SceneDrawing, Shading, VIEW_COUNT,
@@ -582,13 +582,14 @@ pub struct GpuViewport {
 }
 
 impl GpuViewport {
-    /// Sets up viewport rendering on the window's GPU device.
+    /// Sets up viewport rendering on the window's GPU device. The shaders
+    /// and pipelines are made once for the device and shared by every
+    /// tab's views and the Material mode's previews (decision 0316).
     pub fn new(state: &RenderState) -> Self {
-        let samples = render::best_sample_count(&state.adapter);
-        let mut renderer = GpuRenderer::new(&state.device, samples);
-        // Objects are drawn one by one from their meshes; the renderer's
-        // own single shape (its test cube) isn't used.
-        renderer.set_shape(&state.device, &Shape::default());
+        let pipelines = shared(&state.renderer, || {
+            Pipelines::new(&state.device, GpuSupport::of(&state.adapter))
+        });
+        let renderer = GpuRenderer::sharing(&state.device, pipelines);
         Self {
             renderer,
             state: state.clone(),
@@ -884,6 +885,47 @@ impl GpuViewport {
     }
 }
 
+/// What each window's GPU shares between renderers, by the window's
+/// render state (one per window, so one per device), while anything uses
+/// it.
+type SharedBy<P> = Vec<(Weak<dyn std::any::Any + Send + Sync>, Weak<P>)>;
+static SHARED: Mutex<SharedBy<Pipelines>> = Mutex::new(Vec::new());
+
+/// The pipelines shared on the GPU that `key` (a window's render state)
+/// belongs to (decision 0316): those already made for it while a renderer
+/// still uses them, otherwise `make`'s. So every tab's views and the
+/// Material mode's previews build the shaders and pipelines once.
+fn shared<K: std::any::Any + Send + Sync>(
+    key: &Arc<K>,
+    make: impl FnOnce() -> Arc<Pipelines>,
+) -> Arc<Pipelines> {
+    shared_in(&SHARED, key, make)
+}
+
+/// What `cache` holds for `key`, or `make`'s, kept there while both are
+/// in use.
+fn shared_in<K: std::any::Any + Send + Sync, P>(
+    cache: &Mutex<SharedBy<P>>,
+    key: &Arc<K>,
+    make: impl FnOnce() -> Arc<P>,
+) -> Arc<P> {
+    let mut all = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    all.retain(|(owner, pipelines)| owner.strong_count() > 0 && pipelines.strong_count() > 0);
+    let owner: Weak<dyn std::any::Any + Send + Sync> = Arc::downgrade(key) as _;
+    if let Some(pipelines) = all
+        .iter()
+        .find(|(o, _)| Weak::ptr_eq(o, &owner))
+        .and_then(|(_, p)| p.upgrade())
+    {
+        return pipelines;
+    }
+    let pipelines = make();
+    all.push((owner, Arc::downgrade(&pipelines)));
+    pipelines
+}
+
 impl Drop for GpuViewport {
     /// A closed tab's views (decision 0266): their images are taken off
     /// egui's list, so the GPU memory behind them can go with the rest of
@@ -1082,13 +1124,9 @@ impl GpuViewport {
                 };
             }
         }
-        self.renderer.set_show_faces(view.shading.shows_faces());
-        self.renderer.set_show_cavity(view.cavity);
-        self.renderer.set_show_grid(view.show_grid);
         // Lines and points are sized in points (decision 0221): as many
         // pixels as the screen's scale makes a point.
         let scale = points_scale(view.pixels_per_point);
-        self.renderer.set_edge_width(EDGE_WIDTH * scale);
         // The selection's outline (decision 0220): the accent, wider
         // with High contrast.
         let width = SELECTION_OUTLINE
@@ -1098,8 +1136,16 @@ impl GpuViewport {
             } else {
                 1.0
             };
-        self.renderer
-            .set_selection_outline([accent[0], accent[1], accent[2], 1.0], width);
+        // Every switch of this view's frame in one place (decision 0316).
+        let setup = FrameSetup {
+            view: view.slot,
+            show_faces: view.shading.shows_faces(),
+            show_cavity: view.cavity,
+            show_grid: view.show_grid,
+            edge_width: EDGE_WIDTH * scale,
+            selection_outline: (accent, width),
+            ..FrameSetup::new(params)
+        };
         for draw in &mut draws {
             if let Some((_, size)) = &mut draw.points {
                 *size *= scale;
@@ -1107,7 +1153,7 @@ impl GpuViewport {
         }
         leave_out_dense(&mut draws, view, &self.meshes);
         self.renderer
-            .set_draws(&self.state.device, &self.state.queue, &draws);
+            .set_draws(&self.state.device, &self.state.queue, view.slot, &draws);
         let wanted = (
             view.overlay.version,
             view.selection_color,
@@ -1129,12 +1175,13 @@ impl GpuViewport {
             .and_then(Option::as_ref)
             .ok_or_else(|| tr(FAILED))?;
         // Each render writes its own settings and submits its own work,
-        // so drawing several views in one frame keeps them apart.
+        // and each view keeps its own placements, so drawing several views
+        // in one frame keeps them apart.
         self.renderer.render(
             &self.state.device,
             &self.state.queue,
             &image.target,
-            &params,
+            &setup,
         );
         Ok(image.texture)
     }
@@ -1239,6 +1286,35 @@ impl ViewportRenderer for GpuViewport {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn renderers_of_one_window_share_its_pipelines() {
+        // Decision 0316: a Material preview or a new tab makes no
+        // pipelines when the window's already has them.
+        use std::sync::{Arc, Mutex};
+        let cache = Mutex::new(Vec::new());
+        let window = Arc::new("the window's render state");
+        let other = Arc::new("another window's");
+        let made = std::cell::Cell::new(0);
+        let make = || {
+            made.set(made.get() + 1);
+            Arc::new(made.get())
+        };
+        let view = shared_in(&cache, &window, make);
+        let preview = shared_in(&cache, &window, make);
+        assert!(Arc::ptr_eq(&view, &preview));
+        assert_eq!(made.get(), 1, "the preview made none");
+        let elsewhere = shared_in(&cache, &other, make);
+        assert!(!Arc::ptr_eq(&view, &elsewhere), "each window its own");
+        // Once nothing uses them they go, and are made again when asked.
+        drop((view, preview));
+        let again = shared_in(&cache, &window, make);
+        assert_eq!((made.get(), *again), (3, 3));
+        // A closed window's entry goes too.
+        drop((other, elsewhere));
+        let _ = shared_in(&cache, &window, make);
+        assert_eq!(cache.lock().unwrap().len(), 1);
+    }
 
     #[test]
     fn a_box_on_the_ground_casts_a_shadow_that_fades_as_it_rises() {

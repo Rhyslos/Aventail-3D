@@ -407,8 +407,9 @@ thread_local! {
 }
 
 /// The shader, its bind group layouts and every pipeline, made once per
-/// device and shared (an [`Arc`]) by every renderer on it: the views of
-/// every scene tab and the Material mode's previews.
+/// device and shared (an [`Arc`], [`crate::ViewportRenderer::sharing`]) by
+/// every renderer on it: the views of every scene tab and the Material
+/// mode's previews.
 #[derive(Debug)]
 pub struct Pipelines {
     sample_count: u32,

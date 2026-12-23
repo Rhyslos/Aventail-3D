@@ -2245,3 +2245,211 @@ fn a_masked_part_shows_darker_over_the_matcap() {
         "{unmarked:?} against {free:?}"
     );
 }
+
+// ------------------------------------------------- the overhaul's frame ---
+
+/// The frame `camera` sees in `target`, with no grid near.
+fn frame_for(camera: Camera, target: &ViewportTarget) -> FrameParams {
+    let size = target.size();
+    FrameParams {
+        view_projection: camera.view_projection(Vec2::new(size[0] as f32, size[1] as f32)),
+        camera_position: camera.position,
+        focus: NO_GRID,
+        sky_top: srgb(SKY_TOP),
+        sky_horizon: srgb(SKY_HORIZON),
+        ground: srgb(GROUND),
+        fine_spacing: None,
+        flat_height: camera.ortho_height,
+        grid_plane: render::GROUND_PLANE,
+        look: render::FrameLook::default(),
+    }
+}
+
+#[test]
+fn renderers_on_one_device_share_their_pipelines() {
+    // Decision 0316: the Material mode's previews and other tabs make no
+    // shaders or pipelines of their own.
+    let Some(gpu) = gpu() else { return };
+    let support = GpuSupport::of(&gpu.adapter);
+    let before = render::Pipelines::made_on_this_thread();
+    let first = ViewportRenderer::new(&gpu.device, support);
+    let made = render::Pipelines::made_on_this_thread() - before;
+    assert!(made >= 13, "the first renderer makes them: {made}");
+    let preview = ViewportRenderer::sharing(&gpu.device, first.pipelines());
+    assert_eq!(
+        render::Pipelines::made_on_this_thread() - before,
+        made,
+        "a preview sharing them makes none"
+    );
+    assert!(std::sync::Arc::ptr_eq(&first.pipelines(), &preview.pipelines()));
+    // A preview draws as the view does, with images of its own.
+    let target = preview.create_target(&gpu.device, [64, 40]);
+    let stats = preview.render(
+        &gpu.device,
+        &gpu.queue,
+        &target,
+        &FrameSetup::new(frame_for(Camera::default(), &target)),
+    );
+    assert_eq!(stats.passes, 2);
+}
+
+#[test]
+fn without_storage_in_vertex_shaders_edges_are_one_pixel_lines() {
+    // Some old GPUs can't read storage in vertex shaders (wgpu's
+    // VERTEX_STORAGE): the edges are then the GPU's own one-pixel lines,
+    // however wide they're asked for.
+    let Some(gpu) = gpu() else { return };
+    let support = GpuSupport {
+        vertex_storage: false,
+        ..GpuSupport::of(&gpu.adapter)
+    };
+    let mut renderer = Renderer::with_test_cube(&gpu, support);
+    assert!(!renderer.pipelines().vertex_storage());
+    let target = renderer.create_target(&gpu.device, [320, 200]);
+    with_object_cube(&gpu, &mut renderer);
+    let camera = Camera::default();
+    let edges_only = render::MeshDraw {
+        faces: false,
+        ..place(glam::Mat4::IDENTITY)
+    };
+    renderer.set_draws(&gpu.device, &gpu.queue, &[edges_only]);
+    let size = Vec2::new(320.0, 200.0);
+    let edge = camera
+        .project(Vec3::new(-50.0, -50.0, 50.0), size)
+        .expect("in view");
+    let (x, y) = (edge.x.round() as u32, edge.y as u32);
+    let red = |p: [u8; 4]| p[0] > 150 && p[1] < 100;
+    renderer.set_edge_width(8.0);
+    let stats = renderer.draw(&gpu, &target, frame_for(camera, &target));
+    let shot = render(&gpu, &renderer, &target, camera, NO_GRID);
+    assert!(
+        (x - 1..=x + 1).any(|x| red(shot.pixel(x, y))),
+        "the edge is drawn: {:?}",
+        shot.pixel(x, y)
+    );
+    assert!(!red(shot.pixel(x - 3, y)), "one pixel wide");
+    assert_eq!(stats.lines, 12 + 500, "the cube's twelve edges as lines");
+}
+
+#[test]
+fn a_zero_sized_view_is_drawn_as_one_pixel() {
+    let Some(gpu) = gpu() else { return };
+    let (renderer, _) = setup(&gpu, [8, 8]);
+    let target = renderer.create_target(&gpu.device, [0, 0]);
+    assert_eq!(target.size(), [1, 1]);
+    let stats = renderer.draw(&gpu, &target, frame_for(Camera::default(), &target));
+    assert_eq!(stats.passes, 2);
+    let pixels = read_pixels(&gpu.device, &gpu.queue, &target).unwrap();
+    assert_eq!(pixels.len(), 4);
+}
+
+#[test]
+fn each_view_keeps_its_own_placements() {
+    // Decision 0316: the four views of a tab place their objects apart,
+    // so one view's never overwrite another's.
+    let Some(gpu) = gpu() else { return };
+    let (mut renderer, target) = setup(&gpu, [320, 200]);
+    with_object_cube(&gpu, &mut renderer);
+    let camera = Camera::default();
+    let middle = Vec3::new(0.0, 0.0, 50.0);
+    let right = Vec3::X * 150.0;
+    let frame = frame_for(camera, &target);
+    let shot = |renderer: &Renderer, view: usize| {
+        renderer.render(
+            &gpu.device,
+            &gpu.queue,
+            &target,
+            &FrameSetup {
+                view,
+                ..FrameSetup::new(frame)
+            },
+        );
+        Shot {
+            pixels: read_pixels(&gpu.device, &gpu.queue, &target).unwrap(),
+            size: target.size(),
+            camera,
+        }
+    };
+    let empty = shot(&renderer, 5);
+    renderer
+        .inner
+        .set_draws(&gpu.device, &gpu.queue, 0, &[place(glam::Mat4::IDENTITY)]);
+    // View 1 has more objects than view 0 had room for: the buffer is
+    // laid out again, and view 0 keeps its own.
+    let moved: Vec<render::MeshDraw> = (0..5)
+        .map(|i| place(glam::Mat4::from_translation(right + Vec3::Y * 300.0 * i as f32)))
+        .collect();
+    renderer.inner.set_draws(&gpu.device, &gpu.queue, 1, &moved);
+    let zero = shot(&renderer, 0);
+    let one = shot(&renderer, 1);
+    let lit = |s: &Shot, at: Vec3| brightness(s.at(at)) > brightness(empty.at(at)) + 60;
+    assert!(lit(&zero, middle) && !lit(&zero, middle + right));
+    assert!(lit(&one, middle + right) && !lit(&one, middle));
+    // Placing view 0 again the same way uploads nothing new.
+    renderer
+        .inner
+        .set_draws(&gpu.device, &gpu.queue, 0, &[place(glam::Mat4::IDENTITY)]);
+    let stats = renderer.render(
+        &gpu.device,
+        &gpu.queue,
+        &target,
+        &FrameSetup::new(frame),
+    );
+    assert_eq!(stats.uploaded_bytes, 656, "only the frame's settings");
+    // Picking looks at the view drawn last.
+    let size = Vec2::new(320.0, 200.0);
+    let pixel = camera.project(middle + right, size).unwrap();
+    shot(&renderer, 1);
+    let picked = renderer
+        .pick_now(&gpu.device, &gpu.queue, pick_request(&camera, pixel, [320, 200]))
+        .and_then(|r| r.point);
+    assert!(picked.is_some(), "view 1's cube is picked");
+    shot(&renderer, 0);
+    let picked = renderer
+        .pick_now(&gpu.device, &gpu.queue, pick_request(&camera, pixel, [320, 200]))
+        .and_then(|r| r.point);
+    assert!(picked.is_none(), "view 0 has nothing there");
+}
+
+#[test]
+fn a_smoothed_views_images_take_56_bytes_a_pixel() {
+    // Decision 0316: the facing image at 4 bytes a pixel instead of 8.
+    let Some(gpu) = gpu() else { return };
+    let (renderer, _) = setup(&gpu, [8, 8]);
+    let target = renderer.create_target(&gpu.device, [1280, 800]);
+    let per_pixel = if target.samples() == 4 { 56 } else { 16 };
+    assert_eq!(target.memory_bytes(), 1280 * 800 * per_pixel);
+    if target.samples() == 4 {
+        assert!(target.memory_bytes() < 58_000_000, "was 77 MB");
+    }
+}
+
+#[test]
+fn a_frame_counts_what_it_cost() {
+    let Some(gpu) = gpu() else { return };
+    let (mut renderer, target) = setup(&gpu, [320, 200]);
+    let camera = Camera::default();
+    // The test cube: its 12 triangles and its 12 edges as strips.
+    let cube = renderer.draw(&gpu, &target, frame_for(camera, &target));
+    assert_eq!(cube.passes, 2);
+    assert_eq!(cube.whole_view_draws, 2, "the backdrop and the grid");
+    assert_eq!(cube.triangles, 1 + 2 + 12 + 12 * 2);
+    assert_eq!(cube.lines, 500, "the axes");
+    assert_eq!(
+        cube.whole_view_samples,
+        2 * 320 * 200 * u64::from(target.samples())
+    );
+    // Cavity adds a pass and a draw over the view; Wireframe takes the
+    // surfaces and cavity away.
+    renderer.set_show_cavity(true);
+    let cavity = renderer.draw(&gpu, &target, frame_for(camera, &target));
+    assert_eq!((cavity.passes, cavity.whole_view_draws), (3, 3));
+    renderer.set_show_faces(false);
+    let wire = renderer.draw(&gpu, &target, frame_for(camera, &target));
+    assert_eq!((wire.passes, wire.whole_view_draws), (2, 2));
+    assert_eq!(wire.triangles, 1 + 2 + 12 * 2);
+    // Without the grid: the backdrop alone over the view, and no axes.
+    renderer.set_show_grid(false);
+    let bare = renderer.draw(&gpu, &target, frame_for(camera, &target));
+    assert_eq!((bare.whole_view_draws, bare.lines), (1, 0));
+}

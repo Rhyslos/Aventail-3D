@@ -626,6 +626,53 @@ fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
     (read_pixels(&gpu.device, &gpu.queue, &target).unwrap(), stats)
 }
 
+/// What each scene's frame may cost at most (decision 0316: counted,
+/// not timed): render passes, draw calls, triangles and draws over the
+/// whole view. The grid's axes add 500 one-pixel lines to every scene
+/// with the grid.
+fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
+    Some(match name {
+        // The backdrop, the grid and the axes, in two passes.
+        "empty" => (2, 3, 3, 2),
+        // The cube's 12 triangles and the ball's 528.
+        "classic" | "standard_look" | "studio_look" | "dusk_look" | "painted" | "checker"
+        | "stretch" => (2, 5, 543, 2),
+        // Cavity: a third pass and one more draw over the view.
+        "cavity" => (3, 6, 720, 3),
+        "selection_outline" => (3, 6, 544, 3),
+        // Each edge two triangles.
+        "edges" | "flat_front" => (2, 7, 1671, 2),
+        "wireframe" => (2, 5, 1131, 2),
+        // Each point two triangles.
+        "points" => (2, 5, 1177, 2),
+        "overlay" => (2, 7, 24, 2),
+        "matcaps" => (2, 6, 1587, 2),
+        // The outline shell's 12 triangles.
+        "outlines" => (2, 6, 555, 2),
+        _ => return None,
+    })
+}
+
+/// Whether `stats` keep to `name`'s budget.
+fn within_budget(name: &str, stats: &FrameStats) -> Result<(), String> {
+    let Some((passes, draws, triangles, whole_view)) = budget(name) else {
+        return Err(format!("{name}: no budget"));
+    };
+    let got = (
+        stats.passes,
+        stats.draws,
+        stats.triangles,
+        stats.whole_view_draws,
+    );
+    if got.0 > passes || got.1 > draws || got.2 > triangles || got.3 > whole_view {
+        return Err(format!(
+            "{name}: over budget: (passes, draws, triangles, whole-view draws) {got:?} against {:?}",
+            (passes, draws, triangles, whole_view)
+        ));
+    }
+    Ok(())
+}
+
 fn stored(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/pictures")
@@ -682,7 +729,10 @@ fn every_scene_looks_as_its_reference_picture() {
     let mut names = Vec::new();
     for (name, scene) in scenes() {
         names.push(name);
-        let (got, _) = draw(&gpu, &scene);
+        let (got, stats) = draw(&gpu, &scene);
+        if let Err(why) = within_budget(name, &stats) {
+            failures.push(why);
+        }
         let path = stored(name);
         if bless {
             save(&path, &got);
@@ -744,4 +794,26 @@ fn the_comparison_allows_a_little_drift_but_not_a_change() {
     // Two in 256: not.
     got[4] = 200;
     assert!(difference(&got, &want).0 > STRAY_SHARE);
+}
+
+#[test]
+fn a_frame_over_its_budget_is_caught() {
+    let mut stats = FrameStats {
+        passes: 2,
+        draws: 3,
+        triangles: 3,
+        whole_view_draws: 2,
+        ..FrameStats::default()
+    };
+    assert!(within_budget("empty", &stats).is_ok());
+    stats.whole_view_draws = 3;
+    assert!(within_budget("empty", &stats).is_err(), "a pass over the view more");
+    stats.whole_view_draws = 2;
+    stats.triangles = 4;
+    assert!(within_budget("empty", &stats).is_err());
+    assert!(within_budget("no such scene", &FrameStats::default()).is_err());
+    // Every scene has a budget.
+    for (name, _) in scenes() {
+        assert!(budget(name).is_some(), "{name}");
+    }
 }

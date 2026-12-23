@@ -376,16 +376,16 @@ pub struct ViewportRenderer {
 }
 
 impl ViewportRenderer {
-    /// Builds the shaders and pipelines for what `support` says the GPU
-    /// can do, and the fixed geometry. A second renderer on the same
-    /// device should share them instead ([`Self::sharing`]).
+    /// A renderer for what `support` says the GPU can do, with its own
+    /// shaders and pipelines and the fixed geometry. Another renderer on
+    /// the same device should share them instead ([`Self::sharing`]).
     pub fn new(device: &wgpu::Device, support: GpuSupport) -> Self {
         Self::sharing(device, Pipelines::new(device, support))
     }
 
-    /// A renderer drawing with `pipelines`, made earlier on the same
-    /// device: it builds no shaders or pipelines of its own (the Material
-    /// mode's previews, other scene tabs).
+    /// A renderer drawing with `pipelines`, made on the same device: it
+    /// builds no shaders or pipelines of its own (every scene tab's views
+    /// and the Material mode's previews share one set).
     pub fn sharing(device: &wgpu::Device, pipelines: Arc<Pipelines>) -> Self {
         let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("frame uniforms"),
