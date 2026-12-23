@@ -78,6 +78,36 @@ fn heavy_geometry_check() {
     let finding = start.elapsed();
     let big = geometry.moved(&dabbed, &found);
     let dab_took = start.elapsed();
+    // What of that is fitting the boxes of the chunks the dab reached
+    // again (milestone 3 of the viewport overhaul): done once more, the
+    // same way.
+    let before: Vec<Option<mesh::Bounds>> =
+        geometry.chunks.list().iter().map(|c| c.bounds).collect();
+    let start = Instant::now();
+    let mut marks = Marks::new(geometry.hot.len());
+    let mut refit = geometry.chunks.refitting();
+    for range in &big.hot {
+        for vertex in range.clone() {
+            if marks.set(vertex) {
+                let place = geometry.hot[vertex].position;
+                geometry.chunks.moved(&mut refit, vertex as u32, place);
+            }
+        }
+    }
+    geometry.chunks.refit(&geometry.hot, &marks, refit);
+    let refitted = start.elapsed();
+    let fitted = geometry.chunks.list().iter().map(|c| c.bounds);
+    assert!(fitted.eq(before.iter().copied()), "fitted the same again");
+    let mut touched = Marks::new(before.len());
+    for range in &big.hot {
+        for vertex in range.clone() {
+            geometry.chunks.each_chunk_of(vertex as u32, |c| {
+                touched.set(c);
+            });
+        }
+    }
+    let mut reached = 0;
+    touched.each(|_| reached += 1);
     let start = Instant::now();
     let follows = geometry.can_follow(&after, &dabbed, &found);
     let checked = start.elapsed();
@@ -128,6 +158,11 @@ fn heavy_geometry_check() {
         Some(15),
     );
     row("  of which finding the points that moved", finding, None);
+    ok &= row(
+        "  of which fitting its chunks' boxes again",
+        refitted,
+        Some(2),
+    );
     row(
         "  the stroke's next dabs, on average",
         later / LATER_DABS,
@@ -162,5 +197,20 @@ fn heavy_geometry_check() {
         megabytes(mask.bytes()),
         megabytes((mask.cold_vertices() * vertex) as u64),
     );
+    println!(
+        "It is drawn in {} chunks ({:.1} MB kept for them); the dab reached {reached}",
+        geometry.chunks().list().len(),
+        megabytes(geometry.chunks().memory_bytes()),
+    );
+    // Without chunks, to see what cutting it into them costs.
+    let start = Instant::now();
+    let whole =
+        MeshGeometry::shaded_in_chunks(&mesh, mesh::Hardness::ByAngle(30.0), Chunking::WHOLE);
+    row(
+        "Turn it into GPU geometry without chunks (to compare)",
+        start.elapsed(),
+        None,
+    );
+    assert_eq!(whole.triangles.len(), geometry.triangles.len());
     assert!(ok, "a step missed its target (marked SLOW above)");
 }

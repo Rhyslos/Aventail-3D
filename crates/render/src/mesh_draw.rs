@@ -369,13 +369,15 @@ impl MeshGeometry {
             },
         );
         let mut marks = Marks::new(self.hot.len());
-        // The chunks whose vertices moved: their boxes are fitted again.
-        let mut touched = self.chunks.untouched();
+        // The boxes of the chunks whose vertices move are fitted again:
+        // each vertex is taken into them as it is written.
+        let mut refit = self.chunks.refitting();
         for (vertex, hot) in parts.into_iter().flatten() {
             if let Some(slot) = self.hot.get_mut(vertex as usize) {
                 *slot = hot;
-                marks.set(vertex as usize);
-                self.chunks.touch(vertex, &mut touched);
+                if marks.set(vertex as usize) {
+                    self.chunks.moved(&mut refit, vertex, hot.position);
+                }
             }
         }
         // A moved point that no polygon uses has no shading: only its
@@ -391,12 +393,13 @@ impl MeshGeometry {
                     && let Some(slot) = self.hot.get_mut(vertex as usize)
                 {
                     slot.position = place.to_array();
-                    marks.set(vertex as usize);
-                    self.chunks.touch(vertex, &mut touched);
+                    if marks.set(vertex as usize) {
+                        self.chunks.moved(&mut refit, vertex, slot.position);
+                    }
                 }
             }
         }
-        self.chunks.refit(&self.hot, &touched);
+        self.chunks.refit(&self.hot, &marks, refit);
         VertexUpdate {
             hot: marks.ranges(std::mem::size_of::<HotVertex>()),
             cold: Vec::new(),

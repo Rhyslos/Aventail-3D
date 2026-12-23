@@ -9,10 +9,13 @@
 //! chunks of about 16 000, each material slot's part on its own, and its
 //! edges grouped with them.
 //!
-//! The boxes follow moved points ([`Chunks::refit`]): a chunk keeps the
-//! list of vertices its triangles and edges use, and each vertex knows
-//! which chunks use it, so a sculpting dab works out again only the boxes
-//! of the chunks it reached, exactly.
+//! The boxes follow moved points ([`Chunks::moved`] and
+//! [`Chunks::refit`]): a chunk keeps the list of vertices its triangles
+//! and edges use, and each vertex knows which chunks use it. As a
+//! sculpting dab's vertices are written, each is taken into the new box
+//! of its chunks; then only the vertices that stayed, in the chunks the
+//! dab reached partly, are read again. The boxes come out exactly as
+//! working them out afresh gives.
 
 use crate::streams::{HotVertex, Marks};
 use glam::Vec3;
@@ -129,21 +132,74 @@ pub struct Chunks {
     table: Option<Table>,
 }
 
+/// From this many chunks a core, a dab's chunks are fitted again on
+/// several.
+const REFIT_PER_THREAD: usize = 8;
+
+/// A chunk's new box while points move: the box round the moved
+/// vertices taken in so far.
+#[derive(Debug, Clone, Copy)]
+struct Fitting {
+    min: [f32; 3],
+    max: [f32; 3],
+    /// The largest of the numbers' bits without their signs: past
+    /// infinity's for a number that isn't real.
+    largest: u32,
+    /// How many vertices were taken in.
+    count: u32,
+}
+
+impl Default for Fitting {
+    fn default() -> Self {
+        Self {
+            min: [f32::INFINITY; 3],
+            max: [f32::NEG_INFINITY; 3],
+            largest: 0,
+            count: 0,
+        }
+    }
+}
+
+impl Fitting {
+    /// Takes a vertex at `place` in. Written out number by number: a
+    /// sculpting dab takes in hundreds of thousands, every frame.
+    fn take(&mut self, place: [f32; 3]) {
+        for (axis, x) in place.into_iter().enumerate() {
+            if x < self.min[axis] {
+                self.min[axis] = x;
+            }
+            if x > self.max[axis] {
+                self.max[axis] = x;
+            }
+            self.largest = self.largest.max(x.to_bits() & 0x7fff_ffff);
+        }
+        self.count += 1;
+    }
+
+    /// The box: `None` with nothing taken in, or a place that isn't real.
+    fn bounds(&self) -> Option<Bounds> {
+        (self.count > 0 && self.largest < f32::INFINITY.to_bits()).then_some(Bounds {
+            min: self.min.into(),
+            max: self.max.into(),
+        })
+    }
+}
+
+/// The new boxes of a mesh's chunks while its points move
+/// ([`Chunks::moved`], then [`Chunks::refit`]).
+#[derive(Debug)]
+pub(crate) struct Refit {
+    boxes: Vec<Fitting>,
+}
+
 /// The box round `points`; `None` without any, or when one isn't a real
 /// position.
 fn box_round(points: impl Iterator<Item = [f32; 3]>) -> Option<Bounds> {
-    let (mut min, mut max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
-    // Stays zero only while every number is a real one.
-    let mut unreal = Vec3::ZERO;
-    let mut any = false;
+    let mut fitting = Fitting::default();
     for point in points {
-        let point = Vec3::from(point);
-        min = min.min(point);
-        max = max.max(point);
-        unreal += point * 0.0;
-        any = true;
+        fitting.take(point);
     }
-    (any && unreal == Vec3::ZERO).then_some(Bounds { min, max })
+    fitting.bounds()
 }
 
 /// A triangle while the chunks are made: where its middle is, and its
@@ -304,53 +360,118 @@ impl Chunks {
         all
     }
 
-    /// A list of marks, one a chunk, for [`Self::touch`].
-    pub(crate) fn untouched(&self) -> Marks {
-        Marks::new(self.list.len())
-    }
-
-    /// Marks the chunks using `vertex`, which moved.
-    pub(crate) fn touch(&self, vertex: u32, touched: &mut Marks) {
-        match &self.table {
-            Some(table) => table.chunks_of(vertex, |chunk| touched.set(chunk as usize)),
-            None => touched.set(0),
+    /// A box a chunk for [`Self::moved`] to gather moved vertices in.
+    pub(crate) fn refitting(&self) -> Refit {
+        Refit {
+            boxes: vec![Fitting::default(); self.list.len()],
         }
     }
 
-    /// Works the boxes of the `touched` chunks out again from `hot`, and
-    /// the mesh's from them: exactly what building them afresh gives.
-    pub(crate) fn refit(&mut self, hot: &[HotVertex], touched: &Marks) {
-        if !touched.any() {
+    /// Takes `vertex`, moved to `place`, into the new boxes of the chunks
+    /// using it. Call it once for each moved vertex, while its new place
+    /// is at hand.
+    pub(crate) fn moved(&self, refit: &mut Refit, vertex: u32, place: [f32; 3]) {
+        match &self.table {
+            Some(table) => table.chunks_of(vertex, |chunk| {
+                if let Some(fitting) = refit.boxes.get_mut(chunk as usize) {
+                    fitting.take(place);
+                }
+            }),
+            None => {
+                if let Some(fitting) = refit.boxes.first_mut() {
+                    fitting.take(place);
+                }
+            }
+        }
+    }
+
+    /// Fits the boxes of the chunks with moved vertices again, and the
+    /// mesh's from them: exactly what building them afresh gives. `hot`
+    /// holds every vertex's place now and `moved` marks those given to
+    /// [`Self::moved`]. A chunk whose vertices all moved has its new box
+    /// already; in the others only the vertices that stayed are read, a
+    /// share of the chunks on every core.
+    pub(crate) fn refit(&mut self, hot: &[HotVertex], moved: &Marks, refit: Refit) {
+        let table = self.table.as_ref();
+        // The chunks to fit again, with how many vertices each uses.
+        let reached: Vec<(usize, Fitting, usize)> = refit
+            .boxes
+            .into_iter()
+            .enumerate()
+            .filter(|(_, fitting)| fitting.count > 0)
+            .map(|(c, fitting)| {
+                let uses = table.map_or(hot.len(), |t| t.vertices_of(c).len());
+                (c, fitting, uses)
+            })
+            .collect();
+        if reached.is_empty() {
             return;
         }
-        let Some(table) = &self.table else {
-            let bounds = box_round(hot.iter().map(|v| v.position));
-            if let Some(chunk) = self.list.first_mut() {
+        // The vertices that stayed, in the chunks not wholly moved.
+        let stayed = |c: usize, fitting: &mut Fitting| match table {
+            Some(table) => {
+                for v in table.vertices_of(c) {
+                    if !moved.is_set(*v as usize) {
+                        fitting.take(hot.get(*v as usize).map_or([f32::NAN; 3], |h| h.position));
+                    }
+                }
+            }
+            None => {
+                for (v, vertex) in hot.iter().enumerate() {
+                    if !moved.is_set(v) {
+                        fitting.take(vertex.position);
+                    }
+                }
+            }
+        };
+        let fitted: Vec<(usize, Option<Bounds>)> =
+            mesh::parallel::in_parallel_from(reached.len(), REFIT_PER_THREAD, |range| {
+                reached[range]
+                    .iter()
+                    .map(|(c, fitting, uses)| {
+                        let mut fitting = *fitting;
+                        if (fitting.count as usize) < *uses {
+                            stayed(*c, &mut fitting);
+                        }
+                        (*c, fitting.bounds())
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .into_iter()
+            .flatten()
+            .collect();
+        for (c, bounds) in fitted {
+            if let Some(chunk) = self.list.get_mut(c) {
                 chunk.bounds = bounds;
             }
-            self.bounds = bounds;
-            return;
+        }
+        self.bounds = match table {
+            Some(_) => self.box_of_all(),
+            None => self.list.first().and_then(|chunk| chunk.bounds),
         };
-        let list = &mut self.list;
-        touched.each(|c| {
-            if let Some(chunk) = list.get_mut(c) {
-                chunk.bounds = box_of(hot, table.vertices_of(c));
-            }
-        });
-        self.bounds = self.box_of_all();
     }
 
     /// Every chunk's box and the mesh's, worked out from `hot` alone: what
     /// [`Self::refit`] must have kept them at. For tests.
     #[cfg(test)]
     pub(crate) fn boxes_afresh(&self, hot: &[HotVertex]) -> (Vec<Option<Bounds>>, Option<Bounds>) {
-        let mut fresh = self.clone();
-        let mut all = fresh.untouched();
-        for c in 0..fresh.list.len() {
-            all.set(c);
+        let whole = box_round(hot.iter().map(|v| v.position));
+        let boxes = match &self.table {
+            Some(table) => (0..self.list.len())
+                .map(|c| box_of(hot, table.vertices_of(c)))
+                .collect(),
+            None => self.list.iter().map(|_| whole).collect(),
+        };
+        (boxes, whole)
+    }
+
+    /// Calls `each` with every chunk using `vertex`.
+    #[cfg(test)]
+    pub(crate) fn each_chunk_of(&self, vertex: u32, mut each: impl FnMut(usize)) {
+        match &self.table {
+            Some(table) => table.chunks_of(vertex, |chunk| each(chunk as usize)),
+            None => each(0),
         }
-        fresh.refit(hot, &all);
-        (fresh.list.iter().map(|c| c.bounds).collect(), fresh.bounds)
     }
 
     /// The bytes the chunks take in the computer's memory.
@@ -362,12 +483,12 @@ impl Chunks {
     }
 }
 
-/// The box round the `vertices` of `hot`.
+/// The box round the `vertices` of `hot`: `None` without any, or when
+/// one isn't there or isn't a real position.
 fn box_of(hot: &[HotVertex], vertices: &[u32]) -> Option<Bounds> {
     box_round(
         vertices
             .iter()
-            // A vertex that isn't there can't be boxed.
             .map(|v| hot.get(*v as usize).map_or([f32::NAN; 3], |h| h.position)),
     )
 }
@@ -386,21 +507,25 @@ fn chunk_triangles(
             .map_or(Vec3::ZERO, |h| h.position.into())
     };
     // Each triangle's middle, a share of them on every core.
-    let mut placed: Vec<Placed> = mesh::parallel::in_parallel(count, |range| {
-        range
-            .map(|t| {
-                let corners = &triangles[t * 3..t * 3 + 3];
-                let middle = (place(corners[0]) + place(corners[1]) + place(corners[2])) / 3.0;
-                Placed {
-                    at: middle.to_array(),
-                    triangle: t as u32,
-                }
-            })
-            .collect::<Vec<Placed>>()
-    })
-    .into_iter()
-    .flatten()
-    .collect();
+    let mut placed = vec![
+        Placed {
+            at: [0.0; 3],
+            triangle: 0
+        };
+        count
+    ];
+    let list_as_made: &[u32] = triangles;
+    mesh::parallel::each_part_mut(&mut placed, SPLIT_PER_THREAD, |first, part| {
+        for (i, item) in part.iter_mut().enumerate() {
+            let t = first + i;
+            let corners = &list_as_made[t * 3..t * 3 + 3];
+            let middle = (place(corners[0]) + place(corners[1]) + place(corners[2])) / 3.0;
+            *item = Placed {
+                at: middle.to_array(),
+                triangle: t as u32,
+            };
+        }
+    });
     let per_chunk = chunking.chunk_triangles.max(1);
     let threads = mesh::parallel::cores();
     // Each slot's part on its own, so a painted surface still draws
@@ -432,12 +557,16 @@ fn chunk_triangles(
             start += size;
         }
     }
-    let old = std::mem::take(triangles);
-    let mut new = Vec::with_capacity(old.len());
-    for item in &placed {
-        let t = item.triangle as usize * 3;
-        new.extend_from_slice(&old[t..t + 3]);
-    }
+    // The triangles in their new order, a share of them on every core.
+    let mut new = vec![0u32; count * 3];
+    mesh::parallel::each_part_mut(&mut new, 3 * SPLIT_PER_THREAD, |first, part| {
+        // A part may start inside a triangle: each number on its own.
+        for (i, vertex) in part.iter_mut().enumerate() {
+            let at = first + i;
+            let from = placed[at / 3].triangle as usize * 3 + at % 3;
+            *vertex = list_as_made[from];
+        }
+    });
     *triangles = new;
     list
 }

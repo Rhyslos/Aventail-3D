@@ -129,21 +129,28 @@ impl Marks {
         }
     }
 
-    /// Marks vertex `i` (one past the end is passed over).
-    pub(crate) fn set(&mut self, i: usize) {
+    /// Marks vertex `i` (one past the end is passed over); says whether
+    /// it wasn't marked before.
+    pub(crate) fn set(&mut self, i: usize) -> bool {
         if i < self.count
             && let Some(word) = self.words.get_mut(i / 64)
         {
+            let new = *word & (1 << (i % 64)) == 0;
             *word |= 1 << (i % 64);
+            return new;
         }
+        false
     }
 
-    /// Whether anything is marked.
-    pub(crate) fn any(&self) -> bool {
-        self.words.iter().any(|word| *word != 0)
+    /// Whether vertex `i` is marked.
+    pub(crate) fn is_set(&self, i: usize) -> bool {
+        self.words
+            .get(i / 64)
+            .is_some_and(|word| word & (1 << (i % 64)) != 0)
     }
 
     /// Calls `each` with every marked number, in order.
+    #[cfg(test)]
     pub(crate) fn each(&self, mut each: impl FnMut(usize)) {
         for (w, word) in self.words.iter().enumerate() {
             let mut word = *word;
@@ -237,13 +244,17 @@ mod tests {
 
     #[test]
     fn marks_are_read_back_in_order_each_once() {
-        let some = marks(&[70, 3, 64, 3, 199, 200], 200);
-        assert!(some.any());
+        let mut some = marks(&[70, 3, 64, 3, 199, 200], 200);
         let mut read = Vec::new();
         some.each(|i| read.push(i));
         assert_eq!(read, [3, 64, 70, 199], "200 is past the end");
-        assert!(!marks(&[], 10).any());
-        assert!(!Marks::new(0).any());
+        assert!(some.is_set(64) && !some.is_set(65) && !some.is_set(200));
+        assert!(!some.is_set(5000));
+        // Marking says whether it is new.
+        assert!(some.set(65));
+        assert!(!some.set(65));
+        assert!(!some.set(200), "past the end: nothing marked");
+        assert!(some.is_set(65));
     }
 
     #[test]

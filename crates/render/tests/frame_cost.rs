@@ -126,6 +126,13 @@ fn rows() -> Vec<Row> {
             heavy(|_| {}),
             Camera::looking_at(Vec3::new(0.0, -420.0, 160.0), Vec3::new(0.0, -900.0, 160.0)),
         ),
+        // Milestone 3: from just off its side, looking along it, so that
+        // a tenth of its triangles are in view (front and back).
+        row(
+            "  seen close (a tenth of it in view)",
+            heavy(|_| {}),
+            Camera::looking_at(Vec3::new(0.0, -126.0, 100.0), Vec3::new(80.0, -92.0, 100.0)),
+        ),
         row(
             "  far away (a few pixels across)",
             heavy(|_| {}),
@@ -236,19 +243,20 @@ fn frame_cost_check() {
         adapter.get_info().name
     );
     println!(
-        "{:<44} {:>13} {:>13} {:>13}   triangles  lines  whole-view",
+        "{:<44} {:>13} {:>13} {:>13}   triangles  lines  whole-view   left out",
         "Frame", columns[0].2, columns[1].2, columns[2].2
     );
     for ((row, time), stats) in rows.iter().zip(&times).zip(&counts) {
         println!(
-            "{:<44} {:>10.1} ms {:>10.1} ms {:>10.1} ms {:>11} {:>6} {:>11}",
+            "{:<44} {:>10.1} ms {:>10.1} ms {:>10.1} ms {:>11} {:>6} {:>11} {:>10}",
             row.what,
             time[0],
             time[1],
             time[2],
             stats.triangles,
             stats.lines,
-            stats.whole_view_draws
+            stats.whole_view_draws,
+            stats.culled_triangles
         );
     }
     println!(
@@ -257,7 +265,44 @@ fn frame_cost_check() {
         memory[1] / 1_000_000,
         memory[2] / 1_000_000
     );
+    // Finding the point under the mouse on the heavy shape (what starts
+    // an orbit round it): asked and waited for, at the middle of the
+    // view and off to a side of the shape.
+    let mut renderer = ViewportRenderer::new(&device, support);
+    renderer.set_mesh(&device, HEAVY, &heavy);
+    renderer.set_draws(&device, &queue, 0, &[plain(HEAVY, Mat4::IDENTITY)]);
+    let camera = Camera::looking_at(Vec3::new(0.0, -420.0, 160.0), Vec3::new(0.0, 0.0, 0.0));
+    let ask = |renderer: &mut ViewportRenderer, pixel: [f32; 2]| {
+        let request = render::PickRequest {
+            view_projection: camera.view_projection(Vec2::new(1280.0, 800.0)),
+            pixel,
+            size: [1280, 800],
+        };
+        renderer.pick_now(&device, &queue, request)
+    };
+    // Once first, so nothing is counted that only the first pick pays.
+    ask(&mut renderer, [640.5, 300.5]);
+    let pixels = [[640.5, 300.5], [520.5, 250.5], [700.5, 180.5]];
+    let start = Instant::now();
+    let mut found = 0;
+    for _ in 0..PICKS {
+        for pixel in pixels {
+            let answer = ask(&mut renderer, pixel);
+            found += usize::from(answer.is_some_and(|a| a.point.is_some()));
+        }
+    }
+    let each = start.elapsed().as_secs_f64() * 1000.0 / (f64::from(PICKS) * pixels.len() as f64);
+    println!(
+        "{:<44} {:>10.1} ms   ({} triangles drawn for the last; {found} of {} found the shape)",
+        "Pick on the heavy shape",
+        each,
+        renderer.last_pick_stats().triangles,
+        PICKS as usize * pixels.len()
+    );
 }
+
+/// How many times each pixel is picked for the pick's time.
+const PICKS: u32 = 5;
 
 /// How many dabs the upload's time is the average of.
 const DABS: u32 = 5;
