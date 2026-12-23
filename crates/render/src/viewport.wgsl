@@ -480,6 +480,8 @@ fn hue_turned(c: vec3<f32>, turn: f32) -> vec3<f32> {
 // The shapes' surface colour, linear space (geometry.rs CUBE_COLOR).
 const SHAPE_COLOR = vec4<f32>(0.5, 0.5, 0.51, 1.0);
 
+// A mesh's vertex, read from its two streams side by side: the place and
+// shading direction from the hot one, the rest from the cold one.
 struct MeshIn {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -980,9 +982,11 @@ fn density_fade(world: vec3<f32>, clip: vec4<f32>) -> f32 {
     return max(smoothstep(1.5, 6.0, spacing), tint);
 }
 
+// An object's edges as one-pixel lines: only the places are read (the
+// hot stream).
 @vertex
-fn mesh_line_vs(in: MeshIn) -> LineOut {
-    let world = object_world(in.position);
+fn mesh_line_vs(@location(0) position: vec3<f32>) -> LineOut {
+    let world = object_world(position);
     var out: LineOut;
     out.clip = frame.view_proj * vec4<f32>(world, 1.0);
     out.color = vec4<f32>(object.edge_color.rgb, object.edge_color.a * density_fade(world, out.clip));
@@ -992,13 +996,14 @@ fn mesh_line_vs(in: MeshIn) -> LineOut {
 
 // An object's edges as strips `frame.lines.x` pixels wide (decision
 // 0221): one instance an edge, six corners each (two triangles), its ends
-// read from the mesh's vertices and edges as storage. The GPU's own lines
-// are always one pixel, too thin on a high-density screen.
+// read from the mesh's hot stream (places and shading directions) and
+// its edges as storage. The GPU's own lines are always one pixel, too
+// thin on a high-density screen.
 @group(2) @binding(0) var<storage, read> edge_vertices: array<f32>;
 @group(2) @binding(1) var<storage, read> edge_ends: array<u32>;
 
-// A `MeshVertex` is ten 4-byte numbers, its position first.
-const VERTEX_FLOATS: u32 = 10u;
+// A `HotVertex` is six 4-byte numbers, its position first.
+const VERTEX_FLOATS: u32 = 6u;
 
 fn stored_position(vertex: u32) -> vec3<f32> {
     let at = vertex * VERTEX_FLOATS;

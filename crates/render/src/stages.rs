@@ -431,7 +431,8 @@ pub(crate) fn draw_mesh_parts(
                 let Some(triangles) = mesh.triangles.as_ref().filter(|_| draw.faces) else {
                     continue;
                 };
-                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                pass.set_vertex_buffer(0, mesh.hot.slice(..));
+                pass.set_vertex_buffer(1, mesh.cold.slice(..));
                 pass.set_index_buffer(triangles.buffer.slice(..), wgpu::IndexFormat::Uint32);
                 match (draw.surface, paint) {
                     // Each slot's part with its own texture (decision 0177).
@@ -469,7 +470,7 @@ pub(crate) fn draw_mesh_parts(
                     .as_ref()
                     .filter(|_| draw.edges && mesh.wide_edges.is_none())
                 {
-                    pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                    pass.set_vertex_buffer(0, mesh.hot.slice(..));
                     pass.set_index_buffer(edges.buffer.slice(..), wgpu::IndexFormat::Uint32);
                     pass.draw_indexed(0..edges.count, 0, 0..1);
                     stats.lines(edges.count);
@@ -477,7 +478,7 @@ pub(crate) fn draw_mesh_parts(
             }
             MeshPart::Points => {
                 if draw.points.is_some() {
-                    pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                    pass.set_vertex_buffer(0, mesh.hot.slice(..));
                     pass.draw(0..6, 0..mesh.vertex_count);
                     stats.triangles(6, mesh.vertex_count);
                 }

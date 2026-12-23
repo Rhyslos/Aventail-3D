@@ -13,6 +13,7 @@ use crate::paint_textures::PaintMap;
 use crate::pick::{PickRequest, PickResult, Picker};
 use crate::pipelines::{GpuSupport, PipelineKind, Pipelines};
 use crate::stages::{Frame, FrameStats, MeshPart, OverlayBuffers, Pass, draw_mesh_parts};
+use crate::streams::VertexUpdate;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::Arc;
@@ -267,17 +268,22 @@ impl GpuBuffer {
 /// One object's mesh on the GPU.
 #[derive(Debug)]
 pub(crate) struct GpuMesh {
-    pub(crate) vertices: wgpu::Buffer,
+    /// The vertices' places and shading directions (the hot stream,
+    /// [`crate::HotVertex`]): bound as storage too for the edges' strips.
+    pub(crate) hot: wgpu::Buffer,
+    /// Their materials, UVs and colours (the cold stream,
+    /// [`crate::ColdVertex`]), in the same order.
+    pub(crate) cold: wgpu::Buffer,
     pub(crate) vertex_count: u32,
     edge_length: f32,
     pub(crate) triangles: Option<GpuIndices>,
     /// Each material slot's part of `triangles` (decision 0177).
     pub(crate) slot_ranges: Vec<(u32, Range<u32>)>,
     pub(crate) edges: Option<GpuIndices>,
-    /// The vertices and edges bound as storage for drawing the edges as
-    /// strips (decision 0221); `None` for a mesh too big for the GPU's
-    /// storage limit, or a GPU that can't read storage in vertex shaders,
-    /// drawn with one-pixel lines instead.
+    /// The hot stream and the edges bound as storage for drawing the
+    /// edges as strips (decision 0221); `None` for a mesh too big for the
+    /// GPU's storage limit, or a GPU that can't read storage in vertex
+    /// shaders, drawn with one-pixel lines instead.
     pub(crate) wide_edges: Option<wgpu::BindGroup>,
 }
 
@@ -314,6 +320,92 @@ impl GpuIndices {
             }),
             count: u32::try_from(data.len()).unwrap_or(u32::MAX),
         })
+    }
+}
+
+/// Ranges of vertex streams on their way to the GPU: gathered into one
+/// staging buffer and copied from it range by range, all in one
+/// submission. One upload call a range (`Queue::write_buffer`) makes a
+/// staging buffer for each, which for the hundreds of ranges a sculpting
+/// dab changes costs more than the bytes themselves.
+#[derive(Default)]
+struct RangeUpload<'a> {
+    /// The bytes of every range, one after the other.
+    parts: Vec<&'a [u8]>,
+    /// Each range's buffer and where it starts there, in bytes.
+    places: Vec<(&'a wgpu::Buffer, u64)>,
+}
+
+impl<'a> RangeUpload<'a> {
+    /// Adds `ranges` of `stream`, held on the GPU in `buffer`. Ranges
+    /// past the stream's end are passed over.
+    fn add<T: bytemuck::Pod>(
+        &mut self,
+        buffer: &'a wgpu::Buffer,
+        stream: &'a [T],
+        ranges: &[Range<usize>],
+    ) {
+        let stride = std::mem::size_of::<T>() as u64;
+        for range in ranges {
+            let Some(part) = stream.get(range.clone()).filter(|p| !p.is_empty()) else {
+                continue;
+            };
+            self.parts.push(bytemuck::cast_slice(part));
+            self.places.push((buffer, range.start as u64 * stride));
+        }
+    }
+
+    /// Sends everything added; returns the bytes uploaded.
+    fn send(self, device: &wgpu::Device, queue: &wgpu::Queue) -> u64 {
+        let total: u64 = self.parts.iter().map(|p| p.len() as u64).sum();
+        // A single range: the queue's own staging does as well.
+        if let ([part], [(buffer, at)]) = (self.parts.as_slice(), self.places.as_slice()) {
+            queue.write_buffer(buffer, *at, part);
+            return total;
+        }
+        if total == 0 {
+            return 0;
+        }
+        let through_the_queue = |parts: &[&[u8]]| {
+            for (part, (buffer, at)) in parts.iter().zip(&self.places) {
+                queue.write_buffer(buffer, *at, part);
+            }
+            total
+        };
+        // More than one buffer may hold (never seen: hundreds of
+        // megabytes of ranges): each range through the queue.
+        if total > device.limits().max_buffer_size {
+            return through_the_queue(&self.parts);
+        }
+        let staging = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("vertex ranges on their way"),
+            size: total,
+            usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: true,
+        });
+        // A buffer made mapped can always be written; were it ever not,
+        // each range goes through the queue instead.
+        let Ok(mut mapped) = staging.get_mapped_range_mut(..) else {
+            return through_the_queue(&self.parts);
+        };
+        let mut at = 0;
+        for part in &self.parts {
+            mapped.slice(at..at + part.len()).copy_from_slice(part);
+            at += part.len();
+        }
+        drop(mapped);
+        staging.unmap();
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("vertex ranges"),
+        });
+        let mut from = 0;
+        for (part, (buffer, at)) in self.parts.iter().zip(&self.places) {
+            let size = part.len() as u64;
+            encoder.copy_buffer_to_buffer(&staging, from, buffer, *at, size);
+            from += size;
+        }
+        queue.submit([encoder.finish()]);
+        total
     }
 }
 
@@ -441,27 +533,33 @@ impl ViewportRenderer {
     /// Uploads an object's mesh under `key`, replacing any mesh it had.
     /// It is drawn where [`Self::set_draws`] places it.
     pub fn set_mesh(&mut self, device: &wgpu::Device, key: u64, geometry: &MeshGeometry) {
-        if geometry.vertices.is_empty() {
+        if geometry.hot.is_empty() {
             self.meshes.remove(&key);
             return;
         }
-        // Read as storage too, for the edges' strips (decision 0221),
-        // when the GPU can bind them whole and reads storage in vertex
-        // shaders.
-        let vertex_bytes = std::mem::size_of_val(geometry.vertices.as_slice()) as u64;
+        // The hot stream is read as storage too, for the edges' strips
+        // (decision 0221), when the GPU can bind it and the edges whole
+        // and reads storage in vertex shaders.
+        let hot_bytes = std::mem::size_of_val(geometry.hot.as_slice()) as u64;
+        let cold_bytes = std::mem::size_of_val(geometry.cold.as_slice()) as u64;
         let edge_bytes = std::mem::size_of_val(geometry.edges.as_slice()) as u64;
         let wide = self.pipelines.vertex_storage()
-            && fits_storage(device, vertex_bytes)
+            && fits_storage(device, hot_bytes)
             && fits_storage(device, edge_bytes);
         let storage = if wide {
             wgpu::BufferUsages::STORAGE
         } else {
             wgpu::BufferUsages::empty()
         };
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("object vertices"),
-            contents: bytemuck::cast_slice(&geometry.vertices),
+        let hot = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("object vertices: places and shading"),
+            contents: bytemuck::cast_slice(&geometry.hot),
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST | storage,
+        });
+        let cold = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("object vertices: materials, UVs and colours"),
+            contents: bytemuck::cast_slice(&geometry.cold),
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         });
         let edges = GpuIndices::with_usage(
             device,
@@ -476,7 +574,7 @@ impl ViewportRenderer {
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: vertices.as_entire_binding(),
+                        resource: hot.as_entire_binding(),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
@@ -487,13 +585,17 @@ impl ViewportRenderer {
         });
         let triangles = GpuIndices::new(device, "object triangles", &geometry.triangles);
         self.count_upload(
-            vertex_bytes + edge_bytes + std::mem::size_of_val(geometry.triangles.as_slice()) as u64,
+            hot_bytes
+                + cold_bytes
+                + edge_bytes
+                + std::mem::size_of_val(geometry.triangles.as_slice()) as u64,
         );
         self.meshes.insert(
             key,
             GpuMesh {
-                vertices,
-                vertex_count: u32::try_from(geometry.vertices.len()).unwrap_or(u32::MAX),
+                hot,
+                cold,
+                vertex_count: u32::try_from(geometry.hot.len()).unwrap_or(u32::MAX),
                 edge_length: geometry.edge_length,
                 triangles,
                 slot_ranges: geometry.slot_ranges.clone(),
@@ -503,32 +605,29 @@ impl ViewportRenderer {
         );
     }
 
-    /// Uploads only `ranges` of an object's vertices, after
-    /// [`MeshGeometry::moved`]. Does nothing if the mesh under `key` has a
-    /// different number of vertices (upload it whole instead).
+    /// Uploads only the ranges of an object's vertices in `update`, after
+    /// [`MeshGeometry::moved`] (the hot stream) or
+    /// [`MeshGeometry::shade_points`] (the cold one). Does nothing if the
+    /// mesh under `key` has a different number of vertices (upload it
+    /// whole instead).
     pub fn update_mesh(
         &mut self,
+        device: &wgpu::Device,
         queue: &wgpu::Queue,
         key: u64,
         geometry: &MeshGeometry,
-        ranges: &[Range<usize>],
+        update: &VertexUpdate,
     ) {
         let Some(mesh) = self.meshes.get(&key) else {
             return;
         };
-        if mesh.vertex_count as usize != geometry.vertices.len() {
+        if mesh.vertex_count as usize != geometry.hot.len() || update.is_empty() {
             return;
         }
-        let stride = std::mem::size_of::<crate::MeshVertex>() as u64;
-        let mut written = 0;
-        for range in ranges {
-            let Some(part) = geometry.vertices.get(range.clone()) else {
-                continue;
-            };
-            let bytes: &[u8] = bytemuck::cast_slice(part);
-            queue.write_buffer(&mesh.vertices, range.start as u64 * stride, bytes);
-            written += bytes.len() as u64;
-        }
+        let mut upload = RangeUpload::default();
+        upload.add(&mesh.hot, &geometry.hot, &update.hot);
+        upload.add(&mesh.cold, &geometry.cold, &update.cold);
+        let written = upload.send(device, queue);
         self.count_upload(written);
     }
 
@@ -585,7 +684,7 @@ impl ViewportRenderer {
     pub fn scene_memory(&self) -> HeldMemory {
         let mut gpu: u64 = 0;
         for mesh in self.meshes.values() {
-            gpu += mesh.vertices.size();
+            gpu += mesh.hot.size() + mesh.cold.size();
             gpu += mesh.triangles.as_ref().map_or(0, |t| t.buffer.size());
             gpu += mesh.edges.as_ref().map_or(0, |e| e.buffer.size());
         }

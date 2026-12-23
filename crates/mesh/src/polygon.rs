@@ -150,6 +150,9 @@ const CHUNK: usize = 1024;
 /// core. A big sculpting dab's points (a hundred thousand and more) are
 /// shared out: most of the time goes to copying the chunks they are in.
 const SET_PER_THREAD: usize = 20_000;
+/// Below this many changed chunks per core, finding the points that moved
+/// ([`Mesh::moved_since`]) stays on one core.
+const DIFFER_PER_THREAD: usize = 128;
 
 /// One chunk of point positions, with the box around them worked out when
 /// first asked for.
@@ -332,21 +335,35 @@ impl Points {
             })
     }
 
-    /// The slots that differ from `other` (of the same length), comparing
-    /// only chunks that aren't shared.
+    /// The slots that differ from `other` (of the same length), in order,
+    /// comparing only chunks that aren't shared: on every core when many
+    /// are (a big sculpting dab changes a thousand of them).
     fn differing(&self, other: &Self) -> Vec<VertexId> {
-        let mut out = Vec::new();
-        for (c, (a, b)) in self.chunks.iter().zip(&other.chunks).enumerate() {
-            if Arc::ptr_eq(a, b) {
-                continue;
-            }
-            for (i, (x, y)) in a.items.iter().zip(&b.items).enumerate() {
-                if x != y {
-                    out.push(VertexId((c * CHUNK + i) as u32));
+        let changed: Vec<usize> = self
+            .chunks
+            .iter()
+            .zip(&other.chunks)
+            .enumerate()
+            .filter(|(_, (a, b))| !Arc::ptr_eq(a, b))
+            .map(|(c, _)| c)
+            .collect();
+        let mut parts =
+            crate::parallel::in_parallel_from(changed.len(), DIFFER_PER_THREAD, |range| {
+                let mut out = Vec::new();
+                for &c in &changed[range] {
+                    let (a, b) = (&self.chunks[c].items, &other.chunks[c].items);
+                    for (i, (x, y)) in a.iter().zip(b).enumerate() {
+                        if x != y {
+                            out.push(VertexId((c * CHUNK + i) as u32));
+                        }
+                    }
                 }
-            }
+                out
+            });
+        match parts.len() {
+            1 => parts.pop().unwrap_or_default(),
+            _ => parts.concat(),
         }
-        out
     }
 
     fn memory_size(&self) -> usize {
@@ -1499,6 +1516,37 @@ mod tests {
         assert!(!grown.same_structure(&before));
         assert_eq!(grown.moved_since(&before), None);
         assert!(grown.topology().edge_count() > before.topology().edge_count());
+    }
+
+    #[test]
+    fn moved_points_are_found_the_same_on_any_number_of_cores() {
+        // Enough changed chunks for several cores to share: one point in
+        // most chunks, every point of a few, and the last, short chunk.
+        let mut before = Mesh::new();
+        let count = CHUNK * DIFFER_PER_THREAD * 5 + 17;
+        for i in 0..count {
+            before.add_vertex(Vec3::splat(i as f32)).unwrap();
+        }
+        let moves: Vec<(VertexId, Vec3)> = (0..count as u32)
+            .filter(|i| {
+                let chunk = *i as usize / CHUNK;
+                let all = chunk % 50 == 3 || chunk == count / CHUNK;
+                chunk % 97 != 4 && (all || *i as usize % CHUNK == chunk % CHUNK)
+            })
+            .map(|i| (VertexId(i), Vec3::new(i as f32, 1.0, -2.0)))
+            .collect();
+        let mut after = before.clone();
+        after.set_positions(&moves);
+        let expected: Vec<VertexId> = moves.iter().map(|(v, _)| *v).collect();
+        assert!(expected.len() > 2 * CHUNK);
+        for cores in [1, 2, 3, 5, 64] {
+            let found = crate::parallel::with_cores(cores, || after.moved_since(&before));
+            assert_eq!(found.as_ref(), Some(&expected), "{cores} cores");
+        }
+        // A point set to where it was copies its chunk, and isn't found.
+        let mut same = before.clone();
+        same.set_position(VertexId(5), Vec3::splat(5.0));
+        assert_eq!(same.moved_since(&before), Some(Vec::new()));
     }
 
     #[test]

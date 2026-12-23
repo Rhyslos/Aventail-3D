@@ -34,7 +34,7 @@ run() {
     if ! out=$(cargo test --release --locked -q -p "$1" "$2" -- --ignored --nocapture --test-threads=1 2>&1); then
         failed=1
     fi
-    grep -E "Frame cost check|Frame  |A view's images|Heavy-mesh check|Heavy painting check|Heavy sculpting check|Heavy scripting check|Live sculpt|brush +average|Edit-speed check|ms( |$)|MB|SLOW|panicked" <<<"$out" || true
+    grep -E "Frame cost check|Upload cost check|Frame  |A view's images|Heavy-mesh check|Heavy painting check|Heavy sculpting check|Heavy scripting check|Live sculpt|brush +average|Edit-speed check|ms( |$)|MB|SLOW|panicked" <<<"$out" || true
 }
 run ui heavy_mesh_check
 run ui heavy_paint_check
@@ -43,6 +43,7 @@ run sculpt speed_benchmark
 run ui heavy_script_check
 run render heavy_geometry_check
 run render frame_cost_check
+run render upload_cost_check
 run fileio heavy_project_check
 run fileio heavy_stl_check
 run scene edit_speed_check
