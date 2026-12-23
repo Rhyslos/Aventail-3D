@@ -3,6 +3,10 @@
 //! the heavy-mesh check (`tools/heavy/heavy-check.sh`), or on its own with
 //! `REQUIRE_GPU=1 cargo test --release -p render --test frame_cost -- --ignored --nocapture`.
 //!
+//! `FRAME_ROWS` picks rows by a part of their name, several split by
+//! `|` (`FRAME_ROWS="Empty: backdrop and grid|behind|seen close"`), for a
+//! quick look at a few; without it every row is drawn.
+//!
 //! On a machine without a graphics card the frames are drawn by Mesa's
 //! software driver (lavapipe), on the processor: compare one row with
 //! another, never read them as frame rates to expect. The counts
@@ -204,7 +208,13 @@ fn frame_cost_check() {
         ([1280, 800], 1, "1280x800 1x"),
         ([640, 400], 4, "640x400 4x"),
     ];
-    let rows = rows();
+    // Only the rows asked for, if any were.
+    let wanted = std::env::var("FRAME_ROWS").unwrap_or_default();
+    let wanted: Vec<&str> = wanted.split('|').filter(|w| !w.is_empty()).collect();
+    let rows: Vec<Row> = rows()
+        .into_iter()
+        .filter(|row| wanted.is_empty() || wanted.iter().any(|w| row.what.contains(w)))
+        .collect();
     let mut times = vec![[0.0f64; 3]; rows.len()];
     let mut counts = vec![FrameStats::default(); rows.len()];
     let mut memory = [0u64; 3];

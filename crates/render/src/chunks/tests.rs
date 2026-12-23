@@ -2,9 +2,12 @@
 //! edges are grouped, boxes that hold what they should, and boxes that
 //! follow moved points exactly.
 
+use super::cut::{Placed, split_from, split_sizes};
+use super::fit::{box_round, box_without_reading};
 use super::*;
 use crate::MeshGeometry;
 use crate::streams::Marks;
+use glam::Vec3;
 use mesh::{Mesh, PrimitiveKind, VertexId};
 use std::sync::Arc;
 
