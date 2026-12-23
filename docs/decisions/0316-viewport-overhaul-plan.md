@@ -1,13 +1,13 @@
 # 0316. The viewport overhaul planned
 
-- **Status:** Proposed (the plan's choices wait for the project lead's review; four are marked to ask now)
+- **Status:** Accepted (the project lead answered the four questions on 2026-12-23; the plan's other choices wait for their review)
 - **Date:** 2026-12-23
 - **Follows:** [0013](0013-viewport-rendering.md) and [0014](0014-studio-look-and-accent.md) (the renderer and its soft studio look), [0035](0035-heavy-meshes.md) (heavy shapes), [0065](0065-cavity.md) (cavity), [0220](0220-edges-switch.md) (the selection outline), [0221](0221-sizes-in-points.md) (edges as strips), [0230](0230-viewport-looks.md) (viewport looks), [0231](0231-steady-frame-rate.md) (the same picture shown again), [0313](0313-sculpting-speed.md) (sculpting speed)
 - **Number:** 0314 and 0315 are left free for paused branches that may need them.
 
 ## Problem
 
-The project lead asked on 2026-12-03 for an overhaul of how the viewport renderer works, aiming at speed, looks and cleaner structure, and chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into it.
+The project lead asked on 2026-12-23 for an overhaul of how the viewport renderer works, aiming at speed, looks and cleaner structure, and chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into it.
 
 Measured on the build machine (two cores, Mesa's software Vulkan driver standing in for a graphics card, release builds):
 - The drawing's update after a big sculpting dab takes 47 ms against its 15 ms target. Nearly all of that is working out normals, each polygon's facing four times over.
@@ -30,7 +30,7 @@ The working plan is [docs/plans/viewport-overhaul.md](../plans/viewport-overhaul
 3. **Draw only what can be seen:** objects and chunks of heavy meshes outside the view skipped, and picking culled.
 4. **Simpler drawing from afar, and redrawing only the overlay.**
 5. **Smoother edges and one screen-effects stage,** with a Smoothing setting.
-6. **New looks:** soft corners, shaped soft shadows, better matcaps, glow in the painted previews.
+6. **New looks:** soft corners (off as standard), better matcaps, glow in the painted previews. The round ground shadows stay as they are (the project lead, 2026-12-23).
 
 The approaches recommended are a fixed list of stages (not a render graph), culling on the processor, a simplified copy swapped only where it can't be seen, draws recorded on the processor, normals kept on the processor, and 4× multisampling kept with smooth coverage on lines.
 
@@ -38,7 +38,7 @@ The soft studio look stays the standard: the first four milestones are checked a
 
 ## Consequences
 
-- Four questions go to the project lead before the milestones that need them: shaped shadows, soft corners, simpler drawing while the view moves, and the Smoothing setting.
+- The project lead answered the four questions on 2026-12-23: keep the round shadows; soft corners built, off as standard; simpler drawing only from afar; a Smoothing setting, Automatic as standard.
 - The paused branch's `mesh::reshade_moved` comes in with milestone 2, unless the sculpting fix merges it first.
 - CI checks frame cost by counting (`FrameStats` budgets), not timing, since the software driver has no GPU timestamps; reference pictures need blessing again on purpose when a Mesa update moves them past their tolerance.
 - Simplified copies and kept surfaces cost memory on heavy views; a smaller facing image gives back more than that on every view.

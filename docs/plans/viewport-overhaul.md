@@ -1,6 +1,6 @@
 # The viewport overhaul: faster, cleaner, better looking
 
-The working plan for overhauling how the viewport draws ([decision 0316](../decisions/0316-viewport-overhaul-plan.md)). The project lead asked on 2026-12-03: "Do an overhaul of how the viewport renderer works. Improve it." Asked what to aim for, they chose all three of **speed**, **looks** and **cleaner structure**. They also chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into this work.
+The working plan for overhauling how the viewport draws ([decision 0316](../decisions/0316-viewport-overhaul-plan.md)). The project lead asked on 2026-12-23: "Do an overhaul of how the viewport renderer works. Improve it." Asked what to aim for, they chose all three of **speed**, **looks** and **cleaner structure**. They also chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into this work.
 
 Nothing here is built yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
 
@@ -234,7 +234,7 @@ Each look is a choice with a recommended option, its cost on a weak laptop GPU (
 |---|---|---|---|---|---|
 | **Soft corners** (screen-space ambient occlusion) | a gentle darkening where surfaces meet and in deep folds, so pieces sit together and sculpted forms read | build it, at half resolution, soft and faint | about 1 to 2 ms a frame | **Ask now** (recommended: off, one click away) | Display → Soft corners, beside Cavity; the Show list on the Paint and Sculpt pages |
 | **Baked soft corners for sculpts** (per point) | the same, worked out once on the sculpt | **leave out** | seconds of background work for a heavy sculpt after every stroke | – | – |
-| **Shaped soft shadows** on the ground | each object's real outline as a very soft shadow under it, from the key light, in place of today's round patches | build it: a shadow picture of the objects seen from the key light (about 2048 pixels square, blurred wide), on the ground only, made again only when objects change (the key light is fixed in the world) | about 1 ms when objects change, a fraction of one otherwise; heavy shapes use their simplified copy for it | **Ask now** (recommended: in the looks that have shadows today, Studio, Dusk, and Custom with Soft shadows) | Settings → Viewport → Look (the existing Soft shadows switch gains Round or Shaped) |
+| **Shaped soft shadows** on the ground | each object's real outline as a very soft shadow under it, in place of today's round patches | **leave out**: the project lead chose to keep the round patches (2026-12-23) | about 1 ms when objects change | answered: no | – |
 | **Shadows on the objects themselves** | objects darkening each other and themselves | **leave out**: hard to keep soft, fights the studio look, needs care against flicker | 2 to 4 ms | – | – |
 | **Smoother edges and wireframe** | edges, overlay lines and dots with smooth sides at every zoom and slope | build it (part of approach 6) | nothing measurable | on | nothing to switch; Settings → Viewport → Smoothing for the 4× |
 | **No banding in the backdrop** | the smooth grey gradient without visible steps | build it: a faint, fixed noise below one colour level | nothing measurable | on | none |
@@ -351,30 +351,28 @@ Numbers are measured on the build machine (two cores, lavapipe), as above. The "
 
 *Looks. Needs the answers to questions 1 and 2.*
 
-- **Builds:** soft corners (Display → Soft corners and the Show list); shaped soft shadows on the ground (Round or Shaped under Soft shadows); the better matcaps; glow in the Realistic and Godot previews; the manual's pages and concepts (soft corners, shaped shadows, glow); the guide's pictures where they show the viewport.
-- **Tests:** reference pictures of each look on and off, in each viewport look (normal); with soft corners off and Round shadows, exactly milestone 5's pictures (regression); a shadow under an object lifted off the ground fading as the round ones do, and none in flat views (normal, edge); the shadow picture made again only when objects change (`FrameStats`); the settings saved and read (round trip, fuzz); soft corners on a heavy shape and at a tiny and a huge view size (edge).
+- **Builds:** soft corners (Display → Soft corners and the Show list); the better matcaps; glow in the Realistic and Godot previews; the manual's pages and concepts (soft corners (off as standard), glow); the guide's pictures where they show the viewport.
+- **Tests:** reference pictures of each look on and off, in each viewport look (normal); with soft corners off, exactly milestone 5's pictures (regression); the round shadows unchanged (regression); the settings saved and read (round trip, fuzz); soft corners on a heavy shape and at a tiny and a huge view size (edge).
 - **Numbers:**
 
   | What | Today | Target |
   |---|---|---|
   | Lavapipe frame, Default look, heavy shape, soft corners on | – | at most 15% over the same frame with them off |
-  | Lavapipe frame when only the camera moved, shaped shadows on | – | no shadow picture made |
-  | Lavapipe frame with shaped shadows, after an object moved | – | at most 10% over Round |
 
-- **You'll notice:** if chosen, soft corners that make pieces sit together, real shadow shapes under objects, nicer matcaps for sculpting, and glow previews that look like the engine's.
+- **You'll notice:** soft corners (a switch, off as standard) that make pieces sit together, nicer matcaps for sculpting, and glow previews that look like the engine's.
 
 ## Choices to review
 
 Each item gives the question in plain words, what was chosen, the alternatives, and what changing it later would cost. **Ask now** marks the few for the project lead before the milestone that needs them (looks they'll see, defaults and settings); the rest are technical and stand unless someone objects.
 
-1. **Ask now. Shadows under objects.** Chosen: **shaped soft shadows** on the ground in the looks that have shadows (Studio, Dusk, and Custom with Soft shadows), with Round still offered. Alternatives: keep the round patches only; shaped shadows that also fall on the objects themselves. *Cost to change later:* small (a setting's standard).
-2. **Ask now. Soft corners (ambient occlusion).** Chosen: **built, off as standard**, in Display → Soft corners and the Show list. Alternatives: on as standard in every look but Classic; on only in Sculpt mode; not built. *Cost:* small.
-3. **Ask now. Simpler drawing of heavy shapes while the view moves.** Chosen: **no**; the simplified copy is used only where it can't be seen (from afar). Alternatives: also while orbiting, panning and zooming (smoother on weak laptops, with a rougher shape for a moment); a setting. *Cost:* small.
-4. **Ask now. A Smoothing setting.** Chosen: **Settings → Viewport → Smoothing: Automatic (standard), 4×, Off**; Automatic is 4× except on software drivers. Alternatives: always 4× (as now, no setting); Automatic only, with no setting. *Cost:* small.
+1. **Answered by the project lead (2026-12-23). Shadows under objects.** Chosen: **keep the round patches** as they are; no shaped shadows. Alternatives offered: shaped soft shadows on the ground (the recommendation); shaped shadows that also fall on the objects themselves. *Cost to change later:* a milestone of its own (the shadow picture from the key light).
+2. **Answered by the project lead (2026-12-23). Soft corners (ambient occlusion).** Chosen: **built, off as standard**, in Display → Soft corners and the Show list. Alternatives offered: on as standard in every look but Classic; on only in Sculpt mode; not built. *Cost:* small.
+3. **Answered by the project lead (2026-12-23). Simpler drawing of heavy shapes while the view moves.** Chosen: **no**; the simplified copy is used only where it can't be seen (from afar). Alternatives offered: also while orbiting, panning and zooming; a setting. *Cost:* small.
+4. **Answered by the project lead (2026-12-23). A Smoothing setting.** Chosen: **Settings → Viewport → Smoothing: Automatic (standard), 4×, Off**; Automatic is 4× except on software drivers. Alternatives offered: always 4× (as now, no setting); Automatic only, with no setting. *Cost:* small.
 5. **The gentle highlight roll-off.** Chosen: on in Default, Studio, Dusk and Custom, off in Classic, with no switch. Alternatives: a switch; nowhere. *Cost:* small.
 6. **Better matcaps.** Chosen: matcaps from pictures made in code at start-up, a soft rim, and two more (soft grey studio clay, warm skin); Clay stays the standard. Alternatives: keep today's three as they are; more. *Cost:* small.
 7. **Glow (bloom).** Chosen: only in the painted Realistic and Godot previews, on there. Alternatives: a switch everywhere; not built. *Cost:* small.
-8. **Left out:** baked soft corners for sculpts, shadows on the objects themselves, depth of field. *Cost:* each could be a milestone later.
+8. **Left out:** shaped shadows (the project lead kept the round patches), baked soft corners for sculpts, shadows on the objects themselves, depth of field. *Cost:* each could be a milestone later.
 9. **How a frame is put together.** Chosen: a fixed list of stages and a table of pipelines. Alternatives: a render graph; keep the one function. *Cost:* moderate (milestone 1's structure).
 10. **Culling.** Chosen: per object, and per chunk of about 16 000 triangles for meshes of 200 000 or more, on the processor. Alternatives: per object only; on the GPU. *Cost:* small; the chunk size and threshold are constants.
 11. **Simplified copies.** Chosen: an eighth of the triangles by merging points on a grid, built in the background once a shape settles, for meshes of 200 000 triangles or more, swapped in at 1.5 pixels between edges. Alternatives: none; several levels; a cluster hierarchy. *Cost:* small (constants); moderate (another method).
@@ -387,7 +385,7 @@ Each item gives the question in plain words, what was chosen, the alternatives, 
 18. **Redrawing only the overlay** by keeping a copy of the surfaces, for views of a million triangles or more. Alternatives: always the whole frame; redrawing only the changed part of the view. *Cost:* small; the threshold is a constant.
 19. **Frame cost counted, not timed, in CI** (`FrameStats` budgets), with lavapipe timings printed by an ignored check. Alternative: timing in CI (lavapipe offers no GPU timestamps, and runner timings wander). *Cost:* none.
 20. **Reference pictures** at 256 × 160, each pixel within 3 levels and at most 0.5% further off, blessed on purpose with `BLESS_PICTURES=1`. Alternatives: exact matching (breaks on Mesa updates); bigger pictures (a larger repository). *Cost:* small.
-21. **Names:** "Soft corners", "Shaped" shadows, "Smoothing", "simplified drawing" (never "LOD", which the app uses for export). Alternative: "Ambient occlusion", the common name (explained in the manual's concepts either way). *Cost:* small (text and manual).
+21. **Names:** "Soft corners", "Smoothing", "simplified drawing" (never "LOD", which the app uses for export). Alternative: "Ambient occlusion", the common name (explained in the manual's concepts either way). *Cost:* small (text and manual).
 22. **The order:** structure (1), speed (2 to 4), looks (5 and 6). Alternative: looks first (sooner to see, but nothing would prove they don't slow things down). *Cost:* none; milestones 2 and 3 could swap.
 
 ## Risks
