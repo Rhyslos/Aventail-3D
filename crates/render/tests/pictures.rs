@@ -1,0 +1,745 @@
+//! Reference pictures: small pictures of fixed scenes, drawn on the GPU
+//! and compared with the stored PNGs in `tests/pictures/` (see its
+//! README).
+//!
+//! They prove that a rework of the renderer changes nothing you can see
+//! (the viewport overhaul, decision 0316). Each pixel must be within
+//! [`LEVELS`] levels of the stored one, with at most [`STRAY_SHARE`] of
+//! the pixels further off, since Mesa versions draw very slightly
+//! differently.
+//!
+//! - `BLESS_PICTURES=1` stores what is drawn as the new reference, on
+//!   purpose: look at every changed picture before committing it.
+//! - A picture that doesn't match is saved beside the target folder's
+//!   `pictures-failed/`, with an image of where it differs, to look at.
+//!
+//! Machines without a GPU skip these, unless `REQUIRE_GPU` is set.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stderr)]
+
+use glam::{Mat4, Vec2, Vec3};
+use render::{
+    FrameLook, FrameParams, MeshDraw, MeshGeometry, Overlay,
+    PALETTE_SIZE, SurfaceDraw, ViewportRenderer, best_sample_count, read_pixels,
+};
+use std::path::{Path, PathBuf};
+use tools::Camera;
+
+/// The pictures' size: small, so the repository stays small, but big
+/// enough to show every effect.
+const SIZE: [u32; 2] = [256, 160];
+/// How many levels (of 255) a pixel's channel may differ by.
+const LEVELS: u8 = 3;
+/// The share of pixels that may differ by more.
+const STRAY_SHARE: f64 = 0.005;
+
+struct Gpu {
+    adapter: wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+}
+
+fn gpu() -> Option<Gpu> {
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle().with_env());
+    let found =
+        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+            .ok()
+            .and_then(|adapter| {
+                let (device, queue) =
+                    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+                        .ok()?;
+                Some(Gpu {
+                    adapter,
+                    device,
+                    queue,
+                })
+            });
+    if found.is_none() {
+        assert!(
+            std::env::var_os("REQUIRE_GPU").is_none(),
+            "REQUIRE_GPU is set but no GPU adapter was found"
+        );
+        eprintln!("No GPU adapter available; skipping reference pictures.");
+    }
+    found
+}
+
+/// A backdrop and a light: one of the viewport's looks (decision 0230),
+/// with the same numbers as the interface's.
+#[derive(Clone, Copy)]
+struct Look {
+    top: [u8; 3],
+    horizon: [u8; 3],
+    bottom: [u8; 3],
+    frame: FrameLook,
+}
+
+fn srgb(c: [u8; 3]) -> [f32; 3] {
+    c.map(|v| f32::from(v) / 255.0)
+}
+
+fn byte_colour(c: [u8; 3]) -> [f32; 3] {
+    srgb(c)
+}
+
+const CLASSIC: Look = Look {
+    top: [0x4a, 0x4a, 0x4a],
+    horizon: [0x3e, 0x3e, 0x3e],
+    bottom: [0x38, 0x38, 0x38],
+    frame: FrameLook {
+        horizon_line: true,
+        grid_colour: [1.0, 1.0, 1.0],
+        grid_strength: 1.0,
+        main_light: 0.5,
+        camera_light: 0.12,
+        shine: 0.0,
+        warmth: 0.0,
+        shadows: [[0.0; 4]; render::MAX_SHADOWS],
+        shadow_count: 0,
+    },
+};
+
+fn standard_look() -> Look {
+    Look {
+        top: [0x65, 0x67, 0x6b],
+        horizon: [0x46, 0x47, 0x4b],
+        bottom: [0x2d, 0x2e, 0x31],
+        frame: FrameLook {
+            horizon_line: false,
+            grid_colour: byte_colour([0xb4, 0xb6, 0xba]),
+            grid_strength: 2.2,
+            main_light: 0.25,
+            camera_light: 0.42,
+            shine: 0.06,
+            ..CLASSIC.frame
+        },
+    }
+}
+
+/// Soft round shadows under the cube and the ball (decision 0230).
+fn shadows() -> ([[f32; 4]; render::MAX_SHADOWS], usize) {
+    let mut all = [[0.0; 4]; render::MAX_SHADOWS];
+    all[0] = [15.0, 17.0, 85.0, 0.7];
+    all[1] = [130.0, 60.0, 85.0, 0.6];
+    (all, 2)
+}
+
+fn studio_look() -> Look {
+    let (shadows, shadow_count) = shadows();
+    Look {
+        top: [0x78, 0x7b, 0x80],
+        horizon: [0x5c, 0x5f, 0x63],
+        bottom: [0x55, 0x58, 0x5c],
+        frame: FrameLook {
+            horizon_line: true,
+            grid_colour: [1.0, 1.0, 1.0],
+            grid_strength: 1.5,
+            main_light: 0.8,
+            camera_light: 0.08,
+            shine: 0.3,
+            warmth: 0.0,
+            shadows,
+            shadow_count,
+        },
+    }
+}
+
+fn dusk_look() -> Look {
+    let (shadows, shadow_count) = shadows();
+    Look {
+        top: [0x4a, 0x54, 0x66],
+        horizon: [0x36, 0x3c, 0x48],
+        bottom: [0x2e, 0x33, 0x3b],
+        frame: FrameLook {
+            horizon_line: true,
+            grid_colour: byte_colour([0xa9, 0xc1, 0xea]),
+            grid_strength: 1.4,
+            main_light: 0.75,
+            camera_light: 0.08,
+            shine: 0.25,
+            warmth: 1.0,
+            shadows,
+            shadow_count,
+        },
+    }
+}
+
+/// One object in a scene: its mesh, how it's drawn, and its extras.
+struct Object {
+    mesh: mesh::Mesh,
+    draw: MeshDraw,
+    /// An outline shell (decision 0201).
+    outline: bool,
+    /// A mask over its points, by point slot (decision 0310).
+    mask: Option<Vec<u8>>,
+}
+
+/// A fixed scene to draw.
+struct Scene {
+    look: Look,
+    camera: Camera,
+    focus: Vec3,
+    /// The grid's plane, for a flat view.
+    grid_plane: [Vec3; 2],
+    objects: Vec<Object>,
+    overlay: Overlay,
+    show_faces: bool,
+    show_cavity: bool,
+    show_grid: bool,
+    edge_width: f32,
+    /// The selection's outline: colour (linear) and width in pixels.
+    selection: ([f32; 3], f32),
+    /// A painted texture under key 1, and the numbered checker image.
+    textures: bool,
+}
+
+fn camera() -> Camera {
+    Camera::looking_at(Vec3::new(190.0, -300.0, 200.0), Vec3::new(65.0, 0.0, 45.0))
+}
+
+fn scene(objects: Vec<Object>) -> Scene {
+    Scene {
+        look: CLASSIC,
+        camera: camera(),
+        focus: Vec3::ZERO,
+        grid_plane: render::GROUND_PLANE,
+        objects,
+        overlay: Overlay::default(),
+        show_faces: true,
+        show_cavity: false,
+        show_grid: true,
+        edge_width: 1.0,
+        selection: ([0.0; 3], 0.0),
+        textures: false,
+    }
+}
+
+fn plain(model: Mat4) -> MeshDraw {
+    MeshDraw {
+        key: 0,
+        model,
+        edge_color: render::EDGE_COLOR,
+        edges: false,
+        faces: true,
+        points: None,
+        faintest: 0.0,
+        palette: [0; PALETTE_SIZE],
+        surface: SurfaceDraw::Plain,
+        outline: None,
+        selected: false,
+    }
+}
+
+fn object(mesh: mesh::Mesh, draw: MeshDraw) -> Object {
+    Object {
+        mesh,
+        draw,
+        outline: false,
+        mask: None,
+    }
+}
+
+fn cube() -> mesh::Mesh {
+    mesh::PrimitiveKind::Cube.standard().mesh()
+}
+
+fn ball() -> mesh::Mesh {
+    mesh::PrimitiveKind::Sphere.standard().mesh()
+}
+
+/// A cube with rounded corners: creases and ridges for cavity.
+fn rounded_cube() -> mesh::Mesh {
+    let mut cube = cube();
+    let edges = cube.edges().to_vec();
+    mesh::bevel::bevel_edges(
+        &mut cube,
+        &edges,
+        mesh::bevel::BevelShape {
+            width: 12.0,
+            segments: 3,
+            ..Default::default()
+        },
+    );
+    cube
+}
+
+const AT_BALL: Vec3 = Vec3::new(130.0, 60.0, 50.0);
+
+/// The cube at the origin and a ball beside it, as `draw` makes them.
+fn cube_and_ball(draw: impl Fn(Mat4) -> MeshDraw) -> Vec<Object> {
+    vec![
+        object(cube(), draw(Mat4::IDENTITY)),
+        object(ball(), draw(Mat4::from_translation(AT_BALL))),
+    ]
+}
+
+fn palette_of(colours: &[[f32; 3]]) -> render::Palette {
+    render::palette(colours)
+}
+
+fn painted(key: u64, preview: render::PaintPreview) -> SurfaceDraw {
+    let mut textures = [0u64; PALETTE_SIZE];
+    textures[0] = key;
+    SurfaceDraw::Painted {
+        textures,
+        preview,
+        light: 0.6,
+        bump: 0.0,
+        glow: 1.0,
+        environment: 0,
+        exposure: 0.0,
+        cut_out: false,
+    }
+}
+
+/// Every scene, by name: about fifteen, covering each look and effect.
+fn scenes() -> Vec<(&'static str, Scene)> {
+    let mut list = Vec::new();
+    // Only the backdrop and the grid.
+    list.push(("empty", scene(Vec::new())));
+    list.push(("classic", scene(cube_and_ball(plain))));
+    list.push((
+        "standard_look",
+        Scene {
+            look: standard_look(),
+            ..scene(cube_and_ball(plain))
+        },
+    ));
+    list.push((
+        "studio_look",
+        Scene {
+            look: studio_look(),
+            ..scene(cube_and_ball(|m| MeshDraw {
+                palette: palette_of(&[[0.8, 0.35, 0.25]]),
+                ..plain(m)
+            }))
+        },
+    ));
+    list.push((
+        "dusk_look",
+        Scene {
+            look: dusk_look(),
+            ..scene(cube_and_ball(plain))
+        },
+    ));
+    list.push((
+        "cavity",
+        Scene {
+            show_cavity: true,
+            ..scene(vec![
+                object(rounded_cube(), plain(Mat4::IDENTITY)),
+                object(ball(), plain(Mat4::from_translation(AT_BALL))),
+            ])
+        },
+    ));
+    list.push((
+        "selection_outline",
+        Scene {
+            selection: ([0.9, 0.45, 0.05], 3.0),
+            ..scene(vec![
+                object(cube(), plain(Mat4::IDENTITY)),
+                object(
+                    ball(),
+                    MeshDraw {
+                        selected: true,
+                        ..plain(Mat4::from_translation(AT_BALL))
+                    },
+                ),
+            ])
+        },
+    ));
+    list.push((
+        "edges",
+        Scene {
+            edge_width: 2.0,
+            ..scene(cube_and_ball(|m| MeshDraw {
+                edges: true,
+                edge_color: [1.0, 1.0, 1.0, 0.6],
+                ..plain(m)
+            }))
+        },
+    ));
+    list.push((
+        "wireframe",
+        Scene {
+            show_faces: false,
+            ..scene(cube_and_ball(|m| MeshDraw {
+                edges: true,
+                edge_color: [0.9, 0.9, 0.9, 0.8],
+                ..plain(m)
+            }))
+        },
+    ));
+    list.push((
+        "points",
+        scene(vec![object(
+            ball(),
+            MeshDraw {
+                points: Some(([1.0, 0.8, 0.2, 1.0], 5.0)),
+                ..plain(Mat4::from_translation(Vec3::new(60.0, 0.0, 50.0)))
+            },
+        )]),
+    ));
+    list.push(("overlay", {
+        let mut overlay = Overlay::default();
+        let red = [1.0, 0.1, 0.1, 1.0];
+        overlay.point(Vec3::new(50.0, -50.0, 100.0), 9.0, red);
+        overlay.point(Vec3::new(-50.0, 50.0, 0.0), 9.0, red);
+        overlay.line(
+            Vec3::new(-50.0, -50.0, 100.0),
+            Vec3::new(50.0, -50.0, 100.0),
+            4.0,
+            [0.2, 0.6, 1.0, 1.0],
+        );
+        overlay.triangle(
+            [
+                Vec3::new(-50.0, -50.0, 0.0),
+                Vec3::new(50.0, -50.0, 0.0),
+                Vec3::new(50.0, -50.0, 100.0),
+            ],
+            [1.0, 0.6, 0.0, 0.4],
+        );
+        overlay.line_on_top(Vec3::ZERO, Vec3::new(0.0, 0.0, 160.0), 3.0, [0.2, 1.0, 0.3, 1.0]);
+        Scene {
+            overlay,
+            ..scene(vec![object(cube(), plain(Mat4::IDENTITY))])
+        }
+    }));
+    list.push((
+        "painted",
+        Scene {
+            textures: true,
+            ..scene(vec![
+                object(
+                    cube(),
+                    MeshDraw {
+                        surface: painted(1, render::PaintPreview::Lit),
+                        ..plain(Mat4::IDENTITY)
+                    },
+                ),
+                object(
+                    ball(),
+                    MeshDraw {
+                        surface: painted(1, render::PaintPreview::Toon),
+                        ..plain(Mat4::from_translation(AT_BALL))
+                    },
+                ),
+            ])
+        },
+    ));
+    list.push((
+        "checker",
+        Scene {
+            textures: true,
+            ..scene(vec![
+                object(
+                    cube(),
+                    MeshDraw {
+                        surface: SurfaceDraw::Checker { squares: 8.0 },
+                        ..plain(Mat4::IDENTITY)
+                    },
+                ),
+                object(
+                    ball(),
+                    MeshDraw {
+                        surface: SurfaceDraw::NumberedChecker { hue: 0.3 },
+                        ..plain(Mat4::from_translation(AT_BALL))
+                    },
+                ),
+            ])
+        },
+    ));
+    list.push((
+        "stretch",
+        scene(vec![
+            object(
+                cube(),
+                MeshDraw {
+                    surface: SurfaceDraw::Stretch {
+                        density: 0.01,
+                        part: 0,
+                    },
+                    ..plain(Mat4::from_scale(Vec3::new(1.6, 1.0, 1.0)))
+                },
+            ),
+            object(
+                ball(),
+                MeshDraw {
+                    surface: SurfaceDraw::Stretch {
+                        density: 0.004,
+                        part: 0,
+                    },
+                    ..plain(Mat4::from_translation(AT_BALL))
+                },
+            ),
+        ]),
+    ));
+    list.push(("matcaps", {
+        let matcap = |look: u8, masked: bool, at: Vec3| MeshDraw {
+            surface: SurfaceDraw::Matcap { look, masked },
+            ..plain(Mat4::from_translation(at))
+        };
+        let ball_mesh = ball();
+        // The right half of the first ball masked.
+        let mask: Vec<u8> = ball_mesh
+            .point_slots()
+            .map(|p| if p.is_some_and(|p| p.x > 0.0) { 255 } else { 0 })
+            .collect();
+        Scene {
+            camera: Camera::looking_at(Vec3::new(120.0, -380.0, 140.0), Vec3::new(120.0, 0.0, 40.0)),
+            ..scene(vec![
+                Object {
+                    mask: Some(mask),
+                    ..object(ball_mesh, matcap(0, true, Vec3::new(0.0, 0.0, 50.0)))
+                },
+                object(ball(), matcap(1, false, Vec3::new(120.0, 0.0, 50.0))),
+                object(ball(), matcap(2, false, Vec3::new(240.0, 0.0, 50.0))),
+            ])
+        }
+    }));
+    list.push((
+        "outlines",
+        Scene {
+            look: standard_look(),
+            ..scene(vec![
+                Object {
+                    outline: true,
+                    ..object(
+                        cube(),
+                        MeshDraw {
+                            outline: Some(([0.05, 0.05, 0.08, 1.0], 8.0)),
+                            ..plain(Mat4::IDENTITY)
+                        },
+                    )
+                },
+                object(ball(), plain(Mat4::from_translation(AT_BALL))),
+            ])
+        },
+    ));
+    list.push(("flat_front", {
+        let view = tools::Navigator::for_view(tools::ViewKind::Front);
+        Scene {
+            camera: *view.camera(),
+            focus: view.pivot(),
+            grid_plane: [Vec3::X, Vec3::Z],
+            ..scene(cube_and_ball(|m| MeshDraw {
+                edges: true,
+                ..plain(m)
+            }))
+        }
+    }));
+    list
+}
+
+/// A small painted texture: a warm and a cool stripe with a dot.
+fn paint_texture() -> Vec<u8> {
+    let mut rgba = Vec::with_capacity(64 * 64 * 4);
+    for y in 0..64 {
+        for x in 0..64 {
+            let dot = (x as i32 - 32).pow(2) + (y as i32 - 32).pow(2) < 100;
+            let pixel = if dot {
+                [250, 240, 200, 255]
+            } else if (x / 16 + y / 16) % 2 == 0 {
+                [200, 70, 40, 255]
+            } else {
+                [40, 110, 190, 255]
+            };
+            rgba.extend_from_slice(&pixel);
+        }
+    }
+    rgba
+}
+
+/// A stand-in for the numbered checker image: squares of two colours
+/// with a lighter corner in each.
+fn checker_image() -> Vec<u8> {
+    let mut rgba = Vec::with_capacity(128 * 128 * 4);
+    for y in 0..128 {
+        for x in 0..128 {
+            let corner = x % 32 < 8 && y % 32 < 8;
+            let pixel = if corner {
+                [240, 240, 240, 255]
+            } else if (x / 32 + y / 32) % 2 == 0 {
+                [90, 120, 200, 255]
+            } else {
+                [200, 160, 90, 255]
+            };
+            rgba.extend_from_slice(&pixel);
+        }
+    }
+    rgba
+}
+
+/// Draws `scene` and reads the picture back, with what the frame cost.
+fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, ()) {
+    let mut renderer = ViewportRenderer::new(&gpu.device, best_sample_count(&gpu.adapter));
+    renderer.set_shape(&gpu.device, &render::Shape::default());
+    let target = renderer.create_target(&gpu.device, SIZE);
+    if scene.textures {
+        renderer.set_paint_texture(&gpu.device, &gpu.queue, 1, 64, &paint_texture());
+        renderer.set_grid_image(&gpu.device, &gpu.queue, 128, &checker_image());
+    }
+    let mut draws = Vec::new();
+    for (i, object) in scene.objects.iter().enumerate() {
+        let key = i as u64 + 1;
+        let mut geometry = MeshGeometry::new(&object.mesh);
+        if let Some(mask) = &object.mask {
+            geometry.shade_points(&object.mesh, mask, None);
+        }
+        renderer.set_mesh(&gpu.device, key, &geometry);
+        if object.outline {
+            renderer.set_outline(
+                &gpu.device,
+                key,
+                &render::OutlineGeometry::of(&object.mesh),
+            );
+        }
+        draws.push(MeshDraw {
+            key,
+            ..object.draw
+        });
+    }
+    renderer.set_draws(&gpu.device, &gpu.queue, &draws);
+    renderer.set_overlay(&gpu.device, &scene.overlay);
+    let size = Vec2::new(SIZE[0] as f32, SIZE[1] as f32);
+    let params = FrameParams {
+        view_projection: scene.camera.view_projection(size),
+        camera_position: scene.camera.position,
+        focus: scene.focus,
+        sky_top: srgb(scene.look.top),
+        sky_horizon: srgb(scene.look.horizon),
+        ground: srgb(scene.look.bottom),
+        fine_spacing: None,
+        flat_height: scene.camera.ortho_height,
+        grid_plane: scene.grid_plane,
+        look: scene.look.frame,
+    };
+    renderer.set_show_faces(scene.show_faces);
+    renderer.set_show_cavity(scene.show_cavity);
+    renderer.set_show_grid(scene.show_grid);
+    renderer.set_edge_width(scene.edge_width);
+    let (c, w) = scene.selection;
+    renderer.set_selection_outline([c[0], c[1], c[2], 1.0], w);
+    renderer.render(&gpu.device, &gpu.queue, &target, &params);
+    let stats = ();
+    (read_pixels(&gpu.device, &gpu.queue, &target).unwrap(), stats)
+}
+
+fn stored(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/pictures")
+        .join(format!("{name}.png"))
+}
+
+fn failed_dir() -> PathBuf {
+    let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target"),
+        PathBuf::from,
+    );
+    target.join("pictures-failed")
+}
+
+/// How `got` differs from `want`: the share of pixels off by more than
+/// [`LEVELS`], and the most any channel is off.
+fn difference(got: &[u8], want: &[u8]) -> (f64, u8) {
+    let mut stray = 0usize;
+    let mut most = 0u8;
+    for (a, b) in got.chunks(4).zip(want.chunks(4)) {
+        let off = (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0);
+        most = most.max(off);
+        if off > LEVELS {
+            stray += 1;
+        }
+    }
+    (stray as f64 / (got.len() / 4).max(1) as f64, most)
+}
+
+/// The pixels that differ, bright on black.
+fn difference_image(got: &[u8], want: &[u8]) -> Vec<u8> {
+    got.chunks(4)
+        .zip(want.chunks(4))
+        .flat_map(|(a, b)| {
+            let off = (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0);
+            let v = if off > LEVELS { 255 } else { off * 40 };
+            [v, v, v, 255]
+        })
+        .collect()
+}
+
+fn save(path: &Path, rgba: &[u8]) {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    image::save_buffer(path, rgba, SIZE[0], SIZE[1], image::ExtendedColorType::Rgba8).unwrap();
+}
+
+#[test]
+fn every_scene_looks_as_its_reference_picture() {
+    let Some(gpu) = gpu() else { return };
+    let bless = std::env::var_os("BLESS_PICTURES").is_some();
+    let mut failures = Vec::new();
+    let mut names = Vec::new();
+    for (name, scene) in scenes() {
+        names.push(name);
+        let (got, _) = draw(&gpu, &scene);
+        let path = stored(name);
+        if bless {
+            save(&path, &got);
+            continue;
+        }
+        let Ok(want) = image::open(&path) else {
+            failures.push(format!("{name}: no reference picture (bless with BLESS_PICTURES=1)"));
+            continue;
+        };
+        let want = want.to_rgba8();
+        if want.dimensions() != (SIZE[0], SIZE[1]) {
+            failures.push(format!("{name}: the reference picture is the wrong size"));
+            continue;
+        }
+        let (share, most) = difference(&got, want.as_raw());
+        if share > STRAY_SHARE {
+            let dir = failed_dir();
+            save(&dir.join(format!("{name}.png")), &got);
+            save(
+                &dir.join(format!("{name}-difference.png")),
+                &difference_image(&got, want.as_raw()),
+            );
+            failures.push(format!(
+                "{name}: {:.2}% of pixels differ (at most {most} levels); saved in {}",
+                share * 100.0,
+                dir.display()
+            ));
+        }
+    }
+    // Every stored picture belongs to a scene.
+    if let Ok(entries) = std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pictures")) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|e| e == "png")
+                && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+                && !names.contains(&stem)
+            {
+                failures.push(format!("{stem}.png belongs to no scene"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn the_comparison_allows_a_little_drift_but_not_a_change() {
+    let want = vec![100u8; 256 * 4];
+    let mut got = want.clone();
+    // Every pixel three levels off: allowed.
+    for v in &mut got {
+        *v += 3;
+    }
+    assert_eq!(difference(&got, &want), (0.0, 3));
+    // One pixel in 256 far off: allowed (under half a percent).
+    got[0] = 200;
+    assert!(difference(&got, &want).0 <= STRAY_SHARE);
+    // Two in 256: not.
+    got[4] = 200;
+    assert!(difference(&got, &want).0 > STRAY_SHARE);
+}

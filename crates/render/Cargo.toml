@@ -23,6 +23,8 @@ bytemuck.workspace = true
 
 [dev-dependencies]
 pollster.workspace = true
+# Reads and writes the reference pictures (tests/pictures).
+image.workspace = true
 # Same layer; used to aim the camera in GPU tests.
 tools.workspace = true
 
