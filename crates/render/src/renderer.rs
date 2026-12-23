@@ -207,10 +207,7 @@ impl ViewportTarget {
                             },
                         }),
                     ],
-                    depth_stencil_attachment: depth(
-                        wgpu::LoadOp::Clear(1.0),
-                        wgpu::StoreOp::Store,
-                    ),
+                    depth_stencil_attachment: depth(wgpu::LoadOp::Clear(1.0), wgpu::StoreOp::Store),
                     timestamp_writes: None,
                     occlusion_query_set: None,
                     multiview_mask: None,
@@ -913,7 +910,10 @@ impl ViewportRenderer {
             .placements
             .as_ref()
             .and_then(|p| Some((&p.bind_group, p.views.get(&view)?)));
-        let (meshes, pipeline) = (&self.meshes, self.pipelines.get(PipelineKind::MeshPickDepth));
+        let (meshes, pipeline) = (
+            &self.meshes,
+            self.pipelines.get(PipelineKind::MeshPickDepth),
+        );
         let draw = |pass: &mut wgpu::RenderPass<'_>| {
             if let (Some((group, view)), Some(pipeline)) = (placed, pipeline) {
                 pass.set_pipeline(pipeline);
@@ -1094,8 +1094,8 @@ impl ViewportRenderer {
         };
         let mut stats = crate::stages::record_frame(&frame, &mut encoder);
         queue.submit([encoder.finish()]);
-        stats.uploaded_bytes = std::mem::size_of::<FrameUniforms>() as u64
-            + self.uploaded.swap(0, Ordering::Relaxed);
+        stats.uploaded_bytes =
+            std::mem::size_of::<FrameUniforms>() as u64 + self.uploaded.swap(0, Ordering::Relaxed);
         stats
     }
 }

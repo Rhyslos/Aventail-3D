@@ -19,8 +19,8 @@
 
 use glam::{Mat4, Vec2, Vec3};
 use render::{
-    FrameLook, FrameParams, FrameSetup, FrameStats, MeshDraw, MeshGeometry, Overlay,
-    PALETTE_SIZE, SurfaceDraw, ViewportRenderer, GpuSupport, read_pixels,
+    FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, MeshDraw, MeshGeometry, Overlay,
+    PALETTE_SIZE, SurfaceDraw, ViewportRenderer, read_pixels,
 };
 use std::path::{Path, PathBuf};
 use tools::Camera;
@@ -346,8 +346,14 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             show_cavity: true,
             camera: Camera::looking_at(Vec3::new(40.0, -120.0, 90.0), Vec3::new(0.0, 0.0, 50.0)),
             ..scene(vec![
-                object(smooth, plain(Mat4::from_translation(Vec3::new(0.0, 0.0, 50.0)))),
-                object(rounded_cube(), plain(Mat4::from_translation(Vec3::new(-90.0, 40.0, 0.0)))),
+                object(
+                    smooth,
+                    plain(Mat4::from_translation(Vec3::new(0.0, 0.0, 50.0))),
+                ),
+                object(
+                    rounded_cube(),
+                    plain(Mat4::from_translation(Vec3::new(-90.0, 40.0, 0.0))),
+                ),
             ])
         }
     }));
@@ -418,7 +424,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ],
             [1.0, 0.6, 0.0, 0.4],
         );
-        overlay.line_on_top(Vec3::ZERO, Vec3::new(0.0, 0.0, 160.0), 3.0, [0.2, 1.0, 0.3, 1.0]);
+        overlay.line_on_top(
+            Vec3::ZERO,
+            Vec3::new(0.0, 0.0, 160.0),
+            3.0,
+            [0.2, 1.0, 0.3, 1.0],
+        );
         Scene {
             overlay,
             ..scene(vec![object(cube(), plain(Mat4::IDENTITY))])
@@ -505,7 +516,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             .map(|p| if p.is_some_and(|p| p.x > 0.0) { 255 } else { 0 })
             .collect();
         Scene {
-            camera: Camera::looking_at(Vec3::new(120.0, -380.0, 140.0), Vec3::new(120.0, 0.0, 40.0)),
+            camera: Camera::looking_at(
+                Vec3::new(120.0, -380.0, 140.0),
+                Vec3::new(120.0, 0.0, 40.0),
+            ),
             ..scene(vec![
                 Object {
                     mask: Some(mask),
@@ -606,16 +620,9 @@ fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
         }
         renderer.set_mesh(&gpu.device, key, &geometry);
         if object.outline {
-            renderer.set_outline(
-                &gpu.device,
-                key,
-                &render::OutlineGeometry::of(&object.mesh),
-            );
+            renderer.set_outline(&gpu.device, key, &render::OutlineGeometry::of(&object.mesh));
         }
-        draws.push(MeshDraw {
-            key,
-            ..object.draw
-        });
+        draws.push(MeshDraw { key, ..object.draw });
     }
     renderer.set_draws(&gpu.device, &gpu.queue, 0, &draws);
     renderer.set_overlay(&gpu.device, &scene.overlay);
@@ -641,7 +648,10 @@ fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
         ..FrameSetup::new(params)
     };
     let stats = renderer.render(&gpu.device, &gpu.queue, &target, &setup);
-    (read_pixels(&gpu.device, &gpu.queue, &target).unwrap(), stats)
+    (
+        read_pixels(&gpu.device, &gpu.queue, &target).unwrap(),
+        stats,
+    )
 }
 
 /// What each scene's frame may cost at most (decision 0316: counted,
@@ -737,7 +747,14 @@ fn save(path: &Path, rgba: &[u8]) {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).unwrap();
     }
-    image::save_buffer(path, rgba, SIZE[0], SIZE[1], image::ExtendedColorType::Rgba8).unwrap();
+    image::save_buffer(
+        path,
+        rgba,
+        SIZE[0],
+        SIZE[1],
+        image::ExtendedColorType::Rgba8,
+    )
+    .unwrap();
 }
 
 #[test]
@@ -758,7 +775,9 @@ fn every_scene_looks_as_its_reference_picture() {
             continue;
         }
         let Ok(want) = image::open(&path) else {
-            failures.push(format!("{name}: no reference picture (bless with BLESS_PICTURES=1)"));
+            failures.push(format!(
+                "{name}: no reference picture (bless with BLESS_PICTURES=1)"
+            ));
             continue;
         };
         let want = want.to_rgba8();
@@ -768,7 +787,10 @@ fn every_scene_looks_as_its_reference_picture() {
         }
         let (share, most) = difference(&got, want.as_raw());
         // Shown with --nocapture.
-        eprintln!("{name}: {:.3}% of pixels off, at most {most} levels", share * 100.0);
+        eprintln!(
+            "{name}: {:.3}% of pixels off, at most {most} levels",
+            share * 100.0
+        );
         if share > STRAY_SHARE {
             let dir = failed_dir();
             save(&dir.join(format!("{name}.png")), &got);
@@ -784,7 +806,9 @@ fn every_scene_looks_as_its_reference_picture() {
         }
     }
     // Every stored picture belongs to a scene.
-    if let Ok(entries) = std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pictures")) {
+    if let Ok(entries) =
+        std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pictures"))
+    {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.extension().is_some_and(|e| e == "png")
@@ -826,7 +850,10 @@ fn a_frame_over_its_budget_is_caught() {
     };
     assert!(within_budget("empty", &stats).is_ok());
     stats.whole_view_draws = 3;
-    assert!(within_budget("empty", &stats).is_err(), "a pass over the view more");
+    assert!(
+        within_budget("empty", &stats).is_err(),
+        "a pass over the view more"
+    );
     stats.whole_view_draws = 2;
     stats.triangles = 4;
     assert!(within_budget("empty", &stats).is_err());

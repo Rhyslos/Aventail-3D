@@ -755,7 +755,10 @@ mod tests {
         ];
         for spec in broken {
             let why = spec.check(&names).unwrap_err();
-            assert!(why.starts_with("The ") && why.contains("is set up wrongly: "), "{why}");
+            assert!(
+                why.starts_with("The ") && why.contains("is set up wrongly: "),
+                "{why}"
+            );
             assert!(why.ends_with('.'), "{why}");
         }
     }

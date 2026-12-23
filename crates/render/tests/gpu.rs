@@ -111,7 +111,11 @@ impl Renderer {
     fn with_test_cube(gpu: &Gpu, support: GpuSupport) -> Self {
         let mut renderer = Self::from(ViewportRenderer::new(&gpu.device, support));
         let cube = mesh::PrimitiveKind::Cube.standard().mesh();
-        renderer.set_mesh(&gpu.device, TEST_CUBE_KEY, &render::MeshGeometry::new(&cube));
+        renderer.set_mesh(
+            &gpu.device,
+            TEST_CUBE_KEY,
+            &render::MeshGeometry::new(&cube),
+        );
         renderer.test_cube = true;
         renderer.place(gpu);
         renderer
@@ -147,7 +151,12 @@ impl Renderer {
         self.place(gpu);
     }
 
-    fn set_draws(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, draws: &[render::MeshDraw]) {
+    fn set_draws(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        draws: &[render::MeshDraw],
+    ) {
         self.draws = draws.to_vec();
         self.place_on(device, queue);
     }
@@ -2281,7 +2290,10 @@ fn renderers_on_one_device_share_their_pipelines() {
         made,
         "a preview sharing them makes none"
     );
-    assert!(std::sync::Arc::ptr_eq(&first.pipelines(), &preview.pipelines()));
+    assert!(std::sync::Arc::ptr_eq(
+        &first.pipelines(),
+        &preview.pipelines()
+    ));
     // A preview draws as the view does, with images of its own.
     let target = preview.create_target(&gpu.device, [64, 40]);
     let stats = preview.render(
@@ -2377,7 +2389,11 @@ fn each_view_keeps_its_own_placements() {
     // View 1 has more objects than view 0 had room for: the buffer is
     // laid out again, and view 0 keeps its own.
     let moved: Vec<render::MeshDraw> = (0..5)
-        .map(|i| place(glam::Mat4::from_translation(right + Vec3::Y * 300.0 * i as f32)))
+        .map(|i| {
+            place(glam::Mat4::from_translation(
+                right + Vec3::Y * 300.0 * i as f32,
+            ))
+        })
         .collect();
     renderer.inner.set_draws(&gpu.device, &gpu.queue, 1, &moved);
     let zero = shot(&renderer, 0);
@@ -2389,24 +2405,27 @@ fn each_view_keeps_its_own_placements() {
     renderer
         .inner
         .set_draws(&gpu.device, &gpu.queue, 0, &[place(glam::Mat4::IDENTITY)]);
-    let stats = renderer.render(
-        &gpu.device,
-        &gpu.queue,
-        &target,
-        &FrameSetup::new(frame),
-    );
+    let stats = renderer.render(&gpu.device, &gpu.queue, &target, &FrameSetup::new(frame));
     assert_eq!(stats.uploaded_bytes, 656, "only the frame's settings");
     // Picking looks at the view drawn last.
     let size = Vec2::new(320.0, 200.0);
     let pixel = camera.project(middle + right, size).unwrap();
     shot(&renderer, 1);
     let picked = renderer
-        .pick_now(&gpu.device, &gpu.queue, pick_request(&camera, pixel, [320, 200]))
+        .pick_now(
+            &gpu.device,
+            &gpu.queue,
+            pick_request(&camera, pixel, [320, 200]),
+        )
         .and_then(|r| r.point);
     assert!(picked.is_some(), "view 1's cube is picked");
     shot(&renderer, 0);
     let picked = renderer
-        .pick_now(&gpu.device, &gpu.queue, pick_request(&camera, pixel, [320, 200]))
+        .pick_now(
+            &gpu.device,
+            &gpu.queue,
+            pick_request(&camera, pixel, [320, 200]),
+        )
         .and_then(|r| r.point);
     assert!(picked.is_none(), "view 0 has nothing there");
 }

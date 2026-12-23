@@ -101,7 +101,11 @@ fn rows() -> Vec<Row> {
                 near,
             )
         },
-        row("  with edges (strips, faint)", heavy(|d| d.edges = true), near),
+        row(
+            "  with edges (strips, faint)",
+            heavy(|d| d.edges = true),
+            near,
+        ),
         row(
             "  with every point as a dot",
             heavy(|d| d.points = Some(([1.0, 0.8, 0.2, 1.0], 4.0))),

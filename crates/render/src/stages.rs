@@ -185,8 +185,14 @@ pub(crate) struct Overlay;
 pub(crate) struct OnTop;
 
 /// The stages, in drawing order.
-pub(crate) const STAGES: [&dyn Stage; 6] =
-    [&Backdrop, &Surfaces, &ScreenEffects, &Lines, &Overlay, &OnTop];
+pub(crate) const STAGES: [&dyn Stage; 6] = [
+    &Backdrop,
+    &Surfaces,
+    &ScreenEffects,
+    &Lines,
+    &Overlay,
+    &OnTop,
+];
 
 /// Sets `kind`'s pipeline, if the GPU can run it.
 fn use_pipeline(frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, kind: PipelineKind) -> bool {
@@ -545,7 +551,14 @@ mod tests {
         let names: Vec<&str> = STAGES.iter().map(|s| s.name()).collect();
         assert_eq!(
             names,
-            ["backdrop", "surfaces", "screen effects", "lines", "overlay", "on top"]
+            [
+                "backdrop",
+                "surfaces",
+                "screen effects",
+                "lines",
+                "overlay",
+                "on top"
+            ]
         );
         let order = |pass: Pass| Pass::ALL.iter().position(|p| *p == pass);
         for pair in STAGES.windows(2) {

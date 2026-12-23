@@ -1177,12 +1177,8 @@ impl GpuViewport {
         // Each render writes its own settings and submits its own work,
         // and each view keeps its own placements, so drawing several views
         // in one frame keeps them apart.
-        self.renderer.render(
-            &self.state.device,
-            &self.state.queue,
-            &image.target,
-            &setup,
-        );
+        self.renderer
+            .render(&self.state.device, &self.state.queue, &image.target, &setup);
         Ok(image.texture)
     }
 }
