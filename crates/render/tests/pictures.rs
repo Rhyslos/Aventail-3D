@@ -657,6 +657,29 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ])
     }));
+    // A round shape's outline seen close (decision 0318): the standard
+    // ball selected, with cavity, as a new ball first shows. The back of
+    // the ball once showed through along the outline here, as a dark
+    // ragged band, and the selection's outline ran in stairs.
+    let close_ball = |edges: bool| Scene {
+        look: standard_look(),
+        show_cavity: true,
+        selection: ([0.9, 0.45, 0.05], 2.0),
+        camera: Camera::looking_at(Vec3::new(75.0, -95.0, 105.0), Vec3::new(28.0, -10.0, 78.0)),
+        ..scene(vec![object(
+            ball(),
+            MeshDraw {
+                selected: true,
+                edges,
+                edge_color: [0.9, 0.45, 0.05, 0.9],
+                ..plain(Mat4::IDENTITY)
+            },
+        )])
+    };
+    list.push(("round_outline", close_ball(false)));
+    // The same with its edges shown: they lie on the surface as before,
+    // hidden behind a depth of their own.
+    list.push(("round_outline_wires", close_ball(true)));
     list.push(("flat_front", {
         let view = tools::Navigator::for_view(tools::ViewKind::Front);
         Scene {
@@ -777,12 +800,20 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         "cavity" => (3, 6, 720, 3),
         "cavity_close" => (3, 6, 9_216, 3),
         "selection_outline" => (3, 6, 544, 3),
-        // Each edge two triangles.
-        "edges" | "flat_front" => (2, 7, 1671, 2),
+        // The ball close: cavity and the selection's outline over the
+        // view; with its edges, the ball again behind them.
+        "round_outline" => (3, 6, 533, 4),
+        "round_outline_wires" => (4, 8, 2165, 4),
+        // Each edge two triangles. The surfaces are drawn again as the
+        // depth their edges are hidden behind (decision 0318): a third
+        // pass, two more draws and their 540 triangles again.
+        "edges" | "flat_front" => (3, 9, 2211, 2),
+        // No surfaces: nothing to draw again.
         "wireframe" => (2, 5, 1131, 2),
-        // Each point two triangles.
-        "points" => (2, 5, 1177, 2),
-        "overlay" => (2, 7, 24, 2),
+        // Each point two triangles; the ball's 528 again behind them.
+        "points" => (3, 6, 1705, 2),
+        // The cube's 12 again behind the overlay.
+        "overlay" => (3, 8, 36, 2),
         "matcaps" => (2, 6, 1587, 2),
         // The outline shell's 12 triangles.
         "outlines" => (2, 6, 555, 2),
