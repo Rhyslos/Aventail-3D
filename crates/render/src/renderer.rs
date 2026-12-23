@@ -30,9 +30,10 @@ pub const DISPLAY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// Format of the facing image: which way the surface at each pixel faces
 /// across the screen, for cavity ([decision 0065](../../../docs/decisions/0065-cavity.md)),
-/// in red and green (10 bits each), with two flags: [`FACING_SELECTED`] in
-/// blue and [`FACING_SURFACE`] in alpha (2 bits).
-pub const FACING_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
+/// in red and green, with two flags: [`FACING_SELECTED`] in blue and
+/// [`FACING_SURFACE`] in alpha. Eight bits a channel are enough for cavity
+/// (decision 0316), and half the bytes of half floats.
+pub const FACING_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// The facing image's channel that is 1 where a surface covers the whole
 /// pixel (alpha). Smoothing averages it, so a pixel only partly covered
 /// reads less than 1, and isn't taken for a surface.

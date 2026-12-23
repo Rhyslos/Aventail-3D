@@ -55,7 +55,7 @@ struct Frame {
 @group(0) @binding(0) var<uniform> frame: Frame;
 
 // What the surfaces' pass writes: the colour, and the facing image (an
-// Rgb10a2Unorm picture, `FACING_FORMAT`): which way the surface faces
+// Rgba8Unorm picture, `FACING_FORMAT`): which way the surface faces
 // across the screen for cavity (rg: right and up, from -1..1 to 0..1),
 // and two flags, `SELECTED` (b: a selected object's surface, for its
 // outline) and `SURFACE` (a: any surface). Smoothing averages each

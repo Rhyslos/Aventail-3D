@@ -333,6 +333,24 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ])
         },
     ));
+    list.push(("cavity_close", {
+        // A smooth ball seen close, cavity on: its facing changes slowly
+        // across many pixels, where a coarse facing image would band.
+        let smooth = mesh::Primitive::Sphere(mesh::SphereParams {
+            radius: 50.0,
+            sides: 96,
+            rings: 48,
+        })
+        .mesh();
+        Scene {
+            show_cavity: true,
+            camera: Camera::looking_at(Vec3::new(40.0, -120.0, 90.0), Vec3::new(0.0, 0.0, 50.0)),
+            ..scene(vec![
+                object(smooth, plain(Mat4::from_translation(Vec3::new(0.0, 0.0, 50.0)))),
+                object(rounded_cube(), plain(Mat4::from_translation(Vec3::new(-90.0, 40.0, 0.0)))),
+            ])
+        }
+    }));
     list.push((
         "selection_outline",
         Scene {
@@ -639,6 +657,7 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         | "stretch" => (2, 5, 543, 2),
         // Cavity: a third pass and one more draw over the view.
         "cavity" => (3, 6, 720, 3),
+        "cavity_close" => (3, 6, 9_216, 3),
         "selection_outline" => (3, 6, 544, 3),
         // Each edge two triangles.
         "edges" | "flat_front" => (2, 7, 1671, 2),

@@ -188,8 +188,8 @@ Nothing animation-related is built before Phase 15, but these rules avoid a rewr
 
 ### 4.6 Rendering (`render`)
 - wgpu, MSAA, and a stable 60+ fps target on ordinary hardware for game-asset-sized meshes (up to ~1M triangles). Heavier meshes follow the safeguard targets in §4.8.
-- Draw passes: shaded (soft studio lighting, matcap optional) → wireframe overlay → selection highlight → gizmos/HUD.
-- **GPU picking** (ID buffer) for vertices/edges/faces, and **depth readback** for cursor-point navigation.
+- A frame is a fixed list of stages ([decision 0316](docs/decisions/0316-viewport-overhaul-plan.md)): backdrop → surfaces (soft studio lighting, matcap optional, outline shells) → screen effects (cavity, the selection's outline) → lines (grid, axes, edges) → overlay (tints, points) → helpers on top. Every pipeline is one entry in a table, made once per device and shared by every view and preview. Reference pictures check that the drawing doesn't change by accident.
+- **Picking:** points, edges and polygons are picked on the processor, from the meshes (the GPU isn't needed for them). The GPU answers only "how far is the surface under the cursor?" (**depth readback**), for cursor-point navigation and placing things on surfaces.
 - Only meshes that changed are re-uploaded. *To improve (§4.8):* within a mesh, only the part that changed, so moving a few points of a huge mesh doesn't re-upload all of it.
 
 ### 4.7 Scripting (Phase 14)

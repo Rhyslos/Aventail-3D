@@ -465,6 +465,13 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 
 **Next: the viewport overhaul** (the project lead, 2026-12-23): faster, cleaner and better-looking drawing in six milestones, speed and structure first, then new looks offered as choices, the soft studio look staying the standard ([plan](docs/plans/viewport-overhaul.md), [decision 0316](docs/decisions/0316-viewport-overhaul-plan.md); its choices wait for review).
 
+- [x] 1. Stages, one table of pipelines, and reference pictures (nothing you can see changes)
+- [ ] 2. The drawing keeps up with sculpting
+- [ ] 3. Draw only what can be seen
+- [ ] 4. Simpler drawing from afar, and redrawing only the overlay
+- [ ] 5. Smoother edges and one screen-effects stage, with a Smoothing setting
+- [ ] 6. New looks: soft corners, better matcaps, glow in the painted previews
+
 In this order, each planned in detail when its time comes ([decision 0119](docs/decisions/0119-roadmap-after-the-uvs.md), [0123](docs/decisions/0123-no-renderer-for-now.md)):
 
 1. **Seam blending** for the painter, right after Phase 12's milestones (the project lead, 2026-11-07): **Blend seams**, the seam blend brush on the shelf, picking seams in the UV Editor and seams where two materials meet (all built, see above: seam blending is complete).
@@ -483,6 +490,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-23 | Viewport overhaul, milestone 1: the frame drawn as a fixed list of stages from one table of pipelines, made once per window and shared by every tab and the Material previews; a view's switches in one place and its objects kept per view; a smaller facing image (a 1280 × 800 view 57 MB, was 77); each frame counts what it cost; eighteen reference pictures of today's drawing, matched exactly; one-pixel edges on GPUs without storage in vertex shaders |
 | 2026-11-18 | Phase 17a, milestone 6: speed. Every brush works on all the processor's cores, undo and redo of a stroke are near instant, the drawing follows a big brush quicker and checks sharp edges once you pause, Remesh for sculpting is about twice as fast, and the heavy-mesh check measures every brush, the mask, undo and remeshing on 3 million polygons. Phase 17a is built; its gate waits for the project lead |
 | 2026-11-18 | Phase 17a, milestone 5: Remesh for sculpting. Ctrl + R bakes the sculpt, and any other shapes selected, into one even surface at the voxel size set on the brush bar (shown as a grid on the shape), as one undo step, in the background with progress and Cancel; Keep detail and Fix holes; a question before more than 3 million polygons. The remesher (the Remesh modifier's too) now keeps its grid only near the surface and works on every core |
 | 2026-11-18 | Phase 14, milestone 6: scripts that run by themselves (when a project opens, is saved or starts exporting, switched on per script; a script can stop an export with a reason), six example scripts from Scripts → Example scripts, and the heavy-mesh check with scripts. Every Phase 14 milestone built; the gate waits for the project lead |
