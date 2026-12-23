@@ -13,7 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
-- **Outside libraries updated against new security warnings:** `serde_json` (reading JSON files, such as glTF and settings, could overflow the stack on a hostile file or skip a check), `url` (a stack overflow on nested links), and `serde`, `pin-project-lite` and `owned_ttf_parser`, whose old versions their authors withdrew. Small patch updates; nothing else changes.
+- **Outside libraries updated against new security warnings:** `serde_json` (reading JSON files, such as glTF and settings, could overflow the stack on a hostile file or skip a check), `url` (a stack overflow on nested links), and `serde`, `pin-project-lite` and `owned_ttf_parser` (with `ab_glyph`, which needs the newer one on Linux), whose old versions their authors withdrew. Small patch updates; nothing else changes.
 
 ### Changed
 
