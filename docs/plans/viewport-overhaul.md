@@ -2,7 +2,7 @@
 
 The working plan for overhauling how the viewport draws ([decision 0316](../decisions/0316-viewport-overhaul-plan.md)). The project lead asked on 2026-12-23: "Do an overhaul of how the viewport renderer works. Improve it." Asked what to aim for, they chose all three of **speed**, **looks** and **cleaner structure**. They also chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into this work.
 
-Milestone 1 is built (2026-12-23); the rest isn't yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
+Milestones 1 and 2 are built (2026-12-23); the rest isn't yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
 
 **The look stays the look.** The project lead approved a deliberately soft studio look after the first version "felt like Blender" ([decisions 0013](../decisions/0013-viewport-rendering.md) and [0014](../decisions/0014-studio-look-and-accent.md)), then chose the viewport looks ([0230](../decisions/0230-viewport-looks.md)). The first four milestones change nothing you can see, and reference pictures check that. The new looks in milestones 5 and 6 are offered as choices, and the soft look stays the standard unless the project lead chooses otherwise.
 
@@ -303,7 +303,7 @@ Numbers are measured on the build machine (two cores, lavapipe), as above. The "
 
 Edges and dots drew no slower either (interleaved, 3 runs of 4 frames: the heavy shape's edges 6 460 → 6 150 ms, every point as a dot 7 410 → 6 790 ms). The heavy frame takes about 2 s here, not the 1.3 s measured for this plan: the camera of `frame_cost_check` is closer, so the shape covers more of the view. Compare rows of one run, never runs of different days.
 
-### Milestone 2: The drawing keeps up with sculpting
+### Milestone 2: The drawing keeps up with sculpting ✅
 
 *Speed. Takes over the renderer part of the paused branch `sculpt/heavy-check-misses`.*
 
@@ -320,6 +320,36 @@ Edges and dots drew no slower either (interleaved, 3 runs of 4 frames: the heavy
   | Its GPU memory | about 240 MB | 240 MB or less |
 
 - **You'll notice:** big brushes on heavy sculpts stutter less. A big dab's frame was about 30 ms of sculpting plus 45 ms of drawing; it becomes about 30 plus 15.
+
+#### What it built
+
+- **Two vertex streams** (`render::streams`). A mesh's vertices are two buffers on the GPU, read side by side: the *hot* stream (`HotVertex`: place and shading direction, 24 bytes) and the *cold* one (`ColdVertex`: material, UV and colour, 16 bytes). `MeshGeometry` keeps them as `hot` and `cold` (`vertex(i)` puts a whole `MeshVertex` together for reading). Moving points changes only the hot stream and a mask only the cold one. The edges' strips read places from the hot stream as storage (the shader's `VERTEX_FLOATS` is 6), and one-pixel edges and dots read the hot stream alone; surfaces and picking read both. GPU memory is the same (24 + 16 bytes a vertex).
+- **The storage limit raised:** only the hot stream must fit the GPU's storage limit for strips, so a mesh keeps wide edges up to about 5.5 million vertices on the usual 128 MiB limit (3.3 million with one 40-byte record). Tested on a device made with a small limit: a mesh exactly at it keeps its strips, one vertex past it gets one-pixel lines.
+- **Each turned polygon once, straight into its points' sums** (`mesh::reshade_moved_in_parts`, which `reshade_moved` is now made from). The sculpting fix's `reshade_moved` (pull request 361, merged first) looked at each turned polygon once, kept its corner weights in blocks, and then had every point look its polygons' weights up again. Now the points whose shading changes are shared out between the cores; each core goes through the turned polygons in order, looks at each one with a corner among its points once, and adds its weights straight to those points' sums (a point's further smooth groups, at hard edges, are chained in the order met). A point's polygons are added in the order the point lists them, whatever the number of cores, so the normals are still bit for bit what working each point out alone gives. A point at the rim of the dab, with polygons that didn't turn, is worked out alone as before. The polygons that turned and the points they reach are marked on every core in lists of bits, joined afterwards.
+- **`MeshGeometry::moved` in one pass:** the renderer's work for every new normal runs inside the reshading, on every core: each smooth group's vertex gets its point's place and its normal as one `HotVertex` (before, each moved point's vertices were found in a pass of their own). The changed vertices are marked in a list of bits as they are written, and the ranges read from it.
+- **`Mesh::moved_since` on every core:** the chunks that aren't shared are listed, then compared a share each.
+- **Uploads in one go** (`ViewportRenderer::update_mesh`, which now takes a `VertexUpdate`: ranges of each stream, and the device): every range is copied into one staging buffer and from there to its place, all in one submission. One `write_buffer` a range made wgpu create a staging buffer for each of a dab's 418 ranges, which cost more than the bytes. Ranges are joined where the gap between two is under 4 096 bytes (`RANGE_COST_BYTES`: about what another range costs), so a dab's runs of vertices stay apart and close ones become one.
+- **The mask in the cold stream only** (`MeshGeometry::shade_points`): a few changed points' vertices are found as before; a mask over many points (an eighth of the shape or more) is shaded a vertex at a time on every core, from the point each vertex is at (`vertex_point`, 4 bytes a vertex kept on the processor, 12 MB for the heavy shape), and uploads the 16-byte stream instead of all 40.
+- **Tests:** the streams hold for every corner what the mesh says (place, normal, material, UV, colour), whatever the shading; a dab's streams and ranges are the same bits on 1, 2, 3, 4, 7 and 32 cores, and so are the moved points found; many dabs, a mask and undo back to the start leave nothing stale in a copy that only gets the ranges the updates name; a mask over everything on any number of cores against shading point by point; loose points, points that aren't in the mesh and nothing moved; ranges joined by cost. In `mesh`: `reshade_moved` bit for bit against the old way as before, now also with points numbered all over the shape (every polygon's corners among several cores' points), the sums of several groups at a point, and the parts on any number of cores. On a GPU: a dab uploads exactly 24 bytes a changed vertex and a mask 16 (`FrameStats::uploaded_bytes`); a shape followed through dabs, a mask, undo and a dab after another shape replaced it draws as the same shape uploaded whole (surfaces, strips and dots); another shape under the same key ignores an update meant for the old one; the storage limit. The heavy geometry check's rows are below.
+- **Reference pictures:** all eighteen match as before (sixteen exactly, the two cavity pictures within a level, as since milestone 1). A nineteenth, `vertex_colours` (two materials and corner colours on a cube and a ball, the colours doubling vertices on the smooth ball), was drawn by the one-stream renderer before the split and is matched exactly, since no other picture showed a second material or a corner's colour.
+
+**Measured** (2026-12-23, release builds, the build machine with nothing else running, before and after interleaved, three runs each; the upload on lavapipe):
+
+| What | Before | After | Target |
+|---|---|---|---|
+| Update after a big sculpting dab (134 913 points, 136 579 vertices) | 30.6 to 32.0 ms | **13.3 to 13.9 ms** | 15 ms ✅ |
+| … of which finding the points that moved | 2.6 to 3.2 ms (measured for this plan) | 1.3 to 1.5 ms | |
+| … the stroke's next dabs, on average | not measured | 12.4 to 13.3 ms | |
+| Upload after it (window's thread; 418 ranges) | 5.6 to 6.4 ms, 5.5 MB | 1.6 ms, 3.3 MB | 2 ms ✅ |
+| Shade a mask over half the heavy shape | 43.5 to 46.4 ms | 8.0 to 9.3 ms | 25 ms ✅ |
+| Upload that mask (window's thread) | 120 MB | 6.9 to 8.9 ms, 48 MB | |
+| Turn the heavy shape into GPU geometry | 1 662 to 1 684 ms | 1 666 to 1 694 ms | 3 000 ms ✅ |
+| Its GPU memory | about 240 MB | about 240 MB | 240 MB or less ✅ |
+| Check its shading once the stroke stops (not this milestone's) | 52.5 to 55.3 ms | 53.7 to 55.1 ms | 100 ms ✅ |
+
+The "before" here is the sculpting fix as merged (pull request 361), on the same machine the same hour. It measured 48.7 ms when that fix was built and 21.5 ms on GitHub's runner: the build machine shares its processor with others and was busier then, so compare columns of one row, not these with earlier tables. Where the dab's 13 ms go on two cores: adding up the turned polygons about 8 ms (nearly all of it the arithmetic of 135 745 facings and 543 000 corner angles), finding what moved 1.3, marking the polygons and points 1.8, writing the vertices 0.8, the ranges 0.2. The upload's 1.6 ms is the average of a stroke's first five dabs; from the third on it is about 0.9 ms (the first staging buffers cost more to make).
+
+**Keeping facings between frames (choice 14) wasn't needed, and wouldn't have helped here:** every polygon in a dab's reach turns on every dab, so there is nothing kept to reuse. The target stands at 15 ms.
 
 ### Milestone 3: Draw only what can be seen
 
@@ -403,8 +433,8 @@ Each item gives the question in plain words, what was chosen, the alternatives, 
 10. **Culling.** Chosen: per object, and per chunk of about 16 000 triangles for meshes of 200 000 or more, on the processor. Alternatives: per object only; on the GPU. *Cost:* small; the chunk size and threshold are constants.
 11. **Simplified copies.** Chosen: an eighth of the triangles by merging points on a grid, built in the background once a shape settles, for meshes of 200 000 triangles or more, swapped in at 1.5 pixels between edges. Alternatives: none; several levels; a cluster hierarchy. *Cost:* small (constants); moderate (another method).
 12. **Drawing on the processor.** Chosen: draws recorded on the processor, with uniform buffers. Alternatives: object data in storage; indirect, GPU-written draws. *Cost:* moderate.
-13. **Following moved points.** Chosen: each moved polygon once on the processor (`reshade_moved`), with hot and cold streams. Alternatives: facings kept between frames; normals on the GPU. *Cost:* moderate.
-14. **If the dab's 15 ms can't be met** after milestone 2: next keep facings between frames, and only then change the target, as a recorded choice. *Cost:* none until needed.
+13. **Following moved points.** Chosen: each moved polygon once on the processor (`reshade_moved`), with hot and cold streams. Alternatives: facings kept between frames; normals on the GPU. *Cost:* moderate. Built in milestone 2 (choice 29 says how).
+14. **If the dab's 15 ms can't be met** after milestone 2: next keep facings between frames, and only then change the target, as a recorded choice. *Cost:* none until needed. Not needed: milestone 2 meets it (13.3 to 13.9 ms on the two-core build machine), and kept facings wouldn't have helped a dab, in which every polygon in reach turns.
 15. **Smooth coverage on strips and dots**, with 4× multisampling kept. Alternatives: a smoothing pass after drawing; smoothing over time. *Cost:* small.
 16. **The facing image** as `Rgba8Unorm`, the flags in blue and alpha (changed while building milestone 1: `Rgb10a2Unorm` was the plan, but it drew 5% slower on lavapipe, and 8 bits showed no banding, the pictures within a level). Alternatives: half floats, as before; `Rgb10a2Unorm`. *Cost:* small.
 17. **Cavity and the outline** in one screen-effects stage cut to what objects cover. Alternatives: separate passes, as now; cavity from mesh curvature. *Cost:* small.
@@ -423,6 +453,17 @@ Made while building milestone 1:
 27. **Budgets are upper limits** on passes, draws, triangles and whole-view draws, set to today's counts; uploads aren't budgeted (they depend on what was uploaded before). Alternative: exact counts. *Cost:* none.
 28. **The grid counts as a draw over the whole view** in `FrameStats` (it covers most of it). *Cost:* none.
 
+Made while building milestone 2:
+
+29. **Each turned polygon is added straight to its points' sums**, the points shared out between the cores, instead of keeping every polygon's corner weights and having each point look them up (as the sculpting fix did). It is a third quicker and still bit for bit the old normals on any number of cores. When a shape's points are numbered all over it (not the case for the app's own shapes, remeshes or imports that keep their order), several cores look at the same polygon's facing, which costs some of the gain. Alternative: keep the looked-up weights. *Cost:* small (one function in `mesh`, tested against the old way).
+30. **Changed ranges are uploaded through one staging buffer in one submission**, so `update_mesh` takes the device as well as the queue. Alternatives: one write a range (what it was: 3 ms for a dab's hot stream, 6 with one stream); wgpu's staging belt, which reuses its buffers between frames (a little quicker on the first dabs, but more to hold and let go of). *Cost:* small.
+31. **Ranges are joined when the gap between them is under 4 096 bytes** (171 hot vertices, 256 cold ones), from the measured cost of a range. Alternative: the 64 vertices it was. *Cost:* none (a constant).
+32. **A geometry keeps the point each vertex is at** (4 bytes a vertex on the processor: 12 MB for the heavy shape, beside the 120 MB of vertices it already keeps), so a mask over many points is one pass over the vertices on every core. Alternative: corner by corner on one core, as before (about 45 ms instead of 9). *Cost:* small.
+33. **One-pixel edges and dots read the hot stream alone; picking still reads both** (it draws with the surfaces' vertex shader). A place-only shader for picking belongs with milestone 3, which reworks what picking draws. *Cost:* small.
+34. **The heavy geometry check's mask target is 25 ms** (this plan's number; it was 50), and the check gains rows without targets: finding the moved points, the stroke's next dabs on average, and what the dab and the mask upload. `upload_cost_check` (beside `frame_cost_check`, run by the heavy-mesh check) times the uploads on the GPU. *Cost:* none.
+35. **A nineteenth reference picture, `vertex_colours`**, drawn by the one-stream renderer before the split (no picture showed a second material or a corner's colour). *Cost:* none.
+36. **`MeshGeometry::vertices` became `hot` and `cold`**, with `MeshVertex` kept as a whole vertex for reading (`vertex(i)`, `vertices()`). Only `render` and its tests used the list. *Cost:* none.
+
 ## Risks
 
 - **Older and weaker GPUs.** Storage buffers in vertex shaders (wgpu's `VERTEX_STORAGE`) are missing on some old GPUs. The app already uses them for edge strips without checking, so milestone 1 checks at start and falls back to one-pixel edges. The storage limit (128 MiB on most GPUs) still bounds strips; the hot stream raises it to about 5.5 million points. Soft corners and shaped shadows are off or cheap by default, and Smoothing Off is there for the weakest.
@@ -431,4 +472,4 @@ Made while building milestone 1:
 - **Software drivers** (lavapipe in CI, WARP on Windows without a driver, virtual machines). Multisampling costs five or six times as much there, so Smoothing Automatic turns it off. Reference pictures drift slightly between Mesa versions, hence the tolerance; a Mesa update that shifts pictures past it means looking at them and blessing them again on purpose.
 - **Memory.** The simplified copies add about an eighth to heavy shapes (about 35 MB for the heavy test shape), and kept surfaces add 16 bytes a pixel on heavy views; the smaller facing image takes 20 bytes a pixel back from every view. Sleeping tabs ([decision 0267](../decisions/0267-sleeping-tabs.md)) let go of all of it, and `scene_memory` counts it.
 - **Exactness.** Chunked triangles change the order triangles are drawn in, so a reference-picture test checks that pixels where two triangles at the same depth meet don't flicker. Hot and cold streams change the vertex layout every pipeline reads; picking and the wide edges are tested on both.
-- **The paused sculpting branch.** If it merges with its own `reshade_moved` before milestone 2, milestone 2 shrinks; if it changes `MeshGeometry::moved` differently, milestone 2 starts from whatever is in `main`. Either way, the target and tests above stand.
+- **The paused sculpting branch** merged first (pull request 361) with its `reshade_moved`; milestone 2 started from it and reworked it (choice 29).
