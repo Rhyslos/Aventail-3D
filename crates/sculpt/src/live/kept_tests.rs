@@ -125,7 +125,12 @@ fn open_shapes_polygons_with_many_corners_and_loose_points_are_found_too() {
         let live = LiveSculpt::new(Arc::new(shape), None);
         let bounds = live.mesh.bounds().unwrap();
         let (middle, size) = ((bounds.min + bounds.max) / 2.0, bounds.max - bounds.min);
-        for centre in [middle, bounds.min, bounds.max, middle + Vec3::Z * size.z / 2.0] {
+        for centre in [
+            middle,
+            bounds.min,
+            bounds.max,
+            middle + Vec3::Z * size.z / 2.0,
+        ] {
             for share in [0.05, 0.3, 0.8, 3.0] {
                 assert_reach_is_right(&live, centre, size.max_element() * share);
             }
@@ -171,7 +176,11 @@ fn the_boxes_and_kept_facings_follow_everything_that_moves_points() {
     });
     for kind in [BrushKind::Draw, BrushKind::Grab, BrushKind::SnakeHook] {
         for step in 0..3 {
-            live.dab(&dab(kind, FRONT + Vec3::new(4.0, 0.0, step as f32 * 4.0), 25.0));
+            live.dab(&dab(
+                kind,
+                FRONT + Vec3::new(4.0, 0.0, step as f32 * 4.0),
+                25.0,
+            ));
             assert!(live.tree.is_exact(&live.mesh), "symmetric {kind:?}");
         }
         strokes.extend(live.finish());
@@ -237,7 +246,12 @@ fn session(input: &Arc<Mesh>) -> (Vec<[u32; 3]>, Vec<u8>, Sculpt) {
         axes: [false, false, false],
         radial: Some((2, 5)),
     });
-    stroke(&mut live, BrushKind::Clay, Vec3::new(60.0, 0.0, 180.0), 70.0);
+    stroke(
+        &mut live,
+        BrushKind::Clay,
+        Vec3::new(60.0, 0.0, 180.0),
+        70.0,
+    );
     let places = live
         .mesh
         .point_slots()
@@ -253,9 +267,11 @@ fn a_session_gives_the_same_bits_on_any_number_of_cores() {
     let input = ball(120_000);
     let alone = mesh::parallel::with_cores(1, || session(&input));
     assert!(
-        alone.0.iter().zip(input.point_slots()).any(|(a, b)| {
-            *a != b.unwrap_or(Vec3::ZERO).to_array().map(f32::to_bits)
-        }),
+        alone
+            .0
+            .iter()
+            .zip(input.point_slots())
+            .any(|(a, b)| { *a != b.unwrap_or(Vec3::ZERO).to_array().map(f32::to_bits) }),
         "the session sculpted something"
     );
     for cores in [2, 3, 4, 7, 32] {

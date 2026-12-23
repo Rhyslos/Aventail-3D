@@ -294,7 +294,8 @@ impl LiveSculpt {
     /// with a corner among them added up when `facing`.
     fn reach(&self, centre: Vec3, radius: f32, facing: bool) -> Found {
         let mut near = Vec::new();
-        self.tree.near_leaves(centre, radius, |leaf| near.push(leaf));
+        self.tree
+            .near_leaves(centre, radius, |leaf| near.push(leaf));
         // On every core, a block of leaves each (decision 0313). Each
         // point of a polygon is with one leaf only, so it comes once
         // whichever core finds it, in the same order on any number of
@@ -1237,9 +1238,7 @@ impl LiveSculpt {
 
     /// Roughly how many bytes it holds beyond the shapes themselves.
     pub fn memory_size(&self) -> usize {
-        self.tree.memory_size()
-            + self.moved.len() * 4
-            + self.gathered.len() * 8
+        self.tree.memory_size() + self.moved.len() * 4 + self.gathered.len() * 8
     }
 }
 

@@ -114,13 +114,7 @@ mod tests {
     #[test]
     fn a_list_is_added_up_block_by_block() {
         // Values that round differently added in another order.
-        let of = |i: usize| {
-            Vec3::new(
-                1e-3 + i as f32 * 1e4,
-                (i as f32).sin() * 1e-5,
-                1.0 / 3.0,
-            )
-        };
+        let of = |i: usize| Vec3::new(1e-3 + i as f32 * 1e4, (i as f32).sin() * 1e-5, 1.0 / 3.0);
         for count in [0, 1, BLOCK - 1, BLOCK, BLOCK + 1, BLOCK * 7 + 19] {
             let mut expected = Vec3::ZERO;
             for b in 0..count.div_ceil(BLOCK) {
@@ -139,7 +133,10 @@ mod tests {
     #[test]
     fn each_of_gives_every_result_in_order() {
         for count in [0, 1, BLOCK, BLOCK * 5 + 3] {
-            assert_eq!(each_of(count, |i| i * 3), (0..count).map(|i| i * 3).collect::<Vec<_>>());
+            assert_eq!(
+                each_of(count, |i| i * 3),
+                (0..count).map(|i| i * 3).collect::<Vec<_>>()
+            );
         }
     }
 }

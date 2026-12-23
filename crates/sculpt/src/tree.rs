@@ -62,7 +62,10 @@ impl Aabb {
 
     /// How far its farthest corner is from `p`, squared.
     fn farthest_squared(&self, p: Vec3) -> f32 {
-        (p - self.min).abs().max((self.max - p).abs()).length_squared()
+        (p - self.min)
+            .abs()
+            .max((self.max - p).abs())
+            .length_squared()
     }
 
     /// Where the line `origin + t · way` enters the box (t ≥ 0), if it
@@ -223,7 +226,10 @@ impl FaceTree {
                     corners.truncate(from);
                     sides.truncate(sides_from);
                 }
-                counts.push(((corners.len() - from) as u32, (sides.len() - sides_from) as u32));
+                counts.push((
+                    (corners.len() - from) as u32,
+                    (sides.len() - sides_from) as u32,
+                ));
             }
             (corners, sides, counts)
         });
@@ -350,17 +356,6 @@ impl FaceTree {
         );
     }
 
-    /// Fits the boxes again round `faces`, whose points moved, and every
-    /// box above them; every box, on every core, when they are half the
-    /// polygons or more (decision 0313).
-    pub fn refit_faces(&mut self, mesh: &Mesh, faces: &[FaceId]) {
-        if faces.len() * 2 >= self.order.len() {
-            self.refit_all(mesh);
-        } else {
-            self.refit(mesh, faces.iter().copied());
-        }
-    }
-
     /// [`Self::refit_leaves`], or every box on every core when `leaves`
     /// hold half the polygons or more.
     pub fn refit_near(&mut self, mesh: &Mesh, leaves: &[u32]) {
@@ -395,7 +390,7 @@ impl FaceTree {
 
     /// Fits the boxes again round `faces`, whose points moved, and every
     /// box above them.
-    pub fn refit(&mut self, mesh: &Mesh, faces: impl IntoIterator<Item = FaceId>) {
+    fn refit(&mut self, mesh: &Mesh, faces: impl IntoIterator<Item = FaceId>) {
         let leaves: Vec<u32> = faces
             .into_iter()
             .filter_map(|f| self.leaf_of.get(f.get() as usize).copied())
@@ -483,11 +478,13 @@ impl FaceTree {
     /// added together: from the leaf's listed points and outline, each
     /// point looked up once.
     fn leaf_fit(&self, mesh: &Mesh, at: usize) -> (Aabb, Vec3) {
-        let listed = |starts: &[u32]| Some(*starts.get(at)? as usize..*starts.get(at + 1)? as usize);
+        let listed =
+            |starts: &[u32]| Some(*starts.get(at)? as usize..*starts.get(at + 1)? as usize);
         let lists = listed(&self.corner_starts)
             .and_then(|range| self.corners.get(range))
             .zip(listed(&self.side_starts).and_then(|range| self.sides.get(range)));
-        let Some((corners, sides)) = lists.filter(|(c, _)| !c.is_empty() && c.len() <= MOST_CORNERS)
+        let Some((corners, sides)) =
+            lists.filter(|(c, _)| !c.is_empty() && c.len() <= MOST_CORNERS)
         else {
             return self.leaf_fit_by_polygon(mesh, at);
         };
@@ -542,19 +539,6 @@ impl FaceTree {
         self.order.is_empty()
     }
 
-    /// How many polygons it holds (one whose points have no real place is
-    /// left out).
-    pub fn len(&self) -> usize {
-        self.order.len()
-    }
-
-    /// Whether it holds polygon `face`.
-    pub fn holds(&self, face: FaceId) -> bool {
-        self.leaf_of
-            .get(face.get() as usize)
-            .is_some_and(|leaf| *leaf != NONE)
-    }
-
     /// The nearest place where the line from `origin` along `way` meets a
     /// polygon of `mesh` (seen from either side).
     pub fn ray_hit(&self, mesh: &Mesh, origin: Vec3, way: Vec3) -> Option<RayHit> {
@@ -600,20 +584,10 @@ impl FaceTree {
         best
     }
 
-    /// Calls `found` with each polygon whose box comes within `radius` of
-    /// `centre` (and so may have points in reach).
-    pub fn near(&self, centre: Vec3, radius: f32, mut found: impl FnMut(FaceId)) {
-        self.near_leaves(centre, radius, |leaf| {
-            for &f in self.leaf_faces(leaf) {
-                found(FaceId::from_raw(f));
-            }
-        });
-    }
-
     /// Calls `found` with each leaf (a handful of polygons kept together)
     /// whose box comes within `radius` of `centre`, in the tree's own
-    /// order: with [`Self::leaf_faces`], what [`Self::near`] gives, a
-    /// leaf at a time.
+    /// order. With [`Self::leaf_faces`], every polygon that may have
+    /// points in reach, a leaf at a time.
     pub fn near_leaves(&self, centre: Vec3, radius: f32, mut found: impl FnMut(u32)) {
         if self.nodes.is_empty() || !centre.is_finite() || radius.is_nan() || radius < 0.0 {
             return;
@@ -661,9 +635,13 @@ impl FaceTree {
     }
 
     /// The area-weighted facings of leaf `leaf`'s polygons added together
-    /// in order (not of unit length), as of its last fit.
+    /// (not of unit length; from its outline where it keeps one), as of
+    /// its last fit.
     pub fn leaf_facing(&self, leaf: u32) -> Vec3 {
-        self.facings.get(leaf as usize).copied().unwrap_or(Vec3::ZERO)
+        self.facings
+            .get(leaf as usize)
+            .copied()
+            .unwrap_or(Vec3::ZERO)
     }
 
     /// Whether every point of leaf `leaf`'s polygons is surely within
@@ -853,8 +831,8 @@ mod tests {
         let tree = FaceTree::new(&m);
         let centre = Vec3::new(0.0, -1.0, 1.0);
         let mut found = std::collections::BTreeSet::new();
-        tree.near(centre, 0.3, |f| {
-            found.insert(f);
+        tree.near_leaves(centre, 0.3, |leaf| {
+            found.extend(tree.leaf_faces(leaf).iter().map(|f| FaceId::from_raw(*f)));
         });
         for (f, corners) in m.faces() {
             let close = corners
@@ -892,7 +870,7 @@ mod tests {
             .collect();
         m.set_positions(&moves);
         let faces: Vec<FaceId> = m.faces().map(|(f, _)| f).collect();
-        tree.refit_faces(&m, &faces);
+        tree.refit_all(&m);
         let fresh = FaceTree::new(&m);
         // Box for box what refitting polygon by polygon gives, and the
         // whole shape's box a fresh tree has.

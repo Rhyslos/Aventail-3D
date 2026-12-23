@@ -161,17 +161,17 @@ fn block_of(mesh: &Mesh, faces: &[u32]) -> Block {
         let normal = mesh.face_normal(FaceId::from_raw(f));
         let own = &corners[starts[f as usize] as usize..starts[f as usize + 1] as usize];
         at.clear();
-        at.extend(
-            own.iter()
-                .map(|c| mesh.position(*c).unwrap_or(Vec3::ZERO)),
-        );
+        at.extend(own.iter().map(|c| mesh.position(*c).unwrap_or(Vec3::ZERO)));
         let n = at.len();
         block.starts.push(block.weights.len() as u32);
         block.normals.push(normal);
         for i in 0..n {
-            block
-                .weights
-                .push(corner_weight(normal, at[(i + n - 1) % n], at[i], at[(i + 1) % n]));
+            block.weights.push(corner_weight(
+                normal,
+                at[(i + n - 1) % n],
+                at[i],
+                at[(i + 1) % n],
+            ));
         }
     }
     block
@@ -262,12 +262,7 @@ mod tests {
         mesh.set_positions(&pushed);
         for hardness in [Hardness::Marked, Hardness::ByAngle(30.0)] {
             let groups = smooth_groups_with(&mesh, hardness);
-            for moved in [
-                &all[..0],
-                &all[100..103],
-                &all[5_000..17_000],
-                &all[..],
-            ] {
+            for moved in [&all[..0], &all[100..103], &all[5_000..17_000], &all[..]] {
                 assert_eq!(
                     at_once(&mesh, &groups, moved),
                     one_by_one(&mesh, &groups, moved),
