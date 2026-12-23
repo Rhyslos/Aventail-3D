@@ -2,7 +2,7 @@
 
 The working plan for overhauling how the viewport draws ([decision 0316](../decisions/0316-viewport-overhaul-plan.md)). The project lead asked on 2026-12-23: "Do an overhaul of how the viewport renderer works. Improve it." Asked what to aim for, they chose all three of **speed**, **looks** and **cleaner structure**. They also chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into this work.
 
-Nothing here is built yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
+Milestone 1 is built (2026-12-23); the rest isn't yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
 
 **The look stays the look.** The project lead approved a deliberately soft studio look after the first version "felt like Blender" ([decisions 0013](../decisions/0013-viewport-rendering.md) and [0014](../decisions/0014-studio-look-and-accent.md)), then chose the viewport looks ([0230](../decisions/0230-viewport-looks.md)). The first four milestones change nothing you can see, and reference pictures check that. The new looks in milestones 5 and 6 are offered as choices, and the soft look stays the standard unless the project lead chooses otherwise.
 
@@ -249,7 +249,7 @@ Six milestones, one pull request each, in this order: first the structure and th
 
 Numbers are measured on the build machine (two cores, lavapipe), as above. The "lavapipe frame" rows compare frames; they never promise frame rates.
 
-### Milestone 1: Stages, one table of pipelines, and reference pictures
+### Milestone 1: Stages, one table of pipelines, and reference pictures ✅
 
 *Structure. Nothing you can see changes.*
 
@@ -276,6 +276,32 @@ Numbers are measured on the build machine (two cores, lavapipe), as above. The "
   | Opening a Material preview | builds its own shader and 17 pipelines | builds none |
 
 - **You'll notice:** nothing should look different (the reference pictures prove it), a little less graphics memory, and the Material mode's preview opening a touch quicker.
+
+#### What it built
+
+- **Stages** (`render::stages`): `Backdrop`, `Surfaces`, `ScreenEffects`, `Lines`, `Overlay` and `OnTop`, each a small type with `enabled(&FrameFacts)` and `record`, run in order by `record_frame`. Consecutive stages of one pass share a render pass; the screen-effects pass is begun only when cavity or the outline draws (so an empty scene with cavity on draws no pass over the view). `FrameFacts` is plain flags worked out from the frame, so every combination of switches is tested without a GPU (2 048 of them).
+- **`FrameSetup`**: `FrameParams`, the view, and every switch (faces, cavity, grid, edge width, the selection's outline). The renderer's `set_show_faces`, `set_show_cavity`, `set_show_grid`, `set_edge_width` and `set_selection_outline` are gone; `render` takes a `FrameSetup` and returns a `FrameStats`.
+- **One table of pipelines** (`render::pipelines::SPECS`, a `PipelineSpec` per `PipelineKind`), made by `Pipelines::new` into an `Arc`. `PipelineSpec::check` names what's wrong in plain words; a debug build stops on a broken entry. The app shares one set per window (`app::gpu::shared`, keyed by the window's render state): every scene tab and both Material previews draw with it, so a new tab or preview builds none. (A cache inside `render` keyed by the device was tried first: wgpu's device ids repeat between instances, so two test devices looked the same. Sharing is explicit instead, `ViewportRenderer::sharing`.) There are 14 pipelines now (16 before, which the plan counted as 17: the test shape's two are gone).
+- **Placements per view:** one uniform buffer with a part per view, laid out again (and grown) only when a view needs more room; a view's placements are written only when they changed. Picking looks at the view drawn or placed last.
+- **The old test shape is gone** (`Shape`, `FaceVertex`, `MeshInstance`, `CUBE_COLOR`, `TEST_CUBE_SIZE`, the `Faces` and `PickDepth` pipelines, `face_vs`, `face_fs`). The GPU tests' 2 m test cube is now an object mesh, placed by a small wrapper in the tests (`Renderer`) that also keeps the switches a test sets, so every existing GPU test kept its checks.
+- **The facing image** is `Rgba8Unorm`, not `Rgb10a2Unorm` as planned (choice 16): the facing across the screen in red and green, `FACING_SELECTED` in blue (the facing towards the camera it held before was never read) and `FACING_SURFACE` in alpha, read by `facing_is_surface` and `facing_is_selected`. A smoothed pixel reads 1 only where its flag covers all its samples, as before. 8 bits keep the pictures within a level (a close, smooth ball with cavity included), and the 10-bit format drew the heavy shape 5% slower on lavapipe (it packs each sample), against 0 to 2% for 8 bits.
+- **`FrameStats`**: passes, draws, vertices, triangles, one-pixel lines, draws over the whole view and the samples they cover, bytes uploaded since the last frame. Each reference scene has a budget (passes, draws, triangles, whole-view draws), today's counts.
+- **Reference pictures** (`crates/render/tests/pictures.rs`, stored in `tests/pictures/` with a README): eighteen scenes, blessed from the old renderer before any rework (the first seventeen in the branch's first commit; `cavity_close` drawn by the old renderer afterwards). After the rework every picture matches exactly except `cavity` and `cavity_close`, at most 1 level off. A change that a person would see fails them (checked by making cavity's ridges twice as strong: 8% of pixels off, the test fails and saves the picture and its difference).
+- **`frame_cost_check`** (`crates/render/tests/frame_cost.rs`, ignored, in `tools/heavy/heavy-check.sh`): the plan's table, timed on this machine's GPU, with each frame's counts.
+- **Storage in vertex shaders** checked at start (`GpuSupport::of`, wgpu's `VERTEX_STORAGE`, and the device's limit): without it the strips' pipeline isn't made and every mesh's edges are one-pixel lines.
+- **DESIGN.md §4.6** says what picking really does (points, edges and polygons on the processor; the GPU only reads depth) and how a frame is drawn.
+
+**Measured** (2026-12-23, release builds, lavapipe on the build machine; old and new runs interleaved to cancel the machine's drift):
+
+| What | Before | After | Target |
+|---|---|---|---|
+| A 1280 × 800 view's images | 77 MB | 57 MB (56 bytes a pixel) | 57 MB or less ✅ |
+| A 1920 × 1080 view's images | 158 MB | 116 MB | 116 MB or less ✅ |
+| Lavapipe frame, heavy shape shaded, 4× (average of 7 runs of 12 frames) | 2 050 ms | 2 090 ms (+1.9%) | within 5% ✅ |
+| Lavapipe frame, empty view, 4× (average of 3 runs of 12 frames) | 82.0 ms | 70.8 ms | within 5% ✅ |
+| Opening a Material preview or a new tab | its own shader and 16 pipelines | none | none ✅ |
+
+Edges and dots drew no slower either (interleaved, 3 runs of 4 frames: the heavy shape's edges 6 460 → 6 150 ms, every point as a dot 7 410 → 6 790 ms). The heavy frame takes about 2 s here, not the 1.3 s measured for this plan: the camera of `frame_cost_check` is closer, so the shape covers more of the view. Compare rows of one run, never runs of different days.
 
 ### Milestone 2: The drawing keeps up with sculpting
 
@@ -380,13 +406,22 @@ Each item gives the question in plain words, what was chosen, the alternatives, 
 13. **Following moved points.** Chosen: each moved polygon once on the processor (`reshade_moved`), with hot and cold streams. Alternatives: facings kept between frames; normals on the GPU. *Cost:* moderate.
 14. **If the dab's 15 ms can't be met** after milestone 2: next keep facings between frames, and only then change the target, as a recorded choice. *Cost:* none until needed.
 15. **Smooth coverage on strips and dots**, with 4× multisampling kept. Alternatives: a smoothing pass after drawing; smoothing over time. *Cost:* small.
-16. **The facing image** as `Rgb10a2Unorm` with two flag bits. Alternatives: half floats, as now; 8 bits (risks banding in cavity). *Cost:* small.
+16. **The facing image** as `Rgba8Unorm`, the flags in blue and alpha (changed while building milestone 1: `Rgb10a2Unorm` was the plan, but it drew 5% slower on lavapipe, and 8 bits showed no banding, the pictures within a level). Alternatives: half floats, as before; `Rgb10a2Unorm`. *Cost:* small.
 17. **Cavity and the outline** in one screen-effects stage cut to what objects cover. Alternatives: separate passes, as now; cavity from mesh curvature. *Cost:* small.
 18. **Redrawing only the overlay** by keeping a copy of the surfaces, for views of a million triangles or more. Alternatives: always the whole frame; redrawing only the changed part of the view. *Cost:* small; the threshold is a constant.
 19. **Frame cost counted, not timed, in CI** (`FrameStats` budgets), with lavapipe timings printed by an ignored check. Alternative: timing in CI (lavapipe offers no GPU timestamps, and runner timings wander). *Cost:* none.
 20. **Reference pictures** at 256 × 160, each pixel within 3 levels and at most 0.5% further off, blessed on purpose with `BLESS_PICTURES=1`. Alternatives: exact matching (breaks on Mesa updates); bigger pictures (a larger repository). *Cost:* small.
 21. **Names:** "Soft corners", "Smoothing", "simplified drawing" (never "LOD", which the app uses for export). Alternative: "Ambient occlusion", the common name (explained in the manual's concepts either way). *Cost:* small (text and manual).
 22. **The order:** structure (1), speed (2 to 4), looks (5 and 6). Alternative: looks first (sooner to see, but nothing would prove they don't slow things down). *Cost:* none; milestones 2 and 3 could swap.
+
+Made while building milestone 1:
+
+23. **The selected flag in the facing image's third channel**, not a second alpha bit: smoothing averages a pixel's samples, and averaged, two flags packed into one channel's levels can't be told apart; the third channel held the facing towards the camera, which nothing read. Alternative: keep two bits in alpha and accept outlines that differ at the edges of shapes. *Cost:* small.
+24. **Pipelines shared per window by the app** (keyed by the window's render state), not looked up by device inside `render`: wgpu's device ids repeat between instances, so a cache by device can hand one device's pipelines to another (it broke the tests). Alternative: pass the `Arc<Pipelines>` down from where tabs are made. *Cost:* small.
+25. **Picking looks at the objects of the view drawn last** (no change to `PickRequest`). Every view places the same faces, so this changes nothing today; once culling (milestone 3) differs per view, `PickRequest` should name its view. Alternative: name the view now. *Cost:* small.
+26. **Frame settings stay one uniform buffer per renderer**, written at each `render`; only the placements are kept per view. Sharing one submit between the four views (approach 1) also needs the frame's settings per view, left until it's needed. *Cost:* small.
+27. **Budgets are upper limits** on passes, draws, triangles and whole-view draws, set to today's counts; uploads aren't budgeted (they depend on what was uploaded before). Alternative: exact counts. *Cost:* none.
+28. **The grid counts as a draw over the whole view** in `FrameStats` (it covers most of it). *Cost:* none.
 
 ## Risks
 
