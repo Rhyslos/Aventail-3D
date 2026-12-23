@@ -569,7 +569,7 @@ fn paint_texture() -> Vec<u8> {
     let mut rgba = Vec::with_capacity(64 * 64 * 4);
     for y in 0..64 {
         for x in 0..64 {
-            let dot = (x as i32 - 32).pow(2) + (y as i32 - 32).pow(2) < 100;
+            let dot = (x - 32_i32).pow(2) + (y - 32_i32).pow(2) < 100;
             let pixel = if dot {
                 [250, 240, 200, 255]
             } else if (x / 16 + y / 16) % 2 == 0 {

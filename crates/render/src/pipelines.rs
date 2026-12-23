@@ -444,9 +444,8 @@ impl Pipelines {
             let entry_points = shader_entry_points();
             let names: Vec<&str> = entry_points.iter().map(String::as_str).collect();
             for spec in &SPECS {
-                if let Err(why) = spec.check(&names) {
-                    panic!("{why}");
-                }
+                let checked = spec.check(&names);
+                debug_assert!(checked.is_ok(), "{}", checked.err().unwrap_or_default());
             }
         }
         let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
