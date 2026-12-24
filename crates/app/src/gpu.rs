@@ -604,6 +604,9 @@ struct SlotImage {
 pub struct GpuViewport {
     state: RenderState,
     renderer: GpuRenderer,
+    /// Whether the computer draws without a graphics card (Mesa's or
+    /// Windows' own software driver): Smoothing's Automatic is then Off.
+    software: bool,
     images: [Option<SlotImage>; VIEW_COUNT],
     /// The version of the scene drawing, the selection colour and the
     /// shading's hardness the renderer's placements were made for, if any.
@@ -648,12 +651,9 @@ impl GpuViewport {
             Pipelines::new(&state.device, GpuSupport::of(&state.adapter))
         });
         let renderer = GpuRenderer::sharing(&state.device, pipelines);
-        // Whether this GPU copies images faithfully is tried once, now,
-        // so that heavy views can keep their surfaces between frames
-        // from the first time they rest (decision 0316).
-        renderer.try_keeping_surfaces(&state.device, &state.queue);
         Self {
             renderer,
+            software: draws_in_software(&state.adapter.get_info()),
             state: state.clone(),
             images: std::array::from_fn(|_| None),
             uploaded: None,
@@ -965,26 +965,36 @@ impl GpuViewport {
     pub fn describe(&self) -> String {
         let info = self.state.adapter.get_info();
         trf!(
-            "Graphics: {} ({}, {}× smoothing)",
+            "Graphics: {} ({})",
             info.name,
-            format!("{:?}", info.backend),
-            self.renderer.sample_count()
+            format!("{:?}", info.backend)
         )
     }
 
-    /// Makes sure view `slot` has an image of the requested size,
+    /// Makes sure view `slot` has an image of the requested size with
+    /// `samples` samples a pixel (as many of them as the GPU draws with),
     /// registered with egui. Returns `None` for a slot outside the four
     /// views.
-    fn prepare_image(&mut self, slot: usize, size: [u32; 2]) -> Option<()> {
+    ///
+    /// The surfaces a heavy view keeps between frames are part of its
+    /// image (decision 0316), so a new one, after the Smoothing setting
+    /// changed, starts with none.
+    fn prepare_image(&mut self, slot: usize, size: [u32; 2], samples: u32) -> Option<()> {
+        let samples = self.renderer.samples(samples);
         let existing = self.images.get(slot)?;
         if existing
             .as_ref()
-            .is_some_and(|image| image.requested_size == size)
+            .is_some_and(|image| image.requested_size == size && image.target.samples() == samples)
         {
             return Some(());
         }
         let device = &self.state.device;
-        let target = self.renderer.create_target(device, size);
+        let target = self.renderer.create_target_with(device, size, samples);
+        // Whether this GPU copies such images faithfully is tried once,
+        // now, so that a heavy view can keep its surfaces between frames
+        // from the first time it rests (decision 0316).
+        self.renderer
+            .try_keeping_surfaces(device, &self.state.queue, samples);
         let mut egui_renderer = self.state.renderer.write();
         let texture = match existing {
             Some(image) => {
@@ -1010,6 +1020,13 @@ impl GpuViewport {
         });
         Some(())
     }
+}
+
+/// Whether an adapter draws on the processor, without a graphics card:
+/// Mesa's lavapipe, or Windows' own software driver (which Windows uses
+/// without a graphics driver, and many virtual machines have).
+fn draws_in_software(info: &wgpu::AdapterInfo) -> bool {
+    info.device_type == wgpu::DeviceType::Cpu
 }
 
 /// What each window's GPU shares between renderers, by the window's
@@ -1078,6 +1095,7 @@ fn frame_look(view: &ViewportView) -> render::FrameLook {
         camera_light: look.camera_light,
         shine: look.shine,
         warmth: look.warmth,
+        finish: look.finish,
         ..render::FrameLook::default()
     };
     if look.shadows && view.flat_height.is_none() {
@@ -1301,7 +1319,8 @@ impl GpuViewport {
             self.uploaded_overlay = Some(wanted);
         }
         const FAILED: &str = text!("the viewport image could not be created");
-        self.prepare_image(view.slot, view.size_px)
+        let samples = view.smoothing.samples(self.software);
+        self.prepare_image(view.slot, view.size_px, samples)
             .ok_or_else(|| tr(FAILED))?;
         let image = self
             .images
@@ -1435,6 +1454,9 @@ impl ViewportRenderer for GpuViewport {
         }
     }
 }
+
+#[cfg(test)]
+mod smoothing_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1838,7 +1860,7 @@ mod tests {
 
     /// A view of `scene` from `distance` centimetres in front of the
     /// origin, 800 × 600 pixels.
-    fn view_from(distance: f32, scene: SceneDrawing) -> ViewportView {
+    pub(super) fn view_from(distance: f32, scene: SceneDrawing) -> ViewportView {
         let camera =
             tools::Camera::looking_at(Vec3::new(0.0, -distance, 100.0), Vec3::new(0.0, 0.0, 100.0));
         ViewportView {
@@ -1869,6 +1891,7 @@ mod tests {
             environment: ui::Environment::Studio,
             exposure: 0.0,
             high_contrast: false,
+            smoothing: ui::Smoothing::Automatic,
             look: ui::SceneLook::CLASSIC,
             outline_selection: true,
             checker_per_object: false,

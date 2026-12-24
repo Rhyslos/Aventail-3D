@@ -105,6 +105,8 @@ pub(crate) struct Preview {
     pub(crate) budget_size: Option<u32>,
     /// The light and the backdrop (decision 0291).
     pub(crate) lighting: Lighting,
+    /// How smooth its edges are drawn: the views' setting (decision 0316).
+    pub(crate) smoothing: crate::viewport::Smoothing,
     /// The camera turned and the flat picture moved (decision 0291).
     pub(crate) turning: Turning,
     /// What the material is compared with (decision 0291).
@@ -180,6 +182,8 @@ pub(crate) struct PreviewContext<'a> {
     /// How the 3D view is moved: the preview turns the same way
     /// (decision 0291).
     pub(crate) navigation: tools::NavigationSettings,
+    /// How smooth edges are drawn, as in the views (decision 0316).
+    pub(crate) smoothing: crate::viewport::Smoothing,
 }
 
 /// The box the preview shows: the one looked through, else Material
@@ -247,6 +251,7 @@ impl MaterialEditor {
         document: &mut Document,
         mut context: PreviewContext<'_>,
     ) {
+        self.preview.smoothing = context.smoothing;
         crate::dialog::segmented(
             ui,
             &mut self.preview.shape,

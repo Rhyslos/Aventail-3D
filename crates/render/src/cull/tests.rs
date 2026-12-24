@@ -537,3 +537,79 @@ fn every_side_of_the_view_can_leave_a_box_out() {
     assert_eq!(flat.seen(&Mat4::IDENTITY, far, plain()), Seen::Outside);
     assert_eq!(sizes_of(&Mat4::from_scale(Vec3::splat(-2.0))).x_axis.x, 2.0);
 }
+
+#[test]
+fn the_area_objects_cover_holds_every_point_of_them_and_little_more() {
+    // The screen effects are worked out for this part of the image only
+    // (decision 0316), so nothing of a surface may lie outside it.
+    let mut rng = Dice(77);
+    let mut told = 0;
+    for i in 0..4000 {
+        let camera = Camera {
+            ortho_height: (i % 3 == 0).then_some(500.0),
+            ..Camera::looking_at(rng.point(600.0), rng.point(100.0))
+        };
+        let half = Vec3::new(
+            rng.between(1.0, 80.0),
+            rng.between(1.0, 80.0),
+            rng.between(1.0, 80.0),
+        );
+        let centre = rng.point(150.0);
+        let bounds = Bounds::new(centre - half, centre + half).unwrap();
+        let model = Mat4::from_translation(rng.point(200.0))
+            * Mat4::from_rotation_z(rng.between(0.0, 6.0))
+            * Mat4::from_scale(Vec3::new(-1.0, rng.between(0.2, 3.0), 1.0));
+        let area = volume(&camera).covers(&model, Some(bounds), SIZE, 3.0);
+        assert!(area.high[0] <= SIZE[0] && area.high[1] <= SIZE[1]);
+        assert!(area.low[0] <= area.high[0] && area.low[1] <= area.high[1]);
+        if area == Area::whole(SIZE) {
+            continue;
+        }
+        told += 1;
+        for _ in 0..40 {
+            let inside = centre + half * rng.point(1.0);
+            let (at, _) = on_screen(&camera, model.transform_point3(inside));
+            let (x, y) = (at.x + SIZE[0] as f32 * 0.5, SIZE[1] as f32 * 0.5 - at.y);
+            // Its pixel and the three round it asked for, where they are
+            // in the image.
+            for (x, y) in [(x - 2.9, y - 2.9), (x + 2.9, y + 2.9)] {
+                let on = x >= 0.0 && y >= 0.0 && x < SIZE[0] as f32 && y < SIZE[1] as f32;
+                let held = (x as u32) >= area.low[0]
+                    && (x as u32) < area.high[0]
+                    && (y as u32) >= area.low[1]
+                    && (y as u32) < area.high[1];
+                assert!(!on || held, "{x}, {y} outside {area:?}");
+            }
+        }
+    }
+    assert!(told > 1500, "only {told} boxes had a place on screen");
+}
+
+#[test]
+fn the_area_is_tight_joined_and_the_whole_image_when_it_cannot_be_told() {
+    // 1.5 cm a pixel: a cube 30 cm across is 20 pixels, in the middle.
+    let view = volume(&flat());
+    let cube_at = |x: f32| view.covers(&Mat4::IDENTITY, cube(Vec3::X * x, 15.0), SIZE, 0.0);
+    let middle = cube_at(0.0);
+    assert!(middle.low[0].abs_diff(310) <= 1 && middle.high[0].abs_diff(330) <= 1);
+    assert!(middle.low[1].abs_diff(190) <= 1 && middle.high[1].abs_diff(210) <= 1);
+    // Two of them: the area round both.
+    let both = middle.with(cube_at(150.0));
+    assert_eq!(both.low, middle.low);
+    assert!(both.high[0].abs_diff(430) <= 1);
+    assert_eq!(both.with(middle), both);
+    // Wholly out of view: no pixels.
+    assert_eq!(cube_at(5_000.0).pixels(), 0);
+    assert_eq!(cube_at(-5_000.0).pixels(), 0);
+    assert_eq!(Area::whole(SIZE).pixels(), 640 * 400);
+    // Without a box, with the camera inside it, or with numbers that
+    // aren't real: everywhere.
+    let whole = Area::whole(SIZE);
+    let near = volume(&front());
+    assert_eq!(near.covers(&Mat4::IDENTITY, None, SIZE, 0.0), whole);
+    let round_camera = cube(Vec3::new(0.0, -500.0, 0.0), 50.0);
+    assert_eq!(near.covers(&Mat4::IDENTITY, round_camera, SIZE, 0.0), whole);
+    let broken = Mat4::from_translation(Vec3::splat(f32::NAN));
+    let some = cube(Vec3::ZERO, 10.0);
+    assert_eq!(near.covers(&broken, some, SIZE, 0.0), whole);
+}

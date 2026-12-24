@@ -272,14 +272,14 @@ fn a_heavy_shape_out_of_view_sends_nothing_and_seen_close_only_a_part() {
     let (_, stats) = shot(&gpu, &renderer, &target, &setup(&whole_view));
     assert_eq!(
         stats.triangles,
-        empty.0 + 2 + triangles * 2 + edge_triangles
+        empty.0 + 1 + triangles * 2 + edge_triangles
     );
     assert_eq!((stats.culled_objects, stats.culled_chunks), (0, 0));
     assert_eq!(
         stats.passes, 4,
         "cavity and the outline get their pass, the lines' depth another"
     );
-    assert_eq!(stats.draws, 8, "the chunks in view joined into one draw");
+    assert_eq!(stats.draws, 7, "the chunks in view joined into one draw");
     // Behind the camera: the frame of an empty view, and no pass over the
     // view for cavity and the outline.
     let away = Camera::looking_at(Vec3::new(0.0, -520.0, 160.0), Vec3::new(0.0, -900.0, 160.0));
@@ -316,7 +316,7 @@ fn a_heavy_shape_out_of_view_sends_nothing_and_seen_close_only_a_part() {
     };
     let (all, full) = shot(&gpu, &renderer, &target, &everything);
     assert!(kept == all, "seen close: leaving out changed the picture");
-    assert_eq!(full.triangles, empty.0 + 2 + triangles * 2 + edge_triangles);
+    assert_eq!(full.triangles, empty.0 + 1 + triangles * 2 + edge_triangles);
     assert!(
         stats.triangles * 3 < full.triangles,
         "{} of {} triangles",
@@ -327,15 +327,15 @@ fn a_heavy_shape_out_of_view_sends_nothing_and_seen_close_only_a_part() {
     assert_eq!(stats.culled_objects, 0);
     assert!(stats.culled_triangles > triangles / 2);
     // Every triangle of the surface is either drawn or counted as left
-    // out (without the edges: the backdrop, grid, cavity and outline are
-    // five triangles).
+    // out (without the edges: the backdrop, the grid, and cavity with the
+    // outline are four triangles).
     let faces_only = MeshDraw {
         edges: false,
         ..draw
     };
     renderer.set_draws(&gpu.device, &gpu.queue, 0, &[faces_only]);
     let (_, stats) = shot(&gpu, &renderer, &target, &setup(&close));
-    assert_eq!(stats.triangles - 5 + stats.culled_triangles, triangles);
+    assert_eq!(stats.triangles - 4 + stats.culled_triangles, triangles);
     renderer.set_draws(&gpu.device, &gpu.queue, 0, &[draw]);
     // In wireframe only the edges count; with the object's faces off
     // (a cutter) too.

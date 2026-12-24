@@ -453,6 +453,87 @@ impl SteadyFrames {
     }
 }
 
+/// How smooth the edges of what the views draw are (Settings → Viewport →
+/// Smoothing; [decision 0316](../../../../docs/decisions/0316-viewport-overhaul-plan.md)):
+/// how many samples each pixel is drawn from.
+///
+/// Saved with the view options. A value this version doesn't know (one a
+/// newer version wrote, or a mistyped one) reads as Automatic, so the
+/// other options beside it are kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+pub enum Smoothing {
+    /// 4×, except where the computer draws without a graphics card, which
+    /// 4× would slow down many times over (the standard).
+    #[default]
+    Automatic,
+    /// Four samples a pixel: smooth outlines.
+    Four,
+    /// One: the least work. Lines, dots and the selection's outline still
+    /// smooth themselves.
+    Off,
+}
+
+impl<'de> Deserialize<'de> for Smoothing {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        /// What the setting is saved as.
+        #[derive(Deserialize)]
+        #[serde(rename = "Smoothing")]
+        enum Saved {
+            Four,
+            Off,
+            #[serde(other)]
+            Automatic,
+        }
+        Ok(match Saved::deserialize(deserializer)? {
+            Saved::Four => Self::Four,
+            Saved::Off => Self::Off,
+            Saved::Automatic => Self::Automatic,
+        })
+    }
+}
+
+impl Smoothing {
+    /// Every choice, in the order listed.
+    pub const ALL: [Smoothing; 3] = [Self::Automatic, Self::Four, Self::Off];
+
+    /// Its name in Settings.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Automatic => tr("Automatic"),
+            Self::Four => tr("4×"),
+            Self::Off => tr("Off"),
+        }
+    }
+
+    /// What it does, for its tooltip.
+    pub fn explanation(self) -> &'static str {
+        match self {
+            Self::Automatic => tr(
+                "4×, or Off on a computer without a graphics card in use, where 4× would make \
+                 every frame several times slower (the standard)",
+            ),
+            Self::Four => tr(
+                "Each pixel is drawn from four samples, so the outlines of shapes look smooth. \
+                 A little more work for the graphics card",
+            ),
+            Self::Off => tr(
+                "The quickest, for a slow computer: the outlines of shapes show small steps. \
+                 Edges, points and the selection's outline stay smooth",
+            ),
+        }
+    }
+
+    /// How many samples a pixel is drawn from, `software` being whether
+    /// the computer draws without a graphics card.
+    pub fn samples(self, software: bool) -> u32 {
+        match self {
+            Self::Automatic if software => 1,
+            Self::Automatic | Self::Four => 4,
+            Self::Off => 1,
+        }
+    }
+}
+
 /// How the layouts are switched on the right of the menu bar (decision
 /// 0265): the bigger buttons with pictures (the standard), or the small
 /// text tabs the app had before, kept so the two can be compared.
@@ -742,6 +823,9 @@ pub struct ViewOptions {
     /// When the app keeps drawing at the screen's pace (decision 0231):
     /// while painting, as standard.
     pub steady_frames: SteadyFrames,
+    /// How smooth edges are drawn (Settings → Viewport → Smoothing;
+    /// decision 0316): Automatic as standard.
+    pub smoothing: Smoothing,
     /// How the viewport draws the scene (Settings → Viewport → Look;
     /// decision 0230): Default as standard.
     pub look: super::LookChoice,
@@ -805,6 +889,7 @@ impl Default for ViewOptions {
             skipped_update: None,
             leave_element_modes_when_empty: false,
             steady_frames: SteadyFrames::default(),
+            smoothing: Smoothing::default(),
             look: super::LookChoice::default(),
             custom_look: super::SceneLook::default(),
             paint_tools_left: false,

@@ -466,9 +466,12 @@ pub(crate) fn in_view(
         seen.faces = faces;
     }
     if wants_edges {
-        // A strip reaches half its width to each side, and its fringe
-        // past that; the GPU's own lines are a pixel wide.
-        let reach = on_screen((setup.edge_width() * 0.5 + crate::frame::MOST_FRINGE).max(1.0));
+        // A strip reaches half its width to each side, and with the finer
+        // finish its fringe past that (without samples it has half a
+        // pixel's, well within the pixel every box is taken further); the
+        // GPU's own lines are a pixel wide.
+        let fringe = crate::frame::strip_fringe(setup.frame.look.finish, 4);
+        let reach = on_screen((setup.edge_width() * 0.5 + fringe).max(1.0));
         seen.edges = runs(
             volume,
             &draw.model,

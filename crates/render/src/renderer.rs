@@ -1363,6 +1363,12 @@ impl ViewportRenderer {
         self.pipelines.sample_count()
     }
 
+    /// The samples a pixel an image gets when `wanted` are asked for: as
+    /// many as this GPU draws with, or 1.
+    pub fn samples(&self, wanted: u32) -> u32 {
+        self.pipelines.samples(wanted)
+    }
+
     /// Creates images to draw a viewport of `size` pixels into, with as
     /// many samples a pixel as this GPU draws with. Sizes are clamped to
     /// at least 1×1 and at most the GPU's largest image.

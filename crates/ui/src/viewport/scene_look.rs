@@ -111,6 +111,17 @@ pub struct SceneLook {
     pub shadows: bool,
     /// How warm the light is and how cool the shade, 0 (neutral) to 1.
     pub warmth: f32,
+    /// Whether it is drawn with the finer finish (decision 0316): no steps
+    /// in the backdrop, highlights that roll off, lines that smooth their
+    /// own sides. Every look but Classic, which stays exactly as it was;
+    /// not a choice of the person's, so not saved.
+    #[serde(skip, default = "finer")]
+    pub finish: bool,
+}
+
+/// The finish of every look but Classic.
+fn finer() -> bool {
+    true
 }
 
 impl Default for SceneLook {
@@ -134,6 +145,7 @@ impl SceneLook {
         shine: 0.06,
         shadows: false,
         warmth: 0.0,
+        finish: true,
     };
 
     /// A lighter studio: a key light from above, a shine, soft shadows.
@@ -149,6 +161,7 @@ impl SceneLook {
         shine: 0.3,
         shadows: true,
         warmth: 0.0,
+        finish: true,
     };
 
     /// A cool blue-grey sky, a warm key light with cool shade, soft
@@ -165,6 +178,7 @@ impl SceneLook {
         shine: 0.25,
         shadows: true,
         warmth: 1.0,
+        finish: true,
     };
 
     /// The look before looks could be chosen.
@@ -180,10 +194,12 @@ impl SceneLook {
         shine: 0.0,
         shadows: false,
         warmth: 0.0,
+        finish: false,
     };
 
-    /// The same look with its numbers in range (a hand-edited settings
-    /// file can hold anything).
+    /// The same look as the person's own: its numbers in range (a
+    /// hand-edited settings file can hold anything), with the finer finish
+    /// even when it was started from Classic.
     #[must_use]
     pub fn clamped(&self) -> SceneLook {
         let num = |v: f32, low: f32, high: f32, fallback: f32| {
@@ -199,6 +215,7 @@ impl SceneLook {
             camera_light: num(self.camera_light, 0.0, 2.0, 0.12),
             shine: num(self.shine, 0.0, 1.0, 0.0),
             warmth: num(self.warmth, 0.0, 1.0, 0.0),
+            finish: true,
             ..*self
         }
     }
@@ -251,6 +268,21 @@ mod tests {
         for choice in LookChoice::ALL {
             assert!(!choice.label().is_empty() && !choice.explanation().is_empty());
         }
+    }
+
+    #[test]
+    fn every_look_but_classic_has_the_finer_finish() {
+        // Decision 0316: Classic stays exactly as it was.
+        let started = SceneLook::CLASSIC;
+        for choice in LookChoice::ALL {
+            let look = choice.look(&started);
+            assert_eq!(look.finish, choice != LookChoice::Classic, "{choice:?}");
+        }
+        // It isn't saved: neither a file from before it nor one that
+        // names it can turn it off.
+        let text = ron::to_string(&SceneLook::CLASSIC).unwrap();
+        assert!(!text.contains("finish"), "{text}");
+        assert!(ron::from_str::<SceneLook>(&text).unwrap().finish);
     }
 
     #[test]

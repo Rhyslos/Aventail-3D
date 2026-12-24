@@ -117,6 +117,8 @@
 3D viewport
 4 GB
 48 × 48
+4×
+4×, or Off on a computer without a graphics card in use, where 4× would make every frame several times slower (the standard)
 50 cm
 512 MB
 64 × 64
@@ -1441,6 +1443,7 @@ Each object's pieces fill a square of their own
 Each part
 Each piece is laid flat all three ways and keeps the one that lies most evenly. Always the same choice for the same piece; slowest of all.
 Each piece's own middle
+Each pixel is drawn from four samples, so the outlines of shapes look smooth. A little more work for the graphics card
 Each pixel takes
 Each point goes along its own facing, so the end follows the surface's curve at an even thickness, like puffing it out.
 Each polygon corner's vertex colour, over its material's colour: the colours a game can read from the shape itself, with no texture
@@ -1833,7 +1836,7 @@ Grain
 Grain size
 Graph
 Graph fill
-Graphics: {} ({}, {}× smoothing)
+Graphics: {} ({})
 Graphs
 Graphs and own boxes
 Graph…
@@ -2225,6 +2228,7 @@ How sharply the Subdivide modifier keeps these edges: 0 smooths them like any ot
 How sharply the pattern from each side of the object meets at corners: low blends them, high keeps each side clean
 How sizes are shown and typed. Each project keeps its own, saved with it; only the display changes, never the shapes. Also switched in the Attributes panel's Units menu.
 How small a dent is still followed: higher finds smaller dents, takes longer and may use more parts
+How smooth the outlines of shapes are drawn. Turn it off if the view feels slow on this computer.
 How soft its border is: low is a crisp line, high a long fade
 How soft the edge's corners are: 0 is crisp.
 How soft the line between two bands is: 0 is a hard line, as in cel shading.
@@ -4837,6 +4841,7 @@ The project open now
 The project's trim rows
 The project's trim rows now match the strips. In the UV mode, put strips of a model on them with UV → Lay out → Put on trim row.
 The quad menu (switched on in Settings → Interface)
+The quickest, for a slow computer: the outlines of shapes show small steps. Edges, points and the selection's outline stay smooth
 The recipe {} can't be read ({}).
 The recipe {} is kept in the app, for every project.
 The recipe {} is kept in the project, saved with it. Ctrl + Z takes it back.

@@ -2293,9 +2293,18 @@ fn renderers_on_one_device_share_their_pipelines() {
     let support = GpuSupport::of(&gpu.adapter);
     let before = render::Pipelines::made_on_this_thread();
     let first = ViewportRenderer::new(&gpu.device, support);
+    // Its pipelines are made with the first image drawn.
+    let drawn = |renderer: &ViewportRenderer| {
+        let target = renderer.create_target(&gpu.device, [64, 40]);
+        let setup = FrameSetup::new(frame_for(Camera::default(), &target));
+        renderer.render(&gpu.device, &gpu.queue, &target, &setup)
+    };
+    drawn(&first);
     let made = render::Pipelines::made_on_this_thread() - before;
     assert!(made >= 13, "the first renderer makes them: {made}");
     let preview = ViewportRenderer::sharing(&gpu.device, first.pipelines());
+    // A preview draws as the view does, with images of its own.
+    assert_eq!(drawn(&preview).passes, 2);
     assert_eq!(
         render::Pipelines::made_on_this_thread() - before,
         made,
@@ -2305,15 +2314,6 @@ fn renderers_on_one_device_share_their_pipelines() {
         &first.pipelines(),
         &preview.pipelines()
     ));
-    // A preview draws as the view does, with images of its own.
-    let target = preview.create_target(&gpu.device, [64, 40]);
-    let stats = preview.render(
-        &gpu.device,
-        &gpu.queue,
-        &target,
-        &FrameSetup::new(frame_for(Camera::default(), &target)),
-    );
-    assert_eq!(stats.passes, 2);
 }
 
 #[test]

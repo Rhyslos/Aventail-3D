@@ -128,6 +128,21 @@ fn an_unchanged_preview_is_the_same_drawing() {
 }
 
 #[test]
+fn the_preview_is_smoothed_as_the_views_are() {
+    // Decision 0316: Settings → Viewport → Smoothing.
+    use crate::viewport::Smoothing;
+    let mut harness = page();
+    harness.run();
+    assert_eq!(last_preview(&harness).smoothing, Smoothing::Automatic);
+    for smoothing in [Smoothing::Off, Smoothing::Four] {
+        let workbench = &mut harness.state_mut().workbench;
+        workbench.viewport_mut().options_mut().smoothing = smoothing;
+        harness.run();
+        assert_eq!(last_preview(&harness).smoothing, smoothing);
+    }
+}
+
+#[test]
 fn the_cube_and_the_selected_model_show_the_material_at_its_real_size() {
     let mut harness = page();
     click(&mut harness, "Cube");

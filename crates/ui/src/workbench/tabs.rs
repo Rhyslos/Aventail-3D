@@ -245,6 +245,7 @@ impl TabViewer for PanelViewer<'_> {
                         export: self.export,
                         note: &mut *self.note,
                         navigation: self.navigation,
+                        smoothing: self.viewport.options().smoothing,
                     },
                 ),
                 Panel::Paint => self.attributes.paint_panel(ui, self.document),

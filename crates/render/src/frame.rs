@@ -683,6 +683,40 @@ mod tests {
     }
 
     #[test]
+    fn lines_fade_their_own_sides_except_in_classic_with_samples() {
+        // Decision 0316: Classic at 4× is drawn exactly as before the
+        // finer finish; without samples there is nothing else to smooth
+        // a line.
+        assert_eq!(strip_fringe(false, 4), 0.0);
+        assert_eq!(strip_fringe(false, 1), 0.5);
+        assert_eq!(strip_fringe(true, 1), 0.5);
+        assert_eq!(strip_fringe(true, 4), MOST_FRINGE);
+        // Enough for every sample of a pixel the line touches: they lie
+        // up to 3/8 and 1/8 of a pixel off its middle.
+        assert!(MOST_FRINGE > 0.5 + 0.375f32.hypot(0.125));
+        let mut setup = FrameSetup::new(FrameParams {
+            view_projection: Mat4::IDENTITY,
+            camera_position: Vec3::ZERO,
+            focus: Vec3::ZERO,
+            sky_top: [0.0; 3],
+            sky_horizon: [0.0; 3],
+            ground: [0.0; 3],
+            fine_spacing: None,
+            flat_height: None,
+            grid_plane: GROUND_PLANE,
+            look: FrameLook::default(),
+        });
+        let u = FrameUniforms::for_setup(&setup, [640, 400], 4);
+        assert_eq!((u.lines[1], u.lines[2], u.shadow_info[2]), (0.0, 0.0, 0.0));
+        assert_eq!(u.view[3], 4.0);
+        setup.frame.look.finish = true;
+        setup.show_cavity = true;
+        let u = FrameUniforms::for_setup(&setup, [640, 400], 1);
+        assert_eq!((u.lines[1], u.lines[2], u.shadow_info[2]), (0.5, 1.0, 1.0));
+        assert_eq!(u.view[3], 1.0);
+    }
+
+    #[test]
     fn coarser_grid_levels_are_stronger() {
         let [a, b, c] = GRID_STRENGTHS;
         assert!(0.0 < a && a < b && b < c && c < 0.5, "a quiet grid");

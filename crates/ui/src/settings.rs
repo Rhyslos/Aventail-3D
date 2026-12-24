@@ -119,6 +119,8 @@ pub(crate) struct Values<'a> {
     pub(crate) look: LookValues<'a>,
     /// When the app keeps drawing at the screen's pace (decision 0231).
     pub(crate) steady_frames: &'a mut crate::viewport::SteadyFrames,
+    /// How smooth edges are drawn (decision 0316).
+    pub(crate) smoothing: &'a mut crate::viewport::Smoothing,
     /// What's set up for scripts: the limits shown here (decision 0305).
     pub(crate) scripts: &'a mut crate::script_commands::ScriptSettings,
 }
@@ -249,6 +251,7 @@ fn restore_standard(values: &mut Values<'_>) {
     // The person's own colours are kept for when they choose Custom again.
     *values.look.choice = crate::viewport::LookChoice::default();
     *values.steady_frames = crate::viewport::SteadyFrames::default();
+    *values.smoothing = crate::viewport::Smoothing::default();
     // Only the limits: the palette, keys and settings are the person's own.
     let standard = crate::script_commands::ScriptSettings::default();
     values.scripts.time_seconds = standard.time_seconds;
@@ -613,11 +616,32 @@ pub(crate) const QUAD_MENU_SWITCH: &str = crate::text!("Right-click opens the qu
 /// The heading of the steady frame rate's choices (decision 0231).
 pub(crate) const STEADY_HEADING: &str = crate::text!("Steady frame rate");
 
+/// The heading of the smoothing choices (decision 0316).
+pub(crate) const SMOOTHING_HEADING: &str = crate::text!("Smoothing");
+
 /// The heading of the viewport look's settings (decision 0230).
 pub(crate) const LOOK_HEADING: &str = crate::text!("Look");
 
 fn viewport(ui: &mut Ui, values: &mut Values<'_>) {
     look(ui, &mut values.look);
+    ui.add_space(8.0);
+    heading(ui, tr(SMOOTHING_HEADING));
+    explain(
+        ui,
+        tr(
+            "How smooth the outlines of shapes are drawn. Turn it off if the view feels slow on \
+             this computer.",
+        ),
+    );
+    for choice in crate::viewport::Smoothing::ALL {
+        if ui
+            .radio(*values.smoothing == choice, choice.label())
+            .on_hover_text(choice.explanation())
+            .clicked()
+        {
+            *values.smoothing = choice;
+        }
+    }
     ui.add_space(8.0);
     heading(ui, tr(STEADY_HEADING));
     explain(

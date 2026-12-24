@@ -213,11 +213,22 @@ fn settings_are_shared_between_tabs() {
         .viewport_mut()
         .options_mut()
         .four_views = true;
+    harness
+        .state_mut()
+        .tabs
+        .active_mut()
+        .viewport_mut()
+        .options_mut()
+        .smoothing = crate::viewport::Smoothing::Off;
     tab(&harness, "Untitled").click();
     harness.run();
     let first = harness.state().tabs.active();
     assert_eq!(first.accent(), crate::theme::Accent::Blue);
     assert!(first.view_options().four_views);
+    assert_eq!(
+        first.view_options().smoothing,
+        crate::viewport::Smoothing::Off
+    );
 }
 
 #[test]

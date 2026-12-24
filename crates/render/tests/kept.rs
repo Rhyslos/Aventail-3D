@@ -535,6 +535,9 @@ fn changes() -> Vec<(&'static str, Change)> {
         ("the look's light", |_, w, _| {
             w.setup.frame.look.main_light += 0.2
         }),
+        ("the finer finish", |_, w, _| {
+            w.setup.frame.look.finish = true
+        }),
         ("the look's shine", |_, w, _| w.setup.frame.look.shine = 0.4),
         ("the look's warmth", |_, w, _| {
             w.setup.frame.look.warmth = 0.8

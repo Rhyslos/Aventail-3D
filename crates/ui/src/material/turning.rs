@@ -253,6 +253,8 @@ pub(crate) fn preview_view(
         exposure: lighting.usable_exposure(),
         pixels_per_point: ppp,
         high_contrast: false,
+        // The caller's: the preview follows the setting.
+        smoothing: crate::viewport::Smoothing::default(),
         look: scene_look,
         outline_selection: false,
     }
