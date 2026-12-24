@@ -132,7 +132,7 @@ fn heavy_geometry_check() {
         shown = next;
     }
     // A dab that digs in: the chunks' boxes draw in, so more of them
-    // have their vertices read again (the viewport overhaul, milestone 3).
+    // are left loose (the viewport overhaul, milestone 3).
     let dug = big_dab_by(&shown, -1.0);
     let start = Instant::now();
     let found_dug = dug.moved_since(&shown).expect("same faces");
@@ -184,7 +184,11 @@ fn heavy_geometry_check() {
         later / LATER_DABS,
         None,
     );
-    row("  a dab that digs in (boxes read again)", dug_took, None);
+    row(
+        "  a dab that digs in (more boxes left loose)",
+        dug_took,
+        None,
+    );
     ok &= row(
         "Check its shading once the stroke stops (heavy shapes)",
         checked,
