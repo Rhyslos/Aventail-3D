@@ -47,3 +47,4 @@ Option 2 for both:
 - Phase 4 starts one milestone later, and the tools build on fast foundations. *(Built: [0035](0035-heavy-meshes.md).)*
 - Between phase gates, a slowdown with heavy meshes can go unnoticed for a while. The small benchmarks on performance paths, and the gate check, limit how far it can go.
 - Measured numbers depend on the machine. The check reports them against the targets with some margin, and the project lead's own feel test on his machine counts most.
+- **Update, 2026-12-24:** a nightly run on GitHub was added later (Phase 9's safety net). The project lead dropped it: the check runs once at the end of each phase and on request, as decided above. The workflow stays, started by hand.
