@@ -4841,7 +4841,7 @@ The project open now
 The project's trim rows
 The project's trim rows now match the strips. In the UV mode, put strips of a model on them with UV → Lay out → Put on trim row.
 The quad menu (switched on in Settings → Interface)
-The quickest, for a slow computer: the outlines of shapes show small steps. Edges, points and the selection's outline stay smooth
+The quickest, for a slow computer: the outlines of shapes show small steps. Edges, points and the grid stay smooth
 The recipe {} can't be read ({}).
 The recipe {} is kept in the app, for every project.
 The recipe {} is kept in the project, saved with it. Ctrl + Z takes it back.
