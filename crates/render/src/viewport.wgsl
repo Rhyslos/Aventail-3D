@@ -59,20 +59,17 @@ struct Frame {
 // across the screen for cavity (rg: right and up, from -1..1 to 0..1),
 // and two flags, `SELECTED` (b: a selected object's surface, for its
 // outline) and `SURFACE` (a: any surface). Smoothing averages each
-// pixel's samples, so a flag reads 1 only where it covers the whole
-// pixel; 0 everywhere else is nothing.
+// pixel's samples, so a flag reads the share of the pixel it covers: 1
+// only where it covers the whole pixel, 0 where there is nothing.
 struct SceneOut {
     @location(0) color: vec4<f32>,
     @location(1) facing: vec4<f32>,
 };
 
-// The facing image's flags (`FACING_SELECTED`, `FACING_SURFACE`).
+// The facing image's flags (`FACING_SURFACE`; `FACING_SELECTED` is read
+// as a share, `selected_share`).
 fn facing_is_surface(f: vec4<f32>) -> bool {
     return f.a > 0.99;
-}
-
-fn facing_is_selected(f: vec4<f32>) -> bool {
-    return f.b > 0.99;
 }
 
 // A surface's facing across the screen, for `normal` in the world,
@@ -237,6 +234,54 @@ fn line_vs(in: LineIn) -> LineOut {
     out.color = in.color;
     out.world = in.position;
     return out;
+}
+
+// The axes. Those on the ground lie exactly where a shape lying on the
+// ground (a plane, a disc, the underside of a box) has a face, and faces
+// are drawn exactly where they are (decision 0318). So that such a line
+// draws cleanly over the face instead of flickering with it, each of its
+// points is brought towards the camera by what two pixels of the ground's
+// slope come to in depth: too little to pass anything standing on the
+// ground.
+@vertex
+fn axis_vs(in: LineIn) -> LineOut {
+    var out: LineOut;
+    out.clip = frame.view_proj * vec4<f32>(in.position, 1.0);
+    out.color = in.color;
+    out.world = in.position;
+    if abs(in.position.z) < 0.001 && out.clip.w > 1e-5 {
+        out.clip.z -= ground_slope(in.position, out.clip) * out.clip.w;
+    }
+    return out;
+}
+
+// What two pixels of the ground's slope come to in depth at `world`, a
+// point on the ground drawn at `clip`, and a few of the depth image's
+// steps besides (as much as faces are pushed behind their own edges).
+fn ground_slope(world: vec3<f32>, clip: vec4<f32>) -> f32 {
+    let size = max(frame.view.yz, vec2<f32>(1.0, 1.0));
+    // Two points a little way off on the ground: how the depth changes
+    // across the screen between them is the ground's slope.
+    let step = max(distance(world, frame.camera.xyz), 1.0) * 0.01;
+    let a = frame.view_proj * vec4<f32>(world + vec3<f32>(step, 0.0, 0.0), 1.0);
+    let b = frame.view_proj * vec4<f32>(world + vec3<f32>(0.0, step, 0.0), 1.0);
+    let steps = 5e-7;
+    if a.w < 1e-5 || b.w < 1e-5 {
+        return steps;
+    }
+    let here = clip.xyz / clip.w;
+    let da = a.xyz / a.w - here;
+    let db = b.xyz / b.w - here;
+    let pa = da.xy * size * 0.5;
+    let pb = db.xy * size * 0.5;
+    let det = pa.x * pb.y - pa.y * pb.x;
+    // The ground seen edge-on has no slope to speak of: its lines are
+    // hardly seen either.
+    if abs(det) < 1e-9 {
+        return steps;
+    }
+    let slope = vec2<f32>(da.z * pb.y - db.z * pa.y, pa.x * db.z - pb.x * da.z) / det;
+    return min(2.0 * max(abs(slope.x), abs(slope.y)), 1e-3) + steps;
 }
 
 @fragment
@@ -700,6 +745,20 @@ fn mesh_face_fs(in: FaceOut, @builtin(front_facing) front: bool) -> SceneOut {
     return out;
 }
 
+// The surfaces as depth alone, for the depth that edges, dots and the
+// overlay are hidden behind (decision 0318): nothing is coloured, and
+// only what `mesh_face_fs` leaves out is left out here, an alpha card's
+// see-through parts (decision 0276).
+@fragment
+fn mesh_depth_fs(in: FaceOut) {
+    if cut_out() {
+        let at = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
+        if textureSample(grid_image, grid_sampler, at).a < 0.5 {
+            discard;
+        }
+    }
+}
+
 // A matcap (decision 0304): the surface lit as if it were a small ball of
 // one material seen from the front, looked up by which way it faces on
 // screen, so forms read clearly whatever the view. The app's own, worked
@@ -955,6 +1014,16 @@ fn outline_fs(in: OutlineOut, @builtin(front_facing) front: bool) -> SceneOut {
     return out;
 }
 
+// The shell as depth alone, with `mesh_depth_fs`: the same half of it as
+// `outline_fs` draws.
+@fragment
+fn outline_depth_fs(in: OutlineOut, @builtin(front_facing) front: bool) {
+    let outside = front == (object.options.y > 0.0);
+    if outside {
+        discard;
+    }
+}
+
 // How far apart, in pixels, the object's edges are on screen around
 // `world`: its average edge length seen at that distance.
 fn edge_spacing(world: vec3<f32>, clip: vec4<f32>) -> f32 {
@@ -1151,38 +1220,54 @@ fn cavity_fs(in: CavityOut) -> @location(0) vec4<f32> {
 // its edges. Only what can be seen is outlined: another object in front
 // cuts the outline round it too.
 
-// Whether pixel `p` shows a selected object's surface.
-fn selected_at(p: vec2<i32>) -> bool {
+// How much of pixel `p` a selected object's surface covers, 0 to 1: the
+// flag's average over the pixel's samples.
+fn selected_share(p: vec2<i32>) -> f32 {
     let size = vec2<i32>(textureDimensions(facing_image));
     if p.x < 0 || p.y < 0 || p.x >= size.x || p.y >= size.y {
-        return false;
+        return 0.0;
     }
-    return facing_is_selected(textureLoad(facing_image, p, 0));
+    return textureLoad(facing_image, p, 0).b;
 }
 
+// The outline is a band `width` pixels wide starting at the selection's
+// own edge, and each pixel gets as much of its colour as the band covers
+// of it. A pixel the edge runs through knows where: a surface covering a
+// share `c` of it has its edge `0.5 - c` pixels from the pixel's middle.
+// So the band joins the surface's smoothed edge without a step (it used
+// to paint those pixels over whole, leaving stairs), and ends as softly.
 @fragment
 fn selection_fs(in: CavityOut) -> @location(0) vec4<f32> {
     let p = vec2<i32>(floor(in.clip.xy));
-    if selected_at(p) {
+    let here = selected_share(p);
+    if here > 0.99 {
         discard;
     }
-    // A selected pixel within the width, in eight directions: solid
-    // within it, softened over its last pixel.
+    // How far this pixel's middle is from the selection's edge: through
+    // this pixel, or the nearest pixel with some of the selection in
+    // eight directions.
     let width = frame.selection.w;
-    let reach = i32(ceil(width));
-    var nearest = 1e9;
-    for (var r = 1; r <= reach; r = r + 1) {
-        for (var i = 0; i < 8; i = i + 1) {
-            let a = f32(i) * 0.7853982;
-            let d = vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * f32(r)));
-            if selected_at(p + d) {
-                nearest = min(nearest, length(vec2<f32>(d)));
+    var edge = 1e9;
+    if here > 0.0 {
+        edge = 0.5 - here;
+    } else {
+        let reach = i32(ceil(width)) + 1;
+        for (var r = 1; r <= reach; r = r + 1) {
+            for (var i = 0; i < 8; i = i + 1) {
+                let a = f32(i) * 0.7853982;
+                let d = vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * f32(r)));
+                let share = selected_share(p + d);
+                if share > 0.0 {
+                    edge = min(edge, length(vec2<f32>(d)) + 0.5 - share);
+                }
             }
         }
     }
-    if nearest > width + 0.5 {
+    // The part of the pixel (half a pixel each way of its middle) that
+    // lies in the band.
+    let cover = min(edge + 0.5, width) - max(edge - 0.5, 0.0);
+    if cover <= 0.0 {
         discard;
     }
-    let fade = clamp(width + 0.5 - nearest, 0.0, 1.0);
-    return vec4<f32>(frame.selection.rgb, fade);
+    return vec4<f32>(frame.selection.rgb, clamp(cover, 0.0, 1.0));
 }

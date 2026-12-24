@@ -127,23 +127,31 @@ impl Renderer {
 
     /// Places the objects drawn, with the test cube if it's there.
     fn place_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        let mut all = self.draws.clone();
-        if self.test_cube {
-            all.push(render::MeshDraw {
-                key: TEST_CUBE_KEY,
-                model: glam::Mat4::from_scale(Vec3::splat(TEST_CUBE_SIZE / 100.0)),
-                edge_color: render::EDGE_COLOR,
-                edges: true,
-                faces: true,
-                points: None,
-                faintest: 0.0,
-                palette: [0; render::PALETTE_SIZE],
-                surface: render::SurfaceDraw::Plain,
-                outline: None,
-                selected: false,
-            });
-        }
+        let all = if self.test_cube {
+            self.draws_with_test_cube()
+        } else {
+            self.draws.clone()
+        };
         self.inner.set_draws(device, queue, 0, &all);
+    }
+
+    /// The objects placed, the test cube among them.
+    fn draws_with_test_cube(&self) -> Vec<render::MeshDraw> {
+        let mut all = self.draws.clone();
+        all.push(render::MeshDraw {
+            key: TEST_CUBE_KEY,
+            model: glam::Mat4::from_scale(Vec3::splat(TEST_CUBE_SIZE / 100.0)),
+            edge_color: render::EDGE_COLOR,
+            edges: true,
+            faces: true,
+            points: None,
+            faintest: 0.0,
+            palette: [0; render::PALETTE_SIZE],
+            surface: render::SurfaceDraw::Plain,
+            outline: None,
+            selected: false,
+        });
+        all
     }
 
     fn remove_test_cube(&mut self, gpu: &Gpu) {
@@ -2350,7 +2358,9 @@ fn a_zero_sized_view_is_drawn_as_one_pixel() {
     let target = renderer.create_target(&gpu.device, [0, 0]);
     assert_eq!(target.size(), [1, 1]);
     let stats = renderer.draw(&gpu, &target, frame_for(Camera::default(), &target));
-    assert_eq!(stats.passes, 2);
+    // The surfaces, their depth pushed back behind the test cube's edges
+    // (decision 0318), and the lines.
+    assert_eq!(stats.passes, 3);
     let pixels = read_pixels(&gpu.device, &gpu.queue, &target).unwrap();
     assert_eq!(pixels.len(), 4);
 }
@@ -2448,11 +2458,13 @@ fn a_frame_counts_what_it_cost() {
     let Some(gpu) = gpu() else { return };
     let (mut renderer, target) = setup(&gpu, [320, 200]);
     let camera = Camera::default();
-    // The test cube: its 12 triangles and its 12 edges as strips.
+    // The test cube: its 12 triangles, the same again as the depth its
+    // edges are hidden behind (a pass of its own, decision 0318), and
+    // its 12 edges as strips.
     let cube = renderer.draw(&gpu, &target, frame_for(camera, &target));
-    assert_eq!(cube.passes, 2);
+    assert_eq!(cube.passes, 3);
     assert_eq!(cube.whole_view_draws, 2, "the backdrop and the grid");
-    assert_eq!(cube.triangles, 1 + 2 + 12 + 12 * 2);
+    assert_eq!(cube.triangles, 1 + 2 + 12 + 12 + 12 * 2);
     assert_eq!(cube.lines, 500, "the axes");
     assert_eq!(
         cube.whole_view_samples,
@@ -2462,7 +2474,7 @@ fn a_frame_counts_what_it_cost() {
     // surfaces and cavity away.
     renderer.set_show_cavity(true);
     let cavity = renderer.draw(&gpu, &target, frame_for(camera, &target));
-    assert_eq!((cavity.passes, cavity.whole_view_draws), (3, 3));
+    assert_eq!((cavity.passes, cavity.whole_view_draws), (4, 3));
     renderer.set_show_faces(false);
     let wire = renderer.draw(&gpu, &target, frame_for(camera, &target));
     assert_eq!((wire.passes, wire.whole_view_draws), (2, 2));
@@ -2471,6 +2483,19 @@ fn a_frame_counts_what_it_cost() {
     renderer.set_show_grid(false);
     let bare = renderer.draw(&gpu, &target, frame_for(camera, &target));
     assert_eq!((bare.whole_view_draws, bare.lines), (1, 0));
+    // Surfaces with nothing lying on them are drawn once: no edges, no
+    // extra pass.
+    renderer.set_show_faces(true);
+    renderer.set_show_grid(true);
+    renderer.set_show_cavity(false);
+    let mut plain = renderer.draws_with_test_cube();
+    for draw in &mut plain {
+        draw.edges = false;
+    }
+    renderer.remove_test_cube(&gpu);
+    renderer.set_draws(&gpu.device, &gpu.queue, &plain);
+    let once = renderer.draw(&gpu, &target, frame_for(camera, &target));
+    assert_eq!((once.passes, once.triangles), (2, 1 + 2 + 12));
 }
 
 // ------------------------------------------ the overhaul's two streams ---
