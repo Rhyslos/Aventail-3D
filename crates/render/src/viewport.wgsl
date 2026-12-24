@@ -428,6 +428,13 @@ fn strip_place(position: vec2<f32>) -> vec2<f32> {
 
 // How much of the pixel at `position` the line's width covers: the
 // overlap of the pixel, half a pixel each way of its middle, with it.
+//
+// A pixel a line or dot covers nothing of is drawn with nothing of its
+// colour, and never left out with `discard`: nothing of a colour laid
+// over a pixel leaves it as it is (and no depth is written with it), but
+// a shader that may discard has to be run before the pixel's depth can
+// be settled, which made a heavy shape's edges a fifth slower and its
+// dots up to two thirds on the software driver.
 fn strip_cover(position: vec2<f32>, line: vec4<f32>) -> f32 {
     if frame.lines.y <= 0.0 {
         return 1.0;
@@ -605,28 +612,39 @@ fn sprite_fs(in: SpriteOut) -> @location(0) vec4<f32> {
     } else {
         cover = dot_cover(in.corner, in.pixel);
     }
-    if cover <= 0.0 {
-        discard;
-    }
     return vec4<f32>(in.color.rgb, in.color.a * cover);
 }
 
 // The axes as strips one pixel wide, one instance a piece: where lines
 // fade their own sides (`frame.lines.y`), as the GPU's own lines can't.
+struct AxisStripOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) color: vec4<f32>,
+    @location(1) world: vec3<f32>,
+    // Its `Strip`'s.
+    @location(2) @interpolate(flat) line: vec4<f32>,
+};
+
 @vertex
 fn axis_strip_vs(
     @builtin(vertex_index) index: u32,
     @location(0) a: vec3<f32>,
     @location(1) color: vec4<f32>,
     @location(2) b: vec3<f32>,
-) -> EdgeOut {
+) -> AxisStripOut {
     let s = strip(axis_clip(a), axis_clip(b), index % 6u, 0.5, 0.0, 0.0, false);
-    var out: EdgeOut;
+    var out: AxisStripOut;
     out.clip = s.clip;
     out.color = color;
     out.world = select(a, b, s.at_b);
     out.line = s.line;
     return out;
+}
+
+@fragment
+fn axis_strip_fs(in: AxisStripOut) -> @location(0) vec4<f32> {
+    let cover = strip_cover(in.clip.xy, in.line);
+    return vec4<f32>(in.color.rgb, in.color.a * ground_fade(in.world) * cover);
 }
 
 // ------------------------------------------------------------- objects ---
@@ -1258,40 +1276,47 @@ fn stored_position(vertex: u32) -> vec3<f32> {
 // Only its sides fade: its ends stop where the edge does, so that edges
 // end to end share the pixels at a joint without covering any twice.
 
-struct EdgeOut {
+// A heavy shape has millions of edges, so their pixels are handed no
+// more than they need: where they are in the world and how strong the
+// edge is there (its colour is the object's), and the line, measured in
+// the image's own pixels from its top left corner.
+struct MeshEdgeOut {
     @builtin(position) clip: vec4<f32>,
-    @location(0) color: vec4<f32>,
-    @location(1) world: vec3<f32>,
-    // Its `Strip`'s.
-    @location(2) @interpolate(flat) line: vec4<f32>,
+    // The place in the world (xyz) and the edge's strength there (w).
+    @location(0) at: vec4<f32>,
+    // The direction across the line (xy), how far along that it lies
+    // (z), and half its width and half a pixel more (w).
+    @location(1) @interpolate(flat) line: vec4<f32>,
 };
 
 @vertex
 fn mesh_wide_line_vs(
     @builtin(vertex_index) index: u32,
     @builtin(instance_index) edge: u32,
-) -> EdgeOut {
+) -> MeshEdgeOut {
     let a = object_world(stored_position(edge_ends[edge * 2u]));
     let b = object_world(stored_position(edge_ends[edge * 2u + 1u]));
     let ca = frame.view_proj * vec4<f32>(a, 1.0);
     let cb = frame.view_proj * vec4<f32>(b, 1.0);
     let s = strip(ca, cb, index % 6u, frame.lines.x * 0.5, 0.0, 0.0, true);
     let world = select(a, b, s.at_b);
-    var out: EdgeOut;
+    var out: MeshEdgeOut;
     out.clip = s.clip;
-    out.color = vec4<f32>(object.edge_color.rgb, object.edge_color.a * density_fade(world, s.here));
-    out.world = world;
-    out.line = s.line;
+    out.at = vec4<f32>(world, object.edge_color.a * density_fade(world, s.here));
+    let across = vec2<f32>(s.line.x, -s.line.y);
+    let middle = max(frame.view.yz, vec2<f32>(1.0, 1.0)) * 0.5;
+    // As good as endlessly wide where strips don't fade their sides.
+    let half = select(s.line.w + 0.5, 1e9, frame.lines.y <= 0.0);
+    out.line = vec4<f32>(across, s.line.z + dot(across, middle), half);
     return out;
 }
 
 @fragment
-fn edge_fs(in: EdgeOut) -> @location(0) vec4<f32> {
-    let cover = strip_cover(in.clip.xy, in.line);
-    if cover <= 0.0 {
-        discard;
-    }
-    return vec4<f32>(in.color.rgb, in.color.a * ground_fade(in.world) * cover);
+fn mesh_edge_fs(in: MeshEdgeOut) -> @location(0) vec4<f32> {
+    // What `strip_cover` works out, for a line at least a pixel wide.
+    let aside = dot(in.clip.xy, in.line.xy) - in.line.z;
+    let cover = clamp(in.line.w - abs(aside), 0.0, 1.0);
+    return vec4<f32>(object.edge_color.rgb, in.at.w * ground_fade(in.at.xyz) * cover);
 }
 
 // Every point of an object as a small round dot: six corners per point,
@@ -1307,9 +1332,6 @@ struct PointOut {
 @fragment
 fn mesh_point_fs(in: PointOut) -> @location(0) vec4<f32> {
     let cover = dot_cover(in.corner, in.pixel);
-    if cover <= 0.0 {
-        discard;
-    }
     return vec4<f32>(in.color.rgb, in.color.a * cover);
 }
 

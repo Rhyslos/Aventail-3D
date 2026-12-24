@@ -225,7 +225,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
         PipelineKind::AxisStrips,
         "axis strip pipeline",
         "axis_strip_vs",
-        "edge_fs",
+        "axis_strip_fs",
         VertexInput::LinePair,
         Layout::Frame,
     ),
@@ -303,7 +303,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
             PipelineKind::MeshWideLines,
             "object wide edge pipeline",
             "mesh_wide_line_vs",
-            "edge_fs",
+            "mesh_edge_fs",
             VertexInput::None,
             Layout::WideEdges,
         )

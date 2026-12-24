@@ -79,6 +79,25 @@ mod shader_tests {
     }
 
     #[test]
+    fn lines_and_dots_never_discard() {
+        // Decision 0316, milestone 6: one `discard` in the shader of a
+        // heavy shape's edges made them a fifth slower on the software
+        // driver, and its dots two thirds. A pixel they cover nothing of
+        // is drawn with nothing of their colour instead.
+        for name in [
+            "sprite_fs",
+            "axis_strip_fs",
+            "mesh_edge_fs",
+            "mesh_point_fs",
+        ] {
+            let from = SHADER_SOURCE.find(&format!("fn {name}(")).unwrap();
+            let body = &SHADER_SOURCE[from..];
+            let body = &body[..body.find("\n}").unwrap()];
+            assert!(!body.contains("discard"), "{name} discards");
+        }
+    }
+
+    #[test]
     fn shader_has_the_expected_entry_points() {
         let module = naga::front::wgsl::parse_str(SHADER_SOURCE).unwrap();
         let mut names: Vec<_> = module
@@ -90,9 +109,9 @@ mod shader_tests {
         assert_eq!(
             names,
             [
+                "axis_strip_fs",
                 "axis_strip_vs",
                 "axis_vs",
-                "edge_fs",
                 "effects_fs",
                 "effects_vs",
                 "grid_fs",
@@ -100,6 +119,7 @@ mod shader_tests {
                 "line_fs",
                 "line_vs",
                 "mesh_depth_fs",
+                "mesh_edge_fs",
                 "mesh_face_fs",
                 "mesh_face_vs",
                 "mesh_line_vs",
