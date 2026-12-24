@@ -167,20 +167,19 @@ impl Simplified {
     /// shape's vertex it stands for. `None` if `geometry` is another
     /// shape's.
     pub fn vertices(&self, geometry: &MeshGeometry) -> Option<(Vec<HotVertex>, Vec<ColdVertex>)> {
-        let mut hot = Vec::with_capacity(self.sources.len());
-        let mut cold = Vec::with_capacity(self.sources.len());
-        for (place, source) in self.places.iter().zip(&self.sources) {
-            let from = geometry.hot.get(*source as usize)?;
-            hot.push(HotVertex {
-                position: place.position,
-                normal: if self.own_normals {
-                    from.normal
-                } else {
-                    place.normal
-                },
-            });
-            cold.push(*geometry.cold.get(*source as usize)?);
+        // (On the window's thread: the full shape's places and shading
+        // are only read when they are needed.)
+        let mut hot = self.places.clone();
+        if self.own_normals {
+            for (vertex, source) in hot.iter_mut().zip(&self.sources) {
+                vertex.normal = geometry.hot.get(*source as usize)?.normal;
+            }
         }
+        let cold = self
+            .sources
+            .iter()
+            .map(|source| geometry.cold.get(*source as usize).copied())
+            .collect::<Option<Vec<_>>>()?;
         Some((hot, cold))
     }
 }

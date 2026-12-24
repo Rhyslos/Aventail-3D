@@ -146,7 +146,7 @@ fn rows() -> Vec<Row> {
         // Milestone 4: small enough on screen to be drawn from its
         // simplified copy, but still a shape to look at.
         row(
-            "  small on screen (150 pixels high)",
+            "  small on screen (175 pixels high)",
             heavy(|_| {}),
             Camera::looking_at(Vec3::new(0.0, -1100.0, 260.0), Vec3::new(0.0, 0.0, 100.0)),
         ),
@@ -619,4 +619,20 @@ fn upload_cost_check() {
         update.bytes() as f64 / 1e6
     );
     wait();
+    // Once the shape has stayed still, its simplified copy arrives from
+    // another thread (milestone 4): its vertices read from the full
+    // shape's, and all of it uploaded.
+    let shown = std::sync::Arc::new(shown);
+    if let Some((copy, _)) = simplified(heavy, &shown) {
+        let version = renderer.mesh_version(HEAVY).unwrap();
+        let start = Instant::now();
+        assert!(renderer.set_simplified(device, HEAVY, version, heavy, &copy));
+        println!(
+            "{:<58} {:>8.1} ms   ({:.1} MB)",
+            "Upload its simplified copy, once still (window's thread)",
+            start.elapsed().as_secs_f64() * 1000.0,
+            copy.gpu_bytes() as f64 / 1e6
+        );
+        wait();
+    }
 }
