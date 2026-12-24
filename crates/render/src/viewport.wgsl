@@ -1658,8 +1658,10 @@ fn soft_gather_fs(in: EffectsOut) -> @location(0) vec4<f32> {
             normal.z = -normal.z;
         }
         // Where a shape's outline runs through the pixel, the facing is an
-        // average of what is on each side of it, and no use.
-        if dot(normal, side) < 0.85 * length(normal) {
+        // average of what is on each side of it, and no use: told by its
+        // being further off (14 degrees) than smooth shading ever is on a
+        // shape of any detail.
+        if dot(normal, side) < 0.97 * length(normal) {
             normal = side;
         }
     }
