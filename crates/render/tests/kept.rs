@@ -175,6 +175,13 @@ impl World {
                 ..support
             },
         );
+        self.upload(gpu, &mut renderer);
+        assert!(renderer.keeps_surfaces_now(&gpu.device, &gpu.queue));
+        renderer
+    }
+
+    /// Gives `renderer` everything the world holds.
+    fn upload(&self, gpu: &Gpu, renderer: &mut ViewportRenderer) {
         for (i, (shape, shell)) in self.shapes.iter().enumerate() {
             let key = i as u64 + 1;
             renderer.set_mesh(&gpu.device, key, shape);
@@ -188,8 +195,6 @@ impl World {
             renderer.set_draws(&gpu.device, &gpu.queue, view, draws);
         }
         renderer.set_overlay(&gpu.device, &self.overlay);
-        assert!(renderer.keeps_surfaces_now(&gpu.device, &gpu.queue));
-        renderer
     }
 
     /// The picture drawn whole by a new renderer that keeps nothing.
@@ -704,6 +709,13 @@ fn changes() -> Vec<(&'static str, Change)> {
         ("the caller saying so", |_, _, live| {
             live.target.surfaces_changed()
         }),
+        ("the tab put to sleep and woken", |gpu, w, live| {
+            // Asleep, the scene is let go of (decision 0267); awake, it
+            // is uploaded again, the same as it was. (The app lets go
+            // of the views' images too.)
+            live.renderer.forget_scene(&gpu.device);
+            w.upload(gpu, &mut live.renderer);
+        }),
         ("the view resized", |gpu, _, live| {
             // The window's images are made anew at the same size here;
             // nothing kept in the old ones comes along.
@@ -743,7 +755,7 @@ fn every_change_to_what_the_surfaces_show_draws_them_again() {
     base.draws[1] = vec![plain(1, Mat4::from_translation(Vec3::Y * 40.0))];
     base.overlay = hover(0);
     let list = changes();
-    assert!(list.len() >= 40, "each kind of change");
+    assert!(list.len() >= 45, "each kind of change");
     for (what, change) in list {
         let mut world = base.clone();
         let mut live = Live::of(&gpu, &world);

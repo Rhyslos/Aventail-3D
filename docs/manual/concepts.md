@@ -203,6 +203,8 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 
 **Layout** — A whole arrangement of the app's window kept for one kind of work: which panels are shown and where. The app has four, **Standard**, **UV Edit**, **Paint** and **Material**, switched with the buttons on the right of the menu bar; each remembers your own changes. (Not to be confused with a *UV layout*, the way a shape's UVs are laid out on the texture.) See [Interface tour](interface-tour.md#layouts).
 
+**Simplified drawing** — A lighter copy of a heavy shape (200 000 triangles or more) that the app makes for itself and draws in the shape's place when the shape is small on screen, so far away that the difference can't be seen. It only ever affects how fast the view is drawn: the shape itself, what you edit and what you export are untouched, and there's nothing to set. (Not the same as an [LOD](#the-game-asset-pipeline), a simpler version of a model made on purpose for the game engine.) See [Heavy shapes](heavy-shapes.md#what-youll-notice-with-a-heavy-shape).
+
 **Isolate** — Showing only the selection for a while, with everything else hidden, so you can work on it without distractions. See [Hide and isolate](hide-and-isolate.md).
 
 ## Shading and normals
