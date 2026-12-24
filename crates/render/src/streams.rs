@@ -112,7 +112,8 @@ pub(crate) const RANGE_COST_BYTES: usize = 4096;
 
 /// The vertices that changed, marked in a list of bits and read back in
 /// order as ranges: quicker than sorting the hundreds of thousands a
-/// sculpting dab touches (decision 0313).
+/// sculpting dab touches (decision 0313). The chunks a dab reached are
+/// marked the same way.
 #[derive(Debug)]
 pub(crate) struct Marks {
     words: Vec<u64>,
@@ -128,12 +129,35 @@ impl Marks {
         }
     }
 
-    /// Marks vertex `i` (one past the end is passed over).
-    pub(crate) fn set(&mut self, i: usize) {
+    /// Marks vertex `i` (one past the end is passed over); says whether
+    /// it wasn't marked before.
+    pub(crate) fn set(&mut self, i: usize) -> bool {
         if i < self.count
             && let Some(word) = self.words.get_mut(i / 64)
         {
+            let new = *word & (1 << (i % 64)) == 0;
             *word |= 1 << (i % 64);
+            return new;
+        }
+        false
+    }
+
+    /// Whether vertex `i` is marked.
+    pub(crate) fn is_set(&self, i: usize) -> bool {
+        self.words
+            .get(i / 64)
+            .is_some_and(|word| word & (1 << (i % 64)) != 0)
+    }
+
+    /// Calls `each` with every marked number, in order.
+    #[cfg(test)]
+    pub(crate) fn each(&self, mut each: impl FnMut(usize)) {
+        for (w, word) in self.words.iter().enumerate() {
+            let mut word = *word;
+            while word != 0 {
+                each(w * 64 + word.trailing_zeros() as usize);
+                word &= word - 1;
+            }
         }
     }
 
@@ -216,6 +240,21 @@ mod tests {
         assert!(marks(&[100, 5000], 100).ranges(hot).is_empty());
         assert_eq!(marks(&[0, 999], 1000).ranges(hot), vec![0..1, 999..1000]);
         assert!(Marks::new(0).ranges(hot).is_empty());
+    }
+
+    #[test]
+    fn marks_are_read_back_in_order_each_once() {
+        let mut some = marks(&[70, 3, 64, 3, 199, 200], 200);
+        let mut read = Vec::new();
+        some.each(|i| read.push(i));
+        assert_eq!(read, [3, 64, 70, 199], "200 is past the end");
+        assert!(some.is_set(64) && !some.is_set(65) && !some.is_set(200));
+        assert!(!some.is_set(5000));
+        // Marking says whether it is new.
+        assert!(some.set(65));
+        assert!(!some.set(65));
+        assert!(!some.set(200), "past the end: nothing marked");
+        assert!(some.is_set(65));
     }
 
     #[test]

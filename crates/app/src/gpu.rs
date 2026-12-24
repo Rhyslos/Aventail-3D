@@ -704,6 +704,13 @@ impl GpuViewport {
             match self.meshes.get_mut(&key) {
                 Some(old) if !ready && same(old) && Arc::ptr_eq(&old.mesh, &item.drawn) => {
                     if shade_mask(old, &item.mask, &mut self.renderer, (device, queue), key) {
+                        // Shown unchanged again after a sculpting stroke:
+                        // the boxes its dabs left a little too big are
+                        // fitted again (decision 0316), so no more than
+                        // what is in view is drawn.
+                        if old.geometry.settle_boxes() {
+                            self.renderer.update_boxes(key, &old.geometry);
+                        }
                         // A heavy shape still a moment after its points
                         // last moved: its shading by angle checked once,
                         // and worked out afresh in the background if an
@@ -758,6 +765,12 @@ impl GpuViewport {
                             old.unchecked = Some((base, Instant::now()));
                         }
                         old.mesh = Arc::clone(&item.drawn);
+                        // The same shape again, as when a stroke ends:
+                        // the boxes its dabs left a little too big are
+                        // fitted again (decision 0316).
+                        if moved.is_empty() && old.geometry.settle_boxes() {
+                            self.renderer.update_boxes(key, &old.geometry);
+                        }
                         if !shade_mask(old, &item.mask, &mut self.renderer, (device, queue), key) {
                             // The mask went: built afresh on the next frame.
                             self.meshes.remove(&key);

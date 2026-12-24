@@ -22,8 +22,8 @@
 
 use glam::{Mat4, Vec2, Vec3};
 use render::{
-    FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, MeshDraw, MeshGeometry, Overlay,
-    PALETTE_SIZE, SurfaceDraw, ViewportRenderer, read_pixels,
+    Chunking, FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, MeshDraw, MeshGeometry,
+    Overlay, PALETTE_SIZE, SurfaceDraw, ViewportRenderer, read_pixels,
 };
 use std::path::{Path, PathBuf};
 use tools::Camera;
@@ -207,6 +207,9 @@ struct Object {
     outline: bool,
     /// A mask over its points, by point slot (decision 0310).
     mask: Option<Vec<u8>>,
+    /// How its mesh is cut into chunks (decision 0316): the standard, or
+    /// small chunks so a light mesh is drawn as a heavy one is.
+    chunking: Chunking,
 }
 
 /// A fixed scene to draw.
@@ -224,7 +227,8 @@ struct Scene {
     edge_width: f32,
     /// The selection's outline: colour (linear) and width in pixels.
     selection: ([f32; 3], f32),
-    /// A painted texture under key 1, and the numbered checker image.
+    /// Painted textures under keys 1 to 3 (the second and third tinted),
+    /// and the numbered checker image.
     textures: bool,
 }
 
@@ -271,6 +275,7 @@ fn object(mesh: mesh::Mesh, draw: MeshDraw) -> Object {
         draw,
         outline: false,
         mask: None,
+        chunking: Chunking::STANDARD,
     }
 }
 
@@ -692,23 +697,325 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             }))
         }
     }));
+    culling_scenes(&mut list);
     list
 }
 
-/// A small painted texture: a warm and a cool stripe with a dot.
-fn paint_texture() -> Vec<u8> {
+/// A ball of 201 600 triangles (about 100 000 four-sided polygons): a
+/// mesh of 200 000 or more is drawn in chunks (decision 0316).
+fn dense_ball() -> mesh::Mesh {
+    mesh::samples::heavy_ball(101_250, 50.0)
+}
+
+/// A point `distance` along the standard camera's line of sight through
+/// `pixel` of the picture.
+fn along(pixel: [f32; 2], distance: f32) -> Vec3 {
+    let size = Vec2::new(SIZE[0] as f32, SIZE[1] as f32);
+    camera().ray_through(Vec2::from(pixel), size).at(distance)
+}
+
+/// The scenes for drawing only what can be seen (the viewport overhaul,
+/// milestone 3): objects at and past the view's edges and behind the
+/// camera, mirrored and scaled placements, lines, dots and outlines that
+/// reach into view from objects outside it, and meshes drawn in chunks.
+/// First drawn by the renderer before it left anything out, so leaving
+/// out must change no pixel.
+fn culling_scenes(list: &mut Vec<(&'static str, Scene)>) {
+    let edged = |m: Mat4| MeshDraw {
+        edges: true,
+        edge_color: [1.0, 1.0, 1.0, 0.7],
+        ..plain(m)
+    };
+    let ball_at = |at: Vec3| Mat4::from_translation(at - Vec3::Z * 50.0);
+    // A ball half in view at each edge, a cube across a corner, a ball
+    // wholly past the left edge and a cube behind the camera.
+    list.push((
+        "at_the_edges",
+        Scene {
+            edge_width: 2.0,
+            ..scene(vec![
+                object(ball(), edged(ball_at(along([0.0, 80.0], 420.0)))),
+                object(ball(), edged(ball_at(along([256.0, 80.0], 380.0)))),
+                object(ball(), edged(ball_at(along([128.0, 0.0], 400.0)))),
+                object(ball(), edged(ball_at(along([128.0, 160.0], 300.0)))),
+                object(
+                    cube(),
+                    MeshDraw {
+                        points: Some(([1.0, 0.8, 0.2, 1.0], 6.0)),
+                        ..edged(Mat4::from_translation(along([256.0, 0.0], 520.0)))
+                    },
+                ),
+                object(ball(), edged(ball_at(along([-200.0, 80.0], 400.0)))),
+                object(
+                    cube(),
+                    edged(Mat4::from_translation(
+                        camera().position - camera().forward() * 300.0,
+                    )),
+                ),
+                object(cube(), plain(Mat4::IDENTITY)),
+            ])
+        },
+    ));
+    // Placements that mirror, stretch and turn their shapes, each across
+    // an edge of the view.
+    list.push(("mirrored_and_scaled", {
+        let placed = |at: Vec3, turn: f32, scale: Vec3| {
+            edged(
+                Mat4::from_translation(at) * Mat4::from_rotation_z(turn) * Mat4::from_scale(scale),
+            )
+        };
+        Scene {
+            edge_width: 3.0,
+            ..scene(vec![
+                object(
+                    rounded_cube(),
+                    placed(along([4.0, 90.0], 380.0), 0.3, Vec3::new(-1.0, 1.0, 1.0)),
+                ),
+                object(
+                    cube(),
+                    placed(along([250.0, 70.0], 420.0), 0.6, Vec3::new(3.0, 0.3, 1.5)),
+                ),
+                object(
+                    cube(),
+                    placed(along([120.0, 6.0], 460.0), -0.4, Vec3::new(-2.0, 1.0, 0.5)),
+                ),
+                object(
+                    ball(),
+                    placed(along([128.0, 90.0], 300.0), 0.0, Vec3::splat(0.2)),
+                ),
+                object(
+                    rounded_cube(),
+                    placed(along([150.0, 158.0], 260.0), 1.0, Vec3::new(0.5, -1.5, 0.4)),
+                ),
+            ])
+        }
+    }));
+    // A flat view, 3.75 cm a pixel, showing X from -480 to 480 and Z from
+    // -200 to 400. Three cubes lie wholly outside it, two pixels past an
+    // edge, and what is drawn round them reaches back in: edges 8 pixels
+    // wide past the right edge, dots 12 pixels across past the left one,
+    // and an outline 20 cm wide below the bottom.
+    list.push(("reaching_into_a_flat_view", {
+        let view = tools::Navigator::for_view(tools::ViewKind::Front);
+        let pixel = 3.75;
+        Scene {
+            camera: *view.camera(),
+            focus: view.pivot(),
+            grid_plane: [Vec3::X, Vec3::Z],
+            edge_width: 8.0,
+            ..scene(vec![
+                object(
+                    cube(),
+                    MeshDraw {
+                        edge_color: [1.0, 1.0, 1.0, 1.0],
+                        ..edged(Mat4::from_translation(Vec3::X * (530.0 + 2.0 * pixel)))
+                    },
+                ),
+                object(
+                    cube(),
+                    MeshDraw {
+                        points: Some(([1.0, 0.8, 0.2, 1.0], 12.0)),
+                        ..plain(Mat4::from_translation(Vec3::X * -(530.0 + 2.0 * pixel)))
+                    },
+                ),
+                Object {
+                    outline: true,
+                    ..object(
+                        cube(),
+                        MeshDraw {
+                            outline: Some(([0.9, 0.3, 0.1, 1.0], 20.0)),
+                            ..plain(Mat4::from_translation(Vec3::Z * -(300.0 + 2.0 * pixel)))
+                        },
+                    )
+                },
+                object(ball(), edged(Mat4::from_translation(Vec3::Z * 50.0))),
+            ])
+        }
+    }));
+    // Only the cube can be seen: a ball behind the camera and another far
+    // to the left, both with edges and dots, draw nothing.
+    list.push(("behind_the_camera", {
+        let hidden = |at: Vec3| MeshDraw {
+            points: Some(([1.0, 0.8, 0.2, 1.0], 6.0)),
+            ..edged(ball_at(at))
+        };
+        scene(vec![
+            object(cube(), plain(Mat4::IDENTITY)),
+            object(
+                ball(),
+                hidden(camera().position - camera().forward() * 200.0),
+            ),
+            object(ball(), hidden(along([-900.0, 80.0], 400.0))),
+        ])
+    }));
+    // A mesh of 200 000 triangles, whole in view, with cavity.
+    list.push((
+        "dense_whole",
+        Scene {
+            look: standard_look(),
+            show_cavity: true,
+            ..scene(vec![
+                object(
+                    dense_ball(),
+                    plain(Mat4::from_translation(Vec3::new(65.0, 0.0, 0.0))),
+                ),
+                object(cube(), plain(Mat4::from_translation(Vec3::X * -60.0))),
+            ])
+        },
+    ));
+    // The same mesh seen so close that most of it is outside the view,
+    // its edges shown.
+    list.push((
+        "dense_close",
+        Scene {
+            camera: Camera::looking_at(Vec3::new(40.0, -62.0, 78.0), Vec3::new(12.0, -30.0, 62.0)),
+            edge_width: 1.5,
+            ..scene(vec![object(dense_ball(), edged(Mat4::IDENTITY))])
+        },
+    ));
+    // A painted ball of three material slots, each with its own texture,
+    // seen close: every slot's part must be drawn with its texture.
+    list.push(("painted_slots", {
+        let mut ball = mesh::Primitive::Sphere(mesh::SphereParams {
+            radius: 50.0,
+            sides: 96,
+            rings: 48,
+        })
+        .mesh();
+        let middle = |mesh: &mesh::Mesh, face: mesh::FaceId| {
+            let own = mesh.face(face).unwrap();
+            own.iter().map(|v| mesh.position(*v).unwrap()).sum::<Vec3>() / own.len() as f32
+        };
+        let centre = ball.bounds().unwrap().centre();
+        // Slot 1 for the upper half's left, slot 2 for a band low down.
+        for (slot, is) in [
+            (1, (|at: Vec3| at.z > 0.0 && at.x < 0.0) as fn(Vec3) -> bool),
+            (2, |at: Vec3| at.z < -20.0),
+        ] {
+            let all = ball.faces().map(|(f, _)| f);
+            let faces: Vec<mesh::FaceId> = all.filter(|f| is(middle(&ball, *f) - centre)).collect();
+            assert!(!faces.is_empty());
+            mesh::material::set_material(&mut ball, &faces, slot);
+        }
+        let mut textures = [0u64; PALETTE_SIZE];
+        textures[..3].copy_from_slice(&[1, 2, 3]);
+        let surface = match painted(1, render::PaintPreview::Lit) {
+            SurfaceDraw::Painted {
+                preview,
+                light,
+                bump,
+                glow,
+                environment,
+                exposure,
+                cut_out,
+                ..
+            } => SurfaceDraw::Painted {
+                textures,
+                preview,
+                light,
+                bump,
+                glow,
+                environment,
+                exposure,
+                cut_out,
+            },
+            other => other,
+        };
+        Scene {
+            textures: true,
+            camera: Camera::looking_at(Vec3::new(60.0, -110.0, 90.0), Vec3::new(-10.0, 0.0, 45.0)),
+            ..scene(vec![object(
+                ball,
+                MeshDraw {
+                    surface,
+                    palette: palette_of(&[[0.8, 0.8, 0.8], [0.3, 0.3, 0.3], [0.6, 0.5, 0.2]]),
+                    ..plain(Mat4::from_translation(Vec3::Z * 50.0))
+                },
+            )])
+        }
+    }));
+    // Two balls in one mesh at exactly the same place, the first red and
+    // the second blue: where two triangles are at the same depth, the
+    // one drawn first shows, so the order they are drawn in must stay.
+    list.push(("doubled_faces", {
+        let one = mesh::Primitive::Sphere(mesh::SphereParams {
+            radius: 50.0,
+            sides: 48,
+            rings: 24,
+        })
+        .mesh();
+        let mut both = mesh::Mesh::new();
+        let mut colours = Vec::new();
+        for colour in [[220, 50, 40, 255], [40, 70, 220, 255]] {
+            let points: Vec<mesh::VertexId> = one
+                .vertices()
+                .map(|(_, p)| both.add_vertex(p).unwrap())
+                .collect();
+            let number: std::collections::HashMap<mesh::VertexId, usize> = one
+                .vertices()
+                .enumerate()
+                .map(|(i, (v, _))| (v, i))
+                .collect();
+            for (_, corners) in one.faces() {
+                let own: Vec<mesh::VertexId> = corners.iter().map(|v| points[number[v]]).collect();
+                let face = both.add_face(&own).unwrap();
+                colours.extend(own.iter().map(|v| (face, *v, colour)));
+            }
+        }
+        mesh::colours::set_colours(&mut both, &colours);
+        Scene {
+            camera: Camera::looking_at(Vec3::new(60.0, -130.0, 100.0), Vec3::new(0.0, 0.0, 50.0)),
+            ..scene(vec![object(
+                both,
+                MeshDraw {
+                    surface: SurfaceDraw::VertexColours,
+                    ..plain(Mat4::from_translation(Vec3::Z * 50.0))
+                },
+            )])
+        }
+    }));
+    // These scenes' light meshes are cut into small chunks, as heavy
+    // meshes are: the pictures were drawn from whole meshes, so chunks at
+    // the view's edges, mirrored and scaled, of each material slot and of
+    // triangles in the same place must be drawn just as those were.
+    for (name, scene) in list.iter_mut() {
+        let chunk_triangles = match *name {
+            "at_the_edges" => 48,
+            "mirrored_and_scaled" => 2,
+            "reaching_into_a_flat_view" => 4,
+            "painted_slots" => 300,
+            "doubled_faces" => 100,
+            _ => continue,
+        };
+        for object in &mut scene.objects {
+            object.chunking = Chunking {
+                from_triangles: 0,
+                chunk_triangles,
+            };
+        }
+    }
+}
+
+/// A small painted texture: a warm and a cool stripe with a dot. Key 1
+/// is as it was first drawn; 2 has its red and green swapped and 3 its
+/// red and blue, so each material slot's texture can be told apart.
+fn paint_texture(key: u64) -> Vec<u8> {
     let mut rgba = Vec::with_capacity(64 * 64 * 4);
     for y in 0..64 {
         for x in 0..64 {
             let dot = (x - 32_i32).pow(2) + (y - 32_i32).pow(2) < 100;
-            let pixel = if dot {
+            let [r, g, b, a]: [u8; 4] = if dot {
                 [250, 240, 200, 255]
             } else if (x / 16 + y / 16) % 2 == 0 {
                 [200, 70, 40, 255]
             } else {
                 [40, 110, 190, 255]
             };
-            rgba.extend_from_slice(&pixel);
+            rgba.extend_from_slice(&match key {
+                2 => [g, r, b, a],
+                3 => [b, g, r, a],
+                _ => [r, g, b, a],
+            });
         }
     }
     rgba
@@ -734,18 +1041,42 @@ fn checker_image() -> Vec<u8> {
     rgba
 }
 
-/// Draws `scene` and reads the picture back, with what the frame cost.
+/// Draws `scene` as the app would and reads the picture back, with what
+/// the frame cost.
 fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
+    draw_as(gpu, scene, true, false)
+}
+
+/// Draws `scene` the plain way: everything drawn wherever it is and
+/// every mesh whole, never in chunks. The reference pictures are made
+/// like this, so that leaving out what is out of view and drawing meshes
+/// in chunks (decision 0316) are checked against a drawing without them.
+fn draw_plain(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
+    draw_as(gpu, scene, false, true)
+}
+
+/// Draws `scene` with what is out of view left out (`cull`) or
+/// everything drawn, its meshes cut as the scene says or all `whole`.
+fn draw_as(gpu: &Gpu, scene: &Scene, cull: bool, whole: bool) -> (Vec<u8>, FrameStats) {
     let mut renderer = ViewportRenderer::new(&gpu.device, GpuSupport::of(&gpu.adapter));
     let target = renderer.create_target(&gpu.device, SIZE);
     if scene.textures {
-        renderer.set_paint_texture(&gpu.device, &gpu.queue, 1, 64, &paint_texture());
+        for key in 1..=3 {
+            let rgba = paint_texture(key);
+            renderer.set_paint_texture(&gpu.device, &gpu.queue, key, 64, &rgba);
+        }
         renderer.set_grid_image(&gpu.device, &gpu.queue, 128, &checker_image());
     }
     let mut draws = Vec::new();
     for (i, object) in scene.objects.iter().enumerate() {
         let key = i as u64 + 1;
-        let mut geometry = MeshGeometry::new(&object.mesh);
+        let chunking = if whole {
+            Chunking::WHOLE
+        } else {
+            object.chunking
+        };
+        let mut geometry =
+            MeshGeometry::shaded_in_chunks(&object.mesh, mesh::Hardness::Marked, chunking);
         if let Some(mask) = &object.mask {
             geometry.shade_points(&object.mesh, mask, None);
         }
@@ -776,6 +1107,7 @@ fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
         show_grid: scene.show_grid,
         edge_width: scene.edge_width,
         selection_outline: scene.selection,
+        cull,
         ..FrameSetup::new(params)
     };
     let stats = renderer.render(&gpu.device, &gpu.queue, &target, &setup);
@@ -817,6 +1149,20 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         "matcaps" => (2, 6, 1587, 2),
         // The outline shell's 12 triangles.
         "outlines" => (2, 6, 555, 2),
+        // Milestone 3's scenes, with what is out of view left out. Where
+        // edges or dots are shown, the surfaces are drawn again behind
+        // them (decision 0318): a third pass.
+        "at_the_edges" => (3, 27, 8_203, 2),
+        // Chunks of two triangles: many draws.
+        "mirrored_and_scaled" => (3, 70, 3_365, 2),
+        "reaching_into_a_flat_view" => (3, 10, 2_259, 2),
+        // The backdrop, the grid and the cube, and the cube again behind
+        // the lines: of the two balls out of view, nothing.
+        "behind_the_camera" => (3, 5, 27, 2),
+        "dense_whole" => (3, 6, 201_616, 3),
+        "dense_close" => (3, 9, 684_691, 2),
+        "painted_slots" => (2, 9, 7_327, 2),
+        "doubled_faces" => (2, 7, 3_239, 2),
         _ => return None,
     })
 }
@@ -910,7 +1256,7 @@ fn every_scene_looks_as_its_reference_picture() {
         }
         let path = stored(name);
         if bless {
-            save(&path, &got);
+            save(&path, &draw_plain(&gpu, &scene).0);
             continue;
         }
         let Ok(want) = image::open(&path) else {
@@ -927,8 +1273,16 @@ fn every_scene_looks_as_its_reference_picture() {
         let (share, most) = difference(&got, want.as_raw());
         // Shown with --nocapture.
         eprintln!(
-            "{name}: {:.3}% of pixels off, at most {most} levels",
-            share * 100.0
+            "{name}: {:.3}% of pixels off, at most {most} levels; {} passes, {} draws, {} \
+             triangles, {} over the whole view; left out: {} objects, {} chunks, {} triangles",
+            share * 100.0,
+            stats.passes,
+            stats.draws,
+            stats.triangles,
+            stats.whole_view_draws,
+            stats.culled_objects,
+            stats.culled_chunks,
+            stats.culled_triangles
         );
         if share > STRAY_SHARE {
             let dir = failed_dir();
@@ -959,6 +1313,53 @@ fn every_scene_looks_as_its_reference_picture() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn leaving_out_what_is_out_of_view_changes_no_pixel() {
+    // Every scene drawn twice, once with everything out of view left out
+    // and once with everything drawn wherever it is: the same picture,
+    // to the last bit (decision 0316).
+    let Some(gpu) = gpu() else { return };
+    let mut left_out = Vec::new();
+    for (name, scene) in scenes() {
+        let (kept, stats) = draw(&gpu, &scene);
+        let (all, everything) = draw_as(&gpu, &scene, false, false);
+        assert!(kept == all, "{name}: leaving out changed the picture");
+        // And against the plain way, every mesh whole: the same but for
+        // a level's rounding where see-through edges overlap and are
+        // drawn in another order.
+        let (plain, _) = draw_plain(&gpu, &scene);
+        let (_, most) = difference(&kept, &plain);
+        assert!(most <= 1, "{name}: {most} levels from the plain drawing");
+        assert_eq!(
+            (
+                everything.culled_objects,
+                everything.culled_chunks,
+                everything.culled_triangles
+            ),
+            (0, 0, 0),
+            "{name}"
+        );
+        assert!(stats.triangles <= everything.triangles, "{name}");
+        assert!(stats.draws <= everything.draws || stats.culled_chunks > 0);
+        if stats.culled_triangles > 0 {
+            left_out.push(name);
+        }
+    }
+    // The scenes made for it do leave something out; the others have
+    // everything in view.
+    for name in [
+        "at_the_edges",
+        "mirrored_and_scaled",
+        "reaching_into_a_flat_view",
+        "behind_the_camera",
+        "dense_close",
+        "painted_slots",
+        "doubled_faces",
+    ] {
+        assert!(left_out.contains(&name), "{name} left nothing out");
+    }
 }
 
 #[test]

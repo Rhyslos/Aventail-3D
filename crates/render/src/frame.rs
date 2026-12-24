@@ -132,11 +132,18 @@ pub struct FrameSetup {
     /// decision 0220): colour (linear) and width in pixels, kept between
     /// 0 and 8. A width of 0 draws none.
     pub selection_outline: ([f32; 3], f32),
+    /// Whether what the view doesn't show is left out (decision 0316):
+    /// objects wholly outside it, and the chunks of a heavy mesh outside
+    /// it. On as standard. Off draws everything wherever it is, which
+    /// must give the same picture: for comparing, and for ruling this out
+    /// when something seems to be missing.
+    pub cull: bool,
 }
 
 impl FrameSetup {
     /// The standard switches for `frame`: view 0, faces and grid shown,
-    /// no cavity, edges one pixel wide, no selection outline.
+    /// no cavity, edges one pixel wide, no selection outline, and what
+    /// is out of view left out.
     pub fn new(frame: FrameParams) -> Self {
         Self {
             frame,
@@ -146,6 +153,7 @@ impl FrameSetup {
             show_grid: true,
             edge_width: 1.0,
             selection_outline: ([0.0; 3], 0.0),
+            cull: true,
         }
     }
 

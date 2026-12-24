@@ -3,6 +3,7 @@
 //! records its draws, and [`STAGES`] runs them in order. Consecutive
 //! stages that draw into the same images share a render pass.
 
+use crate::cull::InView;
 use crate::frame::FrameSetup;
 use crate::mesh_draw::MeshDraw;
 use crate::paint_textures::PaintTextures;
@@ -32,6 +33,13 @@ pub struct FrameStats {
     /// Bytes written to the GPU for this frame: its settings, and
     /// whatever was uploaded since the last frame (placements, meshes).
     pub uploaded_bytes: u64,
+    /// Objects left out because nothing of what they show is in view
+    /// (decision 0316).
+    pub culled_objects: u32,
+    /// Chunks of heavy meshes left out of surfaces partly in view.
+    pub culled_chunks: u32,
+    /// Surface triangles left out, of whole objects and of chunks.
+    pub culled_triangles: u64,
 }
 
 impl FrameStats {
@@ -75,6 +83,8 @@ pub(crate) struct Frame<'a> {
     pub(crate) outlines: &'a HashMap<u64, GpuOutline>,
     /// The view's objects, each with its placement's offset.
     pub(crate) draws: &'a [(MeshDraw, u32)],
+    /// What of each of them is in view, in the same order.
+    pub(crate) in_view: &'a [InView],
     /// The placements' bind group.
     pub(crate) placements: Option<&'a wgpu::BindGroup>,
     pub(crate) paint: &'a PaintTextures,
@@ -91,16 +101,18 @@ pub(crate) struct FrameFacts {
     pub(crate) show_grid: bool,
     /// The look lays soft shadows on the ground.
     pub(crate) shadows: bool,
-    /// An object with faces to draw.
+    /// An object with faces (or an outline shell) to draw, in view.
     pub(crate) faces: bool,
-    /// A selected object with faces to draw.
+    /// A selected object with faces to draw, in view.
     pub(crate) selected_faces: bool,
     /// The selection's outline has a width.
     pub(crate) selection_outline: bool,
-    /// An object with edges to draw.
+    /// An object with edges to draw, in view.
     pub(crate) edges: bool,
-    /// An object showing every point.
+    /// An object showing every point, in view.
     pub(crate) points: bool,
+    /// An object placed with edges or dots, in view or not.
+    pub(crate) lines_placed: bool,
     /// Overlay tints, points or lines.
     pub(crate) overlay: bool,
     /// Overlay lines drawn over everything.
@@ -120,16 +132,21 @@ impl Frame<'_> {
             on_top: self.overlay.on_top.is_some(),
             ..FrameFacts::default()
         };
-        for (draw, _) in self.draws {
+        // Only what is in view counts: a frame whose objects are all
+        // out of view draws as an empty one.
+        for ((draw, _), seen) in self.draws.iter().zip(self.in_view) {
             let Some(mesh) = self.meshes.get(&draw.key) else {
                 continue;
             };
-            if draw.faces && mesh.triangles.is_some() {
+            if draw.faces && mesh.triangles.is_some() && !seen.faces.is_none() {
                 facts.faces = true;
                 facts.selected_faces |= draw.selected;
             }
-            facts.edges |= draw.edges && mesh.edges.is_some();
-            facts.points |= draw.points.is_some();
+            // An outline can reach into view from a surface outside it.
+            facts.faces |= seen.outline;
+            facts.edges |= draw.edges && mesh.edges.is_some() && !seen.edges.is_none();
+            facts.points |= draw.points.is_some() && seen.points;
+            facts.lines_placed |= (draw.edges && mesh.edges.is_some()) || draw.points.is_some();
         }
         facts
     }
@@ -260,11 +277,13 @@ fn draw_outline_shells(frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats
     let Some(placements) = frame.placements else {
         return;
     };
-    for (draw, offset) in frame.draws {
+    for ((draw, offset), seen) in frame.draws.iter().zip(frame.in_view) {
         let Some(shell) = frame
             .outlines
             .get(&draw.key)
             .filter(|_| draw.faces && draw.outline.is_some_and(|(_, w)| w > 0.0))
+            // Only shells that reach into view (decision 0316).
+            .filter(|_| seen.outline)
         else {
             continue;
         };
@@ -290,7 +309,10 @@ impl Stage for BehindLines {
     // alone and pushed a little back. A frame without them (the grid and
     // the axes look after themselves) draws the surfaces once.
     fn enabled(&self, facts: &FrameFacts) -> bool {
-        facts.show_faces && facts.faces && (facts.edges || facts.points || facts.overlay)
+        // (By the edges and dots placed, in view or not: the grid and
+        // the axes are hidden behind this depth too, and must not change
+        // as an object with edges comes into view.)
+        facts.show_faces && facts.faces && (facts.lines_placed || facts.overlay)
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
         if use_pipeline(frame, pass, PipelineKind::MeshFacesBehindLines) {
@@ -422,6 +444,8 @@ impl Stage for OnTop {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MeshPart {
     Faces,
+    /// Its faces' places alone, for finding what is under the mouse.
+    FacePlaces,
     /// The edges of meshes held as storage, as strips (decision 0221).
     WideEdges,
     /// The edges of the others, as one-pixel lines.
@@ -442,6 +466,7 @@ fn draw_meshes(
     draw_mesh_parts(
         frame.meshes,
         frame.draws,
+        frame.in_view,
         placements,
         Some(frame.paint),
         pass,
@@ -450,30 +475,37 @@ fn draw_meshes(
     );
 }
 
-/// Draws `part` of each of `draws`' meshes, placed by `placements`, each
-/// painted slot with its textures when `paint` is given. Picking uses it
-/// too.
+/// Draws `part` of each of `draws`' meshes, as much of it as `in_view`
+/// says is in view, placed by `placements`, each painted slot with its
+/// textures when `paint` is given. Picking uses it too.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_mesh_parts(
     meshes: &HashMap<u64, GpuMesh>,
     draws: &[(MeshDraw, u32)],
+    in_view: &[InView],
     placements: &wgpu::BindGroup,
     paint: Option<&PaintTextures>,
     pass: &mut wgpu::RenderPass<'_>,
     part: MeshPart,
     stats: &mut FrameStats,
 ) {
-    for (draw, offset) in draws {
+    for ((draw, offset), seen) in draws.iter().zip(in_view) {
         let Some(mesh) = meshes.get(&draw.key) else {
             continue;
         };
-        pass.set_bind_group(1, placements, &[*offset]);
         match part {
-            MeshPart::Faces => {
+            MeshPart::Faces | MeshPart::FacePlaces => {
                 let Some(triangles) = mesh.triangles.as_ref().filter(|_| draw.faces) else {
                     continue;
                 };
+                if seen.faces.is_none() {
+                    continue;
+                }
+                pass.set_bind_group(1, placements, &[*offset]);
                 pass.set_vertex_buffer(0, mesh.hot.slice(..));
-                pass.set_vertex_buffer(1, mesh.cold.slice(..));
+                if part == MeshPart::Faces {
+                    pass.set_vertex_buffer(1, mesh.cold.slice(..));
+                }
                 pass.set_index_buffer(triangles.buffer.slice(..), wgpu::IndexFormat::Uint32);
                 match (draw.surface, paint) {
                     // Each slot's part with its own texture (decision 0177).
@@ -485,24 +517,37 @@ pub(crate) fn draw_mesh_parts(
                             if let Some(group) = paint.group(key) {
                                 pass.set_bind_group(1, group, &[*offset]);
                             }
-                            pass.draw_indexed(range.clone(), 0, 0..1);
-                            stats.triangles(range.end.saturating_sub(range.start), 1);
+                            // What is in view of the slot's part.
+                            seen.faces.each(triangles.count, |run| {
+                                let run = run.start.max(range.start)..run.end.min(range.end);
+                                if run.start < run.end {
+                                    stats.triangles(run.end - run.start, 1);
+                                    pass.draw_indexed(run, 0, 0..1);
+                                }
+                            });
                         }
                     }
-                    _ => {
-                        pass.draw_indexed(0..triangles.count, 0, 0..1);
-                        stats.triangles(triangles.count, 1);
-                    }
+                    _ => seen.faces.each(triangles.count, |run| {
+                        stats.triangles(run.end - run.start, 1);
+                        pass.draw_indexed(run, 0, 0..1);
+                    }),
                 }
             }
             MeshPart::WideEdges => {
                 if let (Some(edges), Some(bound)) = (
                     mesh.edges.as_ref().filter(|_| draw.edges),
                     mesh.wide_edges.as_ref(),
-                ) {
+                ) && !seen.edges.is_none()
+                {
+                    pass.set_bind_group(1, placements, &[*offset]);
                     pass.set_bind_group(2, bound, &[]);
-                    pass.draw(0..6, 0..edges.count / 2);
-                    stats.triangles(6, edges.count / 2);
+                    // One instance an edge: a chunk's edges are a run of
+                    // instances.
+                    seen.edges.each(edges.count, |run| {
+                        let run = run.start / 2..run.end / 2;
+                        stats.triangles(6, run.end - run.start);
+                        pass.draw(0..6, run);
+                    });
                 }
             }
             MeshPart::Edges => {
@@ -510,15 +555,20 @@ pub(crate) fn draw_mesh_parts(
                     .edges
                     .as_ref()
                     .filter(|_| draw.edges && mesh.wide_edges.is_none())
+                    .filter(|_| !seen.edges.is_none())
                 {
+                    pass.set_bind_group(1, placements, &[*offset]);
                     pass.set_vertex_buffer(0, mesh.hot.slice(..));
                     pass.set_index_buffer(edges.buffer.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..edges.count, 0, 0..1);
-                    stats.lines(edges.count);
+                    seen.edges.each(edges.count, |run| {
+                        stats.lines(run.end - run.start);
+                        pass.draw_indexed(run, 0, 0..1);
+                    });
                 }
             }
             MeshPart::Points => {
-                if draw.points.is_some() {
+                if draw.points.is_some() && seen.points {
+                    pass.set_bind_group(1, placements, &[*offset]);
                     pass.set_vertex_buffer(0, mesh.hot.slice(..));
                     pass.draw(0..6, 0..mesh.vertex_count);
                     stats.triangles(6, mesh.vertex_count);
@@ -562,7 +612,7 @@ mod tests {
 
     /// Every combination of the facts, from the bits of a number.
     fn every_combination() -> impl Iterator<Item = FrameFacts> {
-        (0u32..1 << 11).map(|bits| {
+        (0u32..1 << 12).map(|bits| {
             let on = |i: u32| bits & (1 << i) != 0;
             FrameFacts {
                 show_faces: on(0),
@@ -576,6 +626,7 @@ mod tests {
                 points: on(8),
                 overlay: on(9),
                 on_top: on(10),
+                lines_placed: on(11),
             }
         })
     }
@@ -628,7 +679,7 @@ mod tests {
             // them: edges, dots and the overlay.
             assert_eq!(
                 has("depth behind lines"),
-                surfaces && (facts.edges || facts.points || facts.overlay),
+                surfaces && (facts.lines_placed || facts.overlay),
                 "{facts:?}"
             );
             assert_eq!(
@@ -706,14 +757,24 @@ mod tests {
         for with in [
             FrameFacts {
                 edges: true,
+                lines_placed: true,
                 ..plain
             },
             FrameFacts {
                 points: true,
+                lines_placed: true,
                 ..plain
             },
             FrameFacts {
                 overlay: true,
+                ..plain
+            },
+            // Edges or dots placed but out of view just now (decision
+            // 0316): still, so that the depth the grid and axes are
+            // hidden behind doesn't change as they come into view.
+            FrameFacts {
+                show_grid: true,
+                lines_placed: true,
                 ..plain
             },
         ] {
@@ -729,8 +790,16 @@ mod tests {
         let wires = FrameFacts {
             show_faces: false,
             edges: true,
+            lines_placed: true,
             ..plain
         };
+        // Nor has a frame whose surfaces are all out of view.
+        let away = FrameFacts {
+            faces: false,
+            lines_placed: true,
+            ..plain
+        };
+        assert!(!enabled(&away).contains(&"depth behind lines"));
         assert!(!enabled(&wires).contains(&"depth behind lines"));
     }
 }

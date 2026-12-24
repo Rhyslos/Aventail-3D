@@ -116,6 +116,10 @@ jobs:
       - run: cargo test --locked -p render --test pictures
         env:
           REQUIRE_GPU: "1"
+      # Leaving out what is out of view changes no pixel and no pick.
+      - run: cargo test --locked -p render --test culling
+        env:
+          REQUIRE_GPU: "1"
       # Reference images of the main panels and windows (decision 0126),
       # drawn on the same software GPU they were made with.
       - run: cargo test --locked -p ui --lib reference_

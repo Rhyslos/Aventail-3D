@@ -198,25 +198,32 @@ pub fn reshade_moved(
     moved: &[VertexId],
     mut found: impl FnMut(u32, Vec3),
 ) {
-    let parts = reshade_moved_in_parts(mesh, groups, moved, |out, _, rep, normal| {
-        out.push((rep, normal));
-    });
+    let parts = reshade_moved_in_parts(
+        mesh,
+        groups,
+        moved,
+        Vec::with_capacity,
+        |out, _, rep, normal| out.push((rep, normal)),
+    );
     for (rep, normal) in parts.into_iter().flatten() {
         found(rep, normal);
     }
 }
 
 /// [`reshade_moved`] for a caller with work of its own to do for every
-/// normal: `found` is called on every core, each with a list of its own
-/// to add to, and is given the point with each of its groups' first
-/// corner and normal. The lists come back in order: read one after the
+/// normal: `found` is called on every core, each with a part of its own
+/// to add to (made by `start`, which is told how many points the core
+/// has: a list with room for them, say, and anything else to gather on
+/// that core), and is given the point with each of its groups' first
+/// corner and normal. The parts come back in order: read one after the
 /// other, they hold the points in id order, whatever the number of cores.
-pub fn reshade_moved_in_parts<T: Send>(
+pub fn reshade_moved_in_parts<P: Send>(
     mesh: &Mesh,
     groups: &[u32],
     moved: &[VertexId],
-    found: impl Fn(&mut Vec<T>, VertexId, u32, Vec3) + Sync,
-) -> Vec<Vec<T>> {
+    start: impl Fn(usize) -> P + Sync,
+    found: impl Fn(&mut P, VertexId, u32, Vec3) + Sync,
+) -> Vec<P> {
     let topology = mesh.topology();
     let (starts, corners) = mesh.face_layout();
     let slots = starts.len().saturating_sub(1);
@@ -273,7 +280,7 @@ pub fn reshade_moved_in_parts<T: Send>(
         list: &list,
     };
     crate::parallel::in_parallel_from(list.len(), POINTS_PER_CORE, |range| {
-        let mut out = Vec::with_capacity(range.len());
+        let mut out = start(range.len());
         let sums = all.sums(mesh, groups, range.clone());
         for (point, &id) in list[range.clone()].iter().enumerate() {
             let v = VertexId::from_raw(id);
@@ -507,14 +514,26 @@ mod tests {
             let expected = one_by_one(&mesh, &groups, moved);
             for cores in [1, 2, 3, 4, 7, 32] {
                 let parts = crate::parallel::with_cores(cores, || {
-                    reshade_moved_in_parts(&mesh, &groups, moved, |out, v, rep, n| {
-                        // The point given is the one the group is at.
-                        assert_eq!(corners[rep as usize], v);
-                        out.push((rep, n.to_array().map(f32::to_bits)));
-                    })
+                    reshade_moved_in_parts(
+                        &mesh,
+                        &groups,
+                        moved,
+                        // Each core's part: how many points it was told it
+                        // has, and its list.
+                        |points| (points, Vec::new()),
+                        |(_, out), v, rep, n| {
+                            // The point given is the one the group is at.
+                            assert_eq!(corners[rep as usize], v);
+                            out.push((rep, n.to_array().map(f32::to_bits)));
+                        },
+                    )
                 });
                 assert!(parts.len() <= cores);
-                let got: Vec<_> = parts.into_iter().flatten().collect();
+                // Every point a core has gave at least one group.
+                assert!(parts.iter().all(|(points, out)| out.len() >= *points));
+                let told: usize = parts.iter().map(|(points, _)| points).sum();
+                assert_eq!(told, shading_reach(&mesh, moved).len());
+                let got: Vec<_> = parts.into_iter().flat_map(|(_, out)| out).collect();
                 assert_eq!(got, expected, "{cores} cores, {} moved", moved.len());
             }
         }
