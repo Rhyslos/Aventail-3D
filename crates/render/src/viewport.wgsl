@@ -356,8 +356,17 @@ const SHORT_EDGE = 3.0;
 
 // Corner `index` (0 to 5) of the strip from `a` to `b` (in clip space),
 // `half` pixels to each side and running `cap` pixels past its ends, and
-// `fringe` more where it fades its ends.
-fn strip(a: vec4<f32>, b: vec4<f32>, index: u32, half: f32, cap: f32, fringe: f32) -> Strip {
+// `fringe` more where it fades its ends. With `spare_short` a line under
+// `SHORT_EDGE` doesn't fade its sides.
+fn strip(
+    a: vec4<f32>,
+    b: vec4<f32>,
+    index: u32,
+    half: f32,
+    cap: f32,
+    fringe: f32,
+    spare_short: bool,
+) -> Strip {
     // Which end and which side each of the six corners is.
     var ends = array<f32, 6>(0.0, 1.0, 1.0, 0.0, 1.0, 0.0);
     var sides = array<f32, 6>(-1.0, -1.0, 1.0, -1.0, 1.0, 1.0);
@@ -391,7 +400,7 @@ fn strip(a: vec4<f32>, b: vec4<f32>, index: u32, half: f32, cap: f32, fringe: f3
     let here = select(ca, cb, at_b);
     out.here = here;
     let outwards = select(-along, along, at_b);
-    let short = cap <= 0.0 && length_px < SHORT_EDGE && frame.view.w > 1.5;
+    let short = spare_short && length_px < SHORT_EDGE && frame.view.w > 1.5;
     let side_fringe = select(frame.lines.y, 0.0, short);
     let push = across * sides[index] * (half + side_fringe) + outwards * (cap + fringe);
     // The fringe goes on along the strip's own slope in depth, so that
@@ -565,7 +574,7 @@ fn sprite_vs(@builtin(vertex_index) index: u32, in: SpriteIn) -> SpriteOut {
         // A line, running a little past its ends so joined lines meet
         // without gaps, and fading them as it does its sides.
         let b = frame.view_proj * vec4<f32>(in.b, 1.0);
-        let s = strip(a, b, i, half, half, frame.lines.y);
+        let s = strip(a, b, i, half, half, frame.lines.y, false);
         out.clip = s.clip;
         out.line = s.line;
         out.ends = s.ends;
@@ -611,7 +620,7 @@ fn axis_strip_vs(
     @location(1) color: vec4<f32>,
     @location(2) b: vec3<f32>,
 ) -> EdgeOut {
-    let s = strip(axis_clip(a), axis_clip(b), index % 6u, 0.5, 0.0, 0.0);
+    let s = strip(axis_clip(a), axis_clip(b), index % 6u, 0.5, 0.0, 0.0, false);
     var out: EdgeOut;
     out.clip = s.clip;
     out.color = color;
@@ -1266,7 +1275,7 @@ fn mesh_wide_line_vs(
     let b = object_world(stored_position(edge_ends[edge * 2u + 1u]));
     let ca = frame.view_proj * vec4<f32>(a, 1.0);
     let cb = frame.view_proj * vec4<f32>(b, 1.0);
-    let s = strip(ca, cb, index % 6u, frame.lines.x * 0.5, 0.0, 0.0);
+    let s = strip(ca, cb, index % 6u, frame.lines.x * 0.5, 0.0, 0.0, true);
     let world = select(a, b, s.at_b);
     var out: EdgeOut;
     out.clip = s.clip;

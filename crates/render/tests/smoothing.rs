@@ -281,6 +281,39 @@ fn edges_are_smoothed_as_the_overlays_lines_are() {
 }
 
 #[test]
+fn edges_a_pixel_or_two_long_are_left_to_the_samples() {
+    // A heavy shape's edges, millions of them that short: drawn exactly
+    // as before the finish, at its cost. Longer ones aren't.
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = renderer(&gpu);
+    if !renderer.pipelines().vertex_storage() || renderer.sample_count() < 4 {
+        return;
+    }
+    let ball = mesh::samples::heavy_ball(5_000, 40.0);
+    renderer.set_mesh(&gpu.device, 1, &MeshGeometry::new(&ball));
+    let mut same = |scale: f32| {
+        let draw = MeshDraw {
+            faces: false,
+            edges: true,
+            ..plain(1, Mat4::from_scale(Vec3::splat(scale)))
+        };
+        renderer.set_draws(&gpu.device, &gpu.queue, 0, &[draw]);
+        let [with, without] = [true, false].map(|finish| {
+            let setup = FrameSetup {
+                show_grid: false,
+                ..FrameSetup::new(params(&flat(), look(finish)))
+            };
+            shot(&gpu, &renderer, 4, &setup).0
+        });
+        assert!(with.chunks(4).any(|p| p[0] > 100), "the edges show");
+        with == without
+    };
+    // A centimetre a pixel: about 2 cm long on the ball as it is.
+    assert!(same(0.6), "short edges by the samples alone");
+    assert!(!same(4.0), "long ones fade their own sides");
+}
+
+#[test]
 fn a_line_running_behind_the_camera_is_drawn_where_it_is() {
     // An overlay line from in front of the camera to behind it: only the
     // part in front shows, along the right way on screen.
