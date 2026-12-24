@@ -269,7 +269,10 @@ fn a_heavy_shape_out_of_view_sends_nothing_and_seen_close_only_a_part() {
     // (decision 0318).
     let whole_view = Camera::looking_at(Vec3::new(0.0, -520.0, 160.0), Vec3::new(0.0, 0.0, 100.0));
     let (_, stats) = shot(&gpu, &renderer, &target, &setup(&whole_view));
-    assert_eq!(stats.triangles, empty.0 + 2 + triangles * 2 + edge_triangles);
+    assert_eq!(
+        stats.triangles,
+        empty.0 + 2 + triangles * 2 + edge_triangles
+    );
     assert_eq!((stats.culled_objects, stats.culled_chunks), (0, 0));
     assert_eq!(
         stats.passes, 4,
