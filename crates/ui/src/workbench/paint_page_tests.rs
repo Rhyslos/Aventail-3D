@@ -72,6 +72,33 @@ fn painting_shows_one_view_whatever_is_pressed() {
 }
 
 #[test]
+fn soft_corners_are_in_the_show_list_and_only_in_lit() {
+    // Decision 0316. As cavity (decision 0198), they would change what a
+    // preview other than Lit shows.
+    let mut harness = painting_the_cube();
+    assert!(!last_view(&harness).soft_corners);
+    harness
+        .get_by_label(crate::viewport::paint_row::SHOW_LABEL)
+        .click();
+    harness.run();
+    harness
+        .get_by_label(crate::viewport::chrome::SOFT_CORNERS_ENTRY)
+        .click();
+    harness.run();
+    assert!(harness.state().workbench.view_options().soft_corners);
+    assert!(last_view(&harness).soft_corners);
+    for preview in crate::viewport::PaintPreview::ALL {
+        let options = harness.state_mut().workbench.viewport.options_mut();
+        options.paint_preview = preview;
+        harness.run();
+        let view = last_view(&harness);
+        assert_eq!(view.paint_preview, preview);
+        let lit = preview == crate::viewport::PaintPreview::Lit;
+        assert_eq!(view.soft_corners, lit, "{preview:?}");
+    }
+}
+
+#[test]
 fn the_grid_is_off_while_painting_until_ticked() {
     let mut harness = painting_the_cube();
     assert!(!last_view(&harness).show_grid);

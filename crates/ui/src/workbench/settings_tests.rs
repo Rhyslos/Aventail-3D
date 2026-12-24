@@ -284,6 +284,13 @@ fn the_viewport_display_switches_have_their_home_in_settings() {
         .click();
     harness.run();
     assert!(harness.state().workbench.view_options().hide_cavity);
+    // Soft corners beside it (decision 0316).
+    assert!(!harness.state().workbench.view_options().soft_corners);
+    harness
+        .get_by_label(crate::viewport::chrome::SOFT_CORNERS_ENTRY)
+        .click();
+    harness.run();
+    assert!(harness.state().workbench.view_options().soft_corners);
 }
 
 #[test]

@@ -1497,6 +1497,16 @@ mod tests {
         assert_eq!(old.grid_detail, GridDetail::Metre);
         assert!(!old.four_views);
         assert_eq!(old.navigation, NavigationSettings::default());
+        // Soft corners (decision 0316): saved, and off in every file saved
+        // before them.
+        assert!(!old.soft_corners);
+        options.soft_corners = true;
+        let text = ron::to_string(&options).unwrap();
+        assert!(text.contains("soft_corners:true"), "{text}");
+        assert_eq!(ron::from_str::<ViewOptions>(&text).unwrap(), options);
+        let older = text.replace("soft_corners:true,", "");
+        assert!(!ron::from_str::<ViewOptions>(&older).unwrap().soft_corners);
+        assert!(ron::from_str::<ViewOptions>("(soft_corners: Faint)").is_err());
     }
 
     #[test]
