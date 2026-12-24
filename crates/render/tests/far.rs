@@ -53,6 +53,23 @@ fn gpu() -> Option<Gpu> {
     found
 }
 
+/// Whether how good a picture is can be judged by numbers here: they
+/// were measured on Mesa's software driver (lavapipe), as the reference
+/// pictures were, and CI's window job has it. Another driver places its
+/// samples and rounds its own way.
+fn judges_pictures(gpu: &Gpu) -> bool {
+    let name = gpu.adapter.get_info().name;
+    let lavapipe = name.to_ascii_lowercase().contains("llvmpipe");
+    if !lavapipe {
+        assert!(
+            std::env::var_os("REQUIRE_GPU").is_none(),
+            "REQUIRE_GPU is set, but the adapter is \"{name}\", not lavapipe"
+        );
+        eprintln!("The adapter is \"{name}\", not lavapipe; skipping.");
+    }
+    lavapipe
+}
+
 /// The pictures' size.
 const SIZE: [u32; 2] = [1280, 800];
 /// The reference pictures' tolerance (`tests/pictures.rs`): how many
@@ -342,6 +359,9 @@ fn where_it_switches_the_copy_is_as_true_a_picture_as_the_shape() {
     // to single polygons. Right at that distance the copy's triangles
     // are at their biggest on screen, so this is the worst case.
     let Some(gpu) = gpu() else { return };
+    if !judges_pictures(&gpu) {
+        return;
+    }
     for (name, mesh, hardness) in shapes() {
         let scene = scene(&gpu, mesh, hardness);
         let switch = scene.switch(&gpu, FROM_AFAR);
@@ -413,6 +433,9 @@ fn a_copy_swapped_in_too_near_is_caught_by_that_measure() {
     // says so, which is why the copy is only drawn three times further
     // away.
     let Some(gpu) = gpu() else { return };
+    if !judges_pictures(&gpu) {
+        return;
+    }
     let too_near = How {
         below: Some(render::SIMPLIFIED_BELOW * 3.0),
         dressed: false,

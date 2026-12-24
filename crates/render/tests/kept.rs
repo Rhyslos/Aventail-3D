@@ -54,7 +54,20 @@ fn gpu() -> Option<Gpu> {
         );
         eprintln!("No GPU adapter available; skipping the tests of kept surfaces.");
     }
-    found
+    // A driver that copies multisampled images wrongly keeps nothing: the
+    // app draws every frame whole there, and there is nothing to test.
+    let found = found?;
+    let trial = ViewportRenderer::new(&found.device, GpuSupport::of(&found.adapter));
+    if !trial.keeps_surfaces_now(&found.device, &found.queue) {
+        let name = found.adapter.get_info().name;
+        assert!(
+            std::env::var_os("REQUIRE_GPU").is_none(),
+            "REQUIRE_GPU is set, but \"{name}\" doesn't copy images faithfully"
+        );
+        eprintln!("\"{name}\" doesn't copy images faithfully; skipping kept surfaces.");
+        return None;
+    }
+    Some(found)
 }
 
 const SIZE: [u32; 2] = [320, 200];
