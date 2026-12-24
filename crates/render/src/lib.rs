@@ -90,7 +90,6 @@ mod shader_tests {
         assert_eq!(
             names,
             [
-                "axis_strip_fs",
                 "axis_strip_vs",
                 "axis_vs",
                 "edge_fs",
@@ -105,6 +104,7 @@ mod shader_tests {
                 "mesh_face_vs",
                 "mesh_line_vs",
                 "mesh_pick_vs",
+                "mesh_point_fs",
                 "mesh_point_vs",
                 "mesh_wide_line_vs",
                 "outline_depth_fs",

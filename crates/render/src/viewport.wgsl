@@ -327,28 +327,31 @@ fn line_fs(in: LineOut) -> @location(0) vec4<f32> {
 // -------------------------------------------------------------- strips ---
 
 // A line a set number of pixels wide: two triangles along it on screen.
-// It fades its own sides and ends (decision 0316): each pixel gets as
-// much of the line's colour as the line covers of it, worked out from the
+// It fades its own sides (decision 0316): each pixel gets as much of the
+// line's colour as the line's width covers of it, worked out from the
 // line itself in the fragment shader, so it is smooth at every slope
 // whether or not the image has several samples a pixel. For that its
-// triangles reach `frame.lines.y` pixels further than the line, so they
+// triangles reach `frame.lines.y` pixels further to each side, so they
 // cover every pixel (and every sample) that the line touches. With 0
 // there it is drawn as before: only its own width, by the samples alone.
 struct Strip {
     clip: vec4<f32>,
-    // One end on screen, in pixels from the image's middle (y up), and
-    // the direction to the other end.
+    // The line on screen, in pixels from the image's middle (y up): the
+    // direction across it (xy), how far along that it lies (z), and half
+    // its width (w).
     line: vec4<f32>,
-    // Half its width, and where it starts and ends along that direction.
-    span: vec3<f32>,
     // The end this corner is at, and whether that is `b`.
     here: vec4<f32>,
     at_b: bool,
+    // Where the strip starts and ends along its own direction: for lines
+    // that fade their ends too.
+    ends: vec2<f32>,
 };
 
 // Corner `index` (0 to 5) of the strip from `a` to `b` (in clip space),
-// `half` pixels to each side and running `cap` pixels past its ends.
-fn strip(a: vec4<f32>, b: vec4<f32>, index: u32, half: f32, cap: f32) -> Strip {
+// `half` pixels to each side and running `cap` pixels past its ends, and
+// `fringe` more where it fades its ends.
+fn strip(a: vec4<f32>, b: vec4<f32>, index: u32, half: f32, cap: f32, fringe: f32) -> Strip {
     // Which end and which side each of the six corners is.
     var ends = array<f32, 6>(0.0, 1.0, 1.0, 0.0, 1.0, 0.0);
     var sides = array<f32, 6>(-1.0, -1.0, 1.0, -1.0, 1.0, 1.0);
@@ -382,8 +385,7 @@ fn strip(a: vec4<f32>, b: vec4<f32>, index: u32, half: f32, cap: f32) -> Strip {
     let here = select(ca, cb, at_b);
     out.here = here;
     let outwards = select(-along, along, at_b);
-    let fringe = frame.lines.y;
-    let push = across * sides[index] * (half + fringe) + outwards * (cap + fringe);
+    let push = across * sides[index] * (half + frame.lines.y) + outwards * (cap + fringe);
     // The fringe goes on along the strip's own slope in depth, so that
     // reaching further changes nothing about the depth in between.
     let slope = (cb.z / max(cb.w, near) - ca.z / max(ca.w, near)) / max(length_px + 2.0 * cap, 1.0);
@@ -391,8 +393,11 @@ fn strip(a: vec4<f32>, b: vec4<f32>, index: u32, half: f32, cap: f32) -> Strip {
     out.clip = vec4<f32>(here.xy + push * 2.0 / size * here.w, here.z + deeper * here.w, here.w);
     // Measured from the end further from the camera: the other can be
     // brought to just in front of it, millions of pixels off the image.
-    out.line = select(vec4<f32>(pa, along), vec4<f32>(pb, -along), cb.w > ca.w);
-    out.span = vec3<f32>(half, -cap, length_px + cap);
+    let from_b = cb.w > ca.w;
+    let known = select(pa, pb, from_b);
+    out.line = vec4<f32>(across, dot(across, known), half);
+    let start = dot(along, known) - select(0.0, length_px, from_b);
+    out.ends = vec2<f32>(start - cap, start + length_px + cap);
     return out;
 }
 
@@ -403,19 +408,23 @@ fn strip_place(position: vec2<f32>) -> vec2<f32> {
     return vec2<f32>(position.x - size.x * 0.5, size.y * 0.5 - position.y);
 }
 
-// How much of the pixel at `position` the strip covers.
-fn strip_cover(position: vec2<f32>, line: vec4<f32>, span: vec3<f32>) -> f32 {
+// How much of the pixel at `position` the line's width covers: the
+// overlap of the pixel, half a pixel each way of its middle, with it.
+fn strip_cover(position: vec2<f32>, line: vec4<f32>) -> f32 {
     if frame.lines.y <= 0.0 {
         return 1.0;
     }
-    let from_end = strip_place(position) - line.xy;
-    let along = dot(from_end, line.zw);
-    let aside = dot(from_end, vec2<f32>(-line.w, line.z));
-    // The overlap of the pixel, half a pixel each way of its middle, with
-    // the line's width and with its length.
-    let wide = min(aside + 0.5, span.x) - max(aside - 0.5, -span.x);
-    let long = min(along + 0.5, span.z) - max(along - 0.5, span.y);
-    return clamp(wide, 0.0, 1.0) * clamp(long, 0.0, 1.0);
+    let aside = dot(strip_place(position), line.xy) - line.z;
+    return clamp(min(aside + 0.5, line.w) - max(aside - 0.5, -line.w), 0.0, 1.0);
+}
+
+// The same for its length, for a line that fades its ends too.
+fn strip_ends_cover(position: vec2<f32>, line: vec4<f32>, ends: vec2<f32>) -> f32 {
+    if frame.lines.y <= 0.0 {
+        return 1.0;
+    }
+    let along = dot(strip_place(position), vec2<f32>(line.y, -line.x));
+    return clamp(min(along + 0.5, ends.y) - max(along - 0.5, ends.x), 0.0, 1.0);
 }
 
 // --------------------------------------------------------------- faces ---
@@ -499,8 +508,8 @@ fn rolled_off(c: vec3<f32>) -> vec3<f32> {
     }
     let knee = 0.8;
     let room = 1.0 - knee;
-    let over = max(c - vec3<f32>(knee), vec3<f32>(0.0));
-    return min(c, vec3<f32>(knee)) + room * (1.0 - exp(-over / room));
+    let over = max(c - vec3<f32>(knee), vec3<f32>(0.0)) / room;
+    return min(c, vec3<f32>(knee)) + room * over / sqrt(1.0 + over * over);
 }
 
 // ------------------------------------------------------------- overlay ---
@@ -529,9 +538,9 @@ struct SpriteOut {
     @location(2) round: f32,
     // One pixel, in corner units.
     @location(3) pixel: f32,
-    // For a line, its `Strip`.
+    // For a line, its `Strip`'s.
     @location(4) @interpolate(flat) line: vec4<f32>,
-    @location(5) @interpolate(flat) span: vec3<f32>,
+    @location(5) @interpolate(flat) ends: vec2<f32>,
 };
 
 @vertex
@@ -545,12 +554,12 @@ fn sprite_vs(@builtin(vertex_index) index: u32, in: SpriteIn) -> SpriteOut {
     let a = frame.view_proj * vec4<f32>(in.a, 1.0);
     if any(in.a != in.b) {
         // A line, running a little past its ends so joined lines meet
-        // without gaps.
+        // without gaps, and fading them as it does its sides.
         let b = frame.view_proj * vec4<f32>(in.b, 1.0);
-        let s = strip(a, b, i, half, half);
+        let s = strip(a, b, i, half, half, frame.lines.y);
         out.clip = s.clip;
         out.line = s.line;
-        out.span = s.span;
+        out.ends = s.ends;
         return out;
     }
     var corners = array<vec2<f32>, 6>(
@@ -564,13 +573,19 @@ fn sprite_vs(@builtin(vertex_index) index: u32, in: SpriteIn) -> SpriteOut {
     return out;
 }
 
+// How much of a dot shows at `corner` (-1 to 1 each way), `pixel` being
+// one pixel there: cut round, with a soft rim a pixel wide.
+fn dot_cover(corner: vec2<f32>, pixel: f32) -> f32 {
+    return 1.0 - smoothstep(1.0 - pixel, 1.0, length(corner));
+}
+
 @fragment
 fn sprite_fs(in: SpriteOut) -> @location(0) vec4<f32> {
     var cover = 1.0;
     if in.round < 0.5 {
-        cover = strip_cover(in.clip.xy, in.line, in.span);
+        cover = strip_cover(in.clip.xy, in.line) * strip_ends_cover(in.clip.xy, in.line, in.ends);
     } else {
-        cover = 1.0 - smoothstep(1.0 - in.pixel, 1.0, length(in.corner));
+        cover = dot_cover(in.corner, in.pixel);
     }
     if cover <= 0.0 {
         discard;
@@ -587,28 +602,13 @@ fn axis_strip_vs(
     @location(1) color: vec4<f32>,
     @location(2) b: vec3<f32>,
 ) -> EdgeOut {
-    let s = strip(axis_clip(a), axis_clip(b), index % 6u, 0.5, 0.0);
+    let s = strip(axis_clip(a), axis_clip(b), index % 6u, 0.5, 0.0, 0.0);
     var out: EdgeOut;
     out.clip = s.clip;
     out.color = color;
     out.world = select(a, b, s.at_b);
     out.line = s.line;
-    out.span = s.span;
     return out;
-}
-
-@fragment
-fn axis_strip_fs(in: EdgeOut) -> @location(0) vec4<f32> {
-    // An axis is many short pieces end to end: a pixel over a joint is
-    // drawn by the one its middle is in, whole, or it would show through
-    // a little at every joint.
-    let along = dot(strip_place(in.clip.xy) - in.line.xy, in.line.zw);
-    if along < in.span.y || along >= in.span.z {
-        discard;
-    }
-    let endless = vec3<f32>(in.span.x, -1e9, 1e9);
-    let cover = strip_cover(in.clip.xy, in.line, endless);
-    return vec4<f32>(in.color.rgb, in.color.a * ground_fade(in.world) * cover);
 }
 
 // ------------------------------------------------------------- objects ---
@@ -1237,13 +1237,15 @@ fn stored_position(vertex: u32) -> vec3<f32> {
     return vec3<f32>(edge_vertices[at], edge_vertices[at + 1u], edge_vertices[at + 2u]);
 }
 
+// Only its sides fade: its ends stop where the edge does, so that edges
+// end to end share the pixels at a joint without covering any twice.
+
 struct EdgeOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) color: vec4<f32>,
     @location(1) world: vec3<f32>,
-    // Its `Strip`.
+    // Its `Strip`'s.
     @location(2) @interpolate(flat) line: vec4<f32>,
-    @location(3) @interpolate(flat) span: vec3<f32>,
 };
 
 @vertex
@@ -1255,20 +1257,19 @@ fn mesh_wide_line_vs(
     let b = object_world(stored_position(edge_ends[edge * 2u + 1u]));
     let ca = frame.view_proj * vec4<f32>(a, 1.0);
     let cb = frame.view_proj * vec4<f32>(b, 1.0);
-    let s = strip(ca, cb, index % 6u, frame.lines.x * 0.5, 0.0);
+    let s = strip(ca, cb, index % 6u, frame.lines.x * 0.5, 0.0, 0.0);
     let world = select(a, b, s.at_b);
     var out: EdgeOut;
     out.clip = s.clip;
     out.color = vec4<f32>(object.edge_color.rgb, object.edge_color.a * density_fade(world, s.here));
     out.world = world;
     out.line = s.line;
-    out.span = s.span;
     return out;
 }
 
 @fragment
 fn edge_fs(in: EdgeOut) -> @location(0) vec4<f32> {
-    let cover = strip_cover(in.clip.xy, in.line, in.span);
+    let cover = strip_cover(in.clip.xy, in.line);
     if cover <= 0.0 {
         discard;
     }
@@ -1277,8 +1278,25 @@ fn edge_fs(in: EdgeOut) -> @location(0) vec4<f32> {
 
 // Every point of an object as a small round dot: six corners per point,
 // the point itself read once per dot.
+struct PointOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) color: vec4<f32>,
+    // As a sprite's.
+    @location(1) corner: vec2<f32>,
+    @location(2) pixel: f32,
+};
+
+@fragment
+fn mesh_point_fs(in: PointOut) -> @location(0) vec4<f32> {
+    let cover = dot_cover(in.corner, in.pixel);
+    if cover <= 0.0 {
+        discard;
+    }
+    return vec4<f32>(in.color.rgb, in.color.a * cover);
+}
+
 @vertex
-fn mesh_point_vs(@builtin(vertex_index) index: u32, @location(0) position: vec3<f32>) -> SpriteOut {
+fn mesh_point_vs(@builtin(vertex_index) index: u32, @location(0) position: vec3<f32>) -> PointOut {
     var corners = array<vec2<f32>, 6>(
         vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
         vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0),
@@ -1291,11 +1309,10 @@ fn mesh_point_vs(@builtin(vertex_index) index: u32, @location(0) position: vec3<
     let fade = smoothstep(2.0, 6.0, edge_spacing(world, clip));
     let offset = corner * width * 0.5;
     clip = vec4<f32>(clip.xy + offset * 2.0 / size * clip.w, clip.z, clip.w);
-    var out: SpriteOut;
+    var out: PointOut;
     out.clip = clip;
     out.color = vec4<f32>(object.point_color.rgb, object.point_color.a * fade);
     out.corner = corner;
-    out.round = 1.0;
     out.pixel = 2.0 / max(width, 1.0);
     return out;
 }

@@ -69,6 +69,7 @@ None. The app decides on its own what to do in the background (anything from abo
 - **Tip:** to model a light shape on top of a heavy one, keep the heavy one unselected while you work on the other. Then nothing about it changes, and it costs almost nothing to keep on screen.
 - **Problem:** right after I change a heavy shape and pull the view back, it draws slowly for a second. **Why:** its simpler copy for far-away drawing is made again in the background each time the shape changes, a moment after it stops changing; until it's ready the full shape is drawn, which looks the same but takes longer. **Fix:** nothing to do.
 - **Tip:** if orbiting a heavy shape feels slow, zoom in on the part you're working on: what's outside the view isn't drawn, so the closer you are, the less there is to draw.
+- **Tip:** on a slow computer, turn **Settings → Viewport → Smoothing** to **Off**: each frame is then less work, for small steps along the outlines of shapes ([Smooth outlines](viewport-display.md#smooth-outlines)).
 - **Tip:** if your computer struggles with the test shape, tell the project lead what was slow. How fast the shape is *drawn* depends on your graphics card, which the app's own checks can't measure.
 
 ## Related

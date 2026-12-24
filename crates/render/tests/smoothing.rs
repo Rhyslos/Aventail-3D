@@ -434,7 +434,9 @@ fn highlights_roll_off_and_everything_darker_stays() {
         if a[0] <= 230 {
             assert_eq!(a, b);
         } else {
-            assert!(b[0] <= a[0] && a[0] - b[0] <= 9, "{} became {}", a[0], b[0]);
+            // (A level more only where rounding falls the other way.)
+            let near = b[0] <= a[0].saturating_add(1) && a[0].saturating_sub(b[0]) <= 8;
+            assert!(near, "{} became {}", a[0], b[0]);
             assert!(b[0] >= 230);
         }
     }

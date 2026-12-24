@@ -48,6 +48,20 @@ In **Wireframe**, clicking still picks the shape you click inside, as if it were
 
 Soft shadows show on the ground in the perspective view, under objects standing on it or just above it; they fade as an object rises.
 
+In every look but Classic, very bright places (a white material under the light and its shine) fade softly towards white instead of flattening into one white patch, so you still see the form there. Colours that aren't close to white are shown exactly as before. Classic is kept just as it always was.
+
+## Smooth outlines
+
+A screen is made of square pixels, so a slanting edge would show as a small staircase. To hide that, the app draws each pixel from four samples and mixes them ([anti-aliasing](concepts.md#anti-aliasing)). A graphics card does this with little effort; a computer drawing without one takes several times longer over every frame.
+
+**Settings → Viewport → Smoothing** sets it for every view and the Material mode's preview:
+
+- **Automatic** (standard): 4×, or Off when the computer draws without a graphics card (some virtual machines and remote desktops, or a PC whose graphics driver is missing).
+- **4×**: always smooth.
+- **Off**: the quickest, for a slow computer. The outlines of shapes show small steps. Edges, points, the grid, the red, green and blue axes and the selection's outline smooth themselves, so they still look clean.
+
+It only changes how the app shows your model, never the model or what's exported.
+
 ## Checker and Stretch
 
 Under **Surface** in the **Display** menu, **Checker**, **Numbered checker** and **Stretch** show how your UVs lie on the shapes instead of their colours. See [Checker and Stretch views](checker-and-stretch.md). **Painted** shows each material's painted texture: see [Painting textures](painting-textures.md).
@@ -89,6 +103,8 @@ There is no key for it yet, so no key is taken from future tools. Ask if you'd l
 ## Tips and common problems
 
 - **Problem:** the whole screen flickers as you move the mouse, on one monitor but not another. **Why:** that monitor has a *variable refresh rate* (FreeSync or G-Sync): it refreshes when the app sends a picture, and some such monitors change brightness when the pace jumps between still and moving. **Fix:** **Settings → Viewport → Steady frame rate**: **While painting** (the standard) covers the Paint page; choose **Always** if it happens on other pages too. Turning FreeSync off for the app in your graphics driver's settings works as well.
+- **Problem:** the outlines of my shapes look jagged, like small stairs. **Why:** Smoothing is Off, chosen by you or by Automatic because the computer draws without a graphics card. **Fix:** choose **4×** in **Settings → Viewport → Smoothing**. If you do have a graphics card, a missing driver is the usual cause: install the one from its maker.
+- **Problem:** the view feels slow on an old laptop. **Fix:** try **Settings → Viewport → Smoothing → Off**; it lightens every frame.
 - **Tip:** Cavity shows up small mistakes: a stray edge, a polygon slightly out of line, or a crease where you expected a flat surface all catch a line.
 - **Problem:** Cavity draws lines across a smooth curve. **Why:** the curve is made of few polygons, so it really does turn at each edge. **Fix:** give the shape more sides, or switch Cavity off for that look.
 
