@@ -189,7 +189,8 @@ Nothing animation-related is built before Phase 15, but these rules avoid a rewr
 ### 4.6 Rendering (`render`)
 - wgpu, MSAA, and a stable 60+ fps target on ordinary hardware for game-asset-sized meshes (up to ~1M triangles). Heavier meshes follow the safeguard targets in §4.8.
 - A frame is a fixed list of stages ([decision 0316](docs/decisions/0316-viewport-overhaul-plan.md)): backdrop → surfaces (soft studio lighting, matcap optional, outline shells) → screen effects (cavity, the selection's outline) → lines (grid, axes, edges) → overlay (tints, points) → helpers on top. Every pipeline is one entry in a table, made once per device and shared by every view and preview. Reference pictures check that the drawing doesn't change by accident.
-- **Picking:** points, edges and polygons are picked on the processor, from the meshes (the GPU isn't needed for them). The GPU answers only "how far is the surface under the cursor?" (**depth readback**), for cursor-point navigation and placing things on surfaces.
+- **Only what can be seen is drawn:** each object's box is tested against the view on the processor, and a mesh of 200 000 triangles or more is drawn in chunks of 16 000 grouped by place, only those in view. Nothing in view may ever be left out: boxes are taken as far as edges, dots and outlines reach, and a frame is the same picture with or without leaving out.
+- **Picking:** points, edges and polygons are picked on the processor, from the meshes (the GPU isn't needed for them). The GPU answers only "how far is the surface under the cursor?" (**depth readback**), for cursor-point navigation and placing things on surfaces; it draws only the objects and chunks the pixel under the cursor can show.
 - Only meshes that changed are re-uploaded. *To improve (§4.8):* within a mesh, only the part that changed, so moving a few points of a huge mesh doesn't re-upload all of it.
 
 ### 4.7 Scripting (Phase 14)

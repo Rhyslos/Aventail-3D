@@ -31,6 +31,7 @@ Bringing in models from other programs (import) arrives with export in Phase 5. 
 
 ### What you'll notice with a heavy shape
 
+- **Only what you can see is drawn.** Whatever is outside the view isn't sent to the graphics card at all, and a heavy shape is kept in a few hundred pieces so that, zoomed in on one part of it, only the pieces in view are drawn. So a heavy scene gets smoother as you zoom in on what you're working on, and a heavy shape off to the side or behind you costs nothing. Nothing looks different for it.
 - **Its edges fade out from afar.** Seen from a distance, its edges are so close together that drawing them would cover the shape in a solid block of lines. So edges that would be only a pixel or two apart fade out, and the shape reads as a surface. Zoom in and they come back. The same goes for its points in Points mode.
 - **When it's selected**, it keeps a faint tint of the accent colour from afar, so you can still tell.
 - **The first time you use a mode on it**, it may take a moment longer. For example, the first hover in Points mode on a 3-million-point shape takes about a third of a second while the app sorts its points.
@@ -64,6 +65,7 @@ None. The app decides on its own what to do in the background (anything from abo
 - **Problem:** the Attributes panel says *Checking the mesh…*. **Why:** the health check of a heavy shape runs in the background. The numbers below it are from before your last change until it finishes. **Fix:** nothing to do.
 - **Problem:** I can't see the edges of a heavy shape. **Why:** from afar they're too dense to draw usefully, so they fade out. **Fix:** zoom in closer to the part you're working on.
 - **Tip:** to model a light shape on top of a heavy one, keep the heavy one unselected while you work on the other. Then nothing about it changes, and it costs almost nothing to keep on screen.
+- **Tip:** if orbiting a heavy shape feels slow, zoom in on the part you're working on: what's outside the view isn't drawn, so the closer you are, the less there is to draw.
 - **Tip:** if your computer struggles with the test shape, tell the project lead what was slow. How fast the shape is *drawn* depends on your graphics card, which the app's own checks can't measure.
 
 ## Related

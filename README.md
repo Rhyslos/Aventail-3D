@@ -467,7 +467,7 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 
 - [x] 1. Stages, one table of pipelines, and reference pictures (nothing you can see changes)
 - [x] 2. The drawing keeps up with sculpting (the picture after a big dab on the heavy shape in about 13.5 ms on two cores, was about 31)
-- [ ] 3. Draw only what can be seen
+- [x] 3. Draw only what can be seen (shapes out of view and the out-of-view pieces of heavy shapes aren't sent to the graphics card; nothing you can see changes)
 - [ ] 4. Simpler drawing from afar, and redrawing only the overlay
 - [ ] 5. Smoother edges and one screen-effects stage, with a Smoothing setting
 - [ ] 6. New looks: soft corners, better matcaps, glow in the painted previews
@@ -490,6 +490,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-23 | Viewport overhaul, milestone 3: each object's box tested against the view before a frame is drawn, and meshes of 200 000 triangles or more kept in chunks of 16 000 grouped by place, each with a box that follows sculpting, so only what is in view is sent to the graphics card; a pick draws only what is under the mouse. Nothing in view is ever left out (boxes taken as far as edges, dots and outlines reach; every test scene the same to the last pixel with and without leaving out); twenty-seven reference pictures match@@README_NUMBERS@@ |
 | 2026-12-23 | Viewport overhaul, milestone 2: a shape's vertices as two streams on the graphics card (places and shading; materials, UVs and colours), so a sculpting dab uploads only the first and a mask only the second; each turned polygon added straight to its points' sums on every core; changed ranges uploaded in one go. On the 3-million-polygon heavy shape, two cores: the drawing's update after a big dab 13.3 to 13.9 ms (was 30.6 to 32.0, target 15), its upload 1.6 ms (was about 6), a mask over half of it 8 to 9 ms (was about 45); nineteen reference pictures match |
 | 2026-12-23 | Viewport overhaul, milestone 1: the frame drawn as a fixed list of stages from one table of pipelines, made once per window and shared by every tab and the Material previews; a view's switches in one place and its objects kept per view; a smaller facing image (a 1280 × 800 view 57 MB, was 77); each frame counts what it cost; eighteen reference pictures of today's drawing, matched exactly; one-pixel edges on GPUs without storage in vertex shaders |
 | 2026-11-18 | Phase 17a, milestone 6: speed. Every brush works on all the processor's cores, undo and redo of a stroke are near instant, the drawing follows a big brush quicker and checks sharp edges once you pause, Remesh for sculpting is about twice as fast, and the heavy-mesh check measures every brush, the mask, undo and remeshing on 3 million polygons. Phase 17a is built; its gate waits for the project lead |
