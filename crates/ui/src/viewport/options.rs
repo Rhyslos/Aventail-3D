@@ -468,8 +468,7 @@ pub enum Smoothing {
     Automatic,
     /// Four samples a pixel: smooth outlines.
     Four,
-    /// One: the least work. Lines, dots and the selection's outline still
-    /// smooth themselves.
+    /// One: the least work. Lines and dots still smooth themselves.
     Off,
 }
 
@@ -518,7 +517,7 @@ impl Smoothing {
             ),
             Self::Off => tr(
                 "The quickest, for a slow computer: the outlines of shapes show small steps. \
-                 Edges, points and the selection's outline stay smooth",
+                 Edges, points and the grid stay smooth",
             ),
         }
     }

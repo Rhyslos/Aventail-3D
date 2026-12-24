@@ -58,7 +58,7 @@ A screen is made of square pixels, so a slanting edge would show as a small stai
 
 - **Automatic** (standard): 4×, or Off when the computer draws without a graphics card (some virtual machines and remote desktops, or a PC whose graphics driver is missing).
 - **4×**: always smooth.
-- **Off**: the quickest, for a slow computer. The outlines of shapes show small steps. Edges, points, the grid, the red, green and blue axes and the selection's outline smooth themselves, so they still look clean.
+- **Off**: the quickest, for a slow computer. The outlines of shapes show small steps, and the selection's outline follows them. Edges, points, the grid and the red, green and blue axes smooth themselves, so they still look clean.
 
 It only changes how the app shows your model, never the model or what's exported.
 

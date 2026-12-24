@@ -348,6 +348,12 @@ struct Strip {
     ends: vec2<f32>,
 };
 
+// An edge shorter than this on screen, in pixels, is smoothed by the
+// image's samples alone where it has several: a line that short has no
+// slope to see, and the edges of a heavy shape, millions of them a pixel
+// or so long, would cost far more to draw three times as wide.
+const SHORT_EDGE = 3.0;
+
 // Corner `index` (0 to 5) of the strip from `a` to `b` (in clip space),
 // `half` pixels to each side and running `cap` pixels past its ends, and
 // `fringe` more where it fades its ends.
@@ -385,7 +391,9 @@ fn strip(a: vec4<f32>, b: vec4<f32>, index: u32, half: f32, cap: f32, fringe: f3
     let here = select(ca, cb, at_b);
     out.here = here;
     let outwards = select(-along, along, at_b);
-    let push = across * sides[index] * (half + frame.lines.y) + outwards * (cap + fringe);
+    let short = cap <= 0.0 && length_px < SHORT_EDGE && frame.view.w > 1.5;
+    let side_fringe = select(frame.lines.y, 0.0, short);
+    let push = across * sides[index] * (half + side_fringe) + outwards * (cap + fringe);
     // The fringe goes on along the strip's own slope in depth, so that
     // reaching further changes nothing about the depth in between.
     let slope = (cb.z / max(cb.w, near) - ca.z / max(ca.w, near)) / max(length_px + 2.0 * cap, 1.0);
@@ -395,7 +403,8 @@ fn strip(a: vec4<f32>, b: vec4<f32>, index: u32, half: f32, cap: f32, fringe: f3
     // brought to just in front of it, millions of pixels off the image.
     let from_b = cb.w > ca.w;
     let known = select(pa, pb, from_b);
-    out.line = vec4<f32>(across, dot(across, known), half);
+    // As good as endlessly wide when its sides aren't to fade.
+    out.line = vec4<f32>(across, dot(across, known), select(half, 1e9, short));
     let start = dot(along, known) - select(0.0, length_px, from_b);
     out.ends = vec2<f32>(start - cap, start + length_px + cap);
     return out;

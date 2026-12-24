@@ -2,7 +2,7 @@
 
 The working plan for overhauling how the viewport draws ([decision 0316](../decisions/0316-viewport-overhaul-plan.md)). The project lead asked on 2026-12-23: "Do an overhaul of how the viewport renderer works. Improve it." Asked what to aim for, they chose all three of **speed**, **looks** and **cleaner structure**. They also chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into this work.
 
-Milestones 1 to 4 are built (2026-12-23 and 24); the rest isn't yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
+Milestones 1 to 5 are built (2026-12-23 and 24); the last isn't yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
 
 **The look stays the look.** The project lead approved a deliberately soft studio look after the first version "felt like Blender" ([decisions 0013](../decisions/0013-viewport-rendering.md) and [0014](../decisions/0014-studio-look-and-accent.md)), then chose the viewport looks ([0230](../decisions/0230-viewport-looks.md)). The first four milestones change nothing you can see, and reference pictures check that. The new looks in milestones 5 and 6 are offered as choices, and the soft look stays the standard unless the project lead chooses otherwise.
 
@@ -508,7 +508,7 @@ What the numbers say:
 
 - **You'll notice:** as planned above. Hovering and selecting on a heavy shape no longer waits for the shape to be drawn; on a shape shown without its edges the very first highlight still takes a moment longer than the ones after it. A heavy shape that is small on screen is drawn several times quicker. Nothing looks different.
 
-### Milestone 5: Smoother edges and one screen-effects stage
+### Milestone 5: Smoother edges and one screen-effects stage ✅
 
 *Looks and structure. Needs the answer to question 4.*
 
@@ -523,6 +523,38 @@ What the numbers say:
   | Whole-view passes in a frame with cavity and the outline | 4 | 3 |
 
 - **You'll notice:** crisper, smoother edges and wireframe, no stripes in the backdrop's gradient, softer highlights on white materials, and a Smoothing setting for slow computers.
+
+#### What it built
+
+**Classic is drawn exactly as before**, and so is everything about the other looks that this list doesn't name. One switch in the renderer, `FrameLook::finish`, turns the finer finish on: every look but Classic has it (choice 69).
+
+**Lines that smooth themselves** (`strip` and `strip_cover` in the shader).
+
+- **Edges and the overlay's lines** give each pixel the share of it that the line covers, worked out in the fragment shader from the line itself. Four samples can only tell quarters of a pixel, so a thin line at a shallow slope ran as a row of beads; now it fades evenly from pixel to pixel at every slope, the same with and without 4×. The strips' triangles reach a little further to each side for it (0.9 of a pixel with 4×, so that every sample of a touched pixel is drawn; half a pixel without).
+- **The ground's axes** are drawn the same way (choice 70); they were the GPU's own one-pixel lines, which without samples are plain stairs.
+- **Dots already faded their last pixel** and are as they were (choice 71).
+- **An edge's ends aren't faded** (choice 72): they stop where the edge does, so edges end to end share the pixels at a joint without covering any twice.
+
+**The Smoothing setting** (Settings → Viewport → Smoothing: Automatic, 4×, Off; `ui`'s `Smoothing`).
+
+- **Automatic** is 4×, or Off when wgpu says the adapter is a processor (Mesa's lavapipe, Windows' own software driver).
+- **Changing it while the app runs can leave nothing stale**, by how it is built rather than by care: the samples are a property of a view's *images*. A view whose images have another number of samples than its setting asks for gets new ones, and the surfaces it kept go with the old ones. The renderer draws with the pipelines that fit the image it is given: a set for each number of samples, made the first time one is drawn with, shared by every tab and preview and kept, so switching back builds nothing. The trial copy (milestone 4) is made for each number of samples on its own. Meshes, textures and placements don't depend on it. The Material preview follows the setting.
+- It is saved with the view options; a value it doesn't know reads as Automatic, and the options beside it are kept.
+- **With Off**, shapes' outlines and polygon tints have small steps, and the selection's outline follows the shape's; edges, lines, dots, the grid and the axes look as with 4×. Without samples the outline can't read how much of a pixel the shape covers, so it looks at every pixel within its reach (not in eight directions), and its outer side fades evenly.
+
+**One screen-effects draw** (`effects_fs`). Cavity and the selection's outline read each pixel's facing once and are laid on together, over the part of the view that the surfaces' boxes cover (`cull::Volume::covers`, a rectangle; without cavity only the selected ones). It takes the same margins as leaving out does, and the test that draws every scene with and without leaving out holds it to the same picture, to the last bit. With nothing selected the outline isn't looked for.
+
+**No banding in the backdrop.** Each pixel is nudged by a fixed amount of at most half a level, so a level gives way to the next pixel by pixel instead of along a line. Never more than a level off, the same every frame, and none in flat views, whose backdrop is one colour. (The depth image isn't read by this stage yet: soft corners, milestone 6, add that.)
+
+**Highlights that roll off.** In the lit looks (plain, vertex colours, checker, and painted surfaces in Lit), light above 0.8 bends smoothly towards white instead of being cut off at it. **Everything up to there, level 231 of 255, is exactly as it was**, so the standard grey, and any material that isn't nearly white, look the same. A white material gets at most 8 levels darker, and shows its form where it was flat white (on a white ball in Studio, thousands of pixels of pure white before and none after).
+
+**Tests.** On a GPU (`tests/smoothing.rs`): a line's pixels against what it truly covers of them, counted at 1 024 places a pixel, at seven slopes and two widths, with 4× and without (off by less than 0.04 on average); the same for edges; a line running behind the camera; the backdrop's rows changing by under a level, and never a level off the old picture; white rolling off, and everything up to level 230 the same to the bit; one draw for the effects, over a tenth of the view or less for a small ball, the same picture as over the whole view; the outline's area with and without samples; one renderer drawing 4× and Off images in turn, with kept surfaces in each, always as a renderer that knows no other. In `app`, on a graphics device without a window (`gpu/smoothing_tests.rs`): two tabs of four views and two previews each, switched six times, every picture the same as a new tab's, two sets of pipelines made in all, and a tab put to sleep and woken under another setting. Without a GPU: the effects' area holding every point of four thousand boxes turned, mirrored and stretched; when lines fade their sides; the setting in the Settings window, in the views and the preview, shared between tabs, saved and read, with two thousand random words read as Automatic. Every scene of the reference pictures is now drawn with and without leaving out for both finishes and both numbers of samples.
+
+**Reference pictures.** The twenty-two in the Classic look match without being made again, to the last level (`points` is off by 2 levels in 2 pixels, as since decision 0318). The eight in other looks were made again and looked at one by one: `standard_look`, `studio_look`, `dusk_look`, `outlines`, `round_outline`, `dense_whole` and `far_heavy` changed along the axes' lines (180 to 580 of 40 960 pixels by more than 3 levels) and nowhere else but the shine on `studio_look`'s ball (up to 8 levels); `round_outline_wires` along its edges too. Five are new: `smooth_lines`, `smooth_lines_off`, `smooth_wireframe`, `white_standard`, `white_studio`.
+
+@@MEASURED@@
+
+- **You'll notice:** wireframes, edges and the axes run evenly instead of in beads, most of all where a line is nearly level or upright; no stripes in the backdrop if your screen showed them; white materials keep their form in the light; and a Smoothing setting to try if the view feels slow.
 
 ### Milestone 6: New looks
 
@@ -626,6 +658,19 @@ Made while building milestone 4:
 67. **New rows in the heavy checks:** making the copy (the plan's 1 s as its target), reading its vertices to upload it (10 ms), its memory (35 MB); in `frame_cost_check` the heavy shape small on screen, and five hover frames each put back and drawn whole; `FRAME_FULL=1` draws every shape in full, to compare. Its other rows are now drawn whole every frame on purpose (`keep_surfaces` off), as when the view moves. *Cost:* none.
 
 68. **One simplified copy, not several.** A few pixels across, the heavy test shape misses the plan's 150 ms with 4× smoothing (237 to 274 ms, was 607 to 700). A second copy with about a seventh of the first one's triangles, drawn from three times further away still, would, by the same reckoning, bring it to about 90 ms for about 4 MB more (an estimate, not tried). Left out because such a frame is already quick next to what the same shape costs up close, and the plan chose one copy (choice 11). *Cost to add later:* small (the same code run on a wider grid).
+
+Made while building milestone 5:
+
+69. **Classic keeps its old lines and backdrop too, not only its light.** "Classic must stay exactly as it is" is taken to the letter: with 4× every pixel of it is as before, edges, axes and stripes in the gradient included. With Smoothing Off its lines do smooth themselves, since nothing else would. Every other look, Custom started from Classic included, has the finer finish. The Material preview's **Dark** backdrop is the Classic look, so it stays as it was as well. Alternative: smoother lines in Classic too, only its colours and light kept. *Cost:* none (one switch, `FrameLook::finish`).
+70. **The ground's axes are drawn as strips as well** (the plan named edges and the overlay): with Smoothing Off they were plain stairs beside a smooth grid. Alternative: leave them to the samples. *Cost:* small (one pipeline).
+71. **Dots are left as they were**: they already faded their last pixel, with and without samples. Alternative: give each pixel exactly what the dot covers, which would make every dot half a pixel bigger. *Cost:* small.
+72. **Edges fade their sides, not their ends**; the overlay's lines, which are few and stand alone, fade both. Fading an edge's ends too made its strip longer, and the heavy shape's edges took twice as long to draw. Alternative: both, for all. *Cost:* none.
+73. **The samples belong to each view's images, and pipelines are kept for both numbers** once made, instead of one number for the whole window that rebuilds everything. Keeping the second set costs a little graphics memory after the setting has been changed once. Alternative: rebuild and forget. *Cost:* small.
+74. **Pipelines are made when first drawn with**, not with the window's renderer, since the setting isn't known until a view asks. It is the same work, a moment later. Alternative: make a set in advance, guessing the setting. *Cost:* none.
+75. **Highlights roll off from 0.8** (level 231), at most 8 levels darker at full white, by a curve that nears white without reaching it. Lower would keep more form in white materials and dull them more. It applies wherever the viewport's own light is used (also painted surfaces in Lit), not in Unlit, Toon, the Godot looks, Realistic or matcaps. Alternatives: from 0.7; only the shine. *Cost:* none (one number).
+76. **The backdrop alone is nudged against banding.** Surfaces and the soft ground shadows have gradients too, but on small areas, where the steps are narrower and don't line up into stripes. Alternative: nudge the whole picture. *Cost:* small.
+77. **Automatic goes by whether the driver is a software one**, not by measuring how quick the computer is: a weak graphics card gets 4×, and its owner can choose Off. Alternative: time the first frames and choose. *Cost:* moderate.
+78. **`frame_cost_check` draws with the finer finish**, as people see it; `FRAME_CLASSIC=1` draws without. *Cost:* none.
 
 ## Risks
 
