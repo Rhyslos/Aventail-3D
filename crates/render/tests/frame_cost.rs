@@ -411,7 +411,10 @@ fn frame_cost_check() {
             },
         );
         set_heavy(&device, &mut renderer, &heavy, copy_ref);
-        assert!(renderer.keeps_surfaces_now(&device, &queue), "copies work");
+        assert!(
+            renderer.keeps_surfaces_now(&device, &queue, samples),
+            "copies work"
+        );
         let target = renderer.create_target(&device, [1280, 800]);
         for (h, hover) in hovers.iter().enumerate() {
             let mut draw = plain(HEAVY, Mat4::IDENTITY);

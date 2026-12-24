@@ -90,9 +90,12 @@ mod shader_tests {
         assert_eq!(
             names,
             [
+                "axis_strip_fs",
+                "axis_strip_vs",
                 "axis_vs",
-                "cavity_fs",
-                "cavity_vs",
+                "edge_fs",
+                "effects_fs",
+                "effects_vs",
                 "grid_fs",
                 "grid_vs",
                 "line_fs",
@@ -107,7 +110,6 @@ mod shader_tests {
                 "outline_depth_fs",
                 "outline_fs",
                 "outline_vs",
-                "selection_fs",
                 "sky_fs",
                 "sky_vs",
                 "sprite_fs",

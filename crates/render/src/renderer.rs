@@ -6,7 +6,7 @@
 //! egui as a texture.
 
 use crate::chunks::Chunk;
-use crate::cull::{InView, LeftOut, Part, Reach, Runs, Volume};
+use crate::cull::{Area, InView, LeftOut, Part, Reach, Runs, Volume};
 use crate::frame::{FrameSetup, FrameUniforms, GRID_HALF_EXTENT};
 use crate::geometry::{Overlay, ground_axes};
 use crate::kept::{
@@ -16,7 +16,7 @@ use crate::mesh_draw::{MeshDraw, MeshGeometry, ObjectUniforms};
 use crate::outline::OutlineGeometry;
 use crate::paint_textures::PaintMap;
 use crate::pick::{PickRequest, PickResult, Picker, pick_matrix};
-use crate::pipelines::{GpuSupport, PipelineKind, Pipelines};
+use crate::pipelines::{GpuSupport, Pipelines};
 use crate::simplified::Simplified;
 use crate::stages::{Frame, FrameStats, MeshPart, OverlayBuffers, Pass, draw_mesh_parts};
 use crate::streams::VertexUpdate;
@@ -1280,16 +1280,12 @@ impl ViewportRenderer {
             .placements
             .as_ref()
             .and_then(|p| Some((&p.bind_group, p.views.get(&view)?)));
-        let (meshes, pipeline): (&HashMap<u64, GpuMesh>, _) = (
-            &self.meshes,
-            self.pipelines.get(PipelineKind::MeshPickDepth),
-        );
+        let (meshes, pipeline): (&HashMap<u64, GpuMesh>, _) = (&self.meshes, self.pipelines.pick());
         // What the one pixel shows: everything else is left out.
         let volume = pick_matrix(&request).map(Volume::of_pixel);
         let stats = &self.last_pick;
         let draw = |pass: &mut wgpu::RenderPass<'_>| {
-            if let (Some((group, view)), Some(pipeline), Some(volume)) = (placed, pipeline, volume)
-            {
+            if let (Some((group, view)), Some(volume)) = (placed, volume) {
                 let in_view: Vec<InView> = view
                     .draws
                     .iter()
@@ -1362,17 +1358,30 @@ impl ViewportRenderer {
         self.picker.poll(device, true)
     }
 
-    /// The multisample count in use.
+    /// The most samples a pixel it draws with on this GPU (4, or 1).
     pub fn sample_count(&self) -> u32 {
         self.pipelines.sample_count()
     }
 
-    /// Creates images to draw a viewport of `size` pixels into. Sizes are
-    /// clamped to at least 1×1 and at most the GPU's largest image.
+    /// Creates images to draw a viewport of `size` pixels into, with as
+    /// many samples a pixel as this GPU draws with. Sizes are clamped to
+    /// at least 1×1 and at most the GPU's largest image.
     pub fn create_target(&self, device: &wgpu::Device, size: [u32; 2]) -> ViewportTarget {
+        self.create_target_with(device, size, self.sample_count())
+    }
+
+    /// The same with `samples` samples a pixel: 1 for no smoothing by
+    /// samples; more get as many as this GPU draws with. Images of either
+    /// kind can be drawn into by the same renderer, in any order.
+    pub fn create_target_with(
+        &self,
+        device: &wgpu::Device,
+        size: [u32; 2],
+        samples: u32,
+    ) -> ViewportTarget {
         let max = device.limits().max_texture_dimension_2d.max(1);
         let size = [size[0].clamp(1, max), size[1].clamp(1, max)];
-        let samples = self.sample_count();
+        let samples = self.pipelines.samples(samples);
         let extent = wgpu::Extent3d {
             width: size[0],
             height: size[1],
@@ -1477,22 +1486,30 @@ impl ViewportRenderer {
         }
     }
 
-    /// Starts finding out whether surfaces can be kept between frames
-    /// on this GPU (decision 0316), if that isn't known yet, without
-    /// waiting: a tiny trial copy is sent to the GPU, and frames are
-    /// drawn whole until it is back and right. Drawing a heavy view
-    /// does this by itself; asking early has the answer ready.
-    pub fn try_keeping_surfaces(&self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        self.pipelines.keeps_surfaces(device, queue, false);
+    /// Starts finding out whether surfaces of views with `samples` samples
+    /// a pixel can be kept between frames on this GPU (decision 0316), if
+    /// that isn't known yet, without waiting: a tiny trial copy is sent to
+    /// the GPU, and frames are drawn whole until it is back and right.
+    /// Drawing a heavy view does this by itself; asking early has the
+    /// answer ready.
+    pub fn try_keeping_surfaces(&self, device: &wgpu::Device, queue: &wgpu::Queue, samples: u32) {
+        let samples = self.pipelines.samples(samples);
+        self.pipelines.keeps_surfaces(device, queue, samples, false);
     }
 
-    /// Whether surfaces can be kept between frames on this GPU
-    /// (decision 0316), finding out first if it isn't known yet: a tiny
-    /// trial copy is sent to the GPU and waited for. For tests and
-    /// tools; drawing never waits (it draws whole frames until the
-    /// trial is back).
-    pub fn keeps_surfaces_now(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
-        self.pipelines.keeps_surfaces(device, queue, true)
+    /// Whether surfaces of views with `samples` samples a pixel can be
+    /// kept between frames on this GPU (decision 0316), finding out first
+    /// if it isn't known yet: a tiny trial copy is sent to the GPU and
+    /// waited for. For tests and tools; drawing never waits (it draws
+    /// whole frames until the trial is back).
+    pub fn keeps_surfaces_now(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        samples: u32,
+    ) -> bool {
+        let samples = self.pipelines.samples(samples);
+        self.pipelines.keeps_surfaces(device, queue, samples, true)
     }
 
     /// Draws one frame of view `setup.view` into `target` and submits it
@@ -1510,8 +1527,6 @@ impl ViewportRenderer {
         target: &ViewportTarget,
         setup: &FrameSetup,
     ) -> FrameStats {
-        let uniforms = FrameUniforms::for_setup(setup, target.size);
-        queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("viewport frame"),
         });
@@ -1519,6 +1534,14 @@ impl ViewportRenderer {
         let draws = placements
             .and_then(|p| p.views.get(&setup.view))
             .map_or(&[][..], |v| v.draws.as_slice());
+        // With nothing selected there is no outline to look for.
+        let mut setup = *setup;
+        if !draws.iter().any(|(draw, _)| draw.selected && draw.faces) {
+            setup.selection_outline.1 = 0.0;
+        }
+        let setup = &setup;
+        let uniforms = FrameUniforms::for_setup(setup, target.size, target.samples);
+        queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
         // Only what the view shows is drawn (decision 0316): each
         // object's box, and each chunk's of a heavy mesh, is tested
         // against it first. A heavy mesh seen from afar is drawn from
@@ -1557,7 +1580,9 @@ impl ViewportRenderer {
             .sum();
         let may_keep = setup.keep_surfaces
             && placed >= setup.keep_from_triangles
-            && self.pipelines.keeps_surfaces(device, queue, false);
+            && self
+                .pipelines
+                .keeps_surfaces(device, queue, target.samples, false);
         let print = may_keep.then(|| {
             let parts = draws.iter().zip(&in_view);
             SurfacePrint::of(
@@ -1574,14 +1599,17 @@ impl ViewportRenderer {
                     .collect(),
             )
         });
+        let effects = self.effects_area(setup, target.size, volume.as_ref(), draws, &in_view);
         let mut frame = Frame {
             setup,
-            pipelines: &self.pipelines,
+            pipelines: self.pipelines.set(device, target.samples),
             frame_group: &self.bind_group,
             meshes: &self.meshes,
             outlines: &self.outlines,
             draws,
             in_view: &in_view,
+            effects,
+            fringe: crate::frame::strip_fringe(setup.frame.look.finish, target.samples),
             placements: placements.map(|p| &p.bind_group),
             paint: &self.paint,
             axes: self.axes.as_ref(),
@@ -1622,6 +1650,39 @@ impl ViewportRenderer {
         stats.uploaded_bytes =
             std::mem::size_of::<FrameUniforms>() as u64 + self.uploaded.swap(0, Ordering::Relaxed);
         stats
+    }
+
+    /// The part of an image of `size` pixels that the screen effects can
+    /// change anything in: round the boxes of the surfaces in view, as
+    /// far out as the selection's outline reaches. Without cavity only
+    /// the selected ones count. The whole image without a `volume` to
+    /// test against ([`FrameSetup::cull`] off).
+    fn effects_area(
+        &self,
+        setup: &FrameSetup,
+        size: [u32; 2],
+        volume: Option<&Volume>,
+        draws: &[(MeshDraw, u32)],
+        in_view: &[InView],
+    ) -> Area {
+        let Some(volume) = volume else {
+            return Area::whole(size);
+        };
+        // Two pixels more: a pixel the surface's edge runs through, and
+        // the one that rounding may put it in.
+        let reach = setup.selection_width().ceil() + 2.0;
+        let areas = draws
+            .iter()
+            .zip(in_view)
+            .filter(|((draw, _), seen)| {
+                !seen.faces.is_none() && (setup.show_cavity || draw.selected)
+            })
+            .filter_map(|((draw, _), _)| Some((draw, self.meshes.get(&draw.key)?)))
+            .map(|(draw, mesh)| volume.covers(&draw.model, mesh.bounds, size, reach));
+        areas.reduce(Area::with).unwrap_or(Area {
+            low: [0; 2],
+            high: [0; 2],
+        })
     }
 }
 

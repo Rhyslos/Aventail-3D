@@ -131,6 +131,7 @@ const CLASSIC: Look = Look {
         warmth: 0.0,
         shadows: [[0.0; 4]; render::MAX_SHADOWS],
         shadow_count: 0,
+        finish: false,
     },
 };
 
@@ -146,6 +147,7 @@ fn standard_look() -> Look {
             main_light: 0.25,
             camera_light: 0.42,
             shine: 0.06,
+            finish: true,
             ..CLASSIC.frame
         },
     }
@@ -175,6 +177,7 @@ fn studio_look() -> Look {
             warmth: 0.0,
             shadows,
             shadow_count,
+            finish: true,
         },
     }
 }
@@ -195,6 +198,7 @@ fn dusk_look() -> Look {
             warmth: 1.0,
             shadows,
             shadow_count,
+            finish: true,
         },
     }
 }

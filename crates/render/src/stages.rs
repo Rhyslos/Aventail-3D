@@ -3,12 +3,12 @@
 //! records its draws, and [`STAGES`] runs them in order. Consecutive
 //! stages that draw into the same images share a render pass.
 
-use crate::cull::InView;
+use crate::cull::{Area, InView};
 use crate::frame::FrameSetup;
 use crate::kept::{KeptImage, SurfacePlan};
 use crate::mesh_draw::MeshDraw;
 use crate::paint_textures::PaintTextures;
-use crate::pipelines::{PipelineKind, Pipelines};
+use crate::pipelines::{PipelineKind, PipelineSet};
 use crate::renderer::{GpuBuffer, GpuMesh, GpuOutline, ViewportTarget};
 use std::collections::HashMap;
 
@@ -26,10 +26,10 @@ pub struct FrameStats {
     pub triangles: u64,
     /// One-pixel lines drawn.
     pub lines: u64,
-    /// Draws over the whole view (the backdrop, the grid, cavity, the
-    /// selection's outline).
+    /// Draws over the whole view (the backdrop, the grid) or over all of
+    /// it that objects cover (the screen effects).
     pub whole_view_draws: u32,
-    /// Pixels times samples those whole-view draws cover.
+    /// Pixels times samples those draws cover.
     pub whole_view_samples: u64,
     /// Bytes written to the GPU for this frame: its settings, and
     /// whatever was uploaded since the last frame (placements, meshes).
@@ -81,10 +81,14 @@ impl FrameStats {
 
     /// A draw over the whole of `target`.
     fn whole_view(&mut self, target: &ViewportTarget, vertices: u32) {
+        self.view_part(target, vertices, Area::whole(target.size()));
+    }
+
+    /// A draw over `area` of `target`.
+    fn view_part(&mut self, target: &ViewportTarget, vertices: u32, area: Area) {
         self.triangles(vertices, 1);
         self.whole_view_draws += 1;
-        let [w, h] = target.size();
-        self.whole_view_samples += u64::from(w) * u64::from(h) * u64::from(target.samples());
+        self.whole_view_samples += area.pixels() * u64::from(target.samples());
     }
 }
 
@@ -99,7 +103,8 @@ pub(crate) struct OverlayBuffers {
 /// Everything a frame's stages read.
 pub(crate) struct Frame<'a> {
     pub(crate) setup: &'a FrameSetup,
-    pub(crate) pipelines: &'a Pipelines,
+    /// The pipelines for its image's samples.
+    pub(crate) pipelines: &'a PipelineSet,
     pub(crate) frame_group: &'a wgpu::BindGroup,
     pub(crate) meshes: &'a HashMap<u64, GpuMesh>,
     pub(crate) outlines: &'a HashMap<u64, GpuOutline>,
@@ -107,6 +112,11 @@ pub(crate) struct Frame<'a> {
     pub(crate) draws: &'a [(MeshDraw, u32)],
     /// What of each of them is in view, in the same order.
     pub(crate) in_view: &'a [InView],
+    /// The part of the image the screen effects can change anything in.
+    pub(crate) effects: Area,
+    /// How far past their width strips reach to fade their own sides;
+    /// 0 where they don't.
+    pub(crate) fringe: f32,
     /// The placements' bind group.
     pub(crate) placements: Option<&'a wgpu::BindGroup>,
     pub(crate) paint: &'a PaintTextures,
@@ -254,7 +264,8 @@ pub(crate) trait Stage: Sync {
 pub(crate) struct Backdrop;
 /// Objects' faces and outline shells (decision 0201).
 pub(crate) struct Surfaces;
-/// Cavity and the selection's outline, read from the facing image.
+/// Cavity and the selection's outline, read from the facing image and laid
+/// on in one draw, over the part of the view that objects cover.
 pub(crate) struct ScreenEffects;
 /// The surfaces again as depth alone, pushed a little back, when edges,
 /// dots or the overlay are to lie on them (decision 0318).
@@ -422,19 +433,16 @@ impl Stage for ScreenEffects {
             && (facts.show_cavity || (facts.selection_outline && facts.selected_faces))
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
-        let facts = frame.facts();
+        let area = frame.effects;
+        if area.pixels() == 0 || !use_pipeline(frame, pass, PipelineKind::ScreenEffects) {
+            return;
+        }
+        // Which of the two are on is in the frame's uniforms.
         pass.set_bind_group(1, frame.target.screen_bind_group(), &[]);
-        if facts.show_cavity && use_pipeline(frame, pass, PipelineKind::Cavity) {
-            pass.draw(0..3, 0..1);
-            stats.whole_view(frame.target, 3);
-        }
-        if facts.selection_outline
-            && facts.selected_faces
-            && use_pipeline(frame, pass, PipelineKind::SelectionOutline)
-        {
-            pass.draw(0..3, 0..1);
-            stats.whole_view(frame.target, 3);
-        }
+        let [x, y] = area.low;
+        pass.set_scissor_rect(x, y, area.high[0] - x, area.high[1] - y);
+        pass.draw(0..3, 0..1);
+        stats.view_part(frame.target, 3, area);
     }
 }
 
@@ -457,12 +465,19 @@ impl Stage for Lines {
             pass.draw(0..6, 0..1);
             stats.whole_view(frame.target, 6);
         }
-        if let Some(axes) = frame.axes.filter(|_| setup.show_grid)
-            && use_pipeline(frame, pass, PipelineKind::Lines)
-        {
+        // The axes: strips where lines fade their own sides, otherwise
+        // the GPU's own lines, a pixel wide either way.
+        if let Some(axes) = frame.axes.filter(|_| setup.show_grid) {
             pass.set_vertex_buffer(0, axes.buffer.slice(..));
-            pass.draw(0..axes.count, 0..1);
-            stats.lines(axes.count);
+            if frame.fringe > 0.0 {
+                if use_pipeline(frame, pass, PipelineKind::AxisStrips) {
+                    pass.draw(0..6, 0..axes.count / 2);
+                    stats.triangles(6, axes.count / 2);
+                }
+            } else if use_pipeline(frame, pass, PipelineKind::Lines) {
+                pass.draw(0..axes.count, 0..1);
+                stats.lines(axes.count);
+            }
         }
         if use_pipeline(frame, pass, PipelineKind::MeshWideLines) {
             draw_meshes(frame, pass, MeshPart::WideEdges, stats);

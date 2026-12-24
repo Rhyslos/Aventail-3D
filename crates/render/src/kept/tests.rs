@@ -41,7 +41,7 @@ fn draw() -> MeshDraw {
 }
 
 fn print_of(setup: &FrameSetup, changes: [u64; 4], draws: &[MeshDraw]) -> SurfacePrint {
-    let uniforms = FrameUniforms::for_setup(setup, [640, 400]);
+    let uniforms = FrameUniforms::for_setup(setup, [640, 400], 4);
     let parts = draws.iter().map(|d| SurfacePart::of(d, false)).collect();
     SurfacePrint::of(setup, uniforms, changes, parts)
 }
@@ -189,7 +189,7 @@ fn a_print_holds_everything_the_surfaces_are_drawn_from() {
     // The image's size is in the uniforms.
     let wider = {
         let setup = FrameSetup::new(params());
-        let uniforms = FrameUniforms::for_setup(&setup, [641, 400]);
+        let uniforms = FrameUniforms::for_setup(&setup, [641, 400], 4);
         SurfacePrint::of(
             &setup,
             uniforms,
@@ -246,7 +246,7 @@ fn a_print_holds_everything_the_surfaces_are_drawn_from() {
     // Drawn from its simplified copy or in full.
     let from_copy = {
         let setup = FrameSetup::new(params());
-        let uniforms = FrameUniforms::for_setup(&setup, [640, 400]);
+        let uniforms = FrameUniforms::for_setup(&setup, [640, 400], 4);
         SurfacePrint::of(
             &setup,
             uniforms,

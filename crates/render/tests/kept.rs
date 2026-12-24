@@ -58,7 +58,7 @@ fn gpu() -> Option<Gpu> {
     // app draws every frame whole there, and there is nothing to test.
     let found = found?;
     let trial = ViewportRenderer::new(&found.device, GpuSupport::of(&found.adapter));
-    if !trial.keeps_surfaces_now(&found.device, &found.queue) {
+    if !trial.keeps_surfaces_now(&found.device, &found.queue, 4) {
         let name = found.adapter.get_info().name;
         assert!(
             std::env::var_os("REQUIRE_GPU").is_none(),
@@ -189,7 +189,7 @@ impl World {
             },
         );
         self.upload(gpu, &mut renderer);
-        assert!(renderer.keeps_surfaces_now(&gpu.device, &gpu.queue));
+        assert!(renderer.keeps_surfaces_now(&gpu.device, &gpu.queue, 4));
         renderer
     }
 
@@ -337,15 +337,15 @@ fn this_gpu_copies_images_faithfully() {
         let world = World { samples, ..world() };
         let renderer = world.renderer(&gpu);
         assert!(
-            renderer.keeps_surfaces_now(&gpu.device, &gpu.queue),
+            renderer.keeps_surfaces_now(&gpu.device, &gpu.queue, 4),
             "{samples}"
         );
         // Asked again, it isn't tried again.
-        assert!(renderer.keeps_surfaces_now(&gpu.device, &gpu.queue));
+        assert!(renderer.keeps_surfaces_now(&gpu.device, &gpu.queue, 4));
         // Renderers sharing the pipelines share the answer.
         let other = ViewportRenderer::sharing(&gpu.device, renderer.pipelines());
-        other.try_keeping_surfaces(&gpu.device, &gpu.queue);
-        assert!(other.keeps_surfaces_now(&gpu.device, &gpu.queue));
+        other.try_keeping_surfaces(&gpu.device, &gpu.queue, 4);
+        assert!(other.keeps_surfaces_now(&gpu.device, &gpu.queue, 4));
     }
 }
 
@@ -958,7 +958,7 @@ fn a_gpu_that_copies_wrongly_draws_every_frame_whole() {
     world.overlay = hover(0);
     let mut live = Live::of(&gpu, &world);
     live.renderer.pipelines().never_keep_surfaces();
-    assert!(!live.renderer.keeps_surfaces_now(&gpu.device, &gpu.queue));
+    assert!(!live.renderer.keeps_surfaces_now(&gpu.device, &gpu.queue, 4));
     for n in 0..4 {
         world.overlay = hover(n % 2);
         live.overlay(&gpu, &world);

@@ -164,6 +164,86 @@ impl Volume {
     }
 }
 
+/// The part of an image a screen effect is worked out for, in pixels:
+/// from `low` up to but not including `high` (x, y).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Area {
+    pub(crate) low: [u32; 2],
+    pub(crate) high: [u32; 2],
+}
+
+impl Area {
+    /// The whole of an image of `size` pixels.
+    pub(crate) fn whole(size: [u32; 2]) -> Self {
+        Self {
+            low: [0; 2],
+            high: size,
+        }
+    }
+
+    /// How many pixels it has.
+    pub(crate) fn pixels(&self) -> u64 {
+        let across = |i: usize| u64::from(self.high[i].saturating_sub(self.low[i]));
+        across(0) * across(1)
+    }
+
+    /// The smallest area holding both.
+    pub(crate) fn with(self, other: Self) -> Self {
+        Self {
+            low: [0, 1].map(|i| self.low[i].min(other.low[i])),
+            high: [0, 1].map(|i| self.high[i].max(other.high[i])),
+        }
+    }
+}
+
+impl Volume {
+    /// The part of an image of `size` pixels that `bounds`, a box in a
+    /// mesh's own space placed by `model`, can cover, `reach` pixels
+    /// further out each way. The whole image when it can't be told: no
+    /// box, a corner beside or behind the camera, numbers that aren't
+    /// real.
+    pub(crate) fn covers(
+        &self,
+        model: &Mat4,
+        bounds: Option<Bounds>,
+        size: [u32; 2],
+        reach: f32,
+    ) -> Area {
+        let whole = Area::whole(size);
+        let Some(bounds) = bounds else {
+            return whole;
+        };
+        let model_sizes = sizes_of(model);
+        let mut low = [f32::INFINITY; 2];
+        let mut high = [f32::NEG_INFINITY; 2];
+        for corner in bounds.corners() {
+            let at = self.clip * (*model * corner.extend(1.0));
+            let sizes: Vec4 = self.sizes * (model_sizes * corner.abs().extend(1.0));
+            // Only a corner well in front of the camera has a place on
+            // screen.
+            if !(at.is_finite() && sizes.is_finite() && at.w > sizes.w * 1e-3 && at.w > 0.0) {
+                return whole;
+            }
+            for (i, (place, extent)) in [(at.x, sizes.x), (-at.y, sizes.y)].into_iter().enumerate()
+            {
+                let half = size[i] as f32 * 0.5;
+                let place = place / at.w;
+                // What the GPU's arithmetic can differ by, and the reach.
+                let off = (extent + place.abs() * sizes.w) * ROUNDING / at.w * half + reach;
+                let pixel = (place + 1.0) * half;
+                low[i] = low[i].min(pixel - off);
+                high[i] = high[i].max(pixel + off);
+            }
+        }
+        // Kept inside the image (a number too big becomes its end).
+        let at = |i: usize, v: f32| (v.max(0.0) as u32).min(size[i]);
+        Area {
+            low: [0, 1].map(|i| at(i, low[i].floor())),
+            high: [0, 1].map(|i| at(i, high[i].ceil())),
+        }
+    }
+}
+
 /// Which parts of a list (triangles or edges, in vertex numbers) are
 /// drawn.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -386,9 +466,9 @@ pub(crate) fn in_view(
         seen.faces = faces;
     }
     if wants_edges {
-        // A strip reaches half its width to each side; the GPU's own
-        // lines are a pixel wide.
-        let reach = on_screen((setup.edge_width() * 0.5).max(1.0));
+        // A strip reaches half its width to each side, and its fringe
+        // past that; the GPU's own lines are a pixel wide.
+        let reach = on_screen((setup.edge_width() * 0.5 + crate::frame::MOST_FRINGE).max(1.0));
         seen.edges = runs(
             volume,
             &draw.model,

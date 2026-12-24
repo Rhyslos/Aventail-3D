@@ -21,6 +21,14 @@ impl LineVertex {
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
     };
+
+    /// The same list read a line at a time, two records each: one end and
+    /// its colour, and the other end.
+    pub(crate) const PAIR_LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+        array_stride: 2 * std::mem::size_of::<LineVertex>() as wgpu::BufferAddress,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4, 2 => Float32x3],
+    };
 }
 
 /// One overlay sprite: a point drawn as a small dot, or a thick line, both
