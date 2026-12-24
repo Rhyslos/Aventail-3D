@@ -533,6 +533,7 @@ impl View {
             environment: super::Environment::default(),
             exposure: 0.0,
             high_contrast: false,
+            smoothing: super::Smoothing::default(),
             look: super::SceneLook::CLASSIC,
             outline_selection: true,
         }

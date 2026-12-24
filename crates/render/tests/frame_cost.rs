@@ -7,6 +7,10 @@
 //! `|` (`FRAME_ROWS="Empty: backdrop and grid|behind|seen close"`), for a
 //! quick look at a few; without it every row is drawn.
 //!
+//! `FRAME_CLASSIC=1` draws as the Classic look does, without the finer
+//! finish (lines that fade their own sides, no steps in the backdrop,
+//! highlights that roll off), and `FRAME_FULL=1` every shape in full.
+//!
 //! On a machine without a graphics card the frames are drawn by Mesa's
 //! software driver (lavapipe), on the processor: compare one row with
 //! another, never read them as frame rates to expect. The counts
@@ -220,6 +224,13 @@ fn hover_overlay(n: u32) -> Overlay {
     overlay
 }
 
+/// Whether frames are drawn with the finer finish of every look but
+/// Classic (decision 0316): yes, unless `FRAME_CLASSIC` is set, to
+/// compare.
+fn finish() -> bool {
+    std::env::var_os("FRAME_CLASSIC").is_none()
+}
+
 /// The frame of `row` in an image of `size`.
 fn setup(row: &Row, size: [u32; 2]) -> FrameSetup {
     let camera = row.camera;
@@ -233,7 +244,10 @@ fn setup(row: &Row, size: [u32; 2]) -> FrameSetup {
         fine_spacing: None,
         flat_height: None,
         grid_plane: render::GROUND_PLANE,
-        look: FrameLook::default(),
+        look: FrameLook {
+            finish: finish(),
+            ..FrameLook::default()
+        },
     };
     FrameSetup {
         show_grid: row.grid,
@@ -411,7 +425,10 @@ fn frame_cost_check() {
             },
         );
         set_heavy(&device, &mut renderer, &heavy, copy_ref);
-        assert!(renderer.keeps_surfaces_now(&device, &queue), "copies work");
+        assert!(
+            renderer.keeps_surfaces_now(&device, &queue, samples),
+            "copies work"
+        );
         let target = renderer.create_target(&device, [1280, 800]);
         for (h, hover) in hovers.iter().enumerate() {
             let mut draw = plain(HEAVY, Mat4::IDENTITY);

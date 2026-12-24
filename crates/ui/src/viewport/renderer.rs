@@ -88,6 +88,9 @@ pub struct ViewportView {
     /// Whether the selection is drawn larger with a dark rim (Settings →
     /// Interface → High contrast; decision 0126).
     pub high_contrast: bool,
+    /// How smooth edges are drawn (Settings → Viewport → Smoothing,
+    /// decision 0316).
+    pub smoothing: super::Smoothing,
     /// The viewport look (decision 0230): lights, grid and backdrop; the
     /// backdrop's colours are also in `sky_top`, `sky_horizon` and
     /// `ground`.
@@ -137,6 +140,7 @@ impl ViewportView {
             exposure,
             pixels_per_point,
             high_contrast,
+            smoothing,
             look,
             outline_selection,
         } = self;
@@ -174,6 +178,7 @@ impl ViewportView {
             && *exposure == other.exposure
             && *pixels_per_point == other.pixels_per_point
             && *high_contrast == other.high_contrast
+            && *smoothing == other.smoothing
             && *look == other.look
             && *outline_selection == other.outline_selection
     }
@@ -227,6 +232,7 @@ impl ViewportView {
             exposure,
             pixels_per_point,
             high_contrast,
+            smoothing,
             look,
             outline_selection,
         } = self;
@@ -262,6 +268,7 @@ impl ViewportView {
             && *exposure == other.exposure
             && *pixels_per_point == other.pixels_per_point
             && *high_contrast == other.high_contrast
+            && *smoothing == other.smoothing
             && *look == other.look
             && *outline_selection == other.outline_selection
     }

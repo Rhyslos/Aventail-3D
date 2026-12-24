@@ -130,6 +130,15 @@ jobs:
       - run: cargo test --locked -p render --test far
         env:
           REQUIRE_GPU: "1"
+      # Clean outlines (decision 0318), smooth lines, highlights and
+      # backdrop, and the Smoothing setting changed while tabs and previews
+      # are open (decision 0316).
+      - run: cargo test --locked -p render --test silhouette --test smoothing
+        env:
+          REQUIRE_GPU: "1"
+      - run: cargo test --locked -p app --lib smoothing
+        env:
+          REQUIRE_GPU: "1"
       # Reference images of the main panels and windows (decision 0126),
       # drawn on the same software GPU they were made with.
       - run: cargo test --locked -p ui --lib reference_

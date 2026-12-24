@@ -392,6 +392,7 @@ impl MaterialEditor {
         let lighting = self.preview.lighting;
         let view = crate::viewport::ViewportView {
             slot,
+            smoothing: self.preview.smoothing,
             ..preview_view(
                 scene,
                 navigator,

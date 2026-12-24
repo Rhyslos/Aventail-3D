@@ -131,6 +131,7 @@ const CLASSIC: Look = Look {
         warmth: 0.0,
         shadows: [[0.0; 4]; render::MAX_SHADOWS],
         shadow_count: 0,
+        finish: false,
     },
 };
 
@@ -146,6 +147,7 @@ fn standard_look() -> Look {
             main_light: 0.25,
             camera_light: 0.42,
             shine: 0.06,
+            finish: true,
             ..CLASSIC.frame
         },
     }
@@ -175,6 +177,7 @@ fn studio_look() -> Look {
             warmth: 0.0,
             shadows,
             shadow_count,
+            finish: true,
         },
     }
 }
@@ -195,6 +198,7 @@ fn dusk_look() -> Look {
             warmth: 1.0,
             shadows,
             shadow_count,
+            finish: true,
         },
     }
 }
@@ -230,6 +234,8 @@ struct Scene {
     /// Painted textures under keys 1 to 3 (the second and third tinted),
     /// and the numbered checker image.
     textures: bool,
+    /// Samples a pixel: 4, or 1 as with Smoothing off.
+    samples: u32,
 }
 
 fn camera() -> Camera {
@@ -250,6 +256,7 @@ fn scene(objects: Vec<Object>) -> Scene {
         edge_width: 1.0,
         selection: ([0.0; 3], 0.0),
         textures: false,
+        samples: 4,
     }
 }
 
@@ -699,7 +706,107 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         }
     }));
     culling_scenes(&mut list);
+    smoothing_scenes(&mut list);
     list
+}
+
+/// The scenes for smoother lines and highlights (the viewport overhaul,
+/// milestone 5): edges, dots, the overlay, the grid and the axes at
+/// shallow slopes, with a selected ball, drawn with four samples a pixel
+/// and (Smoothing off) with one; and white shapes under the standard and
+/// the studio light, whose highlights roll off.
+fn smoothing_scenes(list: &mut Vec<(&'static str, Scene)>) {
+    // Turned a little, so its edges cross the pixels at shallow slopes.
+    let turned = Mat4::from_rotation_z(0.12);
+    let at = |x, y, z| turned.transform_point3(Vec3::new(x, y, z));
+    let lines = |samples| {
+        let accent = [0.9, 0.45, 0.05, 1.0];
+        let mut overlay = Overlay::default();
+        overlay.triangle(
+            [
+                at(-50.0, -50.0, 100.0),
+                at(50.0, -50.0, 100.0),
+                at(50.0, 50.0, 100.0),
+            ],
+            [0.9, 0.45, 0.05, 0.45],
+        );
+        overlay.line(at(-50.0, -50.0, 100.0), at(50.0, -50.0, 100.0), 4.5, accent);
+        overlay.line(
+            at(50.0, -50.0, 0.0),
+            at(50.0, -50.0, 100.0),
+            2.0,
+            [0.25, 0.75, 0.95, 0.7],
+        );
+        overlay.point(at(-50.0, -50.0, 100.0), 11.0, accent);
+        overlay.line_on_top(
+            Vec3::new(-90.0, -70.0, 10.0),
+            Vec3::new(120.0, -60.0, 30.0),
+            1.5,
+            [0.2, 0.75, 0.95, 0.95],
+        );
+        Scene {
+            look: standard_look(),
+            show_cavity: true,
+            selection: ([0.9, 0.45, 0.05], 2.0),
+            overlay,
+            samples,
+            ..scene(vec![
+                object(
+                    cube(),
+                    MeshDraw {
+                        edges: true,
+                        edge_color: [0.95, 0.95, 0.97, 0.7],
+                        points: Some(([0.85, 0.85, 0.85, 0.95], 6.0)),
+                        ..plain(turned)
+                    },
+                ),
+                object(
+                    ball(),
+                    MeshDraw {
+                        selected: true,
+                        ..plain(Mat4::from_translation(AT_BALL))
+                    },
+                ),
+            ])
+        }
+    };
+    list.push(("smooth_lines", lines(4)));
+    list.push(("smooth_lines_off", lines(1)));
+    // The wireframe with nothing behind it.
+    list.push((
+        "smooth_wireframe",
+        Scene {
+            look: standard_look(),
+            show_faces: false,
+            ..scene(vec![
+                object(
+                    cube(),
+                    MeshDraw {
+                        edges: true,
+                        edge_color: [0.85, 0.86, 0.9, 0.75],
+                        ..plain(turned)
+                    },
+                ),
+                object(
+                    ball(),
+                    MeshDraw {
+                        edges: true,
+                        edge_color: [0.85, 0.86, 0.9, 0.75],
+                        ..plain(Mat4::from_translation(AT_BALL))
+                    },
+                ),
+            ])
+        },
+    ));
+    let white = |look| Scene {
+        look,
+        ..scene(cube_and_ball(|m| MeshDraw {
+            palette: palette_of(&[[1.0; 3]]),
+            ..plain(m)
+        }))
+    };
+    list.push(("white_standard", white(standard_look())));
+    list.push(("white_studio", white(studio_look())));
 }
 
 /// A ball of 201 600 triangles (about 100 000 four-sided polygons): a
@@ -1078,8 +1185,21 @@ fn draw_plain(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
 /// Draws `scene` with what is out of view left out (`cull`) or
 /// everything drawn, its meshes cut as the scene says or all `whole`.
 fn draw_as(gpu: &Gpu, scene: &Scene, cull: bool, whole: bool) -> (Vec<u8>, FrameStats) {
+    let how = (scene.look.frame.finish, scene.samples);
+    draw_finished(gpu, scene, cull, whole, how)
+}
+
+/// The same with the finer finish or without, and with `samples` samples
+/// a pixel (decision 0316), whatever the scene says.
+fn draw_finished(
+    gpu: &Gpu,
+    scene: &Scene,
+    cull: bool,
+    whole: bool,
+    (finish, samples): (bool, u32),
+) -> (Vec<u8>, FrameStats) {
     let mut renderer = ViewportRenderer::new(&gpu.device, GpuSupport::of(&gpu.adapter));
-    let target = renderer.create_target(&gpu.device, SIZE);
+    let target = renderer.create_target_with(&gpu.device, SIZE, samples);
     if scene.textures {
         for key in 1..=3 {
             let rgba = paint_texture(key);
@@ -1128,7 +1248,10 @@ fn draw_as(gpu: &Gpu, scene: &Scene, cull: bool, whole: bool) -> (Vec<u8>, Frame
         fine_spacing: None,
         flat_height: scene.camera.ortho_height,
         grid_plane: scene.grid_plane,
-        look: scene.look.frame,
+        look: FrameLook {
+            finish,
+            ..scene.look.frame
+        },
     };
     let setup = FrameSetup {
         show_faces: scene.show_faces,
@@ -1153,18 +1276,22 @@ fn draw_as(gpu: &Gpu, scene: &Scene, cull: bool, whole: bool) -> (Vec<u8>, Frame
 fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
     Some(match name {
         // The backdrop, the grid and the axes, in two passes.
+        // (The axes' 500 pieces are two triangles each, not one-pixel
+        // lines, where lines fade their own sides: the finer finish.)
         "empty" => (2, 3, 3, 2),
         // The cube's 12 triangles and the ball's 528.
-        "classic" | "standard_look" | "studio_look" | "dusk_look" | "painted" | "checker"
-        | "stretch" | "vertex_colours" => (2, 5, 543, 2),
+        "classic" | "painted" | "checker" | "stretch" | "vertex_colours" => (2, 5, 543, 2),
+        "standard_look" | "studio_look" | "dusk_look" | "white_standard" | "white_studio" => {
+            (2, 5, 1_543, 2)
+        }
         // Cavity: a third pass and one more draw over the view.
         "cavity" => (3, 6, 720, 3),
         "cavity_close" => (3, 6, 9_216, 3),
         "selection_outline" => (3, 6, 544, 3),
         // The ball close: cavity and the selection's outline over the
         // view; with its edges, the ball again behind them.
-        "round_outline" => (3, 6, 533, 4),
-        "round_outline_wires" => (4, 8, 2165, 4),
+        "round_outline" => (3, 5, 1_532, 3),
+        "round_outline_wires" => (4, 7, 3_164, 3),
         // Each edge two triangles. The surfaces are drawn again as the
         // depth their edges are hidden behind (decision 0318): a third
         // pass, two more draws and their 540 triangles again.
@@ -1177,7 +1304,7 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         "overlay" => (3, 8, 36, 2),
         "matcaps" => (2, 6, 1587, 2),
         // The outline shell's 12 triangles.
-        "outlines" => (2, 6, 555, 2),
+        "outlines" => (2, 6, 1_555, 2),
         // Milestone 3's scenes, with what is out of view left out. Where
         // edges or dots are shown, the surfaces are drawn again behind
         // them (decision 0318): a third pass.
@@ -1188,13 +1315,18 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         // The backdrop, the grid and the cube, and the cube again behind
         // the lines: of the two balls out of view, nothing.
         "behind_the_camera" => (3, 5, 27, 2),
-        "dense_whole" => (3, 6, 201_616, 3),
+        "dense_whole" => (3, 6, 202_616, 3),
         // The ball from its simplified copy: a seventh of its 201 600
         // triangles, and the cube's 12.
-        "far_heavy" => (3, 6, 29_100, 3),
+        "far_heavy" => (3, 6, 30_100, 3),
         "dense_close" => (3, 9, 684_691, 2),
         "painted_slots" => (2, 9, 7_327, 2),
         "doubled_faces" => (2, 7, 3_239, 2),
+        // The cube and the ball twice (the second time behind the lines),
+        // the cube's edges, dots and overlay, the axes, and one draw for
+        // cavity and the selection's outline.
+        "smooth_lines" | "smooth_lines_off" => (4, 13, 2_165, 3),
+        "smooth_wireframe" => (2, 5, 2_131, 2),
         _ => return None,
     })
 }
@@ -1361,6 +1493,14 @@ fn leaving_out_what_is_out_of_view_changes_no_pixel() {
         let (kept, stats) = draw(&gpu, &scene);
         let (all, everything) = draw_as(&gpu, &scene, false, false);
         assert!(kept == all, "{name}: leaving out changed the picture");
+        // The same with the finish turned round, whose lines reach further
+        // or less far, and without several samples a pixel.
+        let finish = scene.look.frame.finish;
+        for how in [(!finish, scene.samples), (finish, 1), (!finish, 1)] {
+            let (kept, _) = draw_finished(&gpu, &scene, true, false, how);
+            let (all, _) = draw_finished(&gpu, &scene, false, false, how);
+            assert!(kept == all, "{name}, {how:?}: leaving out changed it");
+        }
         // And against the plain way, every mesh whole: the same but for
         // a level's rounding where see-through edges overlap and are
         // drawn in another order.

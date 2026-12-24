@@ -31,6 +31,7 @@ Keys are written as on Windows and Linux; on a Mac, Ctrl is Cmd. Menu paths use 
 - **Orbit and zoom around the point under the mouse** (switchable in Settings).
 - **Frame:** H frames everything, Z the selection.
 - **Views:** F1 perspective, F2 top, F3 right, F4 front, F5 all four; middle click switches one or four; **P** perspective or orthographic.
+- **Smoothing** (Settings → Viewport, decision 0316): Automatic (standard: 4×, or Off when the computer draws without a graphics card), 4× or Off, for every view and the Material preview, at once. Edges, lines, dots, the grid and the axes are smooth in all three.
 - **View dice:** click a face, edge or corner to look from there; Ctrl + click for the opposite side; Ctrl while orbiting snaps to its views.
 - **Shading:** Shaded or Wireframe, and the **Edges** switch, ticked by the Points, Edges and Polygons modes; with it off, the selection is outlined (bottom-left button or **Display**) ([how shapes are drawn](manual/viewport-display.md)).
 - **Display menu:** Cavity (on as standard), Show hard edges, Show seams, Show normals, Show collision (every object's collision shapes outlined, not only the selected; [collision shapes](manual/collision-shapes.md)), Show triangles (faint lines inside every shown shape's polygons where the export cuts them into triangles; [triangles](manual/triangulate.md)), and **Surface**: Colours, Checker, Numbered checker (always blue to green), Stretch.

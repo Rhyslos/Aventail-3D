@@ -383,6 +383,137 @@ fn the_view_is_drawn_with_the_chosen_look() {
 }
 
 #[test]
+fn smoothing_is_automatic_as_standard_and_settings_change_it() {
+    // Decision 0316: Settings → Viewport → Smoothing.
+    use crate::viewport::Smoothing;
+    let mut harness = fresh();
+    let chosen = |h: &Harness<'static, State>| {
+        let drawn = h.state().renderer.drawn.last().expect("a view drawn");
+        let option = h.state().workbench.viewport.options().smoothing;
+        assert_eq!(drawn.smoothing, option, "the view is drawn with it");
+        option
+    };
+    assert_eq!(chosen(&harness), Smoothing::Automatic);
+    open(&mut harness);
+    section(&mut harness, "Viewport");
+    assert!(
+        harness
+            .query_by_label(crate::settings::SMOOTHING_HEADING)
+            .is_some()
+    );
+    harness.get_by_label("4×").click();
+    harness.run();
+    assert_eq!(chosen(&harness), Smoothing::Four);
+    // The first Off on the page: Steady frame rate, below, has one too.
+    harness.get_all_by_label("Off").next().unwrap().click();
+    harness.run();
+    assert_eq!(chosen(&harness), Smoothing::Off);
+    harness.get_by_label("Automatic").click();
+    harness.run();
+    assert_eq!(chosen(&harness), Smoothing::Automatic);
+    harness.get_by_label("4×").click();
+    harness.run();
+    harness.get_by_label_contains("Restore standard").click();
+    harness.run();
+    assert_eq!(chosen(&harness), Smoothing::Automatic);
+}
+
+#[test]
+fn each_smoothing_draws_its_samples_and_automatic_minds_the_graphics_card() {
+    use crate::viewport::Smoothing;
+    for (choice, with_a_card, without) in [
+        (Smoothing::Automatic, 4, 1),
+        (Smoothing::Four, 4, 4),
+        (Smoothing::Off, 1, 1),
+    ] {
+        assert_eq!(choice.samples(false), with_a_card, "{choice:?}");
+        assert_eq!(choice.samples(true), without, "{choice:?}");
+        assert!(!choice.label().is_empty() && !choice.explanation().is_empty());
+    }
+}
+
+#[test]
+fn smoothing_is_remembered_and_an_unknown_value_reads_as_automatic() {
+    use crate::viewport::{Smoothing, ViewOptions};
+    for smoothing in Smoothing::ALL {
+        let options = ViewOptions {
+            smoothing,
+            four_views: true,
+            ..ViewOptions::default()
+        };
+        let text = ron::to_string(&options).unwrap();
+        assert_eq!(ron::from_str::<ViewOptions>(&text).unwrap(), options);
+        assert_eq!(
+            ron::from_str::<Smoothing>(&ron::to_string(&smoothing).unwrap()).unwrap(),
+            smoothing
+        );
+    }
+    // Options saved before it: Automatic.
+    let old: ViewOptions = ron::from_str("(four_views: true)").unwrap();
+    assert_eq!(old.smoothing, Smoothing::Automatic);
+    // A value this version doesn't know: Automatic, and the options
+    // beside it are kept.
+    for unknown in ["Eight", "Temporal", "automatic", "Auto", "off"] {
+        let text = format!("(smoothing: {unknown}, four_views: true)");
+        let read: ViewOptions = ron::from_str(&text).unwrap();
+        assert_eq!(read.smoothing, Smoothing::Automatic, "{unknown}");
+        assert!(read.four_views, "{unknown}");
+    }
+}
+
+#[test]
+fn random_saved_smoothings_never_panic() {
+    // A fuzz test: whatever word the settings file holds there, the view
+    // options are read, and any other text gives options or an error.
+    use crate::viewport::{Smoothing, ViewOptions};
+    let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for _ in 0..2000 {
+        let length = 1 + next() % 12;
+        let word: String = (0..length)
+            .map(|_| char::from(b'A' + (next() % 26) as u8))
+            .collect();
+        let read = ron::from_str::<Smoothing>(&word).unwrap();
+        assert_eq!(read, Smoothing::Automatic, "{word}");
+    }
+    let pieces = [
+        "smoothing",
+        ":",
+        "(",
+        ")",
+        ",",
+        "Four",
+        "Off",
+        "Automatic",
+        "4",
+        "\"",
+        "Some(",
+        "[",
+        "]",
+        "-1",
+        "1e99",
+        " ",
+        "×",
+        "true",
+    ];
+    for _ in 0..3000 {
+        let mut text = String::new();
+        for _ in 0..(next() % 12) {
+            text.push_str(pieces[(next() % pieces.len() as u64) as usize]);
+        }
+        if let Ok(options) = ron::from_str::<ViewOptions>(&text) {
+            assert!(Smoothing::ALL.contains(&options.smoothing), "{text}");
+        }
+        let _ = ron::from_str::<Smoothing>(&text);
+    }
+}
+
+#[test]
 fn the_paint_page_keeps_drawing_steadily_and_settings_change_when() {
     // Decision 0231: some variable-refresh screens flicker when the app
     // draws only as the mouse moves.
@@ -446,6 +577,9 @@ fn the_paint_page_keeps_drawing_steadily_and_settings_change_when() {
             .query_by_label(crate::settings::STEADY_HEADING)
             .is_some()
     );
+    // Further down the page than the window shows at first.
+    harness.get_by_label("Always").scroll_to_me();
+    harness.run();
     harness.get_by_label("Always").click();
     harness.step();
     assert_eq!(

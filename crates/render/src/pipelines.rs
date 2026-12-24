@@ -9,7 +9,7 @@ use crate::outline::OutlineVertex;
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, FACING_FORMAT, SHADER_SOURCE};
 use crate::streams::{ColdVertex, HotVertex};
 use std::cell::Cell;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// The kinds of geometry the viewport draws.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -21,6 +21,9 @@ pub(crate) enum PipelineKind {
     Grid,
     /// See-through lines hidden behind solids: the axes.
     Lines,
+    /// The axes as strips that fade their own sides (decision 0316),
+    /// where lines do.
+    AxisStrips,
     /// The overlay's see-through tinted triangles, laid on faces.
     Tints,
     /// The overlay's points and thick lines, a fixed size on screen.
@@ -45,12 +48,9 @@ pub(crate) enum PipelineKind {
     MeshPoints,
     /// An object's outline shell (decision 0201).
     MeshOutline,
-    /// Cavity: one triangle over the view, brightening ridges and
-    /// darkening creases (reads the facing image).
-    Cavity,
-    /// The selection's outline (decision 0220): one triangle over the
-    /// view, after cavity, reading the facing image as cavity does.
-    SelectionOutline,
+    /// Cavity and over it the selection's outline (decision 0220): one
+    /// triangle over what the objects cover, reading the facing image.
+    ScreenEffects,
     /// Objects' faces again, as depth alone and pushed a little back:
     /// what edges, dots and the overlay are hidden behind, so they lie
     /// cleanly on the surfaces they belong to (decision 0318).
@@ -72,6 +72,8 @@ pub(crate) enum VertexInput {
     None,
     /// [`LineVertex`] records.
     Line,
+    /// The same, two at a time: a line an instance.
+    LinePair,
     /// [`Sprite`] records, one a sprite.
     Sprite,
     /// A mesh's two streams side by side: [`HotVertex`] and
@@ -220,6 +222,14 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
         )
     },
     see_through(
+        PipelineKind::AxisStrips,
+        "axis strip pipeline",
+        "axis_strip_vs",
+        "edge_fs",
+        VertexInput::LinePair,
+        Layout::Frame,
+    ),
+    see_through(
         PipelineKind::Tints,
         "overlay tint pipeline",
         "line_vs",
@@ -293,7 +303,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
             PipelineKind::MeshWideLines,
             "object wide edge pipeline",
             "mesh_wide_line_vs",
-            "line_fs",
+            "edge_fs",
             VertexInput::None,
             Layout::WideEdges,
         )
@@ -302,7 +312,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
         PipelineKind::MeshPoints,
         "object point pipeline",
         "mesh_point_vs",
-        "sprite_fs",
+        "mesh_point_fs",
         VertexInput::MeshPoint,
         Layout::Object,
     ),
@@ -322,21 +332,10 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
     PipelineSpec {
         depth: Depth::None,
         ..see_through(
-            PipelineKind::Cavity,
-            "cavity pipeline",
-            "cavity_vs",
-            "cavity_fs",
-            VertexInput::None,
-            Layout::Screen,
-        )
-    },
-    PipelineSpec {
-        depth: Depth::None,
-        ..see_through(
-            PipelineKind::SelectionOutline,
-            "selection outline pipeline",
-            "cavity_vs",
-            "selection_fs",
+            PipelineKind::ScreenEffects,
+            "screen effects pipeline",
+            "effects_vs",
+            "effects_fs",
             VertexInput::None,
             Layout::Screen,
         )
@@ -408,7 +407,6 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
 /// of any slope.
 pub(crate) const FACES_BEHIND_LINES: (i32, f32) = (4, 2.0);
 
-#[cfg(test)]
 impl PipelineKind {
     /// Its entry in [`SPECS`].
     pub(crate) fn spec(self) -> &'static PipelineSpec {
@@ -479,7 +477,9 @@ impl PipelineSpec {
 /// What the GPU can do that the renderer depends on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GpuSupport {
-    /// Samples per pixel for smooth edges: 4, or 1 for none.
+    /// The most samples per pixel it draws with, for smooth edges: 4, or
+    /// 1 for none. An image can be asked for with fewer
+    /// ([`crate::ViewportRenderer::create_target_with`]).
     pub sample_count: u32,
     /// Whether vertex shaders can read storage buffers (wgpu's
     /// `VERTEX_STORAGE`): edges are then drawn as strips a set width
@@ -509,9 +509,17 @@ thread_local! {
 /// device and shared (an [`Arc`], [`crate::ViewportRenderer::sharing`]) by
 /// every renderer on it: the views of every scene tab and the Material
 /// mode's previews.
+///
+/// A pipeline draws into images of one number of samples a pixel only, so
+/// there is a set of them for each (`PipelineSet`), made the first time
+/// an image with that many is drawn and kept: the Smoothing setting can
+/// change while the app runs, each frame drawing with the set its own
+/// image needs, and nothing else a renderer holds depends on it.
 #[derive(Debug)]
 pub struct Pipelines {
     sample_count: u32,
+    shader: wgpu::ShaderModule,
+    layouts: PipelineLayouts,
     vertex_storage: bool,
     pub(crate) frame_layout: wgpu::BindGroupLayout,
     pub(crate) object_layout: wgpu::BindGroupLayout,
@@ -519,19 +527,58 @@ pub struct Pipelines {
     pub(crate) edge_layout: wgpu::BindGroupLayout,
     /// How the screen effects read a target's facing image.
     pub(crate) screen_layout: wgpu::BindGroupLayout,
-    /// By [`PipelineKind`]; `None` where the GPU can't run it.
-    pipelines: Vec<Option<wgpu::RenderPipeline>>,
+    /// The sets for one sample a pixel and for several.
+    sets: [OnceLock<PipelineSet>; 2],
+    /// Finding what is under the mouse draws into an image of its own,
+    /// always with one sample.
+    pick: wgpu::RenderPipeline,
     /// Bytes between objects' placements in a uniform buffer (the GPU's
     /// alignment for them).
     pub(crate) object_stride: u64,
-    /// Whether this GPU copies a multisampled image faithfully, tried
-    /// once: surfaces are only kept between frames if it does (decision
-    /// 0316).
-    copies: crate::kept::CopyTrial,
+    /// Whether this GPU copies an image of one sample a pixel, and of
+    /// several, faithfully, each tried once: surfaces are only kept
+    /// between frames if it does (decision 0316).
+    copies: [crate::kept::CopyTrial; 2],
+}
+
+/// The pipeline layouts, by [`Layout`].
+#[derive(Debug)]
+struct PipelineLayouts {
+    frame: wgpu::PipelineLayout,
+    object: wgpu::PipelineLayout,
+    wide: wgpu::PipelineLayout,
+    screen: wgpu::PipelineLayout,
+}
+
+impl PipelineLayouts {
+    fn get(&self, layout: Layout) -> &wgpu::PipelineLayout {
+        match layout {
+            Layout::Frame => &self.frame,
+            Layout::Object => &self.object,
+            Layout::WideEdges => &self.wide,
+            Layout::Screen => &self.screen,
+        }
+    }
+}
+
+/// Every pipeline for images of one number of samples a pixel.
+#[derive(Debug)]
+pub(crate) struct PipelineSet {
+    /// By [`PipelineKind`]; `None` where the GPU can't run it, and for
+    /// picking, which isn't drawn into a view's images.
+    pipelines: Vec<Option<wgpu::RenderPipeline>>,
+}
+
+impl PipelineSet {
+    /// The pipeline for `kind`, if the GPU can run it.
+    pub(crate) fn get(&self, kind: PipelineKind) -> Option<&wgpu::RenderPipeline> {
+        self.pipelines.get(kind as usize).and_then(Option::as_ref)
+    }
 }
 
 impl Pipelines {
-    /// Makes the shader and every pipeline on `device`. A broken entry in
+    /// Makes the shader and the pipelines' layouts on `device`; the
+    /// pipelines follow when they are first drawn with. A broken entry in
     /// the table stops a debug build with a plain message.
     pub fn new(device: &wgpu::Device, support: GpuSupport) -> Arc<Self> {
         let sample_count = if support.sample_count == 4 { 4 } else { 1 };
@@ -638,38 +685,64 @@ impl Pipelines {
             &[&frame_layout, &object_layout, &edge_layout],
         );
         let screen = pipeline_layout("screen effects layout", &[&frame_layout, &screen_layout]);
-        let pipelines = SPECS
-            .iter()
-            .map(|spec| {
-                if spec.needs_vertex_storage && !vertex_storage {
-                    return None;
-                }
-                let layout = match spec.layout {
-                    Layout::Frame => &frame_only,
-                    Layout::Object => &object,
-                    Layout::WideEdges => &wide,
-                    Layout::Screen => &screen,
-                };
-                Some(build(device, layout, &shader, sample_count, spec))
-            })
-            .collect();
+        let layouts = PipelineLayouts {
+            frame: frame_only,
+            object,
+            wide,
+            screen,
+        };
+        let pick = PipelineKind::MeshPickDepth.spec();
+        let pick = build(device, layouts.get(pick.layout), &shader, 1, pick);
         let alignment = u64::from(device.limits().min_uniform_buffer_offset_alignment).max(1);
         let size = std::mem::size_of::<ObjectUniforms>() as u64;
         Arc::new(Self {
             sample_count,
+            shader,
+            layouts,
             vertex_storage,
             frame_layout,
             object_layout,
             edge_layout,
             screen_layout,
-            pipelines,
+            sets: Default::default(),
+            pick,
             object_stride: size.div_ceil(alignment) * alignment,
-            copies: crate::kept::CopyTrial::default(),
+            copies: Default::default(),
         })
     }
 
-    /// Whether surfaces can be kept between frames on this GPU: whether
-    /// a copy of a multisampled image came out right. The first call
+    /// The samples a pixel an image gets when `wanted` are asked for:
+    /// as many as the GPU draws with, or 1.
+    pub fn samples(&self, wanted: u32) -> u32 {
+        if wanted > 1 { self.sample_count } else { 1 }
+    }
+
+    /// The pipelines for images of `samples` samples a pixel, made now if
+    /// none were drawn before.
+    pub(crate) fn set(&self, device: &wgpu::Device, samples: u32) -> &PipelineSet {
+        self.sets[usize::from(samples > 1)].get_or_init(|| PipelineSet {
+            pipelines: SPECS
+                .iter()
+                .map(|spec| {
+                    let left_out = spec.targets == Targets::DepthOnly
+                        || (spec.needs_vertex_storage && !self.vertex_storage);
+                    (!left_out).then(|| {
+                        let layout = self.layouts.get(spec.layout);
+                        build(device, layout, &self.shader, samples, spec)
+                    })
+                })
+                .collect(),
+        })
+    }
+
+    /// The pipeline that finds what is under the mouse.
+    pub(crate) fn pick(&self) -> &wgpu::RenderPipeline {
+        &self.pick
+    }
+
+    /// Whether surfaces of a view with `samples` samples a pixel can be
+    /// kept between frames on this GPU: whether
+    /// a copy of such an image came out right. The first call
     /// sends a tiny trial copy to the GPU and answers no; later calls
     /// look whether it is back, without waiting unless `wait` (tests).
     /// Until it is, and for good if it came out wrong, every frame is
@@ -678,24 +751,22 @@ impl Pipelines {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        samples: u32,
         wait: bool,
     ) -> bool {
-        self.copies.works(device, queue, self.sample_count, wait)
+        self.copies[usize::from(samples > 1)].works(device, queue, samples, wait)
     }
 
     /// Never keeps surfaces between frames from now on, as on a GPU
     /// whose trial copy came out wrong: every frame is drawn whole. For
     /// tests, and for ruling keeping out when a picture looks stale.
     pub fn never_keep_surfaces(&self) {
-        self.copies.distrust();
+        for trial in &self.copies {
+            trial.distrust();
+        }
     }
 
-    /// The pipeline for `kind`, if the GPU can run it.
-    pub(crate) fn get(&self, kind: PipelineKind) -> Option<&wgpu::RenderPipeline> {
-        self.pipelines.get(kind as usize).and_then(Option::as_ref)
-    }
-
-    /// Samples per pixel the pipelines draw with.
+    /// The most samples per pixel it draws with.
     pub fn sample_count(&self) -> u32 {
         self.sample_count
     }
@@ -746,6 +817,7 @@ fn build(
     let buffers: &[Option<wgpu::VertexBufferLayout<'static>>] = match spec.input {
         VertexInput::None => &[],
         VertexInput::Line => &[Some(LineVertex::LAYOUT)],
+        VertexInput::LinePair => &[Some(LineVertex::PAIR_LAYOUT)],
         VertexInput::Sprite => &[Some(Sprite::LAYOUT)],
         VertexInput::Mesh => &[Some(HotVertex::LAYOUT), Some(ColdVertex::LAYOUT)],
         VertexInput::MeshPlaces => &[Some(HotVertex::PLACE_LAYOUT)],
@@ -766,7 +838,6 @@ fn build(
             write_mask: wgpu::ColorWrites::ALL,
         }),
     ];
-    let depth_only = spec.targets == Targets::DepthOnly;
     let depth_stencil = match spec.depth {
         Depth::None => None,
         depth => Some(wgpu::DepthStencilState {
@@ -803,7 +874,7 @@ fn build(
         },
         depth_stencil,
         multisample: wgpu::MultisampleState {
-            count: if depth_only { 1 } else { sample_count },
+            count: sample_count,
             ..Default::default()
         },
         fragment: spec.fragment.map(|entry| wgpu::FragmentState {
@@ -869,7 +940,7 @@ mod tests {
             },
             PipelineSpec {
                 targets: Targets::ColourAndFacing,
-                ..*PipelineKind::Cavity.spec()
+                ..*PipelineKind::ScreenEffects.spec()
             },
             PipelineSpec {
                 fragment: Some("mesh_face_fs"),

@@ -55,6 +55,12 @@ pub struct FrameLook {
     pub shadows: [[f32; 4]; MAX_SHADOWS],
     /// How many of `shadows` are used.
     pub shadow_count: usize,
+    /// The finer finish of milestone 5 of the viewport overhaul (decision
+    /// 0316): no steps in the backdrop's gradient, highlights that roll
+    /// off gently to white, and edges and the overlay's lines smoothed by
+    /// how much of each pixel they cover. Off, as standard here, draws
+    /// exactly as before it (the Classic look).
+    pub finish: bool,
 }
 
 impl Default for FrameLook {
@@ -69,6 +75,7 @@ impl Default for FrameLook {
             warmth: 0.0,
             shadows: [[0.0; 4]; MAX_SHADOWS],
             shadow_count: 0,
+            finish: false,
         }
     }
 }
@@ -271,7 +278,9 @@ pub(crate) struct FrameUniforms {
     /// The selection's outline (decision 0220): colour (rgb, linear) and
     /// width in pixels (w; 0 for none).
     selection: [f32; 4],
-    /// x: how wide objects' edges are drawn, in pixels (decision 0221).
+    /// x: how wide objects' edges are drawn, in pixels (decision 0221);
+    /// y: how far past its width a strip's triangles reach, in pixels,
+    /// to fade its own sides (0: it doesn't); z: 1 with cavity on.
     lines: [f32; 4],
     /// The look (decision 0230): x 1 with a horizon line, y the key
     /// light, z the camera light, w the shine.
@@ -279,7 +288,7 @@ pub(crate) struct FrameUniforms {
     /// The grid's colour (rgb, linear) and strength (w).
     grid_colour: [f32; 4],
     /// x: how many soft shadows are used; y: how warm the light is and
-    /// how cool the shade (0 to 1).
+    /// how cool the shade (0 to 1); z: 1 for the finer finish.
     shadow_info: [f32; 4],
     /// The soft shadows on the ground: x, y, radius, strength.
     shadows: [[f32; 4]; MAX_SHADOWS],
@@ -366,7 +375,7 @@ impl FrameUniforms {
             shadow_info: [
                 params.look.shadow_count.min(MAX_SHADOWS) as f32,
                 finite_or(params.look.warmth, 0.0).clamp(0.0, 1.0),
-                0.0,
+                if params.look.finish { 1.0 } else { 0.0 },
                 0.0,
             ],
             shadows: params.look.shadows.map(|s| {
@@ -380,14 +389,29 @@ impl FrameUniforms {
     }
 
     /// The uniforms for a view drawn with `setup` into an image of `size`
-    /// pixels.
-    pub(crate) fn for_setup(setup: &FrameSetup, size: [u32; 2]) -> Self {
+    /// pixels with `samples` samples each.
+    pub(crate) fn for_setup(setup: &FrameSetup, size: [u32; 2], samples: u32) -> Self {
         let [r, g, b] = setup.selection_outline.0;
         Self::new(&setup.frame)
-            .with_image_size(size)
+            .with_image(size, samples)
             .with_selection([r, g, b, setup.selection_width()])
             .with_edge_width(setup.edge_width())
+            .with_fringe(strip_fringe(setup.frame.look.finish, samples))
+            .with_cavity(setup.show_cavity)
             .with_grid_shown(setup.show_grid)
+    }
+
+    /// The same uniforms with strips reaching `fringe` pixels past their
+    /// width to fade their own sides (0: they don't).
+    fn with_fringe(mut self, fringe: f32) -> Self {
+        self.lines[1] = fringe;
+        self
+    }
+
+    /// The same uniforms with cavity on or off.
+    fn with_cavity(mut self, shown: bool) -> Self {
+        self.lines[2] = if shown { 1.0 } else { 0.0 };
+        self
     }
 
     /// The same uniforms with the grid's lines hidden unless `shown` (the
@@ -412,14 +436,36 @@ impl FrameUniforms {
         self
     }
 
-    /// The same uniforms for an image of `size` pixels: the overlay draws
-    /// points and thick lines a fixed number of pixels wide.
-    fn with_image_size(mut self, size: [u32; 2]) -> Self {
+    /// The same uniforms for an image of `size` pixels with `samples`
+    /// samples each: the overlay draws points and thick lines a fixed
+    /// number of pixels wide.
+    fn with_image(mut self, size: [u32; 2], samples: u32) -> Self {
         self.view[1] = size[0].max(1) as f32;
         self.view[2] = size[1].max(1) as f32;
+        self.view[3] = samples.max(1) as f32;
         self
     }
 }
+
+/// How far past its own width a strip's triangles reach, in pixels, so
+/// that every pixel the line touches is drawn, with all its samples, and
+/// can be given the share of it the line covers (decision 0316). Half a
+/// pixel is as far as a touched pixel's middle can be; the four samples
+/// lie up to 0.4 of a pixel further. 0 where strips don't fade their own
+/// sides: without the finer finish the image's samples smooth them alone,
+/// as before it, but an image without several samples has nothing else.
+pub(crate) fn strip_fringe(finish: bool, samples: u32) -> f32 {
+    if samples <= 1 {
+        0.5
+    } else if finish {
+        MOST_FRINGE
+    } else {
+        0.0
+    }
+}
+
+/// The furthest a strip's triangles reach past its width, in pixels.
+pub(crate) const MOST_FRINGE: f32 = 0.9;
 
 /// How far around the focus point a flat view's grid reaches, for a view
 /// showing `height` centimetres: past the view's edges, so a flat view's
@@ -611,7 +657,7 @@ mod tests {
             grid_plane: GROUND_PLANE,
             look: FrameLook::default(),
         };
-        let standard = FrameUniforms::for_setup(&FrameSetup::new(params), [640, 400]);
+        let standard = FrameUniforms::for_setup(&FrameSetup::new(params), [640, 400], 4);
         assert_eq!(standard.lines[0], 1.0);
         assert_eq!(standard.selection, [0.0; 4]);
         assert_eq!(standard.grid_colour[3], 1.0);
@@ -622,7 +668,7 @@ mod tests {
             show_grid: false,
             ..FrameSetup::new(params)
         };
-        let u = FrameUniforms::for_setup(&wild, [0, 0]);
+        let u = FrameUniforms::for_setup(&wild, [0, 0], 4);
         assert_eq!(u.lines[0], 1.0);
         assert_eq!(u.selection, [1.0, 0.5, 0.0, 8.0]);
         assert_eq!(u.grid_colour[3], 0.0);
@@ -632,8 +678,42 @@ mod tests {
             selection_outline: ([0.0; 3], -2.0),
             ..FrameSetup::new(params)
         };
-        let u = FrameUniforms::for_setup(&thick, [1, 1]);
+        let u = FrameUniforms::for_setup(&thick, [1, 1], 4);
         assert_eq!((u.lines[0], u.selection[3]), (8.0, 0.0));
+    }
+
+    #[test]
+    fn lines_fade_their_own_sides_except_in_classic_with_samples() {
+        // Decision 0316: Classic at 4× is drawn exactly as before the
+        // finer finish; without samples there is nothing else to smooth
+        // a line.
+        assert_eq!(strip_fringe(false, 4), 0.0);
+        assert_eq!(strip_fringe(false, 1), 0.5);
+        assert_eq!(strip_fringe(true, 1), 0.5);
+        assert_eq!(strip_fringe(true, 4), MOST_FRINGE);
+        // Enough for every sample of a pixel the line touches: they lie
+        // up to 3/8 and 1/8 of a pixel off its middle.
+        assert!(MOST_FRINGE > 0.5 + 0.375f32.hypot(0.125));
+        let mut setup = FrameSetup::new(FrameParams {
+            view_projection: Mat4::IDENTITY,
+            camera_position: Vec3::ZERO,
+            focus: Vec3::ZERO,
+            sky_top: [0.0; 3],
+            sky_horizon: [0.0; 3],
+            ground: [0.0; 3],
+            fine_spacing: None,
+            flat_height: None,
+            grid_plane: GROUND_PLANE,
+            look: FrameLook::default(),
+        });
+        let u = FrameUniforms::for_setup(&setup, [640, 400], 4);
+        assert_eq!((u.lines[1], u.lines[2], u.shadow_info[2]), (0.0, 0.0, 0.0));
+        assert_eq!(u.view[3], 4.0);
+        setup.frame.look.finish = true;
+        setup.show_cavity = true;
+        let u = FrameUniforms::for_setup(&setup, [640, 400], 1);
+        assert_eq!((u.lines[1], u.lines[2], u.shadow_info[2]), (0.5, 1.0, 1.0));
+        assert_eq!(u.view[3], 1.0);
     }
 
     #[test]
