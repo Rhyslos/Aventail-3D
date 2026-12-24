@@ -1,19 +1,13 @@
-# The heavy-mesh check (DESIGN.md §4.8, decision 0033), once a night and
-# by hand (Actions → Heavy-mesh check → Run workflow). It times what a
+# The heavy-mesh check (DESIGN.md §4.8, decision 0033), started by hand:
+# Actions → Heavy-mesh check → Run workflow, on any branch. It times what a
 # person does with one object of three million polygons against the
-# targets, and keeps its numbers as an artifact (heavy-check, 90 days), so
-# a slowdown shows up the next morning instead of at the phase gate.
+# targets, and keeps its numbers as an artifact (heavy-check, 90 days).
 #
-# It doesn't run on pull requests: it takes a while, and the phase gate
-# and the project lead's requests still run it by hand as before.
-# Scheduled runs use main as it is (GitHub runs schedules on the default
-# branch only).
+# It runs once at the end of each phase and when the project lead asks.
+# There is no nightly run (the project lead, 2026-12-24).
 name: Heavy-mesh check
 
 on:
-  schedule:
-    # 03:17 UTC every night (off the hour, when GitHub is less busy).
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 # Read-only: it only builds, runs and uploads its numbers.
