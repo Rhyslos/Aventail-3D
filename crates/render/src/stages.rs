@@ -111,6 +111,8 @@ pub(crate) struct FrameFacts {
     pub(crate) edges: bool,
     /// An object showing every point, in view.
     pub(crate) points: bool,
+    /// An object placed with edges or dots, in view or not.
+    pub(crate) lines_placed: bool,
     /// Overlay tints, points or lines.
     pub(crate) overlay: bool,
     /// Overlay lines drawn over everything.
@@ -144,6 +146,7 @@ impl Frame<'_> {
             facts.faces |= seen.outline;
             facts.edges |= draw.edges && mesh.edges.is_some() && !seen.edges.is_none();
             facts.points |= draw.points.is_some() && seen.points;
+            facts.lines_placed |= (draw.edges && mesh.edges.is_some()) || draw.points.is_some();
         }
         facts
     }
@@ -156,6 +159,8 @@ pub(crate) enum Pass {
     Scene,
     /// Colour alone, reading the facing image.
     ScreenEffects,
+    /// Depth alone, cleared first: what the lines are hidden behind.
+    LineDepth,
     /// Colour, hidden by depth; smoothed into the finished image at the
     /// end.
     Lines,
@@ -163,12 +168,17 @@ pub(crate) enum Pass {
 
 impl Pass {
     /// Every pass, in order.
-    pub(crate) const ALL: [Self; 3] = [Self::Scene, Self::ScreenEffects, Self::Lines];
+    pub(crate) const ALL: [Self; 4] = [
+        Self::Scene,
+        Self::ScreenEffects,
+        Self::LineDepth,
+        Self::Lines,
+    ];
 
     /// Whether the pass is begun even with nothing to draw: the first
     /// clears the images and the last finishes the picture.
     pub(crate) fn always(self) -> bool {
-        self != Self::ScreenEffects
+        matches!(self, Self::Scene | Self::Lines)
     }
 }
 
@@ -190,6 +200,9 @@ pub(crate) struct Backdrop;
 pub(crate) struct Surfaces;
 /// Cavity and the selection's outline, read from the facing image.
 pub(crate) struct ScreenEffects;
+/// The surfaces again as depth alone, pushed a little back, when edges,
+/// dots or the overlay are to lie on them (decision 0318).
+pub(crate) struct BehindLines;
 /// The grid (and soft shadows), the axes and objects' edges.
 pub(crate) struct Lines;
 /// The overlay's tints, every point as a dot, and the overlay's points
@@ -199,10 +212,11 @@ pub(crate) struct Overlay;
 pub(crate) struct OnTop;
 
 /// The stages, in drawing order.
-pub(crate) const STAGES: [&dyn Stage; 6] = [
+pub(crate) const STAGES: [&dyn Stage; 7] = [
     &Backdrop,
     &Surfaces,
     &ScreenEffects,
+    &BehindLines,
     &Lines,
     &Overlay,
     &OnTop,
@@ -252,26 +266,60 @@ impl Stage for Surfaces {
             draw_meshes(frame, pass, MeshPart::Faces, stats);
         }
         // Outlines round them (decision 0201).
-        let Some(placements) = frame.placements else {
-            return;
-        };
-        if !use_pipeline(frame, pass, PipelineKind::MeshOutline) {
-            return;
+        if use_pipeline(frame, pass, PipelineKind::MeshOutline) {
+            draw_outline_shells(frame, pass, stats);
         }
-        for ((draw, offset), seen) in frame.draws.iter().zip(frame.in_view) {
-            let Some(shell) = frame
-                .outlines
-                .get(&draw.key)
-                .filter(|_| draw.faces && draw.outline.is_some_and(|(_, w)| w > 0.0))
-                .filter(|_| seen.outline)
-            else {
-                continue;
-            };
-            pass.set_bind_group(1, placements, &[*offset]);
-            pass.set_vertex_buffer(0, shell.vertices.slice(..));
-            pass.set_index_buffer(shell.triangles.buffer.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..shell.triangles.count, 0, 0..1);
-            stats.triangles(shell.triangles.count, 1);
+    }
+}
+
+/// Draws every outline shell (decision 0201), with the pipeline set.
+fn draw_outline_shells(frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
+    let Some(placements) = frame.placements else {
+        return;
+    };
+    for ((draw, offset), seen) in frame.draws.iter().zip(frame.in_view) {
+        let Some(shell) = frame
+            .outlines
+            .get(&draw.key)
+            .filter(|_| draw.faces && draw.outline.is_some_and(|(_, w)| w > 0.0))
+            // Only shells that reach into view (decision 0316).
+            .filter(|_| seen.outline)
+        else {
+            continue;
+        };
+        pass.set_bind_group(1, placements, &[*offset]);
+        pass.set_vertex_buffer(0, shell.vertices.slice(..));
+        pass.set_index_buffer(shell.triangles.buffer.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..shell.triangles.count, 0, 0..1);
+        stats.triangles(shell.triangles.count, 1);
+    }
+}
+
+impl Stage for BehindLines {
+    fn name(&self) -> &'static str {
+        "depth behind lines"
+    }
+    fn pass(&self) -> Pass {
+        Pass::LineDepth
+    }
+    // Surfaces are drawn exactly where they are, so that the back of a
+    // shape never shows through along its outline. Edges, dots and the
+    // overlay lie on those surfaces, at the same depth, and are a few
+    // pixels wide: for them the surfaces are drawn once more, as depth
+    // alone and pushed a little back. A frame without them (the grid and
+    // the axes look after themselves) draws the surfaces once.
+    fn enabled(&self, facts: &FrameFacts) -> bool {
+        // (By the edges and dots placed, in view or not: the grid and
+        // the axes are hidden behind this depth too, and must not change
+        // as an object with edges comes into view.)
+        facts.show_faces && facts.faces && (facts.lines_placed || facts.overlay)
+    }
+    fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
+        if use_pipeline(frame, pass, PipelineKind::MeshFacesBehindLines) {
+            draw_meshes(frame, pass, MeshPart::Faces, stats);
+        }
+        if use_pipeline(frame, pass, PipelineKind::MeshOutlineBehindLines) {
+            draw_outline_shells(frame, pass, stats);
         }
     }
 }
@@ -564,7 +612,7 @@ mod tests {
 
     /// Every combination of the facts, from the bits of a number.
     fn every_combination() -> impl Iterator<Item = FrameFacts> {
-        (0u32..1 << 11).map(|bits| {
+        (0u32..1 << 12).map(|bits| {
             let on = |i: u32| bits & (1 << i) != 0;
             FrameFacts {
                 show_faces: on(0),
@@ -578,6 +626,7 @@ mod tests {
                 points: on(8),
                 overlay: on(9),
                 on_top: on(10),
+                lines_placed: on(11),
             }
         })
     }
@@ -599,6 +648,7 @@ mod tests {
                 "backdrop",
                 "surfaces",
                 "screen effects",
+                "depth behind lines",
                 "lines",
                 "overlay",
                 "on top"
@@ -623,6 +673,13 @@ mod tests {
             assert_eq!(
                 has("screen effects"),
                 surfaces && (facts.show_cavity || outline),
+                "{facts:?}"
+            );
+            // The surfaces again, pushed back, only for what lies on
+            // them: edges, dots and the overlay.
+            assert_eq!(
+                has("depth behind lines"),
+                surfaces && (facts.lines_placed || facts.overlay),
                 "{facts:?}"
             );
             assert_eq!(
@@ -677,6 +734,72 @@ mod tests {
     fn the_first_and_last_passes_are_always_begun() {
         assert!(Pass::Scene.always());
         assert!(!Pass::ScreenEffects.always());
+        assert!(!Pass::LineDepth.always());
         assert!(Pass::Lines.always());
+    }
+
+    #[test]
+    fn surfaces_are_drawn_again_behind_lines_only_when_something_lies_on_them() {
+        // A shaded scene with the grid: once.
+        let plain = FrameFacts {
+            show_faces: true,
+            show_grid: true,
+            shadows: true,
+            faces: true,
+            selected_faces: true,
+            selection_outline: true,
+            show_cavity: true,
+            on_top: true,
+            ..FrameFacts::default()
+        };
+        assert!(!enabled(&plain).contains(&"depth behind lines"));
+        // With edges, dots or the overlay: again, pushed back.
+        for with in [
+            FrameFacts {
+                edges: true,
+                lines_placed: true,
+                ..plain
+            },
+            FrameFacts {
+                points: true,
+                lines_placed: true,
+                ..plain
+            },
+            FrameFacts {
+                overlay: true,
+                ..plain
+            },
+            // Edges or dots placed but out of view just now (decision
+            // 0316): still, so that the depth the grid and axes are
+            // hidden behind doesn't change as they come into view.
+            FrameFacts {
+                show_grid: true,
+                lines_placed: true,
+                ..plain
+            },
+        ] {
+            let on = enabled(&with);
+            let at = |name| on.iter().position(|n| *n == name);
+            assert!(at("depth behind lines").is_some(), "{with:?}");
+            // After the screen effects, which read the surfaces' own
+            // picture, and before anything drawn over them.
+            assert!(at("screen effects") < at("depth behind lines"));
+            assert!(at("depth behind lines") < at("lines").or(at("overlay")));
+        }
+        // A wireframe has no surfaces to push back.
+        let wires = FrameFacts {
+            show_faces: false,
+            edges: true,
+            lines_placed: true,
+            ..plain
+        };
+        // Nor has a frame whose surfaces are all out of view.
+        let away = FrameFacts {
+            faces: false,
+            lines_placed: true,
+            ..plain
+        };
+        assert!(!enabled(&away).contains(&"depth behind lines"));
+        assert!(!enabled(&wires).contains(&"depth behind lines"));
     }
 }

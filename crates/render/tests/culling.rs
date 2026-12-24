@@ -264,13 +264,18 @@ fn a_heavy_shape_out_of_view_sends_nothing_and_seen_close_only_a_part() {
     // Edges are strips of two triangles where the GPU can draw them so.
     let strips = renderer.pipelines().vertex_storage();
     let edge_triangles = if strips { edges * 2 } else { 0 };
-    // Whole in view: everything, in one draw each for faces and edges.
+    // Whole in view: everything, in one draw each for faces and edges,
+    // and the faces once more as the depth the edges are hidden behind
+    // (decision 0318).
     let whole_view = Camera::looking_at(Vec3::new(0.0, -520.0, 160.0), Vec3::new(0.0, 0.0, 100.0));
     let (_, stats) = shot(&gpu, &renderer, &target, &setup(&whole_view));
-    assert_eq!(stats.triangles, empty.0 + 2 + triangles + edge_triangles);
+    assert_eq!(stats.triangles, empty.0 + 2 + triangles * 2 + edge_triangles);
     assert_eq!((stats.culled_objects, stats.culled_chunks), (0, 0));
-    assert_eq!(stats.passes, 3, "cavity and the outline get their pass");
-    assert_eq!(stats.draws, 7, "the chunks in view joined into one draw");
+    assert_eq!(
+        stats.passes, 4,
+        "cavity and the outline get their pass, the lines' depth another"
+    );
+    assert_eq!(stats.draws, 8, "the chunks in view joined into one draw");
     // Behind the camera: the frame of an empty view, and no pass over the
     // view for cavity and the outline.
     let away = Camera::looking_at(Vec3::new(0.0, -520.0, 160.0), Vec3::new(0.0, -900.0, 160.0));
@@ -307,7 +312,7 @@ fn a_heavy_shape_out_of_view_sends_nothing_and_seen_close_only_a_part() {
     };
     let (all, full) = shot(&gpu, &renderer, &target, &everything);
     assert!(kept == all, "seen close: leaving out changed the picture");
-    assert_eq!(full.triangles, empty.0 + 2 + triangles + edge_triangles);
+    assert_eq!(full.triangles, empty.0 + 2 + triangles * 2 + edge_triangles);
     assert!(
         stats.triangles * 3 < full.triangles,
         "{} of {} triangles",

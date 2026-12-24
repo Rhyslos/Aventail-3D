@@ -662,6 +662,29 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ])
     }));
+    // A round shape's outline seen close (decision 0318): the standard
+    // ball selected, with cavity, as a new ball first shows. The back of
+    // the ball once showed through along the outline here, as a dark
+    // ragged band, and the selection's outline ran in stairs.
+    let close_ball = |edges: bool| Scene {
+        look: standard_look(),
+        show_cavity: true,
+        selection: ([0.9, 0.45, 0.05], 2.0),
+        camera: Camera::looking_at(Vec3::new(75.0, -95.0, 105.0), Vec3::new(28.0, -10.0, 78.0)),
+        ..scene(vec![object(
+            ball(),
+            MeshDraw {
+                selected: true,
+                edges,
+                edge_color: [0.9, 0.45, 0.05, 0.9],
+                ..plain(Mat4::IDENTITY)
+            },
+        )])
+    };
+    list.push(("round_outline", close_ball(false)));
+    // The same with its edges shown: they lie on the surface as before,
+    // hidden behind a depth of their own.
+    list.push(("round_outline_wires", close_ball(true)));
     list.push(("flat_front", {
         let view = tools::Navigator::for_view(tools::ViewKind::Front);
         Scene {
@@ -1018,14 +1041,23 @@ fn checker_image() -> Vec<u8> {
     rgba
 }
 
-/// Draws `scene` and reads the picture back, with what the frame cost.
+/// Draws `scene` as the app would and reads the picture back, with what
+/// the frame cost.
 fn draw(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
-    draw_leaving_out(gpu, scene, true)
+    draw_as(gpu, scene, true, false)
 }
 
-/// Draws `scene` with what is out of view left out (the standard) or
-/// everything drawn wherever it is.
-fn draw_leaving_out(gpu: &Gpu, scene: &Scene, cull: bool) -> (Vec<u8>, FrameStats) {
+/// Draws `scene` the plain way: everything drawn wherever it is and
+/// every mesh whole, never in chunks. The reference pictures are made
+/// like this, so that leaving out what is out of view and drawing meshes
+/// in chunks (decision 0316) are checked against a drawing without them.
+fn draw_plain(gpu: &Gpu, scene: &Scene) -> (Vec<u8>, FrameStats) {
+    draw_as(gpu, scene, false, true)
+}
+
+/// Draws `scene` with what is out of view left out (`cull`) or
+/// everything drawn, its meshes cut as the scene says or all `whole`.
+fn draw_as(gpu: &Gpu, scene: &Scene, cull: bool, whole: bool) -> (Vec<u8>, FrameStats) {
     let mut renderer = ViewportRenderer::new(&gpu.device, GpuSupport::of(&gpu.adapter));
     let target = renderer.create_target(&gpu.device, SIZE);
     if scene.textures {
@@ -1038,8 +1070,13 @@ fn draw_leaving_out(gpu: &Gpu, scene: &Scene, cull: bool) -> (Vec<u8>, FrameStat
     let mut draws = Vec::new();
     for (i, object) in scene.objects.iter().enumerate() {
         let key = i as u64 + 1;
+        let chunking = if whole {
+            Chunking::WHOLE
+        } else {
+            object.chunking
+        };
         let mut geometry =
-            MeshGeometry::shaded_in_chunks(&object.mesh, mesh::Hardness::Marked, object.chunking);
+            MeshGeometry::shaded_in_chunks(&object.mesh, mesh::Hardness::Marked, chunking);
         if let Some(mask) = &object.mask {
             geometry.shade_points(&object.mesh, mask, None);
         }
@@ -1095,29 +1132,35 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         "cavity" => (3, 6, 720, 3),
         "cavity_close" => (3, 6, 9_216, 3),
         "selection_outline" => (3, 6, 544, 3),
-        // Each edge two triangles.
-        "edges" | "flat_front" => (2, 7, 1671, 2),
+        // The ball close: cavity and the selection's outline over the
+        // view; with its edges, the ball again behind them.
+        "round_outline" => (3, 6, 533, 4),
+        "round_outline_wires" => (4, 8, 2165, 4),
+        // Each edge two triangles. The surfaces are drawn again as the
+        // depth their edges are hidden behind (decision 0318): a third
+        // pass, two more draws and their 540 triangles again.
+        "edges" | "flat_front" => (3, 9, 2211, 2),
+        // No surfaces: nothing to draw again.
         "wireframe" => (2, 5, 1131, 2),
-        // Each point two triangles.
-        "points" => (2, 5, 1177, 2),
-        "overlay" => (2, 7, 24, 2),
+        // Each point two triangles; the ball's 528 again behind them.
+        "points" => (3, 6, 1705, 2),
+        // The cube's 12 again behind the overlay.
+        "overlay" => (3, 8, 36, 2),
         "matcaps" => (2, 6, 1587, 2),
         // The outline shell's 12 triangles.
         "outlines" => (2, 6, 555, 2),
-        // Milestone 3's scenes, as the renderer drew them before it left
-        // anything out: every object whole, wherever it is.
-        // Milestone 3's scenes. Before anything was left out they cost
-        // 8 295, 2 851, 1 755 and 4 571 triangles, and the dense ball
-        // seen close 605 703.
-        "at_the_edges" => (2, 19, 6_211, 2),
+        // Milestone 3's scenes, with what is out of view left out. Where
+        // edges or dots are shown, the surfaces are drawn again behind
+        // them (decision 0318): a third pass.
+        "at_the_edges" => (3, 27, 8_203, 2),
         // Chunks of two triangles: many draws.
-        "mirrored_and_scaled" => (2, 45, 2_569, 2),
-        "reaching_into_a_flat_view" => (2, 8, 1_719, 2),
-        // The backdrop, the grid and the cube: of the two balls out of
-        // view, nothing.
-        "behind_the_camera" => (2, 4, 15, 2),
+        "mirrored_and_scaled" => (3, 70, 3_365, 2),
+        "reaching_into_a_flat_view" => (3, 10, 2_259, 2),
+        // The backdrop, the grid and the cube, and the cube again behind
+        // the lines: of the two balls out of view, nothing.
+        "behind_the_camera" => (3, 5, 27, 2),
         "dense_whole" => (3, 6, 201_616, 3),
-        "dense_close" => (2, 7, 514_107, 2),
+        "dense_close" => (3, 9, 684_691, 2),
         "painted_slots" => (2, 9, 7_327, 2),
         "doubled_faces" => (2, 7, 3_239, 2),
         _ => return None,
@@ -1213,7 +1256,7 @@ fn every_scene_looks_as_its_reference_picture() {
         }
         let path = stored(name);
         if bless {
-            save(&path, &got);
+            save(&path, &draw_plain(&gpu, &scene).0);
             continue;
         }
         let Ok(want) = image::open(&path) else {
@@ -1280,9 +1323,15 @@ fn leaving_out_what_is_out_of_view_changes_no_pixel() {
     let Some(gpu) = gpu() else { return };
     let mut left_out = Vec::new();
     for (name, scene) in scenes() {
-        let (kept, stats) = draw_leaving_out(&gpu, &scene, true);
-        let (all, everything) = draw_leaving_out(&gpu, &scene, false);
+        let (kept, stats) = draw(&gpu, &scene);
+        let (all, everything) = draw_as(&gpu, &scene, false, false);
         assert!(kept == all, "{name}: leaving out changed the picture");
+        // And against the plain way, every mesh whole: the same but for
+        // a level's rounding where see-through edges overlap and are
+        // drawn in another order.
+        let (plain, _) = draw_plain(&gpu, &scene);
+        let (_, most) = difference(&kept, &plain);
+        assert!(most <= 1, "{name}: {most} levels from the plain drawing");
         assert_eq!(
             (
                 everything.culled_objects,
@@ -1298,8 +1347,8 @@ fn leaving_out_what_is_out_of_view_changes_no_pixel() {
             left_out.push(name);
         }
     }
-    // The scenes made for it do leave something out; the first nineteen
-    // have everything in view.
+    // The scenes made for it do leave something out; the others have
+    // everything in view.
     for name in [
         "at_the_edges",
         "mirrored_and_scaled",

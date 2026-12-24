@@ -226,6 +226,17 @@ impl ViewportTarget {
                 occlusion_query_set: None,
                 multiview_mask: None,
             }),
+            // The depth that edges, dots and the overlay are hidden
+            // behind: the surfaces again, pushed a little back (decision
+            // 0318). The surfaces' own depth isn't needed any more.
+            Pass::LineDepth => encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("viewport depth behind lines"),
+                color_attachments: &[],
+                depth_stencil_attachment: depth(wgpu::LoadOp::Clear(1.0), wgpu::StoreOp::Store),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            }),
             // Last the see-through grid, lines and overlay, hidden behind
             // the surfaces in front of them.
             Pass::Lines => {

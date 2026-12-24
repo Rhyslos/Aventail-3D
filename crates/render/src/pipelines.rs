@@ -51,6 +51,12 @@ pub(crate) enum PipelineKind {
     /// The selection's outline (decision 0220): one triangle over the
     /// view, after cavity, reading the facing image as cavity does.
     SelectionOutline,
+    /// Objects' faces again, as depth alone and pushed a little back:
+    /// what edges, dots and the overlay are hidden behind, so they lie
+    /// cleanly on the surfaces they belong to (decision 0318).
+    MeshFacesBehindLines,
+    /// Outline shells again, as depth alone, with those faces.
+    MeshOutlineBehindLines,
 }
 
 /// What a pipeline's vertices are read from.
@@ -109,6 +115,10 @@ pub(crate) enum Targets {
     ColourAndFacing,
     /// Depth alone, single-sampled (picking).
     DepthOnly,
+    /// Depth alone, with the view's samples: the depth that lines are
+    /// hidden behind (decision 0318). Its fragment shader only leaves
+    /// out what the surfaces' own leaves out.
+    LineDepth,
 }
 
 /// How one kind of geometry is drawn: everything wgpu needs, in one place.
@@ -125,8 +135,11 @@ pub(crate) struct PipelineSpec {
     /// Mixed over what's there by its alpha, or opaque.
     pub(crate) blend: bool,
     pub(crate) depth: Depth,
-    /// Pushed back by this much (constant, slope) so lines at the same
-    /// depth draw cleanly on top.
+    /// Pushed back by this much (constant, slope) so what lies at the
+    /// same depth draws cleanly on top. Never on the surfaces that are
+    /// seen (decision 0318): both sides of a face are drawn, and a push
+    /// that grows with the slope puts a face seen edge-on behind the
+    /// back of the shape, which then shows through along the outline.
     pub(crate) bias: (i32, f32),
     pub(crate) targets: Targets,
     /// Built only when the GPU reads storage in vertex shaders.
@@ -162,7 +175,7 @@ const fn see_through(
 }
 
 /// Every pipeline, in [`PipelineKind`] order: a new pipeline is one entry.
-pub(crate) const SPECS: [PipelineSpec; 14] = [
+pub(crate) const SPECS: [PipelineSpec; 16] = [
     PipelineSpec {
         depth: Depth::Always,
         blend: false,
@@ -194,7 +207,7 @@ pub(crate) const SPECS: [PipelineSpec; 14] = [
         ..see_through(
             PipelineKind::Lines,
             "line pipeline",
-            "line_vs",
+            "axis_vs",
             "line_fs",
             VertexInput::Line,
             Layout::Frame,
@@ -227,12 +240,12 @@ pub(crate) const SPECS: [PipelineSpec; 14] = [
             Layout::Frame,
         )
     },
-    // Faces are pushed very slightly back so their own edges, at exactly
-    // the same depth, are drawn cleanly on top instead of flickering.
+    // Faces are drawn exactly where they are (decision 0318): the push
+    // that lets their own edges draw cleanly on top is
+    // `MeshFacesBehindLines`'s, in a depth image of the lines' own.
     PipelineSpec {
         blend: false,
         depth: Depth::TestAndWrite,
-        bias: (4, 2.0),
         targets: Targets::ColourAndFacing,
         ..see_through(
             PipelineKind::MeshFaces,
@@ -322,7 +335,44 @@ pub(crate) const SPECS: [PipelineSpec; 14] = [
             Layout::Screen,
         )
     },
+    // Faces pushed very slightly back, as depth alone, so their own
+    // edges, at exactly the same depth, are drawn cleanly on top instead
+    // of flickering, and a strip a few pixels wide isn't cut by the face
+    // rising under it.
+    PipelineSpec {
+        blend: false,
+        depth: Depth::TestAndWrite,
+        bias: FACES_BEHIND_LINES,
+        targets: Targets::LineDepth,
+        ..see_through(
+            PipelineKind::MeshFacesBehindLines,
+            "object face depth pipeline",
+            "mesh_face_vs",
+            "mesh_depth_fs",
+            VertexInput::Mesh,
+            Layout::Object,
+        )
+    },
+    PipelineSpec {
+        blend: false,
+        depth: Depth::TestAndWrite,
+        targets: Targets::LineDepth,
+        ..see_through(
+            PipelineKind::MeshOutlineBehindLines,
+            "object outline depth pipeline",
+            "outline_vs",
+            "outline_depth_fs",
+            VertexInput::Outline,
+            Layout::Object,
+        )
+    },
 ];
+
+/// How far faces are pushed back in the depth that lines are hidden
+/// behind: a few of the depth image's steps, and twice their slope a
+/// pixel, so a strip reaches two pixels each side of its edge on a face
+/// of any slope.
+pub(crate) const FACES_BEHIND_LINES: (i32, f32) = (4, 2.0);
 
 #[cfg(test)]
 impl PipelineKind {
@@ -354,8 +404,15 @@ impl PipelineSpec {
             (_, None) => return fail("drawing colour, it needs a fragment shader"),
             _ => {}
         }
-        if self.targets == Targets::DepthOnly && self.depth != Depth::TestAndWrite {
+        let depth_alone = matches!(self.targets, Targets::DepthOnly | Targets::LineDepth);
+        if depth_alone && self.depth != Depth::TestAndWrite {
             return fail("drawing depth only, it must write depth");
+        }
+        // Both sides of a face are drawn, so a face pushed back by its
+        // slope would let the back of its shape show through along the
+        // shape's outline (decision 0318).
+        if self.targets == Targets::ColourAndFacing && self.bias != (0, 0.0) {
+            return fail("surfaces are drawn where they are: only the lines' depth is pushed back");
         }
         if (self.layout == Layout::Screen) != (self.depth == Depth::None) {
             return fail("screen effects, and only they, are drawn without depth");
@@ -692,10 +749,11 @@ fn build(
             module: shader,
             entry_point: Some(entry),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: if spec.targets == Targets::ColourAndFacing {
-                &with_facing
-            } else {
-                &colour_only
+            targets: match spec.targets {
+                Targets::ColourAndFacing => &with_facing,
+                // Depth alone: the shader only decides what is left out.
+                Targets::LineDepth | Targets::DepthOnly => &[],
+                Targets::Colour => &colour_only,
             },
         }),
         multiview_mask: None,
