@@ -24,6 +24,9 @@ pub struct PickRequest {
     pub pixel: [f32; 2],
     /// The image's size in pixels.
     pub size: [u32; 2],
+    /// Which view is asked about: the objects placed for it
+    /// ([`crate::ViewportRenderer::set_draws`]) are looked at.
+    pub view: usize,
 }
 
 /// The answer to a [`PickRequest`].
@@ -299,6 +302,7 @@ mod tests {
             view_projection: camera(),
             pixel,
             size: [640, 400],
+            view: 0,
         }
     }
 

@@ -483,6 +483,7 @@ fn a_pick_keeps_only_what_the_pixel_under_the_mouse_shows() {
     for camera in [front(), flat()] {
         let size = Vec2::new(SIZE[0] as f32, SIZE[1] as f32);
         let request = crate::PickRequest {
+            view: 0,
             view_projection: camera.view_projection(size),
             pixel: [400.5, 150.5],
             size: SIZE,

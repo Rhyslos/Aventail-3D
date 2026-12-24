@@ -57,6 +57,12 @@ pub(crate) enum PipelineKind {
     MeshFacesBehindLines,
     /// Outline shells again, as depth alone, with those faces.
     MeshOutlineBehindLines,
+    /// Objects' faces as depth alone, where they are: the surfaces' own
+    /// depth again, beside kept surfaces whose depth was last pushed
+    /// back for lines that have gone (decision 0316).
+    MeshFacesDepth,
+    /// Outline shells as depth alone, with those faces.
+    MeshOutlineDepth,
 }
 
 /// What a pipeline's vertices are read from.
@@ -175,7 +181,7 @@ const fn see_through(
 }
 
 /// Every pipeline, in [`PipelineKind`] order: a new pipeline is one entry.
-pub(crate) const SPECS: [PipelineSpec; 16] = [
+pub(crate) const SPECS: [PipelineSpec; 18] = [
     PipelineSpec {
         depth: Depth::Always,
         blend: false,
@@ -366,6 +372,34 @@ pub(crate) const SPECS: [PipelineSpec; 16] = [
             Layout::Object,
         )
     },
+    // The same two without the push: the depth the surfaces' own pass
+    // leaves, made again beside kept surfaces (decision 0316).
+    PipelineSpec {
+        blend: false,
+        depth: Depth::TestAndWrite,
+        targets: Targets::LineDepth,
+        ..see_through(
+            PipelineKind::MeshFacesDepth,
+            "object face own depth pipeline",
+            "mesh_face_vs",
+            "mesh_depth_fs",
+            VertexInput::Mesh,
+            Layout::Object,
+        )
+    },
+    PipelineSpec {
+        blend: false,
+        depth: Depth::TestAndWrite,
+        targets: Targets::LineDepth,
+        ..see_through(
+            PipelineKind::MeshOutlineDepth,
+            "object outline own depth pipeline",
+            "outline_vs",
+            "outline_depth_fs",
+            VertexInput::Outline,
+            Layout::Object,
+        )
+    },
 ];
 
 /// How far faces are pushed back in the depth that lines are hidden
@@ -490,6 +524,10 @@ pub struct Pipelines {
     /// Bytes between objects' placements in a uniform buffer (the GPU's
     /// alignment for them).
     pub(crate) object_stride: u64,
+    /// Whether this GPU copies a multisampled image faithfully, tried
+    /// once: surfaces are only kept between frames if it does (decision
+    /// 0316).
+    copies: crate::kept::CopyTrial,
 }
 
 impl Pipelines {
@@ -626,7 +664,30 @@ impl Pipelines {
             screen_layout,
             pipelines,
             object_stride: size.div_ceil(alignment) * alignment,
+            copies: crate::kept::CopyTrial::default(),
         })
+    }
+
+    /// Whether surfaces can be kept between frames on this GPU: whether
+    /// a copy of a multisampled image came out right. The first call
+    /// sends a tiny trial copy to the GPU and answers no; later calls
+    /// look whether it is back, without waiting unless `wait` (tests).
+    /// Until it is, and for good if it came out wrong, every frame is
+    /// drawn whole.
+    pub(crate) fn keeps_surfaces(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        wait: bool,
+    ) -> bool {
+        self.copies.works(device, queue, self.sample_count, wait)
+    }
+
+    /// Never keeps surfaces between frames from now on, as on a GPU
+    /// whose trial copy came out wrong: every frame is drawn whole. For
+    /// tests, and for ruling keeping out when a picture looks stale.
+    pub fn never_keep_surfaces(&self) {
+        self.copies.distrust();
     }
 
     /// The pipeline for `kind`, if the GPU can run it.

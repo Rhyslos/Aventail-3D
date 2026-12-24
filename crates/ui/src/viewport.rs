@@ -1027,6 +1027,10 @@ impl ViewportPanel {
                 // Keep drawing, so the shape shows as soon as it is ready.
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_millis(100));
+            } else if renderer.working_quietly() {
+                // Nothing to show: only so that it gets on with it.
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(150));
             }
             if four && slot == self.active {
                 chrome::active_border(ui, rect);
@@ -1120,6 +1124,170 @@ mod tests {
         let mut g = a.clone();
         g.size_px[0] += 1;
         assert!(!a.same_picture(&g));
+    }
+
+    /// A view with nothing standard about it, so that changing any field
+    /// to its standard value is a change.
+    fn a_view() -> ViewportView {
+        let mut view = perspective().view(
+            0,
+            rect(640.0, 400.0),
+            1.0,
+            GridDetail::Metre,
+            &Arc::default(),
+        );
+        view.picture = None;
+        view
+    }
+
+    #[test]
+    fn only_the_overlay_and_the_edges_switch_leave_the_surfaces_standing() {
+        // Decision 0316: surfaces kept from the last frame are put back
+        // only when nothing they show has changed.
+        let a = a_view();
+        assert!(a.same_surfaces(&a.clone()));
+        // Hovering and selecting points, edges and polygons: a new
+        // overlay over the same surfaces.
+        let mut hovered = a.clone();
+        hovered.overlay = Arc::new(crate::ComponentOverlay {
+            version: 7,
+            ..crate::ComponentOverlay::default()
+        });
+        assert!(!a.same_picture(&hovered), "the picture differs");
+        assert!(a.same_surfaces(&hovered), "its surfaces don't");
+        // The Edges switch: edges are drawn over the surfaces.
+        let mut edges = a.clone();
+        edges.show_edges = !a.show_edges;
+        assert!(!a.same_picture(&edges) && a.same_surfaces(&edges));
+        // Both at once.
+        edges.overlay = Arc::clone(&hovered.overlay);
+        assert!(a.same_surfaces(&edges));
+    }
+
+    #[test]
+    fn every_other_change_means_the_surfaces_are_drawn_again() {
+        // Each kind of change on its own: none may leave a kept picture
+        // standing. (A field added to `ViewportView` doesn't compile
+        // until `same_surfaces` names it; this list says what each one
+        // must do.)
+        let a = a_view();
+        type Change = (&'static str, fn(&mut ViewportView));
+        let changes: [Change; 30] = [
+            ("another view", |v| v.slot = 1),
+            ("a wider image", |v| v.size_px[0] += 1),
+            ("a taller image", |v| v.size_px[1] += 1),
+            ("the camera turned", |v| v.view_projection.x_axis.x += 0.01),
+            ("the camera moved", |v| v.camera_position.z += 1.0),
+            ("the focus moved", |v| v.focus.x += 1.0),
+            ("a flat view", |v| v.flat_height = Some(300.0)),
+            ("the grid's plane", |v| {
+                v.grid_plane = [Vec3::X, Vec3::Z];
+            }),
+            ("the sky", |v| v.sky_top[0] += 0.1),
+            ("the horizon", |v| v.sky_horizon[1] += 0.1),
+            ("the ground", |v| v.ground[2] += 0.1),
+            ("the grid's detail", |v| {
+                v.grid_detail = GridDetail::TenCentimetres;
+            }),
+            ("the selection colour", |v| v.selection_color[0] -= 0.3),
+            ("the checker's colours", |v| v.grid_colors[0][0] ^= 0x40),
+            ("a checker per object", |v| {
+                v.checker_per_object = !v.checker_per_object;
+            }),
+            ("a texture picture", |v| {
+                v.picture = Some(Arc::new(Picture {
+                    name: String::new(),
+                    size: 1,
+                    rgba: vec![255; 4],
+                }));
+            }),
+            ("the picture's level", |v| v.mip_level += 1),
+            ("wireframe", |v| v.shading = Shading::Wireframe),
+            ("the grid hidden", |v| v.show_grid = !v.show_grid),
+            ("cavity", |v| v.cavity = !v.cavity),
+            ("the surface", |v| v.surface = Surface::Checker),
+            ("a matcap", |v| v.matcap = Some(1)),
+            ("the paint preview", |v| {
+                v.paint_preview = PaintPreview::Unlit;
+            }),
+            ("the light turned", |v| v.light_turn += 15.0),
+            ("the surroundings", |v| {
+                v.environment = Environment::Sky;
+            }),
+            ("the exposure", |v| v.exposure += 0.5),
+            ("the screen's scale", |v| v.pixels_per_point *= 2.0),
+            ("high contrast", |v| v.high_contrast = !v.high_contrast),
+            ("the look", |v| v.look.main_light += 0.1),
+            ("the selection's outline", |v| {
+                v.outline_selection = !v.outline_selection;
+            }),
+        ];
+        for (what, change) in changes {
+            let mut b = a.clone();
+            change(&mut b);
+            assert_ne!(a, b, "{what}: the change changed nothing");
+            assert!(!a.same_surfaces(&b), "{what} left the surfaces standing");
+            assert!(!a.same_picture(&b), "{what} left the picture standing");
+        }
+        // A scene with the same contents in a new drawing can't be told
+        // from a changed one cheaply: drawn again.
+        let mut copy = a.clone();
+        copy.scene = Arc::new((*a.scene).clone());
+        assert_eq!(a, copy);
+        assert!(!a.same_surfaces(&copy));
+        // A number that isn't one never equals itself: drawn again.
+        let mut broken = a.clone();
+        broken.exposure = f32::NAN;
+        assert!(!broken.same_surfaces(&broken.clone()));
+    }
+
+    #[test]
+    fn the_two_comparisons_name_every_field_between_them() {
+        // `same_picture` and `same_surfaces` each take a view apart field
+        // by field, so a new field doesn't compile until both name it.
+        // This checks the other half: the fields `same_surfaces` leaves
+        // out are exactly the two drawn over the surfaces, and
+        // `same_picture` leaves out none. Count the fields here when one
+        // is added.
+        let source = include_str!("viewport/renderer.rs");
+        let body = |name: &str| {
+            let from = source.find(&format!("pub fn {name}(")).unwrap();
+            let rest = &source[from..];
+            let open = rest.find("let ViewportView {").unwrap();
+            let close = rest[open..].find("} = self;").unwrap();
+            rest[open..open + close].to_string()
+        };
+        let fields = |text: &str| -> (Vec<String>, Vec<String>) {
+            let mut named = Vec::new();
+            let mut left_out = Vec::new();
+            for line in text.lines().skip(1) {
+                let line = line.trim().trim_end_matches(',');
+                if line.is_empty() || line.starts_with("//") {
+                    continue;
+                }
+                match line.strip_suffix(": _") {
+                    Some(field) => left_out.push(field.to_string()),
+                    None => named.push(line.to_string()),
+                }
+            }
+            (named, left_out)
+        };
+        let (picture, none) = fields(&body("same_picture"));
+        assert!(none.is_empty(), "the picture shows every field");
+        assert_eq!(picture.len(), 32, "every field of the view");
+        let (surfaces, over) = fields(&body("same_surfaces"));
+        assert_eq!(over, ["overlay", "show_edges"]);
+        assert_eq!(surfaces.len() + over.len(), picture.len());
+        // And each named field is compared.
+        let text = source;
+        for field in &surfaces {
+            let compared = text.matches(&format!("*{field} == other.{field}")).count()
+                + text.matches(&format!("({field}, &other.{field})")).count()
+                + text
+                    .matches(&format!("ptr_eq({field}, &other.{field})"))
+                    .count();
+            assert!(compared >= 2, "{field} isn't compared in both");
+        }
     }
 
     #[test]

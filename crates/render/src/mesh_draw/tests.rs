@@ -308,6 +308,7 @@ fn palettes_pack_colours_and_fill_past_the_last() {
 #[test]
 fn mirrored_placements_are_marked() {
     let draw = |model| MeshDraw {
+        full_detail: false,
         key: 1,
         model,
         edge_color: [1.0; 4],

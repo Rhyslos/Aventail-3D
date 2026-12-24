@@ -5,6 +5,7 @@
 
 use crate::cull::InView;
 use crate::frame::FrameSetup;
+use crate::kept::{KeptImage, SurfacePlan};
 use crate::mesh_draw::MeshDraw;
 use crate::paint_textures::PaintTextures;
 use crate::pipelines::{PipelineKind, Pipelines};
@@ -40,6 +41,21 @@ pub struct FrameStats {
     pub culled_chunks: u32,
     /// Surface triangles left out, of whole objects and of chunks.
     pub culled_triangles: u64,
+    /// Triangles of objects' surfaces sent (their faces and outline
+    /// shells), each time they are sent: twice in a frame that draws
+    /// them again as the depth behind its lines (decision 0318), and
+    /// none in a frame that puts kept surfaces back.
+    pub surface_triangles: u64,
+    /// Objects whose surface was drawn from the simplified copy of a
+    /// heavy mesh seen from afar (decision 0316).
+    pub simplified_objects: u32,
+    /// The frame put back the surfaces kept from the view's earlier
+    /// frames instead of drawing them (decision 0316).
+    pub surfaces_put_back: bool,
+    /// The frame kept a copy of its surfaces for the frames after it.
+    pub surfaces_kept: bool,
+    /// Bytes of images copied on the GPU: surfaces kept or put back.
+    pub copied_bytes: u64,
 }
 
 impl FrameStats {
@@ -48,6 +64,12 @@ impl FrameStats {
         self.draws += 1;
         self.vertices += u64::from(vertices) * u64::from(instances);
         self.triangles += u64::from(vertices / 3) * u64::from(instances);
+    }
+
+    /// A draw of `vertices` vertices of an object's surface.
+    fn surface(&mut self, vertices: u32) {
+        self.triangles(vertices, 1);
+        self.surface_triangles += u64::from(vertices / 3);
     }
 
     /// A draw of `vertices` vertices as one-pixel lines.
@@ -91,6 +113,10 @@ pub(crate) struct Frame<'a> {
     pub(crate) axes: Option<&'a GpuBuffer>,
     pub(crate) overlay: &'a OverlayBuffers,
     pub(crate) target: &'a ViewportTarget,
+    /// Whether the surfaces are drawn, kept or put back (decision 0316).
+    pub(crate) plan: SurfacePlan,
+    /// The view's kept image, in a frame that keeps or puts back.
+    pub(crate) kept: Option<&'a KeptImage>,
 }
 
 /// What decides which stages draw, worked out once a frame.
@@ -117,6 +143,28 @@ pub(crate) struct FrameFacts {
     pub(crate) overlay: bool,
     /// Overlay lines drawn over everything.
     pub(crate) on_top: bool,
+    /// The surfaces are put back from the view's kept image, not drawn
+    /// (decision 0316).
+    pub(crate) put_back: bool,
+    /// The depth kept beside them isn't the one this frame needs: the
+    /// surfaces are drawn again as depth alone.
+    pub(crate) depth_again: bool,
+}
+
+impl FrameFacts {
+    /// Whether surfaces show at all.
+    fn surfaces(&self) -> bool {
+        self.show_faces && self.faces
+    }
+
+    /// Whether something lies on the surfaces that needs them pushed
+    /// back in the depth image: edges, dots or the overlay (decision
+    /// 0318). By the edges and dots placed, in view or not: the grid and
+    /// the axes are hidden behind that depth too, and mustn't change as
+    /// an object with edges comes into view.
+    pub(crate) fn lines_on_surfaces(&self) -> bool {
+        self.surfaces() && (self.lines_placed || self.overlay)
+    }
 }
 
 impl Frame<'_> {
@@ -130,6 +178,8 @@ impl Frame<'_> {
             selection_outline: self.setup.selection_width() > 0.0,
             overlay: self.overlay.tints.is_some() || self.overlay.sprites.is_some(),
             on_top: self.overlay.on_top.is_some(),
+            put_back: self.plan.puts_back(),
+            depth_again: matches!(self.plan, SurfacePlan::PutBack { depth_again: true }),
             ..FrameFacts::default()
         };
         // Only what is in view counts: a frame whose objects are all
@@ -159,7 +209,8 @@ pub(crate) enum Pass {
     Scene,
     /// Colour alone, reading the facing image.
     ScreenEffects,
-    /// Depth alone, cleared first: what the lines are hidden behind.
+    /// Depth alone, cleared first: what the lines are hidden behind, or
+    /// the surfaces' own depth again beside kept surfaces.
     LineDepth,
     /// Colour, hidden by depth; smoothed into the finished image at the
     /// end.
@@ -176,9 +227,14 @@ impl Pass {
     ];
 
     /// Whether the pass is begun even with nothing to draw: the first
-    /// clears the images and the last finishes the picture.
-    pub(crate) fn always(self) -> bool {
-        matches!(self, Self::Scene | Self::Lines)
+    /// clears the images (unless kept surfaces are put back in their
+    /// place) and the last finishes the picture.
+    pub(crate) fn always(self, facts: &FrameFacts) -> bool {
+        match self {
+            Self::Scene => !facts.put_back,
+            Self::Lines => true,
+            Self::ScreenEffects | Self::LineDepth => false,
+        }
     }
 }
 
@@ -203,6 +259,10 @@ pub(crate) struct ScreenEffects;
 /// The surfaces again as depth alone, pushed a little back, when edges,
 /// dots or the overlay are to lie on them (decision 0318).
 pub(crate) struct BehindLines;
+/// The surfaces again as depth alone, where they are: beside kept
+/// surfaces whose depth was last pushed back for lines that are gone
+/// now (decision 0316).
+pub(crate) struct OwnDepth;
 /// The grid (and soft shadows), the axes and objects' edges.
 pub(crate) struct Lines;
 /// The overlay's tints, every point as a dot, and the overlay's points
@@ -212,11 +272,12 @@ pub(crate) struct Overlay;
 pub(crate) struct OnTop;
 
 /// The stages, in drawing order.
-pub(crate) const STAGES: [&dyn Stage; 7] = [
+pub(crate) const STAGES: [&dyn Stage; 8] = [
     &Backdrop,
     &Surfaces,
     &ScreenEffects,
     &BehindLines,
+    &OwnDepth,
     &Lines,
     &Overlay,
     &OnTop,
@@ -240,8 +301,8 @@ impl Stage for Backdrop {
     fn pass(&self) -> Pass {
         Pass::Scene
     }
-    fn enabled(&self, _: &FrameFacts) -> bool {
-        true
+    fn enabled(&self, facts: &FrameFacts) -> bool {
+        !facts.put_back
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
         if use_pipeline(frame, pass, PipelineKind::Sky) {
@@ -259,7 +320,7 @@ impl Stage for Surfaces {
         Pass::Scene
     }
     fn enabled(&self, facts: &FrameFacts) -> bool {
-        facts.show_faces && facts.faces
+        !facts.put_back && facts.surfaces()
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
         if use_pipeline(frame, pass, PipelineKind::MeshFaces) {
@@ -291,7 +352,7 @@ fn draw_outline_shells(frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats
         pass.set_vertex_buffer(0, shell.vertices.slice(..));
         pass.set_index_buffer(shell.triangles.buffer.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..shell.triangles.count, 0, 0..1);
-        stats.triangles(shell.triangles.count, 1);
+        stats.surface(shell.triangles.count);
     }
 }
 
@@ -309,16 +370,40 @@ impl Stage for BehindLines {
     // alone and pushed a little back. A frame without them (the grid and
     // the axes look after themselves) draws the surfaces once.
     fn enabled(&self, facts: &FrameFacts) -> bool {
-        // (By the edges and dots placed, in view or not: the grid and
-        // the axes are hidden behind this depth too, and must not change
-        // as an object with edges comes into view.)
-        facts.show_faces && facts.faces && (facts.lines_placed || facts.overlay)
+        // Beside kept surfaces the depth stands, unless it is the
+        // surfaces' own from a frame without lines.
+        facts.lines_on_surfaces() && (!facts.put_back || facts.depth_again)
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
         if use_pipeline(frame, pass, PipelineKind::MeshFacesBehindLines) {
             draw_meshes(frame, pass, MeshPart::Faces, stats);
         }
         if use_pipeline(frame, pass, PipelineKind::MeshOutlineBehindLines) {
+            draw_outline_shells(frame, pass, stats);
+        }
+    }
+}
+
+impl Stage for OwnDepth {
+    fn name(&self) -> &'static str {
+        "own depth again"
+    }
+    fn pass(&self) -> Pass {
+        Pass::LineDepth
+    }
+    // Kept surfaces whose depth was pushed back for edges, dots or the
+    // overlay, in a frame that has none of them any more: the grid and
+    // the axes are hidden behind the surfaces where they are, so those
+    // are drawn again as depth alone, unpushed. Still far less than the
+    // whole frame.
+    fn enabled(&self, facts: &FrameFacts) -> bool {
+        facts.put_back && facts.depth_again && facts.surfaces() && !facts.lines_on_surfaces()
+    }
+    fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
+        if use_pipeline(frame, pass, PipelineKind::MeshFacesDepth) {
+            draw_meshes(frame, pass, MeshPart::Faces, stats);
+        }
+        if use_pipeline(frame, pass, PipelineKind::MeshOutlineDepth) {
             draw_outline_shells(frame, pass, stats);
         }
     }
@@ -332,8 +417,8 @@ impl Stage for ScreenEffects {
         Pass::ScreenEffects
     }
     fn enabled(&self, facts: &FrameFacts) -> bool {
-        facts.show_faces
-            && facts.faces
+        !facts.put_back
+            && facts.surfaces()
             && (facts.show_cavity || (facts.selection_outline && facts.selected_faces))
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
@@ -495,24 +580,41 @@ pub(crate) fn draw_mesh_parts(
         };
         match part {
             MeshPart::Faces | MeshPart::FacePlaces => {
-                let Some(triangles) = mesh.triangles.as_ref().filter(|_| draw.faces) else {
+                // From afar, the simplified copy's vertices and
+                // triangles (decision 0316).
+                let copy = mesh.simplified.as_ref().filter(|_| seen.simplified);
+                let (hot, cold, triangles, slot_ranges) = match copy {
+                    Some(copy) => (
+                        &copy.hot,
+                        &copy.cold,
+                        Some(&copy.triangles),
+                        &copy.slot_ranges,
+                    ),
+                    None => (
+                        &mesh.hot,
+                        &mesh.cold,
+                        mesh.triangles.as_ref(),
+                        &mesh.slot_ranges,
+                    ),
+                };
+                let Some(triangles) = triangles.filter(|_| draw.faces) else {
                     continue;
                 };
                 if seen.faces.is_none() {
                     continue;
                 }
                 pass.set_bind_group(1, placements, &[*offset]);
-                pass.set_vertex_buffer(0, mesh.hot.slice(..));
+                pass.set_vertex_buffer(0, hot.slice(..));
                 if part == MeshPart::Faces {
-                    pass.set_vertex_buffer(1, mesh.cold.slice(..));
+                    pass.set_vertex_buffer(1, cold.slice(..));
                 }
                 pass.set_index_buffer(triangles.buffer.slice(..), wgpu::IndexFormat::Uint32);
                 match (draw.surface, paint) {
                     // Each slot's part with its own texture (decision 0177).
                     (crate::SurfaceDraw::Painted { textures, .. }, Some(paint))
-                        if !mesh.slot_ranges.is_empty() =>
+                        if !slot_ranges.is_empty() =>
                     {
-                        for (slot, range) in &mesh.slot_ranges {
+                        for (slot, range) in slot_ranges {
                             let key = textures.get(*slot as usize).copied().unwrap_or(0);
                             if let Some(group) = paint.group(key) {
                                 pass.set_bind_group(1, group, &[*offset]);
@@ -521,14 +623,14 @@ pub(crate) fn draw_mesh_parts(
                             seen.faces.each(triangles.count, |run| {
                                 let run = run.start.max(range.start)..run.end.min(range.end);
                                 if run.start < run.end {
-                                    stats.triangles(run.end - run.start, 1);
+                                    stats.surface(run.end - run.start);
                                     pass.draw_indexed(run, 0, 0..1);
                                 }
                             });
                         }
                     }
                     _ => seen.faces.each(triangles.count, |run| {
-                        stats.triangles(run.end - run.start, 1);
+                        stats.surface(run.end - run.start);
                         pass.draw_indexed(run, 0, 0..1);
                     }),
                 }
@@ -591,10 +693,17 @@ pub(crate) fn record_frame(frame: &Frame<'_>, encoder: &mut wgpu::CommandEncoder
             .copied()
             .filter(|s| s.pass() == kind && s.enabled(&facts))
             .collect();
-        if stages.is_empty() && !kind.always() {
+        if stages.is_empty() && !kind.always(&facts) {
             continue;
         }
-        let mut pass = target.begin(encoder, kind);
+        // The kept surfaces go under the lines: just drawn into the
+        // kept image, or still there from an earlier frame.
+        if kind == Pass::Lines
+            && let Some(kept) = frame.kept
+        {
+            stats.copied_bytes += target.put_back(encoder, kept);
+        }
+        let mut pass = target.begin(encoder, kind, frame.kept);
         stats.passes += 1;
         pass.set_bind_group(0, frame.frame_group, &[]);
         for stage in stages {
@@ -612,7 +721,7 @@ mod tests {
 
     /// Every combination of the facts, from the bits of a number.
     fn every_combination() -> impl Iterator<Item = FrameFacts> {
-        (0u32..1 << 12).map(|bits| {
+        (0u32..1 << 14).map(|bits| {
             let on = |i: u32| bits & (1 << i) != 0;
             FrameFacts {
                 show_faces: on(0),
@@ -627,6 +736,8 @@ mod tests {
                 overlay: on(9),
                 on_top: on(10),
                 lines_placed: on(11),
+                put_back: on(12),
+                depth_again: on(13),
             }
         })
     }
@@ -649,6 +760,7 @@ mod tests {
                 "surfaces",
                 "screen effects",
                 "depth behind lines",
+                "own depth again",
                 "lines",
                 "overlay",
                 "on top"
@@ -665,23 +777,34 @@ mod tests {
         for facts in every_combination() {
             let on = enabled(&facts);
             let has = |name| on.contains(&name);
-            assert!(has("backdrop"), "{facts:?}");
+            // Kept surfaces put back: no backdrop, surfaces or screen
+            // effects are drawn (decision 0316).
+            let drawn = !facts.put_back;
+            assert_eq!(has("backdrop"), drawn, "{facts:?}");
             let surfaces = facts.show_faces && facts.faces;
-            assert_eq!(has("surfaces"), surfaces, "{facts:?}");
+            assert_eq!(has("surfaces"), drawn && surfaces, "{facts:?}");
             // Cavity and the outline only on surfaces that are drawn.
             let outline = facts.selection_outline && facts.selected_faces;
             assert_eq!(
                 has("screen effects"),
-                surfaces && (facts.show_cavity || outline),
+                drawn && surfaces && (facts.show_cavity || outline),
                 "{facts:?}"
             );
             // The surfaces again, pushed back, only for what lies on
-            // them: edges, dots and the overlay.
+            // them: edges, dots and the overlay. Beside kept surfaces,
+            // only if the depth kept is the other one.
+            let lines = surfaces && (facts.lines_placed || facts.overlay);
+            let depth = drawn || facts.depth_again;
+            assert_eq!(has("depth behind lines"), lines && depth, "{facts:?}");
+            // And unpushed again, only beside kept surfaces whose depth
+            // was pushed for lines that are gone.
             assert_eq!(
-                has("depth behind lines"),
-                surfaces && (facts.lines_placed || facts.overlay),
+                has("own depth again"),
+                facts.put_back && facts.depth_again && surfaces && !lines,
                 "{facts:?}"
             );
+            // Never both depths in one frame.
+            assert!(!(has("depth behind lines") && has("own depth again")));
             assert_eq!(
                 has("lines"),
                 facts.show_grid || facts.shadows || facts.edges,
@@ -732,10 +855,61 @@ mod tests {
 
     #[test]
     fn the_first_and_last_passes_are_always_begun() {
-        assert!(Pass::Scene.always());
-        assert!(!Pass::ScreenEffects.always());
-        assert!(!Pass::LineDepth.always());
-        assert!(Pass::Lines.always());
+        let drawn = FrameFacts::default();
+        assert!(Pass::Scene.always(&drawn));
+        assert!(!Pass::ScreenEffects.always(&drawn));
+        assert!(!Pass::LineDepth.always(&drawn));
+        assert!(Pass::Lines.always(&drawn));
+        // With kept surfaces put back, the first pass would clear them:
+        // it isn't begun at all. The last still finishes the picture.
+        let put_back = FrameFacts {
+            put_back: true,
+            ..drawn
+        };
+        assert!(!Pass::Scene.always(&put_back));
+        assert!(Pass::Lines.always(&put_back));
+    }
+
+    #[test]
+    fn a_frame_over_kept_surfaces_draws_only_what_lies_on_them() {
+        // Decision 0316: hovering a polygon of a heavy shape. Cavity,
+        // the outline and the surfaces are in the kept picture.
+        let hover = FrameFacts {
+            show_faces: true,
+            show_cavity: true,
+            show_grid: true,
+            faces: true,
+            selected_faces: true,
+            selection_outline: true,
+            edges: true,
+            lines_placed: true,
+            overlay: true,
+            put_back: true,
+            ..FrameFacts::default()
+        };
+        assert_eq!(enabled(&hover), ["lines", "overlay"]);
+        // The first highlight on a shape without edges: the depth kept
+        // is the surfaces' own, so they are drawn once more as depth,
+        // pushed back.
+        let first = FrameFacts {
+            edges: false,
+            lines_placed: false,
+            depth_again: true,
+            ..hover
+        };
+        assert_eq!(enabled(&first), ["depth behind lines", "lines", "overlay"]);
+        // The highlight gone again: the surfaces' own depth again.
+        let gone = FrameFacts {
+            overlay: false,
+            ..first
+        };
+        assert_eq!(enabled(&gone), ["own depth again", "lines"]);
+        // No surfaces in view: no depth to draw again, whatever is said.
+        let empty = FrameFacts {
+            faces: false,
+            ..gone
+        };
+        assert_eq!(enabled(&empty), ["lines"]);
     }
 
     #[test]

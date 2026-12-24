@@ -21,6 +21,7 @@ mod chunks;
 mod cull;
 mod frame;
 mod geometry;
+mod kept;
 mod mesh_draw;
 mod outline;
 mod paint_textures;
@@ -28,6 +29,7 @@ mod pick;
 mod pipelines;
 mod readback;
 mod renderer;
+mod simplified;
 mod stages;
 mod streams;
 
@@ -40,6 +42,7 @@ pub use geometry::{
     AXIS_SEGMENT, EDGE_COLOR, LineVertex, Overlay, Sprite, X_AXIS_COLOR, Y_AXIS_COLOR,
     Z_AXIS_COLOR, Z_AXIS_HEIGHT, ground_axes,
 };
+pub use kept::KEEP_FROM_TRIANGLES;
 pub use mesh_draw::{
     MeshDraw, MeshGeometry, MeshVertex, PALETTE_SIZE, PaintPreview, Palette, SurfaceDraw, palette,
 };
@@ -52,6 +55,7 @@ pub use renderer::{
     COLOR_FORMAT, DEPTH_FORMAT, DISPLAY_FORMAT, FACING_FORMAT, FACING_SELECTED, FACING_SURFACE,
     HeldMemory, SHADER_SOURCE, ViewportRenderer, ViewportTarget, best_sample_count,
 };
+pub use simplified::{SIMPLIFIED_BELOW, SIMPLIFY_FROM_TRIANGLES, Simplified, Simplifying};
 pub use stages::FrameStats;
 pub use streams::{ColdVertex, HotVertex, VertexUpdate};
 

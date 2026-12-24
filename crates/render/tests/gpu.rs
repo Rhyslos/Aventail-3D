@@ -139,6 +139,7 @@ impl Renderer {
     fn draws_with_test_cube(&self) -> Vec<render::MeshDraw> {
         let mut all = self.draws.clone();
         all.push(render::MeshDraw {
+            full_detail: false,
             key: TEST_CUBE_KEY,
             model: glam::Mat4::from_scale(Vec3::splat(TEST_CUBE_SIZE / 100.0)),
             edge_color: render::EDGE_COLOR,
@@ -561,6 +562,7 @@ fn resizing_makes_a_new_target_of_the_right_size() {
 
 fn pick_request(camera: &Camera, pixel: Vec2, size: [u32; 2]) -> PickRequest {
     PickRequest {
+        view: 0,
         view_projection: camera.view_projection(Vec2::new(size[0] as f32, size[1] as f32)),
         pixel: pixel.to_array(),
         size,
@@ -877,6 +879,7 @@ fn with_object_cube(gpu: &Gpu, renderer: &mut Renderer) -> render::MeshGeometry 
 
 fn place(model: glam::Mat4) -> render::MeshDraw {
     render::MeshDraw {
+        full_detail: false,
         key: 7,
         model,
         edge_color: [1.0, 0.0, 0.0, 1.0],
@@ -2417,27 +2420,26 @@ fn each_view_keeps_its_own_placements() {
         .set_draws(&gpu.device, &gpu.queue, 0, &[place(glam::Mat4::IDENTITY)]);
     let stats = renderer.render(&gpu.device, &gpu.queue, &target, &FrameSetup::new(frame));
     assert_eq!(stats.uploaded_bytes, 656, "only the frame's settings");
-    // Picking looks at the view drawn last.
+    // Picking looks at the view it names, whichever was drawn last
+    // (decision 0316: views may differ in what they hold).
     let size = Vec2::new(320.0, 200.0);
     let pixel = camera.project(middle + right, size).unwrap();
-    shot(&renderer, 1);
-    let picked = renderer
-        .pick_now(
-            &gpu.device,
-            &gpu.queue,
-            pick_request(&camera, pixel, [320, 200]),
-        )
-        .and_then(|r| r.point);
-    assert!(picked.is_some(), "view 1's cube is picked");
-    shot(&renderer, 0);
-    let picked = renderer
-        .pick_now(
-            &gpu.device,
-            &gpu.queue,
-            pick_request(&camera, pixel, [320, 200]),
-        )
-        .and_then(|r| r.point);
-    assert!(picked.is_none(), "view 0 has nothing there");
+    for drawn_last in [0, 1] {
+        shot(&renderer, drawn_last);
+        let mut pick = |view: usize| {
+            let request = PickRequest {
+                view,
+                ..pick_request(&camera, pixel, [320, 200])
+            };
+            renderer
+                .pick_now(&gpu.device, &gpu.queue, request)
+                .and_then(|r| r.point)
+        };
+        assert!(pick(1).is_some(), "view 1's cube is picked");
+        assert!(pick(0).is_none(), "view 0 has nothing there");
+        // A view nothing was placed for has nothing to find.
+        assert!(pick(7).is_none());
+    }
 }
 
 #[test]

@@ -120,6 +120,16 @@ jobs:
       - run: cargo test --locked -p render --test culling
         env:
           REQUIRE_GPU: "1"
+      # A heavy view's surfaces kept between frames: never put back stale
+      # (decision 0316).
+      - run: cargo test --locked -p render --test kept
+        env:
+          REQUIRE_GPU: "1"
+      # Heavy shapes drawn from their simplified copy only where it can't be
+      # seen (decision 0316).
+      - run: cargo test --locked -p render --test far
+        env:
+          REQUIRE_GPU: "1"
       # Reference images of the main panels and windows (decision 0126),
       # drawn on the same software GPU they were made with.
       - run: cargo test --locked -p ui --lib reference_

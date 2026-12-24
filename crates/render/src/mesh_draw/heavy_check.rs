@@ -248,5 +248,41 @@ fn heavy_geometry_check() {
         None,
     );
     assert_eq!(whole.triangles.len(), geometry.triangles.len());
+    drop(whole);
+    // Its simplified copy for drawing it from afar (the viewport
+    // overhaul, milestone 4): made on another thread once the shape has
+    // stayed still, from the shape as the stroke left it, then handed to
+    // the renderer, which reads each of its vertices from the full
+    // shape's on the window's thread.
+    let shown = std::sync::Arc::new(shown);
+    let job = geometry
+        .simplifying(&shown)
+        .expect("heavy enough for a copy");
+    let start = Instant::now();
+    let copy = job.run().expect("a copy worth having");
+    ok &= row(
+        "Make its simplified copy for afar (background)",
+        start.elapsed(),
+        Some(1000),
+    );
+    let start = Instant::now();
+    let read = copy.vertices(&geometry).expect("its own geometry");
+    ok &= row(
+        "Read the copy's vertices to upload it (window's thread)",
+        start.elapsed(),
+        Some(10),
+    );
+    assert_eq!(read.0.len(), copy.vertex_count());
+    println!(
+        "The copy has {} of its {} triangles ({:.1}%) and {} vertices: {:.1} MB more \
+         on the graphics card (at most 35 MB); it is drawn where its edges are under {} pixels apart",
+        copy.triangle_count(),
+        copy.full_triangles,
+        copy.triangle_count() as f64 * 100.0 / copy.full_triangles as f64,
+        copy.vertex_count(),
+        megabytes(copy.gpu_bytes()),
+        crate::SIMPLIFIED_BELOW,
+    );
+    ok &= megabytes(copy.gpu_bytes()) <= 35.0;
     assert!(ok, "a step missed its target (marked SLOW above)");
 }
