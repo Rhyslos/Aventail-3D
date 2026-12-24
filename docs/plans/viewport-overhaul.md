@@ -570,7 +570,7 @@ What the numbers say:
 | Hovering a polygon of the heavy shape, 4× | 33 to 60 ms | 32 to 39 ms | |
 | A 1280 × 800 view's images | 57 MB | 57 MB with 4×, 12 MB with Off | |
 
-- **Heavy shapes with their edges shown drew slower with 4× on the software driver, and no longer do** (won back in milestone 6, choice 80). The first explanation written here, that a strip which fades its own sides is drawn nearly three times as wide, was only a small part of it. Nearly all of it was one word in the edges' shader: `discard`, for the pixels a line covers nothing of. A shader that may discard has to be run before a pixel's depth can be settled, so every hidden edge of a heavy shape was worked out in full. Without it the picture is the same, to the bit. The table's "after" column is as it was measured then; @@EDGES@@ On a real graphics card none of this is measured: worth trying with the heavy test shape and Edges on.
+- **Heavy shapes with their edges shown drew slower with 4× on the software driver, and no longer do** (won back in milestone 6, choice 80). The first explanation written here, that a strip which fades its own sides is drawn nearly three times as wide, was only a small part of it. Nearly all of it was one word in the edges' shader: `discard`, for the pixels a line covers nothing of. A shader that may discard has to be run before a pixel's depth can be settled, so every hidden edge of a heavy shape was worked out in full. Without it the picture is the same, to the bit. The table's "after" column is as it was measured then; measured again against milestones 4 and 5 (milestone 6's table), a heavy shape with its edges costs what it did in milestone 4, and hovering an edge 5 to 11% more than then instead of a third to a half. On a real graphics card none of this is measured: worth trying with the heavy test shape and Edges on.
 
 - **You'll notice:** wireframes, edges and the axes run evenly instead of in beads, most of all where a line is nearly level or upright; no stripes in the backdrop if your screen showed them; white materials keep their form in the light; and a Smoothing setting to try if the view feels slow.
 
@@ -614,7 +614,31 @@ What the numbers say:
 
 **Measured** (2026-12-24, release builds, lavapipe on the build machine with nothing else running, before and after in turn, ranges of all the runs):
 
-@@TABLE@@
+| What | Milestone 4 | Milestone 5 | Now | Target |
+|---|---|---|---|---|
+| Lavapipe frame, heavy shape with its edges, 4× (three runs) | 5 995 to 6 612 ms | 7 165 to 7 889 ms | 6 150 to 6 492 ms | within about 5% of milestone 4 ✅ (1% more on average) |
+| 200 objects of 5 000 polygons with edges, 4× (three runs) | 3 018 to 3 241 ms | 3 606 to 3 865 ms | 2 832 to 3 246 ms | the same ✅ (2% less) |
+| Hovering an edge, edges shown, whole heavy shape in view, 4× (five or six runs; milestone 5 four) | 2 808 to 3 270 ms | 3 821 to 4 392 ms | 2 841 to 3 569 ms | the same: just met (5% more on average) |
+| Hovering an edge, edges shown, seen close, 4× (as many) | 312 to 402 ms | 516 to 587 ms | 367 to 430 ms | the same: **missed** (11% more on average) |
+| Heavy shape with every point as a dot, 4× (one run) | 6 852 ms | 6 874 ms | 5 636 ms | |
+| Hovering a point, edges and dots shown, seen close, 4× (one run) | 1 329 ms | 1 595 ms | 1 090 ms | |
+
+| What | Soft corners off | On | Target |
+|---|---|---|---|
+| Lavapipe frame, heavy shape with cavity, 4× (five runs) | 1 771 to 1 924 ms | 1 818 to 1 934 ms | at most 15% more ✅ (from none to 9% in a run, 2% on average) |
+| … the same without smoothing | 730 to 839 ms | 736 to 815 ms | |
+| A light scene of eight pieces, 4× (ten frames each, in turn) | 88 to 119 ms | 112 to 136 ms | none: about 22 ms more |
+| … the same without smoothing | 31 to 41 ms | 45 to 57 ms | none: about 15 ms more |
+
+| What | Without the spill | With it |
+|---|---|---|
+| Three light shapes with painted glow in Realistic, 4× (ten frames each, in turn) | 86 to 111 ms | 135 to 172 ms |
+| … the same without smoothing | 34 to 43 ms | 71 to 84 ms |
+
+- **Soft corners cost about the same whatever the scene** (they go by the pixels the shapes cover), so on a heavy shape they are lost in the noise, and on a light one they are a fifth of a frame that is quick anyway. So is glow, only while something glows in those previews.
+- **Zoomed in, hovering an edge is still about a tenth slower than before milestone 5.** There the edges are long enough on screen to fade their sides, and those pixels are the price of the smooth lines. Timed side by side in one program, with nothing else different, the old and new edge shaders tied, so part of the tenth may be something else that changed since. It wasn't found, and no trade was made for it.
+- **Not measured: a real graphics card.** Worth trying: a heavy shape with Edges on, and Soft corners on a weak laptop.
+- The heavy check wasn't run in this milestone; it runs once after the merge.
 
 - **You'll notice:** as planned above. Soft corners are plain to see at normal size where pieces stand together and in a sculpt's folds, and gentle everywhere else. The matcaps' deeper shade and rim show at once in Sculpt mode. Glow shows at once in the Realistic and Godot previews of anything with painted glow.
 
