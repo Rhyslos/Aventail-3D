@@ -101,6 +101,6 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 ## Builds and CI
 
 - `ci.yml` runs on every pull request and every change to `main`: formatting, clippy, tests on Windows, Linux and macOS, API docs, the window and GPU test, the glTF Validator and Godot import of exported files, `cargo deny`, release builds and the changelog check. All must be green to merge ([ARCHITECTURE.md](../ARCHITECTURE.md#checks), [CONTRIBUTING](../CONTRIBUTING.md#pull-requests)).
-- `heavy.yml` runs the heavy-mesh check every night and by hand, never on pull requests ([ARCHITECTURE.md](../ARCHITECTURE.md#checks)).
+- `heavy.yml` runs the heavy-mesh check when started by hand (at the end of each phase and when the project lead asks), never on a schedule or on pull requests ([ARCHITECTURE.md](../ARCHITECTURE.md#checks)).
 - `docs.yml` publishes the API reference when `main` changes.
 - Each pull request's builds are kept as artifacts for the project lead to try (pull request template).
