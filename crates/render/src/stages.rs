@@ -5,11 +5,13 @@
 
 use crate::cull::{Area, InView};
 use crate::frame::FrameSetup;
+use crate::glow::GlowImages;
 use crate::kept::{KeptImage, SurfacePlan};
 use crate::mesh_draw::MeshDraw;
 use crate::paint_textures::PaintTextures;
 use crate::pipelines::{PipelineKind, PipelineSet};
 use crate::renderer::{GpuBuffer, GpuMesh, GpuOutline, ViewportTarget};
+use crate::soft::SoftImages;
 use std::collections::HashMap;
 
 /// What a frame cost, counted as it's recorded: tests check budgets on
@@ -27,7 +29,8 @@ pub struct FrameStats {
     /// One-pixel lines drawn.
     pub lines: u64,
     /// Draws over the whole view (the backdrop, the grid) or over all of
-    /// it that objects cover (the screen effects).
+    /// it that objects cover (the screen effects), and over the small
+    /// images that soft corners and glow are worked out in.
     pub whole_view_draws: u32,
     /// Pixels times samples those draws cover.
     pub whole_view_samples: u64,
@@ -84,6 +87,13 @@ impl FrameStats {
         self.view_part(target, vertices, Area::whole(target.size()));
     }
 
+    /// A draw over `area` of a small image of one sample a pixel.
+    pub(crate) fn small_view(&mut self, area: Area) {
+        self.triangles(3, 1);
+        self.whole_view_draws += 1;
+        self.whole_view_samples += area.pixels();
+    }
+
     /// A draw over `area` of `target`.
     fn view_part(&mut self, target: &ViewportTarget, vertices: u32, area: Area) {
         self.triangles(vertices, 1);
@@ -127,6 +137,10 @@ pub(crate) struct Frame<'a> {
     pub(crate) plan: SurfacePlan,
     /// The view's kept image, in a frame that keeps or puts back.
     pub(crate) kept: Option<&'a KeptImage>,
+    /// Soft corners' small images, in a frame that draws them.
+    pub(crate) soft: Option<&'a SoftImages>,
+    /// The glow's, in a frame that draws it.
+    pub(crate) glow: Option<&'a GlowImages>,
 }
 
 /// What decides which stages draw, worked out once a frame.
@@ -134,6 +148,11 @@ pub(crate) struct Frame<'a> {
 pub(crate) struct FrameFacts {
     pub(crate) show_faces: bool,
     pub(crate) show_cavity: bool,
+    /// Soft corners are on.
+    pub(crate) soft_corners: bool,
+    /// A surface in view has a painted glow, shown in a preview that
+    /// spreads it.
+    pub(crate) glows: bool,
     pub(crate) show_grid: bool,
     /// The look lays soft shadows on the ground.
     pub(crate) shadows: bool,
@@ -167,6 +186,17 @@ impl FrameFacts {
         self.show_faces && self.faces
     }
 
+    /// Whether soft corners are worked out this frame: not beside kept
+    /// surfaces, which hold them already.
+    pub(crate) fn draws_soft_corners(&self) -> bool {
+        self.soft_corners && self.surfaces() && !self.put_back
+    }
+
+    /// Whether glow is, likewise.
+    pub(crate) fn draws_glow(&self) -> bool {
+        self.glows && self.surfaces() && !self.put_back
+    }
+
     /// Whether something lies on the surfaces that needs them pushed
     /// back in the depth image: edges, dots or the overlay (decision
     /// 0318). By the edges and dots placed, in view or not: the grid and
@@ -183,6 +213,7 @@ impl Frame<'_> {
         let mut facts = FrameFacts {
             show_faces: self.setup.show_faces,
             show_cavity: self.setup.show_cavity,
+            soft_corners: self.setup.soft_corners,
             show_grid: self.setup.show_grid,
             shadows: self.setup.frame.look.shadow_count > 0,
             selection_outline: self.setup.selection_width() > 0.0,
@@ -201,6 +232,7 @@ impl Frame<'_> {
             if draw.faces && mesh.triangles.is_some() && !seen.faces.is_none() {
                 facts.faces = true;
                 facts.selected_faces |= draw.selected;
+                facts.glows |= self.setup.glow && self.glows(draw, mesh);
             }
             // An outline can reach into view from a surface outside it.
             facts.faces |= seen.outline;
@@ -209,6 +241,26 @@ impl Frame<'_> {
             facts.lines_placed |= (draw.edges && mesh.edges.is_some()) || draw.points.is_some();
         }
         facts
+    }
+
+    /// Whether `draw`'s surface gives off light that spreads: painted, in
+    /// the Realistic or a Godot preview, with a glow map on it.
+    fn glows(&self, draw: &MeshDraw, mesh: &GpuMesh) -> bool {
+        let crate::SurfaceDraw::Painted {
+            textures,
+            preview,
+            glow,
+            ..
+        } = draw.surface
+        else {
+            return false;
+        };
+        preview.spreads_glow()
+            && glow > 0.0
+            && mesh.slot_ranges.iter().any(|(slot, _)| {
+                let key = textures.get(*slot as usize).copied().unwrap_or(0);
+                self.paint.has(key, crate::PaintMap::Glow)
+            })
     }
 }
 
@@ -267,6 +319,8 @@ pub(crate) struct Surfaces;
 /// Cavity and the selection's outline, read from the facing image and laid
 /// on in one draw, over the part of the view that objects cover.
 pub(crate) struct ScreenEffects;
+/// The spread glow of painted surfaces, laid over the picture (`glow`).
+pub(crate) struct GlowOver;
 /// The surfaces again as depth alone, pushed a little back, when edges,
 /// dots or the overlay are to lie on them (decision 0318).
 pub(crate) struct BehindLines;
@@ -283,10 +337,11 @@ pub(crate) struct Overlay;
 pub(crate) struct OnTop;
 
 /// The stages, in drawing order.
-pub(crate) const STAGES: [&dyn Stage; 8] = [
+pub(crate) const STAGES: [&dyn Stage; 9] = [
     &Backdrop,
     &Surfaces,
     &ScreenEffects,
+    &GlowOver,
     &BehindLines,
     &OwnDepth,
     &Lines,
@@ -295,7 +350,11 @@ pub(crate) const STAGES: [&dyn Stage; 8] = [
 ];
 
 /// Sets `kind`'s pipeline, if the GPU can run it.
-fn use_pipeline(frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, kind: PipelineKind) -> bool {
+pub(crate) fn use_pipeline(
+    frame: &Frame<'_>,
+    pass: &mut wgpu::RenderPass<'_>,
+    kind: PipelineKind,
+) -> bool {
     match frame.pipelines.get(kind) {
         Some(pipeline) => {
             pass.set_pipeline(pipeline);
@@ -430,19 +489,54 @@ impl Stage for ScreenEffects {
     fn enabled(&self, facts: &FrameFacts) -> bool {
         !facts.put_back
             && facts.surfaces()
-            && (facts.show_cavity || (facts.selection_outline && facts.selected_faces))
+            && (facts.show_cavity
+                || facts.soft_corners
+                || (facts.selection_outline && facts.selected_faces))
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
         let area = frame.effects;
-        if area.pixels() == 0 || !use_pipeline(frame, pass, PipelineKind::ScreenEffects) {
+        // Soft corners' shade is laid on in the same draw, which then
+        // reads the depth image as well.
+        let (kind, images) = match frame.soft {
+            Some(soft) => (PipelineKind::ScreenEffectsSoft, soft.finished()),
+            None => (
+                PipelineKind::ScreenEffects,
+                frame.target.screen_bind_group(),
+            ),
+        };
+        if area.pixels() == 0 || !use_pipeline(frame, pass, kind) {
             return;
         }
-        // Which of the two are on is in the frame's uniforms.
-        pass.set_bind_group(1, frame.target.screen_bind_group(), &[]);
+        // Which of the others are on is in the frame's uniforms.
+        pass.set_bind_group(1, images, &[]);
         let [x, y] = area.low;
         pass.set_scissor_rect(x, y, area.high[0] - x, area.high[1] - y);
         pass.draw(0..3, 0..1);
         stats.view_part(frame.target, 3, area);
+    }
+}
+
+impl Stage for GlowOver {
+    fn name(&self) -> &'static str {
+        "glow"
+    }
+    fn pass(&self) -> Pass {
+        Pass::ScreenEffects
+    }
+    fn enabled(&self, facts: &FrameFacts) -> bool {
+        facts.draws_glow()
+    }
+    fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
+        if let Some(spread) = frame.glow.and_then(GlowImages::finished)
+            && use_pipeline(frame, pass, PipelineKind::GlowOver)
+        {
+            // Over all of the view: glow reaches past what gives it off.
+            let [width, height] = frame.target.size();
+            pass.set_scissor_rect(0, 0, width, height);
+            pass.set_bind_group(1, spread, &[]);
+            pass.draw(0..3, 0..1);
+            stats.whole_view(frame.target, 3);
+        }
     }
 }
 
@@ -554,7 +648,7 @@ pub(crate) enum MeshPart {
 }
 
 /// Draws every placed object mesh's `part`, with the pipeline set.
-fn draw_meshes(
+pub(crate) fn draw_meshes(
     frame: &Frame<'_>,
     pass: &mut wgpu::RenderPass<'_>,
     part: MeshPart,
@@ -711,6 +805,16 @@ pub(crate) fn record_frame(frame: &Frame<'_>, encoder: &mut wgpu::CommandEncoder
         if stages.is_empty() && !kind.always(&facts) {
             continue;
         }
+        // What the screen effects read besides the surfaces' own images:
+        // worked out now, in small images of their own.
+        if kind == Pass::ScreenEffects {
+            if let Some(soft) = frame.soft {
+                soft.record(frame, encoder, &mut stats);
+            }
+            if let Some(glow) = frame.glow {
+                glow.record(frame, encoder, &mut stats);
+            }
+        }
         // The kept surfaces go under the lines: just drawn into the
         // kept image, or still there from an earlier frame.
         if kind == Pass::Lines
@@ -736,7 +840,7 @@ mod tests {
 
     /// Every combination of the facts, from the bits of a number.
     fn every_combination() -> impl Iterator<Item = FrameFacts> {
-        (0u32..1 << 14).map(|bits| {
+        (0u32..1 << 16).map(|bits| {
             let on = |i: u32| bits & (1 << i) != 0;
             FrameFacts {
                 show_faces: on(0),
@@ -753,6 +857,8 @@ mod tests {
                 lines_placed: on(11),
                 put_back: on(12),
                 depth_again: on(13),
+                soft_corners: on(14),
+                glows: on(15),
             }
         })
     }
@@ -774,6 +880,7 @@ mod tests {
                 "backdrop",
                 "surfaces",
                 "screen effects",
+                "glow",
                 "depth behind lines",
                 "own depth again",
                 "lines",
@@ -798,13 +905,23 @@ mod tests {
             assert_eq!(has("backdrop"), drawn, "{facts:?}");
             let surfaces = facts.show_faces && facts.faces;
             assert_eq!(has("surfaces"), drawn && surfaces, "{facts:?}");
-            // Cavity and the outline only on surfaces that are drawn.
+            // Cavity, soft corners and the outline only on surfaces that
+            // are drawn, and glow only from them.
             let outline = facts.selection_outline && facts.selected_faces;
+            let effects = facts.show_cavity || facts.soft_corners || outline;
             assert_eq!(
                 has("screen effects"),
-                drawn && surfaces && (facts.show_cavity || outline),
+                drawn && surfaces && effects,
                 "{facts:?}"
             );
+            assert_eq!(has("glow"), drawn && surfaces && facts.glows, "{facts:?}");
+            // Their small images are worked out exactly when they are laid
+            // on.
+            assert_eq!(
+                facts.draws_soft_corners(),
+                has("screen effects") && facts.soft_corners
+            );
+            assert_eq!(facts.draws_glow(), has("glow"));
             // The surfaces again, pushed back, only for what lies on
             // them: edges, dots and the overlay. Beside kept surfaces,
             // only if the depth kept is the other one.
@@ -842,6 +959,7 @@ mod tests {
         // view: there are no surfaces.
         let asked = FrameFacts {
             show_cavity: true,
+            soft_corners: true,
             selection_outline: true,
             ..empty
         };
@@ -892,6 +1010,8 @@ mod tests {
         let hover = FrameFacts {
             show_faces: true,
             show_cavity: true,
+            soft_corners: true,
+            glows: true,
             show_grid: true,
             faces: true,
             selected_faces: true,

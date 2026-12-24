@@ -21,7 +21,9 @@ mod chunks;
 mod cull;
 mod frame;
 mod geometry;
+mod glow;
 mod kept;
+mod matcaps;
 mod mesh_draw;
 mod outline;
 mod paint_textures;
@@ -30,6 +32,7 @@ mod pipelines;
 mod readback;
 mod renderer;
 mod simplified;
+mod soft;
 mod stages;
 mod streams;
 
@@ -43,6 +46,7 @@ pub use geometry::{
     Z_AXIS_COLOR, Z_AXIS_HEIGHT, ground_axes,
 };
 pub use kept::KEEP_FROM_TRIANGLES;
+pub use matcaps::MATCAPS;
 pub use mesh_draw::{
     MeshDraw, MeshGeometry, MeshVertex, PALETTE_SIZE, PaintPreview, Palette, SurfaceDraw, palette,
 };
@@ -113,7 +117,14 @@ mod shader_tests {
                 "axis_strip_vs",
                 "axis_vs",
                 "effects_fs",
+                "effects_soft_fs",
+                "effects_soft_one_fs",
                 "effects_vs",
+                "glow_halve_fs",
+                "glow_over_fs",
+                "glow_source_fs",
+                "glow_vs",
+                "glow_widen_fs",
                 "grid_fs",
                 "grid_vs",
                 "line_fs",
@@ -132,6 +143,10 @@ mod shader_tests {
                 "outline_vs",
                 "sky_fs",
                 "sky_vs",
+                "soft_blur_fs",
+                "soft_gather_fs",
+                "soft_places_fs",
+                "soft_places_one_fs",
                 "sprite_fs",
                 "sprite_vs"
             ]

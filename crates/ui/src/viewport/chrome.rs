@@ -248,8 +248,8 @@ pub(super) fn camera_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
     }
 }
 
-/// The switches for what is drawn over the surfaces: cavity, hard edges,
-/// seams, normals, collision and triangles (the Display menu, and the
+/// The switches for what is drawn over the surfaces: cavity, soft
+/// corners, hard edges, seams, normals, collision and triangles (the Display menu, and the
 /// Paint page's Show list, decision 0224).
 pub(super) fn show_entries(ui: &mut Ui, options: &mut ViewOptions) {
     cavity_entry(ui, options);
@@ -259,6 +259,8 @@ pub(super) fn show_entries(ui: &mut Ui, options: &mut ViewOptions) {
 /// The Show list's entries after Cavity, which Sculpt mode shows its own
 /// way (decision 0311).
 pub(super) fn entries_after_cavity(ui: &mut Ui, options: &mut ViewOptions) {
+    ui.checkbox(&mut options.soft_corners, tr(SOFT_CORNERS_ENTRY))
+        .on_hover_text(tr(SOFT_CORNERS_EXPLANATION));
     let mut hard = !options.hide_hard_edges;
     if ui
         .checkbox(&mut hard, tr(HARD_EDGES_ENTRY))
@@ -322,6 +324,16 @@ pub(crate) const CAVITY_EXPLANATION: &str = crate::text!(
     "Brighten ridges and darken creases on the \
      surfaces, so edges and the shape's form read clearly at a glance. Only how it looks: \
      nothing about the shape changes."
+);
+
+/// The Display menu's and the Show list's switch for soft corners
+/// (decision 0316).
+pub(crate) const SOFT_CORNERS_ENTRY: &str = crate::text!("Soft corners");
+/// What soft corners do, for their tooltips.
+pub(crate) const SOFT_CORNERS_EXPLANATION: &str = crate::text!(
+    "Darken surfaces a little where they meet and in deep folds, so pieces sit together and \
+     a sculpt's forms read. Only how it looks: nothing about the shape changes. Other \
+     programs call it ambient occlusion."
 );
 
 /// The name of the view dice's orthographic switch, in the Display menu

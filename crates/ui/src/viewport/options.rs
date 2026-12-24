@@ -797,6 +797,9 @@ pub struct ViewOptions {
     /// Whether Cavity is *off*: ridges not brightened and creases not
     /// darkened. Cavity is on as standard (decision 0065).
     pub hide_cavity: bool,
+    /// Whether surfaces are softly darkened where they meet and in deep
+    /// folds (Display → Soft corners; decision 0316): off as standard.
+    pub soft_corners: bool,
     /// The keyboard the Keys window draws, once picked there (`None`:
     /// guessed from the system language; decision 0061).
     pub keyboard: Option<crate::KeyboardLayout>,
@@ -881,6 +884,7 @@ impl Default for ViewOptions {
             player_view: false,
             player: super::PlayerView::default(),
             hide_cavity: false,
+            soft_corners: false,
             keyboard: None,
             flat_from_dice: false,
             high_contrast: false,

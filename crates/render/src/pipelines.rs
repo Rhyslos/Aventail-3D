@@ -63,6 +63,23 @@ pub(crate) enum PipelineKind {
     MeshFacesDepth,
     /// Outline shells as depth alone, with those faces.
     MeshOutlineDepth,
+    /// The screen effects with soft corners' shade under them (decision
+    /// 0316), which each pixel takes by its own depth.
+    ScreenEffectsSoft,
+    /// Soft corners, step one: every other pixel's depth (see `soft`).
+    SoftPlaces,
+    /// Step two: how much rises round each of those places.
+    SoftGather,
+    /// Step three: that averaged along each surface.
+    SoftBlur,
+    /// What painted surfaces give off, alone (see `glow`).
+    GlowSource,
+    /// The glow at half its size.
+    GlowHalve,
+    /// The glow at twice its size, added to what is there.
+    GlowWiden,
+    /// The spread glow laid over the picture.
+    GlowOver,
 }
 
 /// What a pipeline's vertices are read from.
@@ -99,12 +116,56 @@ pub(crate) enum Layout {
     WideEdges,
     /// The frame's, then the facing image (screen effects).
     Screen,
+    /// The frame's, then the facing image and soft corners' small images.
+    Soft,
+    /// The same with the view's depth, which has the view's samples.
+    SoftDepth,
+    /// The frame's, then one of the glow's images, read smoothly.
+    Glow,
+}
+
+/// How a pipeline's colour goes with what is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Blend {
+    /// In its place.
+    Replace,
+    /// Mixed over it by its alpha.
+    Over,
+    /// Added to it.
+    Add,
+    /// Added to it as light, by what each colour is short of white: never
+    /// past white, however bright both are. Its alpha is left alone.
+    Lighten,
+}
+
+impl Blend {
+    fn state(self) -> Option<wgpu::BlendState> {
+        let part = |src_factor, dst_factor| wgpu::BlendComponent {
+            src_factor,
+            dst_factor,
+            operation: wgpu::BlendOperation::Add,
+        };
+        use wgpu::BlendFactor::{One, OneMinusSrc, Zero};
+        match self {
+            Self::Replace => None,
+            Self::Over => Some(wgpu::BlendState::ALPHA_BLENDING),
+            Self::Add => Some(wgpu::BlendState {
+                color: part(One, One),
+                alpha: part(Zero, One),
+            }),
+            Self::Lighten => Some(wgpu::BlendState {
+                color: part(One, OneMinusSrc),
+                alpha: part(Zero, One),
+            }),
+        }
+    }
 }
 
 /// How a pipeline uses the depth image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Depth {
-    /// None at all (screen effects, drawn in a pass without depth).
+    /// None at all (screen effects and the small images, drawn in passes
+    /// without depth).
     None,
     /// Hidden behind what's nearer; writes nothing.
     Test,
@@ -127,6 +188,23 @@ pub(crate) enum Targets {
     /// hidden behind (decision 0318). Its fragment shader only leaves
     /// out what the surfaces' own leaves out.
     LineDepth,
+    /// Soft corners' small image of depths, single-sampled.
+    SoftPlaces,
+    /// One of its small images of shade, single-sampled.
+    SoftShares,
+    /// One of the glow's images, single-sampled.
+    Glow,
+}
+
+impl Targets {
+    /// Whether it is an image of the renderer's own with one sample a
+    /// pixel, whatever the view has.
+    fn single(self) -> bool {
+        matches!(
+            self,
+            Self::DepthOnly | Self::SoftPlaces | Self::SoftShares | Self::Glow
+        )
+    }
 }
 
 /// How one kind of geometry is drawn: everything wgpu needs, in one place.
@@ -137,11 +215,14 @@ pub(crate) struct PipelineSpec {
     pub(crate) vertex: &'static str,
     /// The fragment shader; none for depth only.
     pub(crate) fragment: Option<&'static str>,
+    /// Another for views of one sample a pixel, where it reads the view's
+    /// depth: an image of several samples is another kind of image.
+    pub(crate) fragment_one: Option<&'static str>,
     pub(crate) topology: wgpu::PrimitiveTopology,
     pub(crate) input: VertexInput,
     pub(crate) layout: Layout,
-    /// Mixed over what's there by its alpha, or opaque.
-    pub(crate) blend: bool,
+    /// Mixed with what's there, or in its place.
+    pub(crate) blend: Blend,
     pub(crate) depth: Depth,
     /// Pushed back by this much (constant, slope) so what lies at the
     /// same depth draws cleanly on top. Never on the surfaces that are
@@ -171,10 +252,11 @@ const fn see_through(
         label,
         vertex,
         fragment: Some(fragment),
+        fragment_one: None,
         topology: TRIANGLES,
         input,
         layout,
-        blend: true,
+        blend: Blend::Over,
         depth: Depth::Test,
         bias: (0, 0.0),
         targets: Targets::Colour,
@@ -182,11 +264,28 @@ const fn see_through(
     }
 }
 
+/// A pipeline over the whole of a small image of the renderer's own.
+const fn small(
+    kind: PipelineKind,
+    label: &'static str,
+    vertex: &'static str,
+    fragment: &'static str,
+    layout: Layout,
+    targets: Targets,
+) -> PipelineSpec {
+    PipelineSpec {
+        blend: Blend::Replace,
+        depth: Depth::None,
+        targets,
+        ..see_through(kind, label, vertex, fragment, VertexInput::None, layout)
+    }
+}
+
 /// Every pipeline, in [`PipelineKind`] order: a new pipeline is one entry.
-pub(crate) const SPECS: [PipelineSpec; 18] = [
+pub(crate) const SPECS: [PipelineSpec; 26] = [
     PipelineSpec {
         depth: Depth::Always,
-        blend: false,
+        blend: Blend::Replace,
         targets: Targets::ColourAndFacing,
         ..see_through(
             PipelineKind::Sky,
@@ -260,7 +359,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
     // that lets their own edges draw cleanly on top is
     // `MeshFacesBehindLines`'s, in a depth image of the lines' own.
     PipelineSpec {
-        blend: false,
+        blend: Blend::Replace,
         depth: Depth::TestAndWrite,
         targets: Targets::ColourAndFacing,
         ..see_through(
@@ -274,7 +373,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
     },
     PipelineSpec {
         fragment: None,
-        blend: false,
+        blend: Blend::Replace,
         depth: Depth::TestAndWrite,
         targets: Targets::DepthOnly,
         ..see_through(
@@ -317,7 +416,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
         Layout::Object,
     ),
     PipelineSpec {
-        blend: false,
+        blend: Blend::Replace,
         depth: Depth::TestAndWrite,
         targets: Targets::ColourAndFacing,
         ..see_through(
@@ -345,7 +444,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
     // of flickering, and a strip a few pixels wide isn't cut by the face
     // rising under it.
     PipelineSpec {
-        blend: false,
+        blend: Blend::Replace,
         depth: Depth::TestAndWrite,
         bias: FACES_BEHIND_LINES,
         targets: Targets::LineDepth,
@@ -359,7 +458,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
         )
     },
     PipelineSpec {
-        blend: false,
+        blend: Blend::Replace,
         depth: Depth::TestAndWrite,
         targets: Targets::LineDepth,
         ..see_through(
@@ -374,7 +473,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
     // The same two without the push: the depth the surfaces' own pass
     // leaves, made again beside kept surfaces (decision 0316).
     PipelineSpec {
-        blend: false,
+        blend: Blend::Replace,
         depth: Depth::TestAndWrite,
         targets: Targets::LineDepth,
         ..see_through(
@@ -387,7 +486,7 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
         )
     },
     PipelineSpec {
-        blend: false,
+        blend: Blend::Replace,
         depth: Depth::TestAndWrite,
         targets: Targets::LineDepth,
         ..see_through(
@@ -397,6 +496,90 @@ pub(crate) const SPECS: [PipelineSpec; 18] = [
             "outline_depth_fs",
             VertexInput::Outline,
             Layout::Object,
+        )
+    },
+    PipelineSpec {
+        depth: Depth::None,
+        fragment_one: Some("effects_soft_one_fs"),
+        ..see_through(
+            PipelineKind::ScreenEffectsSoft,
+            "screen effects with soft corners pipeline",
+            "effects_vs",
+            "effects_soft_fs",
+            VertexInput::None,
+            Layout::SoftDepth,
+        )
+    },
+    PipelineSpec {
+        fragment_one: Some("soft_places_one_fs"),
+        ..small(
+            PipelineKind::SoftPlaces,
+            "soft corners places pipeline",
+            "effects_vs",
+            "soft_places_fs",
+            Layout::SoftDepth,
+            Targets::SoftPlaces,
+        )
+    },
+    small(
+        PipelineKind::SoftGather,
+        "soft corners gather pipeline",
+        "effects_vs",
+        "soft_gather_fs",
+        Layout::Soft,
+        Targets::SoftShares,
+    ),
+    small(
+        PipelineKind::SoftBlur,
+        "soft corners blur pipeline",
+        "effects_vs",
+        "soft_blur_fs",
+        Layout::Soft,
+        Targets::SoftShares,
+    ),
+    // Every surface, so that what is in front hides the glow behind it.
+    PipelineSpec {
+        blend: Blend::Replace,
+        depth: Depth::TestAndWrite,
+        targets: Targets::Glow,
+        ..see_through(
+            PipelineKind::GlowSource,
+            "glow source pipeline",
+            "mesh_face_vs",
+            "glow_source_fs",
+            VertexInput::Mesh,
+            Layout::Object,
+        )
+    },
+    small(
+        PipelineKind::GlowHalve,
+        "glow halving pipeline",
+        "glow_vs",
+        "glow_halve_fs",
+        Layout::Glow,
+        Targets::Glow,
+    ),
+    PipelineSpec {
+        blend: Blend::Add,
+        ..small(
+            PipelineKind::GlowWiden,
+            "glow widening pipeline",
+            "glow_vs",
+            "glow_widen_fs",
+            Layout::Glow,
+            Targets::Glow,
+        )
+    },
+    PipelineSpec {
+        blend: Blend::Lighten,
+        depth: Depth::None,
+        ..see_through(
+            PipelineKind::GlowOver,
+            "glow over the picture pipeline",
+            "glow_vs",
+            "glow_over_fs",
+            VertexInput::None,
+            Layout::Glow,
         )
     },
 ];
@@ -423,10 +606,10 @@ impl PipelineSpec {
         if !entry_points.contains(&self.vertex) {
             return fail(&format!("the shader has no \"{}\"", self.vertex));
         }
-        if let Some(fragment) = self.fragment
-            && !entry_points.contains(&fragment)
-        {
-            return fail(&format!("the shader has no \"{fragment}\""));
+        for fragment in self.fragment.iter().chain(&self.fragment_one) {
+            if !entry_points.contains(fragment) {
+                return fail(&format!("the shader has no \"{fragment}\""));
+            }
         }
         match (self.targets, self.fragment) {
             (Targets::DepthOnly, Some(_)) => {
@@ -446,13 +629,21 @@ impl PipelineSpec {
         if self.targets == Targets::ColourAndFacing && self.bias != (0, 0.0) {
             return fail("surfaces are drawn where they are: only the lines' depth is pushed back");
         }
-        if (self.layout == Layout::Screen) != (self.depth == Depth::None) {
-            return fail("screen effects, and only they, are drawn without depth");
+        let of_images = matches!(
+            self.layout,
+            Layout::Screen | Layout::Soft | Layout::SoftDepth | Layout::Glow
+        );
+        if of_images != (self.depth == Depth::None) {
+            return fail("what is worked out from images, and only that, is drawn without depth");
         }
-        if self.layout == Layout::Screen && self.targets != Targets::Colour {
-            return fail("a screen effect reads the facing image, so it can only draw colour");
+        if of_images && self.targets == Targets::ColourAndFacing {
+            return fail("it reads the facing image, so it can't draw into it");
         }
-        if self.targets == Targets::ColourAndFacing && self.blend {
+        // The view's depth has one sample a pixel or several.
+        if (self.layout == Layout::SoftDepth) != self.fragment_one.is_some() {
+            return fail("what reads the view's depth, and only that, has a shader for one sample");
+        }
+        if self.targets == Targets::ColourAndFacing && self.blend != Blend::Replace {
             return fail("the facing image holds flags, which mustn't be blended");
         }
         if self.layout == Layout::WideEdges
@@ -527,6 +718,15 @@ pub struct Pipelines {
     pub(crate) edge_layout: wgpu::BindGroupLayout,
     /// How the screen effects read a target's facing image.
     pub(crate) screen_layout: wgpu::BindGroupLayout,
+    /// How soft corners' steps read their small images (see `soft`).
+    pub(crate) soft_layout: wgpu::BindGroupLayout,
+    /// The same with the view's depth: of one sample a pixel, and of
+    /// several.
+    soft_depth_layouts: [wgpu::BindGroupLayout; 2],
+    /// How the glow's steps read its images (see `glow`).
+    pub(crate) glow_layout: wgpu::BindGroupLayout,
+    /// The matcaps' pictures.
+    pub(crate) matcaps: crate::matcaps::MatcapImages,
     /// The sets for one sample a pixel and for several.
     sets: [OnceLock<PipelineSet>; 2],
     /// Finding what is under the mouse draws into an image of its own,
@@ -548,15 +748,23 @@ struct PipelineLayouts {
     object: wgpu::PipelineLayout,
     wide: wgpu::PipelineLayout,
     screen: wgpu::PipelineLayout,
+    soft: wgpu::PipelineLayout,
+    soft_depth: [wgpu::PipelineLayout; 2],
+    glow: wgpu::PipelineLayout,
 }
 
 impl PipelineLayouts {
-    fn get(&self, layout: Layout) -> &wgpu::PipelineLayout {
+    /// The layout for drawing into, or from, views of `samples` samples a
+    /// pixel.
+    fn get(&self, layout: Layout, samples: u32) -> &wgpu::PipelineLayout {
         match layout {
             Layout::Frame => &self.frame,
             Layout::Object => &self.object,
             Layout::WideEdges => &self.wide,
             Layout::Screen => &self.screen,
+            Layout::Soft => &self.soft,
+            Layout::SoftDepth => &self.soft_depth[usize::from(samples > 1)],
+            Layout::Glow => &self.glow,
         }
     }
 }
@@ -638,21 +846,60 @@ impl Pipelines {
                 // (decision 0207).
                 texture_entry(3),
                 texture_entry(4),
+                // The matcaps' pictures (decision 0316), a layer each.
+                wgpu::BindGroupLayoutEntry {
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    ..texture_entry(5)
+                },
             ],
         });
-        let screen_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("screen effects layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            }],
+        let images_layout = |label, entries: &[wgpu::BindGroupLayoutEntry]| {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some(label),
+                entries,
+            })
+        };
+        // Read pixel by pixel: the facing image, then soft corners' small
+        // images, then the view's depth.
+        let pixels = [0, 1, 2].map(|binding| wgpu::BindGroupLayoutEntry {
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            ..texture_entry(binding)
         });
+        let screen_layout = images_layout("screen effects layout", &pixels[..1]);
+        let soft_layout = images_layout("soft corners layout", &pixels);
+        let soft_depth_layouts = [false, true].map(|multisampled| {
+            let depth = wgpu::BindGroupLayoutEntry {
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled,
+                },
+                ..texture_entry(3)
+            };
+            let [facing, places, shares] = pixels;
+            images_layout(
+                "soft corners layout with depth",
+                &[facing, places, shares, depth],
+            )
+        });
+        let glow_layout = images_layout(
+            "glow layout",
+            &[
+                texture_entry(0),
+                wgpu::BindGroupLayoutEntry {
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    ..texture_entry(1)
+                },
+            ],
+        );
         // A mesh's vertices and edges, read as storage by the edges'
         // strips (decision 0221).
         let storage = |binding| wgpu::BindGroupLayoutEntry {
@@ -685,14 +932,25 @@ impl Pipelines {
             &[&frame_layout, &object_layout, &edge_layout],
         );
         let screen = pipeline_layout("screen effects layout", &[&frame_layout, &screen_layout]);
+        let soft = pipeline_layout("soft corners layout", &[&frame_layout, &soft_layout]);
+        let soft_depth = [0, 1].map(|i| {
+            pipeline_layout(
+                "soft corners layout with depth",
+                &[&frame_layout, &soft_depth_layouts[i]],
+            )
+        });
+        let glow = pipeline_layout("glow layout", &[&frame_layout, &glow_layout]);
         let layouts = PipelineLayouts {
             frame: frame_only,
             object,
             wide,
             screen,
+            soft,
+            soft_depth,
+            glow,
         };
         let pick = PipelineKind::MeshPickDepth.spec();
-        let pick = build(device, layouts.get(pick.layout), &shader, 1, pick);
+        let pick = build(device, layouts.get(pick.layout, 1), &shader, 1, pick);
         let alignment = u64::from(device.limits().min_uniform_buffer_offset_alignment).max(1);
         let size = std::mem::size_of::<ObjectUniforms>() as u64;
         Arc::new(Self {
@@ -704,6 +962,10 @@ impl Pipelines {
             object_layout,
             edge_layout,
             screen_layout,
+            soft_layout,
+            soft_depth_layouts,
+            glow_layout,
+            matcaps: crate::matcaps::MatcapImages::new(device),
             sets: Default::default(),
             pick,
             object_stride: size.div_ceil(alignment) * alignment,
@@ -727,12 +989,18 @@ impl Pipelines {
                     let left_out = spec.targets == Targets::DepthOnly
                         || (spec.needs_vertex_storage && !self.vertex_storage);
                     (!left_out).then(|| {
-                        let layout = self.layouts.get(spec.layout);
+                        let layout = self.layouts.get(spec.layout, samples);
                         build(device, layout, &self.shader, samples, spec)
                     })
                 })
                 .collect(),
         })
+    }
+
+    /// How soft corners' steps read the depth of a view with `samples`
+    /// samples a pixel.
+    pub(crate) fn soft_depth_layout(&self, samples: u32) -> &wgpu::BindGroupLayout {
+        &self.soft_depth_layouts[usize::from(samples > 1)]
     }
 
     /// The pipeline that finds what is under the mouse.
@@ -805,7 +1073,8 @@ fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-/// Builds one pipeline from its spec.
+/// Builds one pipeline from its spec, for a view of `sample_count`
+/// samples a pixel.
 fn build(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
@@ -824,20 +1093,30 @@ fn build(
         VertexInput::MeshPoint => &[Some(HotVertex::POINT_LAYOUT)],
         VertexInput::Outline => &[Some(OutlineVertex::LAYOUT)],
     };
-    let colour = Some(wgpu::ColorTargetState {
-        format: COLOR_FORMAT,
-        blend: spec.blend.then_some(wgpu::BlendState::ALPHA_BLENDING),
-        write_mask: wgpu::ColorWrites::ALL,
-    });
-    let colour_only = [colour.clone()];
-    let with_facing = [
-        colour,
+    let into = |format, blend: Blend| {
         Some(wgpu::ColorTargetState {
-            format: FACING_FORMAT,
-            blend: None,
+            format,
+            blend: blend.state(),
             write_mask: wgpu::ColorWrites::ALL,
-        }),
-    ];
+        })
+    };
+    let targets = match spec.targets {
+        Targets::Colour => vec![into(COLOR_FORMAT, spec.blend)],
+        Targets::ColourAndFacing => vec![
+            into(COLOR_FORMAT, spec.blend),
+            into(FACING_FORMAT, Blend::Replace),
+        ],
+        // Depth alone: the shader only decides what is left out.
+        Targets::LineDepth | Targets::DepthOnly => Vec::new(),
+        Targets::SoftPlaces => vec![into(crate::soft::PLACES_FORMAT, spec.blend)],
+        Targets::SoftShares => vec![into(crate::soft::SHARES_FORMAT, spec.blend)],
+        Targets::Glow => vec![into(crate::glow::GLOW_FORMAT, spec.blend)],
+    };
+    let fragment = if sample_count > 1 {
+        spec.fragment
+    } else {
+        spec.fragment_one.or(spec.fragment)
+    };
     let depth_stencil = match spec.depth {
         Depth::None => None,
         depth => Some(wgpu::DepthStencilState {
@@ -874,19 +1153,18 @@ fn build(
         },
         depth_stencil,
         multisample: wgpu::MultisampleState {
-            count: sample_count,
+            count: if spec.targets.single() {
+                1
+            } else {
+                sample_count
+            },
             ..Default::default()
         },
-        fragment: spec.fragment.map(|entry| wgpu::FragmentState {
+        fragment: fragment.map(|entry| wgpu::FragmentState {
             module: shader,
             entry_point: Some(entry),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: match spec.targets {
-                Targets::ColourAndFacing => &with_facing,
-                // Depth alone: the shader only decides what is left out.
-                Targets::LineDepth | Targets::DepthOnly => &[],
-                Targets::Colour => &colour_only,
-            },
+            targets: &targets,
         }),
         multiview_mask: None,
         cache: None,
@@ -927,7 +1205,7 @@ mod tests {
                 ..faces
             },
             PipelineSpec {
-                blend: true,
+                blend: Blend::Over,
                 ..faces
             },
             PipelineSpec {
@@ -949,6 +1227,14 @@ mod tests {
             PipelineSpec {
                 needs_vertex_storage: false,
                 ..*PipelineKind::MeshWideLines.spec()
+            },
+            PipelineSpec {
+                fragment_one: None,
+                ..*PipelineKind::SoftPlaces.spec()
+            },
+            PipelineSpec {
+                fragment_one: Some("no_such_fs"),
+                ..*PipelineKind::ScreenEffectsSoft.spec()
             },
         ];
         for spec in broken {

@@ -245,6 +245,7 @@ pub(crate) fn preview_view(
         show_edges: false,
         show_grid: false,
         cavity: false,
+        soft_corners: false,
         surface: Surface::Painted,
         matcap: None,
         paint_preview: look.paint_preview(),

@@ -9,6 +9,7 @@ use crate::chunks::Chunk;
 use crate::cull::{Area, InView, LeftOut, Part, Reach, Runs, Volume};
 use crate::frame::{FrameSetup, FrameUniforms, GRID_HALF_EXTENT};
 use crate::geometry::{Overlay, ground_axes};
+use crate::glow::GlowImages;
 use crate::kept::{
     DepthKept, KeptImage, KeptSurfaces, SurfacePart, SurfacePlan, SurfacePrint, Watched,
 };
@@ -18,6 +19,7 @@ use crate::paint_textures::PaintMap;
 use crate::pick::{PickRequest, PickResult, Picker, pick_matrix};
 use crate::pipelines::{GpuSupport, Pipelines};
 use crate::simplified::Simplified;
+use crate::soft::SoftImages;
 use crate::stages::{Frame, FrameStats, MeshPart, OverlayBuffers, Pass, draw_mesh_parts};
 use crate::streams::VertexUpdate;
 use std::collections::{BTreeMap, HashMap};
@@ -118,6 +120,16 @@ pub struct ViewportTarget {
     /// The surfaces kept between frames, while the view is heavy and
     /// still (decision 0316).
     kept: Mutex<KeptSurfaces>,
+    /// The small images soft corners and glow are worked out in, while
+    /// the view shows them (decision 0316).
+    small: Mutex<SmallImages>,
+}
+
+/// The small images of a view's effects, each held only while it is on.
+#[derive(Debug, Default)]
+struct SmallImages {
+    soft: Option<SoftImages>,
+    glow: Option<GlowImages>,
 }
 
 impl ViewportTarget {
@@ -144,13 +156,28 @@ impl ViewportTarget {
 
     /// About how many bytes its images take on the graphics card: the
     /// colour and facing images (4 bytes a pixel each), each multisampled
-    /// too when smoothing, and the depth (4 a sample); and the surfaces
-    /// kept between frames, while it keeps any ([`Self::kept_bytes`]).
+    /// too when smoothing, and the depth (4 a sample); the surfaces kept
+    /// between frames, while it keeps any ([`Self::kept_bytes`]); and the
+    /// small images of soft corners and glow, while it shows them
+    /// ([`Self::small_bytes`]).
     pub fn memory_bytes(&self) -> u64 {
         let pixels = u64::from(self.size[0]) * u64::from(self.size[1]);
         let samples = u64::from(self.samples.max(1));
         let multisampled = if samples > 1 { samples } else { 0 };
-        pixels * (4 + 4 + (4 + 4) * multisampled + 4 * samples) + self.kept_bytes()
+        pixels * (4 + 4 + (4 + 4) * multisampled + 4 * samples)
+            + self.kept_bytes()
+            + self.small_bytes()
+    }
+
+    /// The bytes of the small images that soft corners (a byte and a half
+    /// a pixel of the view) and glow (about four) are worked out in: held
+    /// only while the view shows them.
+    pub fn small_bytes(&self) -> u64 {
+        self.small.lock().map_or(0, |small| {
+            let soft = small.soft.as_ref().map(|_| SoftImages::bytes(self.size));
+            let glow = small.glow.as_ref().map(|_| GlowImages::bytes(self.size));
+            soft.unwrap_or(0) + glow.unwrap_or(0)
+        })
     }
 
     /// The bytes of the surfaces kept between frames (decision 0316): a
@@ -997,6 +1024,7 @@ impl ViewportRenderer {
             buffer,
             [&self.grid_view; 3],
             &self.grid_sampler,
+            self.pipelines.matcaps.view(),
         )
     }
 
@@ -1036,6 +1064,13 @@ impl ViewportRenderer {
         view: usize,
         draws: &[MeshDraw],
     ) {
+        // The matcaps' pictures are drawn when the first is shown.
+        if draws
+            .iter()
+            .any(|draw| matches!(draw.surface, crate::SurfaceDraw::Matcap { .. }))
+        {
+            self.count_upload(self.pipelines.matcaps.send(queue));
+        }
         let stride = self.pipelines.object_stride as usize;
         let mut bytes = vec![0u8; stride * draws.len()];
         for (i, draw) in draws.iter().enumerate() {
@@ -1234,14 +1269,15 @@ impl ViewportRenderer {
         let Some(placements) = &self.placements else {
             return;
         };
-        let (layout, sampler, buffer) = (
+        let (layout, sampler, buffer, matcaps) = (
             &self.pipelines.object_layout,
             &self.grid_sampler,
             &placements.buffer,
+            self.pipelines.matcaps.view(),
         );
         // Unseen: the same textures, bound again.
         self.paint.change_unseen().bind(again, |views| {
-            object_bind_group(device, layout, buffer, views, sampler)
+            object_bind_group(device, layout, buffer, views, sampler, matcaps)
         });
     }
 
@@ -1436,10 +1472,11 @@ impl ViewportRenderer {
         let msaa_view = msaa
             .as_ref()
             .map(|msaa| msaa.create_view(&wgpu::TextureViewDescriptor::default()));
+        // Read by soft corners (decision 0316).
         let depth_view = texture(
             "viewport depth",
             DEPTH_FORMAT,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             samples,
             &[],
         )
@@ -1489,6 +1526,7 @@ impl ViewportRenderer {
             facing_view,
             screen_bind_group,
             kept: Mutex::new(KeptSurfaces::default()),
+            small: Mutex::new(SmallImages::default()),
         }
     }
 
@@ -1623,6 +1661,8 @@ impl ViewportRenderer {
             target,
             plan: SurfacePlan::Draw,
             kept: None,
+            soft: None,
+            glow: None,
         };
         // The depth the frame's lines are hidden behind.
         let needs = if frame.facts().lines_on_surfaces() {
@@ -1642,6 +1682,34 @@ impl ViewportRenderer {
                 );
             }
         }
+        // Soft corners' and glow's small images, made when first shown and
+        // let go of when no longer (a frame that puts kept surfaces back
+        // needs neither, and leaves them).
+        let mut small = target.small.lock().ok();
+        if let Some(small) = small.as_deref_mut()
+            && !frame.plan.puts_back()
+        {
+            let facts = frame.facts();
+            if !facts.draws_soft_corners() {
+                small.soft = None;
+            } else if small.soft.is_none() {
+                small.soft = Some(SoftImages::new(
+                    device,
+                    &self.pipelines,
+                    target.size,
+                    target.samples,
+                    &target.facing_view,
+                    &target.depth_view,
+                ));
+            }
+            if !facts.draws_glow() {
+                small.glow = None;
+            } else if small.glow.is_none() {
+                small.glow = Some(GlowImages::new(device, &self.pipelines, target.size));
+            }
+            frame.soft = small.soft.as_ref();
+            frame.glow = small.glow.as_ref();
+        }
         let mut stats = crate::stages::record_frame(&frame, &mut encoder);
         queue.submit([encoder.finish()]);
         stats.surfaces_put_back = frame.plan.puts_back();
@@ -1660,8 +1728,8 @@ impl ViewportRenderer {
 
     /// The part of an image of `size` pixels that the screen effects can
     /// change anything in: round the boxes of the surfaces in view, as
-    /// far out as the selection's outline reaches. Without cavity only
-    /// the selected ones count. The whole image without a `volume` to
+    /// far out as the selection's outline reaches. Without cavity or soft
+    /// corners only the selected ones count. The whole image without a `volume` to
     /// test against ([`FrameSetup::cull`] off).
     fn effects_area(
         &self,
@@ -1681,7 +1749,8 @@ impl ViewportRenderer {
             .iter()
             .zip(in_view)
             .filter(|((draw, _), seen)| {
-                !seen.faces.is_none() && (setup.show_cavity || draw.selected)
+                let all = setup.show_cavity || setup.soft_corners;
+                !seen.faces.is_none() && (all || draw.selected)
             })
             .filter_map(|((draw, _), _)| Some((draw, self.meshes.get(&draw.key)?)))
             .map(|(draw, mesh)| volume.covers(&draw.model, mesh.bounds, size, reach));
@@ -1694,13 +1763,14 @@ impl ViewportRenderer {
 
 /// A bind group of the objects' placements in `buffer` with the textures
 /// `views` (the colour or numbered checker, the surface and the glow),
-/// read through `sampler`.
+/// read through `sampler`, and the `matcaps`' pictures.
 fn object_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     buffer: &wgpu::Buffer,
     views: [&wgpu::TextureView; 3],
     sampler: &wgpu::Sampler,
+    matcaps: &wgpu::TextureView,
 ) -> wgpu::BindGroup {
     let [view, surface, glow] = views;
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1730,6 +1800,10 @@ fn object_bind_group(
             wgpu::BindGroupEntry {
                 binding: 4,
                 resource: wgpu::BindingResource::TextureView(glow),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: wgpu::BindingResource::TextureView(matcaps),
             },
         ],
     })

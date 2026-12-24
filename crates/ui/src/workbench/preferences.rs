@@ -153,6 +153,7 @@ impl Workbench {
             },
             display: crate::settings::DisplayValues {
                 hide_cavity: &mut options.hide_cavity,
+                soft_corners: &mut options.soft_corners,
                 hide_hard_edges: &mut options.hide_hard_edges,
                 show_seams: &mut options.show_seams,
                 show_normals: &mut options.show_normals,

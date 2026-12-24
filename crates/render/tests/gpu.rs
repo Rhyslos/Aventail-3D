@@ -2419,7 +2419,7 @@ fn each_view_keeps_its_own_placements() {
         .inner
         .set_draws(&gpu.device, &gpu.queue, 0, &[place(glam::Mat4::IDENTITY)]);
     let stats = renderer.render(&gpu.device, &gpu.queue, &target, &FrameSetup::new(frame));
-    assert_eq!(stats.uploaded_bytes, 656, "only the frame's settings");
+    assert_eq!(stats.uploaded_bytes, 672, "only the frame's settings");
     // Picking looks at the view it names, whichever was drawn last
     // (decision 0316: views may differ in what they hold).
     let size = Vec2::new(320.0, 200.0);

@@ -526,6 +526,7 @@ impl View {
             show_grid: true,
             pixels_per_point: ppp,
             cavity: true,
+            soft_corners: false,
             surface: Surface::Plain,
             matcap: None,
             paint_preview: super::PaintPreview::Lit,
