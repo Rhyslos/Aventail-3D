@@ -765,6 +765,12 @@ impl GpuViewport {
                             old.unchecked = Some((base, Instant::now()));
                         }
                         old.mesh = Arc::clone(&item.drawn);
+                        // The same shape again, as when a stroke ends:
+                        // the boxes its dabs left a little too big are
+                        // fitted again (decision 0316).
+                        if moved.is_empty() && old.geometry.settle_boxes() {
+                            self.renderer.update_boxes(key, &old.geometry);
+                        }
                         if !shade_mask(old, &item.mask, &mut self.renderer, (device, queue), key) {
                             // The mask went: built afresh on the next frame.
                             self.meshes.remove(&key);

@@ -274,7 +274,8 @@ impl Chunks {
 
     /// How many chunks' boxes may be bigger than they need be, since a
     /// big move: never smaller, so nothing in view is left out, but more
-    /// than needed may be drawn until [`Self::settle`].
+    /// than needed may be drawn until they are fitted again
+    /// ([`crate::MeshGeometry::settle_boxes`]).
     pub fn loose(&self) -> usize {
         self.loose.iter().filter(|loose| **loose).count()
     }
@@ -322,6 +323,16 @@ impl Chunks {
             None => self.list.iter().map(|_| whole).collect(),
         };
         (boxes, whole)
+    }
+
+    /// Whether `other` has the same boxes, the same vertex holding each
+    /// side of each, and the same chunks loose.
+    #[cfg(test)]
+    pub(crate) fn same_fit(&self, other: &Self) -> bool {
+        self.list == other.list
+            && self.bounds == other.bounds
+            && self.holders == other.holders
+            && self.loose == other.loose
     }
 
     /// Calls `each` with every chunk using `vertex`.

@@ -521,11 +521,41 @@ fn a_dab_gives_the_same_streams_on_any_number_of_cores() {
     assert_eq!(geometry.cold, fresh.cold, "the cold stream is untouched");
     assert_close(&geometry, &MeshGeometry::new(&after));
     for cores in [2, 3, 4, 7, 32] {
-        let (found_n, update_n, hot_n, _) = on(cores);
+        let (found_n, update_n, hot_n, geometry_n) = on(cores);
         assert_eq!(found_n, found, "{cores} cores");
         assert_eq!(update_n, update, "{cores} cores");
         assert!(hot_n == hot, "{cores} cores: the same bits");
+        assert!(geometry_n.chunks().same_fit(geometry.chunks()), "{cores}");
     }
+    // The same shape drawn in chunks (decision 0316): each core gathers
+    // its vertices for the chunks' boxes, and the boxes, the vertex
+    // holding each side and the chunks left loose come out the same.
+    let cut = crate::Chunking {
+        from_triangles: 0,
+        chunk_triangles: 2000,
+    };
+    let fresh = MeshGeometry::shaded_in_chunks(&before, mesh::Hardness::Marked, cut);
+    assert!(fresh.chunks().list().len() > 80);
+    let on = |cores: usize| {
+        mesh::parallel::with_cores(cores, || {
+            let mut geometry = fresh.clone();
+            geometry.moved(&after, &moved);
+            geometry
+        })
+    };
+    let alone = on(1);
+    assert!(alone.hot == geometry.hot, "the same vertices as whole");
+    assert!(alone.chunks().loose() > 0, "a big dab leaves some loose");
+    assert!(!alone.chunks().same_fit(fresh.chunks()));
+    for cores in [2, 3, 4, 7, 32] {
+        assert!(on(cores).chunks().same_fit(alone.chunks()), "{cores} cores");
+    }
+    // Settled, the boxes are those of the dabbed shape built afresh.
+    let mut settled = alone.clone();
+    assert!(settled.settle_boxes());
+    let (boxes, whole) = settled.chunks().boxes_afresh(&settled.hot);
+    let kept: Vec<_> = settled.chunks().list().iter().map(|c| c.bounds).collect();
+    assert_eq!((kept, settled.chunks().bounds()), (boxes, whole));
 }
 
 #[test]
