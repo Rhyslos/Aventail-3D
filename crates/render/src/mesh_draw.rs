@@ -605,7 +605,7 @@ pub struct MeshDraw {
     /// (decision 0220; [`crate::FrameSetup::selection_outline`]).
     pub selected: bool,
     /// Always drawn from its full shape, never from its simplified copy
-    /// (decision 0316, [`crate::FrameSetup::simplify`]): for an object
+    /// (decision 0316, [`crate::FrameSetup::simplified_below`]): for an object
     /// whose points, edges or polygons are picked out or worked on, so
     /// that what the overlay draws on its surface lies on the surface
     /// drawn.
