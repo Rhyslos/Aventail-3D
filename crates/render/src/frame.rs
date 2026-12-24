@@ -138,12 +138,35 @@ pub struct FrameSetup {
     /// must give the same picture: for comparing, and for ruling this out
     /// when something seems to be missing.
     pub cull: bool,
+    /// A heavy mesh that is small on screen is drawn from its simplified
+    /// copy (decision 0316) where the copy's own edges would be under
+    /// this many pixels apart, everywhere on it
+    /// ([`crate::SIMPLIFIED_BELOW`], a pixel and a half, as standard):
+    /// there the copy is as true a picture of the shape as the shape's
+    /// own drawing. Never an object whose edges or dots are drawn or
+    /// whose [`crate::MeshDraw::full_detail`] is set. `None` draws every
+    /// mesh in full: for comparing.
+    pub simplified_below: Option<f32>,
+    /// Whether the surfaces may be kept between frames (decision 0316):
+    /// a frame whose surfaces would come out exactly as the view's last
+    /// puts those back and draws only the grid, edges, dots and overlay
+    /// over them. The renderer checks what it was given, and draws the
+    /// whole frame whenever anything the surfaces show has changed. On
+    /// as standard. Off draws every frame whole: for comparing, and for
+    /// a caller that knows of a change the renderer can't see.
+    pub keep_surfaces: bool,
+    /// Surfaces are only kept in a view that places at least this many
+    /// surface triangles ([`crate::KEEP_FROM_TRIANGLES`], a million, as
+    /// standard): lighter views draw quickly anyway, and a copy costs
+    /// memory.
+    pub keep_from_triangles: u64,
 }
 
 impl FrameSetup {
     /// The standard switches for `frame`: view 0, faces and grid shown,
-    /// no cavity, edges one pixel wide, no selection outline, and what
-    /// is out of view left out.
+    /// no cavity, edges one pixel wide, no selection outline, what is out
+    /// of view left out, heavy meshes drawn simplified from afar, and
+    /// heavy views' surfaces kept between frames.
     pub fn new(frame: FrameParams) -> Self {
         Self {
             frame,
@@ -154,6 +177,9 @@ impl FrameSetup {
             edge_width: 1.0,
             selection_outline: ([0.0; 3], 0.0),
             cull: true,
+            simplified_below: Some(crate::SIMPLIFIED_BELOW),
+            keep_surfaces: true,
+            keep_from_triangles: crate::KEEP_FROM_TRIANGLES,
         }
     }
 

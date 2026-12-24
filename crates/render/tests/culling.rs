@@ -51,6 +51,7 @@ fn gpu() -> Option<Gpu> {
 
 fn plain(key: u64, model: Mat4) -> MeshDraw {
     MeshDraw {
+        full_detail: false,
         key,
         model,
         edge_color: [1.0, 1.0, 1.0, 0.8],
@@ -349,6 +350,7 @@ fn a_heavy_shape_out_of_view_sends_nothing_and_seen_close_only_a_part() {
 
 fn pick(camera: &Camera, pixel: [f32; 2], size: [u32; 2]) -> PickRequest {
     PickRequest {
+        view: 0,
         view_projection: camera.view_projection(Vec2::new(size[0] as f32, size[1] as f32)),
         pixel,
         size,

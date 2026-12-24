@@ -288,20 +288,70 @@ pub(crate) struct InView {
     pub(crate) points: bool,
     /// Its outline shell (decision 0201).
     pub(crate) outline: bool,
+    /// Whether its surface is drawn from the mesh's simplified copy
+    /// (decision 0316): `faces` are then runs of that copy's triangles.
+    pub(crate) simplified: bool,
 }
 
-/// What a frame drawn with `setup` draws of `draw`'s `mesh` (with an
-/// outline shell or not), leaving out what `volume` doesn't show; without
-/// a volume, everything the object shows. Counts what is left out.
+/// Whether a frame drawn with `setup` into an image of `size` pixels
+/// draws `draw`'s surface from `mesh`'s simplified copy (decision 0316):
+/// only when there is one, nothing is drawn on the surface (edges, dots,
+/// an outline shell, or what the overlay shows of an object being worked
+/// on), and the copy's own edges (the cells of the grid it was merged
+/// on) would be under [`FrameSetup::simplified_below`] pixels apart
+/// everywhere on it.
+pub(crate) fn from_afar(
+    setup: &FrameSetup,
+    size: [u32; 2],
+    draw: &MeshDraw,
+    mesh: &GpuMesh,
+    has_shell: bool,
+) -> bool {
+    let Some(below) = setup.simplified_below.filter(|below| below.is_finite()) else {
+        return false;
+    };
+    let plain = setup.show_faces
+        && draw.faces
+        && !draw.full_detail
+        && !draw.edges
+        && draw.points.is_none()
+        && !(has_shell && draw.outline.is_some());
+    let (Some(copy), Some(bounds)) = (mesh.simplified.as_ref().filter(|_| plain), mesh.bounds)
+    else {
+        return false;
+    };
+    let view = &setup.frame.view_projection;
+    crate::simplified::spacing_on_screen(view, size, &draw.model, bounds, copy.cell)
+        .is_some_and(|spacing| spacing < below)
+}
+
+/// What a frame drawn with `setup` into an image of `size` pixels draws
+/// of `draw`'s `mesh` (with an outline shell or not), leaving out what
+/// `volume` doesn't show; without a volume, everything the object shows.
+/// Counts what is left out.
 pub(crate) fn in_view(
     volume: Option<&Volume>,
     setup: &FrameSetup,
+    size: [u32; 2],
     draw: &MeshDraw,
     mesh: &GpuMesh,
     has_shell: bool,
     left_out: &mut LeftOut,
 ) -> InView {
-    let triangles = mesh.triangles.as_ref().map_or(0, |t| t.count);
+    // From afar, the surface is the simplified copy's: its triangles,
+    // its chunks and its box.
+    let simplified = mesh
+        .simplified
+        .as_ref()
+        .filter(|_| from_afar(setup, size, draw, mesh, has_shell));
+    let (triangles, bounds, chunks) = match simplified {
+        Some(copy) => (copy.triangles.count, copy.bounds, &copy.chunks),
+        None => (
+            mesh.triangles.as_ref().map_or(0, |t| t.count),
+            mesh.bounds,
+            &mesh.chunks,
+        ),
+    };
     let wants_faces = setup.show_faces && draw.faces && triangles > 0;
     let wants_edges = draw.edges && mesh.edges.is_some();
     let outline = draw.outline.filter(|(_, width)| *width > 0.0);
@@ -313,17 +363,21 @@ pub(crate) fn in_view(
             edges: all(wants_edges),
             points: draw.points.is_some(),
             outline: wants_outline,
+            simplified: simplified.is_some() && wants_faces,
         };
     };
     let on_screen = |pixels: f32| Reach { pixels, world: 0.0 };
     let whole = |reach: Reach| volume.seen(&draw.model, mesh.bounds, reach) != Seen::Outside;
-    let mut seen = InView::default();
+    let mut seen = InView {
+        simplified: simplified.is_some() && wants_faces,
+        ..InView::default()
+    };
     if wants_faces {
         let (faces, chunks) = runs(
             volume,
             &draw.model,
-            mesh.bounds,
-            &mesh.chunks,
+            bounds,
+            chunks,
             Part::Triangles,
             Reach::default(),
         );

@@ -86,6 +86,7 @@ struct Scene {
 
 fn plain(model: Mat4) -> MeshDraw {
     MeshDraw {
+        full_detail: false,
         key: 0,
         model,
         edge_color: [0.95, 0.95, 0.97, 0.4],

@@ -328,6 +328,11 @@ fn mesh_draws_showing(
                 // The selection outlined round its surfaces (decision
                 // 0220); an object being edited shows its parts instead.
                 selected: item.selected && !edited && !item.outline && shading.shows_faces(),
+                // What is selected or under the mouse in the Points,
+                // Edges and Polygons modes is drawn on its surface: the
+                // surface drawn must be the real one, however far away
+                // (decision 0316).
+                full_detail: item.selected && scene.editing,
                 edge_color: if edited {
                     edited_line
                 } else if item.selected {
@@ -491,6 +496,58 @@ struct Uploaded {
     /// any edge turned sharp or soft is checked once, instead of every
     /// frame of a stroke.
     unchecked: Option<(Arc<mesh::Mesh>, Instant)>,
+    /// When its vertices last changed (a new shape, moved points, a
+    /// mask): its simplified copy is made once it has stayed still a
+    /// moment.
+    changed: Instant,
+    /// Its simplified copy for drawing it from afar (decision 0316).
+    simpler: Simpler,
+}
+
+/// Where a heavy shape's simplified copy stands (decision 0316). The
+/// renderer lets go of a copy the moment the shape's vertices change,
+/// and takes one only for the shape it was made from, so nothing here
+/// can make a stale copy show: this only decides when to make one.
+enum Simpler {
+    /// None for the shape as it is now: one is made once the shape has
+    /// stayed still for [`SHADING_SETTLES`].
+    Wanted,
+    /// Being made on another thread, from the shape the renderer held
+    /// under this number.
+    Making(u64, std::thread::JoinHandle<Option<render::Simplified>>),
+    /// On the graphics card; or there is nothing to gain from one (a
+    /// light shape, or one that keeps most of its triangles).
+    Settled,
+}
+
+impl Uploaded {
+    /// A shape just uploaded.
+    fn new(mesh: Arc<mesh::Mesh>, geometry: MeshGeometry, mask: Option<Arc<[u8]>>) -> Self {
+        let simpler = if geometry.triangle_count() >= render::SIMPLIFY_FROM_TRIANGLES {
+            Simpler::Wanted
+        } else {
+            Simpler::Settled
+        };
+        Self {
+            mesh,
+            geometry,
+            mask,
+            unchecked: None,
+            changed: Instant::now(),
+            simpler,
+        }
+    }
+
+    /// Its vertices changed: a simplified copy of what it was is gone
+    /// from the renderer, and one of what it is now is wanted once it
+    /// stays still. (One still being made is refused when it arrives.)
+    fn touched(&mut self) {
+        self.changed = Instant::now();
+        let heavy = self.geometry.triangle_count() >= render::SIMPLIFY_FROM_TRIANGLES;
+        if heavy && matches!(self.simpler, Simpler::Settled) {
+            self.simpler = Simpler::Wanted;
+        }
+    }
 }
 
 /// How long a heavy shape's points must stay still before its shading by
@@ -528,6 +585,7 @@ fn shade_mask(
             let update = old.geometry.shade_points(&old.mesh, now, Some(&changed));
             renderer.update_mesh(device, queue, key, &old.geometry, &update);
             old.mask = Some(Arc::clone(now));
+            old.touched();
             true
         }
     }
@@ -590,6 +648,10 @@ impl GpuViewport {
             Pipelines::new(&state.device, GpuSupport::of(&state.adapter))
         });
         let renderer = GpuRenderer::sharing(&state.device, pipelines);
+        // Whether this GPU copies images faithfully is tried once, now,
+        // so that heavy views can keep their surfaces between frames
+        // from the first time they rest (decision 0316).
+        renderer.try_keeping_surfaces(&state.device, &state.queue);
         Self {
             renderer,
             state: state.clone(),
@@ -757,6 +819,9 @@ impl GpuViewport {
                         let update = old.geometry.moved(&item.drawn, &moved);
                         self.renderer
                             .update_mesh(device, queue, key, &old.geometry, &update);
+                        if !update.is_empty() {
+                            old.touched();
+                        }
                         if heavy {
                             let base = old
                                 .unchecked
@@ -811,12 +876,7 @@ impl GpuViewport {
                 geometry.forget_indices();
                 self.meshes.insert(
                     key,
-                    Uploaded {
-                        mesh: Arc::clone(&item.drawn),
-                        geometry,
-                        mask: item.mask.clone(),
-                        unchecked: None,
-                    },
+                    Uploaded::new(Arc::clone(&item.drawn), geometry, item.mask.clone()),
                 );
             }
         }
@@ -845,6 +905,60 @@ impl GpuViewport {
             self.outlined.insert(key, Arc::clone(&item.drawn));
         }
         self.outlined.retain(|key, _| keys.contains(key));
+    }
+
+    /// Moves the heavy shapes' simplified copies along (decision 0316),
+    /// without waiting for anything: a copy that another thread has
+    /// finished goes to the renderer, which takes it only if the shape
+    /// is still the one it was made from; and a heavy shape that has
+    /// stayed still a moment without a copy has one started, one shape
+    /// at a time.
+    fn simplify_heavy_shapes(&mut self) {
+        let device = &self.state.device;
+        let mut making = false;
+        for (key, uploaded) in &mut self.meshes {
+            if let Simpler::Making(_, handle) = &uploaded.simpler
+                && handle.is_finished()
+                && let Simpler::Making(version, handle) =
+                    std::mem::replace(&mut uploaded.simpler, Simpler::Settled)
+            {
+                // Nothing to gain from a copy (or its thread failed):
+                // settled, until the shape changes.
+                let geometry = &uploaded.geometry;
+                if let Ok(Some(copy)) = handle.join()
+                    && !self
+                        .renderer
+                        .set_simplified(device, *key, version, geometry, &copy)
+                {
+                    // Made from a shape that has changed since.
+                    uploaded.simpler = Simpler::Wanted;
+                }
+            }
+            making |= matches!(uploaded.simpler, Simpler::Making(..));
+        }
+        if making {
+            return;
+        }
+        let ready = |uploaded: &&mut Uploaded| {
+            matches!(uploaded.simpler, Simpler::Wanted)
+                && uploaded.changed.elapsed() >= SHADING_SETTLES
+        };
+        let mut keys: Vec<u64> = self.meshes.keys().copied().collect();
+        keys.sort_unstable();
+        for key in keys {
+            let Some(uploaded) = self.meshes.get_mut(&key).filter(ready) else {
+                continue;
+            };
+            let job = uploaded.geometry.simplifying(&uploaded.mesh);
+            match (job, self.renderer.mesh_version(key)) {
+                (Some(job), Some(version)) => {
+                    let handle = std::thread::spawn(move || job.run());
+                    uploaded.simpler = Simpler::Making(version, handle);
+                    return;
+                }
+                _ => uploaded.simpler = Simpler::Settled,
+            }
+        }
     }
 
     /// A short description of the GPU, for the status bar.
@@ -1041,8 +1155,15 @@ fn shadow_of(low: glam::Vec3, high: glam::Vec3) -> Option<[f32; 4]> {
 }
 
 impl GpuViewport {
-    /// Draws `view`'s picture into its slot's image.
-    fn draw(&mut self, view: &ViewportView) -> Result<egui::TextureId, String> {
+    /// Draws `view`'s picture into its slot's image. `surfaces_stand`
+    /// says that nothing the surfaces show has changed since the slot's
+    /// last picture ([`ViewportView::same_surfaces`]): the renderer may
+    /// then put back the surfaces it kept (decision 0316).
+    fn draw(
+        &mut self,
+        view: &ViewportView,
+        surfaces_stand: bool,
+    ) -> Result<egui::TextureId, String> {
         let params = FrameParams {
             view_projection: view.view_projection,
             camera_position: view.camera_position,
@@ -1187,6 +1308,13 @@ impl GpuViewport {
             .get(view.slot)
             .and_then(Option::as_ref)
             .ok_or_else(|| tr(FAILED))?;
+        // The renderer checks for itself that kept surfaces are still
+        // what the frame would draw. This is the second lock on the same
+        // door: if the view asks for anything else than it did, what is
+        // kept is thrown out, whatever the renderer makes of it.
+        if !surfaces_stand {
+            image.target.surfaces_changed();
+        }
         // Each render writes its own settings and submits its own work,
         // and each view keeps its own placements, so drawing several views
         // in one frame keeps them apart.
@@ -1198,17 +1326,25 @@ impl GpuViewport {
 
 impl ViewportRenderer for GpuViewport {
     fn render(&mut self, view: &ViewportView) -> Result<egui::TextureId, String> {
+        self.simplify_heavy_shapes();
         // The same picture as last time, with no heavy shape on its way:
         // show it again.
-        if self.preparing.is_empty()
-            && let Some(Some(last)) = self.last.get(view.slot)
-            && last.same_picture(view)
-            && let Some(Some(image)) = self.images.get(view.slot)
-            && image.requested_size == view.size_px
+        let ready = self.preparing.is_empty();
+        let last = self.last.get(view.slot).and_then(Option::as_ref);
+        let image = self.images.get(view.slot).and_then(Option::as_ref);
+        let image = image.filter(|image| image.requested_size == view.size_px);
+        if ready
+            && let Some(image) = image
+            && last.is_some_and(|last| last.same_picture(view))
         {
             return Ok(image.texture);
         }
-        let texture = self.draw(view)?;
+        // The same surfaces, with only what lies over them changed (a
+        // point, edge or polygon under the mouse or selected): they are
+        // put back from the last frame and not drawn again.
+        let surfaces_stand =
+            ready && image.is_some() && last.is_some_and(|last| last.same_surfaces(view));
+        let texture = self.draw(view, surfaces_stand)?;
         if let Some(slot) = self.last.get_mut(view.slot) {
             *slot = Some(view.clone());
         }
@@ -1229,6 +1365,12 @@ impl ViewportRenderer for GpuViewport {
 
     fn preparing(&self) -> bool {
         !self.preparing.is_empty()
+    }
+
+    fn working_quietly(&self) -> bool {
+        // A heavy shape's simplified copy waited for or being made.
+        let quiet = |u: &Uploaded| !matches!(u.simpler, Simpler::Settled);
+        self.meshes.values().any(quiet)
     }
 
     /// Its tab goes to sleep (decision 0267): the meshes, outline shells,
@@ -1283,6 +1425,7 @@ impl ViewportRenderer for GpuViewport {
                     view_projection: ask.view_projection,
                     pixel: ask.pixel,
                     size: ask.size_px,
+                    view: ask.slot,
                 },
             );
         }
@@ -1591,12 +1734,16 @@ mod tests {
         assert_eq!(draws[0].model.w_axis.x, 1.0);
         assert_eq!(draws[0].edge_color, [1.0, 0.0, 0.0, SELECTED_EDGE_ALPHA]);
         assert_eq!(draws[1].edge_color, WIRE_LINE);
-        assert!(draws.iter().all(|d| d.points.is_none()));
+        assert!(draws.iter().all(|d| d.points.is_none() && !d.full_detail));
         // The selected object is outlined, the other not.
         assert!(draws[0].selected && !draws[1].selected);
         // Edited: plain edges, and points in the Points mode; not
         // outlined, its parts show instead.
         let draws = mesh_draws(&scene(true, true), [1.0, 0.0, 0.0], Shading::Shaded, true);
+        // An object whose points, edges or polygons are worked on is
+        // drawn in full however far away (decision 0316); the others may
+        // be drawn from a simplified copy.
+        assert!(draws[0].full_detail && !draws[1].full_detail);
         assert!(!draws[0].selected);
         assert_eq!(draws[0].edge_color, PLAIN_LINE);
         assert_eq!(draws[0].points, Some((PLAIN_POINT, POINT_SIZE)));
@@ -1731,6 +1878,44 @@ mod tests {
     }
 
     #[test]
+    fn only_heavy_shapes_wait_for_a_simplified_copy_and_a_change_asks_for_a_new_one() {
+        // Decision 0316: a copy for drawing from afar is made for a shape
+        // of 200 000 triangles or more, once it has stayed still, and
+        // again after every change to its vertices.
+        let light = Arc::new(mesh::PrimitiveKind::Sphere.standard().mesh());
+        let mut small = Uploaded::new(Arc::clone(&light), MeshGeometry::new(&light), None);
+        assert!(matches!(small.simpler, Simpler::Settled), "too light");
+        small.touched();
+        assert!(matches!(small.simpler, Simpler::Settled), "still too light");
+        let heavy = Arc::new(mesh::samples::heavy_ball(101_250, 100.0));
+        let geometry = MeshGeometry::new(&heavy);
+        assert!(geometry.triangle_count() >= render::SIMPLIFY_FROM_TRIANGLES);
+        let mut big = Uploaded::new(Arc::clone(&heavy), geometry, None);
+        assert!(matches!(big.simpler, Simpler::Wanted));
+        // Not before it has stayed still a moment.
+        assert!(big.changed.elapsed() < SHADING_SETTLES);
+        // Its copy on the graphics card (or nothing to gain): settled,
+        // until its vertices change.
+        big.simpler = Simpler::Settled;
+        let before = big.changed;
+        std::thread::sleep(Duration::from_millis(2));
+        big.touched();
+        assert!(matches!(big.simpler, Simpler::Wanted));
+        assert!(big.changed > before, "it must stay still again first");
+        // One being made is left to finish: the renderer refuses it if
+        // the shape changed meanwhile, and another is made then.
+        let job = big.geometry.simplifying(&big.mesh).unwrap();
+        big.simpler = Simpler::Making(7, std::thread::spawn(move || job.run()));
+        big.touched();
+        let Simpler::Making(version, handle) = big.simpler else {
+            panic!("still being made");
+        };
+        assert_eq!(version, 7);
+        let copy = handle.join().unwrap().unwrap();
+        assert!(copy.triangle_count() * 4 < big.geometry.triangle_count());
+    }
+
+    #[test]
     fn dense_points_and_edges_are_left_out_from_afar() {
         let ball = Arc::new(mesh::samples::heavy_ball(40_000, 100.0));
         let scene = |selected| SceneDrawing {
@@ -1762,12 +1947,7 @@ mod tests {
         let mut meshes = HashMap::new();
         meshes.insert(
             1,
-            Uploaded {
-                mesh: Arc::clone(&ball),
-                geometry: MeshGeometry::new(&ball),
-                mask: None,
-                unchecked: None,
-            },
+            Uploaded::new(Arc::clone(&ball), MeshGeometry::new(&ball), None),
         );
         let draws = |distance, selected| {
             let view = view_from(distance, scene(selected));

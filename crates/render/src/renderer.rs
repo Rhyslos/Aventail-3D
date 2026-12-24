@@ -9,16 +9,20 @@ use crate::chunks::Chunk;
 use crate::cull::{InView, LeftOut, Part, Reach, Runs, Volume};
 use crate::frame::{FrameSetup, FrameUniforms, GRID_HALF_EXTENT};
 use crate::geometry::{Overlay, ground_axes};
+use crate::kept::{
+    DepthKept, KeptImage, KeptSurfaces, SurfacePart, SurfacePlan, SurfacePrint, Watched,
+};
 use crate::mesh_draw::{MeshDraw, MeshGeometry, ObjectUniforms};
 use crate::outline::OutlineGeometry;
 use crate::paint_textures::PaintMap;
 use crate::pick::{PickRequest, PickResult, Picker, pick_matrix};
 use crate::pipelines::{GpuSupport, PipelineKind, Pipelines};
+use crate::simplified::Simplified;
 use crate::stages::{Frame, FrameStats, MeshPart, OverlayBuffers, Pass, draw_mesh_parts};
 use crate::streams::VertexUpdate;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use wgpu::util::DeviceExt;
 
@@ -98,6 +102,7 @@ pub struct ViewportTarget {
     /// Samples per pixel of the multisampled images (1: none).
     samples: u32,
     /// Multisampled colour image (only when multisampling).
+    msaa: Option<wgpu::Texture>,
     msaa_view: Option<wgpu::TextureView>,
     /// The finished, single-sample colour image.
     resolved: wgpu::Texture,
@@ -110,6 +115,9 @@ pub struct ViewportTarget {
     facing_view: wgpu::TextureView,
     /// The screen effects' way to read it.
     screen_bind_group: wgpu::BindGroup,
+    /// The surfaces kept between frames, while the view is heavy and
+    /// still (decision 0316).
+    kept: Mutex<KeptSurfaces>,
 }
 
 impl ViewportTarget {
@@ -136,12 +144,54 @@ impl ViewportTarget {
 
     /// About how many bytes its images take on the graphics card: the
     /// colour and facing images (4 bytes a pixel each), each multisampled
-    /// too when smoothing, and the depth (4 a sample).
+    /// too when smoothing, and the depth (4 a sample); and the surfaces
+    /// kept between frames, while it keeps any ([`Self::kept_bytes`]).
     pub fn memory_bytes(&self) -> u64 {
         let pixels = u64::from(self.size[0]) * u64::from(self.size[1]);
         let samples = u64::from(self.samples.max(1));
         let multisampled = if samples > 1 { samples } else { 0 };
-        pixels * (4 + 4 + (4 + 4) * multisampled + 4 * samples)
+        pixels * (4 + 4 + (4 + 4) * multisampled + 4 * samples) + self.kept_bytes()
+    }
+
+    /// The bytes of the surfaces kept between frames (decision 0316): a
+    /// copy of the colour image at the view's samples (16 bytes a pixel
+    /// with 4× smoothing), held only once a heavy view has come to rest;
+    /// 0 otherwise.
+    pub fn kept_bytes(&self) -> u64 {
+        let held = self.kept.lock().is_ok_and(|kept| kept.image.is_some());
+        if held { self.colour_bytes() } else { 0 }
+    }
+
+    /// The bytes of the colour image the surfaces are drawn into.
+    fn colour_bytes(&self) -> u64 {
+        u64::from(self.size[0]) * u64::from(self.size[1]) * 4 * u64::from(self.samples.max(1))
+    }
+
+    /// Tells the view that what its surfaces show has changed in a way
+    /// the renderer might not see for itself: the surfaces kept between
+    /// frames are no longer put back, and the next frame is drawn whole.
+    /// (The renderer checks everything it is given, see `kept`; a caller
+    /// that knows the picture changed says so as well.)
+    pub fn surfaces_changed(&self) {
+        if let Ok(mut kept) = self.kept.lock() {
+            kept.shows = None;
+        }
+    }
+
+    /// Copies the kept surfaces into the image the lines are drawn over;
+    /// returns the bytes copied.
+    pub(crate) fn put_back(&self, encoder: &mut wgpu::CommandEncoder, kept: &KeptImage) -> u64 {
+        let to = self.msaa.as_ref().unwrap_or(&self.resolved);
+        encoder.copy_texture_to_texture(
+            kept.texture.as_image_copy(),
+            to.as_image_copy(),
+            wgpu::Extent3d {
+                width: self.size[0],
+                height: self.size[1],
+                depth_or_array_layers: 1,
+            },
+        );
+        self.colour_bytes()
     }
 
     /// How the screen effects read its facing image.
@@ -149,15 +199,23 @@ impl ViewportTarget {
         &self.screen_bind_group
     }
 
-    /// Begins `pass` into its images.
+    /// Begins `pass` into its images. With `kept` (a frame that keeps
+    /// its surfaces or puts kept ones back, decision 0316), the surfaces
+    /// and the screen effects are drawn into that image instead of the
+    /// view's own, and the depth is left standing after the lines.
     pub(crate) fn begin<'e>(
         &self,
         encoder: &'e mut wgpu::CommandEncoder,
         pass: Pass,
+        kept: Option<&KeptImage>,
     ) -> wgpu::RenderPass<'e> {
         // With multisampling, drawing goes into the multisampled images,
         // which are smoothed into the finished ones at the end.
-        let color = self.msaa_view.as_ref().unwrap_or(&self.resolved_view);
+        let own = self.msaa_view.as_ref().unwrap_or(&self.resolved_view);
+        let color = match (pass, kept) {
+            (Pass::Scene | Pass::ScreenEffects, Some(kept)) => &kept.view,
+            _ => own,
+        };
         fn colour<'a>(
             color: &'a wgpu::TextureView,
             load: wgpu::LoadOp<wgpu::Color>,
@@ -244,7 +302,16 @@ impl ViewportTarget {
                 encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("viewport lines"),
                     color_attachments: &[colour(color, wgpu::LoadOp::Load, smoothed)],
-                    depth_stencil_attachment: depth(wgpu::LoadOp::Load, wgpu::StoreOp::Discard),
+                    // Nothing in this pass writes depth: beside kept
+                    // surfaces it stands for the next frame's lines.
+                    depth_stencil_attachment: depth(
+                        wgpu::LoadOp::Load,
+                        if kept.is_some() {
+                            wgpu::StoreOp::Store
+                        } else {
+                            wgpu::StoreOp::Discard
+                        },
+                    ),
                     timestamp_writes: None,
                     occlusion_query_set: None,
                     multiview_mask: None,
@@ -288,7 +355,6 @@ pub(crate) struct GpuMesh {
     /// [`crate::ColdVertex`]), in the same order.
     pub(crate) cold: wgpu::Buffer,
     pub(crate) vertex_count: u32,
-    edge_length: f32,
     pub(crate) triangles: Option<GpuIndices>,
     /// Each material slot's part of `triangles` (decision 0177).
     pub(crate) slot_ranges: Vec<(u32, Range<u32>)>,
@@ -304,6 +370,35 @@ pub(crate) struct GpuMesh {
     /// Its triangles and edges in chunks with their boxes (decision
     /// 0316): only those in view are drawn.
     pub(crate) chunks: Vec<Chunk>,
+    /// The average edge length, in its own space.
+    pub(crate) edge_length: f32,
+    /// Which shape this is: another number after every change to its
+    /// vertices, so a simplified copy made from an earlier shape is
+    /// never taken ([`ViewportRenderer::set_simplified`]).
+    pub(crate) version: u64,
+    /// Its simplified copy for drawing it from afar (decision 0316), if
+    /// one was made from the shape it is now.
+    pub(crate) simplified: Option<GpuSimplified>,
+}
+
+/// A heavy mesh's simplified copy on the GPU: vertices and triangles,
+/// no edges.
+#[derive(Debug)]
+pub(crate) struct GpuSimplified {
+    pub(crate) hot: wgpu::Buffer,
+    pub(crate) cold: wgpu::Buffer,
+    pub(crate) triangles: GpuIndices,
+    pub(crate) slot_ranges: Vec<(u32, Range<u32>)>,
+    pub(crate) bounds: Option<mesh::Bounds>,
+    pub(crate) chunks: Vec<Chunk>,
+    /// How far apart its edges are, about, in the mesh's own space.
+    pub(crate) cell: f32,
+}
+
+impl GpuSimplified {
+    fn bytes(&self) -> u64 {
+        self.hot.size() + self.cold.size() + self.triangles.buffer.size()
+    }
 }
 
 impl GpuMesh {
@@ -478,20 +573,23 @@ pub struct ViewportRenderer {
     picker: Picker,
     axes: Option<GpuBuffer>,
     overlay: OverlayBuffers,
-    /// Outline shells by mesh key (decision 0201).
-    outlines: HashMap<u64, GpuOutline>,
+    /// Outline shells by mesh key (decision 0201). (Watched, like the
+    /// meshes, the painted textures and the checker image: surfaces
+    /// kept between frames are only put back while none of them has
+    /// changed, decision 0316.)
+    outlines: Watched<HashMap<u64, GpuOutline>>,
     /// The numbered checker image (decision 0107) and how it is read.
-    grid_view: wgpu::TextureView,
+    grid_view: Watched<wgpu::TextureView>,
     /// The bytes the numbered checker image takes, with its smaller
     /// copies.
     grid_bytes: u64,
     grid_sampler: wgpu::Sampler,
-    meshes: HashMap<u64, GpuMesh>,
+    meshes: Watched<HashMap<u64, GpuMesh>>,
+    /// The number the next new or changed mesh gets ([`GpuMesh::version`]).
+    next_version: u64,
     placements: Option<Placements>,
     /// The painted textures (decision 0177).
-    paint: crate::paint_textures::PaintTextures,
-    /// The view drawn or placed last: picking finds its faces.
-    last_view: AtomicUsize,
+    paint: Watched<crate::paint_textures::PaintTextures>,
     /// Bytes uploaded since the last frame, for its [`FrameStats`].
     uploaded: AtomicU64,
     /// What the last pick drew.
@@ -537,18 +635,18 @@ impl ViewportRenderer {
             picker: Picker::new(device, &pipelines.frame_layout),
             pipelines,
             // Until an image is given: a black stand-in.
-            grid_view: grid_texture(device, None, 1, &[0; 4]),
+            grid_view: Watched::new(grid_texture(device, None, 1, &[0; 4])),
             grid_bytes: 4,
             grid_sampler,
             uniform_buffer,
             bind_group,
             axes: GpuBuffer::new(device, "ground axes", &ground_axes(GRID_HALF_EXTENT)),
             overlay: OverlayBuffers::default(),
-            outlines: HashMap::new(),
-            meshes: HashMap::new(),
+            outlines: Watched::default(),
+            meshes: Watched::default(),
+            next_version: 1,
             placements: None,
-            paint: crate::paint_textures::PaintTextures::new(device, None),
-            last_view: AtomicUsize::new(0),
+            paint: Watched::new(crate::paint_textures::PaintTextures::new(device, None)),
             uploaded: AtomicU64::new(0),
             last_pick: Mutex::new(FrameStats::default()),
         }
@@ -568,7 +666,9 @@ impl ViewportRenderer {
     /// It is drawn where [`Self::set_draws`] places it.
     pub fn set_mesh(&mut self, device: &wgpu::Device, key: u64, geometry: &MeshGeometry) {
         if geometry.hot.is_empty() {
-            self.meshes.remove(&key);
+            if self.meshes.contains_key(&key) {
+                self.meshes.change().remove(&key);
+            }
             return;
         }
         // The hot stream is read as storage too, for the edges' strips
@@ -624,7 +724,9 @@ impl ViewportRenderer {
                 + edge_bytes
                 + std::mem::size_of_val(geometry.triangles.as_slice()) as u64,
         );
-        self.meshes.insert(
+        let version = self.next_version;
+        self.next_version += 1;
+        self.meshes.change().insert(
             key,
             GpuMesh {
                 hot,
@@ -637,8 +739,101 @@ impl ViewportRenderer {
                 wide_edges,
                 bounds: geometry.chunks().bounds(),
                 chunks: geometry.chunks().list().to_vec(),
+                version,
+                simplified: None,
             },
         );
+    }
+
+    /// Which shape the mesh under `key` is now: another number after
+    /// every upload and every change to its vertices. Ask before making
+    /// its simplified copy, and hand the number in with the copy
+    /// ([`Self::set_simplified`]). `None` without a mesh there.
+    pub fn mesh_version(&self, key: u64) -> Option<u64> {
+        self.meshes.get(&key).map(|mesh| mesh.version)
+    }
+
+    /// Gives the mesh under `key` its simplified copy for drawing it
+    /// from afar (decision 0316), made from the shape it was at
+    /// `version` ([`Self::mesh_version`]); `geometry` is that shape's,
+    /// as uploaded: each of the copy's vertices is one of its vertices,
+    /// and takes its shading direction, material, UV and colour from it
+    /// here. If the mesh has changed since, the copy is stale: it is
+    /// refused, and `false` returned.
+    pub fn set_simplified(
+        &mut self,
+        device: &wgpu::Device,
+        key: u64,
+        version: u64,
+        geometry: &MeshGeometry,
+        copy: &Simplified,
+    ) -> bool {
+        let same = |mesh: &GpuMesh| {
+            mesh.version == version && mesh.vertex_count as usize == geometry.hot.len()
+        };
+        if !self.meshes.get(&key).is_some_and(same) || copy.triangles.is_empty() {
+            return false;
+        }
+        let Some((hot, cold)) = copy.vertices(geometry) else {
+            return false;
+        };
+        let Some(triangles) = GpuIndices::new(device, "simplified triangles", &copy.triangles)
+        else {
+            return false;
+        };
+        let buffer = |label, contents: &[u8]| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents,
+                usage: wgpu::BufferUsages::VERTEX,
+            })
+        };
+        let simplified = GpuSimplified {
+            hot: buffer(
+                "simplified vertices: places and shading",
+                bytemuck::cast_slice(&hot),
+            ),
+            cold: buffer(
+                "simplified vertices: materials, UVs and colours",
+                bytemuck::cast_slice(&cold),
+            ),
+            triangles,
+            slot_ranges: copy.slot_ranges.clone(),
+            bounds: copy.chunks().bounds(),
+            chunks: copy.chunks().list().to_vec(),
+            cell: copy.cell,
+        };
+        self.count_upload(simplified.bytes());
+        // Whether a frame draws the copy or the full shape is part of
+        // what its kept surfaces were drawn from, so a first copy
+        // arriving needn't count as a change; another copy in its place
+        // does.
+        let replaces = self
+            .meshes
+            .get(&key)
+            .is_some_and(|m| m.simplified.is_some());
+        let meshes = if replaces {
+            self.meshes.change()
+        } else {
+            self.meshes.change_unseen()
+        };
+        if let Some(mesh) = meshes.get_mut(&key) {
+            mesh.simplified = Some(simplified);
+        }
+        true
+    }
+
+    /// Whether the mesh under `key` has a simplified copy.
+    pub fn has_simplified(&self, key: u64) -> bool {
+        self.meshes
+            .get(&key)
+            .is_some_and(|m| m.simplified.is_some())
+    }
+
+    /// The bytes the simplified copies take on the graphics card.
+    pub fn simplified_bytes(&self) -> u64 {
+        let copies = self.meshes.values().filter_map(|m| m.simplified.as_ref());
+        copies.map(GpuSimplified::bytes).sum()
     }
 
     /// Uploads only the ranges of an object's vertices in `update`, after
@@ -655,12 +850,20 @@ impl ViewportRenderer {
         geometry: &MeshGeometry,
         update: &VertexUpdate,
     ) {
-        let Some(mesh) = self.meshes.get_mut(&key) else {
-            return;
-        };
-        if mesh.vertex_count as usize != geometry.hot.len() || update.is_empty() {
+        let same_size = |mesh: &GpuMesh| mesh.vertex_count as usize == geometry.hot.len();
+        if update.is_empty() || !self.meshes.get(&key).is_some_and(same_size) {
             return;
         }
+        let version = self.next_version;
+        self.next_version += 1;
+        let Some(mesh) = self.meshes.change().get_mut(&key) else {
+            return;
+        };
+        // Another shape now: a simplified copy of the one it was is
+        // stale, and goes at once (decision 0316). The full shape is
+        // drawn until a new one is made.
+        mesh.version = version;
+        mesh.simplified = None;
         // Moved points move the boxes what is in view is found by.
         if !update.hot.is_empty() {
             mesh.take_boxes(geometry);
@@ -677,7 +880,9 @@ impl ViewportRenderer {
     /// [`MeshGeometry::settle_boxes`] fitted them again. Nothing is
     /// uploaded: the boxes are only used to find what is in view.
     pub fn update_boxes(&mut self, key: u64, geometry: &MeshGeometry) {
-        if let Some(mesh) = self.meshes.get_mut(&key)
+        // Unseen: a tighter box leaves out more of what is out of view,
+        // and changes no pixel.
+        if let Some(mesh) = self.meshes.change_unseen().get_mut(&key)
             && mesh.vertex_count as usize == geometry.hot.len()
         {
             mesh.take_boxes(geometry);
@@ -689,7 +894,7 @@ impl ViewportRenderer {
     /// An empty shell removes it.
     pub fn set_outline(&mut self, device: &wgpu::Device, key: u64, shell: &OutlineGeometry) {
         let Some(triangles) = GpuIndices::new(device, "outline triangles", &shell.triangles) else {
-            self.outlines.remove(&key);
+            self.remove_outline(key);
             return;
         };
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -698,7 +903,7 @@ impl ViewportRenderer {
             usage: wgpu::BufferUsages::VERTEX,
         });
         self.count_upload(vertices.size() + triangles.buffer.size());
-        self.outlines.insert(
+        self.outlines.change().insert(
             key,
             GpuOutline {
                 vertices,
@@ -709,7 +914,9 @@ impl ViewportRenderer {
 
     /// Forgets the outline shell under `key`.
     pub fn remove_outline(&mut self, key: u64) {
-        self.outlines.remove(&key);
+        if self.outlines.contains_key(&key) {
+            self.outlines.change().remove(&key);
+        }
     }
 
     /// The keys of the outline shells held, in order.
@@ -721,8 +928,14 @@ impl ViewportRenderer {
 
     /// Forgets every object mesh except those under `keys`.
     pub fn keep_meshes(&mut self, keys: &[u64]) {
-        self.outlines.retain(|key, _| keys.contains(key));
-        self.meshes.retain(|key, _| keys.contains(key));
+        // Called every time the scene is uploaded, mostly with nothing
+        // to forget: only a mesh that goes counts as a change.
+        if self.outlines.keys().any(|key| !keys.contains(key)) {
+            self.outlines.change().retain(|key, _| keys.contains(key));
+        }
+        if self.meshes.keys().any(|key| !keys.contains(key)) {
+            self.meshes.change().retain(|key, _| keys.contains(key));
+        }
     }
 
     /// How many object meshes are on the GPU.
@@ -740,6 +953,7 @@ impl ViewportRenderer {
             gpu += mesh.hot.size() + mesh.cold.size();
             gpu += mesh.triangles.as_ref().map_or(0, |t| t.buffer.size());
             gpu += mesh.edges.as_ref().map_or(0, |e| e.buffer.size());
+            gpu += mesh.simplified.as_ref().map_or(0, GpuSimplified::bytes);
         }
         for outline in self.outlines.values() {
             gpu += outline.vertices.size() + outline.triangles.buffer.size();
@@ -761,12 +975,12 @@ impl ViewportRenderer {
     /// checker image. The shaders and pipelines stay, so drawing again
     /// only needs the scene uploaded again.
     pub fn forget_scene(&mut self, device: &wgpu::Device) {
-        self.meshes.clear();
-        self.outlines.clear();
+        self.meshes.change().clear();
+        self.outlines.change().clear();
         self.placements = None;
         self.overlay = OverlayBuffers::default();
-        self.paint = crate::paint_textures::PaintTextures::new(device, None);
-        self.grid_view = grid_texture(device, None, 1, &[0; 4]);
+        *self.paint.change() = crate::paint_textures::PaintTextures::new(device, None);
+        *self.grid_view.change() = grid_texture(device, None, 1, &[0; 4]);
         self.grid_bytes = 4;
     }
 
@@ -799,7 +1013,7 @@ impl ViewportRenderer {
         if size == 0 || rgba.len() != (size as usize).pow(2) * 4 {
             return;
         }
-        self.grid_view = grid_texture(device, Some(queue), size, rgba);
+        *self.grid_view.change() = grid_texture(device, Some(queue), size, rgba);
         // The smaller copies add about a third.
         self.grid_bytes = rgba.len() as u64 * 4 / 3;
         self.count_upload(self.grid_bytes);
@@ -822,7 +1036,6 @@ impl ViewportRenderer {
         view: usize,
         draws: &[MeshDraw],
     ) {
-        self.last_view.store(view, Ordering::Relaxed);
         let stride = self.pipelines.object_stride as usize;
         let mut bytes = vec![0u8; stride * draws.len()];
         for (i, draw) in draws.iter().enumerate() {
@@ -951,7 +1164,7 @@ impl ViewportRenderer {
         size: u32,
         rgba: &[u8],
     ) {
-        self.paint.set(device, queue, key, map, size, rgba);
+        self.paint.change().set(device, queue, key, map, size, rgba);
         self.count_upload(rgba.len() as u64);
         self.bind_paint(device, false);
     }
@@ -971,6 +1184,7 @@ impl ViewportRenderer {
         rgba: &[u8],
     ) {
         self.paint
+            .change()
             .update(queue, key, map, x, y, width, height, rgba);
         self.count_upload(rgba.len() as u64);
     }
@@ -978,7 +1192,7 @@ impl ViewportRenderer {
     /// Forgets map `map` of painted texture `key` (the surface or glow;
     /// the colour forgets them all).
     pub fn remove_paint_map(&mut self, device: &wgpu::Device, key: u64, map: PaintMap) {
-        self.paint.remove(key, map);
+        self.paint.change().remove(key, map);
         self.bind_paint(device, false);
     }
 
@@ -1006,7 +1220,7 @@ impl ViewportRenderer {
 
     /// Forgets painted texture `key`, with its other maps.
     pub fn remove_paint_texture(&mut self, key: u64) {
-        self.paint.remove(key, PaintMap::Colour);
+        self.paint.change().remove(key, PaintMap::Colour);
     }
 
     /// The painted textures uploaded, by key.
@@ -1025,7 +1239,8 @@ impl ViewportRenderer {
             &self.grid_sampler,
             &placements.buffer,
         );
-        self.paint.bind(again, |views| {
+        // Unseen: the same textures, bound again.
+        self.paint.change_unseen().bind(again, |views| {
             object_bind_group(device, layout, buffer, views, sampler)
         });
     }
@@ -1050,7 +1265,8 @@ impl ViewportRenderer {
     /// through [`Self::poll_pick`] on a later frame. Returns `false` (and
     /// does nothing) while an earlier question is still waiting, or for a
     /// request that makes no sense. The faces of the objects placed for
-    /// the view drawn last are looked at, and of those only the objects
+    /// the request's view are looked at ([`PickRequest::view`]), always
+    /// in full, never a simplified copy, and of those only the objects
     /// (and chunks of heavy ones) that the pixel's line of sight crosses
     /// are drawn (decision 0316).
     pub fn request_pick(
@@ -1059,12 +1275,12 @@ impl ViewportRenderer {
         queue: &wgpu::Queue,
         request: PickRequest,
     ) -> bool {
-        let view = self.last_view.load(Ordering::Relaxed);
+        let view = request.view;
         let placed = self
             .placements
             .as_ref()
             .and_then(|p| Some((&p.bind_group, p.views.get(&view)?)));
-        let (meshes, pipeline) = (
+        let (meshes, pipeline): (&HashMap<u64, GpuMesh>, _) = (
             &self.meshes,
             self.pipelines.get(PipelineKind::MeshPickDepth),
         );
@@ -1174,25 +1390,37 @@ impl ViewportRenderer {
                 view_formats,
             })
         };
+        // The image the lines are drawn over takes copies, so that
+        // surfaces kept between frames can be put back into it (decision
+        // 0316): the multisampled one when smoothing, else the finished
+        // one.
+        let (plain_copies, smoothed_copies) = if samples > 1 {
+            (wgpu::TextureUsages::empty(), wgpu::TextureUsages::COPY_DST)
+        } else {
+            (wgpu::TextureUsages::COPY_DST, wgpu::TextureUsages::empty())
+        };
         let resolved = texture(
             "viewport colour",
             COLOR_FORMAT,
             wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_SRC,
+                | wgpu::TextureUsages::COPY_SRC
+                | plain_copies,
             1,
             &[DISPLAY_FORMAT],
         );
-        let msaa_view = (samples > 1).then(|| {
+        let msaa = (samples > 1).then(|| {
             texture(
                 "viewport colour (multisampled)",
                 COLOR_FORMAT,
-                wgpu::TextureUsages::RENDER_ATTACHMENT,
+                wgpu::TextureUsages::RENDER_ATTACHMENT | smoothed_copies,
                 samples,
                 &[],
             )
-            .create_view(&wgpu::TextureViewDescriptor::default())
         });
+        let msaa_view = msaa
+            .as_ref()
+            .map(|msaa| msaa.create_view(&wgpu::TextureViewDescriptor::default()));
         let depth_view = texture(
             "viewport depth",
             DEPTH_FORMAT,
@@ -1236,6 +1464,7 @@ impl ViewportRenderer {
         ViewportTarget {
             size,
             samples,
+            msaa,
             msaa_view,
             resolved,
             resolved_view,
@@ -1244,12 +1473,36 @@ impl ViewportRenderer {
             facing_msaa_view,
             facing_view,
             screen_bind_group,
+            kept: Mutex::new(KeptSurfaces::default()),
         }
+    }
+
+    /// Starts finding out whether surfaces can be kept between frames
+    /// on this GPU (decision 0316), if that isn't known yet, without
+    /// waiting: a tiny trial copy is sent to the GPU, and frames are
+    /// drawn whole until it is back and right. Drawing a heavy view
+    /// does this by itself; asking early has the answer ready.
+    pub fn try_keeping_surfaces(&self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.pipelines.keeps_surfaces(device, queue, false);
+    }
+
+    /// Whether surfaces can be kept between frames on this GPU
+    /// (decision 0316), finding out first if it isn't known yet: a tiny
+    /// trial copy is sent to the GPU and waited for. For tests and
+    /// tools; drawing never waits (it draws whole frames until the
+    /// trial is back).
+    pub fn keeps_surfaces_now(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
+        self.pipelines.keeps_surfaces(device, queue, true)
     }
 
     /// Draws one frame of view `setup.view` into `target` and submits it
     /// to the GPU, stage by stage ([`crate::FrameSetup`]). Returns what it
     /// cost.
+    ///
+    /// A heavy view at rest keeps its surfaces (decision 0316): when
+    /// everything they are drawn from is as it was for the frame before,
+    /// they are put back from the copy kept in `target` and only what
+    /// lies over them is drawn ([`FrameStats::surfaces_put_back`]).
     pub fn render(
         &self,
         device: &wgpu::Device,
@@ -1257,7 +1510,6 @@ impl ViewportRenderer {
         target: &ViewportTarget,
         setup: &FrameSetup,
     ) -> FrameStats {
-        self.last_view.store(setup.view, Ordering::Relaxed);
         let uniforms = FrameUniforms::for_setup(setup, target.size);
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1269,7 +1521,8 @@ impl ViewportRenderer {
             .map_or(&[][..], |v| v.draws.as_slice());
         // Only what the view shows is drawn (decision 0316): each
         // object's box, and each chunk's of a heavy mesh, is tested
-        // against it first.
+        // against it first. A heavy mesh seen from afar is drawn from
+        // its simplified copy.
         let volume = setup
             .cull
             .then(|| Volume::of_view(setup.frame.view_projection, target.size));
@@ -1281,12 +1534,47 @@ impl ViewportRenderer {
                     .get(&draw.key)
                     .map_or_else(InView::default, |mesh| {
                         let has_shell = self.outlines.contains_key(&draw.key);
-                        let volume = volume.as_ref();
-                        crate::cull::in_view(volume, setup, draw, mesh, has_shell, &mut left_out)
+                        let (volume, size) = (volume.as_ref(), target.size);
+                        crate::cull::in_view(
+                            volume,
+                            setup,
+                            size,
+                            draw,
+                            mesh,
+                            has_shell,
+                            &mut left_out,
+                        )
                     })
             })
             .collect();
-        let frame = Frame {
+        // Whether the view's surfaces are heavy enough to keep between
+        // frames, and the GPU copies images faithfully.
+        let placed: u64 = draws
+            .iter()
+            .filter(|(draw, _)| setup.show_faces && draw.faces)
+            .filter_map(|(draw, _)| self.meshes.get(&draw.key)?.triangles.as_ref())
+            .map(|triangles| u64::from(triangles.count / 3))
+            .sum();
+        let may_keep = setup.keep_surfaces
+            && placed >= setup.keep_from_triangles
+            && self.pipelines.keeps_surfaces(device, queue, false);
+        let print = may_keep.then(|| {
+            let parts = draws.iter().zip(&in_view);
+            SurfacePrint::of(
+                setup,
+                uniforms,
+                [
+                    self.meshes.changes(),
+                    self.outlines.changes(),
+                    self.paint.changes(),
+                    self.grid_view.changes(),
+                ],
+                parts
+                    .map(|((draw, _), seen)| SurfacePart::of(draw, seen.simplified))
+                    .collect(),
+            )
+        });
+        let mut frame = Frame {
             setup,
             pipelines: &self.pipelines,
             frame_group: &self.bind_group,
@@ -1299,9 +1587,35 @@ impl ViewportRenderer {
             axes: self.axes.as_ref(),
             overlay: &self.overlay,
             target,
+            plan: SurfacePlan::Draw,
+            kept: None,
         };
+        // The depth the frame's lines are hidden behind.
+        let needs = if frame.facts().lines_on_surfaces() {
+            DepthKept::BehindLines
+        } else {
+            DepthKept::Own
+        };
+        // A poisoned lock (a panic while drawing) keeps nothing.
+        let mut kept = target.kept.lock().ok();
+        if let Some(kept) = kept.as_deref_mut() {
+            frame.plan = kept.plan(print, needs);
+            if frame.plan.uses_kept() {
+                let samples = target.samples;
+                frame.kept = Some(
+                    kept.image
+                        .get_or_insert_with(|| KeptImage::new(device, target.size, samples)),
+                );
+            }
+        }
         let mut stats = crate::stages::record_frame(&frame, &mut encoder);
         queue.submit([encoder.finish()]);
+        stats.surfaces_put_back = frame.plan.puts_back();
+        stats.surfaces_kept = frame.plan == SurfacePlan::DrawAndKeep;
+        stats.simplified_objects = in_view
+            .iter()
+            .filter(|seen| seen.simplified && !seen.faces.is_none())
+            .count() as u32;
         stats.culled_objects = left_out.objects;
         stats.culled_chunks = left_out.chunks;
         stats.culled_triangles = left_out.triangles;

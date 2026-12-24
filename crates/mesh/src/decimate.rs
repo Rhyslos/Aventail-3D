@@ -47,7 +47,8 @@ mod tests;
 
 use crate::{Hardness, Mesh};
 use glam::{DVec3, Vec2, Vec3};
-use quadric::{Quadric, UvQuadric};
+pub use quadric::Quadric;
+use quadric::UvQuadric;
 use std::collections::{BinaryHeap, HashMap};
 use words::tr;
 

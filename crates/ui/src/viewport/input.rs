@@ -102,6 +102,7 @@ impl ViewportPanel {
                     view_projection: view.view_projection,
                     pixel: [(at.x - rect.min.x) * scale, (at.y - rect.min.y) * scale],
                     size_px: view.size_px,
+                    slot: view.slot,
                 });
                 self.asked = Some(Asked {
                     slot,

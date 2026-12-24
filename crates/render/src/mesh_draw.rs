@@ -10,12 +10,14 @@
 //! is drawn ([`MeshDraw`]).
 
 use crate::chunks::{Chunking, Chunks, Refit};
+use crate::simplified::{SIMPLIFY_FROM_TRIANGLES, Simplifying};
 use crate::streams::{ColdVertex, HotVertex, Marks, VertexUpdate};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4, Vec3};
 use mesh::{Mesh, VertexId};
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 /// A move that writes at most this many vertices (dragging points, edges
 /// or polygons, a small brush) has the boxes of its chunks fitted exactly
@@ -86,16 +88,22 @@ pub struct MeshGeometry {
     pub edge_length: f32,
     /// The smooth group of each face corner (see [`mesh::smooth_groups`]).
     groups: Vec<u32>,
-    /// The vertex of each face corner.
-    corner_vertex: Vec<u32>,
+    /// The vertex of each face corner. Shared, not copied, with the
+    /// thread that makes the simplified copy ([`Self::simplifying`]): it
+    /// never changes while points move.
+    corner_vertex: Arc<Vec<u32>>,
     /// One vertex at each point, by point id number (`u32::MAX` for none).
     point_vertex: Vec<u32>,
     /// Whether any point is used by no polygon (and so has a vertex with
     /// no shading to work out).
     loose_points: bool,
     /// The point each vertex is at, by its id number: a mask over many
-    /// points is shaded a vertex at a time, on every core.
-    vertex_point: Vec<u32>,
+    /// points is shaded a vertex at a time, on every core. Shared like
+    /// `corner_vertex`.
+    vertex_point: Arc<Vec<u32>>,
+    /// How many triangles it has (the list itself may be let go of,
+    /// [`Self::forget_indices`]).
+    triangle_count: usize,
     /// The further vertices of smooth groups that span polygons of more
     /// than one material (one vertex per material), by the group's first
     /// corner. Usually empty.
@@ -299,15 +307,16 @@ impl MeshGeometry {
         Self {
             hot,
             cold,
+            triangle_count: triangles.len() / 3,
             triangles,
             slot_ranges,
             edges,
             edge_length,
             groups,
-            corner_vertex,
+            corner_vertex: Arc::new(corner_vertex),
             point_vertex,
             loose_points,
-            vertex_point,
+            vertex_point: Arc::new(vertex_point),
             split_vertices,
             hardness,
             chunks,
@@ -318,6 +327,36 @@ impl MeshGeometry {
     /// What decided where its shading breaks.
     pub fn hardness(&self) -> mesh::Hardness {
         self.hardness
+    }
+
+    /// How many triangles it has, whether or not the list is still held.
+    pub fn triangle_count(&self) -> usize {
+        self.triangle_count
+    }
+
+    /// What a simplified copy for drawing from afar is made from
+    /// (decision 0316; see `simplified`), for a mesh heavy enough to
+    /// gain from one: `mesh` is the shape the geometry shows now. Cheap
+    /// (nothing is copied): the work is [`Simplifying::run`], on another
+    /// thread. `None` for a lighter mesh.
+    pub fn simplifying(&self, mesh: &Arc<Mesh>) -> Option<Simplifying> {
+        self.simplifying_from(mesh, SIMPLIFY_FROM_TRIANGLES)
+    }
+
+    /// [`Self::simplifying`] for a mesh of `from_triangles` or more (the
+    /// app's is [`SIMPLIFY_FROM_TRIANGLES`]; tests simplify small ones).
+    pub fn simplifying_from(&self, mesh: &Arc<Mesh>, from_triangles: usize) -> Option<Simplifying> {
+        let sized = self.edge_length.is_finite() && self.edge_length > 0.0;
+        if self.triangle_count < from_triangles.max(1) || !sized {
+            return None;
+        }
+        Some(Simplifying {
+            mesh: Arc::clone(mesh),
+            corner_vertex: Arc::clone(&self.corner_vertex),
+            vertex_point: Arc::clone(&self.vertex_point),
+            cell: self.edge_length * crate::simplified::CELL_EDGES,
+            full_triangles: self.triangle_count,
+        })
     }
 
     /// Whether moving points from where they are in `before` to `after`
@@ -565,6 +604,12 @@ pub struct MeshDraw {
     /// Whether the object is selected and outlined round its surfaces
     /// (decision 0220; [`crate::FrameSetup::selection_outline`]).
     pub selected: bool,
+    /// Always drawn from its full shape, never from its simplified copy
+    /// (decision 0316, [`crate::FrameSetup::simplify`]): for an object
+    /// whose points, edges or polygons are picked out or worked on, so
+    /// that what the overlay draws on its surface lies on the surface
+    /// drawn.
+    pub full_detail: bool,
 }
 
 /// What a surface shows: its colours, a checker laid on by its UVs, or

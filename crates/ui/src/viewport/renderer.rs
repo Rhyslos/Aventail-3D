@@ -177,6 +177,94 @@ impl ViewportView {
             && *look == other.look
             && *outline_selection == other.outline_selection
     }
+
+    /// Whether `other` would draw exactly the same surfaces: everything
+    /// but what lies over them. Only the overlay (what is selected or
+    /// under the mouse in the Points, Edges and Polygons modes) and the
+    /// Edges switch may differ. A renderer may then put the surfaces it
+    /// kept from its last frame back and draw only the grid, edges, dots
+    /// and overlay over them, which is what makes hovering over a heavy
+    /// shape quick ([decision 0316](../../../../docs/decisions/0316-viewport-overhaul-plan.md)).
+    ///
+    /// Anything else that differs (the camera, the size, the look, the
+    /// scene, a colour, a switch) means the surfaces must be drawn
+    /// again: a kept picture must never be shown stale. A field added to
+    /// [`ViewportView`] has to be named here before this compiles; it
+    /// belongs with the surfaces unless it is certain that no surface,
+    /// backdrop, cavity or outline shows it.
+    pub fn same_surfaces(&self, other: &ViewportView) -> bool {
+        // Every field named, so a new one can't be forgotten here.
+        let ViewportView {
+            slot,
+            size_px,
+            view_projection,
+            camera_position,
+            focus,
+            flat_height,
+            grid_plane,
+            sky_top,
+            sky_horizon,
+            ground,
+            grid_detail,
+            scene,
+            selection_color,
+            grid_colors,
+            checker_per_object,
+            picture,
+            mip_level,
+            // Drawn over the surfaces.
+            overlay: _,
+            shading,
+            // Edges are drawn over the surfaces.
+            show_edges: _,
+            show_grid,
+            cavity,
+            surface,
+            matcap,
+            paint_preview,
+            light_turn,
+            environment,
+            exposure,
+            pixels_per_point,
+            high_contrast,
+            look,
+            outline_selection,
+        } = self;
+        Arc::ptr_eq(scene, &other.scene)
+            && *slot == other.slot
+            && *size_px == other.size_px
+            && *view_projection == other.view_projection
+            && *camera_position == other.camera_position
+            && *focus == other.focus
+            && *flat_height == other.flat_height
+            && *grid_plane == other.grid_plane
+            && *sky_top == other.sky_top
+            && *sky_horizon == other.sky_horizon
+            && *ground == other.ground
+            && *grid_detail == other.grid_detail
+            && *selection_color == other.selection_color
+            && *grid_colors == other.grid_colors
+            && *checker_per_object == other.checker_per_object
+            && match (picture, &other.picture) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+            && *mip_level == other.mip_level
+            && *shading == other.shading
+            && *show_grid == other.show_grid
+            && *cavity == other.cavity
+            && *surface == other.surface
+            && *matcap == other.matcap
+            && *paint_preview == other.paint_preview
+            && *light_turn == other.light_turn
+            && *environment == other.environment
+            && *exposure == other.exposure
+            && *pixels_per_point == other.pixels_per_point
+            && *high_contrast == other.high_contrast
+            && *look == other.look
+            && *outline_selection == other.outline_selection
+    }
 }
 
 /// A question for the renderer: what is under this pixel of the image?
@@ -188,6 +276,8 @@ pub struct PickAsk {
     pub pixel: [f32; 2],
     /// The image's size in physical pixels.
     pub size_px: [u32; 2],
+    /// Which of the views is asked about ([`ViewportView::slot`]).
+    pub slot: usize,
 }
 
 /// What the renderer found under a pixel it was asked about.
@@ -240,6 +330,16 @@ pub trait ViewportRenderer {
     /// Whether a heavy shape is still being made ready to draw in the
     /// background (the viewport says so, and keeps drawing until it is).
     fn preparing(&self) -> bool {
+        false
+    }
+
+    /// Whether it has quiet work of its own under way that another
+    /// frame soon would move along, with nothing to tell the user (a
+    /// heavy shape's simplified copy for drawing it from afar,
+    /// [decision 0316](../../../../docs/decisions/0316-viewport-overhaul-plan.md)):
+    /// the viewport then asks for a frame a little later, and shows
+    /// nothing.
+    fn working_quietly(&self) -> bool {
         false
     }
 

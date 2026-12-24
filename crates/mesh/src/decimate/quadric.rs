@@ -5,9 +5,12 @@
 use glam::DVec3;
 
 /// A sum of weighted squared distances to planes, as a function of a
-/// place `x`: `xᵀAx + 2b·x + c` with `A` symmetric.
+/// place `x`: `xᵀAx + 2b·x + c` with `A` symmetric. The decimator's
+/// measure of how far a point strays from the surface; the viewport's
+/// simplified drawing chooses which points to keep with it too
+/// (decision 0316).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(super) struct Quadric {
+pub struct Quadric {
     /// `A`'s six different entries: xx, xy, xz, yy, yz, zz.
     a: [f64; 6],
     b: DVec3,
@@ -17,7 +20,7 @@ pub(super) struct Quadric {
 impl Quadric {
     /// The squared distance to the plane through `point` facing `normal`
     /// (of length 1), times `weight`.
-    pub(super) fn plane(normal: DVec3, point: DVec3, weight: f64) -> Self {
+    pub fn plane(normal: DVec3, point: DVec3, weight: f64) -> Self {
         let d = -normal.dot(point);
         let n = normal * weight;
         Self {
@@ -35,7 +38,7 @@ impl Quadric {
     }
 
     /// Adds `other` to this one.
-    pub(super) fn add(&mut self, other: &Self) {
+    pub fn add(&mut self, other: &Self) {
         for (a, o) in self.a.iter_mut().zip(other.a) {
             *a += o;
         }
@@ -52,8 +55,14 @@ impl Quadric {
     }
 
     /// The error at `x` (never below 0: rounding can dip under it).
-    pub(super) fn error(&self, x: DVec3) -> f64 {
+    pub fn error(&self, x: DVec3) -> f64 {
         (Self::quadratic(&self.a, x) + 2.0 * self.b.dot(x) + self.c).max(0.0)
+    }
+
+    /// The weights of the planes added up: for a quadric made of
+    /// polygons' planes weighted by their areas, the area.
+    pub fn weight(&self) -> f64 {
+        self.a[0] + self.a[3] + self.a[5]
     }
 }
 
@@ -172,6 +181,11 @@ mod tests {
         let mut sum = q;
         sum.add(&Quadric::plane(DVec3::X, DVec3::ZERO, 1.0));
         assert!((sum.error(DVec3::new(1.0, 0.0, 3.0)) - (2.0 + 1.0)).abs() < 1e-9);
+        // The planes' weights add up, whichever way they face.
+        assert!((q.weight() - 2.0).abs() < 1e-12);
+        assert!((sum.weight() - 3.0).abs() < 1e-12);
+        let lean = DVec3::new(0.0, 0.6, 0.8);
+        assert!((Quadric::plane(lean, DVec3::ONE, 5.0).weight() - 5.0).abs() < 1e-12);
     }
 
     #[test]

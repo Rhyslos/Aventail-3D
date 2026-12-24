@@ -255,6 +255,7 @@ fn scene(objects: Vec<Object>) -> Scene {
 
 fn plain(model: Mat4) -> MeshDraw {
     MeshDraw {
+        full_detail: false,
         key: 0,
         model,
         edge_color: render::EDGE_COLOR,
@@ -863,6 +864,25 @@ fn culling_scenes(list: &mut Vec<(&'static str, Scene)>) {
             ])
         },
     ));
+    // The same mesh far away, beside a cube close by: drawn from its
+    // simplified copy (decision 0316), which must look as the picture
+    // does, drawn in full.
+    list.push((
+        "far_heavy",
+        Scene {
+            look: standard_look(),
+            show_cavity: true,
+            ..scene(vec![
+                object(
+                    dense_ball(),
+                    plain(Mat4::from_translation(
+                        along([150.0, 62.0], 900.0) - Vec3::Z * 50.0,
+                    )),
+                ),
+                object(cube(), plain(Mat4::from_translation(Vec3::X * -20.0))),
+            ])
+        },
+    ));
     // The same mesh seen so close that most of it is outside the view,
     // its edges shown.
     list.push((
@@ -1081,6 +1101,15 @@ fn draw_as(gpu: &Gpu, scene: &Scene, cull: bool, whole: bool) -> (Vec<u8>, Frame
             geometry.shade_points(&object.mesh, mask, None);
         }
         renderer.set_mesh(&gpu.device, key, &geometry);
+        // A heavy mesh's simplified copy, as the app makes one once the
+        // shape has stayed still (decision 0316).
+        if !whole {
+            let mesh = std::sync::Arc::new(object.mesh.clone());
+            let copy = geometry.simplifying(&mesh).and_then(|job| job.run());
+            if let (Some(copy), Some(version)) = (copy, renderer.mesh_version(key)) {
+                assert!(renderer.set_simplified(&gpu.device, key, version, &geometry, &copy));
+            }
+        }
         if object.outline {
             renderer.set_outline(&gpu.device, key, &render::OutlineGeometry::of(&object.mesh));
         }
@@ -1160,6 +1189,9 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         // the lines: of the two balls out of view, nothing.
         "behind_the_camera" => (3, 5, 27, 2),
         "dense_whole" => (3, 6, 201_616, 3),
+        // The ball from its simplified copy: a seventh of its 201 600
+        // triangles, and the cube's 12.
+        "far_heavy" => (3, 6, 29_100, 3),
         "dense_close" => (3, 9, 684_691, 2),
         "painted_slots" => (2, 9, 7_327, 2),
         "doubled_faces" => (2, 7, 3_239, 2),
@@ -1274,7 +1306,8 @@ fn every_scene_looks_as_its_reference_picture() {
         // Shown with --nocapture.
         eprintln!(
             "{name}: {:.3}% of pixels off, at most {most} levels; {} passes, {} draws, {} \
-             triangles, {} over the whole view; left out: {} objects, {} chunks, {} triangles",
+             triangles, {} over the whole view; left out: {} objects, {} chunks, {} triangles; \
+             {} from a simplified copy",
             share * 100.0,
             stats.passes,
             stats.draws,
@@ -1282,7 +1315,8 @@ fn every_scene_looks_as_its_reference_picture() {
             stats.whole_view_draws,
             stats.culled_objects,
             stats.culled_chunks,
-            stats.culled_triangles
+            stats.culled_triangles,
+            stats.simplified_objects
         );
         if share > STRAY_SHARE {
             let dir = failed_dir();
@@ -1322,6 +1356,7 @@ fn leaving_out_what_is_out_of_view_changes_no_pixel() {
     // to the last bit (decision 0316).
     let Some(gpu) = gpu() else { return };
     let mut left_out = Vec::new();
+    let mut simplified = Vec::new();
     for (name, scene) in scenes() {
         let (kept, stats) = draw(&gpu, &scene);
         let (all, everything) = draw_as(&gpu, &scene, false, false);
@@ -1330,8 +1365,16 @@ fn leaving_out_what_is_out_of_view_changes_no_pixel() {
         // a level's rounding where see-through edges overlap and are
         // drawn in another order.
         let (plain, _) = draw_plain(&gpu, &scene);
-        let (_, most) = difference(&kept, &plain);
-        assert!(most <= 1, "{name}: {most} levels from the plain drawing");
+        let (share, most) = difference(&kept, &plain);
+        if stats.simplified_objects == 0 {
+            assert!(most <= 1, "{name}: {most} levels from the plain drawing");
+        } else {
+            // A heavy mesh drawn from its simplified copy isn't the same
+            // to the pixel, only to the eye: within the pictures'
+            // tolerance (decision 0316).
+            assert!(share <= STRAY_SHARE, "{name}: {share} of pixels differ");
+            simplified.push(name);
+        }
         assert_eq!(
             (
                 everything.culled_objects,
@@ -1360,6 +1403,8 @@ fn leaving_out_what_is_out_of_view_changes_no_pixel() {
     ] {
         assert!(left_out.contains(&name), "{name} left nothing out");
     }
+    // And only the far heavy shape is drawn from a simplified copy.
+    assert_eq!(simplified, ["far_heavy"]);
 }
 
 #[test]
