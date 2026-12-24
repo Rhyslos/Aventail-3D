@@ -200,7 +200,7 @@ fn a_line_gives_each_pixel_what_it_covers_of_it_at_every_slope() {
             let mut overlay = Overlay::default();
             overlay.line(in_world(a), in_world(b), width, [1.0; 4]);
             renderer.set_overlay(&gpu.device, &overlay);
-            let mut draw = |finish, samples| {
+            let draw = |finish, samples| {
                 let setup = FrameSetup {
                     show_grid: false,
                     ..FrameSetup::new(params(&flat(), look(finish)))

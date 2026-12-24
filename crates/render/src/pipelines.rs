@@ -511,7 +511,7 @@ thread_local! {
 /// mode's previews.
 ///
 /// A pipeline draws into images of one number of samples a pixel only, so
-/// there is a set of them for each ([`PipelineSet`]), made the first time
+/// there is a set of them for each (`PipelineSet`), made the first time
 /// an image with that many is drawn and kept: the Smoothing setting can
 /// change while the app runs, each frame drawing with the set its own
 /// image needs, and nothing else a renderer holds depends on it.
