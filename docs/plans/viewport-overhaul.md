@@ -2,7 +2,7 @@
 
 The working plan for overhauling how the viewport draws ([decision 0316](../decisions/0316-viewport-overhaul-plan.md)). The project lead asked on 2026-12-23: "Do an overhaul of how the viewport renderer works. Improve it." Asked what to aim for, they chose all three of **speed**, **looks** and **cleaner structure**. They also chose to fold the drawing part of the paused sculpting speed fix (branch `sculpt/heavy-check-misses`) into this work.
 
-Milestones 1 to 5 are built (2026-12-23 and 24); the last isn't yet. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
+**Complete:** all six milestones are built (2026-12-23 and 24). What is left is the project lead's review of the choices, and trying the new looks and the speed on a real graphics card. The plan was written by Claude; **every choice is listed under [Choices to review](#choices-to-review)**, and the few marked **Ask now** go to the project lead before the milestone that needs them. Until they're answered, the recommended options stand ([decision 0028](../decisions/0028-ask-about-controls.md)), and each milestone's pull request says so at the top.
 
 **The look stays the look.** The project lead approved a deliberately soft studio look after the first version "felt like Blender" ([decisions 0013](../decisions/0013-viewport-rendering.md) and [0014](../decisions/0014-studio-look-and-accent.md)), then chose the viewport looks ([0230](../decisions/0230-viewport-looks.md)). The first four milestones change nothing you can see, and reference pictures check that. The new looks in milestones 5 and 6 are offered as choices, and the soft look stays the standard unless the project lead chooses otherwise.
 
@@ -570,11 +570,11 @@ What the numbers say:
 | Hovering a polygon of the heavy shape, 4× | 33 to 60 ms | 32 to 39 ms | |
 | A 1280 × 800 view's images | 57 MB | 57 MB with 4×, 12 MB with Off | |
 
-- **Heavy shapes with their edges shown draw slower with 4× on the software driver:** a strip that fades its own sides is drawn nearly three times as wide, and that driver pays for every sample of it. Two things brought it down from twice as slow: edges fade their sides only (choice 72), and an edge under three pixels long on screen is left to the samples as before (choice 79). Automatic never picks 4× there; with Off, edges cost what they did. On a real graphics card the extra pixels should be a small part of what millions of edges cost, but **that isn't measured**: worth trying with the heavy test shape and Edges on.
+- **Heavy shapes with their edges shown drew slower with 4× on the software driver, and no longer do** (won back in milestone 6, choice 80). The first explanation written here, that a strip which fades its own sides is drawn nearly three times as wide, was only a small part of it. Nearly all of it was one word in the edges' shader: `discard`, for the pixels a line covers nothing of. A shader that may discard has to be run before a pixel's depth can be settled, so every hidden edge of a heavy shape was worked out in full. Without it the picture is the same, to the bit. The table's "after" column is as it was measured then; @@EDGES@@ On a real graphics card none of this is measured: worth trying with the heavy test shape and Edges on.
 
 - **You'll notice:** wireframes, edges and the axes run evenly instead of in beads, most of all where a line is nearly level or upright; no stripes in the backdrop if your screen showed them; white materials keep their form in the light; and a Smoothing setting to try if the view feels slow.
 
-### Milestone 6: New looks
+### Milestone 6: New looks ✅
 
 *Looks. Needs the answers to questions 1 and 2.*
 
@@ -587,6 +587,36 @@ What the numbers say:
   | Lavapipe frame, Default look, heavy shape, soft corners on | – | at most 15% over the same frame with them off |
 
 - **You'll notice:** soft corners (a switch, off as standard) that make pieces sit together, nicer matcaps for sculpting, and glow previews that look like the engine's.
+
+#### What it built
+
+**With soft corners off, everything but the matcaps and painted glow is drawn exactly as after milestone 5.** The thirty-four other reference pictures match without being made again, the twenty-one of them in the Classic look to the last bit but `points`, which is off by two levels in two pixels as before.
+
+**Soft corners** (`render::soft`; Display → Soft corners, the Show list on the Paint and Sculpt pages, and Settings → Viewport → Viewport display).
+
+- **How it's worked out.** After the surfaces are drawn, in three small steps at half the view's width and height: every other pixel's depth; how much rises over the surface at 16 spots round each of those places; and that averaged over blocks of four by four, along the surface and never across a shape's edge. The spots are turned and moved out differently in each pixel of a block, so averaging leaves nothing of the pattern. The screen-effects draw then lays the shade on, under cavity and the outline, each sample of a pixel taking it from its own surface.
+- **No halo.** What is further in front than it is to the side shades nothing, so a ball far in front of a wall leaves the wall alone (a test holds it to at most 3 levels in a few dozen pixels of the outline itself).
+- **No flicker.** Nothing is random and nothing is carried from frame to frame. In a test that moves the camera a few millimetres at a time, the shade changes by under a level a frame on average and never by more than 4.
+- **The same on screen for a coin and a castle** (choice 81), in any size of view from one pixel to 3 840 × 2 400 (tested), with 4× and without, in perspective and flat views.
+- **Switched off it costs nothing:** the same passes, draws and memory as before, and the same picture to the bit. On, it holds a byte and a half a pixel (1.5 MB for a 1280 × 800 view).
+- **Kept surfaces** (milestone 4) hold the shade, so hovering over a heavy shape works nothing out again.
+- **What a pixel's facing says isn't trusted blindly.** Where a shape's outline runs through a pixel, the facing image holds an average of two surfaces, which first left small dashes along the back edges of boxes. It's checked against the depths round it.
+
+**Better matcaps** (`render::matcaps`). Each is a picture of a small ball, 256 pixels across, lit in code from a few numbers: a broad light from the upper left that wraps round (red furthest in wax and skin), sky and ground, a weak fill, and a soft light along the far edge. The three there were turn further into shade than before, so forms read better, and keep their colours. **Studio clay** (soft grey) and **Warm skin** are new. Clay stays the standard.
+
+**Glow** (`render::glow`), in the painted Realistic, Godot and Godot toon previews, on there with no switch. What surfaces give off is drawn alone at half size, hidden behind what is in front, halved again and again, the halves added back together, and laid over the picture so that nothing passes white. A frame with no glow map in such a preview does none of it.
+
+**Milestone 5's slowdown won back** (choice 80; its "Measured" note above). The cause was a `discard` in the edges' shader. The same change made every point drawn as a dot quicker too.
+
+**Tests.** On a GPU (`tests/looks.rs`): where soft corners shade and where they mustn't, in both kinds of view with and without samples; the backdrop untouched; a shape that only bulges left alone; no halo; steady as the view moves; views of 1 × 1, 2 × 3, 7 × 5, 700 × 3 pixels and eight times the usual size; off, on and off again leaving nothing behind; the round ground shadows unchanged; a heavy shape's kept surfaces with the shade, to the bit; glow in its three previews and in none of the other nine, not without a glow map, hidden behind what is in front, at any size and any strength, numbers that aren't included. Two more kinds of change that draw kept surfaces again (forty-seven). In `ui`: the switch in the Display menu, the Settings window and both Show lists, off in every paint preview but Lit, saved and read, off in older settings files, fuzzed with the view options; every matcap offered and drawn by its own picture. In `app`: the switch on the window's own renderer.
+
+**Reference pictures.** Fifteen new, `matcaps` made again on purpose; fifty in all.
+
+**Measured** (2026-12-24, release builds, lavapipe on the build machine with nothing else running, before and after in turn, ranges of all the runs):
+
+@@TABLE@@
+
+- **You'll notice:** as planned above. Soft corners are plain to see at normal size where pieces stand together and in a sculpt's folds, and gentle everywhere else. The matcaps' deeper shade and rim show at once in Sculpt mode. Glow shows at once in the Realistic and Godot previews of anything with painted glow.
 
 ## Choices to review
 
@@ -690,7 +720,25 @@ Made while building milestone 5:
 77. **Automatic goes by whether the driver is a software one**, not by measuring how quick the computer is: a weak graphics card gets 4×, and its owner can choose Off. Alternative: time the first frames and choose. *Cost:* moderate.
 78. **`frame_cost_check` draws with the finer finish**, as people see it; `FRAME_CLASSIC=1` draws without. *Cost:* none.
 
-79. **An edge shorter than three pixels on screen is smoothed by the samples alone** when there are several, as before this milestone. The beads this milestone removes only show along a line many pixels long, and the pictures drawn both ways can't be told apart by eye; the heavy shape's edges cost a fifth more on the software driver instead of a good third. Alternative: fade every edge, however short. *Cost:* none (one number).
+79. **An edge shorter than three pixels on screen is smoothed by the samples alone** when there are several, as before this milestone. The beads this milestone removes only show along a line many pixels long, and the pictures drawn both ways can't be told apart by eye; the heavy shape's edges cost a fifth more on the software driver instead of a good third. Alternative: fade every edge, however short. *Cost:* none (one number). (The reason given was speed; most of the cost turned out to be something else, choice 80. Left as it is.)
+
+Made while building milestone 6:
+
+80. **Milestone 5's slower edges fixed at the cause, with no trade.** The brief allowed plainer or narrower lines for heavy shapes; none was needed. Leaving pixels out with `discard` was what cost the time, and drawing them with none of the line's colour gives the same picture. Tried and dropped: all of a shape's edges as one long run of vertices instead of an instance each (quicker without samples with the whole shape in view, but about twice as slow seen close); leaving edges up to six pixels long to the samples (no quicker). *Cost:* none.
+81. **Soft corners reach a share of the view's height** (8%, at least 6 pixels and at most 160), not a distance in centimetres. So they look the same whatever the size of what you model and need no setting, as cavity does; zooming in, the shade draws closer round each corner. Alternative: a distance in the world, with a setting for it. *Cost:* small.
+82. **How dark:** at most 60% in the very deepest places, 10 to 30 levels (of 255) in ordinary corners. No slider. Alternatives: fainter; a strength in Settings. *Cost:* none (one number); small for a slider.
+83. **Off in every paint preview but Lit**, as cavity is (decision 0198), and in the Material mode's preview. Alternative: on wherever the switch is on. *Cost:* none.
+84. **One switch for every page.** In Sculpt mode cavity has a switch of its own, but soft corners is the same one everywhere, so ticking it while sculpting ticks it for modelling. Alternative: a separate one for sculpting. *Cost:* small.
+85. **Also in Settings → Viewport → Viewport display**, where the Display menu's other switches have their home (decision 0126). The plan named only the Display menu and the Show lists. *Cost:* none.
+86. **It works in Classic too, when ticked.** Classic's look is untouched as long as it's off, which is the standard. Alternative: never in Classic. *Cost:* none.
+87. **The matcaps' pictures are drawn when the first is shown,** not at start-up as the plan said: a moment's work that most sessions don't need. *Cost:* none.
+88. **The new matcaps show in every viewport look,** Classic included: a matcap is Sculpt mode's own look, and never followed the viewport's. The old three can't be had back by a setting. Alternative: keep the old ones as well. *Cost:* small.
+89. **Their names:** Studio clay and Warm skin, listed after Pale stone and before Lit. *Cost:* small (text and manual).
+90. **Glow in Godot toon and in the Material mode's preview too,** when it shows Realistic or Godot: they are the same two engines' lights. Alternative: only the two views named. *Cost:* none.
+91. **How wide glow spreads is measured in pixels,** as engines do (about a hundred at most), and light brighter than six times white counts as six, so a glow strength of 16 doesn't flood the view. Alternatives: a share of the view; a slider. *Cost:* small.
+92. **Glow is laid over the finished picture,** after each surface's own tone mapping, by an amount that never passes white. An engine adds it before, which can wash out brighter; drawing the whole view brighter than white first would cost every frame more memory. *Cost:* moderate.
+93. **The view's depth image can always be read,** whether soft corners are on or not, so switching them needs no new images. A few old graphics cards may draw a little slower for it; not measured. Alternative: make the images again when the switch changes. *Cost:* small.
+94. **`FrameSetup::glow`** is a switch in the renderer with no setting in the interface, as `cull` is (choice 43): for tests and comparing. `frame_cost_check` gains a row with soft corners on. *Cost:* none.
 
 ## Risks
 
