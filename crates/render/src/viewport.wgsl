@@ -1831,7 +1831,9 @@ fn glow_source_fs(in: FaceOut) -> @location(0) vec4<f32> {
     // Godot (3), Godot's toon (6) and Realistic (7).
     let preview = object.surface.w;
     let shows = painted && ((preview > 2.5 && preview < 3.5) || (preview > 5.5 && preview < 7.5));
-    let light = min(glow.rgb * glow.a * object.marks.y, vec3<f32>(GLOW_MOST));
+    // Brought down whole, so that its colour stays.
+    let given = glow.rgb * glow.a * clamp(object.marks.y, 0.0, 1000.0);
+    let light = given * min(GLOW_MOST / max(max(given.r, max(given.g, given.b)), 1e-6), 1.0);
     return vec4<f32>(select(vec3<f32>(0.0), light, shows), 1.0);
 }
 
