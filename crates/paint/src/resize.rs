@@ -22,14 +22,24 @@ use std::sync::Arc;
 /// strokes where that gives what it shows now, otherwise resized as a
 /// picture. `None` for a size out of range.
 pub fn resized(set: &TextureSet, size: u32, shapes: &[Shape<'_>]) -> Option<TextureSet> {
-    let mut out = TextureSet::new(size)?;
-    out.realism = set.realism;
-    out.layers = set
-        .layers
-        .iter()
-        .map(|layer| resize_layer(layer, size, shapes))
-        .collect::<Option<Vec<_>>>()?;
-    Some(out)
+    // Each part named: a new one can't be left behind (the glow's
+    // brightness was, until the December 2026 review).
+    let TextureSet {
+        size: _,
+        layers,
+        realism,
+        glow_strength,
+    } = set;
+    let empty = TextureSet::new(size)?;
+    Some(TextureSet {
+        size: empty.size,
+        layers: layers
+            .iter()
+            .map(|layer| resize_layer(layer, size, shapes))
+            .collect::<Option<Vec<_>>>()?,
+        realism: *realism,
+        glow_strength: *glow_strength,
+    })
 }
 
 fn resize_layer(layer: &Layer, size: u32, shapes: &[Shape<'_>]) -> Option<Layer> {

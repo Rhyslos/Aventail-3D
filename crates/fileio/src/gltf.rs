@@ -15,7 +15,7 @@
 //! UVs) one MikkTSpace tangent, so points are split where those break,
 //! as every engine does.
 
-use crate::export::{ExportCorner, ExportMesh, ExportedObject};
+use crate::export::{ExportCorner, ExportMesh, ExportedObject, TextureMap};
 use glam::{Vec2, Vec3, Vec4};
 use serde_json::{Value as Json, json};
 use std::collections::HashMap;
@@ -172,7 +172,8 @@ pub struct Vertices {
     /// to look the same in the engine.
     pub tangents: Option<Vec<Vec4>>,
     /// Its vertex colour, linear with alpha, when the shape has vertex
-    /// colours (decision 0205).
+    /// colours (decision 0205), before it is laid over its material's
+    /// colour (`laid_over`).
     pub colours: Option<Vec<Vec4>>,
     /// Triangle corners for each material slot, in slot order.
     pub triangles: Vec<(u32, Vec<u32>)>,
@@ -209,7 +210,8 @@ impl bevy_mikktspace::Geometry for Mikk<'_> {
     }
 
     fn tex_coord(&self, face: usize, vert: usize) -> [f32; 2] {
-        gltf_uv(self.shape, self.corner(face, vert)).to_array()
+        // V up, unlike the UVs the file holds: see `vertices`.
+        uv(self.shape, self.corner(face, vert)).to_array()
     }
 
     fn set_tangent(
@@ -238,16 +240,28 @@ impl bevy_mikktspace::Geometry for Mikk<'_> {
     }
 }
 
+/// A corner's UV, V up.
+fn uv(shape: &ExportMesh, corner: ExportCorner) -> Vec2 {
+    corner.uv.map_or(Vec2::ZERO, |t| shape.uvs[t as usize])
+}
+
 /// A corner's UV the way glTF holds it: V counting down from the top.
 fn gltf_uv(shape: &ExportMesh, corner: ExportCorner) -> Vec2 {
-    let uv = corner.uv.map_or(Vec2::ZERO, |t| shape.uvs[t as usize]);
+    let uv = uv(shape, corner);
     Vec2::new(uv.x, 1.0 - uv.y)
 }
 
 /// The glTF vertices and triangles of `shape` (its polygons must be
 /// triangles; others are cut as a fan). With UVs, every corner gets its
-/// MikkTSpace tangent, worked out on the UVs as the file holds them, so a
-/// program that works them out again from the file gets the same.
+/// MikkTSpace tangent.
+///
+/// The tangents are worked out with V up, though the file's V counts down.
+/// A normal map's green is up the picture (glTF says so), and a reader
+/// finds "up" on the surface as `cross(normal, tangent) * w`. Worked out
+/// on the file's own V, that way points *down* the picture, and every bump
+/// is lit upside down (decision 0322: it was so until the December 2026
+/// review). It is also how the baker's tangents are made
+/// (`bake::maps::tangents`), so its maps are read as they were baked.
 pub fn vertices(shape: &ExportMesh) -> Vertices {
     let triangles: Vec<(u32, [ExportCorner; 3])> = shape
         .polygons
@@ -332,6 +346,57 @@ pub fn vertices(shape: &ExportMesh) -> Vertices {
     }
     out.triangles = by_slot.into_iter().collect();
     out
+}
+
+/// Vertex `colours` laid over a material's `colour` (sRGB) by their alpha,
+/// as the viewport shows them. The alpha stays beside them for a game's
+/// own shaders; a solid material's is never looked at.
+fn laid_over(colours: &[Vec4], colour: [f32; 3]) -> Vec<Vec4> {
+    let under = Vec3::from(colour.map(linear));
+    colours
+        .iter()
+        .map(|c| under.lerp(c.truncate(), c.w).extend(c.w))
+        .collect()
+}
+
+/// The materials of a glTF file as its shapes use them (decision 0323):
+/// each of the file's materials as it is, and again in white for shapes
+/// whose vertex colours are its colour, since glTF multiplies the two.
+#[derive(Default)]
+struct UsedMaterials {
+    /// Which of the file's materials each is, and whether it is the white
+    /// one for vertex colours, in the order first used.
+    list: Vec<(usize, bool)>,
+}
+
+impl UsedMaterials {
+    /// The number in the glTF file of the file's material `index`.
+    fn number(&mut self, index: usize, coloured: bool) -> usize {
+        let wanted = (index, coloured);
+        self.list
+            .iter()
+            .position(|m| *m == wanted)
+            .unwrap_or_else(|| {
+                self.list.push(wanted);
+                self.list.len() - 1
+            })
+    }
+
+    /// Material `at`'s name in the file: its own, or with an ending when
+    /// other shapes use the same one in its own colour.
+    fn name(&self, at: usize, materials: &[scene::Material]) -> String {
+        let (index, coloured) = self.list[at];
+        let name = materials.get(index).map_or("", |m| m.name.as_str());
+        if !coloured || !self.list.contains(&(index, false)) {
+            return name.to_string();
+        }
+        let taken = |n: &str| materials.iter().any(|m| m.name == n);
+        let mut own = format!("{name}-vertex-colours");
+        while taken(&own) {
+            own.push('_');
+        }
+        own
+    }
 }
 
 /// The column-major 4 × 4 matrix of a node, as glTF lists it, with the
@@ -442,6 +507,17 @@ pub fn write_glb_textured(
     crisp: bool,
 ) -> Vec<u8> {
     let materials = crate::export::file_materials(objects);
+    // Which of them have a painted colour, which vertex colours give way
+    // to, as in the Painted view (decision 0323).
+    let painted: Vec<bool> = materials
+        .iter()
+        .map(|m| {
+            textures
+                .iter()
+                .any(|t| t.material == m.name && t.map == TextureMap::Colour && t.inside)
+        })
+        .collect();
+    let mut used_materials = UsedMaterials::default();
     let boxes: Vec<ExportedObject> = if godot_names {
         objects
             .iter()
@@ -487,7 +563,13 @@ pub fn write_glb_textured(
         let uv = vertices.uvs.as_ref().map(|uvs| b.vec2s(uvs));
         let uv2 = vertices.uvs2.as_ref().map(|uvs| b.vec2s(uvs));
         let tangent = vertices.tangents.as_ref().map(|t| b.vec4s(t));
-        let colour = vertices.colours.as_ref().map(|c| b.vec4s(c));
+        // One list of colours for each material colour they lie over; one
+        // for all when nothing shows through them.
+        let solid = vertices
+            .colours
+            .as_ref()
+            .is_some_and(|c| c.iter().all(|c| c.w >= 1.0));
+        let mut colour_lists: Vec<(Option<usize>, usize)> = Vec::new();
         let primitives: Vec<Json> = vertices
             .triangles
             .iter()
@@ -499,6 +581,21 @@ pub fn write_glb_textured(
                     .and_then(|m| materials.iter().position(|f| f.name == m.name))
                     .unwrap_or(0);
                 let indices = b.indices(corners);
+                let shown = vertices
+                    .colours
+                    .as_ref()
+                    .filter(|_| !painted.get(material).copied().unwrap_or(false));
+                let colour = shown.map(|colours| {
+                    let over = (!solid).then_some(material);
+                    let made = colour_lists.iter().find(|(o, _)| *o == over);
+                    made.map(|(_, list)| *list).unwrap_or_else(|| {
+                        let under = materials.get(material).map_or([0.8; 3], |m| m.color);
+                        let list = b.vec4s(&laid_over(colours, under));
+                        colour_lists.push((over, list));
+                        list
+                    })
+                });
+                let material = used_materials.number(material, colour.is_some());
                 let mut attributes = json!({ "POSITION": position, "NORMAL": normal });
                 if let Some(uv) = uv {
                     attributes["TEXCOORD_0"] = json!(uv);
@@ -548,13 +645,19 @@ pub fn write_glb_textured(
     }
     // Painted textures (decision 0204): each image in the binary part,
     // the material's base colour texture, its colour white.
-    let mut gltf_materials = gltf_materials(&materials);
+    if used_materials.list.is_empty() {
+        used_materials.number(0, false);
+    }
+    let mut gltf_materials = gltf_materials(&used_materials, &materials);
     let mut images = Vec::new();
     let mut gltf_textures = Vec::new();
     let mut bright_glow = false;
     if let Json::Array(list) = &mut gltf_materials {
-        for (m, json) in materials.iter().zip(list.iter_mut()) {
-            let mut add = |map: crate::export::TextureMap| -> Option<usize> {
+        for ((index, _), json) in used_materials.list.iter().zip(list.iter_mut()) {
+            let Some(m) = materials.get(*index) else {
+                continue;
+            };
+            let mut add = |map: TextureMap| -> Option<usize> {
                 let t = textures
                     .iter()
                     .find(|t| t.material == m.name && t.map == map && t.inside)?;
@@ -565,30 +668,30 @@ pub fn write_glb_textured(
                 gltf_textures.push(json!({ "source": images.len() - 1, "sampler": 0 }));
                 Some(gltf_textures.len() - 1)
             };
-            if let Some(index) = add(crate::export::TextureMap::Colour) {
+            if let Some(index) = add(TextureMap::Colour) {
                 json["pbrMetallicRoughness"]["baseColorFactor"] = json!([1.0, 1.0, 1.0, 1.0]);
                 json["pbrMetallicRoughness"]["baseColorTexture"] = json!({ "index": index });
             }
             // The realism channels (decision 0208): roughness and metal
             // from the ORM's green and blue, as glTF lays them out.
-            if let Some(index) = add(crate::export::TextureMap::Orm) {
+            if let Some(index) = add(TextureMap::Orm) {
                 json["pbrMetallicRoughness"]["metallicFactor"] = json!(1.0);
                 json["pbrMetallicRoughness"]["roughnessFactor"] = json!(1.0);
                 json["pbrMetallicRoughness"]["metallicRoughnessTexture"] =
                     json!({ "index": index });
             }
             // The height's bumps (decision 0211), green up as glTF says.
-            if let Some(index) = add(crate::export::TextureMap::Normal) {
+            if let Some(index) = add(TextureMap::Normal) {
                 json["normalTexture"] = json!({ "index": index });
             }
-            if let Some(index) = add(crate::export::TextureMap::Emissive) {
+            if let Some(index) = add(TextureMap::Emissive) {
                 json["emissiveFactor"] = json!([1.0, 1.0, 1.0]);
                 json["emissiveTexture"] = json!({ "index": index });
                 // A glow brighter than its colour: glTF's emissive
                 // strength, which Godot, Unity's glTFast and Unreal read.
                 let strength = textures
                     .iter()
-                    .find(|t| t.material == m.name && t.map == crate::export::TextureMap::Emissive)
+                    .find(|t| t.material == m.name && t.map == TextureMap::Emissive)
                     .map_or(1.0, |t| t.glow_strength);
                 if strength > 1.0 {
                     let mut extensions = serde_json::Map::new();
@@ -641,22 +744,30 @@ pub fn write_glb_textured(
     glb(&document, b.bin)
 }
 
-/// The file's materials: each one's name and colour (a plain, matte,
-/// non-metal surface). glTF colours are linear, so the colour picked
-/// (sRGB, as seen on screen) is converted. Without any, the standard one.
-fn gltf_materials(materials: &[scene::Material]) -> Json {
+/// The `used` materials: each one's name and colour (a plain, matte,
+/// non-metal surface), white where vertex colours are the colour. glTF
+/// colours are linear, so the colour picked (sRGB, as seen on screen) is
+/// converted. Without any, the standard one.
+fn gltf_materials(used: &UsedMaterials, materials: &[scene::Material]) -> Json {
     let standard = [scene::Material::standard()];
-    let list = if materials.is_empty() {
+    let materials = if materials.is_empty() {
         &standard[..]
     } else {
         materials
     };
     Json::Array(
-        list.iter()
-            .map(|m| {
-                let [r, g, b] = m.color.map(linear);
+        used.list
+            .iter()
+            .enumerate()
+            .map(|(at, (index, coloured))| {
+                let colour = materials.get(*index).map_or([0.8; 3], |m| m.color);
+                let [r, g, b] = if *coloured {
+                    [1.0; 3]
+                } else {
+                    colour.map(linear)
+                };
                 json!({
-                    "name": m.name,
+                    "name": used.name(at, materials),
                     "pbrMetallicRoughness": {
                         "baseColorFactor": [r, g, b, 1.0],
                         "metallicFactor": 0.0,
@@ -702,4 +813,6 @@ fn glb(document: &Json, mut bin: Vec<u8>) -> Vec<u8> {
 }
 
 #[cfg(test)]
-mod tests;
+mod tangent_tests;
+#[cfg(test)]
+pub(crate) mod tests;

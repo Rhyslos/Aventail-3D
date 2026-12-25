@@ -19,8 +19,23 @@ pub(crate) struct LivePreview {
     sent: Option<Vec<usize>>,
     /// The painting last seen, and when it was first seen so.
     seen: Option<(Vec<usize>, Instant)>,
+    /// Whether the project came with the switch on: what it was opened
+    /// with isn't a change, and nothing goes out until something is
+    /// changed here.
+    opened: bool,
     /// How long the painting must rest first (shorter in tests).
     pub(crate) delay: Option<Duration>,
+}
+
+impl LivePreview {
+    /// Another project took the tab.
+    pub(super) fn project_opened(&mut self) {
+        *self = Self {
+            opened: true,
+            delay: self.delay,
+            ..Self::default()
+        };
+    }
 }
 
 impl Workbench {
@@ -50,6 +65,13 @@ impl Workbench {
             .sets()
             .map(|(_, set)| std::sync::Arc::as_ptr(set) as usize)
             .collect();
+        // Opening a project isn't painting: it names its own game folder,
+        // which may hold a newer export, or be somebody else's idea (the
+        // review's S17). Layers made again after opening aren't either.
+        if self.live.opened && self.document.undo_steps() == 0 {
+            self.live.sent = Some(now);
+            return;
+        }
         if self.live.sent.as_ref() == Some(&now) {
             self.live.seen = None;
             return;

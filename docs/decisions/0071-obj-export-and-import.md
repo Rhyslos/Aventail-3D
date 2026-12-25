@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-15
+- **Changed 2026-12-25** (the December 2026 review): an object whose file has normals is shaded by its marks (its Smoothing was by angle, which ignored them); material names are read to the end of the line in the `.mtl` file too, and written so that no two are alike (`_2`); polygons before the first `usemtl` get the standard material; a normal or UV that isn't a number counts as none
 - **Follows:** [0012](0012-z-up-axes.md) (Z up), [0064](0064-automatic-hard-edges.md) (automatic hard edges), [0068](0068-pivot-editing-and-scene-units.md) (pivots and units)
 
 ## Problem

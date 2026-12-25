@@ -7,6 +7,7 @@ use super::paint::{colour_image, grey_image};
 use super::{BACK_LABEL, SHAPE_CANVAS_LABEL, ShapeTool};
 use crate::dialog::help;
 use crate::material::MaterialEditor;
+use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
 use egui::{Rect, RichText, Sense, Ui};
@@ -410,7 +411,7 @@ impl MaterialEditor {
                     }
                 }
                 crate::dialog::row(ui, tr("Sides"), |ui| {
-                    ui.add(egui::DragValue::new(&mut sides_now).range(shapes::basic::SIDES))
+                    ui.add(NumberField::new(&mut sides_now).range(shapes::basic::SIDES))
                         .on_hover_text(tr("Sides of a polygon, points of a star"))
                 });
             });

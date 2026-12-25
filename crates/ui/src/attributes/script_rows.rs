@@ -4,6 +4,7 @@
 //! before (one undo step).
 
 use super::{AttributesPanel, LABEL_WIDTH, section};
+use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
@@ -87,9 +88,7 @@ fn value_row(ui: &mut Ui, name: &str, kind: &SettingKind, value: &mut SettingVal
         }
         (SettingKind::Int, SettingValue::Int(n)) => {
             let mut whole = (*n).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
-            let changed = ui
-                .add(egui::DragValue::new(&mut whole).speed(0.1))
-                .changed();
+            let changed = ui.add(NumberField::new(&mut whole).speed(0.1)).changed();
             if changed {
                 *n = i64::from(whole);
             }
@@ -98,7 +97,7 @@ fn value_row(ui: &mut Ui, name: &str, kind: &SettingKind, value: &mut SettingVal
         (SettingKind::Float, SettingValue::Float(n)) => {
             let mut x = if n.is_finite() { *n } else { 0.0 };
             let changed = ui
-                .add(egui::DragValue::new(&mut x).speed(0.01).max_decimals(4))
+                .add(NumberField::new(&mut x).speed(0.01).max_decimals(4))
                 .changed();
             if changed && x.is_finite() {
                 *n = x;
@@ -131,7 +130,7 @@ fn value_row(ui: &mut Ui, name: &str, kind: &SettingKind, value: &mut SettingVal
             ui.horizontal(|ui| {
                 for n in v.iter_mut() {
                     changed |= ui
-                        .add(egui::DragValue::new(n).speed(0.01).max_decimals(4))
+                        .add(NumberField::new(n).speed(0.01).max_decimals(4))
                         .changed();
                 }
             });
@@ -139,7 +138,7 @@ fn value_row(ui: &mut Ui, name: &str, kind: &SettingKind, value: &mut SettingVal
         }
         (SettingKind::Colour, SettingValue::Colour(c)) => {
             let mut rgba = [c[0] as f32, c[1] as f32, c[2] as f32, c[3] as f32];
-            let changed = ui.color_edit_button_rgba_unmultiplied(&mut rgba).changed();
+            let changed = crate::number_field::colour_button_rgba(ui, &mut rgba).changed();
             if changed {
                 *c = rgba.map(f64::from);
             }

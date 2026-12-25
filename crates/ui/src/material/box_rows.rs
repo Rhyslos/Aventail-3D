@@ -7,6 +7,7 @@ use super::MaterialEditor;
 use super::note::FixContext;
 use crate::attributes::section;
 use crate::dialog::{help, row};
+use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Ui};
@@ -142,7 +143,7 @@ impl MaterialEditor {
         }
         let mut seed = graph.seed();
         let changed = row(ui, tr("Seed"), |ui| {
-            ui.add(egui::DragValue::new(&mut seed).range(0..=999_999))
+            ui.add(NumberField::new(&mut seed).range(0..=999_999))
                 .on_hover_text(tr(
                     "Changes every random pattern in the graph at once, keeping its look",
                 ))
@@ -190,7 +191,7 @@ impl MaterialEditor {
             ui.text_edit_singleline(&mut changed.title)
         });
         let colour = row(ui, tr("Colour"), |ui| {
-            ui.color_edit_button_srgb(&mut changed.colour)
+            crate::number_field::colour_button(ui, &mut changed.colour)
         });
         ui.label(RichText::new(tr("Note")).color(theme::TEXT_WEAK));
         let words = ui.add(
@@ -441,7 +442,7 @@ pub(crate) fn setting_row(
             let wide = *min >= 0.0 && *max >= 500.0;
             let r = ui
                 .add(
-                    egui::Slider::new(&mut n, *min..=*max)
+                    NumberSlider::new(&mut n, *min..=*max)
                         .logarithmic(wide)
                         .smallest_positive(0.01),
                 )
@@ -450,19 +451,19 @@ pub(crate) fn setting_row(
         }
         (SettingKind::Whole { min, max, .. }, SettingValue::Whole(mut n)) => {
             let r = ui
-                .add(egui::DragValue::new(&mut n).range(*min..=*max))
+                .add(NumberField::new(&mut n).range(*min..=*max))
                 .on_hover_text(&about);
             r.changed().then_some(SettingValue::Whole(n))
         }
         (SettingKind::Seed, SettingValue::Whole(mut n)) => {
             let r = ui
-                .add(egui::DragValue::new(&mut n).range(0..=999_999))
+                .add(NumberField::new(&mut n).range(0..=999_999))
                 .on_hover_text(&about);
             r.changed().then_some(SettingValue::Whole(n))
         }
         (SettingKind::Colour { .. }, SettingValue::Colour(c)) => {
             let mut bytes = c.map(super::pictures::byte);
-            let r = ui.color_edit_button_srgb(&mut bytes).on_hover_text(&about);
+            let r = crate::number_field::colour_button(ui, &mut bytes).on_hover_text(&about);
             r.changed()
                 .then(|| SettingValue::Colour(bytes.map(|b| f32::from(b) / 255.0)))
         }
@@ -490,7 +491,7 @@ pub(crate) fn setting_row(
             // Lengths span small and large: a slider that slows near 0.
             let r = ui
                 .add(
-                    egui::Slider::new(&mut n, *min..=*max)
+                    NumberSlider::new(&mut n, *min..=*max)
                         .logarithmic(true)
                         .smallest_positive(0.01)
                         .suffix(" cm"),
@@ -565,8 +566,7 @@ fn gradient_editor(
             ui.horizontal(|ui| {
                 ui.push_id((key, i), |ui| {
                     let mut bytes = stop.colour.map(super::pictures::byte);
-                    if ui
-                        .color_edit_button_srgb(&mut bytes)
+                    if crate::number_field::colour_button(ui, &mut bytes)
                         .on_hover_text(tr("This colour"))
                         .changed()
                     {
@@ -576,7 +576,7 @@ fn gradient_editor(
                     }
                     let mut at = stop.at;
                     if ui
-                        .add(egui::Slider::new(&mut at, 0.0..=1.0).max_decimals(2))
+                        .add(NumberSlider::new(&mut at, 0.0..=1.0).max_decimals(2))
                         .on_hover_text(tr("Where this colour sits: 0 is for black, 1 for white"))
                         .changed()
                     {

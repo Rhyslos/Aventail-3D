@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-28
+- **Changed by:** [0322](0322-green-is-up-in-gltf.md) (the tangents a map is read with) and [0323](0323-exports-look-as-the-app-does.md) (how strong it is)
 
 ## Problem
 

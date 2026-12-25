@@ -6,6 +6,7 @@
 //! screen pixel.
 
 use super::Workbench;
+use crate::number_field::NumberField;
 use crate::text::tr;
 use bake::player::{DISTANCE_RANGE, PlayerKind, PlayerView, Seen};
 use egui::Ui;
@@ -215,7 +216,7 @@ impl super::automation::UvSettingsView<'_> {
         ui.horizontal(|ui| {
             ui.label(tr("Distance"));
             ui.add(
-                egui::DragValue::new(&mut s.player_distance)
+                NumberField::new(&mut s.player_distance)
                     .range(DISTANCE_RANGE)
                     .speed(0.05)
                     .max_decimals(2)

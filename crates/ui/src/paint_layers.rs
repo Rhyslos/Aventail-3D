@@ -21,6 +21,7 @@ pub(crate) mod thumbs;
 
 use crate::attributes::colour_picker::swatch;
 use crate::icons::{self, Icon};
+use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
 use egui::{Color32, Rect, Sense, Ui, vec2};
@@ -1011,7 +1012,7 @@ impl PaintLayersPanel {
                 ui.label(tr("Opacity"));
                 let mut percent = changed.opacity * 100.0;
                 let response = ui.add(
-                    egui::Slider::new(&mut percent, 0.0..=100.0)
+                    NumberSlider::new(&mut percent, 0.0..=100.0)
                         .suffix("%")
                         .max_decimals(0),
                 );
@@ -1257,7 +1258,7 @@ fn glow_row(ui: &mut Ui, set: &TextureSet, out: &mut Vec<Change>) {
             let mut strength = set.glow_strength;
             let response = ui
                 .add(
-                    egui::DragValue::new(&mut strength)
+                    NumberField::new(&mut strength)
                         .range(1.0..=paint::MAX_GLOW_STRENGTH)
                         .speed(0.05)
                         .max_decimals(1)
@@ -1970,7 +1971,7 @@ fn smart_rows(ui: &mut Ui, smart: &mut paint::SmartMask, dragging: &mut bool) ->
         // Whole percents, so the slider's rounding isn't taken as a change.
         let mut percent = (*value * 100.0).round();
         let response = ui.add(
-            egui::Slider::new(&mut percent, 0.0..=100.0)
+            NumberSlider::new(&mut percent, 0.0..=100.0)
                 .suffix("%")
                 .max_decimals(0),
         );
@@ -2024,7 +2025,7 @@ fn lighting_rows(ui: &mut Ui, lighting: &mut paint::Lighting, dragging: &mut boo
         // Whole degrees, so the slider's rounding isn't taken as a change.
         let mut degrees = value.round();
         let response = ui.add(
-            egui::Slider::new(&mut degrees, 0.0..=most)
+            NumberSlider::new(&mut degrees, 0.0..=most)
                 .suffix("°")
                 .max_decimals(0),
         );
@@ -2073,7 +2074,7 @@ fn lighting_rows(ui: &mut Ui, lighting: &mut paint::Lighting, dragging: &mut boo
         ui.label(name).on_hover_text(hint);
         let mut percent = (*value * 100.0).round();
         let response = ui.add(
-            egui::Slider::new(&mut percent, 0.0..=100.0)
+            NumberSlider::new(&mut percent, 0.0..=100.0)
                 .suffix("%")
                 .max_decimals(0),
         );
@@ -2157,7 +2158,7 @@ fn material_rows(
     ui.label(tr("Scale"))
         .on_hover_text(tr("How big the pattern is: centimetres across one repeat"));
     let response = ui.add(
-        egui::Slider::new(&mut fill.scale, paint::material_fill::SCALE_RANGE)
+        NumberSlider::new(&mut fill.scale, paint::material_fill::SCALE_RANGE)
             .logarithmic(true)
             .suffix(" cm")
             .max_decimals(0),
@@ -2191,7 +2192,7 @@ fn material_rows(
         ui.label(text).on_hover_text(hint);
         let mut percent = *value * 100.0;
         let response = ui.add(
-            egui::Slider::new(&mut percent, 0.0..=100.0)
+            NumberSlider::new(&mut percent, 0.0..=100.0)
                 .suffix("%")
                 .max_decimals(0),
         );
@@ -2310,7 +2311,7 @@ fn gradient_rows(ui: &mut Ui, gradient: &mut paint::Gradient, dragging: &mut boo
         // Whole percents, so the slider's rounding isn't taken as a change.
         let mut percent = (*value * 100.0).round();
         let response = ui.add(
-            egui::Slider::new(&mut percent, 0.0..=100.0)
+            NumberSlider::new(&mut percent, 0.0..=100.0)
                 .suffix("%")
                 .max_decimals(0),
         );

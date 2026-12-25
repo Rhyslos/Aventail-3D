@@ -287,6 +287,112 @@ fn height_goes_out_as_a_normal_map_green_up_inside_a_gltf() {
     assert!(down[i + 1] < 116);
 }
 
+/// The steepest slope along green in the normal map `doc` exports.
+fn steepest(doc: &Document, format: ExportFormat, options: &ExportOptions) -> f32 {
+    let files = export_bytes(doc, format, options, "App", "crate.x").unwrap();
+    let bytes = match format {
+        ExportFormat::Glb => {
+            let (json, bin) = crate::gltf::tests::parts(&files.main);
+            let index = |j: &serde_json::Value| j.as_u64().unwrap() as usize;
+            let texture = index(&json["materials"][0]["normalTexture"]["index"]);
+            let image = index(&json["textures"][texture]["source"]);
+            let view = &json["bufferViews"][index(&json["images"][image]["bufferView"])];
+            let at = index(&view["byteOffset"]);
+            bin[at..at + index(&view["byteLength"])].to_vec()
+        }
+        _ => {
+            let normal = |(n, _): &&(String, Vec<u8>)| n.contains("_Normal");
+            files.beside.iter().find(normal).unwrap().1.clone()
+        }
+    };
+    let image = crate::image_file::read_image(&bytes).unwrap();
+    image
+        .rgba
+        .chunks(4)
+        .map(|p| ((f32::from(p[1]) - 127.5) / (f32::from(p[2]) - 127.5)).abs())
+        .fold(0.0, f32::max)
+}
+
+/// The review found the same normal map on a 20 cm and a 5 m cube (C11):
+/// 2.7 times too weak to 9 times too strong. A height is so many
+/// millimetres of the surface, however big the shape is.
+#[test]
+fn a_height_is_as_steep_as_the_shape_it_is_on_makes_it() {
+    // A square plane with the whole texture on it, half a texture of ramp.
+    let plane = |cm: f32, scale: Vec3| {
+        let mut doc = Document::new();
+        doc.execute(Command::Create(ObjectKind::Primitive(
+            scene::Primitive::Plane(mesh::PlaneParams {
+                width: cm,
+                depth: cm,
+                ..Default::default()
+            }),
+        )))
+        .unwrap();
+        let id = doc.selection()[0];
+        doc.execute(Command::SetTransforms(vec![(
+            id,
+            scene::Transform {
+                scale,
+                rotation: Vec3::new(0.3, 0.2, 0.0),
+                ..Default::default()
+            },
+        )]))
+        .unwrap();
+        let mut set = paint::TextureSet::new(256).unwrap();
+        set.realism = true;
+        let mut height = paint::Image::new(256).unwrap();
+        for y in 0..256 {
+            for x in 0..256 {
+                let h = 255 - y.min(255) as u8;
+                height.set_pixel(x, y, [h, h, h, 255]);
+            }
+        }
+        let mut ramp = paint::Layer::paint("Ramp", paint::Image::new(256).unwrap());
+        ramp.channels.height = Some(ChannelPart::Paint(height));
+        set.layers.push(ramp);
+        doc.execute(Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(set),
+        })
+        .unwrap();
+        // How much of the texture the plane takes, and how far that is.
+        let shape = doc.scene().evaluated(id).unwrap().mesh.clone();
+        let density = mesh::uvs::average_density(&shape).unwrap();
+        (doc, density)
+    };
+    let metres = options(ChannelPacking::Standard);
+    let centimetres = ExportOptions {
+        units: FileUnits::Centimetres,
+        up: UpAxis::Z,
+        textures: TextureFormat::Png,
+        ..metres
+    };
+    for (cm, scale) in [
+        (2.0, Vec3::ONE),
+        (10.0, Vec3::ONE),
+        (2.0, Vec3::splat(5.0)),
+        (2.0, Vec3::new(5.0, 5.0, -5.0)),
+        // Only the way the ramp runs counts.
+        (2.0, Vec3::new(1.0, 5.0, 1.0)),
+    ] {
+        let (doc, density) = plane(cm, scale);
+        // 0.5 cm over the whole texture, which is so long on the plane.
+        let expected = 0.5 * density / scale.y;
+        for (format, options) in [
+            (ExportFormat::Glb, &metres),
+            (ExportFormat::Obj, &metres),
+            (ExportFormat::Obj, &centimetres),
+        ] {
+            let slope = steepest(&doc, format, options);
+            assert!(
+                (slope / expected - 1.0).abs() < 0.12,
+                "{cm} cm × {scale}, {format:?}: {slope}, not {expected}"
+            );
+        }
+    }
+}
+
 #[test]
 fn an_obj_names_its_normal_map_and_unreal_wants_green_down() {
     let doc = bumpy_cube();

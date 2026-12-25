@@ -4,6 +4,7 @@
 //! in the Sculpt menu, the Sculpt tab and command search), and the Sculpt
 //! tab's Symmetry and Mask sections.
 
+use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
 use egui::{Key, KeyboardShortcut, Modifiers, RichText, Ui};
@@ -272,7 +273,7 @@ pub(crate) fn symmetry_rows(
                 ));
             ui.add_enabled_ui(settings.radial, |ui| {
                 ui.add(
-                    egui::DragValue::new(&mut settings.radial_count)
+                    NumberField::new(&mut settings.radial_count)
                         .range(2..=sculpt::symmetry::MOST_RADIAL)
                         .suffix(tr(" copies")),
                 );
@@ -344,7 +345,7 @@ pub(crate) fn mask_rows(
         }
         ui.label(RichText::new(tr("Thickness")).color(theme::TEXT_WEAK));
         ui.add(
-            egui::DragValue::new(thickness)
+            NumberField::new(thickness)
                 .range(0.01..=1000.0)
                 .speed(0.05)
                 .suffix(tr(" cm")),

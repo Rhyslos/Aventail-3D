@@ -9,6 +9,7 @@
 //! doublings (×½, ×1, ×2, ×4…) when close, so the common sizes are easy to
 //! hit; any number in between can be typed or dragged to.
 
+use crate::number_field::{NumberSlider, read};
 use crate::text::tr;
 use egui::Ui;
 use paint::graph_fill::{MAX_TILING, MIN_TILING};
@@ -34,7 +35,7 @@ pub(crate) fn control(ui: &mut Ui, now: f32) -> Option<Changed> {
     let mut value = now;
     let response = ui
         .add(
-            egui::Slider::new(&mut value, MIN_TILING..=MAX_TILING)
+            NumberSlider::new(&mut value, MIN_TILING..=MAX_TILING)
                 .logarithmic(true)
                 .custom_formatter(|v, _| shown(v as f32))
                 .custom_parser(|text| parsed(text).map(f64::from)),
@@ -105,10 +106,10 @@ pub(crate) fn parsed(text: &str) -> Option<f32> {
         "¼" => 0.25,
         "⅛" => 0.125,
         _ => match text.split_once('/') {
-            Some((a, b)) => a.trim().parse::<f32>().ok()? / b.trim().parse::<f32>().ok()?,
-            None => text.parse::<f32>().ok()?,
+            Some((a, b)) => read(a)? / read(b)?,
+            None => read(text)?,
         },
-    };
+    } as f32;
     (value.is_finite() && value > 0.0).then(|| value.clamp(MIN_TILING, MAX_TILING))
 }
 

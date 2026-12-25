@@ -12,6 +12,7 @@
 //! the brush bar in [`crate::sculpt_bar`].
 
 use crate::attributes::folds::fold;
+use crate::number_field::NumberField;
 use crate::paint_bar::{Shown, fill_field, weak};
 use crate::pen::{Curve, PressureCurve};
 use crate::text::tr;
@@ -561,7 +562,7 @@ fn stroke_rows(ui: &mut Ui, settings: &mut SculptSettings) {
                 ));
             weak(ui, tr("Angle"));
             ui.add(
-                egui::DragValue::new(&mut settings.alpha_angle)
+                NumberField::new(&mut settings.alpha_angle)
                     .range(-180.0..=180.0)
                     .speed(1.0)
                     .suffix("°"),

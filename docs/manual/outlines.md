@@ -32,7 +32,7 @@ The shell has as many triangles as the object, so an outlined object costs about
 | Setting | What it does |
 |---|---|
 | **Outline** (Attributes) | Gives the selected object an outline. Off as standard. |
-| **Width** | How thick the line is, measured on the object (1 cm to start with). A line on a small prop wants to be thinner than on a building: around 0.5–2 cm for props a player holds, more for big objects seen from afar. |
+| **Width** | How thick the line is, measured in the world (1 cm to start with), and the same however the object is scaled. A line on a small prop wants to be thinner than on a building: around 0.5–2 cm for props a player holds, more for big objects seen from afar. |
 | **Colour** | The line's colour. Near black (the standard, a little warm) reads as ink; a darker shade of the object's own colour gives a softer look. |
 
 ## Shortcuts

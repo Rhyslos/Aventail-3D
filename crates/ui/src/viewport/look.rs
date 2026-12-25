@@ -5,6 +5,7 @@
 //! the Edges switch ([decision 0220](../../../../docs/decisions/0220-edges-switch.md)).
 
 use super::{PaintPreview, Shading, Surface, ViewportPanel};
+use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
 use egui::{
@@ -168,7 +169,7 @@ pub(crate) fn player_choices(ui: &mut Ui, options: &mut super::ViewOptions) {
             ui.label(tr("Distance"))
                 .on_hover_text(tr("How far the player's camera is from the model"));
             ui.add(
-                egui::DragValue::new(&mut player.distance)
+                NumberField::new(&mut player.distance)
                     .range(0.5..=200.0)
                     .speed(0.1)
                     .suffix(" m"),
@@ -195,7 +196,7 @@ pub(crate) fn player_choices(ui: &mut Ui, options: &mut super::ViewOptions) {
                  third-person games",
             ));
             ui.add(
-                egui::DragValue::new(&mut player.field_of_view)
+                NumberField::new(&mut player.field_of_view)
                     .range(20.0..=120.0)
                     .speed(0.5)
                     .suffix("°"),
@@ -235,7 +236,7 @@ pub(crate) fn preview_choices(ui: &mut Ui, options: &mut super::ViewOptions, rea
         ui.horizontal(|ui| {
             ui.label(tr(LIGHT_TURN_LABEL));
             ui.add(
-                egui::Slider::new(&mut options.light_turn, 0.0..=360.0)
+                NumberSlider::new(&mut options.light_turn, 0.0..=360.0)
                     .suffix("°")
                     .step_by(1.0),
             )
@@ -259,7 +260,7 @@ pub(crate) fn preview_choices(ui: &mut Ui, options: &mut super::ViewOptions, rea
         ui.horizontal(|ui| {
             ui.label(tr(EXPOSURE_LABEL));
             ui.add(
-                egui::Slider::new(
+                NumberSlider::new(
                     &mut options.exposure,
                     -super::MAX_EXPOSURE..=super::MAX_EXPOSURE,
                 )

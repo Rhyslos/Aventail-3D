@@ -14,11 +14,19 @@ Whenever you want to change *what* an object is rather than where it is: make a 
 2. **Basic** settings work for every object: type a new **Name** and press Enter (Esc keeps the old one), or untick **Visible** to hide it.
 3. **Shape** settings are there for primitives. There are three ways to change a value:
    - **Drag** the value field left or right: the shape changes as you drag, so you can watch it in the viewport.
-   - **Click** the field, type a number, and press **Enter**.
+   - **Click** the field, type a number, and press **Enter** (or click somewhere else). See [Typing numbers](#typing-numbers).
    - **Click the small arrows** beside the field for fine tuning: the up arrow adds one step, the down arrow takes one away. A step is 1 cm for sizes and 1 for segments and sides. Hold **Shift** while clicking for ten steps (10 cm, or 10 segments).
 
    Switches such as **Closed ends** and **Centre point** change with a click.
 4. **Undo** works as everywhere: one drag, one typed value or one click is one step, however long the drag was. **Ctrl + Z** takes it back.
+
+<a id="typing-numbers"></a>**Typing numbers.** Every number field in the app reads what you type in the same way:
+
+- The number counts when you press **Enter**, press **Tab** or click somewhere else, not while you're still typing.
+- Use a **comma or a point** for decimals: 2,5 and 2.5 are the same.
+- A **length** can have its unit after it, with or without a space: **mm, cm, m, km, in** (inches) or **ft** (feet). In a project in metres, 50cm gives 0.5 m. Without a unit, the number is in the unit the field shows.
+- Other fields take the sign they show: 45° in an angle, 50% in a share, 16 px in a number of pixels.
+- If a text can't be read, nothing changes and the status bar at the bottom says so.
 
 **Metres or centimetres.** Sizes are shown in the project's units: metres as standard (1 m, 1.5 m), which is easiest for whole objects: going from 1 m to 2 m is quicker to read and type than 100 cm to 200 cm. For small details, or a game made in Unreal (which counts in centimetres), you may prefer centimetres. Use the panel's **Units** menu (or **Edit → Settings… → Interface → Units**) to switch. It only changes how sizes are shown and typed, never the shapes themselves. The units are saved with the project, and changing them is an undo step; new projects start in the units chosen in Settings. The [Coordinates panel](interface-tour.md) follows them too. See [Units](pivots.md#units-metres-or-centimetres).
 

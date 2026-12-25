@@ -2,6 +2,7 @@
 //! each on or off with its value, for a fill layer in the Paint layers
 //! panel and for the brush in Attributes.
 
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use egui::Ui;
 use paint::{Channel, ChannelPart, Channels};
@@ -64,7 +65,7 @@ pub(crate) fn channel_row(
                 let shown = (f32::from(value[0]) / 255.0 * 100.0).round();
                 let mut percent = shown;
                 let response = ui.add(
-                    egui::Slider::new(&mut percent, 0.0..=100.0)
+                    NumberSlider::new(&mut percent, 0.0..=100.0)
                         .suffix("%")
                         .max_decimals(0),
                 );

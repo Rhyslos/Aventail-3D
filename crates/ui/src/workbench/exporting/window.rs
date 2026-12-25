@@ -6,6 +6,7 @@ use super::{
     EXPORT_TITLE, ExportChoice, ExportSection, SECTIONS_NOTE, TargetRequest, plural, thousands,
 };
 use crate::dialog::{self, Badge, Dialog, Section};
+use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
 use crate::workbench::{Workbench, WorkbenchAction, file_name};
@@ -451,7 +452,7 @@ fn texture_row(ui: &mut Ui, choice: &mut ExportChoice) {
         if choice.textures != TextureFormat::None {
             ui.label(tr("Padding"));
             ui.add(
-                egui::DragValue::new(&mut choice.padding)
+                NumberField::new(&mut choice.padding)
                     .range(0..=fileio::export::textures::MAX_PADDING)
                     .suffix(tr(" px")),
             )

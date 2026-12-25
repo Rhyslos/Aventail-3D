@@ -3,7 +3,10 @@
 # names (godot-collision.glb) gets its collision shapes, as does the file
 # with collision in parts (godot-collision-parts.glb), and the levels of
 # detail (godot-lods.glb, imported with lod_ranges.gd) are shown between
-# their distances and have their real shapes (decision 0165). Run by
+# their distances and have their real shapes (decision 0165). In every
+# file, the way Godot finds "up the picture" on a surface (from its normal
+# and tangent) must be up the picture, or a normal map's bumps are lit
+# upside down (decision 0322; godot-bump.glb holds one to look at). Run by
 # godot-import.sh after the import; prints "FAILED" lines for problems.
 extends SceneTree
 
@@ -40,6 +43,10 @@ func _init() -> void:
 			print("FAILED: %s should have 2 meshes and 5 or more collision shapes" % name)
 			failed = true
 		if name == "godot-lods.glb" and not (lods_ranged(root) and lods_shaped(root)):
+			failed = true
+		if not green_is_up(root, name):
+			failed = true
+		if name == "vertex-colours.glb" and not colours_shown(root):
 			failed = true
 		root.free()
 	if not failed:
@@ -110,3 +117,73 @@ func count(node: Node, kind: String) -> int:
 	for child in node.get_children():
 		n += count(child, kind)
 	return n
+
+
+# Whether vertex-colours.glb's cubes are green and red (decision 0323):
+# Godot multiplies the vertex colours with the material's, so the green
+# one's material must be white. (Godot 4.7 to 4.7.2 forget to turn the
+# vertex colours on for a mesh of one material, a fault mended after them,
+# so whether they are on isn't checked, only what they give.)
+func colours_shown(root: Node) -> bool:
+	var seen := {}
+	for instance: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var material: BaseMaterial3D = instance.mesh.surface_get_material(0)
+		var colour: Color = material.albedo_color
+		var own = instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		if own != null:
+			colour *= own[0]
+		seen[colour.to_html(false)] = true
+	if seen.has("00ff00") and seen.has("ff0000") and seen.size() == 2:
+		return true
+	print("FAILED: vertex-colours.glb's cubes are %s, not green and red" % [seen.keys()])
+	return false
+
+
+# Whether green points up the picture on every triangle under `node`, as
+# Godot's own shader reads it: cross(normal, tangent) * w against the way
+# the texture's V runs over the triangle.
+func green_is_up(node: Node, file: String) -> bool:
+	var ok := true
+	var instance := node as MeshInstance3D
+	if instance != null and instance.mesh is ArrayMesh:
+		var mesh := instance.mesh as ArrayMesh
+		for surface in mesh.get_surface_count():
+			if mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_TANGENT:
+				var wrong := upside_down(mesh.surface_get_arrays(surface))
+				if wrong > 0:
+					print("FAILED: %s: %d triangles of %s read a normal map upside down" % [file,
+							wrong, node.name])
+					ok = false
+	for child in node.get_children():
+		ok = green_is_up(child, file) and ok
+	return ok
+
+
+# How many triangles of a surface read a normal map's green as down.
+func upside_down(arrays: Array) -> int:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+	var uvs = arrays[Mesh.ARRAY_TEX_UV]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if uvs == null:
+		return 0
+	var wrong := 0
+	for t in index.size() / 3:
+		var c := [index[t * 3], index[t * 3 + 1], index[t * 3 + 2]]
+		var e1: Vector3 = points[c[1]] - points[c[0]]
+		var e2: Vector3 = points[c[2]] - points[c[0]]
+		var d1: Vector2 = uvs[c[1]] - uvs[c[0]]
+		var d2: Vector2 = uvs[c[2]] - uvs[c[0]]
+		var area := d1.cross(d2)
+		if absf(area) < 1e-6 or e1.cross(e2).length() < 1e-7:
+			continue
+		# The way V falls: V counts down the picture, so up is against it.
+		var up := -(e2 * d1.x - e1 * d2.x) / area
+		var read := Vector3.ZERO
+		for v in c:
+			var tangent := Vector3(tangents[v * 4], tangents[v * 4 + 1], tangents[v * 4 + 2])
+			read += normals[v].cross(tangent) * tangents[v * 4 + 3]
+		if read.dot(up) <= 0.0:
+			wrong += 1
+	return wrong

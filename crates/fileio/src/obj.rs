@@ -27,7 +27,7 @@ use crate::export::{
     ExportOptions, ExportedObject, FileUnits, UpAxis, file_material, file_materials,
 };
 use glam::{Mat4, Vec2, Vec3};
-use mesh::{AttributeElement, Domain, EdgeKey, FaceId, Mesh, Value, VertexId};
+use mesh::{AttributeElement, Domain, EdgeKey, FaceId, Hardness, Mesh, Value, VertexId};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use words::{tr, trf};
@@ -81,6 +81,7 @@ pub fn write_obj(
         let _ = writeln!(text, "mtllib {}", clean_name(mtl));
     }
     let materials = file_materials(objects);
+    let names = material_names(&materials);
     // Indices count from 1 across the whole file.
     let (mut points, mut uvs, mut normals) = (1usize, 1usize, 1usize);
     for object in objects {
@@ -99,8 +100,8 @@ pub fn write_obj(
         for polygon in &shape.polygons {
             let material = file_material(&materials, object, polygon);
             if current != Some(material) {
-                if let Some(m) = materials.get(material as usize) {
-                    let _ = writeln!(text, "usemtl {}", material_name(&m.name));
+                if let Some(name) = names.get(material as usize) {
+                    let _ = writeln!(text, "usemtl {name}");
                 }
                 current = Some(material);
             }
@@ -131,6 +132,11 @@ fn material_name(name: &str) -> String {
         .join("_")
 }
 
+/// [`material_name`] for each of a file's materials, no two alike.
+fn material_names(materials: &[scene::Material]) -> Vec<String> {
+    crate::export::names_apart(materials, material_name, &[])
+}
+
 /// The text of the `.mtl` file describing the materials `objects` use:
 /// for each, its name and colour (a plain, matte surface). A first
 /// comment line names `generator`.
@@ -148,7 +154,9 @@ pub fn write_mtl_textured(
 ) -> String {
     let mut text = String::new();
     let _ = writeln!(text, "# {}", clean_name(generator));
-    for material in file_materials(objects) {
+    let materials = file_materials(objects);
+    let names = material_names(&materials);
+    for (material, name) in materials.iter().zip(names) {
         let find = |map: crate::export::TextureMap| {
             textures
                 .iter()
@@ -162,7 +170,7 @@ pub fn write_mtl_textured(
         };
         let [r, g, b] = colour.map(number);
         let _ = writeln!(text);
-        let _ = writeln!(text, "newmtl {}", material_name(&material.name));
+        let _ = writeln!(text, "newmtl {name}");
         let _ = writeln!(text, "Ka 0 0 0");
         let _ = writeln!(text, "Kd {r} {g} {b}");
         if let Some(t) = texture {
@@ -210,6 +218,9 @@ pub struct ImportedObject {
     /// file names none for it). Each is light grey until coloured from
     /// the `.mtl` file.
     pub materials: Vec<scene::Material>,
+    /// How it is shaded: by its hard edges, read from the file's normals,
+    /// or the standard way when the file gives it none.
+    pub hardness: Hardness,
 }
 
 /// What reading an OBJ file gave.
@@ -278,7 +289,10 @@ pub fn read_mtl(text: &str) -> HashMap<String, [f32; 3]> {
         let content = raw.split('#').next().unwrap_or_default();
         let tokens: Vec<&str> = content.split_whitespace().collect();
         match tokens.as_slice() {
-            ["newmtl", name, ..] => current = Some(clean_name(name)),
+            // The whole line, spaces and all, as `usemtl` is read.
+            ["newmtl", name @ ..] => {
+                current = (!name.is_empty()).then(|| clean_name(&name.join(" ")));
+            }
             [key, r, g, b, ..] if *key == "Kd" => {
                 let parsed: Option<Vec<f32>> = [r, g, b]
                     .iter()
@@ -414,8 +428,11 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
     let mut objects: Vec<FileObject> = Vec::new();
     let mut out = ObjImport::default();
     let mut corners_total = 0usize;
-    // The material names `usemtl` lines give, and the one in use.
+    // The material names `usemtl` lines give, each with its number, and
+    // the one in use. (Looked up, not searched: a review found a file of
+    // 80 000 names freezing the window.)
     let mut material_names: Vec<String> = Vec::new();
+    let mut material_numbers: HashMap<String, usize> = HashMap::new();
     let mut material: Option<usize> = None;
     // Objects start at `o` lines; in a file without any, at `g` lines.
     let splits = if text.lines().any(|l| l.trim_start().starts_with("o ")) {
@@ -450,8 +467,11 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
                 points.push(from_file.transform_point3(Vec3::new(get(0), get(1), get(2))));
             }
             "vt" => {
-                let t = numbers(rest, 2, line)?;
-                uvs.push(Vec2::new(t[0], t.get(1).copied().unwrap_or(0.0)));
+                // One that isn't a real number is no UV: the corner of
+                // the texture.
+                let t = numbers(rest, 2, line).unwrap_or_default();
+                let get = |i: usize| t.get(i).copied().unwrap_or(0.0);
+                uvs.push(Vec2::new(get(0), get(1)));
             }
             "vn" => {
                 // One that isn't a real number (some programs write "nan"
@@ -478,13 +498,12 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
             // A `g` inside `o` objects names a part of one, nothing more.
             "usemtl" => {
                 let name = clean_name(&rest.join(" "));
-                material = Some(match material_names.iter().position(|n| *n == name) {
-                    Some(at) => at,
-                    None => {
-                        material_names.push(name);
-                        material_names.len() - 1
-                    }
-                });
+                let next = material_names.len();
+                let number = *material_numbers.entry(name.clone()).or_insert(next);
+                if number == next {
+                    material_names.push(name);
+                }
+                material = Some(number);
             }
             "mtllib" => {
                 let name = rest.join(" ");
@@ -551,9 +570,11 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
         out.skipped_polygons += skipped;
         // Its materials, in the order it first uses them; past the most an
         // object can have, the rest share the last.
-        let mut used: Vec<usize> = Vec::new();
-        for (face, m) in &faces {
-            let Some(m) = m else { continue };
+        // Polygons before the first `usemtl` have the standard material,
+        // not the first one named, when the object has both.
+        let mut used: Vec<Option<usize>> = Vec::new();
+        let named = faces.iter().any(|(_, m)| m.is_some());
+        for (face, m) in faces.iter().filter(|_| named) {
             let slot = match used.iter().position(|u| u == m) {
                 Some(at) => at,
                 None if used.len() < mesh::material::MAX_SLOTS as usize => {
@@ -569,15 +590,27 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
         let materials = used
             .iter()
             .map(|m| scene::Material {
-                name: material_names[*m].clone(),
+                name: m.map_or_else(
+                    || own_name(&material_numbers),
+                    |m| material_names[m].clone(),
+                ),
                 ..scene::Material::standard()
             })
             .collect();
         if mesh.face_count() > 0 {
+            let shaded = object.polygons.iter().flat_map(|p| &p.corners);
+            let shaded = shaded
+                .filter_map(|(_, _, n)| normals.get((*n)?))
+                .any(|n| *n != Vec3::ZERO);
             out.objects.push(ImportedObject {
                 name,
                 mesh,
                 materials,
+                hardness: if shaded {
+                    Hardness::Marked
+                } else {
+                    Hardness::ByAngle(scene::STANDARD_SMOOTHING_ANGLE)
+                },
             });
         }
     }
@@ -589,6 +622,19 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
         });
     }
     Ok(out)
+}
+
+/// The standard material's name, or one like it that none of the file's
+/// materials (`taken`) has.
+fn own_name(taken: &HashMap<String, usize>) -> String {
+    let standard = scene::Material::standard().name;
+    let mut name = standard.clone();
+    let mut n = 2;
+    while taken.contains_key(&name) {
+        name = format!("{standard} {n}");
+        n += 1;
+    }
+    name
 }
 
 /// A kept polygon's corner: its point, and the file's UV and normal for it.

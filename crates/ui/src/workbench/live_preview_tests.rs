@@ -82,3 +82,58 @@ fn the_export_window_has_the_live_switch() {
         .clone();
     assert!(target.live);
 }
+
+/// Opening a project whose switch is on used to export it at once, over
+/// what was in the game folder (the December 2026 review's S17).
+#[test]
+fn opening_a_project_sends_nothing_until_something_changes() {
+    let mut harness = painting_the_cube();
+    harness.state_mut().workbench.live.delay = Some(Duration::ZERO);
+    press(&mut harness, "+ Fill");
+    set_target(&mut harness, true);
+    let file = fileio::project::to_bytes(harness.state().workbench.document()).unwrap();
+    let document = fileio::project::from_bytes(&file).unwrap();
+    let path = std::path::PathBuf::from("/work/crate.avtl");
+    harness.state_mut().workbench.opened(document, path);
+    harness.state_mut().actions.clear();
+    for _ in 0..4 {
+        harness.run();
+    }
+    assert_eq!(live_exports(&harness), 0, "only opened");
+    // Painting goes out as ever.
+    let workbench = &mut harness.state_mut().workbench;
+    let mut set = (**workbench
+        .document()
+        .scene()
+        .paint()
+        .sets()
+        .next()
+        .unwrap()
+        .1)
+        .clone();
+    set.layers.push(paint::Layer::fill("More", [1, 2, 3, 255]));
+    let material = workbench
+        .document()
+        .scene()
+        .paint()
+        .sets()
+        .next()
+        .unwrap()
+        .0
+        .to_string();
+    let set = Some(set);
+    workbench
+        .document_mut()
+        .execute(scene::Command::SetTextureSet { material, set })
+        .unwrap();
+    harness.run();
+    harness.run();
+    assert_eq!(live_exports(&harness), 1);
+    // Switched off and on again: that asks for it.
+    set_target(&mut harness, false);
+    harness.run();
+    set_target(&mut harness, true);
+    harness.run();
+    harness.run();
+    assert_eq!(live_exports(&harness), 2);
+}

@@ -47,7 +47,7 @@ The **Game project** part of General says whether every save also exports into y
 
 **Shading goes out as you see it.** Each object goes out with its own [smoothing](hard-and-soft-edges.md#smoothed-by-angle): smoothed by angle (the standard), edges sharper than its angle (30° unless changed) go out crisp and the rest smooth; shaded by its marks, the edges you marked [hard](hard-and-soft-edges.md). Each corner gets the [normal](concepts.md#shading-and-normals) the viewport shows, so a model shades the same in the engine.
 
-**Materials go out by name.** Each [material](materials.md) some polygon uses goes out once, by its name, with its colour: materials of the same name on different objects are one. glTF holds them in the file; an OBJ export also writes a **`.mtl` file** with the same name beside it (`crate.obj` and `crate.mtl`), which other programs read for the colours. Keep the two files together. In an OBJ, spaces in a name become underscores.
+**Materials go out by name.** Each [material](materials.md) some polygon uses goes out once, by its name, with its colour: materials of the same name on different objects are one. glTF holds them in the file; an OBJ export also writes a **`.mtl` file** with the same name beside it (`crate.obj` and `crate.mtl`), which other programs read for the colours. Keep the two files together. In an OBJ, spaces in a name become underscores. When two names come out alike there or in a texture's file name ("Wood 1" and "Wood_1"), the second gets `_2` after it, so neither is written over the other.
 
 Each object's points stay joined in the file: a smooth surface is one connected piece, as Substance Painter wants for baking. Every edit and setting is applied; the file holds the shape as it is now.
 
@@ -124,7 +124,7 @@ Instead of choosing where to save every time, tell the app which folder of your 
 
 **File → Export to game project** exports there straight away, without saving.
 
-**Updating the game while you paint.** Tick **While painting: Update the game live** in the Game project section. Then, about a second after you stop painting, the model goes out into the folder by itself, and Godot (which picks up changed files when its editor has focus) shows the new texture. Keep the app and the game editor side by side to paint and check at once. Only painting does this; changes to the shape still go out when you save. It is saved with the project, and off to start with.
+**Updating the game while you paint.** Tick **While painting: Update the game live** in the Game project section. Then, about a second after you stop painting, the model goes out into the folder by itself, and Godot (which picks up changed files when its editor has focus) shows the new texture. Keep the app and the game editor side by side to paint and check at once. Only painting does this; changes to the shape still go out when you save. It is saved with the project, and off to start with. Opening a project that has it on sends nothing out: the first thing you paint does.
 
 How it works:
 
@@ -136,7 +136,7 @@ How it works:
 It is careful with your game project:
 
 - It **never creates folders**. If the folder has gone (moved, renamed, a drive unplugged), the status bar says so, and the save still happens.
-- It **only replaces files it wrote itself.** If a file of that name is already there and another program made it, it is left alone and the status bar says why. Rename one of them.
+- It **only replaces files it wrote itself.** If a file of that name is already there and another program made it, it is left alone and the status bar says why. Rename one of them. A picture you have changed in another program counts as that program's: it is never overwritten. Pictures exported by a version from before this rule was mended (26 December 2026) can't be told apart either: delete them once, and export again.
 - Backup copies (autosave) don't export.
 
 ### Import
@@ -144,7 +144,7 @@ It is careful with your game project:
 1. Choose **File → Import…** and pick an OBJ file.
 2. Each object in the file (named by its `o` lines, or `g` lines if it has none) becomes a plain mesh at the top of the Objects panel, selected, and the view frames it. One **Ctrl + Z** takes the whole import back.
 
-The app reads an OBJ as metres with Y up, the usual way, and turns it to centimetres with Z up; a file this app exported says how it was written, and is read back that way. Where the file gives two polygons different normals along an edge they share, that edge is made **hard**, so a model shaded crisp elsewhere stays crisp. Polygons the app can't make (fewer than three points, a point that isn't in the file, or one impossibly far away) are left out, and the status bar says how many. UVs come along too, ready for the UV tools in Phase 7. Each material the file names (`usemtl`) becomes one of the object's [materials](materials.md), its polygons given it, coloured from the `.mtl` file when it is beside the OBJ (otherwise grey). Lines the app doesn't use (curves, groups of settings) are skipped, and broken polygons are left out and counted in the status bar.
+The app reads an OBJ as metres with Y up, the usual way, and turns it to centimetres with Z up; a file this app exported says how it was written, and is read back that way. Where the file gives two polygons different normals along an edge they share, that edge is made **hard**, so a model shaded crisp elsewhere stays crisp, and one shaded smooth stays smooth: its [Smoothing](hard-and-soft-edges.md#smoothed-by-angle) is set to go by those marks. A file with no normals is smoothed by angle, the standard way. Polygons the app can't make (fewer than three points, a point that isn't in the file, or one impossibly far away) are left out, and the status bar says how many. UVs come along too, ready for the UV tools in Phase 7. Each material the file names (`usemtl`) becomes one of the object's [materials](materials.md), its polygons given it, coloured from the `.mtl` file when it is beside the OBJ (otherwise grey). Polygons the file gives no material get the standard one. Lines the app doesn't use (curves, groups of settings) are skipped, and broken polygons are left out and counted in the status bar.
 
 ## Settings
 

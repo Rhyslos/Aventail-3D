@@ -2,10 +2,11 @@
 //! click the small arrows beside it to nudge it up or down a step (Shift
 //! for ten steps), for fine tuning.
 
+use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
-use egui::{DragValue, Rect, Sense, Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2};
+use egui::{Rect, Sense, Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2};
 
 /// Width of the number part of a field.
 pub(super) const NUMBER_WIDTH: f32 = 110.0;
@@ -37,7 +38,7 @@ pub(crate) fn length(
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
             vec2(NUMBER_WIDTH, HEIGHT),
-            DragValue::new(&mut shown)
+            NumberField::new(&mut shown)
                 .range(range.clone())
                 .speed(units.drag_speed())
                 .max_decimals(units.decimals())
@@ -75,7 +76,7 @@ pub(super) fn degrees(
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
             vec2(NUMBER_WIDTH, HEIGHT),
-            DragValue::new(&mut shown)
+            NumberField::new(&mut shown)
                 .range(f64::from(low)..=f64::from(high))
                 .speed(0.5)
                 .max_decimals(1)
@@ -116,7 +117,7 @@ pub(super) fn millimetres(
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
             vec2(NUMBER_WIDTH, HEIGHT),
-            DragValue::new(&mut shown)
+            NumberField::new(&mut shown)
                 .range(low..=high)
                 .speed(0.01)
                 .max_decimals(2)
@@ -154,7 +155,7 @@ pub(crate) fn percent(
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
             vec2(NUMBER_WIDTH, HEIGHT),
-            DragValue::new(&mut shown)
+            NumberField::new(&mut shown)
                 .range(low..=high)
                 .speed(0.5)
                 .max_decimals(1)
@@ -193,7 +194,7 @@ pub(super) fn number(
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
             vec2(NUMBER_WIDTH, HEIGHT),
-            DragValue::new(&mut shown)
+            NumberField::new(&mut shown)
                 .range(low..=high)
                 .speed(f64::from(step) / 4.0)
                 .max_decimals(decimals),
@@ -222,7 +223,7 @@ pub(super) fn count(ui: &mut Ui, value: &mut u32, (low, high): (u32, u32), label
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
             vec2(NUMBER_WIDTH, HEIGHT),
-            DragValue::new(value).range(low..=high).speed(0.05),
+            NumberField::new(value).range(low..=high).speed(0.05),
         );
         touched = touched_by(&response);
         response.widget_info(|| WidgetInfo::labeled(WidgetType::DragValue, true, label));
@@ -256,7 +257,7 @@ pub(super) fn big_count(
         let speed = (f64::from(*value) * 0.005).max(1.0);
         let response = ui.add_sized(
             vec2(NUMBER_WIDTH, HEIGHT),
-            DragValue::new(value).range(low..=high).speed(speed),
+            NumberField::new(value).range(low..=high).speed(speed),
         );
         touched = touched_by(&response);
         response.widget_info(|| WidgetInfo::labeled(WidgetType::DragValue, true, label));

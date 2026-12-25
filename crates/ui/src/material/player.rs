@@ -17,6 +17,7 @@
 //! opens the box search over the canvas).
 
 use super::MaterialEditor;
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use egui::{Context, Ui};
 use matgraph::{Graph, GraphEdit};
@@ -158,7 +159,7 @@ impl MaterialEditor {
             let mut time = self.player.time;
             let slider = ui
                 .add(
-                    egui::Slider::new(&mut time, 0.0..=LENGTH)
+                    NumberSlider::new(&mut time, 0.0..=LENGTH)
                         .suffix(" s")
                         .fixed_decimals(1),
                 )

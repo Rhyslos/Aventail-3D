@@ -5,6 +5,7 @@
 //! the views (P); the project's palettes; and the colour as hex and RGB.
 
 use super::{label, section};
+use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
 use egui::{Color32, Mesh, Pos2, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
@@ -296,7 +297,7 @@ impl ColourPicker {
                     let mut percent = self.hsv[i] * if i == 0 { 360.0 } else { 100.0 };
                     let range = if i == 0 { 0.0..=360.0 } else { 0.0..=100.0 };
                     let response = ui.add(
-                        egui::Slider::new(&mut percent, range)
+                        NumberSlider::new(&mut percent, range)
                             .show_value(false)
                             .trailing_fill(true),
                     );
@@ -376,7 +377,7 @@ impl ColourPicker {
             for (i, name) in ["R", "G", "B"].into_iter().enumerate() {
                 ui.label(egui::RichText::new(name).small().color(theme::TEXT_WEAK));
                 let mut value = colour[i];
-                let response = ui.add(egui::DragValue::new(&mut value).range(0..=255));
+                let response = ui.add(NumberField::new(&mut value).range(0..=255));
                 response.widget_info(|| {
                     egui::WidgetInfo::labeled(
                         egui::WidgetType::DragValue,

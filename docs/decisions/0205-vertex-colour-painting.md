@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-28
+- **Changed by:** [0323](0323-exports-look-as-the-app-does.md): how the colours go out with their material
 
 ## Problem
 

@@ -162,7 +162,7 @@ pub fn keep(folder: &Path, read: &ReadAlpha) -> Result<Alpha, String> {
         name = format!("{base} {n}");
         n += 1;
     }
-    std::fs::write(folder.join(format!("{name}.png")), &read.packed)
+    crate::project::safe_write(&folder.join(format!("{name}.png")), &read.packed)
         .map_err(|e| trf!("it couldn't be kept in the alpha library ({})", e))?;
     alpha_from_packed(&read.packed, &name)
 }

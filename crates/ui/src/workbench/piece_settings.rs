@@ -8,6 +8,7 @@
 use super::Workbench;
 use super::joining::counted;
 use super::unwrapping::UnwrapWay;
+use crate::number_field::NumberField;
 use crate::text::tr;
 use scene::{FaceId, ObjectId, Operation};
 use std::collections::BTreeSet;
@@ -204,7 +205,7 @@ impl Workbench {
             }
             if let Some(density) = s.piece_density.as_mut() {
                 ui.add(
-                    egui::DragValue::new(density)
+                    NumberField::new(density)
                         .range(1.0..=scene::MAX_DENSITY)
                         .speed(1.0)
                         .suffix(tr(" px/m")),

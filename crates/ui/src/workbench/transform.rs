@@ -623,7 +623,7 @@ impl Workbench {
                     );
             }
             if let Some(active) = self.coordinates_session.clone()
-                && let Err(why) = coordinates_change(&active, edit.value, &mut self.document)
+                && let Err(why) = coordinates_change(&active, edit, &mut self.document)
             {
                 self.note = Some(crate::trf!("Couldn't do that: {}.", why));
             }
@@ -634,13 +634,14 @@ impl Workbench {
     }
 }
 
-/// Makes the scene show the field of `active` set to `value`, measured
+/// Makes the scene show the field of `active` set to `edit`'s value, measured
 /// from where everything was when the change began.
 fn coordinates_change(
     active: &CoordinatesSession,
-    value: f32,
+    edit: crate::coordinates::Edit,
     document: &mut scene::Document,
 ) -> Result<(), String> {
+    let value = edit.value;
     let session = &active.session;
     let target = &session.target;
     let single = match &target.targets {
@@ -660,8 +661,13 @@ fn coordinates_change(
             let start = active.start.size.unwrap_or(Vec3::ONE)[i];
             if start.abs() < 1e-4 || value.abs() < 1e-3 {
                 // Nothing to scale from (a flat side), or a size of 0,
-                // which would squash the shape flat for good.
-                return Ok(());
+                // which would squash the shape flat for good. A drag
+                // passes over it without a word.
+                return match (edit.typed, start.abs() < 1e-4) {
+                    (false, _) => Ok(()),
+                    (true, true) => Err(tr("a flat side has no size to change").to_string()),
+                    (true, false) => Err(tr("a size can't be 0").to_string()),
+                };
             }
             let factor = value / start;
             if target.pivots {

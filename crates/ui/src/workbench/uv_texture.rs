@@ -5,6 +5,7 @@
 //! another program.
 
 use super::{Workbench, WorkbenchAction};
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::viewport::{MAX_MIP, Picture, Surface};
 use egui::Ui;
@@ -54,7 +55,7 @@ impl Workbench {
         ui.horizontal(|ui| {
             ui.label(tr("Mip level"));
             if ui
-                .add(egui::Slider::new(&mut mip, 0..=MAX_MIP))
+                .add(NumberSlider::new(&mut mip, 0..=MAX_MIP))
                 .on_hover_text(tr(
                     "0 is the picture itself. Each level is half as sharp: how a game shows the \
                      texture from further and further away, so you can see whether small \

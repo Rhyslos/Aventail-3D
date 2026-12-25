@@ -5,6 +5,7 @@
 
 use super::Workbench;
 use super::joining::counted;
+use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
 use scene::{ObjectId, Operation};
@@ -36,7 +37,7 @@ impl Workbench {
         ui.horizontal(|ui| {
             ui.label(tr("Room round pieces"));
             ui.add(
-                egui::DragValue::new(&mut self.uv_settings.lightmap_padding)
+                NumberField::new(&mut self.uv_settings.lightmap_padding)
                     .range(1..=64)
                     .suffix(tr(" px")),
             )

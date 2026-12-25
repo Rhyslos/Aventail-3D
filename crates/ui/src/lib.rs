@@ -28,6 +28,7 @@ pub mod layout;
 mod material;
 mod modifier_list;
 mod modifiers;
+mod number_field;
 mod objects;
 mod paint_area;
 mod paint_bar;

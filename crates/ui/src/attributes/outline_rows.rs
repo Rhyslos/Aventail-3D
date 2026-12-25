@@ -60,7 +60,7 @@ impl AttributesPanel {
             );
             let [r, g, b] = outline.colour;
             let mut c = Color32::from_rgb(r, g, b);
-            let response = ui.color_edit_button_srgba(&mut c);
+            let response = crate::number_field::colour_button_srgba(ui, &mut c);
             if response.changed() {
                 outline.colour = [c.r(), c.g(), c.b()];
                 rows.changed = true;

@@ -23,7 +23,7 @@ Going back and forth between the app and a game engine means exporting, finding 
 - **Safety:** a project file can come from anyone and it names the folder. So the app only writes where it is safe:
   - **nothing is created** (the folder must already be there);
   - **files are named after the project** (`crate.avtl` exports `crate.glb`);
-  - **only files this app wrote are replaced.** An OBJ's or MTL's first line, or a glTF's `generator`, must name the app. Anything else is left alone and the status bar says so.
+  - **only files this app wrote are replaced.** An OBJ's or MTL's first line, or a glTF's `generator`, must name the app. Anything else is left alone and the status bar says so. *(Since 2026-12-25 the app's name is also inside the PNG and TGA pictures it exports, `fileio::picture_mark`, and a glTF's is found however big its file is: the December 2026 review found every second export with pictures beside it, or of thousands of objects, refused.)*
 
 ## Decision
 

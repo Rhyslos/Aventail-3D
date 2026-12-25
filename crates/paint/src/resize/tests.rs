@@ -204,3 +204,18 @@ fn several_objects_or_unrepeatable_strokes_resize_as_pictures() {
     assert_eq!(resized_two.size, 128);
     assert!(!resized_two.layers[0].image().unwrap().is_empty());
 }
+
+/// Everything about a set but its size is the same at another size: the
+/// glow's brightness went back to 1 (the December 2026 review's C16).
+#[test]
+fn a_new_size_changes_nothing_but_the_size() {
+    let mut set = TextureSet::new(64).unwrap();
+    set.realism = true;
+    set.glow_strength = 5.0;
+    set.layers.push(Layer::fill("Lamp", [255, 200, 90, 255]));
+    let bigger = resized(&set, 128, &[]).unwrap();
+    assert_eq!((bigger.size, bigger.glow_strength), (128, 5.0));
+    // And back again: the very same set.
+    assert_eq!(resized(&bigger, 64, &[]).unwrap(), set);
+    assert!(resized(&set, 7, &[]).is_none());
+}

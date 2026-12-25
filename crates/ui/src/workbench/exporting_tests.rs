@@ -249,6 +249,11 @@ fn imported_objects_join_the_scene_as_one_step() {
         doc.scene().object(id).unwrap().kind,
         scene::ObjectKind::Mesh(_)
     ));
+    // Shaded as the file says (none of its own here: the standard way).
+    assert_eq!(
+        doc.scene().object(id).unwrap().hardness,
+        mesh::Hardness::ByAngle(scene::STANDARD_SMOOTHING_ANGLE)
+    );
     let note = workbench.note.as_deref().unwrap();
     assert!(
         note.starts_with("Imported 1 object from crate.obj. 1 broken polygon was left out."),
@@ -918,4 +923,18 @@ fn crisp_pixels_goes_into_the_file_and_is_remembered() {
     harness.state_mut().workbench.exporting.choice.textures = fileio::export::TextureFormat::None;
     harness.run();
     assert!(harness.query_by_label("Crisp pixels").is_none());
+}
+
+/// A smooth cube comes back smooth, not crisp (the review's C8).
+#[test]
+fn an_imported_shape_keeps_the_shading_its_file_gives() {
+    let mut harness = fresh();
+    let text = "o Fold\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 1 0 -1\nv 1 1 -1\n\
+                vn 1 0 1\nf 1//1 2//1 3//1 4//1\nf 2//1 5//1 6//1 3//1\n";
+    let import = fileio::obj::read_obj(text, FileUnits::Metres, UpAxis::Y).unwrap();
+    let workbench = &mut harness.state_mut().workbench;
+    workbench.imported(std::path::Path::new("/in/fold.obj"), import);
+    let id = workbench.document().selection()[0];
+    let object = workbench.document().scene().object(id).unwrap();
+    assert_eq!(object.hardness, mesh::Hardness::Marked);
 }

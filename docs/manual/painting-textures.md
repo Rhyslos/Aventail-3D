@@ -485,7 +485,7 @@ These are the **realism channels**. To use them, tick **Realism channels** in th
 - **Glow strength** (under the chosen layer's settings) makes the whole material's glow brighter than its colour: 1 is as painted, up to 16. A game shows a glow above 1 brighter than white, so a screen, lamp or lava can [bloom](concepts.md#bloom). The views show it brighter too, and a glTF export carries it (as `KHR_materials_emissive_strength`, which Godot, Unity's glTFast and Unreal Engine read).
 - Each channel mixes like the colour: a layer's opacity, mask, clipping and eye count, but its blend mode doesn't (a channel is always laid on as Normal). Where no layer changes a channel, it is 80% rough, not metal and doesn't glow.
 
-**Painting bumps:** tick **Height** under the brush (75% raises; 25% sinks), and untick **Colour** and the other channels, to paint only bumps: a weld bead along a seam, a row of rivets, a crack. Heights mix like any layer, so a crack painted over a raised panel sinks into it correctly. The full range is half a centimetre, as normal maps suit small detail; model anything bigger.
+**Painting bumps:** tick **Height** under the brush (75% raises; 25% sinks), and untick **Colour** and the other channels, to paint only bumps: a weld bead along a seam, a row of rivets, a crack. Heights mix like any layer, so a crack painted over a raised panel sinks into it correctly. The full range is half a centimetre, as normal maps suit small detail; model anything bigger. It is half a centimetre on every shape, big or small, so the same height looks strong on a coin and faint on a house, in the app and in the game.
 
 Choose **Paint preview → Realistic** to see the channels lit, and turn the light round to watch the shine move. **Roughness only**, **Metal only** and **Height only** show one channel as greys, and **Glow only** the glow on black.
 
@@ -583,7 +583,14 @@ Each stroke is one step `Ctrl + Z` takes back. The brush and the **Blend seams**
 
 **From the texture** (under Paint on) turns a painted model into vertex colours: every corner of the selected objects takes the colour of the texture at its spot. Handy for a cheap, far-away copy of a prop, or a game without textures. The detail between corners is lost, so it suits shapes with enough points.
 
-A stroke is one undo step. The colours go out in glTF files (as the mesh's vertex colours, `COLOR_0`); OBJ files can't hold them. Choose **Paint on: Texture** to go back to painting the texture. Vertex colours are painted on the model only, not in the UV Editor.
+A stroke is one undo step. The colours go out in glTF files (as the mesh's vertex colours, `COLOR_0`); OBJ files can't hold them. See [Vertex colours, the material's colour and its texture](#vertex-colours-combine). Choose **Paint on: Texture** to go back to painting the texture. Vertex colours are painted on the model only, not in the UV Editor.
+
+<a id="vertex-colours-combine"></a>**Vertex colours, the material's colour and its texture.** A shape has all three, and they don't mix:
+
+- **Vertex colours cover the material's colour.** Green painted on a red material is green, in the app and in the game. A corner you never painted is white. (Game engines multiply the two, so the shape goes out with a white material. If another shape uses the same material without vertex colours, the white one goes out beside it, its name ending in `-vertex-colours`.)
+- **A painted texture covers both.** Where the material has a painted texture, the shape goes out with the texture only, as **Display → Surface → Painted** shows it. To send the vertex colours instead, set **Textures** to **Leave out** in the Export window.
+
+**In Godot 4.7, 4.7.1 and 4.7.2** the vertex colours of a shape with one material come in turned off, so it looks white: a fault in those versions. Select the material in Godot and tick **Vertex Color → Use as Albedo**.
 
 ## Getting your textures into the game
 

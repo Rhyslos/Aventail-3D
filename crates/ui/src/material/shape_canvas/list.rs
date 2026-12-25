@@ -8,6 +8,7 @@
 use super::report;
 use crate::dialog::help;
 use crate::material::MaterialEditor;
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
 use egui::{Modifiers, Rect, RichText, Ui};
@@ -248,7 +249,7 @@ impl MaterialEditor {
     ) {
         let mut bytes = first.colour.map(crate::material::pictures::byte);
         let picked = crate::dialog::row(ui, tr("Colour"), |ui| {
-            ui.color_edit_button_srgb(&mut bytes)
+            crate::number_field::colour_button(ui, &mut bytes)
                 .on_hover_text(tr("Its colour in the Shape box's Colours output"))
         });
         if picked.clicked() {
@@ -264,7 +265,7 @@ impl MaterialEditor {
         }
         let mut height = first.height;
         let slid = crate::dialog::row(ui, tr("Height"), |ui| {
-            ui.add(egui::Slider::new(&mut height, 0.0..=1.0))
+            ui.add(NumberSlider::new(&mut height, 0.0..=1.0))
                 .on_hover_text(tr(
                     "How high it stands in the Height output: 1 is the box's Height",
                 ))

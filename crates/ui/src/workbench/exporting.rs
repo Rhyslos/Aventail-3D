@@ -897,6 +897,8 @@ impl Workbench {
                 let mut object = scene::Object::new(scene::ObjectKind::Mesh(Arc::new(o.mesh)));
                 object.name = o.name;
                 object.materials = o.materials;
+                // Crisp where the file's normals are (decision 0071).
+                object.hardness = o.hardness;
                 object
             })
             .collect();

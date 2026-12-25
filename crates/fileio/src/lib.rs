@@ -16,6 +16,7 @@ pub mod limits;
 pub mod obj;
 pub mod own_box_file;
 pub mod pack_file;
+mod picture_mark;
 pub mod preset;
 pub mod project;
 pub mod starter_graphs;

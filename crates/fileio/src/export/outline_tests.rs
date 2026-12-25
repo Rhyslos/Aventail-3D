@@ -96,3 +96,52 @@ fn without_an_outline_nothing_is_added() {
     assert_eq!(files.summary.objects, 1);
     assert!(files.beside.is_empty());
 }
+
+/// Every point of `mesh`, placed by `at`.
+fn placed(mesh: &ExportMesh, at: Mat4) -> Vec<Vec3> {
+    let points = mesh.points.iter();
+    points.map(|p| at.transform_point3(*p)).collect()
+}
+
+/// The review found the glTF's shell three times too thick on an object
+/// three times as big (C18): the thickness asked for is the world's.
+#[test]
+fn a_scaled_objects_shell_is_as_thick_as_asked_for() {
+    let scales = [
+        Vec3::ONE,
+        Vec3::splat(3.0),
+        Vec3::new(0.2, 4.0, 1.0),
+        Vec3::new(-2.0, 1.0, 1.0),
+    ];
+    for scale in scales {
+        let mut doc = outlined_cube();
+        let id = doc.selection()[0];
+        doc.execute(Command::SetTransforms(vec![(
+            id,
+            scene::Transform {
+                scale,
+                rotation: Vec3::new(0.4, 0.3, 0.1),
+                position: Vec3::new(5.0, 6.0, 7.0),
+            },
+        )]))
+        .unwrap();
+        let options = godot();
+        let objects = prepare(&doc, &options);
+        let per_cm = options.to_file().transform_vector3(Vec3::X).length();
+        let shell = &outline::outline_objects(&objects, per_cm)[0];
+        // As placed by the node (glTF), and as already placed (OBJ).
+        for (cube, shell) in [
+            (
+                placed(&objects[0].local, objects[0].pivot),
+                placed(&shell.local, shell.pivot),
+            ),
+            (objects[0].world.points.clone(), shell.world.points.clone()),
+        ] {
+            let middle = cube.iter().sum::<Vec3>() / cube.len() as f32;
+            for (a, b) in cube.iter().zip(&shell) {
+                assert!((a.distance(*b) - 0.02).abs() < 1e-5, "{scale}: {a} {b}");
+                assert!((*b - *a).dot(*a - middle) > 0.0, "{scale}: out, not in");
+            }
+        }
+    }
+}
