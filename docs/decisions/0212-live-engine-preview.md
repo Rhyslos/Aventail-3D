@@ -17,6 +17,7 @@ The texture painter's last milestone ([0177](0177-texture-painter-plan.md)): "te
 - **Export → Game project → While painting: Update the game live** (`ExportTarget::live`), off as standard.
 - While it is on, a change to the painting (any texture set) is exported into the folder **once it has rested for 0.8 s**, never in the middle of a stroke or while files are being written, and not again while nothing changed. It is the same export as File → Export to game project: the whole file, with the engine's settings, named after the project.
 - Only painting triggers it; modelling still goes out on save or by hand, so a half-made shape doesn't land in the game.
+- **Opening a project sends nothing out** (since 2026-12-25; the December 2026 review found it exported at once): the project names the folder itself, so opening somebody else's, or an old copy, could replace a newer export nobody asked to replace. The first change made after opening goes out as ever; so does ticking the switch.
 - **Saving:** project format 82 stores the switch with the folder.
 - **No keys:** one tick box.
 

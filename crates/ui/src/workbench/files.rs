@@ -211,6 +211,7 @@ impl Workbench {
         self.document = document;
         // What waited for scripts belonged to the project replaced.
         self.scripts.moments.forget();
+        self.live.project_opened();
         self.autosaver.restart();
         self.drawing.forget();
         self.components.forget_collision();

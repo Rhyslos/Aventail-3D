@@ -957,7 +957,7 @@ pub fn export_uv_layout(workbench: &mut Workbench, svg: bool, path: Option<PathB
             }
         }
     };
-    let result = std::fs::write(&path, bytes).map_err(|why| why.to_string());
+    let result = fileio::project::safe_write(&path, &bytes).map_err(|why| why.to_string());
     workbench.uv_layout_exported(&path, result);
 }
 
@@ -1050,7 +1050,7 @@ pub fn export_palette(workbench: &mut Workbench, index: usize, path: Option<Path
             }
         }
     };
-    let result = std::fs::write(&path, text).map_err(|why| why.to_string());
+    let result = fileio::project::safe_write(&path, text.as_bytes()).map_err(|why| why.to_string());
     workbench.palette_exported(&path, result);
 }
 
@@ -1089,7 +1089,7 @@ pub fn save_box_file(workbench: &mut Workbench, path: Option<PathBuf>) {
             }
         }
     };
-    let result = std::fs::write(&path, text).map_err(|why| why.to_string());
+    let result = fileio::project::safe_write(&path, text.as_bytes()).map_err(|why| why.to_string());
     workbench.box_file_saved(&path, result);
 }
 
@@ -1168,7 +1168,7 @@ pub fn save_pack(workbench: &mut Workbench, path: Option<PathBuf>) {
             }
         }
     };
-    let result = std::fs::write(&path, text).map_err(|why| why.to_string());
+    let result = fileio::project::safe_write(&path, text.as_bytes()).map_err(|why| why.to_string());
     workbench.pack_saved(&path, result);
 }
 
@@ -1278,7 +1278,7 @@ pub fn save_preset(workbench: &mut Workbench, kind: ui::PresetKind, path: Option
             }
         }
     };
-    let result = std::fs::write(&path, text).map_err(|why| why.to_string());
+    let result = fileio::project::safe_write(&path, text.as_bytes()).map_err(|why| why.to_string());
     workbench.preset_saved(&path, result);
 }
 
@@ -1404,6 +1404,55 @@ mod tests {
         assert_eq!(
             project_name(Some(Path::new("/w/barrel.avtl"))),
             "barrel.avtl"
+        );
+    }
+
+    fn rust_files(folder: &Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                rust_files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    /// What the person keeps is written with `safe_write`, never in place:
+    /// a full disk would leave the file it replaces empty (the December
+    /// 2026 review's S16).
+    #[test]
+    fn no_file_is_written_in_place() {
+        // The backup folder's own small notes, made anew each time.
+        let own_notes = ["autosave.rs"];
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let mut files = Vec::new();
+        for name in ["app", "bake", "fileio", "script", "ui"] {
+            rust_files(&crates.join(name).join("src"), &mut files);
+        }
+        assert!(files.len() > 200, "{}", files.len());
+        let mut wrong = Vec::new();
+        for path in files {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            // `text_checks` writes the language package, asked for by hand.
+            let tests = name.contains("tests") || name == "text_checks.rs";
+            if tests || own_notes.contains(&name.as_str()) {
+                continue;
+            }
+            // (Windows checks files out with its own line ends.)
+            let source = std::fs::read_to_string(&path).unwrap();
+            let source = source.replace("\r\n", "\n");
+            // A file's tests stand last.
+            let code = source.split("#[cfg(test)]\nmod tests {").next().unwrap();
+            for (n, line) in code.lines().enumerate() {
+                if line.contains("fs::write(") && !line.trim_start().starts_with("//") {
+                    wrong.push(format!("{}:{}", path.display(), n + 1));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "use fileio::project::safe_write: {wrong:#?}"
         );
     }
 

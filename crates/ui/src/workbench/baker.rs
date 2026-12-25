@@ -392,7 +392,7 @@ pub(crate) fn run_order(
         let png = fileio::bake_file::bake_png(&image, order.padding, background(*kind))
             .ok_or_else(|| tr("the picture couldn't be written").to_string())?;
         let path = folder.join(format!("{}_{}.png", order.name, kind.file_suffix()));
-        std::fs::write(&path, png).map_err(|e| e.to_string())?;
+        fileio::project::safe_write(&path, &png).map_err(|e| e.to_string())?;
         written.push(path);
     }
     if let Some((roughness, metal)) = order.godot {
@@ -411,7 +411,7 @@ pub(crate) fn run_order(
         let orm = fileio::bake_file::orm_png(&occlusion, roughness, metal, order.padding)
             .ok_or_else(|| tr("the picture couldn't be written").to_string())?;
         let orm_path = folder.join(format!("{}_orm.png", order.name));
-        std::fs::write(&orm_path, orm).map_err(|e| e.to_string())?;
+        fileio::project::safe_write(&orm_path, &orm).map_err(|e| e.to_string())?;
         let normal_path = folder.join(format!(
             "{}_{}.png",
             order.name,
@@ -424,7 +424,8 @@ pub(crate) fn run_order(
         let material =
             fileio::bake_file::godot_material(normal.as_deref(), Some(&godot_path(&orm_path)));
         let material_path = folder.join(format!("{}.tres", order.name));
-        std::fs::write(&material_path, material).map_err(|e| e.to_string())?;
+        fileio::project::safe_write(&material_path, material.as_bytes())
+            .map_err(|e| e.to_string())?;
         written.push(orm_path);
         written.push(material_path);
     }
