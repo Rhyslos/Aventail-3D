@@ -177,10 +177,10 @@ impl History {
     }
 
     /// Adds `edits` to the last step that can be undone, as part of it
-    /// (decision 0189), measured again; gives them back if there is none.
-    pub(crate) fn add_to_last_or_return(&mut self, edits: Vec<Edit>) -> Result<(), Vec<Edit>> {
+    /// (decision 0189), measured again. With none they aren't kept.
+    pub(crate) fn add_to_last(&mut self, edits: Vec<Edit>) {
         let Some(last) = self.undo.back_mut() else {
-            return Err(edits);
+            return;
         };
         for edit in edits {
             merge_edit(&mut last.step.edits, edit);
@@ -189,7 +189,6 @@ impl History {
         last.size = memory::step(&last.step);
         self.used += last.size;
         self.trim();
-        Ok(())
     }
 
     /// Puts a redone step back on the undo list, keeping the redo list.

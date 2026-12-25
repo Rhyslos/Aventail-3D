@@ -2071,6 +2071,8 @@ mod outline_tests;
 #[cfg(test)]
 mod paint_bake_tests;
 #[cfg(test)]
+mod landing_tests;
+#[cfg(test)]
 mod paint_graph_tests;
 #[cfg(test)]
 mod preview_tests;
