@@ -938,3 +938,40 @@ fn an_imported_shape_keeps_the_shading_its_file_gives() {
     let object = workbench.document().scene().object(id).unwrap();
     assert_eq!(object.hardness, mesh::Hardness::Marked);
 }
+
+#[test]
+fn the_window_opens_before_its_numbers_are_in() {
+    use crate::background::ANSWERS_LATER;
+    let mut harness = fresh();
+    ANSWERS_LATER.set(true);
+    // The numbers are looked for on the frame after they were asked.
+    file_entry(&mut harness, "Export…");
+    let counting = |harness: &super::modelling_tests::H| {
+        harness
+            .query_by_label_contains("Counting what goes out")
+            .is_some()
+    };
+    let start = std::time::Instant::now();
+    while counting(&harness) {
+        assert!(start.elapsed().as_secs() < 60);
+        let last = harness.get_all_by_label("Export…").last().unwrap();
+        assert!(!last.accesskit_node().is_disabled(), "it needn't wait");
+        harness.step();
+    }
+    assert!(harness.query_by_label("12").is_some());
+    // Changed: never the old scene's number beside the new one's.
+    let id = harness.state().workbench.document().scene().walk()[0].0;
+    let hide = scene::Command::SetVisible {
+        ids: vec![id],
+        visible: false,
+    };
+    harness
+        .state_mut()
+        .workbench
+        .document_mut()
+        .execute(hide)
+        .unwrap();
+    harness.step();
+    assert!(harness.query_by_label("12").is_none());
+    ANSWERS_LATER.set(false);
+}

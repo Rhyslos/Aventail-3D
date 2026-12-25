@@ -81,9 +81,11 @@ impl Workbench {
 
     /// Whether the project is empty and untouched: never saved, nothing
     /// made and nothing to undo. New and Open use such a tab rather than
-    /// starting another (decision 0266).
+    /// starting another (decision 0266). One a file is being read for is
+    /// spoken for.
     pub fn is_untouched(&self) -> bool {
         self.file.path.is_none()
+            && self.file.busy.is_none()
             && !self.has_unsaved_changes()
             && self.document.scene().children(None).is_empty()
             && self.document.undo_steps() == 0

@@ -4,8 +4,8 @@
 //! print check in plain words. Textures, materials, UVs and levels of
 //! detail don't apply, so their rows aren't shown.
 
-use super::window::{custom_settings, objects_row, settings_line};
-use super::{ExportChoice, plural, thousands};
+use super::window::{COUNTING, counting, custom_settings, objects_row, settings_line};
+use super::{Counting, ExportChoice, plural, thousands};
 use crate::dialog;
 use crate::text::tr;
 use crate::theme;
@@ -23,7 +23,7 @@ pub(super) fn printing(
     ui: &mut Ui,
     choice: &mut ExportChoice,
     selected: bool,
-    (summary, check): (ExportSummary, &PrintCheck),
+    (summary, check): (Result<ExportSummary, Counting>, &PrintCheck),
     failed: Option<&str>,
     unmerged: &mut bool,
 ) {
@@ -51,7 +51,7 @@ pub(super) fn printing(
         None => custom_settings(ui, choice),
     }
     units_row(ui, choice);
-    let several = summary.objects > 1;
+    let several = summary.map_or(true, |s| s.objects > 1);
     dialog::row(ui, tr("Merge"), |ui| {
         ui.add_enabled_ui(several, |ui| {
             ui.checkbox(&mut choice.merge, tr("Merge into one solid"))
@@ -76,17 +76,15 @@ pub(super) fn printing(
     ui.add_space(2.0);
     let units = choice.print_units;
     let size = check.size().map(|s| s * units.per_centimetre());
+    let number = |of: fn(&ExportSummary) -> usize, one, many| match &summary {
+        Ok(summary) => (thousands(of(summary)), plural(of(summary), one, many)),
+        Err(_) => (COUNTING.to_string(), many),
+    };
     let mut tiles = vec![
-        (
-            thousands(summary.objects),
-            plural(summary.objects, tr("object"), tr("objects")),
-        ),
-        (
-            thousands(summary.triangles),
-            plural(summary.triangles, tr("triangle"), tr("triangles")),
-        ),
+        number(|s| s.objects, tr("object"), tr("objects")),
+        number(|s| s.triangles, tr("triangle"), tr("triangles")),
     ];
-    if let Some(size) = size {
+    if let Some(size) = size.filter(|_| summary.is_ok()) {
         tiles.push((
             format!(
                 "{} × {} × {}",
@@ -99,6 +97,10 @@ pub(super) fn printing(
     }
     dialog::tiles(ui, &tiles);
     ui.add_space(4.0);
+    if let Err(how) = summary {
+        counting(ui, how);
+        return;
+    }
     if size.is_some() {
         dialog::help(
             ui,

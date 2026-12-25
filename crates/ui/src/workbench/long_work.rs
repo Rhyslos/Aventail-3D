@@ -31,7 +31,7 @@ const PATIENCE: Duration = Duration::from_millis(50);
 
 /// Work younger than this isn't shown in the status bar: a bar that comes
 /// and goes at once is only a flicker.
-const SHOW_AFTER: Duration = Duration::from_millis(250);
+pub(super) const SHOW_AFTER: Duration = Duration::from_millis(250);
 
 /// How often the window looks whether work is done, and shows how far it
 /// is.
@@ -222,7 +222,7 @@ impl Workbench {
     }
 
     /// A workbench for a command to run on away from the interface.
-    fn desk(&mut self) -> Workbench {
+    pub(super) fn desk(&mut self) -> Workbench {
         let mut info = self.info.clone();
         // It looks at no scripts and no files.
         info.script_library = None;
@@ -453,9 +453,9 @@ impl Workbench {
         gate
     }
 
-    /// Whether long work is under way (for tests).
-    #[cfg(test)]
-    pub(crate) fn working_long(&self) -> bool {
+    /// Whether long work is under way, whose result isn't in the project
+    /// yet.
+    pub fn working_long(&self) -> bool {
         self.long_work.busy()
     }
 

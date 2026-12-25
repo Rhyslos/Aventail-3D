@@ -18,6 +18,25 @@ impl Workbench {
         material: &str,
         image: &fileio::image_file::ReadImage,
     ) {
+        self.import_fitted_image(path, material, image, None);
+    }
+
+    /// How many pixels across `material`'s texture is, or would be.
+    pub fn paint_size(&self, material: &str) -> u32 {
+        let scene = self.document.scene();
+        let set = scene.paint().set(material);
+        set.map_or(scene.texture().size, |set| set.size)
+    }
+
+    /// [`Self::import_paint_image`], with the picture fitted to the texture
+    /// already (`fitted`), as far as its size is still the texture's.
+    pub fn import_fitted_image(
+        &mut self,
+        path: &Path,
+        material: &str,
+        image: &fileio::image_file::ReadImage,
+        fitted: Option<Image>,
+    ) {
         let material = &self.own_for_change(material);
         let scene = self.document.scene();
         let mut set = match scene.paint().set(material) {
@@ -27,7 +46,9 @@ impl Workbench {
                 None => return self.import_failed(path, tr("the texture size is out of range")),
             },
         };
-        let Some(pixels) = Image::from_rgba(set.size, image.width, image.height, &image.rgba)
+        let fitted = fitted.filter(|f| f.size() == set.size);
+        let Some(pixels) =
+            fitted.or_else(|| Image::from_rgba(set.size, image.width, image.height, &image.rgba))
         else {
             return self.import_failed(path, tr("its pixels don't match its size"));
         };

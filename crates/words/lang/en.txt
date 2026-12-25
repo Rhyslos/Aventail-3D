@@ -875,6 +875,7 @@ Checked: polygons facing the wrong way, edges shared by three polygons, polygons
 Checker
 Checking for unsaved work from last time…
 Checking the mesh…
+Checking the shapes…
 Checking…
 Chip size
 Chips
@@ -1151,6 +1152,7 @@ Count X
 Count Y
 Count Z
 Counted from the first change since the last copy.
+Counting what goes out… You can export without waiting for it.
 Covers what's under it
 Cracks
 Crease
@@ -2339,6 +2341,7 @@ Import {} onto {}
 Imported the palette {}.
 Imported {} as the paint layer {} on {}. Display → Surface → Painted shows it.
 Imported {} from {}.
+Importing {}…
 Import…
 In
 In Paint mode the paint tools (brush, eraser, projection, polygon fill, smudge, clone) float along the bottom of the viewport, and in Sculpt mode the sculpt tools. Tick this to have them in the left bar instead, so nothing floats over the view.
@@ -4370,6 +4373,8 @@ Some screens with a variable refresh rate (FreeSync, G-Sync) flicker when the ap
 Some selected objects have more than {} polygons: their UVs aren't drawn.
 Something in the app went wrong making it. Please report it.
 Something in the app went wrong making this ready to draw: {}. It is shown as it was before, or not at all, until it changes. The shape itself is whole. Please report this.
+Something went wrong checking the shapes.
+Something went wrong counting what goes out. You can still export.
 Space
 Space evenly
 Space or a right-click on the canvas adds a box. Drag from a box's dot to another's to connect them; click a box to see its settings here.
@@ -4452,6 +4457,7 @@ Stop editing the level
 Stop exporting into a game project
 Stop looking at it
 Stop making this material with a graph: it shows its own colour again
+Stop reading the file: everything stays as it is
 Stop the animation where it is
 Stop the script
 Stop the script that's running
@@ -6412,6 +6418,7 @@ your own settings
 {} KB
 {} LOD{}
 {} On Linux, install the missing library with your package manager (for example libxkbcommon-x11-0 and mesa-vulkan-drivers on Ubuntu).
+{} Stopped.
 {} The app closes when it's done.
 {} Try again when it's done.
 {} across {}. Change Cuts and Position in the Attributes panel; Ctrl+Z takes it back.

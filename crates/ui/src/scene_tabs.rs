@@ -316,7 +316,8 @@ impl SceneTabs {
         let Some(place) = self.place_of(id) else {
             return;
         };
-        if let Some(work) = self.tabs[place].workbench.file_work() {
+        let work = self.tabs[place].workbench.file_work();
+        if let Some(work) = work.filter(|w| !w.reads()) {
             let note = crate::trf!("{} Close its tab once it's done.", work.doing());
             self.active_mut().set_note(note);
             return;
