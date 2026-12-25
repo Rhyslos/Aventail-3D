@@ -209,7 +209,8 @@ impl bevy_mikktspace::Geometry for Mikk<'_> {
     }
 
     fn tex_coord(&self, face: usize, vert: usize) -> [f32; 2] {
-        gltf_uv(self.shape, self.corner(face, vert)).to_array()
+        // V up, unlike the UVs the file holds: see `vertices`.
+        uv(self.shape, self.corner(face, vert)).to_array()
     }
 
     fn set_tangent(
@@ -238,16 +239,28 @@ impl bevy_mikktspace::Geometry for Mikk<'_> {
     }
 }
 
+/// A corner's UV, V up.
+fn uv(shape: &ExportMesh, corner: ExportCorner) -> Vec2 {
+    corner.uv.map_or(Vec2::ZERO, |t| shape.uvs[t as usize])
+}
+
 /// A corner's UV the way glTF holds it: V counting down from the top.
 fn gltf_uv(shape: &ExportMesh, corner: ExportCorner) -> Vec2 {
-    let uv = corner.uv.map_or(Vec2::ZERO, |t| shape.uvs[t as usize]);
+    let uv = uv(shape, corner);
     Vec2::new(uv.x, 1.0 - uv.y)
 }
 
 /// The glTF vertices and triangles of `shape` (its polygons must be
 /// triangles; others are cut as a fan). With UVs, every corner gets its
-/// MikkTSpace tangent, worked out on the UVs as the file holds them, so a
-/// program that works them out again from the file gets the same.
+/// MikkTSpace tangent.
+///
+/// The tangents are worked out with V up, though the file's V counts down.
+/// A normal map's green is up the picture (glTF says so), and a reader
+/// finds "up" on the surface as `cross(normal, tangent) * w`. Worked out
+/// on the file's own V, that way points *down* the picture, and every bump
+/// is lit upside down (decision 0322: it was so until the December 2026
+/// review). It is also how the baker's tangents are made
+/// (`bake::maps::tangents`), so its maps are read as they were baked.
 pub fn vertices(shape: &ExportMesh) -> Vertices {
     let triangles: Vec<(u32, [ExportCorner; 3])> = shape
         .polygons
@@ -701,5 +714,7 @@ fn glb(document: &Json, mut bin: Vec<u8>) -> Vec<u8> {
     out
 }
 
+#[cfg(test)]
+mod tangent_tests;
 #[cfg(test)]
 mod tests;

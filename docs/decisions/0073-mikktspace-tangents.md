@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-15
+- **Replaced in part by:** [0322](0322-green-is-up-in-gltf.md): the tangents are worked out with V up, not on the file's V down, which made normal maps read upside down
 - **Follows:** [0071](0071-obj-export-and-import.md) and [0072](0072-gltf-export.md) (OBJ and glTF export)
 
 ## Problem

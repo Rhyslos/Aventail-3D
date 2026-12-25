@@ -98,3 +98,55 @@ fn vertex_colours_are_baked_in_one_step() {
     w.run_bake_vertex_colours();
     assert!(super::modelling_tests::note(&harness).contains("tick occlusion"));
 }
+
+/// The maps the app bakes are read with the tangents it exports: both are
+/// the same at every corner (decision 0322; the review found W the other
+/// way round in the file, so a baked normal map was read upside down).
+#[test]
+fn a_baked_normal_map_is_read_with_the_tangents_it_was_baked_with() {
+    let options = fileio::export::ExportFormat::Glb.options(&Default::default());
+    let to_file = options.to_file();
+    for kind in scene::PrimitiveKind::ALL {
+        let mut shape = kind.standard().mesh();
+        // Half the polygons' UVs mirrored, as when a model shares its two
+        // sides' texture.
+        let faces: Vec<_> = shape.faces().map(|(f, c)| (f, c.len())).collect();
+        for (face, corners) in faces.iter().step_by(2) {
+            for k in 0..*corners {
+                let uv = mesh::uvs::corner_uv(&shape, *face, k).unwrap();
+                shape
+                    .set_attribute(
+                        mesh::attributes::UV,
+                        mesh::AttributeElement::Corner(*face, k),
+                        mesh::Value::Vec2(glam::Vec2::new(1.0 - uv.x, uv.y)),
+                    )
+                    .unwrap();
+            }
+        }
+        let surface = paint::PaintSurface::shaded(&shape, mesh::Hardness::Marked);
+        let baked = bake::maps::tangents(&surface);
+        let out = fileio::gltf::vertices(&fileio::export::export_mesh(&shape, to_file, &options));
+        let tangents = out.tangents.unwrap();
+        // The same triangles in the same order within each material.
+        let written = out.triangles.iter().flat_map(|(_, list)| list.chunks(3));
+        let mut slots: Vec<usize> = (0..baked.len()).collect();
+        slots.sort_by_key(|t| surface.triangles()[*t].slot);
+        let mut checked = 0;
+        for (t, corners) in slots.into_iter().zip(written) {
+            for k in 0..3 {
+                let there = to_file.transform_point3(surface.triangles()[t].points[k]);
+                let i = corners[k] as usize;
+                assert!(there.distance(out.positions[i]) < 1e-4, "{kind:?}");
+                let way = to_file
+                    .transform_vector3(baked[t][k].truncate())
+                    .normalize_or_zero();
+                if way.dot(tangents[i].truncate()) > 0.999 {
+                    assert_eq!(baked[t][k].w, tangents[i].w, "{kind:?}");
+                    checked += 1;
+                }
+            }
+        }
+        // All but the odd corner with no UV area round it.
+        assert!(checked * 100 >= baked.len() * 3 * 95, "{kind:?}: {checked}");
+    }
+}
