@@ -249,6 +249,32 @@ impl LayersPanel {
         (chosen == id && index < count).then_some((id, index))
     }
 
+    /// Delete or Backspace on the Sculpt page (decision 0332): deletes the
+    /// layer clicked in the panel, or says why nothing is deleted.
+    pub(crate) fn delete_chosen(
+        &mut self,
+        doc: &Document,
+        out: &mut Vec<DocRequest>,
+        note: &mut Option<String>,
+    ) {
+        let Some((id, index)) = self.chosen_layer(doc) else {
+            *note = Some(
+                tr(
+                    "No edit layer is chosen: click one in Edit layers. On this page Delete never \
+                     deletes an object.",
+                )
+                .into(),
+            );
+            return;
+        };
+        out.push(DocRequest::Run(Command::ChangeLayer {
+            id,
+            index,
+            change: LayerChange::Delete,
+        }));
+        self.chosen = None;
+    }
+
     /// The panel's menu line: the Layer menu.
     pub(crate) fn menus(&mut self, ui: &mut Ui, doc: &Document, out: &mut Vec<DocRequest>) {
         crate::dialog::menu(ui, tr(LAYER_MENU), |ui| {

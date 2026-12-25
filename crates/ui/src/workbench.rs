@@ -1906,6 +1906,8 @@ mod mirror_tests;
 mod mirroring;
 mod pack_values;
 #[cfg(test)]
+mod page_delete_tests;
+#[cfg(test)]
 mod pack_values_tests;
 #[cfg(test)]
 mod paint_area_tests;

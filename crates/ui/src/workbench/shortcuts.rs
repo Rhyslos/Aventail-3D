@@ -530,6 +530,16 @@ pub(crate) fn bindings() -> Vec<Binding> {
         plain(Key::L, tr("Mirror painting on or off"), Painting),
         plain(Key::OpenBracket, tr("Brush smaller"), Painting),
         plain(Key::CloseBracket, tr("Brush bigger"), Painting),
+        plain(
+            Key::Delete,
+            tr("Delete the chosen paint layer, or its mask when that is chosen"),
+            Painting,
+        ),
+        plain(
+            Key::Backspace,
+            tr("Delete the chosen paint layer, or its mask when that is chosen"),
+            Painting,
+        ),
         plain(Key::Escape, tr("Leave Paint mode"), Painting),
     ]);
 
@@ -546,6 +556,16 @@ pub(crate) fn bindings() -> Vec<Binding> {
         plain(
             Key::Num9,
             tr("Mask brush; again: box mask, then lasso mask"),
+            Sculpting,
+        ),
+        plain(
+            Key::Delete,
+            tr("Delete the layer clicked in Edit layers"),
+            Sculpting,
+        ),
+        plain(
+            Key::Backspace,
+            tr("Delete the layer clicked in Edit layers"),
             Sculpting,
         ),
         plain(Key::OpenBracket, tr("Brush smaller"), Sculpting),

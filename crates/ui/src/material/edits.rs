@@ -515,6 +515,32 @@ impl MaterialEditor {
         }
     }
 
+    /// Delete or Backspace on the Material page with the mouse off the
+    /// canvas (decision 0332): takes out what is chosen on it, as over it,
+    /// or says that nothing is.
+    pub(crate) fn delete_chosen(
+        &mut self,
+        document: &mut Document,
+        dissolve: bool,
+        note: &mut Option<String>,
+    ) {
+        if self.paint.is_some() {
+            *note =
+                Some(tr("Delete does nothing while a box is painted on: Tab goes back.").into());
+        } else if self.shape.is_some() {
+            self.remove_chosen_pieces(document, note);
+        } else if self.canvas.dot.is_some() {
+            self.remove_dot(document, note);
+        } else if self.canvas.selected.is_empty() && self.canvas.frame.is_none() {
+            *note = Some(
+                tr("No box is chosen on the graph. On this page Delete never deletes an object.")
+                    .into(),
+            );
+        } else {
+            self.remove_selected(document, dissolve, note);
+        }
+    }
+
     /// Copies the selected boxes and the wires between them (Ctrl + C, or
     /// Alt + C: the same copy; how it is pasted decides whether boxes of
     /// your own are linked).

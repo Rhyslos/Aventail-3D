@@ -159,6 +159,36 @@ fn layout_of(set: &TextureSet) -> Vec<LayoutEntry> {
         .collect()
 }
 
+/// The undo steps for deleting a layer and removing a mask, from ··· or
+/// with Delete.
+const DELETE_LABEL: &str = crate::text!("Delete a paint layer");
+const REMOVE_MASK_LABEL: &str = crate::text!("Remove a mask");
+
+/// Takes the layer at `path` out of `set`, and gives the one to choose
+/// after: the layer that was under it, or the new top. `None` when it is
+/// the only one.
+fn delete_layer(set: &mut TextureSet, path: &[usize]) -> Option<LayerPath> {
+    set.remove_layer(path)?;
+    let mut below = path.to_vec();
+    match below.last_mut() {
+        Some(i) if *i > 0 => *i -= 1,
+        _ => {
+            below.pop()?;
+        }
+    };
+    Some(if set.layer(&below).is_some() {
+        below
+    } else {
+        set.listed(false).first().map(|(p, _)| p.clone())?
+    })
+}
+
+/// Takes the mask off the layer at `path`, which stays chosen.
+fn remove_mask(set: &mut TextureSet, path: &[usize]) -> Option<LayerPath> {
+    set.layer_mut(path)?.mask.take()?;
+    Some(path.to_vec())
+}
+
 /// A change to the shown set, from the panel.
 enum Change {
     /// Replace the set (labelled for undo, merged under the key if any),
@@ -227,6 +257,65 @@ impl PaintLayersPanel {
     /// Whether the chosen layer's mask is what the brush paints on.
     pub(crate) fn editing_mask(&self) -> bool {
         self.mask
+    }
+
+    /// Delete or Backspace on the Paint page (decision 0332): deletes the
+    /// layer lit in the list, or its mask when that is chosen, and says so;
+    /// or says why there is nothing to delete.
+    pub(crate) fn delete_chosen(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &mut Document,
+        note: &mut Option<String>,
+    ) {
+        let found = self.material(doc).and_then(|material| {
+            let set = doc.scene().paint().set(&material)?.clone();
+            let path = self
+                .active(&material, &set)
+                .or_else(|| set.listed(false).first().map(|(p, _)| p.clone()))?;
+            Some((material, set, path))
+        });
+        let Some((material, set, path)) = found else {
+            *note = Some(
+                tr("There is no paint layer to delete. On this page Delete never deletes an object.")
+                    .into(),
+            );
+            return;
+        };
+        let Some(layer) = set.layer(&path) else {
+            return;
+        };
+        let name = layer.name.clone();
+        let mask = self.mask && layer.mask.is_some();
+        let mut set = (*set).clone();
+        let (choose, label) = if mask {
+            (remove_mask(&mut set, &path), REMOVE_MASK_LABEL)
+        } else {
+            (delete_layer(&mut set, &path), DELETE_LABEL)
+        };
+        let Some(choose) = choose else {
+            *note = Some(crate::trf!(
+                "{} is the only layer, so it stays. Its eye hides it.",
+                name
+            ));
+            return;
+        };
+        *note = None;
+        let change = Change::Set {
+            set,
+            label,
+            key: None,
+            choose: Some(choose),
+            remake: false,
+        };
+        self.apply(ctx, doc, &material, vec![change], note);
+        note.get_or_insert_with(|| {
+            if mask {
+                crate::trf!("Removed the mask of {}. Ctrl + Z brings it back.", name)
+            } else {
+                crate::trf!("Deleted the layer {}. Ctrl + Z brings it back.", name)
+            }
+        });
     }
 
     /// Draws the panel; changes go straight to the document.
@@ -951,11 +1040,8 @@ impl PaintLayersPanel {
                     ui,
                     crate::text!("Remove mask"),
                     crate::text!("Remove the chosen layer's mask: all of the layer shows again"),
-                    crate::text!("Remove a mask"),
-                    |s, p| {
-                        s.layer_mut(p)?.mask.take()?;
-                        Some(p.to_vec())
-                    },
+                    REMOVE_MASK_LABEL,
+                    remove_mask,
                     None,
                 );
             }
@@ -963,23 +1049,8 @@ impl PaintLayersPanel {
                 ui,
                 crate::text!("Delete"),
                 crate::text!("Delete the chosen layer"),
-                crate::text!("Delete a paint layer"),
-                |s, p| {
-                    s.remove_layer(p)?;
-                    // The layer that was under it, or the new top.
-                    let mut below = p.to_vec();
-                    match below.last_mut() {
-                        Some(i) if *i > 0 => *i -= 1,
-                        _ => {
-                            below.pop()?;
-                        }
-                    };
-                    Some(if s.layer(&below).is_some() {
-                        below
-                    } else {
-                        s.listed(false).first().map(|(p, _)| p.clone())?
-                    })
-                },
+                DELETE_LABEL,
+                delete_layer,
                 None,
             );
         });

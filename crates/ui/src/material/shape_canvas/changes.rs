@@ -27,6 +27,27 @@ impl MaterialEditor {
         }
     }
 
+    /// [`Self::remove_chosen`] from outside the canvas: says so when no
+    /// piece is chosen.
+    pub(crate) fn remove_chosen_pieces(
+        &mut self,
+        document: &mut Document,
+        note: &mut Option<String>,
+    ) {
+        let nothing = self
+            .shape
+            .as_ref()
+            .is_some_and(|s| s.selected.is_empty() && s.point.is_none());
+        if nothing {
+            *note = Some(
+                tr("No piece is chosen on the canvas. On this page Delete never deletes an object.")
+                    .into(),
+            );
+            return;
+        }
+        self.remove_chosen(document, note);
+    }
+
     /// Delete: the chosen point while editing points, otherwise the
     /// selected pieces.
     pub(super) fn remove_chosen(&mut self, document: &mut Document, note: &mut Option<String>) {

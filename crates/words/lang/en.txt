@@ -1292,6 +1292,7 @@ Delete a paint layer
 Delete a palette
 Delete a variation
 Delete curve points
+Delete does nothing while a box is painted on: Tab goes back.
 Delete edit
 Delete from the project
 Delete graph
@@ -1303,7 +1304,9 @@ Delete removes them; Backspace removes them and keeps the wires through; C puts 
 Delete the UV set {}
 Delete the backup copies for good and start afresh.
 Delete the chosen layer
+Delete the chosen paint layer, or its mask when that is chosen
 Delete the layer and every edit in it (Ctrl + Z brings them back)
+Delete the layer clicked in Edit layers
 Delete the recipe {}
 Delete the selected objects (Backspace does it too)
 Delete the selected objects, or the modifier clicked in a list
@@ -1316,6 +1319,7 @@ Delete your own box
 Delete {}
 Deleted it from the project. Undo brings it back.
 Deleted the graph {}. Undo brings it back.
+Deleted the layer {}. Ctrl + Z brings it back.
 Deleted the recipe {} from the app.
 Deleted the recipe {}. Ctrl + Z takes it back.
 Depth
@@ -3119,12 +3123,14 @@ No alpha
 No alpha: the brush works evenly, by its falloff
 No automatic tool changes the pieces holding the selection: Unwrap, Relax, Straighten, Pack, texel density, trim rows, Suggest seams and mending all leave them as they are. You can still move, turn and scale them by hand. Drawn hatched in the UV Editor.
 No automatic tool changes the selected pieces
+No box is chosen on the graph. On this page Delete never deletes an object.
 No box matches.
 No brushes match.
 No collision goes out: give an object some in Attributes → Collision.
 No collision shape: {}.
 No collision: things pass through it
 No colours yet
+No edit layer is chosen: click one in Edit layers. On this page Delete never deletes an object.
 No edit layers yet. The first edit you make goes into a layer called Edits. Add a layer to keep a set of edits apart: switch it off to compare, or delete it to take them all back.
 No edits
 No folder chosen yet.
@@ -3150,6 +3156,7 @@ No picture brought in yet.
 No picture brought in yet. Choose Bring in a picture… in Attributes to pick a photo or a painting (PNG, JPEG, TGA or BMP).
 No picture chosen
 No picture yet
+No piece is chosen on the canvas. On this page Delete never deletes an object.
 No piece is made only of quads: nothing to straighten
 No pieces exported.
 No polygon faces the wrong way.
@@ -3831,6 +3838,7 @@ Remove {}
 Remove {} boxes
 Remove {} boxes, keeping their wires
 Remove {}? Its file is deleted from your library, and can't be brought back.
+Removed the mask of {}. Ctrl + Z brings it back.
 Remove…
 Rename
 Rename a UV set {}
@@ -5115,6 +5123,7 @@ There is more selected than the graphics card can show, so part of it isn't high
 There is no folder for your scripts
 There is no graph to export.
 There is no layer below to merge into
+There is no paint layer to delete. On this page Delete never deletes an object.
 There is no recipe called {}.
 There is no script to export yet
 There's already a script called {} in your library: choose another name.
@@ -6823,6 +6832,7 @@ zoom fit
 {} is stored with a stretch, which it can't have
 {} is switched back on.
 {} is taken: it's {}. Press another.
+{} is the only layer, so it stays. Its eye hides it.
 {} is there already: it will be replaced.
 {} is too big for a script: a script may be at most {} KB.
 {} is under the canvas: draw over it, and change its opacity on the bar. It never changes the shape.
