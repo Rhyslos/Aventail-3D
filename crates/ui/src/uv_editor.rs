@@ -38,15 +38,14 @@ use tools::{DragKind, NavigationSettings};
 /// Accessible name of the UV Editor's drawing, and the label tests look for.
 pub(crate) const UV_EDITOR_LABEL: &str = crate::text!("UV Editor view");
 
-/// More polygons than this in the shown objects together, and their UVs
-/// aren't drawn (a heavy imported shape): drawing them would freeze the
-/// window.
+/// More polygons than this in a shown object, and its UVs aren't drawn (a heavy imported shape): drawing them would freeze the window.
 pub(crate) const UV_POLYGONS_UP_TO: usize = 300_000;
 
 pub(crate) mod brushing;
 pub(crate) mod checking;
 pub(crate) mod explain;
 pub(crate) mod gizmo;
+mod kept;
 mod menus;
 mod navigation;
 mod painted;
@@ -85,7 +84,11 @@ pub(crate) struct UvEditor {
     /// Where it was drawn last frame, to tell whether the mouse is over it.
     rect: Option<Rect>,
     drag: Option<EditorDrag>,
-    cache: HashMap<ObjectId, Option<UvShape>>,
+    cache: HashMap<ObjectId, Option<Arc<UvShape>>>,
+    /// The lines and warnings' tint as last drawn, while nothing they
+    /// show changes.
+    lines: kept::Kept<()>,
+    tints: kept::Kept<Arc<uv::warnings::Warnings>>,
     /// The frame asked for from the menu, for the next frame.
     frame_request: Option<UvFrame>,
     /// The pass it was last drawn in: a panel not drawn lately isn't
@@ -162,7 +165,14 @@ pub(crate) struct UvEditor {
     /// Whether only the pieces holding the selection are shown, and
     /// those shapes as last worked out (decision 0239).
     isolate: bool,
-    isolated: HashMap<ObjectId, (Arc<scene::Mesh>, scene::ElementSelection, Option<UvShape>)>,
+    isolated: HashMap<
+        ObjectId,
+        (
+            Arc<scene::Mesh>,
+            scene::ElementSelection,
+            Option<Arc<UvShape>>,
+        ),
+    >,
     /// The editor's own selection, while it doesn't follow the
     /// viewport's, and a count that goes up as it changes.
     own: Option<OwnSelection>,
@@ -185,6 +195,8 @@ impl Default for UvEditor {
             rect: None,
             drag: None,
             cache: HashMap::new(),
+            lines: kept::Kept::default(),
+            tints: kept::Kept::default(),
             frame_request: None,
             shown_pass: None,
             last_pointer: None,
@@ -281,6 +293,17 @@ impl UvEditor {
         self.painted = None;
     }
 
+    /// Lets go of what it worked out from the shapes shown (their UVs,
+    /// the warnings, the lines as last drawn), as the tab sleeps; worked
+    /// out again when next shown.
+    pub(crate) fn sleep(&mut self) {
+        self.cache.clear();
+        self.isolated.clear();
+        self.lines.clear();
+        self.tints.clear();
+        self.warnings = None;
+    }
+
     /// Every UV edge of the objects shown here, once each, in the
     /// texture's units: the layout export (decision 0244).
     pub(crate) fn layout_lines(&mut self, doc: &Document) -> Vec<[Vec2; 2]> {
@@ -367,7 +390,12 @@ impl UvEditor {
     /// `shape` cut down to the pieces holding object `id`'s selection,
     /// while isolating (worked out again when the shape or the selection
     /// changes).
-    fn isolated_shape(&mut self, doc: &Document, id: ObjectId, shape: &UvShape) -> Option<UvShape> {
+    fn isolated_shape(
+        &mut self,
+        doc: &Document,
+        id: ObjectId,
+        shape: &UvShape,
+    ) -> Option<Arc<UvShape>> {
         let selected = self.selected(doc, id);
         if let Some((mesh, was, cut)) = self.isolated.get(&id)
             && Arc::ptr_eq(mesh, &shape.mesh)
@@ -404,7 +432,7 @@ impl UvEditor {
                 .collect();
             let mut sub = (**mesh).clone();
             sub.delete_faces(&gone);
-            UvShape::of(Arc::new(sub))
+            UvShape::of(Arc::new(sub)).map(Arc::new)
         };
         self.isolated
             .insert(id, (Arc::clone(&shape.mesh), selected, cut.clone()));
@@ -424,12 +452,12 @@ impl UvEditor {
             return mesh;
         }
         let shape = match self.cache.get(&id) {
-            Some(Some(shape)) if Arc::ptr_eq(&shape.mesh, &mesh) => Some(shape.clone()),
-            _ => UvShape::of(Arc::clone(&mesh)),
+            Some(Some(shape)) if Arc::ptr_eq(&shape.mesh, &mesh) => Some(Arc::clone(shape)),
+            _ => UvShape::of(Arc::clone(&mesh)).map(Arc::new),
         };
         shape
             .and_then(|shape| self.isolated_shape(doc, id, &shape))
-            .map_or(mesh, |cut| cut.mesh)
+            .map_or(mesh, |cut| Arc::clone(&cut.mesh))
     }
 
     /// What moves snap to, for the Snap menu.
@@ -496,6 +524,12 @@ impl UvEditor {
         self.hovered(ctx).then_some(self.under_mouse).flatten()
     }
 
+    /// Object `id`'s lines as last drawn (for tests).
+    #[cfg(test)]
+    pub(crate) fn lines_drawn(&self, id: ObjectId) -> Option<Vec<Arc<egui::Mesh>>> {
+        self.lines.last(id).map(<[_]>::to_vec)
+    }
+
     /// Whether the gizmo is being dragged.
     pub(crate) fn dragging_gizmo(&self) -> bool {
         self.gizmo.is_some()
@@ -520,7 +554,7 @@ impl UvEditor {
     }
 
     /// The shown objects' UVs, worked out again where their shapes changed.
-    fn shapes(&mut self, doc: &Document) -> Vec<(ObjectId, UvShape)> {
+    fn shapes(&mut self, doc: &Document) -> Vec<(ObjectId, Arc<UvShape>)> {
         let ids = shown_objects(doc);
         self.cache.retain(|id, _| ids.contains(id));
         let mut out = Vec::new();
@@ -537,12 +571,12 @@ impl UvEditor {
                 let shape = if evaluated.mesh.face_count() > UV_POLYGONS_UP_TO {
                     None
                 } else {
-                    UvShape::of(Arc::clone(&evaluated.mesh))
+                    UvShape::of(Arc::clone(&evaluated.mesh)).map(Arc::new)
                 };
                 self.cache.insert(id, shape);
             }
             if let Some(Some(shape)) = self.cache.get(&id) {
-                out.push((id, shape.clone()));
+                out.push((id, Arc::clone(shape)));
             }
         }
         if self.isolate {
@@ -642,10 +676,14 @@ impl UvEditor {
                 .then_some(Hit { id, element })
         });
         let too_many = shown_objects(doc).len() > shapes.len();
-        let warnings = self.warnings(doc, &shapes, cx.texture_groups).clone();
+        let view = self.view(rect);
+        let is_shown = |id| shapes.iter().any(|(shown, _)| *shown == id);
+        self.lines.keep_only(is_shown);
+        self.tints.keep_only(is_shown);
+        let warnings = self.warnings(doc, &shapes, cx.texture_groups);
         for (id, shape) in &shapes {
             if let Some(w) = warnings.get(id) {
-                self.paint_warnings(&painter, rect, shape, w);
+                self.paint_warnings(&painter, view, *id, shape, w);
             }
         }
         // Texels per screen pixel under the UVs (decision 0247).
@@ -665,7 +703,8 @@ impl UvEditor {
             let selected = self.selected(doc, *id);
             self.paint_shape(
                 &painter,
-                rect,
+                view,
+                *id,
                 shape,
                 &selected,
                 kind,
@@ -699,7 +738,9 @@ impl UvEditor {
             }
         }
         self.paint_measure(&painter, rect, doc.scene().texture());
-        if let Some(text) = checking::warning_text(checking::WarningCounts::of(warnings.values())) {
+        if let Some(text) = checking::warning_text(checking::WarningCounts::of(
+            warnings.values().map(Arc::as_ref),
+        )) {
             painter.text(
                 rect.right_top() + vec2(-10.0, 10.0),
                 Align2::RIGHT_TOP,

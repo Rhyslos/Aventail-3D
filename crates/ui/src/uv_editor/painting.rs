@@ -3,6 +3,7 @@
 //! stretch view's colours and note.
 
 use super::UvEditor;
+use super::kept::View;
 use super::picking::Hit;
 use super::shape::UvShape;
 use crate::palette::Mode;
@@ -12,6 +13,7 @@ use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, pos2, vec2};
 use glam::Vec2;
 use scene::{Element, ElementKind, ElementSelection, FaceId, ObjectId};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// How far below the editor's top its name is written while painting:
 /// under the brush bar, which may reach over it (decision 0225).
@@ -238,7 +240,7 @@ impl UvEditor {
         painter: &egui::Painter,
         rect: Rect,
         doc: &scene::Document,
-        shapes: &[(ObjectId, UvShape)],
+        shapes: &[(ObjectId, Arc<UvShape>)],
         too_many: bool,
     ) {
         let names: Vec<&str> = shapes
@@ -269,10 +271,11 @@ impl UvEditor {
     /// island borders brighter, and selected edges and points on top.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_shape(
-        &self,
+        &mut self,
         painter: &egui::Painter,
-        rect: Rect,
-        shape: &UvShape,
+        view: View,
+        id: ObjectId,
+        shape: &Arc<UvShape>,
         selected: &ElementSelection,
         kind: Option<ElementKind>,
         hover: Option<Element>,
@@ -282,7 +285,8 @@ impl UvEditor {
         stretch: bool,
         contrast: bool,
     ) {
-        let screen = |uv: Vec2| self.to_screen(rect, uv);
+        let rect = view.rect;
+        let screen = |uv: Vec2| view.to_screen(uv);
         // Tinted polygons.
         let hovered_faces: BTreeSet<FaceId> = match (hover, mode) {
             (Some(Element::Polygon(f)), Mode::Uv) => shape
@@ -342,45 +346,12 @@ impl UvEditor {
                 x += 8.0;
             }
         }
-        // Every edge.
-        let mut lines = egui::Mesh::default();
-        let mut borders = egui::Mesh::default();
-        let mut seams = egui::Mesh::default();
-        for (uvs, key, border) in &shape.edges {
-            let (a, b) = (screen(uvs[0]), screen(uvs[1]));
-            if !rect.expand(2.0).intersects(Rect::from_two_pos(a, b)) {
-                continue;
-            }
-            if shape.seams.contains(key) {
-                // While painting, seams are calm grey: the painting is what
-                // matters there, and it paints across them anyway
-                // (decision 0213).
-                if mode == Mode::Paint {
-                    add_line(&mut borders, a, b, 1.6, theme::UV_PAINT_SEAM);
-                } else {
-                    add_line(&mut seams, a, b, 2.0, theme::UV_SEAM);
-                }
-            } else if let Some(preference) = shape.preferences.get(key) {
-                match preference {
-                    scene::SeamPreference::Prefer => {
-                        add_dashes(&mut seams, a, b, 2.0, theme::UV_SEAM_PREFER);
-                    }
-                    scene::SeamPreference::Never => {
-                        add_line(&mut seams, a, b, 2.0, theme::UV_SEAM_NEVER);
-                    }
-                    scene::SeamPreference::Free => {
-                        add_line(&mut lines, a, b, 1.0, theme::UV_EDGE);
-                    }
-                }
-            } else if *border {
-                add_line(&mut borders, a, b, 1.6, theme::UV_BORDER);
-            } else {
-                add_line(&mut lines, a, b, 1.0, theme::UV_EDGE);
-            }
+        // Every edge, as last drawn if nothing they show has changed.
+        let mut kept = std::mem::take(&mut self.lines);
+        for mesh in kept.get(id, shape, view, (), || shape_lines(shape, view)) {
+            painter.add(egui::Shape::mesh(Arc::clone(mesh)));
         }
-        painter.add(egui::Shape::mesh(lines));
-        painter.add(egui::Shape::mesh(borders));
-        painter.add(egui::Shape::mesh(seams));
+        self.lines = kept;
         // Selected and hovered edges and points: thicker than seams and
         // borders, the selection drawn last so it lies on top, with a dark
         // rim under High contrast (decision 0126).
@@ -443,6 +414,47 @@ impl UvEditor {
     }
 }
 
+/// Every edge of `shape` in `view`: plain ones, borders and seams, each
+/// drawn over the last.
+fn shape_lines(shape: &UvShape, view: View) -> Vec<egui::Mesh> {
+    let mut lines = egui::Mesh::default();
+    let mut borders = egui::Mesh::default();
+    let mut seams = egui::Mesh::default();
+    for (uvs, key, border) in &shape.edges {
+        let (a, b) = (view.to_screen(uvs[0]), view.to_screen(uvs[1]));
+        if !view.rect.expand(2.0).intersects(Rect::from_two_pos(a, b)) {
+            continue;
+        }
+        if shape.seams.contains(key) {
+            // While painting, seams are calm grey: the painting is what
+            // matters there, and it paints across them anyway
+            // (decision 0213).
+            if view.painting {
+                add_line(&mut borders, a, b, 1.6, theme::UV_PAINT_SEAM);
+            } else {
+                add_line(&mut seams, a, b, 2.0, theme::UV_SEAM);
+            }
+        } else if let Some(preference) = shape.preferences.get(key) {
+            match preference {
+                scene::SeamPreference::Prefer => {
+                    add_dashes(&mut seams, a, b, 2.0, theme::UV_SEAM_PREFER);
+                }
+                scene::SeamPreference::Never => {
+                    add_line(&mut seams, a, b, 2.0, theme::UV_SEAM_NEVER);
+                }
+                scene::SeamPreference::Free => {
+                    add_line(&mut lines, a, b, 1.0, theme::UV_EDGE);
+                }
+            }
+        } else if *border {
+            add_line(&mut borders, a, b, 1.6, theme::UV_BORDER);
+        } else {
+            add_line(&mut lines, a, b, 1.0, theme::UV_EDGE);
+        }
+    }
+    vec![lines, borders, seams]
+}
+
 /// The colour of a polygon in the stretch view.
 pub(super) fn stretch_color(s: &uv::stretch::Stretch) -> Color32 {
     let off = s.off();
@@ -468,7 +480,10 @@ pub(super) fn stretch_color(s: &uv::stretch::Stretch) -> Color32 {
 
 /// The stretch view's note: what is wrong with the polygon under the
 /// mouse, or how many polygons are off.
-pub(super) fn stretch_note(shapes: &[(ObjectId, UvShape)], hover: Option<Hit>) -> Option<String> {
+pub(super) fn stretch_note(
+    shapes: &[(ObjectId, Arc<UvShape>)],
+    hover: Option<Hit>,
+) -> Option<String> {
     if let Some(Hit {
         id,
         element: Element::Polygon(face),

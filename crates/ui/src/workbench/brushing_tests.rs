@@ -456,3 +456,40 @@ fn a_stroke_begun_beside_the_model_starts_where_it_enters() {
         "the miss note is gone"
     );
 }
+
+#[test]
+fn a_stroke_leaves_the_uv_editors_drawing_as_it_is() {
+    // Regression (P6 of the December 2026 review): every frame of a stroke
+    // checked the whole layout for overlaps and drew every line afresh.
+    let mut harness = painting();
+    let id = harness.state().workbench.document().scene().walk()[0].0;
+    let doc = harness.state_mut().workbench.document_mut();
+    doc.set_selection([id]);
+    harness.run();
+    let lines = |harness: &H| {
+        let editor = &harness.state().workbench.uv_editor;
+        editor.lines_drawn(id).expect("the UV Editor is shown")
+    };
+    let before = lines(&harness);
+    let revision = harness.state().workbench.document().revision();
+    let (from, to) = (
+        on_screen(&harness, Vec3::new(-20.0, -50.0, 40.0)),
+        on_screen(&harness, Vec3::new(20.0, -50.0, 60.0)),
+    );
+    stroke(
+        &mut harness,
+        from,
+        to,
+        Modifiers::NONE,
+        PointerButton::Primary,
+    );
+    assert!(painted_pixels(&harness) > 0);
+    assert!(harness.state().workbench.document().revision() > revision);
+    let after = lines(&harness);
+    assert!(
+        before
+            .iter()
+            .zip(&after)
+            .all(|(a, b)| std::sync::Arc::ptr_eq(a, b))
+    );
+}

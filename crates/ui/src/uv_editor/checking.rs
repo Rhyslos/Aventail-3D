@@ -3,13 +3,15 @@
 //! - **Warnings**, always on: pieces lying over others (and polygons
 //!   folded over within their piece) tinted red, pieces lying mirrored
 //!   tinted purple, and how many of each, top right
-//!   (`uv::warnings`, worked out again when the document changes).
+//!   (`uv::warnings`, worked out again when the shapes or what groups
+//!   their pieces change).
 //! - **Numbers on pieces** (View menu): each piece's size in texture
 //!   pixels, its texel density and how stretched it is at worst, written
 //!   on it.
 //! - **Measure** (View menu, then drag): a line's length in texture pixels
 //!   and on the surface, in centimetres (`uv::measure`).
 
+use super::kept::View;
 use super::{UvEditor, UvShape};
 use crate::text::tr;
 use crate::theme;
@@ -17,6 +19,7 @@ use egui::{Align2, FontId, Pos2, Rect, Stroke, Ui, vec2};
 use glam::Vec2;
 use scene::{Document, FaceId, ObjectId};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// The View menu's switch for numbers on pieces.
 pub(crate) const PIECE_NUMBERS: &str = crate::text!("Numbers on pieces");
@@ -35,12 +38,35 @@ pub(crate) struct TextureGroups {
     pub(crate) per_object: bool,
 }
 
-/// The warnings worked out for one state of the document.
-#[derive(Debug, Clone, Default)]
+/// Each shown object's warnings.
+pub(super) type EachWarnings = HashMap<ObjectId, Arc<uv::warnings::Warnings>>;
+
+/// The warnings, and all they were worked out from: a brush stroke
+/// changes the document each frame, but nothing here.
+#[derive(Debug, Clone)]
 pub(super) struct WarningCache {
-    /// The document's revision, what was shown and how pieces group.
-    key: (u64, Vec<ObjectId>, TextureGroups),
-    each: HashMap<ObjectId, uv::warnings::Warnings>,
+    shapes: Vec<WarnedShape>,
+    /// The trim sheet's rows, bottom and top.
+    rows: Vec<(f32, f32)>,
+    groups: TextureGroups,
+    each: Arc<EachWarnings>,
+}
+
+/// One shown object as its warnings see it.
+#[derive(Debug, Clone)]
+struct WarnedShape {
+    id: ObjectId,
+    mesh: Arc<scene::Mesh>,
+    /// Its materials' names, while pieces are grouped by them.
+    materials: Vec<String>,
+}
+
+impl PartialEq for WarnedShape {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+            && Arc::ptr_eq(&self.mesh, &other.mesh)
+            && self.materials == other.materials
+    }
 }
 
 /// Measuring: the line drawn, and the surfaces under it.
@@ -186,6 +212,25 @@ pub(crate) fn warning_text(counts: WarningCounts) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
+/// The tint of the polygons warned about.
+fn warnings_tint(view: View, shape: &UvShape, warnings: &uv::warnings::Warnings) -> egui::Mesh {
+    let mut tint = egui::Mesh::default();
+    for (face, points) in &shape.polygons {
+        let color = if warnings.overlapping.contains(face) {
+            theme::UV_OVERLAP
+        } else if warnings.mirrored.contains(face) {
+            theme::UV_MIRRORED
+        } else if warnings.outside.contains(face) {
+            theme::UV_OUTSIDE
+        } else {
+            continue;
+        };
+        let corners: Vec<Pos2> = points.iter().map(|(_, uv)| view.to_screen(*uv)).collect();
+        super::add_polygon(&mut tint, &corners, color);
+    }
+    tint
+}
+
 impl UvEditor {
     /// Whether numbers are written on pieces.
     pub(crate) fn piece_numbers(&self) -> bool {
@@ -220,86 +265,92 @@ impl UvEditor {
         self.warnings
             .as_ref()
             .map_or_else(WarningCounts::default, |w| {
-                WarningCounts::of(w.each.values())
+                WarningCounts::of(w.each.values().map(Arc::as_ref))
             })
     }
 
-    /// The warnings for what is shown, worked out again if the document
-    /// changed.
+    /// The warnings for what is shown, worked out again when a shape, the
+    /// materials' names pieces group by or the trim rows change.
     pub(super) fn warnings(
         &mut self,
         doc: &Document,
-        shapes: &[(ObjectId, UvShape)],
+        shapes: &[(ObjectId, Arc<UvShape>)],
         groups: TextureGroups,
-    ) -> &HashMap<ObjectId, uv::warnings::Warnings> {
-        let ids: Vec<ObjectId> = shapes.iter().map(|(id, _)| *id).collect();
-        let key = (doc.revision(), ids, groups);
-        if self.warnings.as_ref().is_some_and(|w| w.key != key) {
-            self.warnings = None;
+    ) -> Arc<EachWarnings> {
+        let scene = doc.scene();
+        let now: Vec<WarnedShape> = shapes
+            .iter()
+            .map(|(id, shape)| WarnedShape {
+                id: *id,
+                mesh: Arc::clone(&shape.mesh),
+                materials: scene
+                    .object(*id)
+                    .filter(|_| groups.per_material)
+                    .map(|o| o.materials.iter().map(|m| m.name.clone()).collect())
+                    .unwrap_or_default(),
+            })
+            .collect();
+        let rows: Vec<(f32, f32)> = scene
+            .trim()
+            .rows
+            .iter()
+            .map(|r| (r.bottom, r.top))
+            .collect();
+        if let Some(kept) = &self.warnings
+            && kept.shapes == now
+            && kept.rows == rows
+            && kept.groups == groups
+        {
+            return Arc::clone(&kept.each);
         }
-        let cache = self.warnings.get_or_insert_with(|| {
-            let scene = doc.scene();
-            let meshes: Vec<&scene::Mesh> = shapes.iter().map(|(_, s)| s.mesh.as_ref()).collect();
-            let rows: Vec<(f32, f32)> = scene
-                .trim()
-                .rows
-                .iter()
-                .map(|r| (r.bottom, r.top))
-                .collect();
-            let group = |m: usize, piece: &[FaceId]| {
-                let id = shapes[m].0;
-                let material = if groups.per_material {
-                    let slot = piece
-                        .first()
-                        .map_or(0, |f| mesh::material::slot_of(meshes[m], *f));
-                    scene
-                        .object(id)
-                        .and_then(|o| o.materials.get(slot as usize).map(|m| m.name.clone()))
-                        .unwrap_or_default()
-                } else {
-                    String::new()
-                };
-                (groups.per_object.then_some(id), material)
-            };
-            let found = uv::warnings::warnings(&meshes, group, &rows);
-            WarningCache {
-                key,
-                each: shapes.iter().map(|(id, _)| *id).zip(found).collect(),
-            }
+        let meshes: Vec<&scene::Mesh> = now.iter().map(|s| s.mesh.as_ref()).collect();
+        let group = |m: usize, piece: &[FaceId]| {
+            let slot = piece
+                .first()
+                .map_or(0, |f| mesh::material::slot_of(meshes[m], *f));
+            // No name unless pieces are grouped by them.
+            let material = now[m].materials.get(slot as usize);
+            (
+                groups.per_object.then_some(now[m].id),
+                material.cloned().unwrap_or_default(),
+            )
+        };
+        let found = uv::warnings::warnings(&meshes, group, &rows);
+        let each: Arc<EachWarnings> = Arc::new(
+            now.iter()
+                .map(|s| s.id)
+                .zip(found.into_iter().map(Arc::new))
+                .collect(),
+        );
+        self.warnings = Some(WarningCache {
+            shapes: now,
+            rows,
+            groups,
+            each: Arc::clone(&each),
         });
-        &cache.each
+        each
     }
 
     /// Tints the polygons warned about: red where pieces overlap, purple
     /// where they lie mirrored, amber where they stick out of the square.
     pub(super) fn paint_warnings(
-        &self,
+        &mut self,
         painter: &egui::Painter,
-        rect: Rect,
-        shape: &UvShape,
-        warnings: &uv::warnings::Warnings,
+        view: View,
+        id: ObjectId,
+        shape: &Arc<UvShape>,
+        warnings: &Arc<uv::warnings::Warnings>,
     ) {
         if warnings.is_clean() {
             return;
         }
-        let mut tint = egui::Mesh::default();
-        for (face, points) in &shape.polygons {
-            let color = if warnings.overlapping.contains(face) {
-                theme::UV_OVERLAP
-            } else if warnings.mirrored.contains(face) {
-                theme::UV_MIRRORED
-            } else if warnings.outside.contains(face) {
-                theme::UV_OUTSIDE
-            } else {
-                continue;
-            };
-            let corners: Vec<Pos2> = points
-                .iter()
-                .map(|(_, uv)| self.to_screen(rect, *uv))
-                .collect();
-            super::add_polygon(&mut tint, &corners, color);
+        let mut tints = std::mem::take(&mut self.tints);
+        for tint in tints.get(id, shape, view, Arc::clone(warnings), || {
+            vec![warnings_tint(view, shape, warnings)]
+        }) {
+            painter.add(egui::Shape::mesh(Arc::clone(tint)));
         }
-        painter.add(egui::Shape::mesh(tint));
+        self.tints = tints;
     }
 
     /// Writes each big enough piece's numbers on it.

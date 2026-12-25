@@ -77,7 +77,7 @@ fn a_pieces_facts_each_get_a_line() {
 #[test]
 fn pointing_finds_seams_first_then_pieces() {
     let mesh = Arc::new(PrimitiveKind::Cube.standard().mesh());
-    let shape = UvShape::of(Arc::clone(&mesh)).unwrap();
+    let shape = Arc::new(UvShape::of(Arc::clone(&mesh)).unwrap());
     let id = ObjectId::from_raw(1);
     let shapes = vec![(id, shape.clone())];
     let mut editor = UvEditor::default();
@@ -113,7 +113,7 @@ fn pointing_finds_seams_first_then_pieces() {
 fn a_cubes_seams_are_explained_as_hard_edges_or_corners() {
     let doc = scene::Document::new();
     let mesh = Arc::new(PrimitiveKind::Cube.standard().mesh());
-    let shape = UvShape::of(Arc::clone(&mesh)).unwrap();
+    let shape = Arc::new(UvShape::of(Arc::clone(&mesh)).unwrap());
     let id = ObjectId::from_raw(1);
     let shapes = vec![(id, shape.clone())];
     let mut editor = UvEditor::default();
