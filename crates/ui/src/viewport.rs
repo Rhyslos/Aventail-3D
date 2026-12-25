@@ -79,7 +79,7 @@ pub use picture::{MAX_MIP, MAX_PICTURE, Picture};
 pub use player::PlayerView;
 pub(crate) use player::SCREEN_HEIGHTS;
 pub use renderer::{
-    MemoryFreed, NoRenderer, PickAsk, PickReply, Picked, ViewportRenderer, ViewportView,
+    MemoryFreed, NoRenderer, PickAsk, PickReply, Picked, TooBig, ViewportRenderer, ViewportView,
 };
 pub use scene_look::{LookChoice, SceneLook};
 pub use view::{DEFAULT_FRAME, Frame, GLIDE_SECONDS};
@@ -545,6 +545,36 @@ impl ViewportPanel {
     /// The modelling tool drag events since last asked.
     pub(crate) fn take_tool_events(&mut self) -> Vec<ToolDragEvent> {
         std::mem::take(&mut self.tool_events)
+    }
+
+    /// Whether a brush stroke is under way in a view.
+    pub(crate) fn stroking(&self) -> bool {
+        self.brush.stroking()
+    }
+
+    /// Whether a box, a lasso or the selection brush is being dragged in
+    /// any view.
+    pub(crate) fn selecting(&self) -> bool {
+        self.views.iter().any(|view| view.select_drag.is_some())
+    }
+
+    /// Whether it is the selection brush.
+    pub(crate) fn selecting_with_a_brush(&self) -> bool {
+        self.selecting() && self.select_tool() == SelectTool::Brush
+    }
+
+    /// Whether a view is being turned, moved or zoomed by a drag.
+    pub(crate) fn navigating(&self) -> bool {
+        self.views.iter().any(|view| view.navigating())
+    }
+
+    /// Lets go of the gizmo and of a modelling tool's drag where they are.
+    pub(crate) fn let_go(&mut self) {
+        for view in &mut self.views {
+            view.gizmo_drag = None;
+            view.pressed_handle = None;
+            view.tool_drag = None;
+        }
     }
 
     /// Whether a modelling tool is being dragged in any view.

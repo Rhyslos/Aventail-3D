@@ -276,7 +276,12 @@ impl Workbench {
             // which would then take every key: not here.
             ui.ctx()
                 .memory_mut(|m| m.move_focus(egui::FocusDirection::None));
-            self.step_back();
+            // (The Material editor's canvases have their own words.)
+            if self.mode != Mode::Material && self.drag_under_way(ui.ctx()).is_some() {
+                self.note = Some(tr("Let go of the drag (or press Esc) first, then Tab.").into());
+            } else {
+                self.step_back();
+            }
         }
     }
 

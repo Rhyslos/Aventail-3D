@@ -79,3 +79,56 @@ impl DrawingCache {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::drawing::{DrawingCache, Hidden};
+    use glam::Vec3;
+    use scene::{
+        ArrayOptions, ArraySettings, Command, Document, LiveBevelOptions, ModifierKind, ObjectKind,
+        PrimitiveKind,
+    };
+
+    /// A cylinder, three hundred of it in a row and all of them bevelled.
+    fn bevelled_row() -> Document {
+        let mut doc = Document::new();
+        let cylinder = ObjectKind::Primitive(PrimitiveKind::Cylinder.standard());
+        doc.execute(Command::Create(cylinder)).unwrap();
+        let row = ModifierKind::Array(ArraySettings {
+            options: ArrayOptions {
+                count: 300,
+                offset: Vec3::X * 120.0,
+                relative: false,
+                ..ArrayOptions::default()
+            },
+            centre: None,
+        });
+        let bevel = ModifierKind::LiveBevel(LiveBevelOptions::default());
+        for kind in [row, bevel] {
+            let ids = doc.selection();
+            doc.execute(Command::AddModifier { ids, kind }).unwrap();
+        }
+        doc
+    }
+
+    #[test]
+    fn a_stack_that_grows_heavy_is_worked_out_away_from_the_window() {
+        // S10: it counted as light, by the one cylinder it starts from, and
+        // froze the window on every frame of a drag.
+        let doc = bevelled_row();
+        let mut cache = DrawingCache::default();
+        let polygons = |cache: &mut DrawingCache| {
+            let summary = cache.update(&doc, None, &Hidden::default());
+            summary.drawing.items[0].drawn.face_count()
+        };
+        let first = polygons(&mut cache);
+        assert!(cache.busy(), "on another thread");
+        assert!(first < 100, "the shape without them meanwhile: {first}");
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while cache.busy() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            polygons(&mut cache);
+        }
+        assert!(polygons(&mut cache) > 300 * 18, "both of them, once done");
+    }
+}

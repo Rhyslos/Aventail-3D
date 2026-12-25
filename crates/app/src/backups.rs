@@ -178,6 +178,14 @@ impl Backups {
         }));
     }
 
+    /// The project is about to be saved: copies made from now on may hold
+    /// work that save doesn't, whenever it ends.
+    pub fn save_begins(&self) {
+        if let Some(session) = &self.session {
+            let _ = autosave::note_saving(session.folder());
+        }
+    }
+
     /// Reports a finished copy to the workbench, and notes the project the
     /// workbench has open (for recovery to name it). Called every frame.
     pub fn update(&mut self, workbench: &mut Workbench) {

@@ -382,7 +382,17 @@ impl Workbench {
                         let shape = Arc::clone(&shape);
                         state.pending.insert(
                             key,
-                            std::thread::spawn(move || mesh::remesh::projected_area(&shape)),
+                            // Gone wrong, the box round it will do.
+                            std::thread::spawn(move || {
+                                scene::caught(|| mesh::remesh::projected_area(&shape))
+                                    .unwrap_or_else(|_| {
+                                        let size =
+                                            shape.bounds().map_or(glam::Vec3::ZERO, |b| b.size());
+                                        f64::from(
+                                            size.x * size.y + size.y * size.z + size.z * size.x,
+                                        ) * 2.0
+                                    })
+                            }),
                         );
                     }
                     state.latest.get(&o).copied()

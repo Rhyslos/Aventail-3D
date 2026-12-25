@@ -38,6 +38,9 @@ pub(crate) use unwrapping::{
 pub(crate) use uv_pieces::{CUT_HELP, CUT_LABEL, STITCH_HELP, STITCH_LABEL};
 mod autosaving;
 mod bars;
+mod drag_keys;
+#[cfg(test)]
+mod drag_keys_tests;
 pub(crate) mod file_work;
 mod files;
 mod heavy_shape;
@@ -59,11 +62,14 @@ mod sculpt_page;
 mod sculpt_remeshing;
 mod sculpting;
 pub(crate) use script_commands::{ScriptView, shown_kind};
+#[cfg(test)]
+mod new_window_tests;
 mod sharing;
 mod sleeping;
 #[cfg(test)]
 mod sleeping_tests;
 mod tabs;
+mod too_big;
 mod updating;
 mod uv_menu;
 pub use crate::paint_layers::presets::PresetKind;
@@ -673,6 +679,8 @@ pub struct Workbench {
     system_keyboard: crate::KeyboardLayout,
     /// A message for the status bar, such as "Panel layout reset".
     note: Option<String>,
+    /// What the graphics card had no room for in the last frame.
+    too_big: crate::viewport::TooBig,
     /// A newer build offered, and what the last check found (decision
     /// 0169).
     updating: updating::Updating,
@@ -827,6 +835,7 @@ impl Workbench {
             tabbed: false,
             tab_strip: None,
             asleep: false,
+            too_big: crate::viewport::TooBig::default(),
             scripts,
         }
         .with_new_project_number()
@@ -961,6 +970,8 @@ impl Workbench {
         self.poll_scripts(ui.ctx());
         // While a question is asked, keys answer it and nothing behind it.
         let mut held_keys = self.keys_for_questions(ui.ctx());
+        // While something is dragged, only its own keys work.
+        self.keys_for_the_drag(ui.ctx());
         self.script_keys(ui);
         actions.append(&mut self.queued);
         self.update_edges_switch();
@@ -1356,6 +1367,7 @@ impl Workbench {
                     },
                 );
         });
+        self.say_what_is_too_big(renderer.too_big());
         // The brush bar and the paint tools over the whole painting area,
         // the viewport and the UV Editor beside it (decisions 0213 and
         // 0215).
@@ -1622,6 +1634,7 @@ impl Workbench {
         self.remesh_windows(ui.ctx());
         self.update_window(ui.ctx(), &mut actions);
         self.unsaved_question(ui.ctx(), &mut actions);
+        self.changed_on_disk_question(ui.ctx(), &mut actions);
         self.path_window(ui.ctx(), &mut actions);
         self.autosave_and_recovery(ui.ctx(), &mut actions);
         // One save or export at a time (decision 0163).

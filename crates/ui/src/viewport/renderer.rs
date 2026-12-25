@@ -7,6 +7,7 @@ use super::options::{GridDetail, Shading, Surface};
 use crate::drawing::{ComponentOverlay, SceneDrawing};
 use crate::text::tr;
 use glam::{Mat4, Vec3};
+use scene::ObjectId;
 use std::sync::Arc;
 
 /// What a renderer needs to draw one viewport frame.
@@ -357,6 +358,13 @@ pub trait ViewportRenderer {
         false
     }
 
+    /// What of the last frame's scene was too big for the graphics card,
+    /// drawn simpler or left out: the status bar says so. Nothing is (the
+    /// standard).
+    fn too_big(&self) -> TooBig {
+        TooBig::default()
+    }
+
     /// Its tab is going to sleep ([decision 0267](../../../../docs/decisions/0267-sleeping-tabs.md)):
     /// lets go of what it holds for drawing the scene (meshes and
     /// textures on the graphics card, the views' images, background work
@@ -366,6 +374,20 @@ pub trait ViewportRenderer {
     fn sleep(&mut self) -> MemoryFreed {
         MemoryFreed::default()
     }
+}
+
+/// What a graphics card had no room for ([`ViewportRenderer::too_big`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TooBig {
+    /// Shapes with something simpler drawn in their place.
+    pub shapes: Vec<ObjectId>,
+    /// Shapes drawn without their cartoon outline.
+    pub outlines: Vec<ObjectId>,
+    /// Whether some of what is selected or marked isn't shown.
+    pub marks: bool,
+    /// Shapes that couldn't be made ready to draw because something in
+    /// the app went wrong, not because they are big.
+    pub faulty: Vec<ObjectId>,
 }
 
 /// Memory let go of when a tab went to sleep (decision 0267), in bytes.

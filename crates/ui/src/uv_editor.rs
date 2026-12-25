@@ -273,6 +273,14 @@ pub(crate) fn shown_objects(doc: &Document) -> Vec<ObjectId> {
 }
 
 impl UvEditor {
+    /// Lets go of the pictures behind the UVs; they are made again when
+    /// next shown.
+    pub(crate) fn forget_pictures(&mut self) {
+        self.grid = None;
+        self.picture = None;
+        self.painted = None;
+    }
+
     /// Every UV edge of the objects shown here, once each, in the
     /// texture's units: the layout export (decision 0244).
     pub(crate) fn layout_lines(&mut self, doc: &Document) -> Vec<[Vec2; 2]> {
@@ -280,6 +288,17 @@ impl UvEditor {
             .iter()
             .flat_map(|(_, shape)| shape.edges.iter().map(|(line, _, _)| *line))
             .collect()
+    }
+
+    /// Whether the gizmo or a selection box is being dragged.
+    pub(crate) fn dragging(&self) -> bool {
+        self.dragging_gizmo()
+            || matches!(self.drag, Some(EditorDrag::Box { .. } | EditorDrag::Gizmo))
+    }
+
+    /// Whether a brush stroke is under way.
+    pub(crate) fn stroking(&self) -> bool {
+        self.brush.capture.stroking()
     }
 
     /// Whether a drag is moving the view (panning or zooming).

@@ -65,6 +65,7 @@ impl Workbench {
     pub(super) fn question_open(&self) -> bool {
         self.tabs_asking
             || self.file.asking.is_some()
+            || self.file.changed.is_some()
             || self.dissolve_question.is_some()
             || self.sculpting.asking.is_some()
             || self.sculpting.remeshing.asking.is_some()

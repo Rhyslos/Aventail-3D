@@ -1500,6 +1500,7 @@ Enough for most sessions on a computer with 4 GB or more
 Enter
 Enter: go through them, asking about each · Esc: cancel
 Enter: restore the chosen copy
+Enter: save as another file · Esc: cancel
 Enter: save · {}: don't save · Esc: cancel
 Enter: update now · Esc: open without updating
 Environment
@@ -1551,6 +1552,7 @@ Every time you save the project, the model is also exported into your game proje
 Every word typed must be in a card's name or tags
 Everything else is already hidden.
 Everything shown
+Everything was saved.
 Everywhere
 Exact
 Example scripts
@@ -3104,6 +3106,7 @@ Normal maps
 Normal maps green down (DirectX, for Unreal)
 Normals
 Norwegian
+Not all of your unsaved work could be kept. The next start offers back what was, and the backup copies made while you worked.
 Not allowed yet: you're asked when it runs.
 Not baked yet: Bake maps works them out from the shape.
 Not in this project
@@ -3858,12 +3861,14 @@ Save As…
 Save a copy of it as a file of its own, to give to someone: they install it with Scripts → Install a script…
 Save as
 Save as a new variation
+Save as…
 Save backup copies in the background
 Save brushes…
 Save changes before closing?
 Save changes to {}?
 Save material…
 Save one of your scripts as a file of its own, to give to someone
+Save over it
 Save project
 Save project as
 Save style…
@@ -4357,6 +4362,8 @@ Some of its UVs are pinned: Unwrap lays it out around them.
 Some of the points these edits move have no place on the shape now (for example after giving it fewer segments). The edits still apply to what remains; nothing else is lost, and going back to the earlier settings brings the rest back.
 Some screens with a variable refresh rate (FreeSync, G-Sync) flicker when the app draws unevenly. Drawing at the screen's own steady pace stops it.
 Some selected objects have more than {} polygons: their UVs aren't drawn.
+Something in the app went wrong making it. Please report it.
+Something in the app went wrong making this ready to draw: {}. It is shown as it was before, or not at all, until it changes. The shape itself is whole. Please report this.
 Space
 Space evenly
 Space or a right-click on the canvas adds a box. Drag from a box's dot to another's to connect them; click a box to see its settings here.
@@ -4699,6 +4706,7 @@ The app's settings file was damaged, so the copy kept from the time before is us
 The average
 The average of the picture under it (smoother, keeps thin lines as a blend), or the picture at its middle (crisper, but thin lines may vanish or double).
 The axis the copies turn round
+The bake preview went wrong: a fault in the app. Please report it.
 The bake sees these from behind: the normal map comes out inverted or black there. Fix turns them the right way round (Mesh → Fix normals).
 The bake stopped: something went wrong.
 The bake stopped: {}.
@@ -4719,6 +4727,7 @@ The bumps' look. Smooth: soft rolling lumps, in and out, for rock and ground. Ri
 The cage has nothing painted on it.
 The camera follows a character at eye height a few metres off (3 m standard): the tops and sides are seen, the bottom never
 The canvas can't hold more pieces or points.
+The cartoon outline is too big for the graphics card to draw, so it is left out in the views: {}.
 The chosen layer has a mask painted by hand: remove it first (··· → Remove mask) to give it a smart mask, or add a new layer.
 The chosen layer shows only where this map is light: dirt in the dark corners of occlusion (with Invert), wear on the light edges of curvature
 The collision shape Godot makes for it when you export for Godot: what the player bumps into
@@ -4757,6 +4766,7 @@ The export didn't go ahead: {} stopped it ({}).
 The export into the game project didn't go ahead: {} stopped it ({}).
 The export is set to leave textures out (Export → Textures): these maps would only go out once it sends them.
 The faces, with any number of corners
+The file was changed by something else since you opened or last saved it: another window with this project, a sync, or another program. Saving over it would lose those changes.
 The filling's colour: moss green, earth brown, grout grey.
 The first material can't be removed
 The first of the palette's swatches used, counting from 1 as the colour picker shows them.
@@ -4780,6 +4790,9 @@ The graph already looks as {} says.
 The graph's own boxes don't fit this project.
 The graph's real-world size, on Material out, says how many centimetres the texture covers.
 The graph's result: the material plugged in here is what the graph makes. Real-world size says how many centimetres one repeat of the texture covers, so the material is laid on at the right size.
+The graphics card keeps stopping, so {} had to close. Restarting the computer or updating the graphics driver usually helps.
+The graphics card refused something, so a view may look wrong. Your project isn't harmed. Please report this: {}
+The graphics card stopped answering (its driver was updated or restarted, perhaps), so the window was opened again. Nothing is lost.
 The greys are used as a colour.
 The grid's step, as a part of the square: 0.1 is ten across
 The health check looks at the whole material: go back out of your own box (Tab) to see it.
@@ -4959,6 +4972,7 @@ Then click another object: the selected objects' pivots move to its pivot, and t
 Then click on the model or in the UV Editor to take the colour shown there. P picks under the mouse at once
 Then drag in the editor: the line's length in texture pixels and on the surface, in centimetres. Esc stops.
 There is already a box called {}.
+There is more selected than the graphics card can show, so part of it isn't highlighted. All of it is selected.
 There is no graph to export.
 There is no layer below to merge into
 There is no recipe called {}.
@@ -4970,7 +4984,7 @@ There's no folder there.
 There's no folder to download new versions into.
 There's no room under the lowest row: make it shorter first
 These are warnings: the file is still written if you export now.
-These edits would have made the shape larger than {} million polygons, more than the app can work with safely, so they were left out. Undo them, or use fewer rows or a smaller selection.
+These edits would have made the shape larger than {} million polygons, or than there is memory free for, so they were left out. Undo them, or use fewer rows or a smaller selection.
 These pieces get much more or much less texture than the rest of the object, so they look sharper or blurrier. Fix scales them to the object's usual texel density (UV → Match texel density does this for a selection).
 These pieces lie exactly on identical ones (two copies of a shape, say) and share their pixels, so one bakes over the other. Fix packs them apart (UV → Pack). To share pixels on purpose, switch on UV → Packing → Stack identical pieces.
 These pieces lie exactly on identical ones and share their pixels, to save room (UV → Packing → Stack identical pieces is on). That is right for identical parts, but shadow bakes (ambient occlusion) see only one of them. To bake them apart, switch that off and Pack.
@@ -5018,6 +5032,7 @@ This project's scripts are off: turn them on first (the bar over the view).
 This project's scripts are on: their commands are in the Scripts menu.
 This script needs a newer version of the app (it was written for scripting version {}; this app has {}).
 This script was changed in another program while you were typing here.
+This shape couldn't be made ready for sculpting: something in the app went wrong. Please report it.
 This shape has no room inside: its points are on one line, or there are too few of them.
 This shape is too big to work out Suggest seams' reasons while pointing.
 This works on a curve's points: press 1 for the Points mode and select some
@@ -5052,6 +5067,7 @@ To
 To change it: select the edge (Edges mode, 2) and choose UV → Seams → Clear seams, or Never seams here so suggestions avoid it. Prefer seams here on other edges draws cuts there instead.
 To stand an object on another: Z only, this object's Lowest with the other's Highest.
 To take the polygons away and leave a hole, use Delete instead. To keep the surface but lose a corner, Weld or Bevel are usually what you want.
+Too big for the graphics card to draw: {}. Something simpler stands in its place in the views. The shape itself is whole, and saves and exports as usual.
 Too small: past {} million polygons remeshing is refused. Make the voxel size bigger.
 Took a new picture of it.
 Took the alpha {} out of your alphas.
@@ -5541,6 +5557,7 @@ Your script library isn't available on this computer.
 Your script library's folder ({}) couldn't be made ({}).
 Your scripts
 Your scripts' commands show here.
+Your unsaved work was kept, and the next start offers it back.
 Your unsaved work was saved as an emergency copy ({}). The next start offers it back.
 Z
 Z (up and down)
@@ -5638,6 +5655,7 @@ a modifier can't be used: {}
 a modifier can't change into another kind
 a modifier reads a shape that isn't there, is the shape itself, or already uses it
 a modifier that reads other shapes names none
+a name can be at most {} characters long
 a name can't be empty
 a name in the path is longer than {} letters
 a new paint layer
@@ -6165,6 +6183,7 @@ slide
 smart mask
 smoothing
 soft
+something in the app went wrong working it out. It is tried again when the shape or a setting changes; please report it
 starter graph
 starting a new project
 step
@@ -6205,6 +6224,7 @@ the emergency copy saved as the app crashed ({})
 the file couldn't be written ({})
 the file is damaged: it claims to be impossibly large
 the file is damaged: {}
+the file was changed by something else since you opened or saved it
 the folder can't be reached ({})
 the game engine
 the game project folder {} isn't there; choose it again in the Export window
@@ -6243,6 +6263,7 @@ the project's units have changed
 the project's unwrap recipes have changed
 the reference image is too large or has no pixels
 the reference image's pixels are damaged
+the result would have about {} polygons, and there is only memory free for about {}: lower its counts, or start from a simpler shape
 the result would have more than {} polygons
 the result would have too many polygons
 the result would have {} polygons, and the most is {}: a simpler shape
@@ -6456,6 +6477,7 @@ your own settings
 {} goes from {} to {}.
 {} has booleans, a live mirror or modifiers. They are worked out after its edits, so after anything you sculpt.
 {} has booleans, a mirror or modifiers: answer the question first.
+{} has changed
 {} has characters a file name can't have (or ends in a space or a dot)
 {} has more than {} settings: only the first are used.
 {} has no UVs: unwrap it first.
@@ -6504,6 +6526,7 @@ your own settings
 {} is on the Stamps box. Set its Size and Spacing in Attributes.
 {} is one of the app's own boxes, so there is nothing inside it to open up. Shift + G opens up boxes you made with Alt + G.
 {} is open already: this is its tab.
+{} is open in another tab. Save under another name, or close that tab first
 {} is out of this project (Ctrl + Z puts it back).
 {} is placed in graphs, so its plugs stay as they are; their names can change.
 {} is still used in {}. Remove the boxes of it there first (or open them up with Shift + G), then delete it.
@@ -6645,6 +6668,7 @@ your own settings
 {} was stopped: it used more than {} MB of memory, the most a script may use.
 {} was written for scripting version {}; this app has {}. It runs with that version's calls, but the output says which ones to change.
 {} wasn't added: {}.
+{} wasn't saved.
 {} with Preset.{} writes a .{} file: end the path in .{} (such as models/chair.{}).
 {} with a bend
 {} with a spiral

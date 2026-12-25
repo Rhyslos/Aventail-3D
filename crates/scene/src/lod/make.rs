@@ -230,7 +230,12 @@ impl LodJob {
             });
         }
         let reduces: Vec<Option<f32>> = self.levels.iter().map(|l| l.reduce).collect();
-        let shapes = reduced(&full, &inputs, &reduces, self.hardness, self.kept.as_ref());
+        let made = || reduced(&full, &inputs, &reduces, self.hardness, self.kept.as_ref());
+        let shapes = crate::caught(made).unwrap_or_else(|why| LodShapes {
+            levels: Vec::new(),
+            full: triangle_count(&full),
+            problem: Some(trf!("No levels of detail: {}.", why)),
+        });
         LodDone {
             id: self.id,
             kept: Kept {

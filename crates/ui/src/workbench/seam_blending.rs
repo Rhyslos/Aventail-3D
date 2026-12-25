@@ -94,6 +94,16 @@ pub(crate) struct SeamBlends {
     job: Option<Job>,
     /// The scene and drawing last looked through.
     checked: Option<(u64, u64)>,
+    /// Layers that couldn't be made from what they are made from now (the
+    /// material, the layer and its key): not tried again until that
+    /// changes.
+    failed: std::collections::HashSet<(String, LayerPath, u64)>,
+    /// The next one's thread stops on a fault (for tests), and how many
+    /// have been started.
+    #[cfg(test)]
+    pub(super) fault_next: bool,
+    #[cfg(test)]
+    pub(super) started: usize,
     /// Each object's seams on each material.
     seams: HashMap<(u64, String), KeptSeams>,
     /// Each object's seams where one material meets another (the
@@ -128,6 +138,7 @@ impl SeamBlends {
     /// project, or the tab going to sleep).
     pub(super) fn cancel(&mut self) {
         self.job = None;
+        self.failed.clear();
         self.checked = None;
         self.seams.clear();
         self.cross.clear();
@@ -337,7 +348,11 @@ impl Workbench {
             for (path, blend) in layers {
                 let key =
                     self.seam_blend_key(&material, &set, (&path, &blend), &shapes, layout, drawing);
-                if key != blend.made && wanted.is_none() {
+                let place = (material.clone(), path.clone(), key);
+                if key != blend.made
+                    && wanted.is_none()
+                    && !self.seam_blends.failed.contains(&place)
+                {
                     wanted = Some(Wanted {
                         material: material.clone(),
                         path,
@@ -445,7 +460,15 @@ impl Workbench {
         let below = set.below(&path);
         let others = other_materials(&shapes);
         let theirs = other_sets(&self.document, &others);
+        #[cfg(test)]
+        let fault = std::mem::take(&mut self.seam_blends.fault_next);
+        #[cfg(test)]
+        {
+            self.seam_blends.started += 1;
+        }
         std::thread::spawn(move || {
+            #[cfg(test)]
+            assert!(!fault);
             let made = make(&set, below, (&others, &theirs), &shapes, &chosen, width);
             let _ = to.send(made);
         });
@@ -476,6 +499,13 @@ impl Workbench {
         // as it is now.
         self.seam_blends.checked = None;
         let Some(made) = made else {
+            // What failed from something else is old news.
+            self.seam_blends
+                .failed
+                .retain(|(m, p, _)| !(*m == job.material && *p == job.path));
+            self.seam_blends
+                .failed
+                .insert((job.material, job.path, job.key));
             return;
         };
         if self.document.revision() != job.revision {

@@ -504,3 +504,23 @@ fn a_palette_change_makes_a_layer_using_it_again_and_no_other() {
     wait(&mut plain);
     assert_eq!(top_fill(&plain).made, made);
 }
+
+#[test]
+fn a_graph_fill_whose_making_goes_wrong_is_tried_once() {
+    // S15: it was started again whenever anything changed, each time
+    // writing an emergency copy.
+    let (mut harness, id) = with_graph(moss_on_top());
+    harness.state_mut().workbench.graph_fills.fault_next = true;
+    add_graph_fill(&mut harness, id);
+    wait(&mut harness);
+    let started = |harness: &H| harness.state().workbench.graph_fills.started;
+    assert_eq!(started(&harness), 1);
+    assert_eq!(top_fill(&harness).made, 0);
+    // Something else changing doesn't start it again.
+    let doc = harness.state_mut().workbench.document_mut();
+    let ball = scene::PrimitiveKind::Sphere.standard();
+    doc.execute(Command::Create(scene::ObjectKind::Primitive(ball)))
+        .unwrap();
+    wait(&mut harness);
+    assert_eq!(started(&harness), 1, "once");
+}

@@ -27,7 +27,7 @@
 //! later, and the edges a boolean cuts (marked hard after the edits).
 
 use crate::bevel::{BevelOptions, BevelShape, MAX_SEGMENTS, WELD_DISTANCE, bevel_edges_weighted};
-use crate::{EdgeKey, Hardness, Mesh};
+use crate::{EdgeKey, Hardness, Mesh, VertexId};
 use words::tr;
 
 /// The widest a live bevel can be, in the mesh's units (100 m).
@@ -233,15 +233,44 @@ fn soften(mesh: &mut Mesh, edges: &[(EdgeKey, f32)]) {
 /// work (the object's Smoothing isn't known here: hard edges are counted
 /// as the marked ones or those sharper than 30°, whichever are more).
 pub fn edge_estimate(mesh: &Mesh, options: &LiveBevelOptions) -> usize {
+    estimated_edges(mesh, options).len()
+}
+
+/// The edges [`edge_estimate`] counts.
+fn estimated_edges(mesh: &Mesh, options: &LiveBevelOptions) -> Vec<EdgeKey> {
     let options = options.clamped();
     match options.edges {
-        BevelEdges::ByAngle => crate::hardness::sharp_edges(mesh, options.angle).len(),
-        BevelEdges::Hard => mesh
-            .hard_edges()
-            .count()
-            .max(crate::hardness::sharp_edges(mesh, 30.0).len()),
-        BevelEdges::Marked => crate::bevel_weight::bevel_weights(mesh).len(),
+        BevelEdges::ByAngle => crate::hardness::sharp_edges(mesh, options.angle),
+        BevelEdges::Hard => {
+            let marked: Vec<EdgeKey> = mesh.hard_edges().collect();
+            let sharp = crate::hardness::sharp_edges(mesh, 30.0);
+            if marked.len() >= sharp.len() {
+                marked
+            } else {
+                sharp
+            }
+        }
+        BevelEdges::Marked => crate::bevel_weight::bevel_weights(mesh)
+            .into_iter()
+            .map(|(edge, _)| edge)
+            .collect(),
     }
+}
+
+/// About how many polygons `options` make of `mesh`, rather too many than
+/// too few: its own, a strip of rows for every edge bevelled, and a patch
+/// of rows by rows where three or more of them meet.
+pub fn polygon_estimate(mesh: &Mesh, options: &LiveBevelOptions) -> usize {
+    let edges = estimated_edges(mesh, options);
+    let mut meeting = std::collections::HashMap::<VertexId, usize>::new();
+    for end in edges.iter().flat_map(|edge| [edge.ends().0, edge.ends().1]) {
+        *meeting.entry(end).or_default() += 1;
+    }
+    let corners = meeting.values().filter(|n| **n >= 3).count();
+    let rows = options.clamped().segments as usize;
+    mesh.face_count()
+        .saturating_add(edges.len().saturating_mul(rows))
+        .saturating_add(corners.saturating_mul(rows * rows))
 }
 
 #[cfg(test)]

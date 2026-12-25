@@ -327,8 +327,10 @@ fn run_here(
             return Ending::Failed;
         }
     };
+    let document = copy_of(&mut snapshot);
     let lent = Rc::new(Lent {
-        document: RefCell::new(copy_of(&mut snapshot)),
+        keeping: crate::keeping::Keeping::new(&document, limits.memory),
+        document: RefCell::new(document),
         snapshot,
         changes: RefCell::new(Vec::new()),
         built: Cell::new(0),

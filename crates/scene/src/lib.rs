@@ -19,6 +19,7 @@ pub mod command;
 pub mod curve;
 pub mod displace;
 pub mod document;
+mod fault;
 mod finding;
 pub mod game_bevel;
 mod history;
@@ -32,6 +33,7 @@ pub mod object;
 pub mod project_script;
 pub mod recipe;
 mod results_copy;
+mod room;
 pub mod scatter;
 mod sculpting;
 pub mod snapshot;
@@ -55,6 +57,7 @@ pub use command::Command;
 pub use curve::{CurveObject, CurveShape, CurveSolid, Sweep, SweepProfile};
 pub use displace::DisplaceSettings;
 pub use document::{Change, Document, Refused};
+pub use fault::caught;
 pub use game_bevel::{GameBevelDone, game_bevel_options};
 pub use history::HistoryLimit;
 pub use kit::{KIT_GRID_CHOICES, KitGrid};
@@ -108,6 +111,7 @@ pub use project_script::{
     MAX_PROJECT_SCRIPT_BYTES, MAX_PROJECT_SCRIPT_NAME, MAX_PROJECT_SCRIPTS, ProjectScript,
 };
 pub use recipe::{MAX_RECIPE_NAME, MAX_RECIPE_SETTINGS, MAX_RECIPES, UnwrapRecipe};
+pub use room::tell_free_memory;
 pub use scatter::{MAX_SCATTER_SHAPES, ScatterSettings};
 pub use sculpting::{Joined, SculptTarget};
 pub use snapshot::{MAX_SNAPSHOT_NAME, MAX_SNAPSHOTS, UvSnapshot};
@@ -115,7 +119,7 @@ pub use stack::{
     EDITS_LAYER, EditId, EditSettings, Entry, EvalContext, Evaluated, Layer, LayerChange,
     MAX_SHAPE_POLYGONS, Operation, SCULPT_LAYER, Stack, StackWarning, frozen_count,
 };
-pub use tree::{MAX_BAKE_SETTINGS, Place, Scene, SceneError, stretch_of};
+pub use tree::{MAX_BAKE_SETTINGS, MAX_NAME, Place, Scene, SceneError, stretch_of};
 pub use trim::{MAX_ROW_NAME, MAX_TRIM_ROWS, TrimRow, TrimSheet};
 pub use units::{ExportTarget, MAX_DENSITY, TEXTURE_SIZES, TextureSettings, Units};
 pub use uv::mend::MendOptions;

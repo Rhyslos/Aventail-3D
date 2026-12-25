@@ -8,7 +8,7 @@ Scripts are explained in [Scripting](scripts.md); words like *array* and *state*
 
 In LustScript, fetch what you use from the app's own files first, such as `fetch "aventail/scene":[Scene, Shape];`. In Lua everything is under `aventail.`, such as `aventail.Scene:selected()`; a shape's own calls are written the same in both (`shape:name()`).
 
-Calls that change the scene change the script's own copy of it, so the script reads its own changes as it goes. When it ends well, everything it did lands on the project at once as **one undo step** named after the script; when it stops on a mistake, is stopped, or runs out of time or memory, nothing it did is kept. A run may make at most 100,000 changes.
+Calls that change the scene change the script's own copy of it, so the script reads its own changes as it goes. When it ends well, everything it did lands on the project at once as **one undo step** named after the script; when it stops on a mistake, is stopped, or runs out of time or memory, nothing it did is kept. A run may make at most 100,000 changes, and what they keep (names, edits, the shapes it makes) counts as its memory.
 
 ## Scene
 

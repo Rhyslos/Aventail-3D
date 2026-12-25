@@ -35,6 +35,8 @@ mod simplified;
 mod soft;
 mod stages;
 mod streams;
+mod trouble;
+mod upload;
 
 pub use chunks::{Chunk, Chunking, Chunks};
 pub use frame::{
@@ -62,6 +64,7 @@ pub use renderer::{
 pub use simplified::{SIMPLIFIED_BELOW, SIMPLIFY_FROM_TRIANGLES, Simplified, Simplifying};
 pub use stages::FrameStats;
 pub use streams::{ColdVertex, HotVertex, VertexUpdate};
+pub use trouble::Trouble;
 
 #[cfg(test)]
 mod shader_tests {

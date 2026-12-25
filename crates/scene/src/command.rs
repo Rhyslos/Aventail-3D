@@ -1017,6 +1017,9 @@ impl Run<'_> {
                 if name.is_empty() {
                     return Err(SceneError::EmptyName);
                 }
+                if name.chars().count() > crate::MAX_NAME {
+                    return Err(SceneError::LongName);
+                }
                 if layer.name != name {
                     let after = Layer {
                         name: name.to_string(),
@@ -1387,6 +1390,9 @@ impl Run<'_> {
                 let name = name.trim();
                 if name.is_empty() {
                     return Err(SceneError::EmptyName);
+                }
+                if name.chars().count() > crate::MAX_NAME {
+                    return Err(SceneError::LongName);
                 }
                 let before = self
                     .scene

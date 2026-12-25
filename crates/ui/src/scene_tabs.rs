@@ -168,6 +168,15 @@ impl SceneTabs {
             .map(|t| t.id)
     }
 
+    /// The tab that has the file `on_disk` open, whatever path it was
+    /// opened by, if any.
+    pub fn tab_with_file(&self, on_disk: &fileio::on_disk::OnDisk) -> Option<TabId> {
+        self.tabs
+            .iter()
+            .find(|t| t.workbench.has_open(on_disk))
+            .map(|t| t.id)
+    }
+
     /// The window's title: the tab in use's.
     pub fn title(&self) -> String {
         self.active().title()
@@ -314,6 +323,15 @@ impl SceneTabs {
             self.remove(id);
         } else {
             self.switch_to(id);
+        }
+    }
+
+    /// The window is gone and another opens in its place (the graphics
+    /// card was lost): every tab makes its pictures again. A drag that was
+    /// under way in the old window ends where it was.
+    pub fn move_to_a_new_window(&mut self) {
+        for tab in &mut self.tabs {
+            tab.workbench.forget_pictures();
         }
     }
 

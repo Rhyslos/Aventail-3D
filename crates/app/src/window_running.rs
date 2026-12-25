@@ -18,8 +18,16 @@ use ui::{FilePurpose, TabId, Workbench, WorkbenchAction};
 impl App {
     /// One frame of the running app.
     pub(super) fn frame(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        crate::platform::keep_keyboard_focus(frame);
         let ctx = ui.ctx().clone();
+        #[cfg(debug_assertions)]
+        super::lost::lose_the_card_when_told(frame, false);
+        // On a lost card nothing drawn shows: this window closes, and
+        // another opens with everything as it is.
+        if self.card_lost() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        crate::platform::keep_keyboard_focus(frame);
         // Tabs opened or closed since last frame get or lose their parts.
         self.parts.follow(&mut self.tabs);
         // The window's close button: wait for a save or export under way,
@@ -53,11 +61,17 @@ impl App {
         self.sleep_tabs(&ctx);
         self.background_work(&ctx);
         self.remember_recent();
+        self.say_what_was_refused();
+        if self.card_lost() {
+            ctx.request_repaint();
+        }
         let title = self.tabs.title();
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
         }
+        #[cfg(debug_assertions)]
+        super::lost::lose_the_card_when_told(frame, true);
     }
 
     /// Carries out `action`, asked for in the tab `tab`.
@@ -85,6 +99,10 @@ impl App {
             }
             WorkbenchAction::OpenAsSaved { folder, path } => {
                 self.parts.open_as_saved(&mut self.tabs, tab, &folder, path);
+                return;
+            }
+            WorkbenchAction::Open { path } => {
+                project::open_in(&mut self.tabs, tab, path);
                 return;
             }
             WorkbenchAction::DiscardBackups { folder } => {
@@ -119,10 +137,20 @@ impl App {
         match action {
             WorkbenchAction::Save { path } => {
                 if let Some(path) = project::where_to_save(workbench, path) {
-                    self.files.save(workbench, path);
+                    if let Err(why) = project::may_save_to(&self.tabs, tab, &path) {
+                        if let Some(workbench) = self.tabs.get_mut(tab) {
+                            workbench.save_failed(&why);
+                        }
+                        return;
+                    }
+                    if let Some(parts) = self.parts.get_mut(tab) {
+                        parts.backups.save_begins();
+                    }
+                    if let Some(workbench) = self.tabs.get_mut(tab) {
+                        self.files.save(workbench, path);
+                    }
                 }
             }
-            WorkbenchAction::Open { path } => project::open(workbench, path),
             WorkbenchAction::Autosave { document, keep } => {
                 if let Some(parts) = self.parts.get_mut(tab) {
                     parts.backups.write(*document, keep, workbench);

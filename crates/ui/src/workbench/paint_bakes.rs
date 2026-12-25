@@ -22,8 +22,25 @@ pub(crate) struct Baked {
     size: u32,
     /// Which bake this was (`Bakes::bakes_made`).
     made: u64,
-    /// Each map, and its small picture for the panel.
-    pub(crate) maps: Vec<(BakeKind, Image, egui::TextureHandle)>,
+    /// Each map.
+    pub(crate) maps: Vec<(BakeKind, Image)>,
+    /// Their small pictures for the panel, in the same order, made when
+    /// it first shows them.
+    pictures: Vec<egui::TextureHandle>,
+}
+
+impl Baked {
+    /// The maps' small pictures.
+    fn pictures(&mut self, ctx: &egui::Context, material: &str) -> &[egui::TextureHandle] {
+        if self.pictures.len() != self.maps.len() {
+            let picture = |(kind, image): &(BakeKind, Image)| {
+                let name = format!("bake {material} {}", kind_name(*kind));
+                ctx.load_texture(name, small(image, 64), egui::TextureOptions::LINEAR)
+            };
+            self.pictures = self.maps.iter().map(picture).collect();
+        }
+        &self.pictures
+    }
 }
 
 impl std::fmt::Debug for Baked {
@@ -76,8 +93,16 @@ impl Bakes {
             .get(material)?
             .maps
             .iter()
-            .find(|(k, _, _)| *k == kind)
-            .map(|(_, image, _)| image)
+            .find(|(k, _)| *k == kind)
+            .map(|(_, image)| image)
+    }
+
+    /// Lets go of the maps' small pictures; they are made again when the
+    /// panel next shows them.
+    pub(crate) fn forget_pictures(&mut self) {
+        for baked in self.baked.values_mut() {
+            baked.pictures.clear();
+        }
     }
 
     /// Whether baking is under way.
@@ -97,7 +122,7 @@ impl Workbench {
         {
             self.start_bake(material, drawing);
         }
-        self.collect_bakes(ctx);
+        self.collect_bakes();
         self.update_guide(material.as_deref());
         // What the panel shows for its material.
         let section = &mut self.paint_layers.bakes;
@@ -116,17 +141,18 @@ impl Workbench {
             );
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
-        let Some(baked) = self.bakes.baked.get(&material) else {
+        let Some(baked) = self.bakes.baked.get_mut(&material) else {
             if self.bakes.job.is_none() {
                 section.status =
                     tr("Not baked yet: Bake maps works them out from the shape.").to_string();
             }
             return;
         };
-        section.shown = baked
-            .maps
-            .iter()
-            .map(|(kind, _, handle)| (*kind, handle.id()))
+        let kinds: Vec<BakeKind> = baked.maps.iter().map(|(kind, _)| *kind).collect();
+        let pictures = baked.pictures(ctx, &material);
+        section.shown = kinds
+            .into_iter()
+            .zip(pictures.iter().map(egui::TextureHandle::id))
             .collect();
         if self.bakes.job.is_none() {
             let (baked_key, baked_size) = (baked.key, baked.size);
@@ -250,7 +276,7 @@ impl Workbench {
     }
 
     /// Takes the maps baked so far; keeps them all once every one is.
-    fn collect_bakes(&mut self, ctx: &egui::Context) {
+    fn collect_bakes(&mut self) {
         if std::mem::take(&mut self.paint_layers.bakes.cancel) && self.bakes.job.is_some() {
             self.cancel_bake();
             self.note = Some(tr("Baking cancelled.").to_string());
@@ -273,19 +299,6 @@ impl Workbench {
             self.note = Some(tr("Couldn't bake the maps.").to_string());
             return;
         }
-        let maps = job
-            .done
-            .into_iter()
-            .map(|(kind, image)| {
-                let picture = small(&image, 64);
-                let handle = ctx.load_texture(
-                    format!("bake {} {}", job.material, kind_name(kind)),
-                    picture,
-                    egui::TextureOptions::LINEAR,
-                );
-                (kind, image, handle)
-            })
-            .collect();
         self.note = Some(
             tr("Baked the maps: they're in the Paint layers panel under Bakes. Click one to see it on the model.")
                 .to_string(),
@@ -297,7 +310,8 @@ impl Workbench {
                 key: job.key,
                 size: job.size,
                 made: self.bakes.bakes_made,
-                maps,
+                maps: job.done,
+                pictures: Vec::new(),
             },
         );
     }
@@ -320,8 +334,8 @@ impl Workbench {
             let image = baked
                 .maps
                 .iter()
-                .find(|(k, _, _)| *k == kind)
-                .map(|(_, image, _)| image.clone())?;
+                .find(|(k, _)| *k == kind)
+                .map(|(_, image)| image.clone())?;
             Some((material, kind, image, baked.made))
         });
         self.paint_layers.bakes.guide = shown

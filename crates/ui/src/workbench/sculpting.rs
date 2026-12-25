@@ -112,6 +112,9 @@ pub(super) struct Sculpting {
     layout_before: Option<LayoutChoice>,
     pub(super) live: Option<Live>,
     getting: Option<Getting>,
+    /// The object and shape that couldn't be made ready: not tried again
+    /// while it is that shape.
+    given_up: Option<(ObjectId, Arc<Mesh>)>,
     pub(super) stroke: Option<Stroke>,
     /// The answers to the question about booleans, the mirror and
     /// modifiers, per object, while the project is open.
@@ -148,6 +151,11 @@ impl Sculpting {
     /// The object sculpted now, if its live sculpt is ready.
     pub(super) fn sculpted(&self) -> Option<ObjectId> {
         self.live.as_ref().map(|l| l.id)
+    }
+
+    /// Whether a stroke is under way, or a mask's outline is being drawn.
+    pub(super) fn busy_with_a_stroke(&self) -> bool {
+        self.stroke.is_some() || self.outline.is_some()
     }
 
     /// Whether a stroke is under way.
@@ -265,14 +273,27 @@ impl Workbench {
             if !wanted {
                 self.sculpting.getting = None;
             } else if getting.job.is_finished() {
-                if let Some(getting) = self.sculpting.getting.take()
-                    && let Ok(live) = getting.job.join()
-                {
-                    self.sculpting.live = Some(Live {
-                        id,
-                        live,
-                        doc: getting.doc,
-                    });
+                if let Some(getting) = self.sculpting.getting.take() {
+                    match getting.job.join() {
+                        Ok(live) => {
+                            self.sculpting.live = Some(Live {
+                                id,
+                                live,
+                                doc: getting.doc,
+                            });
+                        }
+                        // It went wrong: not tried again until it changes.
+                        Err(_) => {
+                            self.sculpting.given_up = Some((id, getting.input));
+                            self.set_note(
+                                tr(
+                                    "This shape couldn't be made ready for sculpting: something \
+                                    in the app went wrong. Please report it.",
+                                )
+                                .to_string(),
+                            );
+                        }
+                    }
                 }
             } else {
                 return;
@@ -285,6 +306,10 @@ impl Workbench {
             .is_some_and(|l| l.id == id && Arc::ptr_eq(l.live.input(), &target.input));
         if !same {
             self.sculpting.live = None;
+            let given_up = self.sculpting.given_up.as_ref();
+            if given_up.is_some_and(|(o, input)| *o == id && Arc::ptr_eq(input, &target.input)) {
+                return;
+            }
             let heavy = target.input.face_count() >= READY_IN_BACKGROUND_FROM;
             if heavy {
                 let (input, doc) = (Arc::clone(&target.input), target.sculpt.clone());

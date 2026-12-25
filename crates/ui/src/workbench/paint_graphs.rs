@@ -70,6 +70,12 @@ pub(crate) struct GraphFills {
     /// now (by material and that hash), so they aren't tried again until
     /// it changes: where they were, and why.
     failed: HashMap<(String, u64), (LayerPath, String)>,
+    /// The next one's thread stops on a fault (for tests), and how many
+    /// have been started.
+    #[cfg(test)]
+    pub(super) fault_next: bool,
+    #[cfg(test)]
+    pub(super) started: usize,
 }
 
 impl std::fmt::Debug for GraphFills {
@@ -353,7 +359,15 @@ impl Workbench {
         let (to, from) = channel();
         let progress = Arc::new(bake::Progress::default());
         let watched = Arc::clone(&progress);
+        #[cfg(test)]
+        let fault = std::mem::take(&mut self.graph_fills.fault_next);
+        #[cfg(test)]
+        {
+            self.graph_fills.started += 1;
+        }
         std::thread::spawn(move || {
+            #[cfg(test)]
+            assert!(!fault);
             let bake = match kept {
                 Some(bake) => Some((bake_key, bake)),
                 None => {
@@ -404,7 +418,17 @@ impl Workbench {
             Ok(done) => done,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
-                self.graph_fills.job = None;
+                // It went wrong: said on the layer, and not tried again
+                // until what it is made from changes.
+                if let Some(job) = self.graph_fills.job.take() {
+                    let why = crate::text::tr(
+                        "Something in the app went wrong making it. Please report it.",
+                    );
+                    self.graph_fills
+                        .failed
+                        .insert((job.material, job.key), (job.path, why.to_string()));
+                    self.graph_fills.checked = None;
+                }
                 return;
             }
         };

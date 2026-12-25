@@ -13,7 +13,10 @@
 //!   highest number the newest. Only the newest few are kept;
 //! - `emergency.txt`: written only when the app crashed, naming the copy
 //!   it saved as it went down (the *emergency copy*), so the next start can
-//!   say so.
+//!   say so;
+//! - `saving.txt`: the number of the newest copy there was when the
+//!   project was last being saved. Copies after it hold work that save
+//!   doesn't, however long the save took.
 //!
 //! When the app closes normally it deletes its session folder: whatever
 //! was unsaved was either saved or deliberately thrown away. A folder
@@ -28,6 +31,9 @@ use std::time::SystemTime;
 const LOCK: &str = "lock";
 /// The file naming the session's project.
 const PROJECT: &str = "project.txt";
+/// The note of the newest copy there was when a save of the project began
+/// ([`note_saving`]).
+const SAVING: &str = "saving.txt";
 /// The start of a backup copy's file name.
 const COPY_PREFIX: &str = "copy-";
 /// A backup copy's file extension.
@@ -77,6 +83,20 @@ pub struct Leftover {
     pub copies: Vec<Copy>,
     /// Whether a copy was left out because restoring it closed the app.
     pub left_out: bool,
+    /// Whether its newest copy was made after the last save of the
+    /// project began, so it can hold work that save doesn't.
+    pub made_while_saving: bool,
+}
+
+/// Notes in a session's `folder` that the project is about to be saved:
+/// the copies there are now hold nothing that save won't, and any made
+/// from here on may, even one finished before the save is (the review of
+/// December 2026: a heavy save takes seconds, and such a copy looked older
+/// than the save, so what was made meanwhile was thrown away unasked after
+/// a crash).
+pub fn note_saving(folder: &Path) -> io::Result<()> {
+    let newest = copy_numbers(folder)?.last().copied().unwrap_or(0);
+    crate::project::safe_write(&folder.join(SAVING), newest.to_string().as_bytes())
 }
 
 /// Notes that `copy` (in a leftover session) is about to be restored.
@@ -303,7 +323,12 @@ fn leftovers_at(root: &Path, now: SystemTime) -> Vec<Leftover> {
             .map(|t| t.trim().to_string())
             .filter(|t| !t.is_empty())
             .map(PathBuf::from);
+        let at_last_save: Option<u64> = std::fs::read_to_string(folder.join(SAVING))
+            .ok()
+            .and_then(|text| text.trim().parse().ok());
+        let newest = numbers.last().copied().unwrap_or(0);
         found.push(Leftover {
+            made_while_saving: at_last_save.is_some_and(|then| newest > then),
             folder,
             project,
             copies,
@@ -317,14 +342,15 @@ fn leftovers_at(root: &Path, now: SystemTime) -> Vec<Leftover> {
 
 /// Whether a leftover holds nothing that its project doesn't: the project
 /// was saved at or after its newest copy (and that copy isn't an
-/// emergency copy, made as the app crashed). Such a leftover needs no
+/// emergency copy, made as the app crashed, nor one made while the save
+/// was still going on, [`note_saving`]). Such a leftover needs no
 /// question: the app was closed without quitting (shut down, killed)
 /// after the work was saved.
 pub fn saved_since(leftover: &Leftover) -> bool {
     let Some(newest) = leftover.copies.first() else {
         return true;
     };
-    if newest.emergency {
+    if newest.emergency || leftover.made_while_saving {
         return false;
     }
     leftover
@@ -577,5 +603,54 @@ mod tests {
         write_emergency_in(&folder, b"c").unwrap();
         assert!(!saved_since(&leftovers(&root)[0]));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_copy_made_while_the_project_was_saving_is_asked_about() {
+        let root = root("saving");
+        let project = root.join("crate.avtl");
+        let session = Session::start(&root).unwrap();
+        session.set_project(Some(&project)).unwrap();
+        let folder = session.folder().to_path_buf();
+        let pause = || std::thread::sleep(std::time::Duration::from_millis(20));
+        session.write(b"before", 5).unwrap();
+        // A save begins; more is done and backed up; the save ends.
+        note_saving(&folder).unwrap();
+        session.write(b"done meanwhile", 5).unwrap();
+        pause();
+        std::fs::write(&project, b"saved").unwrap();
+        drop(session);
+        let found = leftovers(&root);
+        assert!(found[0].copies[0].saved < modified(&project), "it is older");
+        assert!(!saved_since(&found[0]), "and still holds newer work");
+        // The next save has it all.
+        note_saving(&folder).unwrap();
+        pause();
+        std::fs::write(&project, b"saved again").unwrap();
+        assert!(saved_since(&leftovers(&root)[0]));
+        // Copies let go of to make room don't confuse it.
+        for _ in 0..4 {
+            write_copy_in(&folder, b"later", 1).unwrap();
+        }
+        pause();
+        std::fs::write(&project, b"from elsewhere").unwrap();
+        assert!(!saved_since(&leftovers(&root)[0]));
+        // A note that can't be read says nothing: by time, as before.
+        std::fs::write(folder.join(SAVING), "?").unwrap();
+        assert!(saved_since(&leftovers(&root)[0]));
+        // A session with no copy yet notes that.
+        let empty = Session::start(&root).unwrap();
+        note_saving(empty.folder()).unwrap();
+        empty.write(b"first", 5).unwrap();
+        let folder = empty.folder().to_path_buf();
+        drop(empty);
+        let found = leftovers(&root);
+        let first = found.iter().find(|l| l.folder == folder).unwrap();
+        assert!(first.made_while_saving);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn modified(path: &Path) -> SystemTime {
+        std::fs::metadata(path).unwrap().modified().unwrap()
     }
 }

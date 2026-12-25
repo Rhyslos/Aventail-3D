@@ -131,9 +131,7 @@ pub(super) struct Brushing {
     clone_offset: Option<(i32, i32)>,
     /// The picture projection paints, read by the app.
     stencil: Option<Arc<paint::Stencil>>,
-    /// The picture as read, waiting to be shown over the views.
-    stencil_pending: Option<(String, [usize; 2], Vec<u8>)>,
-    /// The picture shown over the views.
+    /// The picture shown over the views, made from it when it is needed.
     stencil_texture: Option<StencilTexture>,
     /// The stroke under way on a Painted box in the Material editor
     /// (decision 0282).
@@ -148,6 +146,12 @@ impl Brushing {
     /// is chosen (for the shelf's Stencils tab, decision 0229).
     pub(super) fn stencil_picture(&self) -> Option<egui::TextureId> {
         self.stencil_texture.as_ref().map(|t| t.0.id())
+    }
+
+    /// Lets go of the picture shown over the views; it is made again when
+    /// next needed.
+    pub(super) fn forget_pictures(&mut self) {
+        self.stencil_texture = None;
     }
 
     /// Whether a stroke is under way.
@@ -774,8 +778,13 @@ impl Workbench {
         pressed(ui, Key::V);
         self.brushing.v_held = ui.input(|i| i.key_down(Key::V));
         // A picture to project, read by the app: shown over the views.
-        if let Some((name, size, rgba)) = self.brushing.stencil_pending.take() {
-            let image = egui::ColorImage::from_rgba_unmultiplied(size, &rgba);
+        if self.brushing.stencil_texture.is_none()
+            && let Some(stencil) = &self.brushing.stencil
+        {
+            let name = self.attributes.stencil_name.as_deref();
+            let name = format!("stencil_{}", name.unwrap_or_default());
+            let size = [stencil.width as usize, stencil.height as usize];
+            let image = egui::ColorImage::from_rgba_unmultiplied(size, &stencil.rgba);
             self.brushing.stencil_texture = Some(StencilTexture(ui.ctx().load_texture(
                 name,
                 image,
@@ -861,16 +870,12 @@ impl Workbench {
         let stencil = paint::Stencil {
             width: image.width,
             height: image.height,
-            rgba: Arc::new(rgba.clone()),
+            rgba: Arc::new(rgba),
             centre: Vec2::ZERO,
             scale: 1.0,
         };
         self.brushing.stencil = Some(Arc::new(stencil));
-        self.brushing.stencil_pending = Some((
-            format!("stencil_{name}"),
-            [image.width as usize, image.height as usize],
-            rgba,
-        ));
+        self.brushing.stencil_texture = None;
         self.attributes.stencil_name = Some(name.to_string());
         self.attributes.brush.brush.kind = BrushKind::Projection;
         self.attributes.brush.tool = PaintTool::Brush;

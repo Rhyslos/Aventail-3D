@@ -588,3 +588,95 @@ fn fuzzed_changes_never_panic_and_land_as_the_copy_ended() {
         }
     }
 }
+
+/// Runs `text` with at most `megabytes` of memory on a scene holding
+/// `shapes`, selected.
+fn run_within(megabytes: usize, text: &str, shapes: Vec<ObjectKind>) -> Ran {
+    let (mut snapshot, _) = snapshot();
+    let mut document = Document::new();
+    for kind in shapes {
+        document.execute(scene::Command::Create(kind)).unwrap();
+    }
+    snapshot.scene = document.scene().clone();
+    snapshot.selection = document.selection();
+    snapshot.elements.clear();
+    let limits = Limits {
+        memory: megabytes << 20,
+        time: Duration::from_secs(120),
+    };
+    run_on("Tidy.lua", text, snapshot, limits)
+}
+
+fn cube() -> ObjectKind {
+    ObjectKind::Primitive(mesh::PrimitiveKind::Cube.standard())
+}
+
+#[test]
+fn a_name_far_too_long_stops_the_script() {
+    // S18: names of a megabyte, kept in the copy, its undo steps and the
+    // list of changes, passed 5 GB in seconds; running out of memory ended
+    // the app without an emergency copy.
+    let text = "-- api: 1\nlocal c = aventail.Scene:selected()[1]\n\
+                local n = ('x'):rep(1000000)\nfor i = 1, 5000 do c:setName(n .. i) end";
+    let ran = run_within(256, text, vec![cube()]);
+    assert_eq!(ran.ending, Ending::Failed);
+    assert!(ran.landing.is_none());
+    assert!(
+        mistakes(&ran.lines)[0]
+            .message
+            .contains("at most 256 characters"),
+        "{:?}",
+        ran.lines
+    );
+}
+
+#[test]
+fn what_a_script_makes_the_app_keep_counts_as_its_memory() {
+    let build = "-- api: 1\nlocal points, faces = {}, {}\n\
+                 for i = 0, 9999 do points[#points + 1] = vector.create(i, i % 7, i % 3) end\n\
+                 for i = 0, 9996, 3 do faces[#faces + 1] = {corners = {i, i + 1, i + 2}} end\n\
+                 for i = 1, 400 do aventail.Scene:build('Part', points, faces) end";
+    let ran = run_within(32, build, vec![cube()]);
+    assert_eq!(ran.ending, Ending::OutOfMemory, "{:?}", ran.lines);
+    assert!(ran.landing.is_none(), "nothing it did is kept");
+    // Caught by the script, it still lands nothing.
+    let caught = format!(
+        "{}\nprint('went on')",
+        build.replace(
+            "do aventail.Scene:build('Part', points, faces) end",
+            "do pcall(function() aventail.Scene:build('Part', points, faces) end) end",
+        )
+    );
+    let ran = run_within(32, &caught, vec![cube()]);
+    assert!(ran.landing.is_none());
+    // The same few times, with room for them.
+    let ran = run_within(32, &build.replace("1, 400", "1, 4"), vec![cube()]);
+    assert_eq!(ran.ending, Ending::Finished, "{:?}", ran.lines);
+    assert_eq!(ran.landing.unwrap().changes.len(), 4);
+}
+
+#[test]
+fn the_shapes_a_script_makes_count_as_its_memory_once_worked_out() {
+    let spheres = "-- api: 1\nfor i = 1, 60 do\n\
+                   local s = aventail.Scene:add(aventail.Primitive.Sphere)\n\
+                   assert(s:polygonCount() > 100)\nend";
+    let ran = run_within(4, spheres, vec![cube()]);
+    assert_eq!(ran.ending, Ending::OutOfMemory, "{:?}", ran.lines);
+    assert!(ran.landing.is_none());
+    let ran = run_within(64, spheres, vec![cube()]);
+    assert_eq!(ran.ending, Ending::Finished, "{:?}", ran.lines);
+}
+
+#[test]
+fn what_was_in_the_project_before_costs_a_script_nothing() {
+    // 100 000 polygons, more by themselves than the 8 MB the script may
+    // use: looking at it, renaming it, making it editable, deleting it.
+    let heavy = std::sync::Arc::new(mesh::samples::heavy_ball(100_000, 100.0));
+    assert!(heavy.memory_size() > 8 << 20);
+    let text = "-- api: 1\nlocal c = aventail.Scene:selected()[1]\n\
+                for i = 1, 200 do assert(c:pointCount() > 1000) c:setName('Rock') end\n\
+                c:setPosition(vector.create(1, 2, 3))\nc:makeEditable()\nc:delete()";
+    let ran = run_within(8, text, vec![ObjectKind::Mesh(heavy)]);
+    assert_eq!(ran.ending, Ending::Finished, "{:?}", ran.lines);
+    assert!(ran.landing.is_some());
+}

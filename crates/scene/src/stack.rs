@@ -1874,7 +1874,10 @@ impl Operation {
         };
         // Skipped (changing nothing) if it could grow the shape too large.
         let polygons = mesh.face_count();
-        let too_big = |extra: usize| polygons.saturating_add(extra) > MAX_SHAPE_POLYGONS;
+        // Nor when there isn't the memory for what it would add.
+        let too_big = |extra: usize| {
+            polygons.saturating_add(extra) > MAX_SHAPE_POLYGONS || crate::room::hold(extra).is_err()
+        };
         let skipped = Applied {
             missing: 0,
             found_again: found.again,

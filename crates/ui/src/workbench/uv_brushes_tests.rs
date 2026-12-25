@@ -8,7 +8,7 @@ use super::*;
 use egui_kittest::kittest::Queryable;
 use uv::brush::UvBrushKind;
 
-fn grid() -> H {
+pub(super) fn grid() -> H {
     let mut harness = fresh();
     add(
         &mut harness,

@@ -10,8 +10,9 @@ use crate::kept::{KeptImage, SurfacePlan};
 use crate::mesh_draw::MeshDraw;
 use crate::paint_textures::PaintTextures;
 use crate::pipelines::{PipelineKind, PipelineSet};
-use crate::renderer::{GpuBuffer, GpuMesh, GpuOutline, ViewportTarget};
+use crate::renderer::{GpuMesh, GpuOutline, ViewportTarget};
 use crate::soft::SoftImages;
+use crate::upload::Pieces;
 use std::collections::HashMap;
 
 /// What a frame cost, counted as it's recorded: tests check budgets on
@@ -105,9 +106,21 @@ impl FrameStats {
 /// The overlay's buffers on the GPU.
 #[derive(Debug, Default)]
 pub(crate) struct OverlayBuffers {
-    pub(crate) tints: Option<GpuBuffer>,
-    pub(crate) sprites: Option<GpuBuffer>,
-    pub(crate) on_top: Option<GpuBuffer>,
+    pub(crate) tints: Pieces,
+    pub(crate) sprites: Pieces,
+    pub(crate) on_top: Pieces,
+}
+
+impl OverlayBuffers {
+    /// The bytes it takes on the graphics card.
+    pub(crate) fn bytes(&self) -> u64 {
+        self.tints.bytes() + self.sprites.bytes() + self.on_top.bytes()
+    }
+
+    /// Whether some of it isn't there: the card had no room for it.
+    pub(crate) fn cut_short(&self) -> bool {
+        self.tints.cut_short || self.sprites.cut_short || self.on_top.cut_short
+    }
 }
 
 /// Everything a frame's stages read.
@@ -130,7 +143,7 @@ pub(crate) struct Frame<'a> {
     /// The placements' bind group.
     pub(crate) placements: Option<&'a wgpu::BindGroup>,
     pub(crate) paint: &'a PaintTextures,
-    pub(crate) axes: Option<&'a GpuBuffer>,
+    pub(crate) axes: &'a Pieces,
     pub(crate) overlay: &'a OverlayBuffers,
     pub(crate) target: &'a ViewportTarget,
     /// Whether the surfaces are drawn, kept or put back (decision 0316).
@@ -217,8 +230,8 @@ impl Frame<'_> {
             show_grid: self.setup.show_grid,
             shadows: self.setup.frame.look.shadow_count > 0,
             selection_outline: self.setup.selection_width() > 0.0,
-            overlay: self.overlay.tints.is_some() || self.overlay.sprites.is_some(),
-            on_top: self.overlay.on_top.is_some(),
+            overlay: !(self.overlay.tints.is_empty() && self.overlay.sprites.is_empty()),
+            on_top: !self.overlay.on_top.is_empty(),
             put_back: self.plan.puts_back(),
             depth_again: matches!(self.plan, SurfacePlan::PutBack { depth_again: true }),
             ..FrameFacts::default()
@@ -561,7 +574,7 @@ impl Stage for Lines {
         }
         // The axes: strips where lines fade their own sides, otherwise
         // the GPU's own lines, a pixel wide either way.
-        if let Some(axes) = frame.axes.filter(|_| setup.show_grid) {
+        for axes in frame.axes.list.iter().filter(|_| setup.show_grid) {
             pass.set_vertex_buffer(0, axes.buffer.slice(..));
             if frame.fringe > 0.0 {
                 if use_pipeline(frame, pass, PipelineKind::AxisStrips) {
@@ -593,22 +606,24 @@ impl Stage for Overlay {
         facts.overlay || facts.points
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
-        if let Some(tints) = &frame.overlay.tints
-            && use_pipeline(frame, pass, PipelineKind::Tints)
-        {
-            pass.set_vertex_buffer(0, tints.buffer.slice(..));
-            pass.draw(0..tints.count, 0..1);
-            stats.triangles(tints.count, 1);
+        let tints = &frame.overlay.tints;
+        if !tints.is_empty() && use_pipeline(frame, pass, PipelineKind::Tints) {
+            for piece in &tints.list {
+                pass.set_vertex_buffer(0, piece.buffer.slice(..));
+                pass.draw(0..piece.count, 0..1);
+                stats.triangles(piece.count, 1);
+            }
         }
         if use_pipeline(frame, pass, PipelineKind::MeshPoints) {
             draw_meshes(frame, pass, MeshPart::Points, stats);
         }
-        if let Some(sprites) = &frame.overlay.sprites
-            && use_pipeline(frame, pass, PipelineKind::Sprites)
-        {
-            pass.set_vertex_buffer(0, sprites.buffer.slice(..));
-            pass.draw(0..6, 0..sprites.count);
-            stats.triangles(6, sprites.count);
+        let sprites = &frame.overlay.sprites;
+        if !sprites.is_empty() && use_pipeline(frame, pass, PipelineKind::Sprites) {
+            for piece in &sprites.list {
+                pass.set_vertex_buffer(0, piece.buffer.slice(..));
+                pass.draw(0..6, 0..piece.count);
+                stats.triangles(6, piece.count);
+            }
         }
     }
 }
@@ -624,12 +639,13 @@ impl Stage for OnTop {
         facts.on_top
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
-        if let Some(on_top) = &frame.overlay.on_top
-            && use_pipeline(frame, pass, PipelineKind::SpritesOnTop)
-        {
-            pass.set_vertex_buffer(0, on_top.buffer.slice(..));
-            pass.draw(0..6, 0..on_top.count);
-            stats.triangles(6, on_top.count);
+        let on_top = &frame.overlay.on_top;
+        if !on_top.is_empty() && use_pipeline(frame, pass, PipelineKind::SpritesOnTop) {
+            for piece in &on_top.list {
+                pass.set_vertex_buffer(0, piece.buffer.slice(..));
+                pass.draw(0..6, 0..piece.count);
+                stats.triangles(6, piece.count);
+            }
         }
     }
 }

@@ -21,6 +21,8 @@ pub(super) struct MeshChecker {
     shown: Option<(ObjectId, Arc<Mesh>, MeshReport)>,
     /// A check running in the background.
     running: Option<(ObjectId, Arc<Mesh>, std::thread::JoinHandle<MeshReport>)>,
+    /// The mesh whose check went wrong: not tried again.
+    given_up: Option<Arc<Mesh>>,
 }
 
 impl Clone for MeshChecker {
@@ -60,8 +62,12 @@ impl MeshChecker {
             .as_ref()
             .is_some_and(|(.., handle)| handle.is_finished())
             && let Some((done_id, done, handle)) = self.running.take()
-            && let Ok(report) = handle.join()
         {
+            let Ok(report) = handle.join() else {
+                // It went wrong: not tried again until the shape changes.
+                self.given_up = Some(done);
+                return (None, true);
+            };
             self.shown = Some((done_id, Arc::clone(&done), report));
             if done_id == id && Arc::ptr_eq(&done, mesh) {
                 return (Some(report), true);
@@ -71,6 +77,9 @@ impl MeshChecker {
             let report = MeshReport::new(mesh);
             self.shown = Some((id, Arc::clone(mesh), report));
             return (Some(report), true);
+        }
+        if self.given_up.as_ref().is_some_and(|m| Arc::ptr_eq(m, mesh)) {
+            return (None, true);
         }
         if self.running.is_none() {
             let (work, ctx) = (Arc::clone(mesh), ctx.clone());
@@ -289,6 +298,24 @@ mod checker_tests {
             }
             assert!(start.elapsed().as_secs() < 60, "the check never finished");
             std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn a_check_that_goes_wrong_is_not_started_again() {
+        let ctx = egui::Context::default();
+        let mut checker = MeshChecker::default();
+        let id = ObjectId::from_raw(1);
+        let heavy = Arc::new(mesh::samples::heavy_ball(60_000, 100.0));
+        let broken = std::thread::spawn(|| -> MeshReport { panic!("a fault made for a test") });
+        while !broken.is_finished() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        checker.running = Some((id, Arc::clone(&heavy), broken));
+        for _ in 0..3 {
+            let (report, current) = checker.report(id, &heavy, &ctx);
+            assert!(report.is_none() && current);
+            assert!(checker.running.is_none());
         }
     }
 }

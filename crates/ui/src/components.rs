@@ -94,6 +94,9 @@ type GuidesFor = (u64, Option<ElementKind>, Guides, u64);
 /// drawn line by line, which would slow heavy shapes down.
 pub(crate) const GUIDES_UP_TO: usize = 50_000;
 
+/// An index being built on another thread (or why it couldn't be).
+type Building = std::thread::JoinHandle<Result<MeshPick, String>>;
+
 /// Keeps track of the element under the mouse and the overlay.
 #[derive(Debug, Default)]
 pub(crate) struct ComponentTracker {
@@ -104,7 +107,10 @@ pub(crate) struct ComponentTracker {
     /// stays the same, and updated quickly when only its points moved.
     picks: HashMap<ObjectId, Arc<MeshPick>>,
     /// Indexes being built in the background for shapes that are new.
-    building: HashMap<ObjectId, (Arc<scene::Mesh>, std::thread::JoinHandle<MeshPick>)>,
+    building: HashMap<ObjectId, (Arc<scene::Mesh>, Building)>,
+    /// Shapes whose indexing went wrong, each with the empty index that
+    /// stands for it until the shape changes.
+    given_up: HashMap<ObjectId, (Arc<scene::Mesh>, Arc<MeshPick>)>,
     /// Whether a drag is under way: the scene stays as it was when the
     /// drag began (what moves is never a snap target, so nothing it holds
     /// goes out of date), and nothing is looked up under the mouse.
@@ -275,6 +281,10 @@ impl ComponentTracker {
             if item.shown.face_count() < BACKGROUND_FROM {
                 continue;
             }
+            // Indexing it went wrong: not tried again while it stays so.
+            if self.gave_up(item).is_some() {
+                continue;
+            }
             let known = self.picks.get(&item.id).is_some_and(|p| {
                 Arc::ptr_eq(p.mesh(), &item.shown) || p.mesh().same_structure(&item.shown)
             });
@@ -291,9 +301,11 @@ impl ComponentTracker {
             }
             let mesh = Arc::clone(&item.shown);
             let handle = std::thread::spawn(move || {
-                let pick = MeshPick::new(Arc::clone(&mesh));
-                let _ = mesh.topology();
-                pick
+                scene::caught(|| {
+                    let pick = MeshPick::new(Arc::clone(&mesh));
+                    let _ = mesh.topology();
+                    pick
+                })
             });
             self.building
                 .insert(item.id, (Arc::clone(&item.shown), handle));
@@ -320,17 +332,33 @@ impl ComponentTracker {
             && (Arc::ptr_eq(mesh, &item.shown)
                 || (handle.is_finished() && mesh.same_structure(&item.shown)))
             && let Some((mesh, handle)) = self.building.remove(&item.id)
-            && let Ok(pick) = handle.join()
         {
-            if Arc::ptr_eq(&mesh, &item.shown) {
-                return Arc::new(pick);
+            if let Ok(Ok(pick)) = handle.join() {
+                if Arc::ptr_eq(&mesh, &item.shown) {
+                    return Arc::new(pick);
+                }
+                return Arc::new(pick.moved(Arc::clone(&item.shown)));
             }
-            return Arc::new(pick.moved(Arc::clone(&item.shown)));
+            // It went wrong: nothing on this shape can be pointed at until
+            // it changes. Working it out here would end the app.
+            let nothing = Arc::new(MeshPick::new(Arc::new(mesh::Mesh::default())));
+            self.given_up
+                .insert(item.id, (Arc::clone(&item.shown), nothing));
+        }
+        if let Some(nothing) = self.gave_up(item) {
+            return nothing;
         }
         match self.picks.get(&item.id) {
             Some(kept) => Arc::new(kept.moved(Arc::clone(&item.shown))),
             None => Arc::new(MeshPick::new(Arc::clone(&item.shown))),
         }
+    }
+
+    /// The empty index of a shape whose indexing went wrong, while it is
+    /// that shape still.
+    fn gave_up(&self, item: &DrawItem) -> Option<Arc<MeshPick>> {
+        let (mesh, nothing) = self.given_up.get(&item.id)?;
+        Arc::ptr_eq(mesh, &item.shown).then(|| Arc::clone(nothing))
     }
 
     /// The overlay as last built.
@@ -993,6 +1021,27 @@ mod tests {
         let light = heavy_drawing(2, Arc::new(PrimitiveKind::Cube.standard().mesh()));
         tracker.prepare(&light);
         assert!(tracker.building.is_empty());
+    }
+
+    #[test]
+    fn a_shape_whose_indexing_goes_wrong_is_tried_once_and_nothing_on_it_is_found() {
+        let ball = Arc::new(mesh::samples::heavy_ball(60_000, 100.0));
+        let drawing = heavy_drawing(1, Arc::clone(&ball));
+        let mut tracker = ComponentTracker::default();
+        let broken = std::thread::spawn(|| Err("a fault".to_string()));
+        tracker
+            .building
+            .insert(ObjectId::from_raw(3), (Arc::clone(&ball), broken));
+        let pointer = pointer_at(Vec3::new(0.0, -100.0, 100.0));
+        let scene = tracker.pick_scene(&drawing);
+        let under = scene.object_under(&pointer.camera, pointer.size, pointer.at);
+        assert!(under.is_none());
+        tracker.prepare(&drawing);
+        assert!(tracker.building.is_empty(), "not started again");
+        // Another shape is indexed as ever.
+        let next = heavy_drawing(2, Arc::new(mesh::samples::heavy_ball(60_000, 90.0)));
+        tracker.prepare(&next);
+        assert_eq!(tracker.building.len(), 1);
     }
 
     #[test]

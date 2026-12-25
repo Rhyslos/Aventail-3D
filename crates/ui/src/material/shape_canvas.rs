@@ -30,7 +30,7 @@ mod assembly;
 mod changes;
 mod geometry;
 mod list;
-mod paint;
+pub(crate) mod paint;
 mod panels;
 mod pointer;
 mod rows;

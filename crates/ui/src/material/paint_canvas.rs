@@ -109,6 +109,11 @@ pub(crate) struct PaintCanvas {
 }
 
 impl PaintCanvas {
+    /// Lets go of its pictures; they are made again when next shown.
+    pub(crate) fn forget_pictures(&mut self) {
+        self.textures = PaintTextures::default();
+    }
+
     pub(crate) fn new(node: BoxId) -> Self {
         Self {
             node,

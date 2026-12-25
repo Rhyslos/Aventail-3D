@@ -9,7 +9,7 @@
 //! never queues up work.
 
 use egui::{ColorImage, Context, TextureHandle, TextureOptions};
-use matgraph::{BoxId, Evaluation, Evaluator, Graph, Registry, Size, Value};
+use matgraph::{BoxId, Evaluation, Evaluator, Graph, Refusal, Registry, Size, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -116,7 +116,13 @@ impl Worker {
                     while let Ok(newer) = take.try_recv() {
                         job = newer;
                     }
-                    let evaluation = job.what.run(&mut evaluator, job.size);
+                    // One that goes wrong says so on its boxes, and isn't
+                    // tried again until the graph changes.
+                    let run = || job.what.run(&mut evaluator, job.size);
+                    let evaluation = scene::caught(run).unwrap_or_else(|why| {
+                        evaluator = Evaluator::new();
+                        Evaluation::refused(&job.what.graph, &Refusal::new(why))
+                    });
                     let done = Done {
                         number: job.number,
                         evaluation,

@@ -46,6 +46,31 @@ impl Planned {
     }
 }
 
+/// The work of the modifiers in `plan`, one after another, the first
+/// starting from `start`. Each works on what the one before it makes: its
+/// work on `start` is multiplied by how much bigger the shape has grown by
+/// then. An array of 300 makes the bevel after it 300 times the work.
+fn chained_work(plan: &[Planned], start: &Mesh, purpose: Purpose) -> usize {
+    let faces = start.face_count().max(1) as f64;
+    let mut grown = 1.0f64;
+    let mut work = 0.0f64;
+    for (place, planned) in plan.iter().enumerate() {
+        let (kind, sources) = (&planned.kind, &planned.sources);
+        work += kind.work_with(start, purpose, sources) as f64 * grown;
+        // What the last one makes, nothing works on.
+        if place + 1 < plan.len() {
+            let made = kind.polygons_made(start, purpose, sources, false) as f64 / faces;
+            // One that would make too much is refused, and passes on what
+            // it got.
+            if made * grown * faces <= crate::MAX_SHAPE_POLYGONS as f64 {
+                grown *= made;
+            }
+        }
+    }
+    // (A number too big for a usize becomes the biggest.)
+    work as usize
+}
+
 impl StackCache {
     /// The work of `plan` on `input` after `done`, kept from the last time
     /// it was asked for when nothing has changed since, else worked out
@@ -70,10 +95,7 @@ impl StackCache {
             return kept.work;
         }
         let start = last_shape(input, done);
-        let work = plan
-            .iter()
-            .map(|p| p.kind.work_with(&start, key.1, &p.sources))
-            .fold(0, usize::saturating_add);
+        let work = chained_work(plan, &start, key.1);
         estimates.insert(
             key,
             Estimate {

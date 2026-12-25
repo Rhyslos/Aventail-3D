@@ -28,6 +28,8 @@ So keep saving as usual. Backups cover the minutes between your saves.
 
    After any of these, that work's old copies are deleted. If two runs crashed (two windows open, say), or several [tabs](working-on-several-projects.md) had unsaved work, the app asks about each in turn, and each piece of work you restore gets a tab of its own. If you close the app before you've answered them all, the ones left are asked about at the next start.
 
+A copy made while a save was still running is offered too, as it can hold work the save doesn't.
+
 A restored copy is protected straight away: it is copied into this run's own backups before the old copy is deleted, so if the app crashes again before you save, the next start offers it again. If it can't be copied (a full disk, say), the status bar says so and the old copy stays.
 
 ### The emergency copy
@@ -39,6 +41,12 @@ You don't have to do anything. At the next start, **Recover unsaved work?** list
 Why "a moment before" and not the very last thing you did: a crash usually happens *during* something, such as halfway through an edit. Work caught halfway could be broken, so the app instead keeps a copy of your scene from between two steps, when it is always whole, refreshed whenever it changes (at most twice a second). That copy is what the emergency copy saves.
 
 What it can't cover: a power cut, the computer freezing, or the app being ended from outside (Task Manager's *Details* tab, `taskkill /F`). Then there is no moment to save anything, and the backup copies from the timer are what you get back. It is also only made when there is unsaved work: if everything was saved, there is nothing to rescue, and your project file is as you left it.
+
+### When the graphics card stops
+
+Now and then the graphics card stops answering: its driver updates or restarts itself, a laptop changes cards, or a remote session takes over the screen. The app's window then closes and opens again by itself, usually within seconds, and the status bar says *The graphics card stopped answering … Nothing is lost.* Every tab is as it was, with its undo steps and unsaved work. The shapes may take a moment to show, as they are sent to the card again.
+
+If it keeps happening (five times within two minutes), the app saves an emergency copy of what isn't saved, says so and closes. Restarting the computer or updating the graphics driver usually helps.
 
 **Changing how backups are made:** open **Edit → Settings…** (Ctrl + ,) and choose **Autosave**.
 

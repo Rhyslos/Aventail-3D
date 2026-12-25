@@ -94,6 +94,7 @@ Keys can't be changed yet; custom keys are planned.
 - **Tip:** the window opens big, sized to fit your screen (on a very wide monitor it stays about twice as wide as it is tall, so it doesn't stretch). Everything in it, keys and text alike, grows and shrinks with it: drag its corner to make it bigger or smaller, and move it by its title.
 - **Tip:** a key with several marks does several jobs: Esc, for example, deselects, cancels a drag, cancels a slit, closes menus and windows, and stops a running script. Point at it to see which is which.
 - **Problem:** typing in the search field does nothing in the viewport. **Why:** while you type there, keys go to the field, not the tools. **Fix:** click the viewport to use the keys again.
+- **Problem:** a key does nothing while you drag or paint. **Why:** in the middle of a drag only the keys that belong to it count, so a key pressed by accident can't upset it: **Esc** cancels, **Shift + X**, **Y** or **Z** locks the gizmo to an axis, and **[** and **]** change a brush's size. **Fix:** let go of the mouse button, then press the key.
 - **Problem:** a key doesn't work in some mode. **Why:** many keys belong to a mode. **Fix:** check its coloured dot: orange keys work in the Points, Edges and Polygons modes, purple ones in the Model mode.
 - **Problem:** the drawn keyboard isn't mine. **Fix:** pick yours from the **Keyboard** list. If yours isn't there, pick the closest: the letters are what matter, and they're the same on most keyboards that use the same alphabet.
 

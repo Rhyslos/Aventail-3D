@@ -114,8 +114,9 @@ impl FileJobs {
         let document = copy_of(workbench);
         let revision = workbench.document().revision();
         let work = FileWork::Saving(path.clone());
+        let known = workbench.expected_on_disk(&path);
         self.start(workbench, work, move || {
-            let outcome = project::save_work(&document, &path, export.as_ref());
+            let outcome = project::save_work(&document, &path, export.as_ref(), known.as_ref());
             Done::Saved {
                 path,
                 revision,
