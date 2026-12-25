@@ -270,3 +270,29 @@ fn the_real_shapes_surface_goes_when_nothing_is_hidden_any_more() {
     rename(&mut harness, "Whole");
     assert_eq!(real(&harness), 0);
 }
+
+#[test]
+fn a_deleted_shapes_index_is_let_go_of_in_every_mode() {
+    // Every heavy shape is indexed for picking as it appears; in the modes
+    // that pick nothing, those of deleted shapes stayed for good.
+    for mode in [Mode::Model, Mode::Paint, Mode::Points] {
+        let mut heavy = cube_at(0.0, 0.0);
+        heavy.kind = ObjectKind::Mesh(Arc::new(mesh::samples::heavy_ball(60_000, 50.0)));
+        let (mut harness, ids) = painting_beside(vec![heavy]);
+        harness.state_mut().workbench.mode = mode;
+        let doc = harness.state_mut().workbench.document_mut();
+        doc.set_selection(ids.clone());
+        harness.run();
+        point_at(&mut harness, Vec3::new(0.0, 0.0, 50.0));
+        let indexed = |h: &H| h.state().workbench.components.indexed();
+        assert!(indexed(&harness) > 0, "{mode:?}");
+        let doc = harness.state_mut().workbench.document_mut();
+        doc.execute(Command::Delete(ids)).unwrap();
+        harness.run();
+        assert_eq!(indexed(&harness), 0, "{mode:?}");
+        // Undo shows and indexes it again.
+        harness.state_mut().workbench.document_mut().undo().unwrap();
+        harness.run();
+        assert!(indexed(&harness) > 0, "{mode:?}");
+    }
+}
