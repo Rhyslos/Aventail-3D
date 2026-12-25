@@ -219,8 +219,9 @@ pub struct ObjImport {
     pub objects: Vec<ImportedObject>,
     /// Lines of kinds the app doesn't read (curves, groups of settings).
     pub skipped_lines: usize,
-    /// Polygons left out: fewer than three different points, or a point,
-    /// UV or normal that isn't in the file.
+    /// Polygons left out: fewer than three different points, a point
+    /// farther out than [`FARTHEST`], or a point, UV or normal that isn't
+    /// in the file.
     pub skipped_polygons: usize,
     /// The `.mtl` files the file names (`mtllib`), as written.
     pub material_files: Vec<String>,
@@ -303,6 +304,13 @@ pub fn read_mtl(text: &str) -> HashMap<String, [f32; 3]> {
     colours
 }
 
+/// The farthest from the middle a point may be on any axis, in
+/// centimetres: ten million kilometres. Past this a number is a mistake in
+/// the file, and near the largest a computer's numbers go to, turning
+/// metres into centimetres or measuring the shape makes it infinite: a
+/// project holding such a point can't be saved.
+pub const FARTHEST: f32 = 1.0e12;
+
 /// Why an OBJ file couldn't be read, in plain words.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ObjError {
@@ -315,6 +323,9 @@ pub enum ObjError {
     },
     /// It holds more than the app can take.
     TooLarge,
+    /// It holds polygons, but none the app can make: each has a point
+    /// that is missing or impossibly far away, or fewer than three.
+    Unusable,
 }
 
 impl std::fmt::Display for ObjError {
@@ -325,6 +336,10 @@ impl std::fmt::Display for ObjError {
                 f.write_str(&trf!("line {} holds a number that isn't real", line))
             }
             Self::TooLarge => f.write_str(tr(crate::limits::TOO_MUCH)),
+            Self::Unusable => f.write_str(tr(
+                "none of its polygons can be used: their points are missing or impossibly \
+                 far away",
+            )),
         }
     }
 }
@@ -420,6 +435,7 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
         }
         Ok(values)
     };
+    let near = |p: Vec3| p.is_finite() && p.abs().max_element() <= FARTHEST;
     for (number, raw) in text.lines().enumerate() {
         let line = number + 1;
         let content = raw.split('#').next().unwrap_or_default();
@@ -438,7 +454,9 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
                 uvs.push(Vec2::new(t[0], t.get(1).copied().unwrap_or(0.0)));
             }
             "vn" => {
-                let n = numbers(rest, 3, line)?;
+                // One that isn't a real number (some programs write "nan"
+                // for a polygon with no area) is no normal: a zero one.
+                let n = numbers(rest, 3, line).unwrap_or_default();
                 let get = |i: usize| n.get(i).copied().unwrap_or(0.0);
                 normals.push(
                     from_file
@@ -490,7 +508,7 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
                         Some(n) => index(n, normals.len()).map(Some),
                     };
                     match (v, t, n) {
-                        (Some(v), Some(t), Some(n)) => corners.push((v, t, n)),
+                        (Some(v), Some(t), Some(n)) if near(points[v]) => corners.push((v, t, n)),
                         _ => broken = true,
                     }
                 }
@@ -564,7 +582,11 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
         }
     }
     if out.objects.is_empty() {
-        return Err(ObjError::Empty);
+        return Err(if out.skipped_polygons > 0 {
+            ObjError::Unusable
+        } else {
+            ObjError::Empty
+        });
     }
     Ok(out)
 }
@@ -648,7 +670,10 @@ fn build(
         for i in 0..n {
             let (a, _, na) = corners[i];
             let (b, _, nb) = corners[(i + 1) % n];
-            let normal = |k: Option<usize>| k.and_then(|k| normals.get(k).copied());
+            let normal = |k: Option<usize>| {
+                k.and_then(|k| normals.get(k).copied())
+                    .filter(|n| *n != Vec3::ZERO)
+            };
             seen.entry(EdgeKey::new(a, b))
                 .or_default()
                 .push((a, normal(na), b, normal(nb)));

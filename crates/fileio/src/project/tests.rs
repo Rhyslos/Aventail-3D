@@ -3722,6 +3722,36 @@ fn too_many_objects_edits_or_polygons_are_refused_with_the_limit() {
 }
 
 #[test]
+fn a_project_with_more_edits_than_one_script_run_leaves_can_be_saved() {
+    // The December 2026 review: past 100,000 edits a project couldn't be
+    // saved at all.
+    let mut doc = Document::new();
+    doc.execute(Command::Create(ObjectKind::Primitive(
+        PrimitiveKind::Cube.standard(),
+    )))
+    .unwrap();
+    let id = doc.selection()[0];
+    let move_point = |i: u32| Command::Record {
+        id,
+        operation: scene::Operation::MovePoints {
+            points: vec![VertexId::from_raw(i % 8)],
+            offset: Vec3::new(0.001, 0.0, 0.0),
+            anchors: None,
+            keep_texture: false,
+        },
+    };
+    let start = std::time::Instant::now();
+    let changes = (0..100_001).map(|i| scene::Change::Command(move_point(i)));
+    doc.execute_batch(changes, "Many").unwrap();
+    println!("recorded in {:?}", start.elapsed());
+    let bytes = to_bytes(&doc).unwrap();
+    println!("saved {} bytes by {:?}", bytes.len(), start.elapsed());
+    let back = from_bytes(&bytes).unwrap();
+    let stack = |d: &Document| d.scene().object(id).unwrap().stack.operation_count();
+    assert_eq!((stack(&doc), stack(&back)), (100_001, 100_001));
+}
+
+#[test]
 fn a_file_that_unpacks_to_too_much_is_refused() {
     use std::io::Write;
     // A few kilobytes that unpack to more than the limit (a "zip bomb"),

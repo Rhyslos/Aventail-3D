@@ -23,7 +23,7 @@ Smaller loose ends (S4):
    - **memory budget:** every list in the file model is a `Bounded` list. It saves exactly like a plain list, so old files are unchanged. While it is read, each item is paid for from a 2 GB budget for the whole file, before room is made for it. A list claiming more items than the budget allows is refused at once.
    - **counts**, checked before anything is built:
      - up to 100,000 objects;
-     - up to 100,000 recorded edits;
+     - up to a million recorded edits (100,000 until 2026-12-25: a script may make 100,000 changes in one run, so a person could pass it, and the project then couldn't be saved);
      - about 30 million polygons before edits (plain meshes as stored, primitives estimated from their settings with `Primitive::polygon_estimate`, which never under-counts).
 
    Hitting a limit gives a plain message ("the file is damaged: it holds more than the app can open…"), never a crash. The limits are far above anything made in the app: the heavy-mesh check's 3-million-polygon project unpacks to about 90 MB, and opens in the same 0.6 s as before.

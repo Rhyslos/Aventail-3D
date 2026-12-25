@@ -40,8 +40,11 @@ pub const MAX_UNPACKED: u64 = 512 << 20;
 pub const MAX_MEMORY: usize = 2 << 30;
 /// The most objects a project may hold.
 pub const MAX_OBJECTS: usize = 100_000;
-/// The most recorded edits a project may hold, in all its objects.
-pub const MAX_EDITS: usize = 100_000;
+/// The most recorded edits a project may hold, in all its objects: far
+/// more than anyone records by hand, and than several of the largest
+/// script runs (100 000 changes each) leave behind. It was 100 000, which
+/// one such run passes, and the project then couldn't be saved.
+pub const MAX_EDITS: usize = 1_000_000;
 /// The most polygons a project's shapes may have before their edits, in
 /// all, estimated from primitives' settings and counted for plain meshes.
 pub const MAX_POLYGONS: usize = 30_000_000;
