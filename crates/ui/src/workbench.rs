@@ -645,6 +645,8 @@ pub struct Workbench {
     pub(crate) live: live_preview::LivePreview,
     /// The question asked before dissolving across a sharp corner.
     dissolve_question: Option<cleaning::DissolveQuestion>,
+    /// Whether the tabs' own question is open over this one.
+    tabs_asking: bool,
     /// The change the gizmo drag last showed, so an unchanged frame does
     /// nothing.
     gizmo_shown: Option<tools::Change>,
@@ -800,6 +802,7 @@ impl Workbench {
             shared_look: shared_paint::SharedLook::default(),
             live: live_preview::LivePreview::default(),
             dissolve_question: None,
+            tabs_asking: false,
             gizmo_shown: None,
             coordinates_session: None,
             sessions: 0,
@@ -949,6 +952,8 @@ impl Workbench {
         // stop it (decision 0301), before any other key takes Esc; what
         // the Scripts panel asked for joins the actions straight away.
         self.poll_scripts(ui.ctx());
+        // While a question is asked, keys answer it and nothing behind it.
+        let mut held_keys = self.keys_for_questions(ui.ctx());
         self.script_keys(ui);
         actions.append(&mut self.queued);
         self.update_edges_switch();
@@ -966,7 +971,8 @@ impl Workbench {
         // The shape list goes first: while it is open, Esc closes it
         // rather than deselecting.
         // While "Save changes?" (or the dissolve question) is asked, keys
-        // answer it, not the scene.
+        // answer it, not the scene (nor any key press while a question is
+        // open: see `questions`).
         if self.file.asking.is_none() && self.dissolve_question.is_none() {
             // A window open (Settings, Keys, Export…) takes the keys too: the
             // tool menu and shape list don't open over it (decision 0126).
@@ -1588,6 +1594,11 @@ impl Workbench {
         self.bake_window(ui.ctx());
         self.baker_window(ui.ctx(), &mut actions);
         self.look_wrong_window(ui.ctx());
+        // The scripts' questions are drawn with their windows; the others
+        // come after every ordinary window.
+        if self.scripts.asking() {
+            held_keys.give_back(ui.ctx());
+        }
         self.script_windows(ui.ctx());
         self.sharing_windows(ui.ctx());
         self.export_window(ui.ctx(), &mut actions);
@@ -1598,6 +1609,7 @@ impl Workbench {
         if self.target_pick.is_some() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         }
+        held_keys.give_back(ui.ctx());
         self.dissolve_question_window(ui.ctx());
         self.sculpt_question_window(ui.ctx());
         self.remesh_windows(ui.ctx());
@@ -2001,6 +2013,9 @@ mod quad_tests;
 #[cfg(test)]
 mod quadify_tests;
 mod quadifying;
+mod questions;
+#[cfg(test)]
+mod questions_tests;
 #[cfg(test)]
 mod review_fix_tests;
 #[cfg(test)]
@@ -2057,6 +2072,8 @@ mod heavy_script_check;
 #[cfg(test)]
 mod heavy_sculpt_check;
 #[cfg(test)]
+mod landing_tests;
+#[cfg(test)]
 mod lighting_tests;
 #[cfg(test)]
 mod look_wrong_tests;
@@ -2070,8 +2087,6 @@ mod object_tests;
 mod outline_tests;
 #[cfg(test)]
 mod paint_bake_tests;
-#[cfg(test)]
-mod landing_tests;
 #[cfg(test)]
 mod paint_graph_tests;
 #[cfg(test)]

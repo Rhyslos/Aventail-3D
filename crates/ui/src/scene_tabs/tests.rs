@@ -854,3 +854,32 @@ fn restored_work_gets_a_tab_of_its_own_and_the_next_question_follows() {
     assert!(tabs.active().is_asking_to_recover());
     let _ = other;
 }
+
+#[test]
+fn keys_answer_the_list_of_unsaved_projects_not_the_scene_behind() {
+    // The December 2026 review: Delete behind "Save changes before
+    // closing?" deleted the selected object.
+    let mut harness = harness();
+    add_cube(&mut harness);
+    harness.state_mut().tabs.add_tab();
+    add_cube(&mut harness);
+    assert!(!harness.state_mut().tabs.request_close());
+    harness.run();
+    assert!(harness.query_by_label(QUIT_TITLE).is_some());
+    for key in [Key::Delete, Key::W, Key::Num2] {
+        harness.key_press(key);
+        harness.run();
+    }
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::N);
+    harness.run();
+    assert_eq!(objects(&harness), 1);
+    assert_eq!(harness.state().tabs.len(), 2);
+    assert!(harness.query_by_label(QUIT_TITLE).is_some());
+    // Esc answers it, and the keys work again.
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.query_by_label(QUIT_TITLE).is_none());
+    harness.key_press(Key::Delete);
+    harness.run();
+    assert_eq!(objects(&harness), 0);
+}

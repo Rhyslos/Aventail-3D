@@ -61,7 +61,7 @@ pub(super) struct Remeshing {
     /// A remesh under way.
     running: Option<Running>,
     /// A heavy remesh waiting for its question's answer.
-    asking: Option<Order>,
+    pub(super) asking: Option<Order>,
     /// Each shape's projected area, by object and the shape it was worked
     /// out for (the pointer of its `Arc`).
     areas: HashMap<(ObjectId, usize), f64>,

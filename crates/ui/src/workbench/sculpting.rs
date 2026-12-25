@@ -117,7 +117,7 @@ pub(super) struct Sculpting {
     /// modifiers, per object, while the project is open.
     answered: HashMap<ObjectId, Under>,
     /// The object the question is being asked about.
-    asking: Option<ObjectId>,
+    pub(super) asking: Option<ObjectId>,
     /// The keys held, as last seen.
     pub(super) modifiers: Modifiers,
     /// A box or lasso mask being drawn (decision 0310).

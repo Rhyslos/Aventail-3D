@@ -358,8 +358,10 @@ impl SceneTabs {
         }
         let id = self.active_id();
         let strip = self.strip();
+        let listing = self.quitting == Some(Quitting::Listing);
         let workbench = self.active_mut();
         workbench.set_tab_strip(strip);
+        workbench.set_tabs_asking(listing);
         let actions = workbench.show(ui, renderer);
         let events = workbench
             .take_tab_strip()
