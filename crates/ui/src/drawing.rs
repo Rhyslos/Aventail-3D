@@ -378,6 +378,8 @@ pub(crate) struct DrawingCache {
     /// modifier is being worked out, or they are being sculpted without
     /// them.
     unsettled: std::collections::BTreeSet<ObjectId>,
+    /// Shapes without their hidden polygons, made once.
+    without_hidden: hiding::HidingCache,
 }
 
 impl DrawingCache {
@@ -397,6 +399,7 @@ impl DrawingCache {
         self.lodding.clear();
         self.whole.clear();
         self.unsettled.clear();
+        self.without_hidden.clear();
     }
 
     /// Object `id`'s real shape, where the drawing shows something less:
@@ -429,7 +432,7 @@ impl DrawingCache {
             .chain(self.last_lod.values())
             .map(|m| m.memory_size() as u64)
             .sum::<u64>();
-        let held = meshes + self.composites.memory_size();
+        let held = meshes + self.composites.memory_size() + self.without_hidden.memory_size();
         self.forget();
         // The version keeps counting up, as for a new document.
         let version = self.summary.drawing.version;
@@ -576,7 +579,7 @@ impl DrawingCache {
             let hardness = scene
                 .object(own)
                 .map_or(mesh::Hardness::Marked, |o| o.hardness);
-            let shown = hidden.shown(id, &shape.mesh);
+            let shown = self.without_hidden.shown(hidden, id, &shape.mesh);
             // Cut by its booleans, if they work (decision 0135).
             let cut = self.cut_of(scene, id);
             let mut whole = None;
@@ -597,9 +600,7 @@ impl DrawingCache {
                     whole = Some(scene.mirrored_shape(id, Arc::clone(&shape.mesh)));
                 }
                 let cut = cut.unwrap_or_else(|| Arc::clone(&shown));
-                scene
-                    .with_mirror(id, &cut)
-                    .map_or_else(|| Arc::clone(&cut), Arc::new)
+                self.without_hidden.mirrored(scene, id, cut)
             };
             // A level of detail shown in its place (decision 0155).
             let drawn = if self.sculpting == Some(id) {
@@ -686,6 +687,9 @@ impl DrawingCache {
                 mask: None,
             });
         }
+        // A deleted object, or one out of sight, keeps nothing here.
+        self.without_hidden
+            .keep_only(|id| scene.is_shown(id) && hidden.faces.contains_key(&id));
         // Each live mirror's planes, once, around the objects that use
         // them.
         let mut mirrors: Vec<MirrorPlane> = Vec::new();
@@ -832,6 +836,7 @@ impl DrawingCache {
 }
 
 mod bounds;
+mod hiding;
 mod levels;
 mod lod;
 mod stack;
