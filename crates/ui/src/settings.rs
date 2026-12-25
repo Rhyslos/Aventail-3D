@@ -9,6 +9,7 @@
 use crate::autosave::{AutosaveSettings, COPIES, MINUTES};
 use crate::dialog::{self, Dialog};
 use crate::kit::{KIT_SNAP_HELP, KIT_SNAP_LABEL};
+use crate::number_field::{NumberField, NumberSlider};
 use crate::selecting::SelectKeys;
 use crate::text::tr;
 use crate::theme::{self, Accent};
@@ -276,7 +277,7 @@ fn scripts(ui: &mut Ui, values: &mut Values<'_>) {
     let settings = &mut *values.scripts;
     dialog::row(ui, tr(SCRIPT_TIME_LABEL), |ui| {
         let response = ui.add(
-            egui::DragValue::new(&mut settings.time_seconds)
+            NumberField::new(&mut settings.time_seconds)
                 .range(TIME_RANGE)
                 .speed(0.5)
                 .custom_formatter(|n, _| {
@@ -298,7 +299,7 @@ fn scripts(ui: &mut Ui, values: &mut Values<'_>) {
     });
     dialog::row(ui, tr(SCRIPT_MEMORY_LABEL), |ui| {
         let response = ui.add(
-            egui::DragValue::new(&mut settings.memory_mb)
+            NumberField::new(&mut settings.memory_mb)
                 .range(MEMORY_RANGE)
                 .speed(4.0)
                 .suffix(tr(" MB")),
@@ -324,7 +325,7 @@ pub(crate) fn parse_seconds(text: &str) -> Option<f64> {
         Some(number) => (number, true),
         None => (text.strip_suffix('s').unwrap_or(&text), false),
     };
-    let n: f64 = number.trim().parse().ok()?;
+    let n = crate::number_field::read(number)?;
     let n = if minutes { n * 60.0 } else { n };
     n.is_finite().then_some(n)
 }
@@ -822,7 +823,7 @@ fn viewport(ui: &mut Ui, values: &mut Values<'_>) {
     ui.horizontal(|ui| {
         ui.label(tr("Turns snap every"));
         ui.add(
-            egui::DragValue::new(&mut snap.angle)
+            NumberField::new(&mut snap.angle)
                 .range(1.0..=90.0)
                 .speed(0.5)
                 .suffix("°"),
@@ -831,7 +832,7 @@ fn viewport(ui: &mut Ui, values: &mut Values<'_>) {
         let mut percent = snap.scale * 100.0;
         if ui
             .add(
-                egui::DragValue::new(&mut percent)
+                NumberField::new(&mut percent)
                     .range(1.0..=100.0)
                     .speed(0.5)
                     .suffix("%"),
@@ -893,7 +894,7 @@ fn autosave(ui: &mut Ui, values: &mut Values<'_>) {
                 tr(" minutes")
             };
             ui.add(
-                egui::DragValue::new(&mut settings.minutes)
+                NumberField::new(&mut settings.minutes)
                     .range(MINUTES)
                     .speed(0.2)
                     .suffix(unit),
@@ -908,7 +909,7 @@ fn autosave(ui: &mut Ui, values: &mut Values<'_>) {
                 tr(" copies")
             };
             ui.add(
-                egui::DragValue::new(&mut settings.copies)
+                NumberField::new(&mut settings.copies)
                     .range(COPIES)
                     .speed(0.2)
                     .suffix(unit),
@@ -999,7 +1000,7 @@ fn look(ui: &mut Ui, values: &mut LookValues<'_>) {
                 (tr("Grid colour"), &mut custom.grid),
             ] {
                 ui.label(name);
-                let response = egui::color_picker::color_edit_button_srgb(ui, colour);
+                let response = crate::number_field::colour_button(ui, colour);
                 response.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::WidgetType::ColorButton, true, name)
                 });
@@ -1044,7 +1045,7 @@ fn look(ui: &mut Ui, values: &mut LookValues<'_>) {
                 ),
             ] {
                 ui.label(name).on_hover_text(help);
-                let response = ui.add(egui::Slider::new(value, 0.0..=high).max_decimals(2));
+                let response = ui.add(NumberSlider::new(value, 0.0..=high).max_decimals(2));
                 response.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, name)
                 });

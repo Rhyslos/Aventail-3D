@@ -19,6 +19,7 @@
 
 use super::MaterialEditor;
 use super::shape_canvas::ShapeView;
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
 use crate::viewport::{BrushCapture, BrushEvent};
@@ -519,7 +520,7 @@ impl MaterialEditor {
             ));
         if p.underlay != Underlay::Nothing {
             ui.add(
-                egui::Slider::new(&mut p.underlay_strength, 0.0..=1.0)
+                NumberSlider::new(&mut p.underlay_strength, 0.0..=1.0)
                     .show_value(false)
                     .text(tr("Faint")),
             );

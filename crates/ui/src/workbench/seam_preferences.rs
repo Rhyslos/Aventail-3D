@@ -10,6 +10,7 @@
 use super::Workbench;
 use super::joining::counted;
 use super::seams::{border_of, ends};
+use crate::number_field::NumberField;
 use crate::palette::Mode;
 use crate::text::tr;
 use mesh::Anchors;
@@ -202,7 +203,7 @@ impl Workbench {
         ui.horizontal(|ui| {
             ui.label(tr(BUDGET_VALUE_LABEL));
             ui.add(
-                egui::DragValue::new(&mut self.uv_settings.piece_budget)
+                NumberField::new(&mut self.uv_settings.piece_budget)
                     .range(scene::BUDGET_RANGE)
                     .speed(0.01)
                     .max_decimals(2)

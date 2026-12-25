@@ -3,6 +3,7 @@
 
 use super::fields::{Value, fields};
 use super::{AttributesPanel, FIELD_WIDTH, LABEL_WIDTH, label, stepper};
+use crate::number_field::NumberField;
 use crate::objects::{DocRequest, kind_icon};
 use crate::text::tr;
 use crate::theme;
@@ -249,7 +250,7 @@ pub(super) fn smoothing_row(
             let mut value = angle;
             let response = ui
                 .add(
-                    egui::DragValue::new(&mut value)
+                    NumberField::new(&mut value)
                         .range(0.0..=180.0)
                         .speed(0.5)
                         .suffix("°"),

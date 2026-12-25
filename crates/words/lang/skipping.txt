@@ -35,6 +35,7 @@ ui/src/material/preview_picture.rs 2
 ui/src/material/shape_canvas/variety.rs 2
 ui/src/material/stamp_rows.rs 1
 ui/src/material/starters.rs 2
+ui/src/number_field.rs 3
 ui/src/paint_bar.rs 3
 ui/src/paint_layers.rs 6
 ui/src/paint_layers/bakes.rs 1

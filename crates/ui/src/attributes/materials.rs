@@ -134,7 +134,7 @@ impl AttributesPanel {
                     // Its colour.
                     let mut bytes = to_bytes(material.color);
                     let swatch = ui.add_enabled_ui(!instance, |ui| {
-                        egui::color_picker::color_edit_button_srgb(ui, &mut bytes)
+                        crate::number_field::colour_button(ui, &mut bytes)
                     });
                     let swatch = swatch.inner;
                     let name = material.name.clone();

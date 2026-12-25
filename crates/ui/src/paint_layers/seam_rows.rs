@@ -5,6 +5,7 @@
 //! while the Blend seams tool (9) is in use.
 
 use crate::dialog::help;
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use egui::{RichText, Ui};
 use paint::seam_blend::{MAX_WIDTH, MIN_WIDTH};
@@ -76,7 +77,7 @@ pub(crate) fn show(ui: &mut Ui, view: &SeamView, dragging: &mut bool) -> Option<
         let mut width = view.width;
         let slider = crate::fitting::side_row(ui, tr(WIDTH_LABEL), |ui| {
             ui.add(
-                egui::Slider::new(&mut width, MIN_WIDTH..=MAX_WIDTH)
+                NumberSlider::new(&mut width, MIN_WIDTH..=MAX_WIDTH)
                     .suffix(tr(" px"))
                     .max_decimals(0),
             )

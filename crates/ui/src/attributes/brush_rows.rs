@@ -5,6 +5,7 @@
 
 use super::folds::fold;
 use super::{AttributesPanel, label, section, stepper};
+use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Ui};
@@ -779,7 +780,7 @@ impl AttributesPanel {
                     let mut turn = self.brush.brush.hue_shift * 360.0;
                     if ui
                         .add(
-                            egui::Slider::new(&mut turn, -180.0..=180.0)
+                            NumberSlider::new(&mut turn, -180.0..=180.0)
                                 .suffix("°")
                                 .max_decimals(0),
                         )
@@ -834,7 +835,7 @@ impl AttributesPanel {
                                 .enumerate()
                             {
                                 let response = ui.add(
-                                    egui::DragValue::new(&mut projection.offset[i])
+                                    NumberField::new(&mut projection.offset[i])
                                         .range(-5000.0..=5000.0)
                                         .speed(1.0),
                                 );

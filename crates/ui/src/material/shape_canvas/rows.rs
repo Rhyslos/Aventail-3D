@@ -3,6 +3,7 @@
 
 use super::report;
 use crate::material::MaterialEditor;
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Ui};
@@ -34,7 +35,7 @@ impl MaterialEditor {
         ui.label(RichText::new(&r.name).color(theme::TEXT_WEAK));
         let mut opacity = r.opacity;
         let slid = crate::dialog::row(ui, tr("Opacity"), |ui| {
-            ui.add(egui::Slider::new(&mut opacity, 0.0..=1.0))
+            ui.add(NumberSlider::new(&mut opacity, 0.0..=1.0))
         });
         if slid.changed() {
             if slid.drag_started() || self.shape_field.is_none() {

@@ -17,6 +17,7 @@
 //!   and size, in pixels or as parts of the square, and a turn, typed;
 //!   each change (or each drag of a number) is one undo step.
 
+use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
 use glam::Vec2;
@@ -340,7 +341,7 @@ pub(crate) fn snap_menu(ui: &mut Ui, snap: &mut UvSnap) {
         ui.checkbox(&mut snap.grid, tr("A grid of"));
         ui.add_enabled(
             snap.grid,
-            egui::DragValue::new(&mut snap.grid_size)
+            NumberField::new(&mut snap.grid_size)
                 .range(GRID_RANGE)
                 .speed(0.001)
                 .max_decimals(3),
@@ -431,8 +432,8 @@ pub(crate) fn exact_menu(
         ui.label(tr("Middle"));
         let mut m = middle * k;
         let speed = if k > 1.0 { 1.0 } else { 0.001 };
-        let du = ui.add(egui::DragValue::new(&mut m.x).speed(speed).max_decimals(3));
-        let dv = ui.add(egui::DragValue::new(&mut m.y).speed(speed).max_decimals(3));
+        let du = ui.add(NumberField::new(&mut m.x).speed(speed).max_decimals(3));
+        let dv = ui.add(NumberField::new(&mut m.y).speed(speed).max_decimals(3));
         dragging |= du.dragged() || dv.dragged();
         if (du.changed() || dv.changed()) && m.is_finite() {
             change = Some(ExactChange::Move(m / k - middle));
@@ -442,11 +443,11 @@ pub(crate) fn exact_menu(
         let mut s = size * k;
         let su = ui.add_enabled(
             size.x > 1e-9,
-            egui::DragValue::new(&mut s.x).speed(speed).max_decimals(3),
+            NumberField::new(&mut s.x).speed(speed).max_decimals(3),
         );
         let sv = ui.add_enabled(
             size.y > 1e-9,
-            egui::DragValue::new(&mut s.y).speed(speed).max_decimals(3),
+            NumberField::new(&mut s.y).speed(speed).max_decimals(3),
         );
         dragging |= su.dragged() || sv.dragged();
         if (su.changed() || sv.changed()) && s.is_finite() {
@@ -469,7 +470,7 @@ pub(crate) fn exact_menu(
     ui.horizontal(|ui| {
         ui.label(tr("Turn by"));
         ui.add(
-            egui::DragValue::new(turn)
+            NumberField::new(turn)
                 .range(-360.0..=360.0)
                 .speed(1.0)
                 .suffix("°"),

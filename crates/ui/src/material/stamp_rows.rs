@@ -13,6 +13,7 @@
 use super::MaterialEditor;
 use super::own_boxes::Target;
 use crate::dialog::help;
+use crate::number_field::NumberField;
 use crate::text::tr;
 use matgraph::stamp::MAX_WEIGHT;
 use matgraph::{BoxId, Graph, GraphBox, GraphEdit, MAX_STAMPS, Stamp, Stamps};
@@ -90,7 +91,7 @@ impl MaterialEditor {
                     }
                     let mut weight = entry.weight;
                     let slider = ui
-                        .add(egui::DragValue::new(&mut weight).range(1..=MAX_WEIGHT))
+                        .add(NumberField::new(&mut weight).range(1..=MAX_WEIGHT))
                         .on_hover_text(tr(
                             "How often: how likely each copy is to pick this stamp. 2 is twice \
                              as likely as 1.",

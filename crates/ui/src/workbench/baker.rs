@@ -9,6 +9,7 @@
 
 use super::bake_prep::{cage_in_the_world, file_safe, spare_slot, stacked_pieces, unique_names};
 use super::{Workbench, WorkbenchAction};
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use bake::maps::{CAGE_RANGE, High, MapKind, MapSettings};
 use egui::Ui;
@@ -1073,7 +1074,7 @@ impl Workbench {
             let mut percent = self.baker.cage * 100.0;
             let response = ui
                 .add(
-                    egui::Slider::new(
+                    NumberSlider::new(
                         &mut percent,
                         CAGE_RANGE.start() * 100.0..=CAGE_RANGE.end() * 100.0,
                     )
@@ -1137,7 +1138,7 @@ impl Workbench {
         if self.baker.godot {
             ui.horizontal(|ui| {
                 ui.label(tr("Roughness"));
-                ui.add(egui::Slider::new(&mut self.baker.roughness, 0.0..=1.0));
+                ui.add(NumberSlider::new(&mut self.baker.roughness, 0.0..=1.0));
                 ui.checkbox(&mut self.baker.metal, tr("Metal"));
             });
             if self.baker.green_down {

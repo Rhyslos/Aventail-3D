@@ -312,6 +312,10 @@ impl Workbench {
                 i.consume_shortcut(&SAVE_SHORTCUT),
             )
         });
+        if new || open || save_as || save {
+            // A number still being typed is part of the project.
+            crate::number_field::finish_typing(ui.ctx());
+        }
         if new {
             self.ask_then(Pending::New, actions);
         }

@@ -535,6 +535,9 @@ pub struct Workbench {
     /// Actions to hand to the app on the next frame (what was waiting for
     /// a save to finish).
     queued: Vec<WorkbenchAction>,
+    /// Esc pressed in a number field, for the frame after its number is
+    /// used.
+    waiting_escape: crate::number_field::WaitingEscape,
     /// How many forgotten undo steps the status bar has already told
     /// about (it says so once, when forgetting starts).
     forgotten_told: bool,
@@ -756,6 +759,7 @@ impl Workbench {
             settings: SettingsWindow::default(),
             file: ProjectFile::default(),
             queued: Vec::new(),
+            waiting_escape: crate::number_field::WaitingEscape::default(),
             shape_picker: ShapePicker::default(),
             tool_menu: ToolMenu::default(),
             search: crate::command_search::CommandSearch::default(),
@@ -929,6 +933,8 @@ impl Workbench {
         }
         let mut actions = Vec::new();
         let revision_at_start = self.document.revision();
+        // A number being typed is used before Esc does anything.
+        self.waiting_escape.begin_frame(ui.ctx());
         // On a Mac, texts say Cmd for Ctrl (decision 0133).
         crate::text::use_mac_keys(ui.ctx().os() == egui::os::OperatingSystem::Mac);
         // The plain page (Paint's and Sculpt's, decision 0311) is calm: a
@@ -1626,6 +1632,10 @@ impl Workbench {
         let mut released = self.released_actions();
         self.hold_file_actions(&mut released);
         actions.append(&mut released);
+        // A number that couldn't be read is said, not guessed at.
+        if let Some(note) = crate::number_field::take_note(ui.ctx()) {
+            self.note = Some(note);
+        }
         // A change made after the views were drawn (paint following the
         // model, made layers, packing) shows in the next frame: ask for it
         // now, or the window would wait for the mouse to move (a review
@@ -2083,6 +2093,8 @@ mod look_wrong_tests;
 mod material_smooth_check;
 #[cfg(test)]
 mod mode_tests;
+#[cfg(test)]
+mod number_field_tests;
 #[cfg(test)]
 mod object_tests;
 #[cfg(test)]

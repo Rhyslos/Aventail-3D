@@ -15,6 +15,7 @@
 use super::report;
 use crate::dialog::help;
 use crate::material::MaterialEditor;
+use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use egui::{Response, Ui};
 use scene::Document;
@@ -91,14 +92,14 @@ impl MaterialEditor {
         }
         let mut amount = edge.amount;
         let a = crate::dialog::row(ui, tr("Amount"), |ui| {
-            ui.add(egui::Slider::new(&mut amount, shapes::edge::AMOUNT))
+            ui.add(NumberSlider::new(&mut amount, shapes::edge::AMOUNT))
                 .on_hover_text(tr("How deep the teeth are: 1 is as deep as they are wide"))
         });
         let mut size_cm = edge.size * cm;
         let range = shapes::edge::SIZE.start() * cm..=shapes::edge::SIZE.end() * cm;
         let s = crate::dialog::row(ui, tr("Tooth size"), |ui| {
             ui.add(
-                egui::Slider::new(&mut size_cm, range)
+                NumberSlider::new(&mut size_cm, range)
                     .logarithmic(true)
                     .suffix(" cm"),
             )
@@ -108,7 +109,7 @@ impl MaterialEditor {
         let mut rolled = false;
         let n = crate::dialog::row(ui, tr("Seed"), |ui| {
             let r = ui
-                .add(egui::DragValue::new(&mut seed))
+                .add(NumberField::new(&mut seed))
                 .on_hover_text(tr("Another number gives other teeth of the same kind"));
             rolled = ui.button("↻").on_hover_text(tr("Roll new teeth")).clicked();
             r
@@ -163,17 +164,17 @@ impl MaterialEditor {
         }
         let mut size = vary.size * 100.0;
         let a = crate::dialog::row(ui, tr("Size ±"), |ui| {
-            ui.add(egui::Slider::new(&mut size, 0.0..=50.0).suffix(" %"))
+            ui.add(NumberSlider::new(&mut size, 0.0..=50.0).suffix(" %"))
                 .on_hover_text(tr("How much bigger or smaller a copy may be"))
         });
         let mut angle = vary.angle.to_degrees();
         let b = crate::dialog::row(ui, tr("Angle ±"), |ui| {
-            ui.add(egui::Slider::new(&mut angle, 0.0..=180.0).suffix("°"))
+            ui.add(NumberSlider::new(&mut angle, 0.0..=180.0).suffix("°"))
                 .on_hover_text(tr("How far a copy may be turned either way"))
         });
         let mut colour = vary.colour * 100.0;
         let c = crate::dialog::row(ui, tr("Colour shift"), |ui| {
-            ui.add(egui::Slider::new(&mut colour, 0.0..=100.0).suffix(" %"))
+            ui.add(NumberSlider::new(&mut colour, 0.0..=100.0).suffix(" %"))
                 .on_hover_text(tr("How much a copy may be lighter, darker or tinted"))
         });
         if a.changed() || b.changed() || c.changed() {
@@ -228,7 +229,7 @@ impl MaterialEditor {
             shapes::drawing::VEIN_WIDTH.start() * cm..=shapes::drawing::VEIN_WIDTH.end() * cm;
         let a = crate::dialog::row(ui, tr("Width"), |ui| {
             ui.add(
-                egui::Slider::new(&mut width, range)
+                NumberSlider::new(&mut width, range)
                     .logarithmic(true)
                     .suffix(" cm"),
             )
@@ -236,14 +237,14 @@ impl MaterialEditor {
         });
         let mut depth = vein.depth;
         let b = crate::dialog::row(ui, tr("Depth"), |ui| {
-            ui.add(egui::Slider::new(&mut depth, shapes::drawing::VEIN_DEPTH))
+            ui.add(NumberSlider::new(&mut depth, shapes::drawing::VEIN_DEPTH))
                 .on_hover_text(tr(
                     "Below 0 a groove, above 0 a ridge, in the Height (inside the shape)",
                 ))
         });
         let mut shade = vein.shade;
         let c = crate::dialog::row(ui, tr("Shade"), |ui| {
-            ui.add(egui::Slider::new(&mut shade, shapes::drawing::VEIN_SHADE))
+            ui.add(NumberSlider::new(&mut shade, shapes::drawing::VEIN_SHADE))
                 .on_hover_text(tr("Below 0 darker, above 0 lighter, in the Colours"))
         });
         if a.changed() || b.changed() || c.changed() {

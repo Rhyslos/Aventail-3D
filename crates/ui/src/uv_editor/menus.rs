@@ -1,6 +1,7 @@
 //! The UV Editor's Texture and Trim menus (decisions 0100 and 0106), and
 //! the texture and texel density line.
 
+use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
 use scene::Document;
@@ -35,7 +36,7 @@ pub(crate) fn texture_menu(ui: &mut Ui, doc: &mut Document) {
         ui.label(tr(TEXEL_DENSITY_LABEL));
         changed |= ui
             .add(
-                egui::DragValue::new(&mut texture.density)
+                NumberField::new(&mut texture.density)
                     .range(1.0..=scene::MAX_DENSITY)
                     .speed(1.0)
                     .suffix(tr(" px/m")),
@@ -107,7 +108,7 @@ pub(crate) fn trim_menu(ui: &mut Ui, doc: &mut Document) {
                 let mut height = (row.height() * size).round();
                 if ui
                     .add(
-                        egui::DragValue::new(&mut from_top)
+                        NumberField::new(&mut from_top)
                             .range(0.0..=size - 1.0)
                             .speed(1.0)
                             .suffix(tr(" px")),
@@ -124,7 +125,7 @@ pub(crate) fn trim_menu(ui: &mut Ui, doc: &mut Document) {
                 }
                 if ui
                     .add(
-                        egui::DragValue::new(&mut height)
+                        NumberField::new(&mut height)
                             .range(1.0..=size)
                             .speed(1.0)
                             .suffix(tr(" px")),

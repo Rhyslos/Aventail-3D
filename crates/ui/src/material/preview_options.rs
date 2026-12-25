@@ -11,6 +11,7 @@
 use super::MaterialEditor;
 use super::comparing::{CompareHow, CompareWith};
 use super::preview::{PreviewLook, PreviewShape};
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::viewport::{Environment, SceneLook};
 use matgraph::GraphId;
@@ -198,7 +199,7 @@ impl MaterialEditor {
         ui.add_enabled_ui(has_light(look), |ui| {
             let slider = ui
                 .add(
-                    egui::Slider::new(&mut lighting.light_turn, 0.0..=360.0)
+                    NumberSlider::new(&mut lighting.light_turn, 0.0..=360.0)
                         .text(tr(LIGHT_TURN))
                         .suffix("°")
                         .step_by(1.0),
@@ -230,7 +231,7 @@ impl MaterialEditor {
             ui.selectable_value(&mut lighting.environment, environment, environment.label());
         }
         ui.add(
-            egui::Slider::new(&mut lighting.exposure, -MAX_EXPOSURE..=MAX_EXPOSURE)
+            NumberSlider::new(&mut lighting.exposure, -MAX_EXPOSURE..=MAX_EXPOSURE)
                 .text(tr(crate::viewport::EXPOSURE_LABEL))
                 .step_by(0.1),
         )

@@ -16,6 +16,7 @@ use super::Workbench;
 use super::joining::counted;
 use super::seams::{changing, seams_op};
 use crate::drawing::SceneDrawing;
+use crate::number_field::NumberSlider;
 use crate::palette::Mode;
 use crate::selecting::{Gesture, SelectTool};
 use crate::text::tr;
@@ -89,7 +90,7 @@ impl Workbench {
         let response = ui
             .horizontal(|ui| {
                 ui.small(tr(FEWER_SEAMS_LABEL));
-                let slider = egui::Slider::new(&mut self.uv_settings.seam_balance, 0.0..=1.0)
+                let slider = NumberSlider::new(&mut self.uv_settings.seam_balance, 0.0..=1.0)
                     .show_value(false);
                 let response = ui.add(slider).on_hover_text(tr(BALANCE_HELP));
                 ui.small(tr(LESS_STRETCH_LABEL));

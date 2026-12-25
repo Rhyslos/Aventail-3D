@@ -14,6 +14,7 @@ use super::unwrapping::{
     LIVE_UNWRAP_HELP, LIVE_UNWRAP_LABEL, MAX_PADDING, PADDING_LABEL, PackQuality,
     STRAIGHT_STRIPS_HELP, STRAIGHT_STRIPS_LABEL, SeamHiding, UnwrapWay,
 };
+use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
 
@@ -132,7 +133,7 @@ impl UvSettingsView<'_> {
         ui.horizontal(|ui| {
             ui.label(tr(CORNER_ANGLE_LABEL));
             ui.add(
-                egui::DragValue::new(&mut s.seam_corner_angle)
+                NumberField::new(&mut s.seam_corner_angle)
                     .range(0.0..=180.0)
                     .speed(0.5)
                     .suffix("°"),
@@ -156,7 +157,7 @@ impl UvSettingsView<'_> {
             );
             ui.add_enabled(
                 s.budget_on,
-                egui::DragValue::new(&mut s.budget)
+                NumberField::new(&mut s.budget)
                     .range(scene::BUDGET_RANGE)
                     .speed(0.01)
                     .max_decimals(2)
@@ -189,7 +190,7 @@ impl UvSettingsView<'_> {
             ui.horizontal(|ui| {
                 ui.label(tr(STRIP_ANGLE_LABEL));
                 ui.add(
-                    egui::DragValue::new(&mut s.strip_angle)
+                    NumberField::new(&mut s.strip_angle)
                         .range(0.0..=uv::unwrap::MAX_STRIP_ANGLE)
                         .speed(0.5)
                         .suffix(tr("° of square")),
@@ -217,7 +218,7 @@ impl UvSettingsView<'_> {
         ui.horizontal(|ui| {
             ui.label(tr(RELAX_STEPS_LABEL));
             ui.add(
-                egui::DragValue::new(&mut s.relax_steps)
+                NumberField::new(&mut s.relax_steps)
                     .range(1..=uv::unwrap::MAX_RELAX_STEPS)
                     .speed(1.0)
                     .suffix(tr(" steps")),
@@ -273,7 +274,7 @@ impl UvSettingsView<'_> {
                     ui.label(label);
                     changed |= ui
                         .add(
-                            egui::DragValue::new(value)
+                            NumberField::new(value)
                                 .range(uv::mend::LIMITS)
                                 .speed(0.05)
                                 .max_decimals(1)
@@ -306,7 +307,7 @@ impl UvSettingsView<'_> {
         ui.horizontal(|ui| {
             ui.label(tr(PADDING_LABEL));
             ui.add(
-                egui::DragValue::new(&mut s.padding)
+                NumberField::new(&mut s.padding)
                     .range(0..=MAX_PADDING)
                     .suffix(tr(" px")),
             )
@@ -359,13 +360,13 @@ impl UvSettingsView<'_> {
             ui.horizontal(|ui| {
                 ui.label(tr("From"));
                 ui.add(
-                    egui::DragValue::new(&mut r[0])
+                    NumberField::new(&mut r[0])
                         .range(0.0..=1.0)
                         .speed(0.01)
                         .prefix("U "),
                 );
                 ui.add(
-                    egui::DragValue::new(&mut r[1])
+                    NumberField::new(&mut r[1])
                         .range(0.0..=1.0)
                         .speed(0.01)
                         .prefix("V "),
@@ -374,13 +375,13 @@ impl UvSettingsView<'_> {
             ui.horizontal(|ui| {
                 ui.label(tr("To"));
                 ui.add(
-                    egui::DragValue::new(&mut r[2])
+                    NumberField::new(&mut r[2])
                         .range(0.0..=1.0)
                         .speed(0.01)
                         .prefix("U "),
                 );
                 ui.add(
-                    egui::DragValue::new(&mut r[3])
+                    NumberField::new(&mut r[3])
                         .range(0.0..=1.0)
                         .speed(0.01)
                         .prefix("V "),
@@ -389,7 +390,7 @@ impl UvSettingsView<'_> {
         }
         ui.horizontal(|ui| {
             ui.label(tr("UDIM tiles across"));
-            ui.add(egui::DragValue::new(&mut s.udim_tiles).range(1..=uv::pack::MAX_TILES))
+            ui.add(NumberField::new(&mut s.udim_tiles).range(1..=uv::pack::MAX_TILES))
                 .on_hover_text(tr(
                     "More than 1: pieces fill tile 1001 (the square) and the tiles to its right \
                      (1002, 1003 …), each a texture of its own, for very big models. Never across \

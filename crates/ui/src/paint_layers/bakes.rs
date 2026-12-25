@@ -3,6 +3,7 @@
 //! when they are out of date. The workbench does the baking (on another
 //! thread) and fills in what's shown here.
 
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
 use bake::BakeKind;
@@ -212,7 +213,7 @@ impl BakesSection {
                         ui.label(RichText::new(tr("Strength")).color(theme::TEXT_WEAK))
                             .on_hover_text(tr("How strongly the guide shows over the paint"));
                         ui.add(
-                            egui::Slider::new(&mut self.guide_opacity, 0.05..=1.0)
+                            NumberSlider::new(&mut self.guide_opacity, 0.05..=1.0)
                                 .show_value(false),
                         );
                     });

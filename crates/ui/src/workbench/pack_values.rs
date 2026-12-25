@@ -5,6 +5,7 @@
 use super::Workbench;
 use super::joining::counted;
 use super::unwrapping::{anchors, targets};
+use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
 use mesh::uvs::{PackParts, PackValues};
@@ -19,7 +20,7 @@ impl Workbench {
         ui.label(egui::RichText::new(tr("Packing group")).strong());
         ui.horizontal(|ui| {
             ui.add(
-                egui::DragValue::new(&mut self.uv_settings.piece_group)
+                NumberField::new(&mut self.uv_settings.piece_group)
                     .range(1..=mesh::uvs::MAX_PACK_GROUP),
             );
             if ui
@@ -91,7 +92,7 @@ impl Workbench {
         ui.label(egui::RichText::new(tr("Texture scale")).strong());
         ui.horizontal(|ui| {
             ui.add(
-                egui::DragValue::new(&mut self.uv_settings.piece_scale)
+                NumberField::new(&mut self.uv_settings.piece_scale)
                     .range(mesh::uvs::PACK_SCALE_RANGE)
                     .speed(0.05)
                     .suffix("×"),

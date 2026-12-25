@@ -49,6 +49,9 @@
  {} stayed where {}.
  {}: {}.
  · press 1, 2, 3 or pick UV mode to select
+"{}" isn't a length: it is still {}. Lengths can end in mm, cm, m, km, in or ft.
+"{}" isn't a number here: it is still {}.
+"{}" isn't a whole number: it is still {}.
 % of its size
 (none)
 (off)
@@ -3151,6 +3154,7 @@ Nothing to undo
 Nothing to undo.
 Nothing to ungroup: only groups can be ungrouped
 Nothing under
+Nothing was typed: it is still {}.
 Now
 Now: the gizmo follows the object's own axes.\nClick or press L for the world's axes.
 Now: the gizmo follows the world's axes.\nClick or press L for the object's own axes.
@@ -5594,6 +5598,7 @@ a cutter isn't a closed solid: it has holes in its surface, or edges shared by m
 a drawn shape is damaged: {}
 a face goes through point {} twice
 a face needs at least three corners
+a flat side has no size to change
 a frame's corners are out of place
 a frame's note is too long
 a frame's title is too long
@@ -5668,6 +5673,7 @@ a shape has more points than the canvas holds
 a shape's place is stored for object {}, which isn't there
 a shape's settings name an object that isn't a mesh
 a shape's settings name an object that isn't there
+a size can't be 0
 a slide's amount isn't a real number
 a stamp has the wrong number of pixels
 a stamp is bigger than the app keeps, or has no pixels

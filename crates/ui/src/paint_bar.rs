@@ -13,6 +13,7 @@
 //! change, click to type), and the switches as small icons.
 
 use crate::attributes::{AttributesPanel, BrushSettings, MirrorAxis, PaintTool, SizeSpace};
+use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
 use egui::{
@@ -426,23 +427,22 @@ pub(crate) fn fill_field(
     let typing = ui.ctx().data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
     if typing {
         let mut typed = *value * shown.scale;
+        let begins = ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(id.with("focus")))
+            .unwrap_or(true);
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(id.with("focus"), false));
         let response = ui.add_sized(
             vec2(FIELD_WIDTH, FIELD_HEIGHT),
-            egui::DragValue::new(&mut typed)
+            NumberField::new(&mut typed)
                 .range(low * shown.scale..=high * shown.scale)
                 .speed(0.0)
                 .max_decimals(shown.decimals)
-                .suffix(shown.suffix),
+                .suffix(shown.suffix)
+                // The old number selected, as in every other field.
+                .take_keyboard(begins),
         );
-        if ui
-            .ctx()
-            .data(|d| d.get_temp::<bool>(id.with("focus")))
-            .unwrap_or(true)
-        {
-            response.request_focus();
-            ui.ctx()
-                .data_mut(|d| d.insert_temp(id.with("focus"), false));
-        }
         if response.changed() {
             *value = (typed / shown.scale).clamp(low, high);
         }

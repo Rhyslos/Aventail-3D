@@ -16,7 +16,7 @@ Keys are written as on Windows and Linux; on a Mac, Ctrl is Cmd. Menu paths use 
 - **Mode palette** (left column): the six modes (Model, Points, Edges, Polygons, UV, Paint), **Edit pivot** under Model, **Select only visible** and the grid button; icons only, each named in its tooltip.
 - **Viewport:** one view or four (F1 to F5), its own menu line (View, Cameras, Display, Options, Panel), the view dice and the shading button bottom left, the navigation picker bottom right ([navigating the view](manual/navigating-the-view.md)).
 - **Modifiers palette** (thin column right of the viewport): **Add edit layer** ([edit layers](manual/edit-layers.md)).
-- **Attributes panel:** the selection's settings (shape settings, Smoothing, Materials, Collision, a Levels of detail line, Last edit), changed live by dragging or typing ([attributes](manual/attributes.md)). Beside it, the **Levels** tab ([levels of detail](manual/levels-of-detail.md)).
+- **Attributes panel:** the selection's settings (shape settings, Smoothing, Materials, Collision, a Levels of detail line, Last edit), changed live by dragging, or by typing and Enter ([attributes](manual/attributes.md)). Beside it, the **Levels** tab ([levels of detail](manual/levels-of-detail.md)).
 - **Objects panel:** the object tree: select, rename, nest, reorder, hide, groups (Alt + G, Shift + G) ([objects](manual/objects.md)).
 - **Edit layers tab** (beside Objects): appears for an object with more than one layer, or from **Window → Edit layers**.
 - **Coordinates band** (under the viewport): position, size and rotation (X, Y, Z) on one line, typed or dragged ([transforming](manual/transforming.md#typing-exact-values)).
@@ -64,6 +64,7 @@ Keys are written as on Windows and Linux; on a Mac, Ctrl is Cmd. Menu paths use 
 - **Snap to and Align:** **Tools → Snap to…** and **Tools → Align…**, then click the target ([snap to and align](manual/snap-to-and-align.md)).
 - **Apply transforms:** **Mesh → Shape and object → Apply transforms**, or Apply rotation and scale in E (Model mode) ([apply transforms](manual/apply-transforms.md)).
 - **Units:** metres or centimetres per project (Attributes → Units, or Settings).
+- **Typed numbers** ([typing numbers](manual/attributes.md#typing-numbers), [decision 0321](decisions/0321-one-reader-for-typed-numbers.md)): used on Enter, Tab or a click elsewhere; a comma or a point for decimals; lengths take mm, cm, m, km, in and ft, other fields the sign they show; what can't be read changes nothing and the status bar says so.
 
 ## Creating shapes
 

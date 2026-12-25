@@ -3,6 +3,7 @@
 //! cuts, position, groove, bevel options, profile and Keep together.
 
 use super::{FIELD_WIDTH, label, stepper};
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
@@ -353,7 +354,7 @@ pub(super) fn angle_row(ui: &mut Ui, angle: &mut f32) -> stepper::Touched {
         ),
     );
     let response = ui.add(
-        egui::Slider::new(angle, 0.0..=mesh::hardness::MAX_ANGLE)
+        NumberSlider::new(angle, 0.0..=mesh::hardness::MAX_ANGLE)
             .suffix("°")
             .custom_formatter(|v, _| format!("{v:.0}")),
     );
@@ -386,7 +387,7 @@ pub(super) fn position_row(ui: &mut Ui, position: &mut f32) -> stepper::Touched 
     );
     let mut percent = *position * 100.0;
     let response = ui.add(
-        egui::Slider::new(&mut percent, 0.0..=100.0)
+        NumberSlider::new(&mut percent, 0.0..=100.0)
             .suffix("%")
             // Shown as a whole percent, without rounding the value itself
             // (that would change the cut as soon as it is shown).
@@ -475,7 +476,7 @@ pub(super) fn bevel_option_rows(
     ui.horizontal(|ui| {
         let mut percent = options.skew * 100.0;
         let response = ui.add(
-            egui::Slider::new(&mut percent, -100.0..=100.0)
+            NumberSlider::new(&mut percent, -100.0..=100.0)
                 .suffix("%")
                 .show_value(true),
         );
@@ -571,7 +572,7 @@ pub(super) fn profile_row(ui: &mut Ui, profile: &mut f32) -> stepper::Touched {
         ),
     );
     let mut percent = *profile * 100.0;
-    let response = ui.add(egui::Slider::new(&mut percent, -100.0..=100.0).suffix("%"));
+    let response = ui.add(NumberSlider::new(&mut percent, -100.0..=100.0).suffix("%"));
     response
         .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, tr("Profile")));
     if response.changed() {

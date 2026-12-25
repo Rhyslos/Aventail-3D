@@ -16,11 +16,12 @@
 //! A change to a field is carried out by the workbench as a move, a scale
 //! or a turn, one undo step per drag or typed value.
 
+use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme::{self, tint};
 use crate::transforming::{Target, Targets};
 use crate::units::Units;
-use egui::{Align2, DragValue, FontId, RichText, Sense, Ui, WidgetInfo, WidgetType};
+use egui::{Align2, FontId, RichText, Sense, Ui, WidgetInfo, WidgetType};
 use glam::Vec3;
 use scene::Document;
 
@@ -86,6 +87,8 @@ pub(crate) struct Edit {
     pub(crate) field: Field,
     /// The new value: centimetres, or degrees for a rotation.
     pub(crate) value: f32,
+    /// Typed, rather than dragged.
+    pub(crate) typed: bool,
 }
 
 /// What the user did in the panel this frame.
@@ -222,7 +225,7 @@ fn field_widget(
             let mut degrees = f64::from(value);
             let response = ui.add_sized(
                 size,
-                DragValue::new(&mut degrees)
+                NumberField::new(&mut degrees)
                     .speed(0.5)
                     .max_decimals(2)
                     // Never "-0.0°" for a turn a hair below zero.
@@ -233,13 +236,14 @@ fn field_widget(
                 out.edit = Some(Edit {
                     field,
                     value: degrees as f32,
+                    typed: !response.dragged(),
                 });
             }
             response
         }
         Field::Position(_) | Field::Size(_) => {
             let mut shown = units.from_cm(value);
-            let mut drag = DragValue::new(&mut shown)
+            let mut drag = NumberField::new(&mut shown)
                 .speed(units.drag_speed())
                 .max_decimals(units.decimals())
                 .custom_formatter(move |v, _| units.number(v))
@@ -252,6 +256,7 @@ fn field_widget(
                 out.edit = Some(Edit {
                     field,
                     value: units.to_cm(shown),
+                    typed: !response.dragged(),
                 });
             }
             response
