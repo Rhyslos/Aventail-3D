@@ -642,7 +642,7 @@ Bevel the shape's sharp edges (or its hard or marked ones) and keep the bevel li
 Bevel weight
 Bevel works on edges or points: press 2 for the Edges mode (or 1 for Points) and select some.
 Bevel works on edges or points: press 2 for the Edges mode, or 1 for Points
-Bevel: drag away from the selected edges (or points) to cut them away; back towards them to narrow it. Segments and Profile are in the Attributes panel. Shift for fine steps; Esc or a right click cancels.
+Bevel: drag away from the selected edges (or points) to cut them away; back towards them to narrow it. Segments and Profile are in the Attributes panel. Shift for fine steps; Esc or a right click cancels the drag.
 Big shapes
 Bigger buttons, each with a picture and a name; the layout in use is filled with the accent colour (the standard)
 Billowy
@@ -1646,7 +1646,7 @@ Extrude direction
 Extrude steps
 Extrude works on polygons or edges: press 3 for the Polygons mode, or 2 for Edges
 Extrude works on polygons, edges or points: press 3 for the Polygons mode (2 for Edges, 1 for Points) and select some.
-Extrude: drag anywhere in the viewport, the way the selected polygons (or open border edges) should go. Shift for fine steps; Esc or a right click cancels.
+Extrude: drag anywhere in the viewport, the way the selected polygons (or open border edges) should go. Shift for fine steps; Esc or a right click cancels the drag.
 Extrude: edges grow a flat strip, with no steps to change. Steps shape polygons: press 3 for the Polygons mode.
 Extrude: select the points all the way round a polygon (a cap's rim) to push it out, or two or more points next to each other along an open edge (the edge of a plane, or a hole) to grow new polygons from it.
 Fabric
@@ -1910,7 +1910,7 @@ Groove along
 Groove width
 Groove works on edges: press 2 for the Edges mode
 Groove works on edges: press 2 for the Edges mode and select some.
-Groove: drag into the surface to cut a groove along the selected edges, or out of it for a ridge. Esc or a right click cancels.
+Groove: drag into the surface to cut a groove along the selected edges, or out of it for a ridge. Esc or a right click cancels the drag.
 Ground
 Group
 Group a paint layer
@@ -2417,7 +2417,7 @@ Ins
 Inset
 Inset works on polygons: press 3 for the Polygons mode
 Inset works on polygons: press 3 for the Polygons mode and select some.
-Inset: drag towards the middle of the selected polygons, anywhere in the viewport, to shrink them inward; away from it grows them back. Shift for fine steps; Esc or a right click cancels.
+Inset: drag towards the middle of the selected polygons, anywhere in the viewport, to shrink them inward; away from it grows them back. Shift for fine steps; Esc or a right click cancels the drag.
 Inside
 Inside your own box: changes here change every box of it.
 Inside {}, the box giving {} couldn't run.
@@ -4271,6 +4271,7 @@ Shift + click
 Shift + click or drag adds; Ctrl + click or drag removes. Shift + click on something selected unselects it.
 Shift + left drag
 Shift adds, Ctrl removes
+Shift for fine steps; Esc or a right click cancels.
 Shift rows
 Shine
 Shiniest
@@ -7043,7 +7044,6 @@ zoom fit
 {}. Ctrl + Z takes it back.{}
 {}. Pack to see it. Ctrl + Z takes it back.
 {}. Segments and Twist are in the Attributes panel; Ctrl + Z takes it back.
-{}. Shift for fine steps; Esc or a right click cancels.
 {}. {}
 {}. {} smoothed by angle, so it now uses its marked edges: its look was kept as marks, and yours show. Ctrl + Z takes it all back.
 {}:
@@ -7051,9 +7051,9 @@ zoom fit
 {}: a UV set called lightmap, exported as UV2. Ctrl + Z takes it back.
 {}: already there.
 {}: both sides have the same seams already (or the shape isn't symmetrical across X).
-{}: drag in the UV Editor, or on the model to {} the texture there. Shift for fine steps; Esc cancels.
+{}: drag in the UV Editor, or on the model to {} the texture there. Shift for fine steps; Esc cancels the drag.
 {}: drag over the UVs in the UV Editor. Ctrl + drag does the opposite; [ and ] change the size; Esc goes back to selecting.
-{}: drag the gizmo's handles. Hold Shift for fine steps; Esc or a right click cancels.
+{}: drag the gizmo's handles. Hold Shift for fine steps; Esc or a right click cancels the drag.
 {}: every edge there is a seam already.
 {}: every hard edge is a seam already.
 {}: every step is switched off.
@@ -7119,6 +7119,7 @@ zoom fit
 {}: {}%
 {}: {}.
 {}: {}.\nClick or press Q for {}.
+{}: {}. Drag again for another; Q puts the tool down, Esc deselects.
 {}: {}…
 {}; {}
 {}{}{} — {} {}

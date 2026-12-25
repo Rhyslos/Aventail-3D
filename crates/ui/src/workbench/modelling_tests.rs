@@ -1317,3 +1317,54 @@ fn k_picks_groove_and_a_drag_cuts_in_or_raises_out() {
     press(&mut harness, Modifiers::NONE, Key::K);
     assert!(note(&harness).contains("Edges mode"), "{}", note(&harness));
 }
+
+#[test]
+fn after_the_drag_the_status_bar_says_what_esc_does_now() {
+    for key in [Key::D, Key::I] {
+        let mut harness = ready(key);
+        let before = shape(&harness);
+        assert!(
+            note(&harness).contains("cancels the drag"),
+            "{}",
+            note(&harness)
+        );
+        let from = empty_spot(&harness);
+        let at = drag_without_letting_go(&mut harness, from, 40.0);
+        assert!(note(&harness).ends_with("Esc or a right click cancels."));
+        button(
+            &mut harness,
+            at,
+            false,
+            PointerButton::Primary,
+            Modifiers::NONE,
+        );
+        harness.run();
+        let said = note(&harness);
+        assert!(!said.contains("cancels"), "{said}");
+        assert!(
+            said.contains("Q puts the tool down, Esc deselects"),
+            "{said}"
+        );
+        // And that is what Esc does: the edit stays, the tool too.
+        let edited = shape(&harness);
+        assert_ne!(edited, before);
+        harness.key_press(Key::Escape);
+        harness.run();
+        assert_eq!(shape(&harness), edited);
+        let id = cube(&harness);
+        let doc = harness.state().workbench.document();
+        assert!(doc.elements(id).is_none_or(|e| e.is_empty()));
+        assert_eq!(
+            harness.state().workbench.tool,
+            if key == Key::D {
+                Tool::Extrude
+            } else {
+                Tool::Inset
+            }
+        );
+        // Q puts it down.
+        harness.key_press(Key::Q);
+        harness.run();
+        assert_eq!(harness.state().workbench.tool, Tool::Select);
+    }
+}
