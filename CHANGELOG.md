@@ -18,6 +18,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Quicker with much in the scene** (from the [December review](docs/reviews/2026-12-25-whole-app-review.md)); nothing works differently:
+  - **Live mirrors and hidden polygons:** moving or clicking anything made every mirrored shape in the scene again. With many of them each click could take seconds.
+  - **Weld on a big connected selection, and Dissolve on many points,** took up to minutes and are now done in a moment.
+  - **Painting a dense shape** checked its whole UV layout on every frame of a stroke, and the UV Editor beside it kept the computer busy while nobody touched anything.
+  - **A value dragged for a while** (an extrude's distance, a colour, a modifier's or a material box's setting) kept every step of the drag in the undo history. It now keeps where it started and where it ended, so older steps aren't pushed out. One drag is one Ctrl + Z, as before.
+  - **Objects with a long list of edits,** big selections of points, edges or polygons, and hundreds of objects selected at once no longer slow down every frame.
+  - **Paint mode beside a heavy shape:** the brush prepares only the shape under the mouse, and the memory it and the picker used for a shape is given back when the shape is gone.
 - **Selecting every polygon of a heavy shape no longer closes the app,** and neither does a shape too big for the graphics card ([decision 0326](docs/decisions/0326-the-graphics-cards-limits-and-its-loss.md)). A shape the card can't hold is shown as a box and then as its simplified copy, and the status bar says so; the shape itself is whole.
 - **Losing the graphics card no longer closes the app.** When its driver updates or restarts, the window closes and opens again with every tab, undo step and unsaved change as it was. If it keeps happening (five times in two minutes) the app saves emergency copies, says so and closes.
 - **Modifiers that would use up the computer's memory are refused, with the reason** ([decision 0327](docs/decisions/0327-room-in-memory.md)). Two Arrays of a thousand on one shape could freeze the window, or close the app without a word. Edits that make very many polygons are held to the same.
