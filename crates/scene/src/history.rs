@@ -11,8 +11,11 @@
 use crate::memory;
 use crate::object::ObjectId;
 use crate::tree::Edit;
+use merging::Things;
 use mesh::ElementSelection;
 use std::collections::VecDeque;
+
+mod merging;
 
 /// How much memory the undo history may use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,13 +83,68 @@ pub(crate) struct Step {
 #[derive(Debug, Clone, PartialEq)]
 struct Kept {
     step: Step,
+    /// Each edit's size, so a change folded into one is measured alone.
+    edits: Vec<usize>,
     size: usize,
 }
 
 impl Kept {
     fn new(step: Step) -> Self {
-        let size = memory::step(&step);
-        Self { step, size }
+        let edits: Vec<usize> = step.edits.iter().map(memory::edit).collect();
+        let size = memory::step_of(&step, edits.iter().sum());
+        Self { step, edits, size }
+    }
+
+    /// Adds `edits`, made after the step's, folding each into the step's
+    /// last change of the same thing. The size is counted again by
+    /// [`Self::count`].
+    fn merge(&mut self, edits: Vec<Edit>, things: &mut Merging) {
+        things
+            .0
+            .get_or_insert_with(|| Things::of(&self.step.edits))
+            .merge(&mut self.step.edits, &mut self.edits, edits);
+    }
+
+    /// Counts the step's size again after a change to it, from the sizes
+    /// of its edits.
+    fn count(&mut self) {
+        self.size = memory::step_of(&self.step, self.edits.iter().sum());
+    }
+
+    /// Whether the step moved, set or painted something and ended where it
+    /// started: a drag back to its beginning.
+    fn ended_where_it_started(&self) -> bool {
+        let back = |e: &Edit| {
+            matches!(
+                e,
+                Edit::SetTransform { .. }
+                    | Edit::SetOffset { .. }
+                    | Edit::SetKind { .. }
+                    | Edit::SetTextureSet { .. }
+            ) && e.changes_nothing()
+        };
+        let step = &self.step;
+        step.edits.iter().all(back)
+            && step.selections.iter().all(|s| s.before == s.after)
+            && step.objects.as_ref().is_none_or(|o| o.before == o.after)
+    }
+}
+
+/// What the last step changed, kept while more is folded into it. Not
+/// part of what the history is: a copy starts without, and it never
+/// affects equality.
+#[derive(Debug, Default)]
+struct Merging(Option<Things>);
+
+impl Clone for Merging {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl PartialEq for Merging {
+    fn eq(&self, _: &Self) -> bool {
+        true
     }
 }
 
@@ -102,6 +160,8 @@ pub(crate) struct History {
     limit: HistoryLimit,
     /// How many steps have been forgotten to stay within the limit.
     forgotten: usize,
+    /// What the last undo step changed; empty once another step is last.
+    merging: Merging,
 }
 
 impl History {
@@ -114,9 +174,7 @@ impl History {
         if let (Some(key), Some(last)) = (step.merge_key, self.undo.back_mut())
             && last.step.merge_key == Some(key)
         {
-            for edit in step.edits {
-                merge_edit(&mut last.step.edits, edit);
-            }
+            last.merge(step.edits, &mut self.merging);
             for change in step.selections {
                 merge_selection(&mut last.step.selections, change);
             }
@@ -128,24 +186,16 @@ impl History {
             }
             last.step.label = step.label;
             self.used -= last.size;
-            if last.step.edits.iter().all(Edit::changes_nothing)
-                && last.step.selections.iter().all(|s| s.before == s.after)
-                && last
-                    .step
-                    .objects
-                    .as_ref()
-                    .is_none_or(|o| o.before == o.after)
-            {
+            if last.ended_where_it_started() {
                 // Dragged back to where it started: nothing to undo.
                 self.undo.pop_back();
+                self.merging = Merging::default();
             } else {
-                last.size = memory::step(&last.step);
+                last.count();
                 self.used += last.size;
             }
         } else {
-            let kept = Kept::new(step);
-            self.used += kept.size;
-            self.undo.push_back(kept);
+            self.push_undo(step);
         }
         self.trim();
     }
@@ -154,6 +204,7 @@ impl History {
     /// later change never merges into a step that undo has gone back to.
     pub(crate) fn take_undo(&mut self) -> Option<Step> {
         let kept = self.undo.pop_back()?;
+        self.merging = Merging::default();
         self.used -= kept.size;
         if let Some(previous) = self.undo.back_mut() {
             previous.step.merge_key = None;
@@ -182,18 +233,18 @@ impl History {
         let Some(last) = self.undo.back_mut() else {
             return;
         };
-        for edit in edits {
-            merge_edit(&mut last.step.edits, edit);
-        }
+        last.merge(edits, &mut self.merging);
         self.used -= last.size;
-        last.size = memory::step(&last.step);
+        last.count();
         self.used += last.size;
         self.trim();
     }
 
-    /// Puts a redone step back on the undo list, keeping the redo list.
+    /// Puts a step on the undo list, keeping the redo list: a new one, or
+    /// one redone.
     pub(crate) fn push_undo(&mut self, step: Step) {
         let kept = Kept::new(step);
+        self.merging = Merging::default();
         self.used += kept.size;
         self.undo.push_back(kept);
     }
@@ -242,6 +293,12 @@ impl History {
         self.forgotten
     }
 
+    /// How many edits the last step that can be undone holds.
+    #[cfg(test)]
+    pub(crate) fn last_edits(&self) -> usize {
+        self.undo.back().map_or(0, |k| k.step.edits.len())
+    }
+
     /// The size of every kept step, measured again from scratch (to check
     /// the running total).
     #[cfg(test)]
@@ -269,50 +326,6 @@ impl History {
             self.forgotten += 1;
         }
     }
-}
-
-/// Adds `edit` to a step's edits, folding a settings change into an
-/// earlier one for the same object (keeping where it started and where it
-/// ended), so a long drag stays one small step.
-fn merge_edit(edits: &mut Vec<Edit>, edit: Edit) {
-    if let Edit::SetTransform { id, after, .. } = &edit
-        && let Some(Edit::SetTransform { after: earlier, .. }) = edits
-            .iter_mut()
-            .find(|e| matches!(e, Edit::SetTransform { id: other, .. } if other == id))
-    {
-        *earlier = *after;
-        return;
-    }
-    if let Edit::SetOffset { id, after, .. } = &edit
-        && let Some(Edit::SetOffset { after: earlier, .. }) = edits
-            .iter_mut()
-            .find(|e| matches!(e, Edit::SetOffset { id: other, .. } if other == id))
-    {
-        *earlier = *after;
-        return;
-    }
-    if let Edit::SetKind { id, after, .. } = &edit
-        && let Some(Edit::SetKind { after: earlier, .. }) = edits
-            .iter_mut()
-            .find(|e| matches!(e, Edit::SetKind { id: other, .. } if other == id))
-    {
-        earlier.clone_from(after);
-        return;
-    }
-    // A brush stroke changes its texture set every frame: one change,
-    // from before the stroke to after, so the tiles of the frames between
-    // aren't kept (decision 0189).
-    if let Edit::SetTextureSet {
-        material, after, ..
-    } = &edit
-        && let Some(Edit::SetTextureSet { after: earlier, .. }) = edits
-            .iter_mut()
-            .find(|e| matches!(e, Edit::SetTextureSet { material: m, .. } if m == material))
-    {
-        earlier.clone_from(after);
-        return;
-    }
-    edits.push(edit);
 }
 
 /// Adds a selection change to a step's, folding it into an earlier one for
