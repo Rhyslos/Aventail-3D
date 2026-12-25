@@ -171,13 +171,16 @@ pub(crate) enum MenuAction {
     FrameGraph,
     FrameBoxes,
     Minimap,
+    /// The Material page's own windows.
+    StarterGraphs,
+    GraphLibrary,
 }
 
 /// The command search's entry finding a box in the material graph.
 pub(crate) const FIND_MATERIAL_BOX_LABEL: &str = crate::text!("Find a box in the graph…");
 
 impl MenuAction {
-    pub(crate) const ALL: [MenuAction; 108] = [
+    pub(crate) const ALL: [MenuAction; 110] = [
         Self::New,
         Self::Open,
         Self::Save,
@@ -286,6 +289,8 @@ impl MenuAction {
         Self::FrameGraph,
         Self::FrameBoxes,
         Self::Minimap,
+        Self::StarterGraphs,
+        Self::GraphLibrary,
     ];
 
     /// Its name, where it lives, and what it does.
@@ -813,6 +818,18 @@ impl MenuAction {
                 tr(crate::material::minimap::MINIMAP_LABEL),
                 tr("Material graph → View"),
                 tr("A small map of the whole graph in the canvas's corner: on or off"),
+            ),
+            Self::StarterGraphs => (
+                tr(crate::material::starters::STARTERS_LABEL),
+                tr("Material graph"),
+                tr(
+                    "Open a copy of a ready-made material (bricks, stone, wood…), explained step by step",
+                ),
+            ),
+            Self::GraphLibrary => (
+                tr(crate::material::library::LIBRARY_LABEL),
+                tr("Material graph"),
+                tr("Every graph and own box, of this project and your library, with pictures"),
             ),
             Self::FindMaterialBox => (
                 tr(FIND_MATERIAL_BOX_LABEL),

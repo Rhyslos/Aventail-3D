@@ -442,6 +442,8 @@ fn the_words_people_try_find_what_they_mean() {
         ("bake", "Bake…"),
         ("boolean", "Subtract"),
         ("wireframe", "Wireframe"),
+        ("starter graphs", "Starter graphs"),
+        ("library", "Library"),
         ("padding", "Packing"),
         ("udim", "Packing"),
         ("knife", "Slit"),

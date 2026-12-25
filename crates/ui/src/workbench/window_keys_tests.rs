@@ -28,6 +28,34 @@ const WINDOWS: [Window; 6] = [
     ),
 ];
 
+#[test]
+fn every_window_fits_a_low_screen_with_its_buttons() {
+    // 1440 × 900 at 150%: 960 × 600 points.
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 600.0));
+    for (name, open, _) in WINDOWS {
+        let mut harness = super::tests::harness_built_sized(
+            egui_kittest::Harness::builder(),
+            super::tests::with_a_cube(Workbench::new(super::tests::info(), None)),
+            super::tests::TestRenderer::default(),
+            [960.0, 600.0],
+        );
+        harness.run_steps(3);
+        open(&mut harness.state_mut().workbench);
+        harness.run_steps(4);
+        let windows: Vec<egui::Rect> = harness.ctx.memory(|m| {
+            m.layer_ids()
+                .filter(|l| l.order == egui::Order::Middle)
+                .filter_map(|l| m.area_rect(l.id))
+                .filter(|r| r.width() > 250.0)
+                .collect()
+        });
+        assert!(!windows.is_empty(), "{name}: no window");
+        for window in windows {
+            assert!(screen.contains_rect(window), "{name}: {window:?}");
+        }
+    }
+}
+
 fn escape(harness: &mut H) {
     harness.key_press(Key::Escape);
     harness.run_steps(4);

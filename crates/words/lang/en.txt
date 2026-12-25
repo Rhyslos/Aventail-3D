@@ -1562,6 +1562,7 @@ Every 50 cm (quarters)
 Every UV command and setting, as in the UV menu at the top
 Every brush, in a ring at the mouse
 Every copy gets its own size, angle, colour and teeth, so no two match, even linked ones
+Every graph and own box, of this project and your library, with pictures
 Every graph and own box: this project's, your library's and the starters, with pictures, tags and search; share them as packs
 Every hard edge gets a seam: a normal-map bake needs the UVs split wherever the shading breaks. Off: only corners and what pieces need to lie flat.
 Every hard edge of the shapes
@@ -3321,7 +3322,7 @@ Only its first {} commands are used.
 Only on metal
 Only one project can be opened at a time.
 Only one shape goes out: there is nothing to merge
-Only sections with something to set are listed. Materials, Mesh, Rig and Animations arrive with their features.
+Only sections with something to set are listed.
 Only shapes with settings (a cube, a cylinder…) can be sized: baked meshes and groups have no sizes to round
 Only the Windows version updates itself so far: download new versions from the Releases page.
 Only the edges, seen through the shape: front and back at once. Clicking still picks the shape.
@@ -3345,6 +3346,7 @@ Open a Shape box's canvas
 Open a Shape box's canvas first: the reference image goes under it.
 Open a copy in this project
 Open a copy of a ready-made graph (bricks, stone, wood…) with notes explaining each step
+Open a copy of a ready-made material (bricks, stone, wood…), explained step by step
 Open a copy of {}
 Open a project
 Open a saved project

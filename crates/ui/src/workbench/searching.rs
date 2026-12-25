@@ -514,6 +514,14 @@ impl Workbench {
                 self.material
                     .frame_graph(&self.document, action == MenuAction::FrameBoxes);
             }
+            MenuAction::StarterGraphs => {
+                self.mode = Mode::Material;
+                self.material.starters_open = true;
+            }
+            MenuAction::GraphLibrary => {
+                self.mode = Mode::Material;
+                self.material.browser.open = true;
+            }
             MenuAction::Minimap => {
                 self.mode = Mode::Material;
                 self.material.toggle_minimap();

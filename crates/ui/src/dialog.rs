@@ -43,6 +43,10 @@ pub(crate) const NAME_WIDTH: f32 = 128.0;
 /// How wide a side list of sections is.
 pub(crate) const SIDE_WIDTH: f32 = 190.0;
 
+/// What a window has above and below its body: the title bar, the footer
+/// and the margins, with a little air.
+const AROUND_THE_BODY: f32 = 160.0;
+
 /// The space around a window's contents.
 const PADDING: i8 = 18;
 
@@ -121,9 +125,13 @@ impl Dialog {
             .corner_radius(CornerRadius::same(8))
             .stroke(Stroke::new(1.0, theme::BORDER));
         let mut closed = false;
-        let width = self.width;
+        // Never wider or taller than the app's window: what is too long
+        // scrolls, so the buttons at the foot can always be reached.
+        let screen = ctx.content_rect().size();
+        let width = self.width.min((screen.x - 24.0).max(200.0));
+        let most = (screen.y - AROUND_THE_BODY).max(80.0);
         let title = self.title.clone();
-        let body_height = self.body_height;
+        let body_height = self.body_height.map(|h| h.min(most));
         let contents = |ui: &mut Ui| {
             ui.set_width(width);
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -131,6 +139,7 @@ impl Dialog {
                 ui,
                 title: &title,
                 body_height,
+                most,
                 closed: false,
             };
             add(&mut parts);
@@ -157,6 +166,8 @@ pub(crate) struct DialogUi<'u> {
     ui: &'u mut Ui,
     title: &'u str,
     body_height: Option<f32>,
+    /// The tallest a body may be in this app window.
+    most: f32,
     closed: bool,
 }
 
@@ -226,7 +237,7 @@ impl<'u> DialogUi<'u> {
 
     /// The body, without a side list.
     pub(crate) fn body<R>(&mut self, add: impl FnOnce(&mut Ui) -> R) -> R {
-        let height = self.body_height;
+        let (height, most) = (self.body_height, self.most);
         Frame::new()
             .inner_margin(Margin::symmetric(PADDING, 14))
             .show(self.ui, |ui| {
@@ -243,7 +254,14 @@ impl<'u> DialogUi<'u> {
                             })
                             .inner
                     }
-                    None => add(ui),
+                    None => {
+                        ui.set_max_height(most);
+                        egui::ScrollArea::vertical()
+                            .max_height(most)
+                            .auto_shrink([false, true])
+                            .show(ui, add)
+                            .inner
+                    }
                 }
             })
             .inner
@@ -259,7 +277,7 @@ impl<'u> DialogUi<'u> {
         note: Option<&str>,
         add: impl FnOnce(&mut Ui, S) -> R,
     ) -> R {
-        let height = self.body_height.unwrap_or(360.0);
+        let height = self.body_height.unwrap_or(360.0).min(self.most);
         let ui = &mut *self.ui;
         let top = ui.cursor().min;
         let full = ui.available_width();

@@ -381,10 +381,7 @@ pub(super) enum Counting {
 pub(crate) const EXPORT_TITLE: &str = crate::text!("Export");
 
 /// The note at the foot of the Export window's side list.
-const SECTIONS_NOTE: &str = crate::text!(
-    "Only sections with something to set are listed. Materials, Mesh, \
-                             Rig and Animations arrive with their features."
-);
+const SECTIONS_NOTE: &str = crate::text!("Only sections with something to set are listed.");
 
 /// An export the app is asked to make.
 #[derive(Debug, Clone, PartialEq)]
