@@ -37,7 +37,8 @@ On a big shape with a small voxel size, the result can take a moment; the window
 
 - **The shape**, within about a voxel. Sharp corners and edges are rounded off a little: the smaller the voxels, the sharper they stay.
 - **Materials:** each new polygon takes the material of the original polygon nearest it, so parts keep their materials.
-- **UVs:** none of the old ones can be kept: the polygons are all new. The result gets a simple **box projection**: each polygon is laid flat as seen from the side it faces most (front, back, left, right, top or bottom), with [seams](seams.md) where that side changes. It's enough for a quick check or a tiling texture, not for painting: once the shape is baked, [unwrap](unwrapping.md) it properly.
+- **UVs:** none of the old ones can be kept: the polygons are all new. The result gets a simple **box projection**: each polygon is laid flat as seen from the side it faces most (front, back, left, right, top or bottom), with [seams](seams.md) where that side changes. It's enough for a quick check or a tiling texture, not for painting: once the shape is baked, [unwrap](unwrapping.md) it properly. Your other [UV sets](uv-sets.md) (a lightmap's, say) can't follow either: the modifier's settings name them, and the shape under it still has them.
+- **[Vertex colours](painting-textures.md#vertex-colours):** each corner takes the colour of the nearest place on the original.
 - **Shading:** no edges are marked hard; the shape is shaded by its own [smoothing](hard-and-soft-edges.md) angle (30° as standard), so the rounded corners shade smoothly.
 
 ## Shortcuts

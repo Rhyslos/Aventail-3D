@@ -68,7 +68,7 @@ fn changing_an_early_edit_under_many_later_ones() {
     for (sides, laters) in [(64, 10), (64, 100), (64, 400), (360, 10), (360, 100)] {
         let mut doc = Document::new();
         doc.execute(Command::Create(ObjectKind::Primitive(Primitive::Sphere(
-            SphereParams {
+            mesh::primitives::SphereParams {
                 radius: 100.0,
                 sides,
                 rings: sides / 2,

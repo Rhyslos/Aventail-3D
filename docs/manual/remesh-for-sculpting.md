@@ -13,7 +13,7 @@ It uses the same [voxel](concepts.md#objects-and-scenes) method as the [Remesh m
 - **Before detail:** a smaller voxel size gives more polygons everywhere, for finer detail.
 - **To merge pieces:** a separate ear or horn sculpted as its own shape becomes part of the head.
 
-Remeshing makes new polygons, so anything tied to the old ones starts again: UVs, the [mask](concepts.md#sculpt-mask), and the edit layers (see below). For a game model, the remeshed sculpt is the high-poly; the low-poly comes later in the phase.
+Remeshing makes new polygons, so anything tied to the old ones starts again: UVs (the status bar names the [UV sets](uv-sets.md) that go), the [mask](concepts.md#sculpt-mask), and the edit layers (see below). [Vertex colours](painting-textures.md#vertex-colours) stay, taken from the nearest place on the old surface. For a game model, the remeshed sculpt is the high-poly; the low-poly comes later in the phase.
 
 ## How to use it
 

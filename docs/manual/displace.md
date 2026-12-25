@@ -34,7 +34,7 @@ To roughen or dent only part of the shape:
 2. In the Attributes panel, under the Displace modifier, click **Use selected** beside **Points**. It now says how many points are chosen.
 3. Set **Falloff**: how far round the chosen points the push fades out, so there's no step at the edge. 0 pushes only the chosen points.
 
-The falloff is measured **along the surface**, so it never jumps across a gap to a part of the shape that only lies near (the other side of a thin wall). **All points** pushes every point again. The chosen points are remembered by their own names, so they stay chosen when you edit the shape elsewhere.
+The falloff is measured **along the surface**, so it never jumps across a gap to a part of the shape that only lies near (the other side of a thin wall). **All points** pushes every point again. The chosen points stay chosen when you edit the shape elsewhere, or change, switch off or delete an earlier edit; ones that are gone are simply left out.
 
 ## Settings
 

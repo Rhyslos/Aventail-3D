@@ -44,6 +44,8 @@ The shape you modelled keeps being the shape you edit: in the Points, Edges and 
 - With **6 sides or fewer**, the struts' corners and the joints' edges are marked [hard](hard-and-soft-edges.md), so a square bar shades as four flat sides. With more sides they're smooth, so a round bar looks round. The ends of every strut are hard where they meet its sides.
 - Every strut and every joint gets [UVs](concepts.md#uvs-and-texturing) of its own: a strut's sides unrolled flat into a strip (its length up, round it across) with its two ends hung off the strip; a joint unrolled in rows round it. All are at the same texel density, packed into the texture square without overlapping, with [seams](seams.md) round each piece. A texture painted in Substance Painter or a tiling metal texture fits straight away.
 - With **Keep the faces** on, the struts' UVs go in the square **above** the texture square, so the shape's own UVs stay as they were. To paint everything in one square, **Bake into shape** and then [Pack](packing.md) the UVs.
+- The struts have no place in your other [UV sets](uv-sets.md) (a lightmap's, say): the modifier's settings name them. To light the struts in a game, bake them in and make the lightmap after.
+- [Vertex colours](painting-textures.md#vertex-colours) on the struts come from the nearest place on the shape.
 - A strut takes the material of the first polygon along its edge, a joint of the first polygon round its point.
 
 ## Shortcuts

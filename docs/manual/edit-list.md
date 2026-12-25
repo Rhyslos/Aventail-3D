@@ -2,7 +2,7 @@
 
 > Every edit you've made on an object is listed in the Edit layers panel. Click one to change its settings, however long ago you made it; switch edits off, bake old ones into the shape, or delete them.
 
-Each extrude, bevel, move and so on is recorded as an [edit](concepts.md#objects-and-scenes) on top of the shape, in order. Until now only the last one could be changed. The edit list opens up all of them: change the width of a bevel you made twenty edits ago, and every edit after it is made again on the new shape, finding its points by where they are. It works like going back down 3ds Max's modifier stack, for every single edit.
+Each extrude, bevel, move and so on is recorded as an [edit](concepts.md#objects-and-scenes) on top of the shape, in order. Until now only the last one could be changed. The edit list opens up all of them: change the width of a bevel you made twenty edits ago, and every edit after it is made again on the new shape, each on the same points, edges and polygons as before. It works like going back down 3ds Max's modifier stack, for every single edit.
 
 ![The Attributes panel showing "Edit: Extrude 1 polygon", opened from the edit list below it: On, Distance and the extrude's other settings. In the Edit layers panel, the extrude is picked under its layer, Edits, with the layer Edits 2 above it holding a later move.](../screenshots/2026-10-16-edit-list.png)
 
@@ -48,11 +48,12 @@ There are no keys for the edit list yet.
 
 ## Tips and common problems
 
-- **Problem:** an edit says **parts missing**. **Why:** a change below it (fewer segments, a deleted edit) removed some of the points, edges or polygons it was made on, and they can't be found by place. It still applies to the rest. **Fix:** change things back, or delete the edit and make it again. Hover over the mark for details.
+- **Problem:** an edit says **parts missing**. **Why:** a change below it (fewer segments, a deleted edit) removed some of the points, edges or polygons it was made on. It still applies to the rest, and never to others in their place. If none are left, the edit does nothing until they are back. **Fix:** change things back, or delete the edit and make it again. Hover over the mark for details.
 - **Problem:** an edit says **skipped**. **Why:** it would have made the shape larger than the app can safely handle. **Fix:** fewer rows or a smaller selection.
 - **Problem:** Bake into shape up to here is greyed out. **Why:** one of the edits it would bake is switched off, or a layer it's in is off. It won't guess whether a switched-off edit should be in the shape. **Fix:** hover over the button to see which; switch them on, or delete them.
 - **Problem:** I dragged some points three times and there's only one edit in the list. **Why:** drags of the same points in a row make one edit. **Fix:** nothing to fix: undo still takes back one drag at a time.
 - **Tip:** changing an early edit works best when the edits after it were made on parts it doesn't remove. A bevel on an extrude's side keeps working when the extrude gets deeper; a loop cut through polygons that a later edit deletes won't.
+- **Problem:** a project saved by an older version shows an edit you don't remember. **Why:** older versions could lose an edit from the shape, though not from the list, when one below it was switched off or changed. It is back now. **Fix:** click it in the list, and delete it if you don't want it.
 - **Tip:** while an edit is open, the tool you're using shows its settings for the next drag only after you click **Close**.
 
 ## Related

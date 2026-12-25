@@ -16,7 +16,7 @@ How a model is cut into objects matters: each object can be hidden, moved, textu
 1. Select the object, press **3** for the Polygons mode, and select the polygons.
 2. Pick **Mesh → Shape and object → Split off**.
 
-The polygons go into a new object, just below the original in the Objects panel, in exactly the same place, and it becomes the selection. They're deleted from the original, which keeps everything else, including its settings. One **Ctrl + Z** puts it all back.
+The polygons go into a new object, just below the original in the Objects panel, in exactly the same place and with the same [materials](materials.md), smoothing and [outline](outlines.md), and it becomes the selection. They're deleted from the original, which keeps everything else, including its settings. One **Ctrl + Z** puts it all back.
 
 To copy polygons out instead of moving them, duplicate the object first (**Ctrl + C**, **Ctrl + V**), then split off from the copy.
 
