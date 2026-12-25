@@ -448,7 +448,7 @@ pub(super) fn groove_rows(
     out
 }
 
-/// A bevel's further settings (decision 0085), a row each: Skew with
+/// A bevel's further settings (decision 0085), a row each: Skew,
 /// Flip side, Even width, Stop at neighbours (Stop at overlaps before
 /// decision 0141), and Weld overlapping points with its distance.
 pub(super) fn bevel_option_rows(
@@ -473,30 +473,19 @@ pub(super) fn bevel_option_rows(
          loop it stays on the same side all the way round. Flip side swaps the side.",
         ),
     );
-    ui.horizontal(|ui| {
-        let mut percent = options.skew * 100.0;
-        let response = ui.add(
-            NumberSlider::new(&mut percent, -100.0..=100.0)
-                .suffix("%")
-                .show_value(true),
-        );
-        response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, tr("Skew")));
-        if response.changed() {
-            options.skew = (percent / 100.0).clamp(-1.0, 1.0);
-        }
-        add(stepper::Touched {
-            changed: response.changed(),
-            began: response.drag_started() || (response.changed() && !response.dragged()),
-        });
-        let mut flip = options.flip_side;
-        let flip_button = ui
-            .toggle_value(&mut flip, tr("Flip side"))
-            .on_hover_text(tr("Swap which side of the edges the skew favours"));
-        if flip_button.changed() {
-            options.flip_side = flip;
-            add(clicked);
-        }
+    let mut percent = options.skew * 100.0;
+    let response = ui.add(
+        NumberSlider::new(&mut percent, -100.0..=100.0)
+            .suffix("%")
+            .show_value(true),
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, tr("Skew")));
+    if response.changed() {
+        options.skew = (percent / 100.0).clamp(-1.0, 1.0);
+    }
+    add(stepper::Touched {
+        changed: response.changed(),
+        began: response.drag_started() || (response.changed() && !response.dragged()),
     });
     ui.end_row();
     let check = |ui: &mut Ui, value: &mut bool, name: &str, help: &str| {
@@ -508,6 +497,16 @@ pub(super) fn bevel_option_rows(
         ui.end_row();
         response.changed()
     };
+    // On a row of its own: beside the slider it was cut to "F" in a narrow
+    // panel.
+    if check(
+        ui,
+        &mut options.flip_side,
+        tr("Flip side"),
+        tr("Swap which side of the edges the skew favours"),
+    ) {
+        add(clicked);
+    }
     if check(
         ui,
         &mut options.even,

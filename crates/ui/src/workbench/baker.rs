@@ -1018,6 +1018,15 @@ impl Workbench {
                 }
             });
         });
+        // As in every window (decision 0332): Enter presses the main button,
+        // Esc closes it; while it bakes there is only Cancel.
+        let (enter, escape) = crate::dialog::enter_or_escape(ctx);
+        if self.baker.job.is_some() {
+            cancel |= escape;
+        } else {
+            bake |= enter;
+            close |= escape;
+        }
         if cancel && let Some(job) = &self.baker.job {
             job.progress.cancel.store(true, Relaxed);
         }

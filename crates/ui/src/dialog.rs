@@ -43,6 +43,10 @@ pub(crate) const NAME_WIDTH: f32 = 128.0;
 /// How wide a side list of sections is.
 pub(crate) const SIDE_WIDTH: f32 = 190.0;
 
+/// What a window has above and below its body: the title bar, the footer
+/// and the margins, with a little air.
+const AROUND_THE_BODY: f32 = 160.0;
+
 /// The space around a window's contents.
 const PADDING: i8 = 18;
 
@@ -121,9 +125,13 @@ impl Dialog {
             .corner_radius(CornerRadius::same(8))
             .stroke(Stroke::new(1.0, theme::BORDER));
         let mut closed = false;
-        let width = self.width;
+        // Never wider or taller than the app's window: what is too long
+        // scrolls, so the buttons at the foot can always be reached.
+        let screen = ctx.content_rect().size();
+        let width = self.width.min((screen.x - 24.0).max(200.0));
+        let most = (screen.y - AROUND_THE_BODY).max(80.0);
         let title = self.title.clone();
-        let body_height = self.body_height;
+        let body_height = self.body_height.map(|h| h.min(most));
         let contents = |ui: &mut Ui| {
             ui.set_width(width);
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -131,6 +139,7 @@ impl Dialog {
                 ui,
                 title: &title,
                 body_height,
+                most,
                 closed: false,
             };
             add(&mut parts);
@@ -157,6 +166,8 @@ pub(crate) struct DialogUi<'u> {
     ui: &'u mut Ui,
     title: &'u str,
     body_height: Option<f32>,
+    /// The tallest a body may be in this app window.
+    most: f32,
     closed: bool,
 }
 
@@ -226,7 +237,7 @@ impl<'u> DialogUi<'u> {
 
     /// The body, without a side list.
     pub(crate) fn body<R>(&mut self, add: impl FnOnce(&mut Ui) -> R) -> R {
-        let height = self.body_height;
+        let (height, most) = (self.body_height, self.most);
         Frame::new()
             .inner_margin(Margin::symmetric(PADDING, 14))
             .show(self.ui, |ui| {
@@ -243,7 +254,14 @@ impl<'u> DialogUi<'u> {
                             })
                             .inner
                     }
-                    None => add(ui),
+                    None => {
+                        ui.set_max_height(most);
+                        egui::ScrollArea::vertical()
+                            .max_height(most)
+                            .auto_shrink([false, true])
+                            .show(ui, add)
+                            .inner
+                    }
                 }
             })
             .inner
@@ -259,7 +277,7 @@ impl<'u> DialogUi<'u> {
         note: Option<&str>,
         add: impl FnOnce(&mut Ui, S) -> R,
     ) -> R {
-        let height = self.body_height.unwrap_or(360.0);
+        let height = self.body_height.unwrap_or(360.0).min(self.most);
         let ui = &mut *self.ui;
         let top = ui.cursor().min;
         let full = ui.available_width();
@@ -848,12 +866,61 @@ pub(crate) fn enter_or_escape(ctx: &egui::Context) -> (bool, bool) {
     if ctx.egui_wants_keyboard_input() || egui::Popup::is_any_open(ctx) {
         return (false, false);
     }
+    // The Enter that ended typing in a field has done its work: by now the
+    // field has let go of the keyboard, and it pressed the button too.
+    let now = ctx.cumulative_frame_nr();
+    let typed = ctx.data(|d| d.get_temp::<u64>(typed_enter_id())) == Some(now);
     ctx.input_mut(|i| {
         (
-            i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
+            !typed && i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
             i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
         )
     })
+}
+
+fn typed_enter_id() -> Id {
+    Id::new("enter typed in a field")
+}
+
+/// Esc and Enter pressed this frame while a window that takes them is open,
+/// kept from everything drawn and asked before it: Esc in Paint mode left
+/// the mode with Settings open over it.
+pub(crate) struct HeldForWindow(Vec<egui::Event>);
+
+impl HeldForWindow {
+    /// Takes them out of the input, when `open`.
+    pub(crate) fn hold(ctx: &egui::Context, open: bool) -> Self {
+        if open && ctx.egui_wants_keyboard_input() {
+            // An Enter now ends typing in a field, and is no more than that.
+            let now = ctx.cumulative_frame_nr();
+            ctx.data_mut(|d| d.insert_temp(typed_enter_id(), now));
+        }
+        let theirs = |e: &egui::Event| {
+            matches!(
+                e,
+                egui::Event::Key {
+                    key: egui::Key::Escape | egui::Key::Enter,
+                    pressed: true,
+                    ..
+                }
+            )
+        };
+        if !open || !ctx.input(|i| i.events.iter().any(theirs)) {
+            return Self(Vec::new());
+        }
+        Self(ctx.input_mut(|i| {
+            let (held, rest) = std::mem::take(&mut i.events).into_iter().partition(theirs);
+            i.events = rest;
+            held
+        }))
+    }
+
+    /// Puts them back, for the window.
+    pub(crate) fn give_back(self, ctx: &egui::Context) {
+        if !self.0.is_empty() {
+            ctx.input_mut(|i| i.events.extend(self.0));
+        }
+    }
 }
 
 /// How the app's menus look: roomier rows than egui's own, with the same
@@ -872,15 +939,40 @@ pub(crate) fn menu_config() -> egui::containers::menu::MenuConfig {
 /// The narrowest a menu is, so shortcuts sit well apart from the names.
 pub(crate) const MENU_WIDTH: f32 = 210.0;
 
+/// How tall a menu opened from `ui` may be, in points: to the window's
+/// foot below a menu bar, or nearly the whole window for a list inside a
+/// menu (it moves up to fit) and where a bar sits too low.
+fn menu_room(ui: &Ui) -> f32 {
+    /// The menu's own frame and a little air.
+    const AIR: f32 = 24.0;
+    let screen = ui.ctx().content_rect();
+    let below = screen.bottom() - ui.min_rect().bottom() - AIR;
+    if ui.layout().is_horizontal() && below > screen.height() * 0.4 {
+        below
+    } else {
+        (screen.height() - AIR).max(100.0)
+    }
+}
+
 /// A menu on a menu bar (or a submenu): `ui.menu_button`, at least
-/// [`MENU_WIDTH`] wide.
+/// [`MENU_WIDTH`] wide. One taller than the window has room for scrolls,
+/// so its last entries can always be reached.
 pub(crate) fn menu<R>(
     ui: &mut Ui,
     title: impl Into<egui::WidgetText>,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> egui::InnerResponse<Option<R>> {
+    let room = menu_room(ui);
     ui.menu_button(title, |ui| {
         ui.set_min_width(MENU_WIDTH);
-        add(ui)
+        // (A new popup starts out 400 points tall at most otherwise.)
+        ui.set_max_height(room);
+        egui::ScrollArea::vertical()
+            .max_height(room)
+            .show(ui, |ui| {
+                ui.set_min_width(MENU_WIDTH);
+                add(ui)
+            })
+            .inner
     })
 }

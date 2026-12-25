@@ -71,7 +71,7 @@ pub(crate) fn trim_menu(ui: &mut Ui, doc: &mut Document) {
     ui.set_max_width(340.0);
     ui.label(egui::RichText::new(tr("Trim sheet")).strong());
     ui.label(egui::RichText::new(tr("Rows of a shared texture, repeating left to right.")).weak());
-    ui.label(egui::RichText::new(tr("Lay strips on them: UV → Put on trim row.")).weak());
+    ui.label(egui::RichText::new(tr("Lay strips on them: UV → Lay out → Put on trim row.")).weak());
     ui.separator();
     if sheet.rows.is_empty() {
         ui.label(tr("No rows yet."));

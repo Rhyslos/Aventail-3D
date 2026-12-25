@@ -82,6 +82,12 @@ impl KeptLayouts {
 }
 
 impl LayoutChoice {
+    /// Whether the layout belongs to a mode of its own (Paint, Material,
+    /// Sculpt), so that leaving the mode leaves it.
+    fn is_a_modes_own(self) -> bool {
+        matches!(self, Self::Paint | Self::Material | Self::Sculpt)
+    }
+
     /// The layout as first laid out.
     fn fresh(self) -> DockState<Panel> {
         match self {
@@ -96,7 +102,7 @@ impl LayoutChoice {
 
 /// The layout tabs, left to right: a layout's name, the layout (or, for
 /// one not built yet, when it arrives) and what it is for.
-fn layouts() -> [(
+pub(super) fn layouts() -> [(
     &'static str,
     Result<LayoutChoice, &'static str>,
     &'static str,
@@ -286,10 +292,33 @@ impl Workbench {
         if choice == self.layout_choice {
             return;
         }
+        if choice.is_a_modes_own() && !self.layout_choice.is_a_modes_own() {
+            self.layout_before_page = Some(self.layout_choice);
+        }
         std::mem::swap(&mut self.dock, self.other_docks.get_mut(self.layout_choice));
         std::mem::swap(&mut self.dock, self.other_docks.get_mut(choice));
         self.layout_choice = choice;
         self.fit_pending = true;
+    }
+
+    /// Leaving the mode whose own layout is `page`: the new mode's own
+    /// layout, else the layout in use before (however the page was entered:
+    /// by its mode or by its layout button), else the one that suits the
+    /// new mode.
+    pub(super) fn leave_page(&mut self, page: LayoutChoice) {
+        if self.layout_choice != page {
+            return;
+        }
+        let back = match self.mode {
+            Mode::Paint => LayoutChoice::Paint,
+            Mode::Sculpt => LayoutChoice::Sculpt,
+            Mode::Material => LayoutChoice::Material,
+            mode => self.layout_before_page.take().unwrap_or(match mode {
+                Mode::Uv => LayoutChoice::UvEdit,
+                _ => LayoutChoice::Standard,
+            }),
+        };
+        self.swap_layout(back);
     }
 
     /// Shows the UV Editor in this layout, or puts it away (Window menu).
@@ -348,6 +377,10 @@ impl Workbench {
     }
 }
 
+/// Room the project tabs (or the project's name) keep in the menu bar
+/// beside the layout buttons, which leave out their names for it.
+const TABS_ROOM: f32 = 150.0;
+
 /// The layout switch on the right of the menu bar, beside the project's
 /// name: the layout buttons (the standard, decision 0265) or the small
 /// text tabs, as `style` says. Returns the layout clicked.
@@ -370,7 +403,14 @@ pub(super) fn layout_switch(
             LayoutSwitch::Buttons => {
                 ui.add_space(2.0);
                 let entries = all.iter().collect::<Vec<_>>();
-                super::layout_buttons::layout_buttons(ui, &entries, current)
+                let rest = if tabs.as_ref().is_some_and(|strip| {
+                    strip.placement != crate::viewport::TabPlacement::InMenuBar
+                }) {
+                    0.0
+                } else {
+                    TABS_ROOM
+                };
+                super::layout_buttons::layout_buttons(ui, &entries, current, rest)
             }
             LayoutSwitch::SmallTabs => {
                 ui.add_space(6.0);

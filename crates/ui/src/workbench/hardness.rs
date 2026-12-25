@@ -110,19 +110,7 @@ impl Workbench {
     /// every selected shape is smoothed by angle. Ticking smooths them by
     /// the standard angle; unticking shades them by their marked edges.
     pub(super) fn smoothing_entry(&mut self, ui: &mut egui::Ui) {
-        let scene = self.document.scene();
-        let ids: Vec<scene::ObjectId> = self
-            .document
-            .selection()
-            .into_iter()
-            .filter(|id| scene.object(*id).is_some_and(|o| o.kind.has_shape()))
-            .collect();
-        let mut on = !ids.is_empty()
-            && ids.iter().all(|id| {
-                scene
-                    .object(*id)
-                    .is_some_and(|o| matches!(o.hardness, mesh::Hardness::ByAngle(_)))
-            });
+        let (ids, mut on) = self.smoothed_by_angle();
         let response = ui
             .add_enabled(
                 !ids.is_empty(),
@@ -147,6 +135,40 @@ impl Workbench {
             );
             ui.close();
         }
+    }
+
+    /// The selected shapes, and whether all of them are smoothed by angle.
+    fn smoothed_by_angle(&self) -> (Vec<scene::ObjectId>, bool) {
+        let scene = self.document.scene();
+        let ids: Vec<scene::ObjectId> = self
+            .document
+            .selection()
+            .into_iter()
+            .filter(|id| scene.object(*id).is_some_and(|o| o.kind.has_shape()))
+            .collect();
+        let on = !ids.is_empty()
+            && ids.iter().all(|id| {
+                scene
+                    .object(*id)
+                    .is_some_and(|o| matches!(o.hardness, mesh::Hardness::ByAngle(_)))
+            });
+        (ids, on)
+    }
+
+    /// Smooth by angle, from command search: the other way from how the
+    /// selected shapes are.
+    pub(super) fn toggle_smooth_by_angle(&mut self) {
+        let (ids, on) = self.smoothed_by_angle();
+        if ids.is_empty() {
+            self.note = Some(tr("Smooth by angle: select a shape first.").into());
+            return;
+        }
+        let hardness = if on {
+            mesh::Hardness::Marked
+        } else {
+            mesh::Hardness::ByAngle(scene::STANDARD_SMOOTHING_ANGLE)
+        };
+        self.set_smoothing(ids, hardness);
     }
 
     /// Sets the objects' smoothing, as one undo step.

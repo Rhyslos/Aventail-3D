@@ -23,7 +23,9 @@ What it finds:
 - the modes: *Model mode*, *Points mode* and the rest;
 - the ready-made shapes: *Cube*, *Cylinder* and the rest;
 - your [scripts' commands](scripts.md#scripts-as-commands), under "Scripts", with what their script says they do;
-- the other menu commands: New, Open, Save, Import, Export, Check for baking, Settings, Keys, the user manual and the glossary, Undo and Redo, the Select commands, Hide, Isolate and Show everything, the UV Editor, Show hard edges, Show seams, Show normals and Show collision, High contrast, [Edit pivot](pivots.md), [Apply mirror](symmetry.md), [Make levels of detail](levels-of-detail.md) (which also brings the Levels panel to the front) and Group.
+- **every entry of every menu**, also those deep in one: *Checker* (Display → Surface), *Why does this look wrong?* on the Paint page. The line under the name says where it is;
+- **whole lists**, such as *Kit grid* or *Open recent*: Enter opens the list as a small window of its own, so you can pick from it without finding its menu;
+- among them New, Open, Save, Import, Export, Check for baking, Settings, Keys, the user manual and the glossary, Undo and Redo, the Select commands, Hide, Isolate and Show everything, the UV Editor, Show hard edges, Show seams, Show normals and Show collision, High contrast, [Edit pivot](pivots.md), [Apply mirror](symmetry.md), [Make levels of detail](levels-of-detail.md) (which also brings the Levels panel to the front) and Group.
 
 A command that can't be used right now (say Bevel with nothing selected) is listed in grey, below the ones that can; hold the mouse over it to see why.
 

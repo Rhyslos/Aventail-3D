@@ -593,7 +593,8 @@ impl Workbench {
         if let Some((i, on)) = switch {
             self.switch_auto_step(&steps[i], on);
         }
-        if (close || outcome.closed)
+        let (enter, escape) = crate::dialog::enter_or_escape(ctx);
+        if (close || outcome.closed || enter || escape)
             && let Some(report) = &mut self.auto_report
         {
             report.open = false;

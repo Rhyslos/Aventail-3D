@@ -77,7 +77,7 @@ Mask a part of the sculpt (an armour plate, a belt, a collar), set **Thickness**
 ## Tips and common problems
 
 - **Problem:** Make symmetrical says the shape isn't symmetrical. **Why:** the shape under the sculpt (the shape before sculpting) has points that have no partner on the other side, for example a shape modelled or remeshed off-centre. **Fix:** strokes with symmetry still mirror in space; to use Make symmetrical, start from a shape built symmetrically about its pivot.
-- **Problem:** the mirrored stroke lands in the wrong place. **Why:** the mirror goes through the object's pivot, not its middle. **Fix:** put the pivot in the middle (Object mode's pivot tools) before sculpting.
+- **Problem:** the mirrored stroke lands in the wrong place. **Why:** the mirror goes through the object's pivot, not its middle. **Fix:** put the pivot in the middle (with **Edit pivot** on, the pivot tools) before sculpting.
 - **Problem:** the back of the shape was masked too. **Why:** the box and lasso masks go right through the shape. **Fix:** unmask the back with **Ctrl** and a box from the other side, or paint the mask with the brush instead.
 - **Problem:** a brush does nothing. **Why:** the part is masked (shown darker). **Fix:** **Alt + M** clears the mask.
 

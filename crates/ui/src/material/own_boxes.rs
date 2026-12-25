@@ -475,7 +475,9 @@ impl MaterialEditor {
         if let Some(shown) = shown {
             self.canvas.overlays.push(shown.response.rect);
         }
-        if cancel {
+        let (enter, escape) = self.window_keys(ctx);
+        make |= enter;
+        if cancel || escape {
             return;
         }
         self.making = Some(making);

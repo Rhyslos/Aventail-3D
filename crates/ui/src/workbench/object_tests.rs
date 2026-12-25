@@ -693,6 +693,15 @@ fn shapes_inside_a_group_move_with_it() {
             index: 0,
         })
         .unwrap();
+    // Put in the group it stayed where it was (decision 0331).
+    let in_group = document.scene().object(cube).unwrap().transform;
+    assert_eq!(in_group.position, glam::Vec3::new(-300.0, 0.0, 0.0));
+    document
+        .execute(scene::Command::SetTransforms(vec![(
+            cube,
+            scene::Transform::default(),
+        )]))
+        .unwrap();
     harness.state_mut().renderer.drawn.clear();
     harness.step();
     let last = harness.state().renderer.drawn.last().cloned().unwrap();

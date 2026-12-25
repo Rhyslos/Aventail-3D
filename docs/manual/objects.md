@@ -16,7 +16,7 @@ A new scene is empty. Add [primitives](primitives.md) (cubes, cylinders and the 
 
 **Create a group.** Use **Create → Group**, the group button on the command palette (the cross with a circle, after the shapes), or **Object → New group** in the panel's own menu. New objects appear at the top of the list, already selected, and are named *Group*, *Group 2* and so on.
 
-**Put objects in a group.** Select them and press **Alt + G** (or **Object → Group objects**): they go into a new group, which takes the place of the first of them. To take them out again, select the group and press **Shift + G** (**Object → Ungroup**): its contents go back where the group was, and the empty group is removed. Ungroup only ever works on groups: anything else in the selection, like a cube, is left exactly as it is.
+**Put objects in a group.** Select them and press **Alt + G** (or **Object → Group objects**): they go into a new group, which takes the place of the first of them. To take them out again, select the group and press **Shift + G** (**Object → Ungroup**): its contents take the group's place in the list, and the empty group is removed. Grouping, ungrouping and dragging in or out of a group never move anything in the view: a shape's position, rotation and size count from the group it's in, so the numbers change instead. Ungroup only ever works on groups: anything else in the selection, like a cube, is left exactly as it is.
 
 **Drag to rearrange.** Drag a row (press on its name and move the mouse):
 - onto the **middle** of another row to put it **inside** that object (an outline shows where it will go);
@@ -39,7 +39,7 @@ If several objects are selected and you drag one of them, they all move, keeping
 
 **Join and split.** **E → Join objects** makes the selected shapes one; **Mesh → Shape and object → Split off** moves selected polygons into an object of their own. See [Split off and join](split-and-join.md). Join objects on curves alone joins them end to end into one curve ([Curves](curves.md#joining-curves-and-closing-them)).
 
-**Delete.** Press **Delete** or **Backspace** (or use **Edit → Delete objects**) to delete the selected objects, together with everything inside them. (With a modifier clicked, these keys remove the modifier instead.) In the Points, Edges and Polygons modes, these keys delete or dissolve the selected elements instead: see [Clean-up](clean-up.md).
+**Delete.** Press **Delete** or **Backspace** (or use **Edit → Delete objects**) to delete the selected objects, together with everything inside them. (With a modifier clicked, these keys remove the modifier instead.) In the Points, Edges and Polygons modes, these keys delete or dissolve the selected elements instead: see [Clean-up](clean-up.md). On the Material, Paint and Sculpt pages they take the chosen box or layer, never the object; **Edit → Delete objects** works everywhere.
 
 **Right-click** a row for the same commands in one menu. (Right-clicking a row that isn't selected selects it first.) For shapes, the menu also has **Copy settings** and **Paste … settings**: copy one shape's settings (size, segments and so on), then right-click another shape of the same kind, or a selection of them, and paste to make them match. See [The Attributes panel](attributes.md).
 
@@ -96,7 +96,7 @@ On macOS, use `Cmd` instead of `Ctrl` and `Option` instead of `Alt`. They don't 
 ## Tips and common problems
 
 - **Tip:** name and group as you go. A tidy tree makes exporting easier later, because objects become the separate parts Godot and Substance Painter see.
-- **Problem:** a shape jumps, or changes size or shape, when you ungroup it or drag it into or out of a group, and the status bar says so. **Why:** its position, turn and scale count from the group it's in. If the group was moved, turned or scaled, that no longer counts once the shape is outside. **Fix:** **Ctrl + Z**; select the shapes and use [Apply transforms](apply-transforms.md) → **Rotation and scale**, then select the group and apply **Position, rotation and scale**; then ungroup or drag. Everything stays where it is.
+- **Problem:** the status bar says a shape is *as near as can be, not quite as it was* after you ungroup it or drag it into or out of a group. **Why:** a group that is stretched (its sizes differ) makes what is turned in it lean, like a pushed-over box, and a position, a rotation and a size can't describe a lean; the app comes as close as they can. **Fix:** **Ctrl + Z**; select the shapes and use [Apply transforms](apply-transforms.md) → **Rotation and scale**, then select the group and apply **Position, rotation and scale**; then ungroup or drag. Everything stays exactly where it is.
 - **Problem:** something vanished from the viewport but is still in the list. **Why:** it, or a group it's inside, is hidden. **Fix:** look for a closed eye on the object or on the groups above it, and click it.
 - **Problem:** a row won't drop where you want. **Why:** an object can't go inside itself or one of its own children. **Fix:** drag the child out first, or drop the parent somewhere else.
 - **Problem:** Delete or Backspace does nothing. **Why:** nothing is selected, or you're typing a name. **Fix:** click the object first, or press Enter to finish the name.

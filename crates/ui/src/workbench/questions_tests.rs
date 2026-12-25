@@ -100,6 +100,7 @@ fn keys_do_nothing_behind_any_question() {
         w.offer_recovery(vec![crate::RecoveryOffer {
             folder: "/b/1".into(),
             project: None,
+            held: None,
             copies: vec![crate::RecoveryCopy {
                 path: "/b/1/copy-1.avtl".into(),
                 saved: std::time::SystemTime::now(),

@@ -667,7 +667,7 @@ fn command_search_finds_the_curve_commands() {
         "Auto handles",
     ] {
         let entry = entries.iter().find(|e| e.name == name).expect(name);
-        assert_eq!(entry.place, "Mesh");
+        assert_eq!(entry.place, "Mesh → Curve");
     }
     let split = entries.iter().find(|e| e.name == "Split curve").unwrap();
     assert!(split.not_now.is_some(), "no points selected");

@@ -437,7 +437,9 @@ impl Workbench {
                 start: ask.folder.clone(),
             });
         }
-        if outcome.closed || cancel {
+        // No Enter: letting a script reach files is for a click alone.
+        let (_, escape) = dialog::enter_or_escape(ctx);
+        if outcome.closed || cancel || escape {
             self.scripts.asking_access = None;
             return;
         }
@@ -513,10 +515,11 @@ impl Workbench {
                     cancel = dialog::plain_button(ui, tr("Cancel")).clicked();
                 });
             });
-        if outcome.closed || cancel {
+        let (enter, escape) = dialog::enter_or_escape(ctx);
+        if outcome.closed || cancel || escape {
             return;
         }
-        if install {
+        if install || enter {
             return self.install(installing, viewer);
         }
         self.scripts.installing = Some((installing, viewer));

@@ -109,7 +109,6 @@ pub(super) struct Stroke {
 #[derive(Default)]
 pub(super) struct Sculpting {
     on: bool,
-    layout_before: Option<LayoutChoice>,
     pub(super) live: Option<Live>,
     getting: Option<Getting>,
     /// The object and shape that couldn't be made ready: not tried again
@@ -180,6 +179,16 @@ fn has_extras(document: &scene::Document, id: ObjectId) -> bool {
         .is_some_and(|o| !o.booleans.is_empty() || o.mirror.is_some() || !o.modifiers.is_empty())
 }
 
+/// A shape with fewer points than this hardly shows a stroke: brushes
+/// only move the points there are, and a standard cube has 8.
+const TOO_FEW_POINTS: usize = 500;
+
+/// Said when a stroke starts on one.
+pub(super) const TOO_FEW_TO_SCULPT: &str = crate::text!(
+    "Too few points to sculpt: a brush only moves the points a shape has. Remesh (Ctrl + R) gives \
+     it an even surface of many."
+);
+
 impl Workbench {
     /// Sculpt mode each frame, before the scene is drawn: its layout on
     /// the way in and out, the shape to sculpt (the first selected that
@@ -188,8 +197,7 @@ impl Workbench {
     pub(super) fn prepare_sculpt(&mut self, ctx: &egui::Context) {
         self.sculpting.modifiers = ctx.input(|i| i.modifiers);
         let on = self.mode == Mode::Sculpt;
-        if on && !self.sculpting.on && self.layout_choice != LayoutChoice::Sculpt {
-            self.sculpting.layout_before = Some(self.layout_choice);
+        if on && !self.sculpting.on {
             self.swap_layout(LayoutChoice::Sculpt);
         }
         if !on && self.sculpting.on {
@@ -204,15 +212,7 @@ impl Workbench {
             self.sculpting.selecting = false;
             self.sculpting.remeshing.stop();
             self.viewport.set_voxel_grid(None);
-            let before = self.sculpting.layout_before.take();
-            if self.layout_choice == LayoutChoice::Sculpt {
-                let back = before.unwrap_or(match self.mode {
-                    Mode::Uv => LayoutChoice::UvEdit,
-                    Mode::Paint => LayoutChoice::Paint,
-                    _ => LayoutChoice::Standard,
-                });
-                self.swap_layout(back);
-            }
+            self.leave_page(LayoutChoice::Sculpt);
             self.viewport.set_sculpting(None);
         }
         self.sculpting.on = on;
@@ -534,6 +534,15 @@ impl Workbench {
                 )
                 .to_string(),
             );
+        } else if self
+            .sculpting
+            .live
+            .as_ref()
+            .is_some_and(|live| live.live.mesh().vertex_count() < TOO_FEW_POINTS)
+        {
+            // A first stroke on the standard cube showed nothing and said
+            // nothing (the December 2026 review).
+            self.note = Some(tr(TOO_FEW_TO_SCULPT).to_string());
         }
     }
 
@@ -960,7 +969,7 @@ impl Workbench {
                 if kind == BrushKind::Mask {
                     self.attributes.sculpt.mask_tool = crate::sculpt_masks::MaskTool::Brush;
                     self.note = Some(
-                        tr("Mask brush: paint what should stay still. Press 9 again for the box                             mask, then the lasso mask.")
+                        tr("Mask brush: paint what should stay still. Press 9 again for the box mask, then the lasso mask.")
                             .to_string(),
                     );
                 }

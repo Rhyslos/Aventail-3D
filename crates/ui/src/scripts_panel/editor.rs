@@ -117,6 +117,12 @@ impl Editor {
         self.go_to = Some(line.max(1));
     }
 
+    /// Puts the cursor on the last line next time it's drawn, and so gives
+    /// the editor the keyboard.
+    pub(crate) fn go_to_the_end(&mut self) {
+        self.go_to = u32::try_from(self.text.lines().count().max(1)).ok();
+    }
+
     /// Saves the text now, if it changed. What went wrong is given back,
     /// once.
     pub(crate) fn save_now(&mut self) -> Option<Notice> {

@@ -357,7 +357,7 @@ pub const CALLS: &[Call] = &[
         name: r"group",
         takes: r"Shape array shapes",
         gives: r"Shape",
-        about: r"Puts the shapes into a new group, which takes the place of the first of them, and selects the group.",
+        about: r"Puts the shapes into a new group, which takes the place of the first of them, and selects the group. They stay where they are.",
         since: 1,
     },
     Call {

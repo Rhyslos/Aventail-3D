@@ -48,6 +48,11 @@ pub(crate) const CONNECTED_LABEL: &str = crate::text!("Select connected");
 
 /// The Select menu's tooltip for the visible-only switch, and the mode
 /// palette's.
+const BY_MATERIAL_HELP: &str = crate::text!(
+    "Select the polygons of the selected objects that use a material. \
+     Shows the Polygons mode."
+);
+
 pub(crate) const VISIBLE_ONLY_HELP: &str = crate::text!(
     "When on, the box, lasso and brush only select what you can see. \
      When off (the standard), they select through the shape, catching its far side too."
@@ -256,6 +261,20 @@ impl Workbench {
     /// Select by material: a list of the selected objects' materials;
     /// choosing one selects the polygons using it, in the Polygons mode.
     fn material_entries(&mut self, ui: &mut Ui) {
+        if self.selected_materials().is_empty() {
+            ui.add_enabled(false, egui::Button::new(tr("Select by material")))
+                .on_disabled_hover_text(tr(
+                    "Select an object first: its materials are listed here",
+                ));
+            return;
+        }
+        crate::dialog::menu(ui, tr("Select by material"), |ui| self.material_names(ui))
+            .response
+            .on_hover_text(tr(BY_MATERIAL_HELP));
+    }
+
+    /// The selected objects' materials, each once.
+    pub(super) fn selected_materials(&self) -> Vec<String> {
         let scene = self.document.scene();
         let mut names: Vec<String> = Vec::new();
         for id in self.document.selection() {
@@ -268,28 +287,22 @@ impl Workbench {
                 }
             }
         }
-        const HELP: &str = crate::text!(
-            "Select the polygons of the selected objects that use a material. \
-             Shows the Polygons mode."
-        );
-        if names.is_empty() {
-            ui.add_enabled(false, egui::Button::new(tr("Select by material")))
-                .on_disabled_hover_text(tr(
-                    "Select an object first: its materials are listed here",
-                ));
-            return;
-        }
-        crate::dialog::menu(ui, tr("Select by material"), |ui| {
-            for name in names {
-                if ui.button(&name).on_hover_text(tr(HELP)).clicked() {
-                    self.mode = Mode::Polygons;
-                    self.select_requests.push(SelectRequest::Material(name));
-                    ui.close();
-                }
+        names
+    }
+
+    /// Their names to choose from.
+    pub(super) fn material_names(&mut self, ui: &mut Ui) {
+        for name in self.selected_materials() {
+            if ui
+                .button(&name)
+                .on_hover_text(tr(BY_MATERIAL_HELP))
+                .clicked()
+            {
+                self.mode = Mode::Polygons;
+                self.select_requests.push(SelectRequest::Material(name));
+                ui.close();
             }
-        })
-        .response
-        .on_hover_text(tr(HELP));
+        }
     }
 
     /// Carries out the selection gestures and requests of this frame,

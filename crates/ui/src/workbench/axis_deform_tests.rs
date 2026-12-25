@@ -127,7 +127,7 @@ fn the_mesh_menu_and_command_search_offer_it_under_deform() {
         .iter()
         .find(|e| e.name == "Bend, twist or taper")
         .unwrap();
-    assert_eq!(entry.place, "Mesh");
+    assert_eq!(entry.place, "Mesh → Modifiers");
     assert!(entry.not_now.is_none());
     mesh_group(&mut harness, super::mesh_menu::MESH_MODIFIERS_MENU);
     harness

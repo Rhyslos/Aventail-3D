@@ -21,7 +21,7 @@ Making a game asset means modelling it, unwrapping it, and getting it into a tex
 
 Its way of working is inspired by Cinema 4D and 3ds Max, two programs many modellers learned on, but it is not a copy of either: it borrows what made them pleasant to use and grows into its own tool.
 
-Rendering, sculpting and texturing are left to the tools that already do them well. Rigging and animation are planned for much later.
+It also sculpts, paints textures and builds materials, enough to finish a game asset without leaving it. Rendering finished pictures is left to the tools that already do it well; rigging and animation are planned for much later.
 
 ## Progress tracker
 

@@ -50,7 +50,6 @@ pub(super) fn header(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) {
             .id_salt("viewport_header"),
     );
     ui.spacing_mut().item_spacing.x = 0.0;
-    ui.spacing_mut().button_padding = vec2(7.0, 2.0);
     let (menu_icon, _) = ui.allocate_exact_size(vec2(22.0, 20.0), Sense::hover());
     icons::paint(
         ui.painter(),
@@ -59,13 +58,15 @@ pub(super) fn header(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) {
         theme::TEXT_WEAK,
     );
     // Inside a menu bar, so the menus look like plain words, as on the
-    // main menu bar, rather than buttons.
-    egui::MenuBar::new()
-        .config(crate::dialog::menu_config())
-        .ui(&mut ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            menus(ui, panel);
-        });
+    // main menu bar, rather than buttons; with room kept for the four
+    // views button.
+    let whole = ui.available_width();
+    let width = crate::panels::menus_in(&mut ui, whole - NAVIGATION_BUTTON, |ui| {
+        menus(ui, panel);
+    });
+    // The buttons that only repeat what dragging in the view does go
+    // first when the panel is too narrow for all of them.
+    let fits = ((whole - width) / NAVIGATION_BUTTON).floor() as usize;
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let four = panel.four_views();
@@ -89,7 +90,10 @@ pub(super) fn header(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) {
             (Icon::Rotate, tr(ORBIT_BUTTON), DragKind::Orbit),
             (Icon::Dolly, tr(ZOOM_BUTTON), DragKind::Dolly),
             (Icon::Move, tr(PAN_BUTTON), DragKind::Pan),
-        ] {
+        ]
+        .into_iter()
+        .take(fits.saturating_sub(1))
+        {
             let response = icon_button(ui, icon, label, Sense::drag());
             if response.dragged() {
                 panel.button_drag(kind, response.drag_delta());
@@ -121,38 +125,23 @@ pub(super) fn menus(ui: &mut Ui, panel: &mut ViewportPanel) {
     crate::dialog::menu(ui, tr("Display"), |ui| {
         super::look::choices(ui, &mut panel.options);
         ui.separator();
-        ui.label(egui::RichText::new(tr("Surface")).color(crate::theme::TEXT_WEAK));
-        for surface in super::Surface::ALL {
-            if ui
-                .add(egui::Button::selectable(
-                    panel.options.surface == surface,
-                    surface.label(),
-                ))
-                .on_hover_text(surface.explanation())
-                .clicked()
-            {
-                panel.options.surface = surface;
-                ui.close();
-            }
-        }
+        // The surfaces and the paint previews in lists of their own: with
+        // both written out the menu ran off a 1280 × 720 screen.
+        crate::dialog::menu(ui, tr(SURFACE_MENU), |ui| surface_entries(ui, panel))
+            .response
+            .on_hover_text(tr(
+                "What the shapes show: their colours, your painting, a checker or how their UVs \
+                 stretch",
+            ));
         if panel.options.surface == super::Surface::Painted {
-            ui.separator();
-            super::look::preview_choices(ui, &mut panel.options, panel.realism);
+            crate::dialog::menu(ui, tr(super::look::PREVIEW_LABEL), |ui| {
+                super::look::preview_choices(ui, &mut panel.options, panel.realism);
+            })
+            .response
+            .on_hover_text(tr(
+                "How your painting is lit, or one of its channels on its own",
+            ));
         }
-        // Each object's own colours (decision 0243).
-        ui.add_enabled_ui(
-            panel.options.surface == super::Surface::NumberedChecker,
-            |ui| {
-                ui.checkbox(
-                    &mut panel.options.checker_per_object,
-                    tr(CHECKER_PER_OBJECT_LABEL),
-                )
-                .on_hover_text(tr(
-                    "Give each object's numbered checker colours of its own (some reddish, some \
-                 greenish…), to tell objects' UVs apart at a glance where they meet",
-                ));
-            },
-        );
         ui.separator();
         super::look::player_choices(ui, &mut panel.options);
         ui.separator();
@@ -168,29 +157,7 @@ pub(super) fn menus(ui: &mut Ui, panel: &mut ViewportPanel) {
             .on_hover_text(tr(FLAT_FROM_DICE_HELP));
         settings_entry(ui, panel);
     });
-    crate::dialog::menu(ui, tr("Options"), |ui| {
-        if ui
-            .button(format!("{}…", tr(super::PICKER_LABEL)))
-            .on_hover_text(tr("Choose which mouse buttons and keys move the view"))
-            .clicked()
-        {
-            panel.open_picker = true;
-            ui.close();
-        }
-        let navigation = &mut panel.options.navigation;
-        ui.checkbox(
-            &mut navigation.around_cursor,
-            tr(super::picker::AROUND_CURSOR_LABEL),
-        );
-        ui.checkbox(&mut navigation.invert_orbit, tr("Invert orbit direction"));
-        ui.checkbox(&mut navigation.show_pivot, tr(SHOW_PIVOT_LABEL))
-            .on_hover_text(tr(SHOW_PIVOT_HELP));
-        ui.checkbox(
-            &mut navigation.alt_everywhere,
-            tr("Alt + mouse works in every scheme"),
-        );
-        settings_entry(ui, panel);
-    });
+    crate::dialog::menu(ui, tr("Options"), |ui| option_entries(ui, panel));
     crate::dialog::menu(ui, tr("Panel"), |ui| {
         let four = panel.four_views();
         if ui
@@ -208,6 +175,64 @@ pub(super) fn menus(ui: &mut Ui, panel: &mut ViewportPanel) {
             ui.close();
         }
     });
+}
+
+/// The Options menu: how the mouse moves the view.
+pub(crate) fn option_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
+    if ui
+        .button(format!("{}…", tr(super::PICKER_LABEL)))
+        .on_hover_text(tr("Choose which mouse buttons and keys move the view"))
+        .clicked()
+    {
+        panel.open_picker = true;
+        ui.close();
+    }
+    let navigation = &mut panel.options.navigation;
+    ui.checkbox(
+        &mut navigation.around_cursor,
+        tr(super::picker::AROUND_CURSOR_LABEL),
+    );
+    ui.checkbox(&mut navigation.invert_orbit, tr("Invert orbit direction"));
+    ui.checkbox(&mut navigation.show_pivot, tr(SHOW_PIVOT_LABEL))
+        .on_hover_text(tr(SHOW_PIVOT_HELP));
+    ui.checkbox(
+        &mut navigation.alt_everywhere,
+        tr("Alt + mouse works in every scheme"),
+    );
+    settings_entry(ui, panel);
+}
+
+/// Display → Surface: what the shapes show.
+pub(crate) const SURFACE_MENU: &str = crate::text!("Surface");
+
+fn surface_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
+    for surface in super::Surface::ALL {
+        if ui
+            .add(egui::Button::selectable(
+                panel.options.surface == surface,
+                surface.label(),
+            ))
+            .on_hover_text(surface.explanation())
+            .clicked()
+        {
+            panel.options.surface = surface;
+            ui.close();
+        }
+    }
+    // Each object's own colours (decision 0243).
+    ui.add_enabled_ui(
+        panel.options.surface == super::Surface::NumberedChecker,
+        |ui| {
+            ui.checkbox(
+                &mut panel.options.checker_per_object,
+                tr(CHECKER_PER_OBJECT_LABEL),
+            )
+            .on_hover_text(tr(
+                "Give each object's numbered checker colours of its own (some reddish, some \
+                 greenish…), to tell objects' UVs apart at a glance where they meet",
+            ));
+        },
+    );
 }
 
 /// The cameras to choose from (the Cameras menu, and the Paint page's 3D
@@ -229,22 +254,26 @@ pub(super) fn camera_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
             .on_hover_text(camera_explanation(kind))
             .clicked()
         {
-            // Between perspective and orthographic the view keeps
-            // looking where it looked (as P does); other kinds start
-            // at their opening camera.
-            let flat = panel.camera().is_flat();
-            let switch = match kind {
-                ViewKind::Perspective => flat,
-                ViewKind::Orthographic => !flat,
-                _ => false,
-            };
-            if switch {
-                panel.toggle_projection();
-            } else {
-                panel.set_kind(kind);
-            }
+            use_camera(panel, kind);
             ui.close();
         }
+    }
+}
+
+/// Shows `kind` in the active view. Between perspective and orthographic
+/// the view keeps looking where it looked (as P does); other kinds start at
+/// their opening camera.
+pub(crate) fn use_camera(panel: &mut ViewportPanel, kind: ViewKind) {
+    let flat = panel.camera().is_flat();
+    let switch = match kind {
+        ViewKind::Perspective => flat,
+        ViewKind::Orthographic => !flat,
+        _ => false,
+    };
+    if switch {
+        panel.toggle_projection();
+    } else {
+        panel.set_kind(kind);
     }
 }
 
@@ -389,7 +418,7 @@ pub(crate) const BAKE_SEAMS_HELP: &str = crate::text!(
 );
 
 /// The kinds of view the Cameras menu offers, in order.
-const MENU_KINDS: [ViewKind; 5] = [
+pub(crate) const MENU_KINDS: [ViewKind; 5] = [
     ViewKind::Perspective,
     ViewKind::Orthographic,
     ViewKind::Top,
@@ -398,7 +427,7 @@ const MENU_KINDS: [ViewKind; 5] = [
 ];
 
 /// What the Cameras menu's tooltip says about a kind of view.
-fn camera_explanation(kind: ViewKind) -> &'static str {
+pub(crate) fn camera_explanation(kind: ViewKind) -> &'static str {
     match kind {
         ViewKind::Perspective => tr("An ordinary 3D view: far things look smaller"),
         ViewKind::Top => tr("A flat view looking straight down: no perspective, true sizes"),
@@ -455,6 +484,9 @@ pub(crate) fn frame_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
 }
 
 /// A small icon button on the viewport's menu line.
+/// Room for one of the navigation buttons, with the gap beside it.
+const NAVIGATION_BUTTON: f32 = 26.0;
+
 fn icon_button(ui: &mut Ui, icon: Icon, label: &str, sense: Sense) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(24.0, 22.0), sense);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));

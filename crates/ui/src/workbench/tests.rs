@@ -1299,7 +1299,7 @@ fn the_shading_list_keeps_its_size_while_pointing_at_its_choices() {
 #[test]
 fn the_managers_have_their_own_menu_lines() {
     let harness = fresh();
-    for menu in ["Mode", "Object"] {
+    for menu in ["Units", "Object"] {
         assert!(harness.query_by_label(menu).is_some(), "{menu}");
     }
 }

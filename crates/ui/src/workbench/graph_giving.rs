@@ -140,18 +140,22 @@ impl Workbench {
         // Painted textures show the material.
         self.viewport.options_mut().surface = crate::viewport::Surface::Painted;
         let names: Vec<&str> = done.iter().map(|(m, _)| m.as_str()).collect();
-        let mut said = crate::trf!(
-            "Gave {} to {}: it is made on the shape at its real-world size and follows the \
-             graph as you change it. Ctrl + Z takes it back.",
-            graph.name(),
-            names.join(", ")
-        );
-        if done.iter().any(|(_, g)| *g == Given::UnderPaint) {
-            said.push_str(tr(
-                " The paint already there stays on top of it (the graph is the bottom layer in \
-                 the Paint mode).",
-            ));
-        }
+        // What may look wrong first: a long message is cut short at its end.
+        let mut said = if done.iter().any(|(_, g)| *g == Given::UnderPaint) {
+            crate::trf!(
+                "{} is under the paint already on {}, which hides it where it covers it: the \
+                 graph is the bottom layer in the Paint mode. Ctrl + Z takes it back.",
+                graph.name(),
+                names.join(", ")
+            )
+        } else {
+            crate::trf!(
+                "Gave {} to {}: it is made on the shape at its real-world size and follows the \
+                 graph as you change it. Ctrl + Z takes it back.",
+                graph.name(),
+                names.join(", ")
+            )
+        };
         if let Some(owned) = owned_note {
             said = format!("{owned} {said}");
         }

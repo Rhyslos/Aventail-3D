@@ -82,29 +82,54 @@ fn apply(id: ObjectId, parts: ApplyParts) -> Command {
 }
 
 #[test]
-fn leaving_a_group_that_places_the_shape_is_said() {
+fn leaving_or_joining_a_group_keeps_the_place_without_a_word() {
     let moved = Transform {
         position: Vec3::new(100.0, 0.0, 0.0),
-        ..Transform::default()
+        rotation: Vec3::new(1.2, 0.0, 0.7),
+        scale: Vec3::splat(3.0),
     };
-    for at in [stretched(), moved] {
+    for (turn, at) in [(30.0, moved), (0.0, stretched()), (90.0, stretched())] {
         for which in 0..2 {
-            let (mut harness, group, cube) = grouped(30.0, at);
+            let (mut harness, group, cube) = grouped(turn, at);
             let was = points(&harness, cube);
             let leave = out(group, cube)[which].clone();
-            let note = run(&mut harness, leave.clone()).expect("a note");
-            assert!(note.starts_with("Cube: now somewhere else"), "{note}");
-            assert!(apart(&was, &points(&harness, cube)) > 1.0);
-            // What the note tells to do does keep the look.
-            harness.state_mut().workbench.document_mut().undo().unwrap();
-            for step in [
-                apply(cube, ApplyParts::ROTATION_AND_SCALE),
-                apply(group, ApplyParts::ALL),
-                leave,
-            ] {
-                assert_eq!(run(&mut harness, step.clone()), None, "{step:?}");
-                assert!(apart(&was, &points(&harness, cube)) < 0.01, "{step:?}");
-            }
+            assert_eq!(run(&mut harness, leave), None);
+            assert!(apart(&was, &points(&harness, cube)) < 0.01);
+        }
+        // And back in.
+        let (mut harness, group, cube) = grouped(turn, at);
+        let was = points(&harness, cube);
+        for parent in [None, Some(group)] {
+            let step = Command::Move {
+                ids: vec![cube],
+                parent,
+                index: 0,
+            };
+            assert_eq!(run(&mut harness, step), None);
+            assert!(apart(&was, &points(&harness, cube)) < 0.01);
+        }
+    }
+}
+
+#[test]
+fn a_shape_that_leans_is_put_as_near_as_can_be_and_that_is_said() {
+    for which in 0..2 {
+        let (mut harness, group, cube) = grouped(30.0, stretched());
+        let was = points(&harness, cube);
+        let leave = out(group, cube)[which].clone();
+        let note = run(&mut harness, leave.clone()).expect("a note");
+        assert!(note.starts_with("Cube: as near as can be"), "{note}");
+        let off = apart(&was, &points(&harness, cube));
+        assert!(off > 1.0 && off < 40.0, "{off}");
+        // What the note tells to do does keep the look.
+        harness.state_mut().workbench.document_mut().undo().unwrap();
+        for step in [
+            apply(cube, ApplyParts::ROTATION_AND_SCALE),
+            apply(group, ApplyParts::ALL),
+            leave,
+        ] {
+            assert_eq!(run(&mut harness, step.clone()), None, "{step:?}");
+            assert!(apart(&was, &points(&harness, cube)) < 0.01, "{step:?}");
         }
     }
 }

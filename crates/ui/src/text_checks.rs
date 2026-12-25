@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 /// Every Rust file under this crate's `src`, leaving out tests and this
 /// file.
-fn sources() -> Vec<(PathBuf, String)> {
+pub(crate) fn sources() -> Vec<(PathBuf, String)> {
     sources_of(Path::new(env!("CARGO_MANIFEST_DIR")))
 }
 
@@ -14,7 +14,7 @@ fn sources() -> Vec<(PathBuf, String)> {
 /// the undo labels, messages and reasons made below it, and the app's own
 /// (its dialogs, start-up and command line). Not `render`: its texts are
 /// names for GPU debuggers, never shown.
-const CRATES_WITH_TEXT: [&str; 13] = [
+pub(crate) const CRATES_WITH_TEXT: [&str; 13] = [
     "ui", "scene", "mesh", "fileio", "app", "tools", "uv", "config", "booleans", "matgraph",
     "shapes", "script", "sculpt",
 ];
@@ -25,7 +25,7 @@ fn crates_dir() -> PathBuf {
 }
 
 /// Every Rust file under a crate's `src`, leaving out tests and this file.
-fn sources_of(krate: &Path) -> Vec<(PathBuf, String)> {
+pub(crate) fn sources_of(krate: &Path) -> Vec<(PathBuf, String)> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         for entry in std::fs::read_dir(dir).unwrap().flatten() {
             let path = entry.path();
@@ -144,7 +144,7 @@ fn no_arrives_later_placeholders_are_shown() {
 
 /// Every string literal in `text` (outside its tests), with `\` line
 /// continuations joined as Rust joins them.
-fn literals(text: &str) -> Vec<String> {
+pub(crate) fn literals(text: &str) -> Vec<String> {
     let code = without_tests(text);
     let mut out = Vec::new();
     let mut chars = code.chars().peekable();
@@ -188,6 +188,26 @@ fn literals(text: &str) -> Vec<String> {
         previous = c;
     }
     out
+}
+
+#[test]
+fn no_text_shows_a_run_of_spaces() {
+    // A long line joined by a formatter kept its indentation inside the
+    // string: "then move, turn                  and size".
+    let mut found = Vec::new();
+    for (path, text) in sources() {
+        for literal in literals(&text) {
+            let words: Vec<&str> = literal.split("   ").collect();
+            let inside = words.windows(2).any(|w| {
+                w[0].ends_with(|c: char| c.is_alphanumeric() || ",.:;)".contains(c))
+                    && w[1].trim_start().starts_with(char::is_alphabetic)
+            });
+            if inside && literal.split_whitespace().count() > 6 {
+                found.push(format!("{}: {literal:?}", path.display()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "runs of spaces: {found:#?}");
 }
 
 /// The menus a path in the interface's text may start from: the menu bar,
@@ -280,7 +300,7 @@ fn menu_paths_in_the_text_lead_somewhere() {
 /// after it ("UV", "Pieces", "Select connected and the rest of the
 /// sentence"). A path ends at punctuation, so two paths in one sentence are
 /// read apart.
-fn chains(text: &str) -> Vec<Vec<String>> {
+pub(crate) fn chains(text: &str) -> Vec<Vec<String>> {
     const ARROW: &str = " → ";
     let ends = |c: char| matches!(c, '(' | ')' | '.' | ',' | ';' | ':' | '\n');
     let mut out = Vec::new();
@@ -310,6 +330,18 @@ fn chains(text: &str) -> Vec<Vec<String>> {
                     rest = &after[stop..];
                     break;
                 }
+                // "Tools → Snap to… or Tools → Align": another path begins
+                // where a menu is named after other words.
+                None if next.is_some()
+                    && let Some(menu) = MENUS
+                        .iter()
+                        .find(|m| piece.trim_end().ends_with(&format!(" {m}"))) =>
+                {
+                    let stop = piece.trim_end().len() - menu.len();
+                    chain.push(piece[..stop].to_string());
+                    rest = &after[stop..];
+                    break;
+                }
                 None if next.is_some() => {
                     chain.push(piece.to_string());
                     after = &after[next.unwrap() + ARROW.len()..];
@@ -331,6 +363,10 @@ fn menu_paths_are_read_apart_and_end_at_punctuation() {
     let found = chains(
         "Fix packs them apart (UV → Pack). Or switch on UV → Packing → Stack identical pieces, \
          and Box → Lasso isn't a menu.",
+    );
+    assert_eq!(
+        chains("Tools → Snap to… or Tools → Align"),
+        vec![vec!["Tools", "Snap to… or "], vec!["Tools", "Align"]]
     );
     assert_eq!(
         found,

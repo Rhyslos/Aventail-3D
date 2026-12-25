@@ -1,7 +1,7 @@
 //! Objects: what the scene is made of.
 
 use crate::stack::Stack;
-use glam::{Mat4, Vec3};
+use glam::{DMat3, DVec3, DVec4, Mat4, Vec3};
 use mesh::{Bounds, Mesh, Primitive};
 use std::sync::Arc;
 use words::{tr, trf};
@@ -189,10 +189,98 @@ impl Transform {
         transform.is_finite().then_some(transform)
     }
 
+    /// The transform that places something at `matrix` seen from inside
+    /// `around` (its group's place in the world): exactly, or when a
+    /// stretched group makes that impossible, as near as a move, a turn and
+    /// a scale can. The point it turns around stays exactly where it was.
+    /// `None` when there is no way: `around` or `matrix` is flattened to
+    /// nothing, or isn't made of numbers.
+    pub fn placed_in(around: Mat4, matrix: Mat4) -> Option<Self> {
+        // In twice the precision: going out and in again many times must
+        // not wear the numbers down.
+        let around = around.as_dmat4();
+        let wanted = matrix.as_dmat4();
+        if !around.is_finite() || !wanted.is_finite() || around.determinant().abs() < 1e-12 {
+            return None;
+        }
+        let local = around.inverse() * wanted;
+        let axes = [local.x_axis, local.y_axis, local.z_axis].map(DVec4::truncate);
+        if axes.iter().any(|a| a.length_squared() < 1e-18) || local.determinant().abs() < 1e-18 {
+            return None;
+        }
+        // A mirrored place is a turn with one axis the other way.
+        let mirrored = local.determinant() < 0.0;
+        let flip = if mirrored { -1.0 } else { 1.0 };
+        let wanted = DMat3::from_cols(axes[0] * flip, axes[1], axes[2]);
+        let mut scale = [wanted.x_axis, wanted.y_axis, wanted.z_axis].map(DVec3::length);
+        let mut turn = nearest_turn(DMat3::from_cols(
+            wanted.x_axis / scale[0],
+            wanted.y_axis / scale[1],
+            wanted.z_axis / scale[2],
+        ))?;
+        // Without a lean that is it. With one, the best turn depends on the
+        // scale and the other way round: a few rounds settle both.
+        for _ in 0..24 {
+            let along = [
+                turn.x_axis.dot(wanted.x_axis),
+                turn.y_axis.dot(wanted.y_axis),
+                turn.z_axis.dot(wanted.z_axis),
+            ];
+            let settled = along
+                .iter()
+                .zip(scale)
+                .all(|(a, s)| (a - s).abs() <= s.abs() * 1e-9);
+            scale = along;
+            if settled {
+                break;
+            }
+            turn = nearest_turn(DMat3::from_cols(
+                wanted.x_axis * scale[0],
+                wanted.y_axis * scale[1],
+                wanted.z_axis * scale[2],
+            ))?;
+        }
+        let (heading, pitch, bank) = glam::DQuat::from_mat3(&turn).to_euler(glam::EulerRot::ZXY);
+        // A turn or a scale that is none, but for the last digits, is none.
+        let tidy = |v: f64, none: f64| if (v - none).abs() < 1e-7 { none } else { v } as f32;
+        let transform = Self {
+            position: local.w_axis.truncate().as_vec3(),
+            rotation: Vec3::new(tidy(heading, 0.0), tidy(pitch, 0.0), tidy(bank, 0.0)),
+            scale: Vec3::new(
+                tidy(scale[0], 1.0) * flip as f32,
+                tidy(scale[1], 1.0),
+                tidy(scale[2], 1.0),
+            ),
+        };
+        transform.is_finite().then_some(transform)
+    }
+
     /// Whether every value is a number.
     pub fn is_finite(&self) -> bool {
         self.position.is_finite() && self.rotation.is_finite() && self.scale.is_finite()
     }
+}
+
+/// The turn nearest to `matrix` (its polar part), by averaging it with its
+/// inverse turned over until it stands still. `None` for a flattened one.
+fn nearest_turn(matrix: DMat3) -> Option<DMat3> {
+    let mut turn = matrix;
+    for _ in 0..40 {
+        let determinant = turn.determinant();
+        if !determinant.is_finite() || determinant.abs() < 1e-18 {
+            return None;
+        }
+        // Brought to the size of a turn first, so that it settles fast.
+        let size = determinant.abs().cbrt();
+        let scaled = turn * (1.0 / size);
+        let next = (scaled + scaled.inverse().transpose()) * 0.5;
+        let still = next.abs_diff_eq(turn, 1e-13);
+        turn = next;
+        if still {
+            break;
+        }
+    }
+    turn.is_finite().then_some(turn)
 }
 
 /// Which parts of an object's placement to apply (decision 0089).

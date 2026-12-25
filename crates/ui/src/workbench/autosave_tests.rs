@@ -35,6 +35,7 @@ fn offer(project: Option<&str>) -> RecoveryOffer {
     RecoveryOffer {
         folder: PathBuf::from("/backups/session-1"),
         project: project.map(PathBuf::from),
+        held: None,
         copies: vec![
             RecoveryCopy {
                 path: PathBuf::from("/backups/session-1/copy-2.avtl"),
@@ -234,6 +235,7 @@ fn two_leftovers_are_asked_about_one_after_the_other() {
         RecoveryOffer {
             folder: PathBuf::from("/backups/empty"),
             project: None,
+            held: None,
             copies: Vec::new(),
             left_out: false,
         },

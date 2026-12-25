@@ -114,7 +114,11 @@ pub(crate) fn command(doc: &Document, kind: BooleanKind) -> Result<Command, &'st
 }
 
 /// The modifiers palette's boolean buttons; returns the kind clicked.
-pub(crate) fn palette_buttons(ui: &mut Ui, doc: &Document) -> Option<BooleanKind> {
+pub(crate) fn palette_buttons(
+    ui: &mut Ui,
+    doc: &Document,
+    not_now: &mut Option<String>,
+) -> Option<BooleanKind> {
     let mut picked = None;
     for kind in BooleanKind::ALL {
         let info = command_of(kind).info();
@@ -122,9 +126,12 @@ pub(crate) fn palette_buttons(ui: &mut Ui, doc: &Document) -> Option<BooleanKind
             Ok(_) => (ButtonState::Normal, info.help),
             Err(why) => (ButtonState::Unavailable, why),
         };
-        if icon_button(ui, info.icon, info.name, note, state).clicked()
-            && state != ButtonState::Unavailable
-        {
+        let button = icon_button(ui, info.icon, info.name, note, state);
+        if state == ButtonState::Unavailable {
+            *not_now = not_now
+                .take()
+                .or_else(|| crate::palette::why_not(ui, &button, info.name, note));
+        } else if button.clicked() {
             picked = Some(kind);
         }
     }

@@ -115,7 +115,7 @@ fn the_mesh_menu_and_command_search_add_it_too() {
     assert_eq!(modifiers(&harness, id).len(), 1);
     let entries = harness.state().workbench.search_entries(&harness.ctx);
     let entry = entries.iter().find(|e| e.name == "Remesh").unwrap();
-    assert_eq!(entry.place, "Mesh");
+    assert_eq!(entry.place, "Mesh → Modifiers");
     assert!(entry.not_now.is_none());
     harness.key_press(egui::Key::Space);
     harness.run();

@@ -410,7 +410,13 @@ impl MaterialEditor {
                 }
             });
         });
-        if !open {
+        // Enter opens the card shown below the list, as a double-click on
+        // it does.
+        let (enter, escape) = self.window_keys(ctx);
+        if enter && let Some(focus) = &self.browser.focus {
+            asked.push(Asked::Open(focus.clone()));
+        }
+        if !open || escape {
             self.browser.open = false;
         }
         let busy = ctx.input(|i| i.pointer.any_down());

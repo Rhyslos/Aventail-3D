@@ -45,6 +45,8 @@ const GETTING_READY: &str =
     crate::text!("Getting this shape ready to paint on. Try again in a moment.");
 const OFF_THE_MODEL: &str =
     crate::text!("Paint on a shape with UVs: drag onto one and the stroke starts there.");
+/// The same for the fill tools, which take a click.
+const OFF_THE_MODEL_FILL: &str = crate::text!("Nothing there to fill: click a shape that has UVs.");
 
 /// Said while the seam blend brush is away from every seam (decision
 /// 0294): it changes nothing there.
@@ -93,9 +95,6 @@ pub(super) struct Brushing {
     /// What the brush painted on last frame, to switch the views' surface
     /// when it changes (decision 0205).
     painted_on: Option<crate::attributes::PaintOn>,
-    /// The layout before Paint mode switched to the Paint one, put back
-    /// after (decision 0181).
-    layout_before: Option<super::LayoutChoice>,
     /// The paint preview in use before a channel was shown on its own,
     /// for All to put back (decision 0213).
     preview_before: Option<crate::viewport::PaintPreview>,
@@ -309,10 +308,7 @@ impl Workbench {
             self.viewport.options_mut().surface = Surface::Painted;
             self.brushing.painted_on = None;
             // The Paint layout (decision 0181), and back after.
-            if self.layout_choice != LayoutChoice::Paint {
-                self.brushing.layout_before = Some(self.layout_choice);
-                self.swap_layout(LayoutChoice::Paint);
-            }
+            self.swap_layout(LayoutChoice::Paint);
         }
         if !on && self.brushing.on {
             if let Some(before) = self.brushing.surface_before.take()
@@ -325,14 +321,7 @@ impl Workbench {
             }
             self.end_stroke();
             self.brushing.vertex = None;
-            let before = self.brushing.layout_before.take();
-            if self.layout_choice == LayoutChoice::Paint {
-                let back = before.unwrap_or(match self.mode {
-                    Mode::Uv => LayoutChoice::UvEdit,
-                    _ => LayoutChoice::Standard,
-                });
-                self.swap_layout(back);
-            }
+            self.leave_page(LayoutChoice::Paint);
         }
         // What the views show follows what the brush paints on
         // (decision 0205): the painting, or the vertex colours.
@@ -1032,7 +1021,7 @@ impl Workbench {
         };
         if let Err(why) =
             self.document
-                .execute_labelled(command, stroke_label(session.kind), Some(session.key))
+                .execute_labelled(command, session_label(&session), Some(session.key))
         {
             self.note = Some(crate::trf!("Couldn't paint: {}.", why));
         }
@@ -1049,12 +1038,19 @@ impl Workbench {
     ) {
         self.end_stroke();
         let Some(hit) = self.brush_hit(drawing, camera, size, at) else {
-            let why = if self.brushing.preparing.busy() {
-                GETTING_READY
+            self.note = Some(if self.brushing.preparing.busy() {
+                tr(GETTING_READY).to_string()
+            } else if let Some(name) = self.without_uvs_at(drawing, camera, size, at) {
+                crate::trf!(
+                    "{} has no UVs yet, so paint has nowhere to go: UV → Lay out → Unwrap makes \
+                     some.",
+                    name
+                )
+            } else if self.attributes.brush.tool == PaintTool::Fill {
+                tr(OFF_THE_MODEL_FILL).to_string()
             } else {
-                OFF_THE_MODEL
-            };
-            self.note = Some(tr(why).to_string());
+                tr(OFF_THE_MODEL).to_string()
+            });
             return;
         };
         let slot = hit.surface.triangles()[hit.triangle].slot;
@@ -1104,6 +1100,7 @@ impl Workbench {
         if self.start_session(material, place, at, start_uv) {
             if self.note.as_deref() == Some(tr(INSIDE_A_PIECE))
                 || self.note.as_deref() == Some(tr(OFF_THE_MODEL))
+                || self.note.as_deref() == Some(tr(OFF_THE_MODEL_FILL))
                 || self.note.as_deref() == Some(tr(GETTING_READY))
             {
                 self.note = None;
@@ -1612,7 +1609,7 @@ impl Workbench {
                 }
             }
         }
-        let label = stroke_label(session.kind);
+        let label = session_label(session);
         let command = scene::Command::SetTextureSet {
             material: session.material.clone(),
             set: Some(session.set.clone()),
@@ -1965,6 +1962,17 @@ fn texel_width(triangle: &paint::surface::PaintTriangle, model: Mat4, size: u32)
         }
     }
     (most > 0.0).then(|| 1.0 / most)
+}
+
+/// The undo step's name for `session`: a fill says so.
+fn session_label(session: &BrushSession) -> &'static str {
+    if session.record.fills.is_empty() {
+        stroke_label(session.kind)
+    } else if session.kind == BrushKind::Erase {
+        tr("Erase by filling")
+    } else {
+        tr("Fill with colour")
+    }
 }
 
 /// The undo step's name for a stroke of `kind`.

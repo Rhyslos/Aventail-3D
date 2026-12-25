@@ -295,6 +295,9 @@ impl ModellingSession {
     }
 }
 
+/// The end of the status bar's message during a tool's drag.
+const WHILE_DRAGGING: &str = crate::text!("Shift for fine steps; Esc or a right click cancels.");
+
 impl Workbench {
     /// D, I, V, F, X, A, C, M and J: Extrude, Inset, Bevel, Loop cut,
     /// Slit, Connect, Bridge, Weld and Fill hole, from the command list,
@@ -436,12 +439,7 @@ impl Workbench {
                     let session = session.clone();
                     let text = format!("{}: {}", session.label(), self.units.format(distance));
                     self.note = Some(match self.show_modelling(&session, distance) {
-                        Ok(()) => {
-                            crate::trf!(
-                                "{}. Shift for fine steps; Esc or a right click cancels.",
-                                text
-                            )
-                        }
+                        Ok(()) => crate::trf!("{}. {}", text, tr(WHILE_DRAGGING)),
                         Err(why) => crate::trf!("Couldn't do that: {}.", why),
                     });
                     self.viewport.set_tool_label(Some(text));
@@ -449,6 +447,21 @@ impl Workbench {
                 ToolDragEvent::End => {
                     if let Some(session) = self.modelling_session.take() {
                         let tool = session.tool;
+                        // Esc no longer cancels anything: say what it does
+                        // now, and that the tool is still in use.
+                        if self
+                            .note
+                            .as_deref()
+                            .is_some_and(|n| n.ends_with(tr(WHILE_DRAGGING)))
+                            && let Some(distance) = session.shown
+                        {
+                            self.note = Some(crate::trf!(
+                                "{}: {}. Drag again for another; Q puts the tool down, Esc \
+                                 deselects.",
+                                session.label(),
+                                self.units.format(distance)
+                            ));
+                        }
                         self.end_modelling(session);
                         if tool == Tool::Extrude {
                             // The next extrude starts straight: a turn

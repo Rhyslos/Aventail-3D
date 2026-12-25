@@ -64,18 +64,19 @@ impl Workbench {
             Tool::Extrude => tr(
                 "Extrude: drag anywhere in the viewport, the way the selected \
                  polygons (or open border edges) should go. Shift for fine steps; Esc or a \
-                 right click cancels.",
+                 right click cancels the drag.",
             )
             .into(),
             Tool::Bevel => tr(
                 "Bevel: drag away from the selected edges (or points) to cut them \
                  away; back towards them to narrow it. Segments and Profile are in the \
-                 Attributes panel. Shift for fine steps; Esc or a right click cancels.",
+                 Attributes panel. Shift for fine steps; Esc or a right click cancels the \
+                 drag.",
             )
             .into(),
             Tool::Groove => tr(
                 "Groove: drag into the surface to cut a groove along the selected edges, \
-                 or out of it for a ridge. Esc or a right click cancels.",
+                 or out of it for a ridge. Esc or a right click cancels the drag.",
             )
             .into(),
             Tool::LoopCut => tr(
@@ -86,8 +87,8 @@ impl Workbench {
             .into(),
             Tool::Slit => tr(
                 "Slit: click points over the shape to cut along them. Drag a point to \
-                 move it, Ctrl + click to remove it; Esc or Enter finishes, and clicking the \
-                 first point closes the line into a loop.",
+                 move it, Ctrl + click to remove it. Enter finishes, Esc cancels, and clicking \
+                 the first point closes the line into a loop.",
             )
             .into(),
             Tool::Bridge => tr(
@@ -108,8 +109,9 @@ impl Workbench {
             )
             .into(),
             Tool::Inset => tr(
-                "Inset: drag left or right anywhere in the viewport to shrink the \
-                 selected polygons inward. Shift for fine steps; Esc or a right click cancels.",
+                "Inset: drag towards the middle of the selected polygons, anywhere in the \
+                 viewport, to shrink them inward; away from it grows them back. Shift for fine steps; Esc or a right click \
+                 cancels the drag.",
             )
             .into(),
             Tool::Move | Tool::Rotate | Tool::Scale | Tool::All
@@ -117,7 +119,7 @@ impl Workbench {
             {
                 crate::trf!(
                     "{}: drag in the UV Editor, or on the model to {} the texture there. Shift \
-                     for fine steps; Esc cancels.",
+                     for fine steps; Esc cancels the drag.",
                     tool.name(),
                     match tool {
                         Tool::Rotate => tr("turn"),
@@ -127,7 +129,7 @@ impl Workbench {
                 )
             }
             _ => crate::trf!(
-                "{}: drag the gizmo's handles. Hold Shift for fine steps; Esc or a right click cancels.",
+                "{}: drag the gizmo's handles. Hold Shift for fine steps; Esc or a right click cancels the drag.",
                 tool.name()
             ),
         });

@@ -93,6 +93,7 @@ impl Workbench {
                 return;
             }
         }
+        self.delete_on_a_page(ui, out);
         let popup_open = egui::Popup::is_any_open(ui.ctx());
         let anything = !self.document.selection().is_empty();
         let mode = self.mode;
@@ -163,6 +164,38 @@ impl Workbench {
             } else {
                 self.document.clear_selection();
             }
+        }
+    }
+
+    /// On the Material, Paint and Sculpt pages, Delete and Backspace act on
+    /// the chosen box or layer wherever the mouse is, and never on the
+    /// object, which may not even be in sight there (decision 0332). Edit →
+    /// Delete objects still deletes it.
+    fn delete_on_a_page(&mut self, ui: &Ui, out: &mut Vec<DocRequest>) {
+        if !matches!(self.mode, Mode::Material | Mode::Paint | Mode::Sculpt) {
+            return;
+        }
+        let (delete, dissolve) = ui.input_mut(|i| {
+            (
+                i.consume_key(Modifiers::NONE, Key::Delete),
+                i.consume_key(Modifiers::NONE, Key::Backspace),
+            )
+        });
+        if !delete && !dissolve {
+            return;
+        }
+        match self.mode {
+            Mode::Material => {
+                self.material
+                    .delete_chosen(&mut self.document, !delete, &mut self.note);
+            }
+            Mode::Paint => {
+                self.paint_layers
+                    .delete_chosen(ui.ctx(), &mut self.document, &mut self.note);
+            }
+            _ => self
+                .layers
+                .delete_chosen(&self.document, out, &mut self.note),
         }
     }
 

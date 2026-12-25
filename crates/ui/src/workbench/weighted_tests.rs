@@ -152,7 +152,7 @@ fn the_mesh_menu_and_command_search_offer_it() {
         .iter()
         .find(|e| e.name == "Weighted normals")
         .unwrap();
-    assert_eq!(entry.place, "Mesh");
+    assert_eq!(entry.place, "Mesh → Modifiers");
     assert!(entry.not_now.is_none());
 }
 

@@ -5,7 +5,7 @@ use super::Workbench;
 use super::selection::SelectRequest;
 use super::showing::Hiding;
 use crate::command_search::{MenuAction, SEARCH_KEY, SearchAction, SearchEntry};
-use crate::commands::ALL;
+use crate::commands::{ALL, CommandId};
 use crate::objects::DocRequest;
 use crate::palette::Mode;
 use crate::project::Pending;
@@ -24,34 +24,12 @@ impl Workbench {
                 continue;
             }
             let info = command.info();
-            // Quadify now and Weld by distance now are in the Mesh menu's
-            // Clean up group (decisions 0150 and 0152), though they work in
-            // the Model mode too; the game bevel in its Modifiers (0156).
-            let place = if crate::booleans::kind_of(command).is_some()
-                || crate::modifiers::kind_of(command).is_some()
-                || command == crate::commands::CommandId::GameBevel
-                || command == crate::commands::CommandId::QuadifyNow
-                || command == crate::commands::CommandId::WeldByDistanceNow
-            {
-                tr("Mesh")
-            } else if command == crate::commands::CommandId::SizeToKitGrid {
-                tr("Create")
-            } else if command.modes() == [Mode::Sculpt] {
-                tr("Sculpt")
-            } else if command.modes().contains(&Mode::Uv) {
-                tr("UV")
-            } else if command.modes() == [Mode::Object] {
-                // The pivot commands are in the Tools menu.
-                tr("Tools")
-            } else if command.modes().contains(&Mode::Model) {
-                tr("Object")
-            } else {
-                tr("Mesh")
-            };
+            let (place, words) = place_of(command);
             out.push(SearchEntry {
                 name: info.name.to_string(),
                 place: place.to_string(),
                 help: info.help.to_string(),
+                words: words.to_string(),
                 keys: info.shortcut.map(keys),
                 not_now: match self.readiness(command) {
                     Ready::Yes => None,
@@ -66,6 +44,7 @@ impl Workbench {
                 name: crate::trf!("{} mode", mode.name()),
                 place: tr("Modes").into(),
                 help: mode.description().to_string(),
+                words: String::new(),
                 keys: mode.key().map(|k| k.name().to_string()),
                 not_now: None,
                 action: SearchAction::Mode(mode),
@@ -77,6 +56,7 @@ impl Workbench {
                 name: name.into(),
                 place: place.into(),
                 help: help.into(),
+                words: action.words().into(),
                 keys: action.shortcut().map(keys),
                 not_now: self.menu_not_now(action),
                 action: SearchAction::Menu(action),
@@ -90,6 +70,7 @@ impl Workbench {
                 } else {
                     command.about.clone()
                 },
+                words: String::new(),
                 keys: self
                     .scripts
                     .settings
@@ -106,12 +87,141 @@ impl Workbench {
                 name: shape.name().to_string(),
                 place: tr("Create").into(),
                 help: shape.description().to_string(),
+                words: tr("shape primitive").into(),
                 keys: None,
                 not_now: None,
                 action: SearchAction::Create(shape),
             });
         }
+        self.view_entries(&mut out);
+        for list in crate::workbench::menu_lists::MenuList::ALL {
+            let info = list.info();
+            out.push(SearchEntry {
+                name: info.name.to_string(),
+                place: info.place.to_string(),
+                help: info.help.to_string(),
+                words: info.words.to_string(),
+                keys: None,
+                not_now: self.list_not_now(list),
+                action: SearchAction::List(list),
+            });
+        }
         out
+    }
+
+    /// The choices of how things are shown, one entry each: the shading,
+    /// what surfaces show, the cameras, the grid lines, the select tools
+    /// and the layouts.
+    fn view_entries(&self, out: &mut Vec<SearchEntry>) {
+        use crate::viewport::{GridDetail, Shading, Surface};
+        let mut add = |name: String, place: &str, help: &str, words: &str, action| {
+            out.push(SearchEntry {
+                name,
+                place: place.to_string(),
+                help: help.to_string(),
+                words: words.to_string(),
+                keys: None,
+                not_now: None,
+                action,
+            });
+        };
+        add(
+            crate::trf!("About {}", self.info.name),
+            tr("Help"),
+            tr("The app's version, licence and where to find it"),
+            tr("version licence build"),
+            SearchAction::About,
+        );
+        for shading in Shading::ALL {
+            add(
+                shading.label().into(),
+                tr("Display"),
+                shading.explanation(),
+                tr("shading look wire solid"),
+                SearchAction::Shading(Some(shading)),
+            );
+        }
+        add(
+            tr(crate::viewport::look::EDGES_LABEL).into(),
+            tr("Display"),
+            tr("Draw every edge over the surfaces: on or off"),
+            tr("wireframe wires show"),
+            SearchAction::Shading(None),
+        );
+        for surface in Surface::ALL {
+            add(
+                surface.label().into(),
+                tr("Display → Surface"),
+                surface.explanation(),
+                tr("surface show view uv checker numbered checker per object"),
+                SearchAction::Surface(surface),
+            );
+        }
+        for kind in crate::viewport::chrome::MENU_KINDS {
+            add(
+                kind.name().into(),
+                tr("Cameras"),
+                crate::viewport::chrome::camera_explanation(kind),
+                tr("camera view look"),
+                SearchAction::Camera(kind),
+            );
+        }
+        for grid in GridDetail::ALL {
+            add(
+                grid.label().into(),
+                tr("View"),
+                tr("How far apart the ground grid's lines are"),
+                tr("grid lines"),
+                SearchAction::Grid(grid),
+            );
+        }
+        for tool in crate::selecting::SelectTool::ALL {
+            add(
+                tool.name().into(),
+                tr("Select"),
+                tool.description(),
+                tr("select tool"),
+                SearchAction::SelectTool(tool),
+            );
+        }
+        for (name, layout, help) in super::layouts::layouts() {
+            if let Ok(layout) = layout {
+                add(
+                    crate::trf!("{} layout", name),
+                    tr("Menu bar"),
+                    help,
+                    tr("layouts page workspace tab switch"),
+                    SearchAction::Layout(layout),
+                );
+            }
+        }
+    }
+
+    /// Why a menu's list can't be opened now, if it can't.
+    fn list_not_now(&self, list: crate::workbench::menu_lists::MenuList) -> Option<String> {
+        use crate::workbench::menu_lists::MenuList;
+        let why = match list {
+            MenuList::OpenRecent if self.file.recent.is_empty() => {
+                tr("Projects you save or open are listed here")
+            }
+            MenuList::SelectByMaterial if self.selected_materials().is_empty() => {
+                tr("Select an object first: its materials are listed here")
+            }
+            MenuList::ApplyTransforms if self.document.selection().is_empty() => {
+                tr("Select the objects to apply first")
+            }
+            MenuList::ExportScript
+                if self.scripts.registry.scripts.is_empty()
+                    && self.scripts.project.entries.is_empty() =>
+            {
+                tr("There is no script to export yet")
+            }
+            MenuList::ExampleScripts if self.scripts.library.is_none() => {
+                tr("There is no folder for your scripts")
+            }
+            _ => return None,
+        };
+        Some(why.to_string())
     }
 
     /// Space opens the search (the project lead's choice), when nothing
@@ -154,6 +264,25 @@ impl Workbench {
             SearchAction::Mode(mode) => self.mode = mode,
             SearchAction::Create(shape) => self.create_shape(shape, requests),
             SearchAction::Menu(menu) => self.run_menu_action(menu, ctx, actions, requests),
+            SearchAction::List(list) => self.open_menu_list(list),
+            SearchAction::Shading(Some(shading)) => {
+                self.viewport.options_mut().shading = shading;
+            }
+            SearchAction::Shading(None) => {
+                let options = self.viewport.options_mut();
+                options.show_edges = !options.show_edges;
+            }
+            SearchAction::Surface(surface) => self.viewport.options_mut().surface = surface,
+            SearchAction::Camera(kind) => {
+                crate::viewport::chrome::use_camera(&mut self.viewport, kind);
+            }
+            SearchAction::Grid(detail) => self.viewport.options_mut().grid_detail = detail,
+            SearchAction::SelectTool(tool) => {
+                self.set_tool(crate::transforming::Tool::Select);
+                self.set_select_tool(tool);
+            }
+            SearchAction::About => self.about_open = true,
+            SearchAction::Layout(layout) => self.switch_layout(layout),
             SearchAction::Script(index) => {
                 if let Some(command) = self.scripts.commands().get(index) {
                     let key = command.key.clone();
@@ -275,6 +404,131 @@ impl Workbench {
                 self.mode = Mode::Material;
                 self.material.start_finding();
             }
+            MenuAction::Bake => self.baker.open = true,
+            MenuAction::ExportAgain => self.export_again(actions),
+            MenuAction::ExportKit => self.export_kit(actions),
+            MenuAction::ExportToGame => {
+                if let Some(request) = self.target_request(None) {
+                    actions.push(WorkbenchAction::ExportToTarget(Box::new(request)));
+                }
+            }
+            MenuAction::Quit => self.ask_then(Pending::Quit, actions),
+            MenuAction::Rename => {
+                if let [id] = self.document.selection()[..] {
+                    crate::layout::show_tab(&mut self.dock, crate::panel::Panel::Objects);
+                    self.objects.start_rename(&self.document, id);
+                }
+            }
+            MenuAction::CopyObjects => self.copy_objects(ctx),
+            MenuAction::PasteCopies => self.paste_objects(false),
+            MenuAction::PasteInstances => self.paste_objects(true),
+            MenuAction::Grow => self.select_requests.push(SelectRequest::Grow(1)),
+            MenuAction::Shrink => self.select_requests.push(SelectRequest::Grow(-1)),
+            MenuAction::SimilarFacing => {
+                self.mode = Mode::Polygons;
+                self.select_requests.push(SelectRequest::SimilarFacing);
+            }
+            MenuAction::VisibleOnly => {
+                let options = self.viewport.options_mut();
+                options.select_visible_only = !options.select_visible_only;
+            }
+            MenuAction::LockX => self.toggle_lock(0),
+            MenuAction::LockY => self.toggle_lock(1),
+            MenuAction::LockZ => self.toggle_lock(2),
+            MenuAction::ObjectAxes => self.toggle_axes(),
+            MenuAction::Snapping => self.toggle_snapping(),
+            MenuAction::Symmetry => self.toggle_symmetry(),
+            MenuAction::SmoothByAngle => self.toggle_smooth_by_angle(),
+            MenuAction::HardByAngle => self.run_hard_by_angle(),
+            MenuAction::FixNormals => self.run_fix_facing(),
+            MenuAction::SplitOff => self.run_split_off(),
+            MenuAction::AddEditLayer => self.add_edit_layer(requests),
+            _ => self.run_uv_or_view_action(action, actions),
+        }
+    }
+
+    /// The UV menu's, the views', the panels' and the scripts' entries.
+    fn run_uv_or_view_action(&mut self, action: MenuAction, actions: &mut Vec<WorkbenchAction>) {
+        use crate::viewport::Frame;
+        match action {
+            MenuAction::AutoUnwrap => self.run_auto_unwrap(),
+            MenuAction::SeamsFromHard => self.run_seams_from_hard_edges(),
+            MenuAction::SuggestSeams => self.run_suggest_seams(),
+            MenuAction::SeamLoop => self.run_seam_loops(false),
+            MenuAction::SeamRing => self.run_seam_loops(true),
+            MenuAction::MirrorSeams => self.run_mirror_seams(),
+            MenuAction::SeamBrush if self.seam_brush_on() => self.stop_seam_brush(),
+            MenuAction::SeamBrush => self.start_seam_brush(),
+            MenuAction::PreferSeams => self.run_seam_preference(scene::SeamPreference::Prefer),
+            MenuAction::NeverSeams => self.run_seam_preference(scene::SeamPreference::Never),
+            MenuAction::ClearPreference => self.run_seam_preference(scene::SeamPreference::Free),
+            MenuAction::SetDensity => self.run_texel_density(true),
+            MenuAction::MatchDensity => self.run_texel_density(false),
+            MenuAction::Orient => self.run_orient(),
+            MenuAction::LatticeWarp if self.warping() => self.stop_lattice(),
+            MenuAction::LatticeWarp => self.start_lattice(),
+            MenuAction::LockPieces => self.run_lock(true),
+            MenuAction::UnlockPieces => self.run_lock(false),
+            MenuAction::MakeLightmap => self.run_make_lightmap(),
+            MenuAction::ResetView => self.viewport.reset_view(),
+            MenuAction::FrameAll => self.viewport.frame(Frame::All),
+            MenuAction::ResetLayout => self.reset_layout(),
+            MenuAction::FourViews => {
+                let four = self.viewport.four_views();
+                self.viewport.set_four_views(!four);
+            }
+            MenuAction::Cavity => {
+                let options = self.viewport.options_mut();
+                options.hide_cavity = !options.hide_cavity;
+            }
+            MenuAction::SoftCorners => {
+                let options = self.viewport.options_mut();
+                options.soft_corners = !options.soft_corners;
+            }
+            MenuAction::BakeSeams => {
+                let options = self.viewport.options_mut();
+                options.show_bake_seams = !options.show_bake_seams;
+            }
+            MenuAction::PlayerView => {
+                let options = self.viewport.options_mut();
+                options.player_view = !options.player_view;
+            }
+            MenuAction::EditLayersPanel => self.toggle_edit_layers(),
+            MenuAction::LevelsPanel => self.toggle_levels(),
+            MenuAction::ScriptsPanel => self.toggle_scripts_panel(),
+            MenuAction::RunScript => actions.push(WorkbenchAction::RunScript { path: None }),
+            MenuAction::StopScript => self.stop_script(),
+            MenuAction::InstallScript => {
+                actions.push(WorkbenchAction::InstallScript { path: None });
+            }
+            MenuAction::ScriptManager => self.scripts.manager.open = true,
+            MenuAction::HeavyShape => self.add_heavy_test_shape(),
+            MenuAction::SnapTo => self.start_target_pick(super::aligning::TargetUse::SnapTo),
+            MenuAction::Align => self.start_target_pick(super::aligning::TargetUse::Align),
+            MenuAction::FlatFromDice => {
+                let options = self.viewport.options_mut();
+                options.flat_from_dice = !options.flat_from_dice;
+            }
+            MenuAction::FrameGraph | MenuAction::FrameBoxes => {
+                self.mode = Mode::Material;
+                self.material
+                    .frame_graph(&self.document, action == MenuAction::FrameBoxes);
+            }
+            MenuAction::StarterGraphs => {
+                self.mode = Mode::Material;
+                self.material.starters_open = true;
+            }
+            MenuAction::GraphLibrary => {
+                self.mode = Mode::Material;
+                self.material.browser.open = true;
+            }
+            MenuAction::Minimap => {
+                self.mode = Mode::Material;
+                self.material.toggle_minimap();
+            }
+            MenuAction::ExpandAll => self.objects.expand_all(),
+            MenuAction::CollapseAll => self.objects.collapse_all(&self.document),
+            _ => {}
         }
     }
 
@@ -287,10 +541,33 @@ impl Workbench {
             {
                 Some(tr("Select a curve first").to_string())
             }
-            MenuAction::AddMaterialBox | MenuAction::CommentFrame | MenuAction::FindMaterialBox
+            MenuAction::AddMaterialBox
+            | MenuAction::CommentFrame
+            | MenuAction::FindMaterialBox
+            | MenuAction::FrameGraph
+            | MenuAction::FrameBoxes
+            | MenuAction::Minimap
                 if self.document.scene().graphs().is_empty() =>
             {
                 Some(tr("Make a material graph first").to_string())
+            }
+            MenuAction::ExportAgain if !self.can_export_again() => {
+                Some(tr("Export once first; this then repeats it").to_string())
+            }
+            MenuAction::ExportToGame if self.document.scene().export_target().is_none() => {
+                Some(tr("Choose a game project folder in the Export window first").to_string())
+            }
+            MenuAction::SnapTo | MenuAction::Align if self.document.selection().is_empty() => {
+                Some(tr("Select one or more objects first").to_string())
+            }
+            MenuAction::Rename if self.document.selection().len() != 1 => {
+                Some(tr("Select one object first").to_string())
+            }
+            MenuAction::RunScript if self.scripts.is_running() => {
+                Some(tr("A script is running: stop it first.").to_string())
+            }
+            MenuAction::StopScript if !self.scripts.is_running() => {
+                Some(tr("No script is running").to_string())
             }
             _ => None,
         }
@@ -365,6 +642,66 @@ impl Workbench {
     #[cfg(test)]
     pub(crate) fn is_search_open(&self) -> bool {
         self.search.open
+    }
+}
+
+/// The menu a command is in, and other words to find it by.
+fn place_of(command: CommandId) -> (&'static str, &'static str) {
+    use CommandId as C;
+    if crate::booleans::kind_of(command).is_some() {
+        return (tr("Mesh → Booleans"), tr("boolean combine merge cut"));
+    }
+    if crate::modifiers::kind_of(command).is_some() || command == C::GameBevel {
+        return (tr("Mesh → Modifiers"), tr("modifier"));
+    }
+    match command {
+        C::Extrude | C::Inset | C::Bevel | C::Groove | C::Bridge | C::FillHole => {
+            (tr("Mesh → Build"), "")
+        }
+        C::Slit => (tr("Mesh → Cut and join"), tr("knife cut line")),
+        C::LoopCut => (tr("Mesh → Cut and join"), tr("edge loop ring insert")),
+        C::Connect | C::Weld => (tr("Mesh → Cut and join"), tr("merge join points")),
+        C::DeleteElements | C::Dissolve => (tr("Mesh → Remove"), ""),
+        C::QuadifyNow | C::WeldByDistanceNow => (tr("Mesh → Clean up"), ""),
+        C::HardEdges | C::SoftEdges => (tr("Mesh → Shading"), tr("sharp smooth smoothing")),
+        C::CreaseEdges | C::Uncrease => (tr("Mesh → Shading"), tr("subdivide sharp")),
+        C::FlipNormals => (tr("Mesh → Shading"), tr("reverse facing")),
+        C::MakeEditable => (tr("Mesh → Shape and object"), tr("make editable collapse")),
+        C::Join => (tr("Mesh → Shape and object"), tr("merge combine attach")),
+        C::MarkSeam | C::ClearSeam => (tr("UV → Seams"), ""),
+        C::UvTurnLeft | C::UvTurnRight | C::UvFlipU | C::UvFlipV => {
+            (tr("UV → Turn and flip"), tr("rotate mirror"))
+        }
+        C::Unwrap | C::Relax | C::Straighten | C::Pack => (tr("UV → Lay out"), ""),
+        C::UvPin | C::UvUnpin => (tr("UV → Pieces"), ""),
+        C::SizeToKitGrid => (tr("Create → Modular kit"), ""),
+        C::PivotToCentre
+        | C::PivotToBottomCentre
+        | C::PivotToBottomCorner
+        | C::PivotToTopCentre => (tr("Tools → Pivot presets"), tr("origin")),
+        C::Duplicate | C::Instance | C::Delete => (tr("Edit"), tr("copy remove")),
+        C::FrameSelected => (tr("View"), tr("zoom fit")),
+        C::ShapeList => (tr("Command palette"), tr("primitive add")),
+        C::ApplyTransforms => (tr("Tool menu"), tr("freeze reset")),
+        C::UvUnfoldAcross | C::UvUnfoldUp => (tr("UV → Lay out"), tr("unwrap")),
+        C::UvStitch => (tr("UV → Pieces"), tr("sew weld")),
+        C::UvCut => (tr("UV → Pieces"), tr("split rip")),
+        C::SculptBrush(_) => (tr("Sculpt mode"), tr("brush")),
+        C::Move | C::Rotate | C::Scale | C::AllGizmos => (tr("Tools"), tr("gizmo transform")),
+        _ if C::CurveHandles.members().contains(&command)
+            || matches!(
+                command,
+                C::CurveSplit | C::CurveReverse | C::CurveOpenClose | C::CurveRound | C::CurveEven
+            ) =>
+        {
+            (tr("Mesh → Curve"), "")
+        }
+        _ if command.modes() == [Mode::Sculpt] => (tr("Sculpt"), ""),
+        _ if command.modes().contains(&Mode::Uv) => (tr("UV"), ""),
+        // The pivot commands are in the Tools menu.
+        _ if command.modes() == [Mode::Object] => (tr("Tools"), tr("pivot origin")),
+        _ if command.modes().contains(&Mode::Model) => (tr("Object"), ""),
+        _ => (tr("Mesh"), ""),
     }
 }
 

@@ -12,7 +12,7 @@ For a hero asset where every seam matters, do the steps by hand instead, or run 
 
 ## How to use it
 
-1. Select the objects (in the Model or Object mode, or any mode: Auto-unwrap always works on whole objects).
+1. Select the objects (in any mode: Auto-unwrap always works on whole objects).
 2. Open **UV → Auto-unwrap**. Untick any step you don't want (for example **Lightmap UVs** for an object that won't be in baked light).
 3. Click **Auto-unwrap the selection**.
 4. The **Auto-unwrap** window opens top right, listing the steps with what each did, such as "24 seams (24 edges changed)" or "6 pieces packed, 61% of the texture used".

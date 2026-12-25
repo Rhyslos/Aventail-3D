@@ -121,6 +121,7 @@ fn offer(leftover: &Leftover) -> RecoveryOffer {
     RecoveryOffer {
         folder: leftover.folder.clone(),
         project: leftover.project.clone(),
+        held: leftover.about.as_ref().map(|a| (a.name.clone(), a.objects)),
         copies: leftover
             .copies
             .iter()
@@ -172,8 +173,15 @@ impl Backups {
             return;
         };
         let folder = session.folder().to_path_buf();
+        // Which tab it was and how much it held, to tell several questions
+        // after one crash apart.
+        let about = autosave::About {
+            name: workbench.project_name(),
+            objects: document.scene().len(),
+        };
         self.writing = Some(std::thread::spawn(move || {
             let bytes = fileio::project::to_bytes(&document).map_err(std::io::Error::other)?;
+            let _ = autosave::note_about(&folder, &about);
             autosave::write_copy_in(&folder, &bytes, keep)
         }));
     }

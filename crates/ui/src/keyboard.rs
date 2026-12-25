@@ -87,6 +87,14 @@ impl KeyboardLayout {
         }
     }
 
+    /// What it prints on the two keys right of P, which the app reads as
+    /// [ and ] wherever they are printed something else (they change a
+    /// brush's size): `Å` and `¨` on a Norwegian one.
+    pub(crate) fn brackets(self) -> [&'static str; 2] {
+        let top = printed(self).top;
+        [top[10], top[11]]
+    }
+
     /// Whether it has the ISO shape: an extra key beside the left Shift
     /// and a tall Enter.
     fn iso(self) -> bool {
@@ -315,12 +323,17 @@ pub(crate) fn caps(layout: KeyboardLayout) -> Vec<Cap> {
             y: top + 1.0,
         };
         row.key(tr("Tab"), k(Key::Tab), 1.5);
-        for label in p.top {
-            let id = label
-                .chars()
-                .next()
-                .and_then(letter)
-                .filter(|_| label.len() == 1);
+        for (i, label) in p.top.into_iter().enumerate() {
+            let id = match i {
+                // By their place, whatever is printed on them.
+                10 => k(Key::OpenBracket),
+                11 => k(Key::CloseBracket),
+                _ => label
+                    .chars()
+                    .next()
+                    .and_then(letter)
+                    .filter(|_| label.len() == 1),
+            };
             row.key(label, id, 1.0);
         }
         if layout.iso() {
@@ -441,9 +454,70 @@ pub(crate) fn caps(layout: KeyboardLayout) -> Vec<Cap> {
 /// How wide and tall a drawn keyboard is, in key widths.
 pub(crate) const SIZE: (f32, f32) = (18.5, 6.25);
 
+/// Reads the key right of the two after P as ] when it prints a plus, as a
+/// German keyboard's does: every other keyboard's is read by its place.
+pub(crate) fn read_brackets_by_place(events: &mut [egui::Event]) {
+    for event in events {
+        if let egui::Event::Key {
+            key: key @ Key::Plus,
+            physical_key: Some(Key::CloseBracket),
+            ..
+        } = event
+        {
+            *key = Key::CloseBracket;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_brush_size_keys_are_drawn_where_they_are_on_every_keyboard() {
+        let expected = [
+            (KeyboardLayout::Us, ["[", "]"]),
+            (KeyboardLayout::Uk, ["[", "]"]),
+            (KeyboardLayout::Norwegian, ["Å", "¨"]),
+            (KeyboardLayout::Danish, ["Å", "¨"]),
+            (KeyboardLayout::SwedishFinnish, ["Å", "¨"]),
+            (KeyboardLayout::German, ["Ü", "+"]),
+            (KeyboardLayout::French, ["^", "$"]),
+        ];
+        for (layout, printed) in expected {
+            assert_eq!(layout.brackets(), printed);
+            for (key, label) in [Key::OpenBracket, Key::CloseBracket]
+                .into_iter()
+                .zip(printed)
+            {
+                let caps = caps(layout);
+                let found: Vec<&Cap> = caps
+                    .iter()
+                    .filter(|c| c.id == Some(KeyId::Key(key)))
+                    .collect();
+                assert_eq!(found.len(), 1, "{layout:?} {key:?}");
+                assert_eq!(found[0].label, label);
+            }
+        }
+    }
+
+    #[test]
+    fn a_german_plus_is_read_by_its_place_and_a_plus_elsewhere_stays() {
+        let press = |physical| egui::Event::Key {
+            key: Key::Plus,
+            physical_key: Some(physical),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut events = [press(Key::CloseBracket), press(Key::Minus)];
+        read_brackets_by_place(&mut events);
+        let keys = events.map(|e| match e {
+            egui::Event::Key { key, .. } => key,
+            _ => unreachable!(),
+        });
+        assert_eq!(keys, [Key::CloseBracket, Key::Plus]);
+    }
 
     #[test]
     fn languages_guess_their_keyboard() {

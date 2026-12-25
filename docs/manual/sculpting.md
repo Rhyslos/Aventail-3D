@@ -80,14 +80,14 @@ The **Shelf** under the view has two tabs: **Brushes** and **Alphas** (the butto
 | Clay strips, Inflate, Crease, Flatten, Grab, Snake hook | `2`, `3`, `4`, `5`, `6`, `7` |
 | Every brush, in a ring at the mouse | `E` |
 | The select arrow: clicks select instead of sculpting | `Q` |
-| Brush smaller / bigger | `[` / `]` |
+| Brush smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Smoothing on or off | `D` |
 | Remesh for sculpting | `Ctrl + R` |
 | Brush size (sideways) and strength (up and down) | `Ctrl` + right drag |
 | Take back the stroke under way; otherwise leave Sculpt mode | `Esc` |
 | (Stays in Sculpt mode) | `Tab` |
 
-Key 9 is the Mask brush ([Symmetry and masks while sculpting](sculpt-symmetry-and-masks.md)) and key 8 is kept for the Trim brush still to come: in Sculpt mode none of the number keys switch to the Edges or Polygons mode. The keys are the plan's recommended choices, still to be reviewed.
+Key 9 is the Mask brush ([Symmetry and masks while sculpting](sculpt-symmetry-and-masks.md)) and key 8 is kept for the Trim brush still to come: in Sculpt mode none of the number keys switch to the Edges or Polygons mode.
 
 ## Tips and common problems
 

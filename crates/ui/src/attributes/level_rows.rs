@@ -6,7 +6,7 @@
 
 use super::curve_rows::Rows;
 use super::levels_panel::{LevelContext, level_header, level_name};
-use super::{AttributesPanel, LABEL_WIDTH, label, stepper};
+use super::{AttributesPanel, label, label_width, stepper};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -41,7 +41,7 @@ impl AttributesPanel {
         let level = &mut lods.levels[k];
         egui::Grid::new(("level_settings", cx.id, k))
             .num_columns(2)
-            .min_col_width(LABEL_WIDTH)
+            .min_col_width(label_width(ui))
             .spacing(vec2(12.0, 6.0))
             .show(ui, |ui| {
                 let from = tr("Shown from");
@@ -189,7 +189,7 @@ impl AttributesPanel {
                         let mut edited = Rows::default();
                         egui::Grid::new(("level_modifier_grid", cx.id, cx.k, m.id.0))
                             .num_columns(2)
-                            .min_col_width(LABEL_WIDTH)
+                            .min_col_width(label_width(ui))
                             .spacing(vec2(12.0, 6.0))
                             .show(ui, |ui| {
                                 super::modifier_rows::level_kind_rows(

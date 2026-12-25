@@ -2,7 +2,7 @@
 
 > Each material gets its own **texture set**: layers of paint laid on the shape through its UVs, shown on the model and in the UV Editor.
 
-This is the start of the app's texture painter (Phase 11): you can paint on the model and in the UV Editor with a round brush in **Paint mode**, build up layers (paint, fill, groups, blend modes, clipping) in the **Paint layers** panel, and bring in pictures painted elsewhere. More brushes, masks and colour tools follow.
+In **Paint mode** you paint on the model and in the UV Editor with brushes of many kinds, build up layers (paint, fills, groups, masks, blend modes, clipping) in the **Paint layers** panel, and bring in pictures painted elsewhere.
 
 ## When to use it
 
@@ -132,7 +132,7 @@ If you'd rather keep the view clear, **Edit → Settings → Interface → Paint
 | Straight line from the last stroke | `Shift` + click |
 | Smoothing on and off | `D` |
 | Mirror painting on and off | `L` |
-| Brush smaller / bigger | `[` / `]` |
+| Brush smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Size (sideways) and hardness (up and down) | `Ctrl` + right drag |
 | Flow (sideways) | `Ctrl` + left drag |
 | Leave Paint mode | `Esc` |
@@ -282,7 +282,7 @@ Under the list are the three buttons you use most, **+ Paint**, **+ Fill** and *
 | **Duplicate** (in ···) | A copy of the chosen layer just above it. |
 | **Merge down** (in ···) | Mixes the chosen layer into the one under it, as you see them, into one paint layer. The result can't be split again (Ctrl + Z can undo it). It's greyed out where one layer couldn't look the same: when the layer under it is hidden, clipped or a group, or a layer clipped above them would change. |
 | **Group** / **Ungroup** (in ···) | Puts the chosen layer in a new group, or takes a group's layers out and removes the group. |
-| **Delete** (in ···) | Removes the chosen layer. |
+| **Delete** (in ···, or the `Delete` key) | Removes the chosen layer; with its mask chosen, the mask first. A material keeps at least one paint layer. The key never deletes the model on this page. |
 
 **Blend modes** decide how a layer's colour mixes with what's under it ([Blend mode](concepts.md#blend-mode)): **Normal** covers it; **Multiply** darkens (good for shadows and dirt: white does nothing); **Screen** lightens (highlights and glow: black does nothing); **Overlay** adds contrast; **Add** and **Subtract** add or take away colour; **Colour** tints, keeping the shading under it; **Hue** changes only the hue. Where nothing is under a layer, its own colour shows, whatever the mode.
 
@@ -690,7 +690,7 @@ A few things still take a moment on very big textures:
 - **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it), every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
 - **A brush as big as the whole object** on a 4K texture reaches millions of pixels at once, so the first dab of such a stroke can take a fraction of a second. Smaller brushes start at once.
 
-**Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Undo memory**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
+**Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Settings… → Undo**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
 
 ## Settings
 

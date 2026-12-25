@@ -418,6 +418,47 @@ impl Workbench {
         best.map(|(.., hit)| hit)
     }
 
+    /// The name of the nearest shape without UVs at the screen point `at`
+    /// (one just remeshed, say), to say why nothing is painted there. Looked
+    /// for only when a press found nothing to paint; of a heavy shape only
+    /// the box round it is looked at.
+    pub(super) fn without_uvs_at(
+        &self,
+        drawing: &SceneDrawing,
+        camera: &tools::Camera,
+        size: Vec2,
+        at: Vec2,
+    ) -> Option<String> {
+        const LOOKED_AT_UP_TO: usize = 200_000;
+        let ray = camera.ray_through(at, size);
+        let mut nearest: Option<(f32, ObjectId)> = None;
+        for item in &drawing.items {
+            if item.outline || item.cage.is_some() || mesh::uvs::has_uvs(&item.drawn) {
+                continue;
+            }
+            let inverse = item.transform.inverse();
+            let Some(bounds) = item.drawn.bounds().filter(|_| inverse.is_finite()) else {
+                continue;
+            };
+            let origin = inverse.transform_point3(ray.origin);
+            let direction = inverse.transform_vector3(ray.direction);
+            let Some(mut distance) = bounds.entry_along(origin, direction) else {
+                continue;
+            };
+            if item.drawn.face_count() <= LOOKED_AT_UP_TO {
+                match PaintSurface::of(&item.drawn).hit(origin, direction) {
+                    Some((t, _)) => distance = t,
+                    None => continue,
+                }
+            }
+            if nearest.is_none_or(|(d, _)| distance < d) {
+                nearest = Some((distance, item.id));
+            }
+        }
+        let (_, id) = nearest?;
+        Some(self.document.scene().object(id)?.name.clone())
+    }
+
     /// Lets go of the surfaces of shapes no longer drawn so (deleted or
     /// changed since, or out of sight), each frame the drawing changed.
     pub(super) fn let_go_of_surfaces(&mut self, drawing: &SceneDrawing) {

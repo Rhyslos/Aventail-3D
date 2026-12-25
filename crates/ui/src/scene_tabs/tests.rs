@@ -807,6 +807,7 @@ fn left_by_a_crash(folder: &str) -> crate::RecoveryOffer {
     crate::RecoveryOffer {
         folder: folder.into(),
         project: None,
+        held: None,
         copies: vec![crate::RecoveryCopy {
             path: Path::new(folder).join("copy-1.avtl"),
             saved: std::time::SystemTime::now(),

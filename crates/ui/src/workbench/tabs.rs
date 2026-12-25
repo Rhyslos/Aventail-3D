@@ -519,71 +519,7 @@ impl PanelViewer<'_> {
                 ui.set_min_width(crate::dialog::MENU_WIDTH);
                 crate::uv_editor::snapshots::snapshots_menu(ui, self.document, self.uv_editor);
             });
-            crate::dialog::menu(ui, tr("View"), |ui| {
-                for what in [
-                    crate::uv_editor::UvFrame::Square,
-                    crate::uv_editor::UvFrame::Selected,
-                ] {
-                    if ui
-                        .add(egui::Button::new(what.label()).shortcut_text(what.key().name()))
-                        .clicked()
-                    {
-                        self.uv_editor.frame(what);
-                        ui.close();
-                    }
-                }
-                ui.separator();
-                let mut texels = self.uv_editor.player_texels();
-                if ui
-                    .checkbox(&mut texels, tr(super::player_view::TEXELS_PER_PIXEL_LABEL))
-                    .on_hover_text(tr(
-                        "Colour each polygon by how many texture pixels land on one screen pixel \
-                         from the player's nearest camera (UV → Settings → Player view): blue \
-                         looks blurry, green is about right, red wastes texture, grey is never \
-                         seen",
-                    ))
-                    .changed()
-                {
-                    self.uv_editor.set_player_texels(texels);
-                }
-                let mut numbers = self.uv_editor.piece_numbers();
-                let mut explain = self.uv_editor.explaining();
-                if ui
-                    .checkbox(&mut explain, tr(crate::uv_editor::explain::EXPLAIN_CHOICES))
-                    .on_hover_text(tr(
-                        "Point at a seam or a piece to see why it's there and how to \
-                         change it",
-                    ))
-                    .changed()
-                {
-                    self.uv_editor.set_explaining(explain);
-                }
-                if ui
-                    .checkbox(&mut numbers, tr(crate::uv_editor::checking::PIECE_NUMBERS))
-                    .on_hover_text(tr(
-                        "Write on each piece its size in texture pixels, its texel \
-                         density and, if it's uneven, how stretched it is",
-                    ))
-                    .changed()
-                {
-                    self.uv_editor.set_piece_numbers(numbers);
-                }
-                let measuring = self.uv_editor.measuring();
-                if ui
-                    .add(egui::Button::selectable(
-                        measuring,
-                        tr(crate::uv_editor::checking::MEASURE),
-                    ))
-                    .on_hover_text(tr(
-                        "Then drag in the editor: the line's length in texture pixels \
-                         and on the surface, in centimetres. Esc stops.",
-                    ))
-                    .clicked()
-                {
-                    self.uv_editor.set_measuring(!measuring);
-                    ui.close();
-                }
-            });
+            crate::dialog::menu(ui, tr("View"), |ui| uv_view_entries(ui, self.uv_editor));
         });
     }
 
@@ -634,5 +570,72 @@ impl PanelViewer<'_> {
                 bottom: self.uv_editor.bottom_notes(),
             });
         }
+    }
+}
+
+/// The UV Editor's View menu.
+pub(super) fn uv_view_entries(ui: &mut Ui, editor: &mut crate::uv_editor::UvEditor) {
+    for what in [
+        crate::uv_editor::UvFrame::Square,
+        crate::uv_editor::UvFrame::Selected,
+    ] {
+        if ui
+            .add(egui::Button::new(what.label()).shortcut_text(what.key().name()))
+            .clicked()
+        {
+            editor.frame(what);
+            ui.close();
+        }
+    }
+    ui.separator();
+    let mut texels = editor.player_texels();
+    if ui
+        .checkbox(&mut texels, tr(super::player_view::TEXELS_PER_PIXEL_LABEL))
+        .on_hover_text(tr(
+            "Colour each polygon by how many texture pixels land on one screen pixel \
+             from the player's nearest camera (UV → Settings → Player view): blue \
+             looks blurry, green is about right, red wastes texture, grey is never \
+             seen",
+        ))
+        .changed()
+    {
+        editor.set_player_texels(texels);
+    }
+    let mut numbers = editor.piece_numbers();
+    let mut explain = editor.explaining();
+    if ui
+        .checkbox(&mut explain, tr(crate::uv_editor::explain::EXPLAIN_CHOICES))
+        .on_hover_text(tr(
+            "Point at a seam or a piece to see why it's there and how to \
+             change it",
+        ))
+        .changed()
+    {
+        editor.set_explaining(explain);
+    }
+    if ui
+        .checkbox(&mut numbers, tr(crate::uv_editor::checking::PIECE_NUMBERS))
+        .on_hover_text(tr(
+            "Write on each piece its size in texture pixels, its texel \
+             density and, if it's uneven, how stretched it is",
+        ))
+        .changed()
+    {
+        editor.set_piece_numbers(numbers);
+    }
+    let measuring = editor.measuring();
+    if ui
+        .add(egui::Button::selectable(
+            measuring,
+            tr(crate::uv_editor::checking::MEASURE),
+        ))
+        .on_hover_text(tr(
+            "Then drag in the editor: the line's length in texture pixels \
+             and on the surface, in centimetres. Esc stops.",
+        ))
+        .clicked()
+    {
+        editor.set_measuring(!measuring);
+        ui.close();
     }
 }

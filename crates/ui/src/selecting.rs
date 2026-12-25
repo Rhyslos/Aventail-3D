@@ -558,7 +558,7 @@ impl Selector<'_> {
         } else {
             crate::trf!(
                 "{} polygon{} facing the wrong way selected: Flip normals turns {}, \
-                 or Mesh → Fix normals turns every one.",
+                 or Mesh → Shading → Fix normals turns every one.",
                 found,
                 if found == 1 { "" } else { "s" },
                 if found == 1 { tr("it") } else { tr("them") }

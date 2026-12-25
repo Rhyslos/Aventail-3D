@@ -278,6 +278,21 @@ impl MaterialEditor {
         });
     }
 
+    /// Frames the whole graph, or only the selected boxes: the View menu's
+    /// entries, from command search.
+    pub(crate) fn frame_graph(&mut self, document: &scene::Document, selected: bool) {
+        if let Some(graph) = self.current(document).cloned()
+            && let Some(rect) = self.canvas.rect.or(self.canvas.last_rect)
+        {
+            self.frame_view(&graph, rect, selected);
+        }
+    }
+
+    /// Shows the minimap, or puts it away.
+    pub(crate) fn toggle_minimap(&mut self) {
+        self.minimap_off = !self.minimap_off;
+    }
+
     /// The minimap this frame: a press on it, or a drag begun on it,
     /// moves the view there; then it is drawn. Its panel is an overlay,
     /// so the canvas doesn't take the press too.

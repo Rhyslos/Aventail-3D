@@ -178,7 +178,7 @@ impl MaterialEditor {
                                 draw_card_picture(painter, rect, texture);
                             })
                             .on_hover_text(tr(starter.teaches));
-                        if response.clicked() {
+                        if clicked_once(&response) {
                             chosen = Some(starter);
                         }
                     }
@@ -229,7 +229,7 @@ impl MaterialEditor {
                     .show(ui, |ui| {
                         for (i, starter) in STARTERS.iter().enumerate() {
                             let texture = self.starter_texture(ui.ctx(), starter);
-                            if big_card(ui, starter, texture).clicked() {
+                            if clicked_once(&big_card(ui, starter, texture)) {
                                 chosen = Some(starter);
                             }
                             if i % 2 == 1 {
@@ -239,13 +239,23 @@ impl MaterialEditor {
                     });
             });
         });
-        if !open {
+        let (_, escape) = self.window_keys(ctx);
+        if !open || escape {
             self.starters_open = false;
         }
         if let Some(starter) = chosen {
             self.open_starter(document, starter, note);
+            // The window closes under the mouse: the second click of a
+            // double-click isn't meant for the canvas behind it.
+            self.quiet_until = ctx.input(|i| i.time) + crate::DOUBLE_CLICK_SECONDS;
         }
     }
+}
+
+/// Whether a card was clicked, the second click of a double-click left out:
+/// people used to double-clicking opened two copies (decision 0332).
+fn clicked_once(card: &egui::Response) -> bool {
+    card.clicked() && !card.double_clicked() && !card.triple_clicked()
 }
 
 /// A starter's card in the window: its picture, name and what it

@@ -119,9 +119,12 @@ fn the_mesh_menu_and_command_search_offer_both() {
     harness.run();
     assert_eq!(shown_points(&harness), 8);
     let entries = harness.state().workbench.search_entries(&harness.ctx);
-    for name in ["Weld by distance", "Weld by distance now"] {
+    for (name, place) in [
+        ("Weld by distance", "Mesh → Modifiers"),
+        ("Weld by distance now", "Mesh → Clean up"),
+    ] {
         let entry = entries.iter().find(|e| e.name == name).unwrap();
-        assert_eq!(entry.place, "Mesh", "{name}");
+        assert_eq!(entry.place, place, "{name}");
         assert!(entry.not_now.is_none(), "{name}");
     }
 }

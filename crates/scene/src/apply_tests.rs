@@ -128,6 +128,9 @@ fn children_stay_put_and_moved_pivots_are_kept_in_the_shape() {
         index: 0,
     })
     .unwrap();
+    // At the parent's own place and turn, so that it doesn't lean.
+    doc.execute(Command::SetTransforms(vec![(child, Transform::default())]))
+        .unwrap();
     // The parent's pivot moved off its shape (decision 0068).
     doc.execute(Command::MovePivots(vec![(
         parent,
@@ -224,6 +227,8 @@ fn a_mirrored_scale_still_faces_out_and_instances_and_groups_are_handled() {
         index: 0,
     })
     .unwrap();
+    doc.execute(Command::SetTransforms(vec![(cube, Transform::default())]))
+        .unwrap();
     let before = world_points(&doc, cube);
     doc.execute(Command::ApplyTransforms {
         ids: vec![group],

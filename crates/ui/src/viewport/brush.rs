@@ -139,87 +139,69 @@ impl BrushCapture {
             }
             return;
         }
-        // A left press paints at once; holding it paints on. Only a press
-        // made over this view: when the app is slow, a press over a panel
-        // and the move into the view can come in one frame, and that
-        // press mustn't paint where the mouse ended up.
-        let pressed = ui.input(|i| i.pointer.primary_pressed());
-        let origin = ui.input(|i| i.pointer.press_origin());
-        let pressed_here = origin.is_some_and(|at| {
+        // A left press paints at once; holding it paints on. The presses
+        // and releases are read one by one, in their order: when the app is
+        // slow, a press and its release (a click, a pen's tap), or a
+        // release and the next press, come in one frame, and the button
+        // then looks never or always held. A quick click painted nothing,
+        // and two strokes were joined into one (reviews found both).
+        let clicks: Vec<(bool, Pos2)> = ui.input(|i| {
+            i.events
+                .iter()
+                .filter_map(|e| match e {
+                    egui::Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        ..
+                    } => Some((*pressed, *pos)),
+                    _ => None,
+                })
+                .collect()
+        });
+        // Only a press made over this view counts: a press over a panel and
+        // the move into the view can come in one frame, and that press
+        // mustn't paint where the mouse ended up.
+        let pressed_here = |at: Pos2| {
             response.interact_rect.contains(at)
                 && ui
                     .ctx()
                     .layer_id_at(at)
                     .is_none_or(|layer| layer == response.layer_id)
-        });
-        if !self.painting && pressed && (!ctrl || self.ctrl_strokes) && !alt && pressed_here {
-            if let Some(at) = origin {
-                self.painting = true;
-                out.push(if shift {
-                    BrushEvent::Line(pointer_at(at))
-                } else {
-                    BrushEvent::Begin(pointer_at(at))
-                });
-            }
-            return;
-        }
-        if self.painting {
-            // The left button's own presses and releases this frame: when
-            // the app is slow, a release and the next press can come in
-            // one frame, and the button then looks held throughout. Two
-            // strokes were joined into one (a review found it).
-            let clicks: Vec<(bool, Pos2)> = ui.input(|i| {
-                i.events
-                    .iter()
-                    .filter_map(|e| match e {
-                        egui::Event::PointerButton {
-                            pos,
-                            button: PointerButton::Primary,
-                            pressed,
-                            ..
-                        } => Some((*pressed, *pos)),
-                        _ => None,
-                    })
-                    .collect()
-            });
-            if let Some(r) = clicks.iter().position(|(pressed, _)| !pressed) {
-                out.push(BrushEvent::Move(pointer_at(clicks[r].1)));
-                self.painting = false;
-                out.push(BrushEvent::End);
-                let again = clicks[r + 1..]
-                    .iter()
-                    .find(|(pressed, _)| *pressed)
-                    .map(|(_, at)| *at);
-                if let Some(at) = again
-                    && (!ctrl || self.ctrl_strokes)
-                    && !alt
-                    && response.interact_rect.contains(at)
-                {
+        };
+        // Where the stroke's last event was, to go on from there.
+        let mut reached = None;
+        for (pressed, at) in clicks {
+            if pressed {
+                if !self.painting && (!ctrl || self.ctrl_strokes) && !alt && pressed_here(at) {
                     self.painting = true;
+                    reached = Some(at);
                     out.push(if shift {
                         BrushEvent::Line(pointer_at(at))
                     } else {
                         BrushEvent::Begin(pointer_at(at))
                     });
-                    if let Some(now) = ui.input(|i| i.pointer.latest_pos())
-                        && now != at
-                    {
-                        out.push(BrushEvent::Move(pointer_at(now)));
-                    }
-                    if !ui.input(|i| i.pointer.primary_down()) {
-                        self.painting = false;
-                        out.push(BrushEvent::End);
-                    }
                 }
-                return;
+            } else if self.painting {
+                if reached != Some(at) {
+                    out.push(BrushEvent::Move(pointer_at(at)));
+                }
+                self.painting = false;
+                out.push(BrushEvent::End);
             }
-            let down = ui.input(|i| i.pointer.primary_down());
-            if let Some(at) = ui.input(|i| i.pointer.latest_pos())
-                && ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO)
+        }
+        if self.painting {
+            let moved = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
+            if let Some(now) = ui.input(|i| i.pointer.latest_pos())
+                && match reached {
+                    Some(at) => now != at,
+                    None => moved,
+                }
             {
-                out.push(BrushEvent::Move(pointer_at(at)));
+                out.push(BrushEvent::Move(pointer_at(now)));
             }
-            if !down {
+            // The button let go without a word (the window lost it).
+            if !ui.input(|i| i.pointer.primary_down()) {
                 self.painting = false;
                 out.push(BrushEvent::End);
             }

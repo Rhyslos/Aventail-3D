@@ -26,6 +26,7 @@ Whenever you want to change *what* an object is rather than where it is: make a 
 - Use a **comma or a point** for decimals: 2,5 and 2.5 are the same.
 - A **length** can have its unit after it, with or without a space: **mm, cm, m, km, in** (inches) or **ft** (feet). In a project in metres, 50cm gives 0.5 m. Without a unit, the number is in the unit the field shows.
 - Other fields take the sign they show: 45° in an angle, 50% in a share, 16 px in a number of pixels.
+- **Esc** puts the old number back and leaves the field, and does nothing else: your selection and the page stay as they are. Press it again for what Esc does there.
 - If a text can't be read, nothing changes and the status bar at the bottom says so.
 
 **Metres or centimetres.** Sizes are shown in the project's units: metres as standard (1 m, 1.5 m), which is easiest for whole objects: going from 1 m to 2 m is quicker to read and type than 100 cm to 200 cm. For small details, or a game made in Unreal (which counts in centimetres), you may prefer centimetres. Use the panel's **Units** menu (or **Edit → Settings… → Interface → Units**) to switch. It only changes how sizes are shown and typed, never the shapes themselves. The units are saved with the project, and changing them is an undo step; new projects start in the units chosen in Settings. The [Coordinates panel](interface-tour.md) follows them too. See [Units](pivots.md#units-metres-or-centimetres).
@@ -100,7 +101,7 @@ Values are kept within limits (sizes from 1 mm to 10 km; up to 256 segments and 
 |---|---|
 | Keep a typed value or name | `Enter` (or click elsewhere) |
 | Ten steps with a step arrow | `Shift` + click |
-| Cancel a typed name | `Esc` |
+| Cancel a typed number or name | `Esc` |
 | Undo the last change | `Ctrl + Z` |
 
 ## Tips and common problems

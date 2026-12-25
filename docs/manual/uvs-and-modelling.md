@@ -53,7 +53,7 @@ None of its own: it comes with every modelling tool.
 - **Problem:** after an extrude, a new strip overlaps other pieces in the UV Editor. **Why:** new pieces are placed where the polygons they came from were; nothing is moved out of the way. **Fix:** [Pack](packing.md).
 - **Problem:** a new strip sticks out of the texture square. **Why:** it's longer than the square at your texel density (a long wall all round a shape). **Fix:** add a seam across it, or Pack (which scales everything to fit).
 - **Problem:** I moved points and the texture looks stretched. **Why:** moving points never changes UVs. **Fix:** select the piece and **Relax**, or **Unwrap** it.
-- **Tip:** with **Display → Checker** on, you can watch the new polygons get even squares as you drag an extrude or bevel.
+- **Tip:** with **Display → Surface → Checker** on, you can watch the new polygons get even squares as you drag an extrude or bevel.
 
 ## Related
 

@@ -389,7 +389,7 @@ impl CommandId {
                 tr(
                     "Turn the selected objects back to 0° and 100% while they look exactly the \
                  same: their shapes take the rotation and scale, so edits measure as they look. \
-                 Mesh → Apply transforms has position too.",
+                 Mesh → Shape and object → Apply transforms has position too.",
                 ),
                 None,
             ),
@@ -398,7 +398,7 @@ impl CommandId {
                 Icon::Union,
                 None,
                 tr(
-                    "Add the other selected shapes to the one selected first, as one solid.                  They stay shapes of their own, drawn as outlines: move or edit one and the                  result follows.",
+                    "Add the other selected shapes to the one selected first, as one solid. They stay shapes of their own, drawn as outlines: move or edit one and the result follows.",
                 ),
                 None,
             ),
@@ -407,7 +407,7 @@ impl CommandId {
                 Icon::Subtract,
                 None,
                 tr(
-                    "Cut the other selected shapes out of the one selected first, like a hole                  or a notch. The cutters stay shapes of their own, drawn as outlines: move or                  edit one and the cut follows.",
+                    "Cut the other selected shapes out of the one selected first, like a hole or a notch. The cutters stay shapes of their own, drawn as outlines: move or edit one and the cut follows.",
                 ),
                 None,
             ),
@@ -416,7 +416,7 @@ impl CommandId {
                 Icon::Intersect,
                 None,
                 tr(
-                    "Keep only where the shape selected first and the other selected shapes                  overlap. They stay shapes of their own, drawn as outlines: move or edit one                  and the result follows.",
+                    "Keep only where the shape selected first and the other selected shapes overlap. They stay shapes of their own, drawn as outlines: move or edit one and the result follows.",
                 ),
                 None,
             ),
@@ -879,8 +879,8 @@ impl CommandId {
                 Icon::Pack,
                 None,
                 tr(
-                    "Fit the islands holding the selection (or whole objects) into the texture \
-                 square as large as they go, with padding between them (UV → Packing)",
+                    "Fit the pieces holding the selection (or whole objects) into the texture \
+                 square as large as they go, with padding between them (UV → Settings → Packing)",
                 ),
                 None,
             ),
@@ -920,7 +920,7 @@ impl CommandId {
                 Icon::UvProject,
                 None,
                 tr(
-                    "Project the selection's UVs flat from where you're looking, then move, turn                  and size the projection with W, R and S (Enter keeps it). Boxes, cylinders and                  balls are in UV → Lay out → Project.",
+                    "Project the selection's UVs flat from where you're looking, then move, turn and size the projection with W, R and S (Enter keeps it). Boxes, cylinders and balls are in UV → Project.",
                 ),
                 None,
             ),

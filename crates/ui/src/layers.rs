@@ -51,7 +51,7 @@ const EDIT_EYE_X: f32 = 32.0;
 const EDIT_TEXT_INDENT: f32 = 46.0;
 
 /// What was picked on the modifiers palette.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ModifierPick {
     /// Add an edit layer to the selected objects.
     AddLayer,
@@ -61,6 +61,8 @@ pub(crate) enum ModifierPick {
     /// A modifier added to the selected shapes (decision 0142), by its
     /// command.
     Modifier(crate::commands::CommandId),
+    /// A greyed-out button: why it can't be used now.
+    NotNow(String),
 }
 
 /// The selected objects that can take an edit layer: those with a shape
@@ -82,15 +84,68 @@ pub(crate) fn layer_targets(doc: &Document) -> Vec<ObjectId> {
 /// booleans (decision 0135), then the modifiers family by family
 /// (decision 0142). When the window is too short for every button, the
 /// column scrolls with the mouse wheel (no scroll bar: the column is too
-/// thin for one; decision 0159).
+/// thin for one; decision 0159), and an arrow at its top or foot says
+/// there are more that way.
 pub(crate) fn modifiers_palette(ui: &mut Ui, doc: &Document) -> Option<ModifierPick> {
     let mut pick = None;
-    egui::ScrollArea::vertical()
+    let shown = egui::ScrollArea::vertical()
         .id_salt("modifiers palette scroll")
         .auto_shrink([false, false])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
         .show(ui, |ui| palette_column(ui, doc, &mut pick));
+    let hidden_below = shown.content_size.y - shown.inner_rect.height() - shown.state.offset.y;
+    if shown.state.offset.y > 1.0 {
+        more_that_way(ui, shown.inner_rect, true);
+    }
+    if hidden_below > 1.0 {
+        more_that_way(ui, shown.inner_rect, false);
+    }
     pick
+}
+
+/// How tall the strip saying there are more buttons is.
+const MORE_STRIP: f32 = 16.0;
+
+/// The strip at the column's top (`up`) or foot with an arrow: more buttons
+/// that way, by turning the wheel.
+fn more_that_way(ui: &Ui, column: egui::Rect, up: bool) {
+    let strip = if up {
+        egui::Rect::from_min_max(
+            column.min,
+            egui::pos2(column.right(), column.top() + MORE_STRIP),
+        )
+    } else {
+        egui::Rect::from_min_max(
+            egui::pos2(column.left(), column.bottom() - MORE_STRIP),
+            column.max,
+        )
+    };
+    let painter = ui.painter_at(column);
+    painter.rect_filled(strip, 0.0, theme::PALETTE);
+    let edge = if up { strip.bottom() } else { strip.top() };
+    painter.hline(strip.x_range(), edge, egui::Stroke::new(1.0, theme::BORDER));
+    let (middle, tip) = (strip.center(), if up { -2.5 } else { 2.5 });
+    painter.line(
+        vec![
+            middle + egui::vec2(-5.0, -tip),
+            middle + egui::vec2(0.0, tip),
+            middle + egui::vec2(5.0, -tip),
+        ],
+        egui::Stroke::new(2.0, theme::TEXT),
+    );
+    // Said to the mouse too, and to a screen reader.
+    let label = if up {
+        tr("More buttons above: turn the mouse wheel here")
+    } else {
+        tr("More buttons below: turn the mouse wheel here")
+    };
+    let response = ui.interact(
+        strip,
+        ui.id().with(("more buttons", up)),
+        egui::Sense::hover(),
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label));
+    response.on_hover_text(label);
 }
 
 /// The modifiers palette's buttons, top to bottom.
@@ -106,15 +161,22 @@ fn palette_column(ui: &mut Ui, doc: &Document, pick: &mut Option<ModifierPick>) 
                 tr("Select an object with a shape first (not a group or an instance)."),
             )
         };
-        if icon_button(ui, Icon::EditLayer, tr(ADD_LAYER_LABEL), note, state).clicked() {
+        let button = icon_button(ui, Icon::EditLayer, tr(ADD_LAYER_LABEL), note, state);
+        let mut not_now = None;
+        if state == ButtonState::Unavailable {
+            not_now = crate::palette::why_not(ui, &button, tr(ADD_LAYER_LABEL), note);
+        } else if button.clicked() {
             *pick = Some(ModifierPick::AddLayer);
         }
         ui.add_space(6.0);
-        if let Some(kind) = crate::booleans::palette_buttons(ui, doc) {
+        if let Some(kind) = crate::booleans::palette_buttons(ui, doc, &mut not_now) {
             *pick = Some(ModifierPick::Boolean(kind));
         }
-        if let Some(command) = crate::modifiers::palette_buttons(ui, doc) {
+        if let Some(command) = crate::modifiers::palette_buttons(ui, doc, &mut not_now) {
             *pick = Some(ModifierPick::Modifier(command));
+        }
+        if let Some(why) = not_now {
+            *pick = Some(ModifierPick::NotNow(why));
         }
         ui.add_space(6.0);
     });
@@ -185,6 +247,32 @@ impl LayersPanel {
         let (chosen, index) = self.chosen?;
         let count = doc.scene().object(id)?.stack.layers().len();
         (chosen == id && index < count).then_some((id, index))
+    }
+
+    /// Delete or Backspace on the Sculpt page (decision 0332): deletes the
+    /// layer clicked in the panel, or says why nothing is deleted.
+    pub(crate) fn delete_chosen(
+        &mut self,
+        doc: &Document,
+        out: &mut Vec<DocRequest>,
+        note: &mut Option<String>,
+    ) {
+        let Some((id, index)) = self.chosen_layer(doc) else {
+            *note = Some(
+                tr(
+                    "No edit layer is chosen: click one in Edit layers. On this page Delete never \
+                     deletes an object.",
+                )
+                .into(),
+            );
+            return;
+        };
+        out.push(DocRequest::Run(Command::ChangeLayer {
+            id,
+            index,
+            change: LayerChange::Delete,
+        }));
+        self.chosen = None;
     }
 
     /// The panel's menu line: the Layer menu.
@@ -373,7 +461,17 @@ impl LayersPanel {
                     self.edit_rows(ui, doc, id, index, &layers[index], opened, out);
                     ui.add_space(4.0);
                 }
-                if recording.is_none() {
+                if recording.is_none() && layers.iter().any(|l| l.enabled) {
+                    // A Sculpt layer is on, but it takes only sculpting.
+                    ui.label(
+                        RichText::new(tr(
+                            "No layer that is on can take edits: the next edit makes a new one \
+                             on top.",
+                        ))
+                        .small()
+                        .color(theme::TEXT_WEAK),
+                    );
+                } else if recording.is_none() {
                     ui.label(
                         RichText::new(
                             tr("Every layer is off: the next edit makes a new layer on top."),
@@ -692,7 +790,7 @@ impl LayersPanel {
                 mark(
                     tr(FITTED_MARK),
                     theme::WARNING,
-                    tr("The shape under this sculpt changed its points since it was sculpted:                         each point took the sculpting of the nearest one, by position. Undo                         brings the old shape back exactly.")
+                    tr("The shape under this sculpt changed its points since it was sculpted: each point took the sculpting of the nearest one, by position. Undo brings the old shape back exactly.")
                     .to_string(),
                     "sculpt_fitted",
                 );

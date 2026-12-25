@@ -6,7 +6,7 @@ use super::tool_rows::{
     BENT_GOES_ITS_OWN_WAY, STRIPS_TAKE_NO_SHAPE, bend_rows, bevel_option_rows, bridge_rows,
     cuts_row, extrude_rows, groove_rows, keep_together, profile_row, segments_row, through_row,
 };
-use super::{AttributesPanel, LABEL_WIDTH, section};
+use super::{AttributesPanel, label_width, section};
 use crate::text::tr;
 use crate::theme;
 use crate::transforming::Tool;
@@ -111,7 +111,7 @@ impl AttributesPanel {
             }
             egui::Grid::new("attributes_tool")
                 .num_columns(2)
-                .min_col_width(LABEL_WIDTH)
+                .min_col_width(label_width(ui))
                 .spacing(vec2(12.0, 6.0))
                 .show(ui, |ui| {
                     if self.tool == Tool::Slit {
@@ -160,7 +160,7 @@ impl AttributesPanel {
             )
         } else if self.tool == Tool::Slit {
             tr(
-                "Click or drag points over the shape. Esc or Enter finishes the line; click the first point to close it into a loop.",
+                "Click or drag points over the shape. Enter finishes the line, Esc cancels it; click the first point to close it into a loop.",
             )
         } else if self.tool == Tool::LoopCut {
             tr(

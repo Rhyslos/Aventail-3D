@@ -271,7 +271,7 @@ fn scripts(ui: &mut Ui, values: &mut Values<'_>) {
     explain(
         ui,
         tr(
-            "A script that runs past its time, or uses more memory than this, is stopped with a          message, and nothing it did is kept. That keeps a script with an endless loop from          holding up your work. Raise them for a script that does a lot of work on heavy shapes.",
+            "A script that runs past its time, or uses more memory than this, is stopped with a message, and nothing it did is kept. That keeps a script with an endless loop from holding up your work. Raise them for a script that does a lot of work on heavy shapes.",
         ),
     );
     let settings = &mut *values.scripts;
@@ -313,7 +313,7 @@ fn scripts(ui: &mut Ui, values: &mut Values<'_>) {
     explain(
         ui,
         tr(
-            "Scripts' commands, their keys and their places on the command palette are in          Scripts → Script manager….",
+            "Scripts' commands, their keys and their places on the command palette are in Scripts → Script manager….",
         ),
     );
 }
@@ -473,7 +473,7 @@ fn layouts(ui: &mut Ui, values: &mut Values<'_>) {
     explain(
         ui,
         tr(
-            "How the layouts (Standard, UV Edit, Paint, Material) are shown on the right of the \
+            "How the layouts (Standard, UV Edit, Sculpt, Paint, Material) are shown on the right of the \
          menu bar.",
         ),
     );

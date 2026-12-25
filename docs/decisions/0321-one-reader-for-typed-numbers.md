@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-25
 - **Follows:** [0030](0030-transform-gizmos.md), [0068](0068-pivot-editing-and-scene-units.md), [0226](0226-brush-bar-look.md)
+- **Changed by:** [0332](0332-delete-esc-and-enter-act-on-what-you-are-doing.md): Esc puts the old number back instead of keeping the one typed
 
 ## Problem
 

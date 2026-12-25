@@ -33,7 +33,7 @@ Keys that do something are lit; dark keys aren't used. The small coloured marks 
 | Yellow | **Menus and questions**: the shape lists (B and Alt + B), the tool menu (E) and questions such as "Save changes?" |
 | Pink | **Paint mode**: the painter's keys ([Painting textures](painting-textures.md)) |
 | Clay brown | **Sculpt mode**: the sculpting brushes' keys: 1 Draw, 2 Clay strips, 3 Inflate, 4 Crease, 5 Flatten, 6 Grab, 7 Snake hook, 9 Mask (again: box, lasso), L symmetry, Ctrl + I invert the mask, Alt + M clear it, Ctrl + R remesh for sculpting, Shift held smooths, Ctrl held digs in, [ and ] the size, Esc, Tab ([Sculpting](sculpting.md#shortcuts), [Sculpt brushes](sculpt-brushes.md#shortcuts), [Symmetry and masks](sculpt-symmetry-and-masks.md#shortcuts), [Remesh for sculpting](remesh-for-sculpting.md#shortcuts)) |
-| Green (light) | **Material mode**: the node canvas's keys, with the mouse over the canvas: Space adds a box, C a comment frame, Z frames, Delete and Backspace remove (Delete also a selected reroute dot), Tab backs out of your own box ([Material graphs](material-graphs.md#shortcuts)) |
+| Green (light) | **Material mode**: the node canvas's keys, with the mouse over the canvas: Space adds a box, C a comment frame, Z frames, Delete and Backspace remove, also with the mouse elsewhere (Delete also a selected reroute dot), Tab backs out of your own box ([Material graphs](material-graphs.md#shortcuts)) |
 
 The chips at the top have the same colours. Click a chip to hide that situation's keys, for example to see only what works in the Model mode; click it again to bring them back.
 
@@ -42,6 +42,8 @@ The chips at the top have the same colours. Click a chip to hide that situation'
 The window draws the keyboard that goes with your system language: Norwegian for a Norwegian system, German (QWERTZ) for German, French (AZERTY) for French, and so on. If it guessed wrong, pick yours from the **Keyboard** list beside the search field; the app remembers your choice. The choices are US, UK, Norwegian, Danish, Swedish / Finnish, German and French.
 
 Why it matters: the app reads letter keys **by what is printed on them**. On a German keyboard, Z (frame the selection) is where an American keyboard has Y, and on a French one, A (Connect) is where others have Q. The drawing shows where the key is on *your* keyboard. The number row is the exception: it always works as 1 to 0, even on a French keyboard where you'd normally hold Shift to type a number, so pressing the **& 1** key gives the Points mode.
+
+**The brush size keys** go by *place* instead: they are the two keys to the right of **P**, wherever the letters are. American and British keyboards print **[** and **]** there; a Norwegian or Danish one **Å** and **¨**, a German one **Ü** and **+**. The window, the menus and the tips name them as your keyboard prints them, and this manual writes `[` and `]`.
 
 Every key the app uses exists on every one of these keyboards, so nothing is out of reach.
 

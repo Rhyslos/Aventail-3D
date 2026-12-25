@@ -6,7 +6,7 @@ use super::tests::{State, fresh};
 use super::*;
 use egui::{Event, PointerButton, Pos2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use glam::Vec3;
 use scene::{ObjectId, Transform};
 
@@ -157,16 +157,69 @@ fn a_number_typed_belongs_to_what_was_selected_when_it_was_typed() {
     assert_eq!(transform(&harness, second).scale, Vec3::ONE);
 }
 
-/// What Esc does in a field waits for the project lead (the review's U8):
-/// as before, the number typed so far is kept and Esc deselects.
 #[test]
-fn esc_in_a_field_does_what_it_did() {
+fn esc_in_a_field_puts_the_old_number_back_and_does_nothing_else() {
     let (mut harness, id) = selected_cube();
     type_over(&mut harness, "Size X", "3");
     harness.key_press(Key::Escape);
     harness.run();
-    assert!((transform(&harness, id).scale.x - 3.0).abs() < 1e-5);
-    assert!(harness.state().workbench.document().selection().is_empty());
+    assert_eq!(transform(&harness, id).scale, Vec3::ONE);
+    let selected = |harness: &H| harness.state().workbench.document().selection().to_vec();
+    assert_eq!(selected(&harness), [id], "still selected");
+    // Nothing is said, and nothing is to undo.
+    let note = harness.state().workbench.note.clone().unwrap_or_default();
+    assert!(!note.contains("isn't"), "{note}");
+    // The field shows the old number again, ready for a new one.
+    type_over(&mut harness, "Size X", "2");
+    enter(&mut harness);
+    assert!((transform(&harness, id).scale.x - 2.0).abs() < 1e-5);
+    // The next Esc does what Esc does.
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(selected(&harness).is_empty());
+}
+
+#[test]
+fn esc_in_a_brush_bars_field_stays_on_the_page() {
+    let mut harness = super::paint_layers_tests::painting_the_cube();
+    let before = harness.state().workbench.attributes.brush.brush.radius;
+    type_over(&mut harness, "Brush size on screen", "77");
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().workbench.mode, Mode::Paint);
+    let now = harness.state().workbench.attributes.brush.brush.radius;
+    assert_eq!(now, before);
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().workbench.mode, Mode::Model);
+}
+
+#[test]
+fn esc_in_a_windows_field_leaves_the_window_open() {
+    let mut harness = super::tests::fresh();
+    harness
+        .state_mut()
+        .workbench
+        .open_menu_list(super::menu_lists::MenuList::PackSettings);
+    harness.run();
+    let before = harness.state().workbench.uv_settings.padding;
+    // The padding is the list's first number.
+    let field = harness
+        .get_all_by_role(egui::accesskit::Role::SpinButton)
+        .find(|n| n.accesskit_node().value().is_some_and(|v| v.contains("px")))
+        .expect("Padding")
+        .rect()
+        .center();
+    click_at(&mut harness, field);
+    harness.event(egui::Event::Text("31".into()));
+    harness.run();
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.state().workbench.menu_list.is_some(), "still open");
+    assert_eq!(harness.state().workbench.uv_settings.padding, before);
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.state().workbench.menu_list.is_none());
 }
 
 #[test]

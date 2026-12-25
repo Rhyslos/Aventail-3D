@@ -186,6 +186,12 @@ pub(crate) struct PreviewContext<'a> {
     pub(crate) smoothing: crate::viewport::Smoothing,
 }
 
+/// The preview's picture is never smaller than this, in points: in a low
+/// window it was 64, too small to judge a material by. The panel scrolls.
+const SMALLEST_PICTURE: f32 = 150.0;
+/// A preview panel lower than this shows its picture above the choices.
+const LOW_PANEL: f32 = 330.0;
+
 /// The box the preview shows: the one looked through, else Material
 /// out, else the one selected.
 pub(crate) fn shown_box(
@@ -252,6 +258,111 @@ impl MaterialEditor {
         mut context: PreviewContext<'_>,
     ) {
         self.preview.smoothing = context.smoothing;
+        // In a low panel the picture comes first, and the choices after it:
+        // under them it had room for 64 points, or none.
+        let low = ui.available_height() < LOW_PANEL && self.current(document).is_some();
+        if !low {
+            self.preview_controls(ui, document);
+        }
+        let Some(graph) = self.current(document).cloned() else {
+            crate::dialog::help(ui, tr("Make a material graph to see it here."));
+            return;
+        };
+        let selected: Vec<BoxId> = self.canvas.selected.iter().copied().collect();
+        let Some(id) = shown_box(&graph, self.canvas.looking_at, &selected) else {
+            crate::dialog::help(ui, tr("Add boxes to the graph to see what they make here."));
+            return;
+        };
+        let name = graph
+            .get(id)
+            .and_then(|b| self.registry().get(&b.kind))
+            .map_or_else(String::new, |t| t.info().name.show());
+        let real_size = matgraph::real_size_cm(self.registry(), &graph);
+        let crisp = matgraph::pixel_grid(self.registry(), &graph).is_some();
+        let trim = matgraph::is_trim_sheet(&graph);
+        let side = ui
+            .available_width()
+            .min(ui.available_height() - if low { 90.0 } else { 60.0 })
+            .clamp(SMALLEST_PICTURE.min(ui.available_width().max(1.0)), 640.0);
+        // On the selected model, as often as the model's material repeats
+        // it (its Tiling, decision 0270).
+        let tiling = match (self.preview.shape, self.inside.is_empty(), self.graph) {
+            (PreviewShape::Model, true, Some(graph)) => selected_model(context.summary)
+                .map_or(1.0, |item| {
+                    super::giving::tiling_on(document.scene(), item.id, graph)
+                }),
+            _ => 1.0,
+        };
+        match self.pictures.value(id).cloned() {
+            Some(value) => {
+                let shown_name = if self.preview.comparing.with == CompareWith::Before {
+                    tr("Now").to_string()
+                } else {
+                    self.project_graph(document)
+                        .map_or_else(|| graph.name().to_string(), |g| g.name().to_string())
+                };
+                let now = Source {
+                    value,
+                    real_size,
+                    tiling,
+                    crisp,
+                    trim,
+                    name: shown_name,
+                };
+                self.keep_before(&now);
+                self.show_picture(ui, side, &now, document, &mut context);
+            }
+            None => {
+                let rect = square(ui, side);
+                ui.painter().rect_filled(rect, 4.0, theme::FIELD);
+                let why = self
+                    .problems(&graph)
+                    .remove(&id)
+                    .map_or_else(|| tr("Working it out…").to_string(), |r| r.reason);
+                let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(16.0)));
+                crate::dialog::help(&mut inner, why);
+            }
+        }
+        // The player, for a graph that moves (decision 0277).
+        self.player_rows(ui, document);
+        ui.add_space(4.0);
+        if self.canvas.looking_at.is_some_and(|l| l == id) {
+            crate::dialog::help(
+                ui,
+                crate::trf!(
+                    "Looking through {}: what it makes, on its own. Click its picture again to go \
+                     back to the material.",
+                    name
+                ),
+            );
+            if ui.button(tr("Back to the material")).clicked() {
+                self.canvas.looking_at = None;
+            }
+        } else {
+            crate::dialog::help(
+                ui,
+                crate::trf!(
+                    "Showing {}. Click a box's picture to look through that box.",
+                    name
+                ),
+            );
+        }
+        if low {
+            ui.add_space(6.0);
+            self.preview_controls(ui, document);
+        }
+        ui.add_space(8.0);
+        let card = self.card_maps(&graph);
+        let size = self.budget_rows(ui, document, (real_size, card), context.export);
+        let shapes = selected_model(context.summary).is_some();
+        self.use_rows(ui, &graph, size, context.export, shapes);
+        // Last, so the buttons above keep their place (decision 0290).
+        self.health_rows(ui, document, &graph, context.note);
+    }
+
+    /// What the material is shown on, how it is lit, and the preview's other
+    /// options.
+    fn preview_controls(&mut self, ui: &mut Ui, document: &Document) {
         crate::dialog::segmented(
             ui,
             &mut self.preview.shape,
@@ -326,96 +437,6 @@ impl MaterialEditor {
         ui.add_space(4.0);
         self.preview_options_bar(ui, document);
         ui.add_space(6.0);
-        let Some(graph) = self.current(document).cloned() else {
-            crate::dialog::help(ui, tr("Make a material graph to see it here."));
-            return;
-        };
-        let selected: Vec<BoxId> = self.canvas.selected.iter().copied().collect();
-        let Some(id) = shown_box(&graph, self.canvas.looking_at, &selected) else {
-            crate::dialog::help(ui, tr("Add boxes to the graph to see what they make here."));
-            return;
-        };
-        let name = graph
-            .get(id)
-            .and_then(|b| self.registry().get(&b.kind))
-            .map_or_else(String::new, |t| t.info().name.show());
-        let real_size = matgraph::real_size_cm(self.registry(), &graph);
-        let crisp = matgraph::pixel_grid(self.registry(), &graph).is_some();
-        let trim = matgraph::is_trim_sheet(&graph);
-        let side = ui
-            .available_width()
-            .min(ui.available_height() - 60.0)
-            .clamp(64.0, 640.0);
-        // On the selected model, as often as the model's material repeats
-        // it (its Tiling, decision 0270).
-        let tiling = match (self.preview.shape, self.inside.is_empty(), self.graph) {
-            (PreviewShape::Model, true, Some(graph)) => selected_model(context.summary)
-                .map_or(1.0, |item| {
-                    super::giving::tiling_on(document.scene(), item.id, graph)
-                }),
-            _ => 1.0,
-        };
-        match self.pictures.value(id).cloned() {
-            Some(value) => {
-                let shown_name = if self.preview.comparing.with == CompareWith::Before {
-                    tr("Now").to_string()
-                } else {
-                    self.project_graph(document)
-                        .map_or_else(|| graph.name().to_string(), |g| g.name().to_string())
-                };
-                let now = Source {
-                    value,
-                    real_size,
-                    tiling,
-                    crisp,
-                    trim,
-                    name: shown_name,
-                };
-                self.keep_before(&now);
-                self.show_picture(ui, side, &now, document, &mut context);
-            }
-            None => {
-                let rect = square(ui, side);
-                ui.painter().rect_filled(rect, 4.0, theme::FIELD);
-                let why = self
-                    .problems(&graph)
-                    .remove(&id)
-                    .map_or_else(|| tr("Working it out…").to_string(), |r| r.reason);
-                let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(16.0)));
-                crate::dialog::help(&mut inner, why);
-            }
-        }
-        // The player, for a graph that moves (decision 0277).
-        self.player_rows(ui, document);
-        ui.add_space(4.0);
-        if self.canvas.looking_at.is_some_and(|l| l == id) {
-            crate::dialog::help(
-                ui,
-                crate::trf!(
-                    "Looking through {}: what it makes, on its own. Click its picture again to go \
-                     back to the material.",
-                    name
-                ),
-            );
-            if ui.button(tr("Back to the material")).clicked() {
-                self.canvas.looking_at = None;
-            }
-        } else {
-            crate::dialog::help(
-                ui,
-                crate::trf!(
-                    "Showing {}. Click a box's picture to look through that box.",
-                    name
-                ),
-            );
-        }
-        ui.add_space(8.0);
-        let card = self.card_maps(&graph);
-        let size = self.budget_rows(ui, document, (real_size, card), context.export);
-        let shapes = selected_model(context.summary).is_some();
-        self.use_rows(ui, &graph, size, context.export, shapes);
-        // Last, so the buttons above keep their place (decision 0290).
-        self.health_rows(ui, document, &graph, context.note);
     }
 
     /// The size the texture budget is worked out for, and the material's

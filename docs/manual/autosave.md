@@ -18,7 +18,7 @@ So keep saving as usual. Backups cover the minutes between your saves.
 
 **Each tab has its own backup copies** when several projects are open ([Working on several projects](working-on-several-projects.md)). When you switch away from a tab with changes not yet in a backup copy, one is made straight away. Closing a tab deletes its copies (its work was saved, or you chose not to), and a crash saves an emergency copy of every tab.
 
-**After a crash**, start the app again. If it finds backup copies left behind, it asks **Recover unsaved work?** before you do anything else. (If you had saved the project after its last backup copy, the copies hold nothing new: they are thrown away without asking.) The window names the project (or says *an unsaved scene*) and lists its copies, newest first, with how long ago each was saved.
+**After a crash**, start the app again. If it finds backup copies left behind, it asks **Recover unsaved work?** before you do anything else. (If you had saved the project after its last backup copy, the copies hold nothing new: they are thrown away without asking.) The window names the project (or says *an unsaved scene*) and says how many objects it holds, and lists its copies, newest first, with how long ago each was saved. When several projects had unsaved work it says which this is (*Project 1 of 2*), so you can tell the questions apart.
 
 1. **Choose a copy.** The newest is chosen already, and is usually the one you want. Pick an older one if the newest has a mistake in it, such as something you deleted just before the crash.
 2. **Choose what to do with it:**

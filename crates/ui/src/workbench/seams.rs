@@ -20,7 +20,7 @@ use std::collections::BTreeSet;
 pub(crate) const SEAMS_FROM_HARD_LABEL: &str = crate::text!("Seams from hard edges");
 pub(crate) const SEAMS_FROM_HARD_HELP: &str = crate::text!(
     "Mark every hard edge of the selected objects as a seam \
-     (as shown: by angle while Automatic hard edges is on). A normal-map bake needs the UVs \
+     (as shown: by angle on objects whose Smoothing is By angle). A normal-map bake needs the UVs \
      split wherever the shading breaks."
 );
 /// The UV menu's name for Suggest seams, and what it does.
@@ -184,11 +184,11 @@ impl Workbench {
             (true, false) => tr(" Unwrap to lay the pieces flat along them."),
             (false, true) => tr(
                 " The pieces around them are unwrapped again. Seams show in orange in the UV \
-                 Editor and the UV mode, or with Display → Seams.",
+                 Editor and the UV mode, or with Display → Show seams.",
             ),
             (false, false) => tr(
                 " Seams show in orange in the UV Editor and the UV mode, or with Display → \
-                 Seams.",
+                 Show seams.",
             ),
         }
     }

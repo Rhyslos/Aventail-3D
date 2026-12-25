@@ -135,7 +135,7 @@ fn the_mesh_menu_and_command_search_offer_it() {
     assert_eq!(names(&harness, id), ["Live bevel", "Weighted normals"]);
     let entries = harness.state().workbench.search_entries(&harness.ctx);
     let entry = entries.iter().find(|e| e.name == "Game bevel").unwrap();
-    assert_eq!(entry.place, "Mesh");
+    assert_eq!(entry.place, "Mesh → Modifiers");
     assert!(entry.not_now.is_none());
 }
 

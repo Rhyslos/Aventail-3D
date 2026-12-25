@@ -300,6 +300,10 @@ impl ScriptsPanel {
                     self.new_script = None;
                     self.list_again(now);
                     self.edit(&path, now);
+                    // Ready to type, and for Ctrl + Enter to run it.
+                    if let Some(editor) = self.editor.as_mut() {
+                        editor.go_to_the_end();
+                    }
                 }
                 Err(why) => {
                     if let Some(new) = self.new_script.as_mut() {

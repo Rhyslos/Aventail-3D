@@ -9,6 +9,9 @@
 //!   longer running;
 //! - `project.txt`: the project the session had open, if it was saved
 //!   somewhere (so recovery can say which project it is);
+//! - `about.txt`: the project's name as its tab showed it and how many
+//!   objects the newest copy holds, so that several questions after one
+//!   crash can be told apart;
 //! - `copy-N.avtl`: the backup copies, ordinary project files, the
 //!   highest number the newest. Only the newest few are kept;
 //! - `emergency.txt`: written only when the app crashed, naming the copy
@@ -31,6 +34,11 @@ use std::time::SystemTime;
 const LOCK: &str = "lock";
 /// The file naming the session's project.
 const PROJECT: &str = "project.txt";
+/// The file saying what the session held ([`About`]).
+const ABOUT: &str = "about.txt";
+/// The most of [`ABOUT`] that is read, and the longest name taken from it.
+const ABOUT_BYTES: u64 = 4_096;
+const ABOUT_NAME: usize = 120;
 /// The note of the newest copy there was when a save of the project began
 /// ([`note_saving`]).
 const SAVING: &str = "saving.txt";
@@ -71,6 +79,15 @@ pub struct Copy {
     pub emergency: bool,
 }
 
+/// What a session held, noted beside its newest copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct About {
+    /// The project's name as its tab showed it ("Untitled 2").
+    pub name: String,
+    /// How many objects it had.
+    pub objects: usize,
+}
+
 /// A session left behind by an app that didn't close normally, with its
 /// backup copies.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +96,8 @@ pub struct Leftover {
     pub folder: PathBuf,
     /// The project it had open, if that had been saved somewhere.
     pub project: Option<PathBuf>,
+    /// What it held, if that was noted (older apps didn't).
+    pub about: Option<About>,
     /// Its copies, newest first.
     pub copies: Vec<Copy>,
     /// Whether a copy was left out because restoring it closed the app.
@@ -329,6 +348,7 @@ fn leftovers_at(root: &Path, now: SystemTime) -> Vec<Leftover> {
         let newest = numbers.last().copied().unwrap_or(0);
         found.push(Leftover {
             made_while_saving: at_last_save.is_some_and(|then| newest > then),
+            about: read_about(&folder),
             folder,
             project,
             copies,
@@ -338,6 +358,40 @@ fn leftovers_at(root: &Path, now: SystemTime) -> Vec<Leftover> {
     // Newest first, by their newest copy.
     found.sort_by_key(|l| std::cmp::Reverse(l.copies.first().map(|c| c.saved)));
     found
+}
+
+/// Notes in a session's `folder` what its newest copy holds.
+pub fn note_about(folder: &Path, about: &About) -> io::Result<()> {
+    let name: String = about
+        .name
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(ABOUT_NAME)
+        .collect();
+    let text = format!("{name}\n{}\n", about.objects);
+    crate::project::safe_write(&folder.join(ABOUT), text.as_bytes())
+}
+
+/// What a session's `folder` says it held: nothing if it says nothing, or
+/// nothing that can be read.
+fn read_about(folder: &Path) -> Option<About> {
+    use std::io::Read;
+    let mut text = String::new();
+    File::open(folder.join(ABOUT))
+        .ok()?
+        .take(ABOUT_BYTES)
+        .read_to_string(&mut text)
+        .ok()?;
+    let mut lines = text.lines();
+    let name: String = lines
+        .next()?
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(ABOUT_NAME)
+        .collect();
+    let objects = lines.next()?.trim().parse().ok()?;
+    (!name.is_empty()).then_some(About { name, objects })
 }
 
 /// Whether a leftover holds nothing that its project doesn't: the project
@@ -419,6 +473,42 @@ mod tests {
         // Discarding deletes it.
         discard(&found[0]).unwrap();
         assert!(leftovers(&root).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_leftover_says_what_it_held_and_a_damaged_note_says_nothing() {
+        let root = root("about");
+        let session = Session::start(&root).unwrap();
+        session.write(b"a", 5).unwrap();
+        let folder = session.folder().to_path_buf();
+        drop(session);
+        assert_eq!(leftovers(&root)[0].about, None, "an older app's folder");
+        let about = About {
+            name: "Untitled\n2".into(),
+            objects: 3,
+        };
+        note_about(&folder, &about).unwrap();
+        let read = leftovers(&root)[0].about.clone().unwrap();
+        assert_eq!((read.name.as_str(), read.objects), ("Untitled 2", 3));
+        // Anything else in the file is passed over, never a panic.
+        for bytes in [
+            &b""[..],
+            b"\n",
+            b"name only",
+            b"name\nmany",
+            b"name\n-1",
+            b"\xff\xfe\x00",
+            &[b'x'; 100_000],
+            b"  \n4",
+        ] {
+            std::fs::write(folder.join(ABOUT), bytes).unwrap();
+            assert_eq!(leftovers(&root)[0].about, None, "{bytes:?}");
+        }
+        let long = format!("{}\n7\n", "å".repeat(500));
+        std::fs::write(folder.join(ABOUT), long).unwrap();
+        let read = leftovers(&root)[0].about.clone().unwrap();
+        assert_eq!((read.name.chars().count(), read.objects), (ABOUT_NAME, 7));
         let _ = std::fs::remove_dir_all(&root);
     }
 

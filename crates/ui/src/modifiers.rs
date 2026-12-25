@@ -232,7 +232,11 @@ fn family_commands(family: ModifierFamily) -> Vec<CommandId> {
 
 /// The modifiers palette's modifier buttons, a family at a time with a
 /// little room between families; returns the command clicked.
-pub(crate) fn palette_buttons(ui: &mut Ui, doc: &Document) -> Option<CommandId> {
+pub(crate) fn palette_buttons(
+    ui: &mut Ui,
+    doc: &Document,
+    not_now: &mut Option<String>,
+) -> Option<CommandId> {
     let mut picked = None;
     let ready = targets(doc).map(|_| ());
     let scatter_ready = scatter_plan(doc).map(|_| ());
@@ -256,9 +260,12 @@ pub(crate) fn palette_buttons(ui: &mut Ui, doc: &Document) -> Option<CommandId> 
                 Ok(_) => (ButtonState::Normal, info.help),
                 Err(why) => (ButtonState::Unavailable, why),
             };
-            if icon_button(ui, info.icon, info.name, note, state).clicked()
-                && state != ButtonState::Unavailable
-            {
+            let button = icon_button(ui, info.icon, info.name, note, state);
+            if state == ButtonState::Unavailable {
+                *not_now = not_now
+                    .take()
+                    .or_else(|| crate::palette::why_not(ui, &button, info.name, note));
+            } else if button.clicked() {
                 picked = Some(command);
             }
         }
