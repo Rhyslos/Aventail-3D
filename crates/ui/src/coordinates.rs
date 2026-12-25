@@ -158,40 +158,50 @@ pub(crate) fn show(ui: &mut Ui, units: Units, view: &CoordinatesView) -> Interac
         + 16.0;
     let field_width =
         ((ui.available_width() - fixed) / 9.0).clamp(MIN_FIELD_WIDTH, MAX_FIELD_WIDTH);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = FIELD_GAP;
-        for (title, axes, values, field_of) in groups {
-            let (name, _) =
-                ui.allocate_exact_size(egui::vec2(GROUP_NAME_WIDTH, FIELD_HEIGHT), Sense::hover());
-            ui.painter().text(
-                name.left_center(),
-                Align2::LEFT_CENTER,
-                title,
-                FontId::proportional(12.0),
-                theme::TEXT_WEAK,
-            );
-            for (axis, color, index) in axes {
-                let (letter, _) =
-                    ui.allocate_exact_size(egui::vec2(LETTER_WIDTH, FIELD_HEIGHT), Sense::hover());
-                ui.painter().text(
-                    letter.center(),
-                    Align2::CENTER_CENTER,
-                    axis,
-                    FontId::proportional(13.0),
-                    color,
+    // In a narrow panel the line slides sideways, with the wheel too, so
+    // the last fields are never out of reach.
+    ui.style_mut().always_scroll_the_only_direction = true;
+    let line = egui::ScrollArea::horizontal().id_salt("coordinates_line");
+    line.show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = FIELD_GAP;
+            for (title, axes, values, field_of) in groups {
+                let (name, _) = ui.allocate_exact_size(
+                    egui::vec2(GROUP_NAME_WIDTH, FIELD_HEIGHT),
+                    Sense::hover(),
                 );
-                let field = field_of(index);
-                let label = crate::trf!("{} {}", title, axis);
-                let value = values.map(|v| v[index]);
-                field_widget(ui, &label, field, value, units, field_width, &mut out);
+                ui.painter().text(
+                    name.left_center(),
+                    Align2::LEFT_CENTER,
+                    title,
+                    FontId::proportional(12.0),
+                    theme::TEXT_WEAK,
+                );
+                for (axis, color, index) in axes {
+                    let (letter, _) = ui.allocate_exact_size(
+                        egui::vec2(LETTER_WIDTH, FIELD_HEIGHT),
+                        Sense::hover(),
+                    );
+                    ui.painter().text(
+                        letter.center(),
+                        Align2::CENTER_CENTER,
+                        axis,
+                        FontId::proportional(13.0),
+                        color,
+                    );
+                    let field = field_of(index);
+                    let label = crate::trf!("{} {}", title, axis);
+                    let value = values.map(|v| v[index]);
+                    field_widget(ui, &label, field, value, units, field_width, &mut out);
+                }
+                ui.add_space(GROUP_GAP);
             }
-            ui.add_space(GROUP_GAP);
-        }
-        ui.label(RichText::new(tr("World")).color(theme::TEXT_WEAK))
-            .on_hover_text(tr(
-                "Positions are in the world. Type a value and press Enter, or drag \
+            ui.label(RichText::new(tr("World")).color(theme::TEXT_WEAK))
+                .on_hover_text(tr(
+                    "Positions are in the world. Type a value and press Enter, or drag \
                  the number sideways. Each change is one undo step.",
-            ));
+                ));
+        });
     });
     out
 }

@@ -422,3 +422,24 @@ fn the_uv_editors_name_is_under_a_brush_bar_of_several_rows() {
     place(bar(90.0));
     assert_eq!(crate::paint_bar::below(&ctx, at, 80.0), 50.0, "beside it");
 }
+
+#[test]
+fn a_narrow_coordinates_line_slides_to_its_last_field() {
+    let mut harness = small(LayoutChoice::Standard);
+    let last = |harness: &H| harness.get_by_label("Rotation Z").rect();
+    let panel = harness.get_by_label("Position X").rect();
+    let before = last(&harness);
+    harness.event(Event::PointerMoved(panel.center()));
+    harness.event(Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -400.0),
+        phase: egui::TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+    let after = last(&harness);
+    assert!(
+        after.right() < before.right() - 50.0,
+        "{before:?} {after:?}"
+    );
+}
