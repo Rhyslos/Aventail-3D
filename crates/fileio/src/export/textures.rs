@@ -107,6 +107,22 @@ pub enum TextureMap {
 }
 
 impl TextureMap {
+    /// Every map there is.
+    pub const ALL: [Self; 12] = [
+        Self::Colour,
+        Self::Orm,
+        Self::Emissive,
+        Self::MaskMap,
+        Self::Roughness,
+        Self::Metallic,
+        Self::Normal,
+        Self::Height,
+        Self::Occlusion,
+        Self::Opacity,
+        Self::Translucency,
+        Self::Thickness,
+    ];
+
     /// What its file's name ends with, before the extension.
     pub fn suffix(self) -> &'static str {
         match self {
@@ -361,7 +377,9 @@ pub fn plan(
         return Vec::new();
     };
     let mut out = Vec::new();
-    for m in file_materials(objects) {
+    let materials = file_materials(objects);
+    let names = super::names_apart(&materials, file_safe, &TextureMap::ALL.map(|m| m.suffix()));
+    for (m, name) in materials.iter().zip(names) {
         let Some(set) = document.scene().paint().set(&m.name) else {
             continue;
         };
@@ -371,7 +389,7 @@ pub fn plan(
             let format = if inside { TextureFormat::Png } else { format };
             let ext = format.extension().unwrap_or(ext);
             out.push(TextureReport {
-                file_name: format!("{stem}_{}{}.{ext}", file_safe(&m.name), map.suffix()),
+                file_name: format!("{stem}_{name}{}.{ext}", map.suffix()),
                 material: m.name.clone(),
                 map,
                 inside,

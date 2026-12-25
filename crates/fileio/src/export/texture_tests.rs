@@ -286,3 +286,88 @@ fn the_maps_going_out_follow_what_a_material_uses_and_the_packing() {
         ]
     );
 }
+
+/// Two materials whose names differ only by what a file name can't hold
+/// shared one texture file, the second written over the first (the
+/// review's C22).
+#[test]
+fn materials_with_names_alike_get_files_of_their_own() {
+    let names = [
+        "Wood_1",
+        "Wood 1",
+        "Wood/1",
+        "wood_1",
+        "Wood",
+        "Wood_Normal",
+    ];
+    let export = |order: &[&str]| {
+        let mut doc = Document::new();
+        for name in order {
+            doc.execute(Command::Create(ObjectKind::Primitive(
+                PrimitiveKind::Cube.standard(),
+            )))
+            .unwrap();
+            let id = doc.selection()[0];
+            let at = names.iter().position(|n| n == name).unwrap() as u8;
+            doc.execute(Command::SetMaterials {
+                id,
+                materials: vec![Material {
+                    name: (*name).into(),
+                    color: [1.0; 3],
+                }],
+            })
+            .unwrap();
+            let mut set = paint::TextureSet::new(64).unwrap();
+            let mut fill = paint::Layer::fill("Fill", [at * 10, 0, 0, 255]);
+            fill.channels.height = Some(paint::ChannelPart::Fill([200, 200, 200, 255]));
+            set.realism = true;
+            set.layers.push(fill);
+            doc.execute(Command::SetTextureSet {
+                material: (*name).into(),
+                set: Some(set),
+            })
+            .unwrap();
+        }
+        let options = ExportOptions::default();
+        export_bytes(&doc, ExportFormat::Obj, &options, "App", "a.obj").unwrap()
+    };
+    let files = export(&names);
+    let mut on_disk: Vec<String> = files
+        .beside
+        .iter()
+        .map(|(name, _)| name.to_lowercase())
+        .collect();
+    let count = on_disk.len();
+    on_disk.sort_unstable();
+    on_disk.dedup();
+    assert_eq!(on_disk.len(), count, "{on_disk:?}");
+    // The one whose name is a file name already keeps it.
+    let colour = |files: &ExportFiles, name: &str| {
+        let texture = &files.textures.iter().find(|t| t.material == name).unwrap();
+        texture.file_name.clone()
+    };
+    assert_eq!(colour(&files, "Wood_1"), "a_Wood_1.png");
+    assert_eq!(colour(&files, "wood_1"), "a_wood_1_2.png");
+    assert_eq!(colour(&files, "Wood 1"), "a_Wood_1_3.png");
+    // Each material's own picture, by the material the OBJ's polygons name.
+    let obj = String::from_utf8_lossy(&files.main);
+    let mtl = String::from_utf8_lossy(&files.beside[0].1);
+    let used: Vec<&str> = obj
+        .lines()
+        .filter_map(|l| l.strip_prefix("usemtl "))
+        .collect();
+    assert_eq!(used.len(), names.len());
+    for (name, used) in names.iter().rev().zip(used) {
+        let own = format!("newmtl {used}\n");
+        assert_eq!(mtl.matches(&own).count(), 1, "{used}: {mtl}");
+        let rest = &mtl[mtl.find(&own).unwrap()..];
+        let line = rest.lines().find_map(|l| l.strip_prefix("map_Kd "));
+        assert_eq!(line, Some(colour(&files, name).as_str()), "{name}");
+    }
+    // The same names whatever order the objects are in.
+    let turned: Vec<&str> = names.iter().rev().copied().collect();
+    let turned = export(&turned);
+    for name in names {
+        assert_eq!(colour(&files, name), colour(&turned, name));
+    }
+}

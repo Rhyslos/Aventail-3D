@@ -622,6 +622,42 @@ pub fn file_materials(objects: &[ExportedObject]) -> Vec<Material> {
     out
 }
 
+/// `materials`' names made safe by `safe` for where they are written, no
+/// two alike: "Wood 1" and "Wood_1" can both become `Wood_1`, and the
+/// second would be written over the first. The one that needed no change
+/// keeps its name, the others get `_2` and on, the same way each time.
+/// With `endings`, no name with one of them on is another's either
+/// ("Wood_Normal" beside "Wood" and its `_Normal` map).
+pub(crate) fn names_apart(
+    materials: &[Material],
+    safe: impl Fn(&str) -> String,
+    endings: &[&str],
+) -> Vec<String> {
+    let wanted: Vec<String> = materials.iter().map(|m| safe(&m.name)).collect();
+    let mut order: Vec<usize> = (0..materials.len()).collect();
+    order.sort_by_key(|i| (wanted[*i] != materials[*i].name, &materials[*i].name));
+    let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut out = vec![String::new(); materials.len()];
+    for i in order {
+        // Windows takes "Wood" and "wood" for one file.
+        let all = |name: &str| -> Vec<String> {
+            let endings = endings.iter().copied().chain([""]);
+            endings
+                .map(|e| format!("{name}{e}").to_lowercase())
+                .collect()
+        };
+        let mut name = wanted[i].clone();
+        let mut n = 2;
+        while all(&name).iter().any(|name| taken.contains(name)) {
+            name = format!("{}_{n}", wanted[i]);
+            n += 1;
+        }
+        taken.extend(all(&name));
+        out[i] = name;
+    }
+    out
+}
+
 /// The index in [`file_materials`] of `polygon`'s material, of `object`.
 pub fn file_material(files: &[Material], object: &ExportedObject, polygon: &ExportPolygon) -> u32 {
     object

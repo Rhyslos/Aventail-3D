@@ -399,3 +399,92 @@ fn many_materials_in_one_object_share_the_last_slot() {
     let last = mesh::material::MAX_SLOTS - 1;
     assert_eq!(mesh::material::faces_with_slot(&object.mesh, last).len(), 4);
 }
+
+/// How `import`'s objects are shaded: by their marks when the file has
+/// normals (a review found every import smoothed by angle, C8).
+#[test]
+fn a_shape_with_normals_is_shaded_as_the_file_says() {
+    let options = ExportOptions::default();
+    // Smooth all over, though its sides meet at right angles; and flat
+    // facets, though they meet at few degrees.
+    for (kind, hardness, hard) in [
+        (PrimitiveKind::Cube, mesh::Hardness::ByAngle(180.0), 0),
+        (PrimitiveKind::Cylinder, mesh::Hardness::ByAngle(0.5), 48),
+    ] {
+        let mut doc = scene_of(&[kind]);
+        let id = doc.scene().children(None)[0];
+        let ids = vec![id];
+        doc.execute(scene::Command::SetHardness { ids, hardness })
+            .unwrap();
+        let object = &read(&written(&doc, &options)).objects[0];
+        assert_eq!(object.hardness, mesh::Hardness::Marked, "{kind:?}");
+        let shape = doc.scene().evaluated(id).unwrap().mesh.clone();
+        let (_, before) = mesh::corner_shading_with(&shape, hardness);
+        let (_, after) = mesh::corner_shading_with(&object.mesh, object.hardness);
+        assert_eq!(before.len(), after.len());
+        for (a, b) in before.iter().zip(&after) {
+            assert!(a.dot(*b) > 0.999, "{kind:?}: {a}, now {b}");
+        }
+        if hard > 0 {
+            assert_eq!(object.mesh.hard_edge_count(), hard);
+        }
+    }
+    // Without normals, the standard way.
+    let plain = read("v 0 0 0\nv 1 0 0\nv 0 1 0\nvn nan 0 0\nf 1//1 2//1 3//1\n");
+    let standard = mesh::Hardness::ByAngle(scene::STANDARD_SMOOTHING_ANGLE);
+    assert_eq!(plain.objects[0].hardness, standard);
+}
+
+#[test]
+fn a_uv_that_is_not_a_number_does_not_refuse_the_file() {
+    let back = read("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt nan 0\nvt 0.5 1\nf 1/1 2/2 3/2\n");
+    let shape = &back.objects[0].mesh;
+    let uv = |k| mesh::uvs::corner_uv(shape, mesh::FaceId::from_raw(0), k).unwrap();
+    assert_eq!((uv(0), uv(1)), (Vec2::ZERO, Vec2::new(0.5, 1.0)));
+}
+
+/// Two triangles, the first before any `usemtl`.
+const HALF_NAMED: &str = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nusemtl My  Red\nf 1 3 4\n";
+
+#[test]
+fn a_material_with_a_space_in_its_name_keeps_its_colour() {
+    let mut back = read(HALF_NAMED);
+    back.colour_materials(&read_mtl("newmtl My Red\nKd 1 0 0\nnewmtl\nKd 0 1 0\n"));
+    let red = &back.objects[0].materials[1];
+    assert_eq!((red.name.as_str(), red.color), ("My Red", [1.0, 0.0, 0.0]));
+}
+
+#[test]
+fn polygons_before_the_first_material_keep_the_standard_one() {
+    let back = read(HALF_NAMED);
+    let object = &back.objects[0];
+    let slots: Vec<u32> = object
+        .mesh
+        .faces()
+        .map(|(f, _)| mesh::material::slot_of(&object.mesh, f))
+        .collect();
+    assert_eq!(slots, [0, 1]);
+    assert_eq!(object.materials[0], scene::Material::standard());
+    // Named apart when the file has a material of that very name.
+    let back = read(&HALF_NAMED.replace("My  Red", "Default"));
+    let names: Vec<&str> = back.objects[0]
+        .materials
+        .iter()
+        .map(|m| m.name.as_str())
+        .collect();
+    assert_eq!(names, ["Default 2", "Default"]);
+}
+
+/// The review's file: 80 000 material names took 18 seconds in a release
+/// build, growing with the square (S13). In a test build that was minutes.
+#[test]
+fn many_material_names_are_read_quickly() {
+    let mut text = String::from("v 0 0 0\nv 1 0 0\nv 0 1 0\n");
+    for i in 0..80_000 {
+        text.push_str(&format!("usemtl m{i}\nf 1 2 3\n"));
+    }
+    let began = std::time::Instant::now();
+    let back = read(&text);
+    assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
+    assert_eq!(back.objects[0].materials.len(), 64);
+}
