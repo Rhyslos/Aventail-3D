@@ -6,7 +6,7 @@ use crate::stack::{Entry, EvalContext, Evaluated, Layer, SharedCache};
 use crate::units::Units;
 use glam::{Mat4, Vec3};
 use mesh::Bounds;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use words::{text, tr, trf};
 
 /// The longest name an object or an edit layer may be given, in
@@ -1303,6 +1303,30 @@ impl Scene {
         false
     }
 
+    /// `ids` in their order, without those inside another one listed (they
+    /// go along with it anyway).
+    pub fn topmost(&self, ids: &[ObjectId]) -> Vec<ObjectId> {
+        let listed: BTreeSet<ObjectId> = ids.iter().copied().collect();
+        ids.iter()
+            .copied()
+            .filter(|id| !self.is_inside_any(*id, &listed))
+            .collect()
+    }
+
+    /// Whether one of `others` (not `id` itself) holds `id`, however deep.
+    fn is_inside_any(&self, id: ObjectId, others: &BTreeSet<ObjectId>) -> bool {
+        let mut at = self.parent(id);
+        // Bounded by the number of objects, so a damaged tree can't loop.
+        for _ in 0..=self.nodes.len() {
+            match at {
+                Some(holder) if holder != id && others.contains(&holder) => return true,
+                Some(holder) => at = self.parent(holder),
+                None => return false,
+            }
+        }
+        false
+    }
+
     /// Whether the object is seen in the viewport: it and all its parents
     /// are shown.
     pub fn is_shown(&self, id: ObjectId) -> bool {
@@ -1474,10 +1498,11 @@ impl Scene {
         if !self.contains(id) {
             return out;
         }
+        let mut seen = BTreeSet::new();
         let mut stack = vec![id];
         while let Some(at) = stack.pop() {
             // Each object is visited once even in a damaged tree.
-            if out.contains(&at) || out.len() > self.nodes.len() {
+            if !seen.insert(at) {
                 continue;
             }
             out.push(at);

@@ -52,6 +52,7 @@ use mesh::subdivide::SubdivideOptions;
 use mesh::triangulate::TriangulateOptions;
 use mesh::weighted_normals::WeightedNormalsOptions;
 use mesh::weld_distance::WeldOptions;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use words::{text, tr};
 
@@ -468,7 +469,7 @@ impl ModifierKind {
     /// The same modifier once the objects `going` are deleted, or `None`
     /// when it can't go on without them: a lattice loses its cage; a
     /// scatter loses those of its shapes, and goes with the last.
-    pub fn without_sources(&self, going: &[ObjectId]) -> Option<Self> {
+    pub fn without_sources(&self, going: &BTreeSet<ObjectId>) -> Option<Self> {
         match self {
             Self::Scatter(settings) => {
                 let mut kept = settings.clone();

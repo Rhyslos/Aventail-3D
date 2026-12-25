@@ -320,3 +320,99 @@ fn undo_and_redo_of_a_create_or_delete_put_the_selection_back() {
     doc.redo();
     assert!(doc.selection().is_empty());
 }
+
+/// Groups in groups with cubes in them, by a fixed stream of numbers.
+fn nested(random: &mut impl FnMut(usize) -> usize) -> Document {
+    let mut doc = Document::new();
+    for i in 0..30 {
+        let kind = match i % 3 {
+            0 => ObjectKind::Group,
+            _ => ObjectKind::Primitive(PrimitiveKind::Cube.standard()),
+        };
+        doc.execute(Command::Create(kind)).unwrap();
+        let ids: Vec<ObjectId> = doc.scene().walk().iter().map(|w| w.0).collect();
+        let parent = ids[random(ids.len())];
+        // Refused into itself.
+        let _ = doc.execute(Command::Move {
+            ids: vec![ids[random(ids.len())]],
+            parent: Some(parent),
+            index: 0,
+        });
+    }
+    doc
+}
+
+#[test]
+fn the_topmost_of_many_are_those_no_other_holds() {
+    let mut seed = 0x0bad_cafe_u32;
+    let mut random = move |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed as usize % below
+    };
+    for _ in 0..40 {
+        let doc = nested(&mut random);
+        let scene = doc.scene();
+        let mut ids: Vec<ObjectId> = scene.walk().iter().map(|w| w.0).collect();
+        ids.retain(|_| random(3) > 0);
+        ids.reverse();
+        // As it was found before: each compared with every other.
+        let one_by_one: Vec<ObjectId> = ids
+            .iter()
+            .copied()
+            .filter(|id| !ids.iter().any(|o| o != id && scene.is_inside(*id, *o)))
+            .collect();
+        assert_eq!(scene.topmost(&ids), one_by_one);
+        // Everything inside, each once, top to bottom.
+        for id in ids {
+            let inside: Vec<ObjectId> = scene
+                .walk()
+                .into_iter()
+                .map(|w| w.0)
+                .filter(|o| scene.is_inside(*o, id))
+                .collect();
+            assert_eq!(scene.subtree(id), inside);
+        }
+    }
+}
+
+#[test]
+fn many_copies_get_the_names_they_would_one_by_one() {
+    let mut doc = Document::new();
+    for name in [
+        "Wall", "Wall", "Wall 2", "Door", "Wall 5", "Door 2", "Wall 2 2",
+    ] {
+        doc.execute(Command::Create(ObjectKind::Group)).unwrap();
+        let id = doc.selection()[0];
+        doc.execute(Command::Rename {
+            id,
+            name: name.into(),
+        })
+        .unwrap();
+    }
+    let ids: Vec<ObjectId> = doc.scene().walk().iter().map(|w| w.0).collect();
+    // One at a time: each named after looking at all there are.
+    let mut slow = doc.clone();
+    let mut expected = Vec::new();
+    for id in &ids {
+        let name = slow.scene().object(*id).unwrap().name.clone();
+        expected.push(slow.scene().unused_name(&name));
+        let one = Command::Duplicate {
+            ids: vec![*id],
+            instances: false,
+        };
+        slow.execute(one).unwrap();
+    }
+    doc.execute(Command::Duplicate {
+        ids,
+        instances: false,
+    })
+    .unwrap();
+    let names: Vec<String> = doc
+        .selection()
+        .iter()
+        .map(|id| doc.scene().object(*id).unwrap().name.clone())
+        .collect();
+    assert_eq!(names, expected);
+}
