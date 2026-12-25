@@ -173,7 +173,7 @@ pub struct Vertices {
     pub tangents: Option<Vec<Vec4>>,
     /// Its vertex colour, linear with alpha, when the shape has vertex
     /// colours (decision 0205), before it is laid over its material's
-    /// colour ([`laid_over`]).
+    /// colour (`laid_over`).
     pub colours: Option<Vec<Vec4>>,
     /// Triangle corners for each material slot, in slot order.
     pub triangles: Vec<(u32, Vec<u32>)>,

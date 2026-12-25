@@ -132,7 +132,7 @@ const LOOK_AT: u64 = 1 << 20;
 /// called `app_name`: it isn't there, or the app wrote it (an OBJ or MTL
 /// file's first line, a Godot shader's `//` first line, a glTF's
 /// `asset.generator`, an STL file's header, or the mark in a PNG or TGA
-/// picture ([`crate::picture_mark`]), starts with the name).
+/// picture (`picture_mark`), starts with the name).
 pub fn may_replace(path: &Path, app_name: &str) -> bool {
     let Ok(meta) = std::fs::symlink_metadata(path) else {
         return true;
