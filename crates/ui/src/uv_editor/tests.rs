@@ -145,7 +145,7 @@ fn the_uv_mode_selects_polygons() {
 fn the_stretch_view_colours_and_explains_polygons() {
     let mut mesh = PrimitiveKind::Plane.standard().mesh();
     let faces: Vec<FaceId> = mesh.faces().map(|(f, _)| f).collect();
-    let even = UvShape::of(Arc::new(mesh.clone())).unwrap();
+    let even = Arc::new(UvShape::of(Arc::new(mesh.clone())).unwrap());
     let id = ObjectId::from_raw(4);
     let shapes = vec![(id, even)];
     assert_eq!(
@@ -161,7 +161,7 @@ fn the_stretch_view_colours_and_explains_polygons() {
         &[],
         glam::Affine2::from_scale(Vec2::new(1.0 / 3.0, 1.0)),
     );
-    let squashed = UvShape::of(Arc::new(mesh)).unwrap();
+    let squashed = Arc::new(UvShape::of(Arc::new(mesh)).unwrap());
     let shapes = vec![(id, squashed)];
     let hover = Hit {
         id,

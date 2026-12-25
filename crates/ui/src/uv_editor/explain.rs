@@ -260,7 +260,7 @@ impl UvEditor {
     pub(super) fn point_at(
         &self,
         rect: Rect,
-        shapes: &[(ObjectId, UvShape)],
+        shapes: &[(ObjectId, Arc<UvShape>)],
         at: Pos2,
     ) -> Option<Pointed> {
         let mut best: Option<(f32, ObjectId, EdgeKey)> = None;
@@ -331,9 +331,9 @@ impl UvEditor {
     pub(super) fn explanation(
         &mut self,
         pointed: &Pointed,
-        shapes: &[(ObjectId, UvShape)],
+        shapes: &[(ObjectId, Arc<UvShape>)],
         doc: &Document,
-        warnings: &std::collections::HashMap<ObjectId, uv::warnings::Warnings>,
+        warnings: &super::checking::EachWarnings,
         cx: ExplainContext,
     ) -> Option<String> {
         match pointed {
@@ -408,7 +408,7 @@ impl UvEditor {
         &self,
         painter: &egui::Painter,
         rect: Rect,
-        shapes: &[(ObjectId, UvShape)],
+        shapes: &[(ObjectId, Arc<UvShape>)],
         at: Pos2,
     ) {
         let Some((pointed, text)) = &self.pointed else {

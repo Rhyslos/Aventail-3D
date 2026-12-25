@@ -64,6 +64,9 @@ impl Workbench {
         freed.cpu += self.drawing.sleep();
         freed.cpu += self.graph_fills.sleep();
         self.seam_blends.cancel();
+        self.uv_editor.sleep();
+        freed.cpu += self.forget_surfaces();
+        self.components.forget_shapes();
         // The Material mode's pictures are textures for egui, on the
         // graphics card.
         freed.gpu += self.material.pictures.sleep();

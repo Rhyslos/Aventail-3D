@@ -4,6 +4,7 @@ use crate::object::{Object, ObjectId, ObjectKind, Transform};
 use crate::stack::{EditId, Entry, Layer, LayerChange, Operation, Stack};
 use crate::tree::{Edit, Place, Scene, SceneError};
 use mesh::Primitive;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 use words::{text, tr, trf};
 
@@ -1431,7 +1432,7 @@ impl Run<'_> {
                 let top = top_level(self.scene, &existing(self.scene, ids)?);
                 // Instances of what goes, that stay themselves, get their
                 // own copy of its shape first, so they don't vanish.
-                let going: Vec<ObjectId> =
+                let going: BTreeSet<ObjectId> =
                     top.iter().flat_map(|id| self.scene.subtree(*id)).collect();
                 let orphans: Vec<ObjectId> = self
                     .scene
@@ -1572,12 +1573,17 @@ impl Run<'_> {
                     .and_then(|l| l.entries.get(*index))
                     .cloned()
                     .ok_or(SceneError::History(text!("that edit no longer exists")))?;
-                if before.operation == *operation {
+                if *before.operation == *operation {
                     return Ok(None);
                 }
                 // The same edit (id and switches) with new settings.
                 let after = Entry {
-                    operation: self.scene.anchored(*id, *layer, Some(*index), operation),
+                    operation: std::sync::Arc::new(self.scene.anchored(
+                        *id,
+                        *layer,
+                        Some(*index),
+                        operation,
+                    )),
                     ..before.clone()
                 };
                 self.swap_entry(*id, *layer, *index, before, after)?;
@@ -1701,14 +1707,7 @@ impl Run<'_> {
                 let ids = existing(self.scene, ids)?;
                 // Parents first: their children are placed again as they
                 // go, then applied themselves.
-                let order: Vec<ObjectId> = self
-                    .scene
-                    .walk()
-                    .into_iter()
-                    .map(|(id, _)| id)
-                    .filter(|id| ids.contains(id))
-                    .collect();
-                for id in order {
+                for id in ids {
                     self.apply_transform(id, *parts)?;
                 }
                 Ok(None)
@@ -2003,6 +2002,7 @@ impl Run<'_> {
             Command::Duplicate { ids, instances } => {
                 let mut copies = Vec::new();
                 let mut copied = Vec::new();
+                let mut names = FreeNames::of(self.scene);
                 for id in top_level(self.scene, &existing(self.scene, ids)?) {
                     let place = self.place_of(id)?;
                     let copy = self.copy_tree(
@@ -2012,6 +2012,7 @@ impl Run<'_> {
                             index: place.index + 1,
                         },
                         *instances,
+                        &mut names,
                         &mut copied,
                     )?;
                     copies.push(copy);
@@ -2293,6 +2294,7 @@ impl Run<'_> {
         id: ObjectId,
         place: Place,
         instances: bool,
+        names: &mut FreeNames,
         copied: &mut Vec<(ObjectId, ObjectId)>,
     ) -> Result<ObjectId, SceneError> {
         let original = self
@@ -2301,7 +2303,7 @@ impl Run<'_> {
             .ok_or(SceneError::UnknownObject(id))?
             .clone();
         let mut copy = original.clone();
-        copy.name = self.scene.unused_name(&original.name);
+        copy.name = names.take(&original.name);
         if instances && original.kind.has_shape() {
             // An instance of an instance shows the same original.
             let source = match original.kind {
@@ -2326,6 +2328,7 @@ impl Run<'_> {
                     index,
                 },
                 instances,
+                names,
                 copied,
             )?;
         }
@@ -2514,17 +2517,48 @@ impl Run<'_> {
     }
 }
 
+/// Names for many new objects made in one go: each as
+/// [`Scene::unused_name`] gives it, without looking through every object
+/// for each.
+struct FreeNames {
+    taken: HashSet<String>,
+    /// The number each name was last given, plus one: those before are
+    /// taken, as names only get added.
+    next: HashMap<String, u64>,
+}
+
+impl FreeNames {
+    fn of(scene: &Scene) -> Self {
+        let name = |(id, _)| scene.object(id).map(|o| o.name.clone());
+        Self {
+            taken: scene.walk().into_iter().filter_map(name).collect(),
+            next: HashMap::new(),
+        }
+    }
+
+    /// `base`, or `base 2`, `base 3` and so on, now taken.
+    fn take(&mut self, base: &str) -> String {
+        let mut name = base.to_string();
+        let from = self.next.get(base).copied().unwrap_or(2);
+        for n in from.. {
+            if !self.taken.contains(&name) {
+                break;
+            }
+            // As `Scene::unused_name` writes it.
+            name = trf!("{} {}", base, n);
+            self.next.insert(base.to_string(), n + 1);
+        }
+        self.taken.insert(name.clone());
+        name
+    }
+}
+
 /// `ids` without repeats, in tree order, failing if any doesn't exist.
 fn existing(scene: &Scene, ids: &[ObjectId]) -> Result<Vec<ObjectId>, SceneError> {
     if let Some(missing) = ids.iter().find(|id| !scene.contains(**id)) {
         return Err(SceneError::UnknownObject(*missing));
     }
-    Ok(scene
-        .walk()
-        .into_iter()
-        .map(|(id, _)| id)
-        .filter(|id| ids.contains(id))
-        .collect())
+    Ok(in_tree_order(scene, ids))
 }
 
 /// The groups among `ids`, in tree order, leaving out any inside another
@@ -2545,14 +2579,16 @@ pub(crate) fn groups_among(scene: &Scene, ids: &[ObjectId]) -> Vec<ObjectId> {
 /// `ids` in tree order, leaving out any that sit inside another one listed
 /// (those go along with it anyway). Unknown ids are left out.
 pub(crate) fn top_level(scene: &Scene, ids: &[ObjectId]) -> Vec<ObjectId> {
+    scene.topmost(&in_tree_order(scene, ids))
+}
+
+/// Those of `ids` that exist, once each, in tree order.
+fn in_tree_order(scene: &Scene, ids: &[ObjectId]) -> Vec<ObjectId> {
+    let wanted: BTreeSet<ObjectId> = ids.iter().copied().collect();
     scene
         .walk()
         .into_iter()
         .map(|(id, _)| id)
-        .filter(|id| ids.contains(id))
-        .filter(|id| {
-            !ids.iter()
-                .any(|other| other != id && scene.is_inside(*id, *other))
-        })
+        .filter(|id| wanted.contains(id))
         .collect()
 }

@@ -458,7 +458,9 @@ impl Scene {
             Some(Ok(cut)) => cut,
             _ => self.evaluated(id)?.mesh,
         };
-        Some(self.with_mirror(id, &shape).map_or(shape, Arc::new))
+        // The kept copy, so an unchanged cutter is the same shape each time
+        // and the kept cut knows it at once.
+        Some(self.mirrored_shape(id, shape))
     }
 
     fn cut_shape_from(
@@ -575,4 +577,58 @@ fn capitalised(text: &str) -> String {
     chars.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(chars).collect()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Command, Document, LiveMirror, PrimitiveKind};
+
+    #[test]
+    fn a_mirrored_cutter_is_the_same_shape_each_time() {
+        // Regression (P2 of the December 2026 review): its mirrored copy was
+        // made again on every look, and compared point by point.
+        let mut doc = Document::new();
+        for _ in 0..2 {
+            doc.execute(Command::Create(ObjectKind::Primitive(
+                PrimitiveKind::Cube.standard(),
+            )))
+            .unwrap();
+        }
+        let ids: Vec<ObjectId> = doc.scene().walk().iter().map(|w| w.0).collect();
+        let (kept, cutter) = (ids[0], ids[1]);
+        doc.execute(Command::AddBoolean {
+            kept,
+            cutters: vec![cutter],
+            kind: BooleanKind::Subtract,
+        })
+        .unwrap();
+        doc.execute(Command::SetMirror {
+            ids: vec![cutter],
+            mirror: Some(LiveMirror {
+                axes: [true, false, false],
+                centre: glam::Vec3::X * 80.0,
+                weld_distance: 0.1,
+                on_object: true,
+            }),
+        })
+        .unwrap();
+        let shape = |doc: &Document| match doc.scene().cut_state(kept) {
+            Some(CutState::Needed(job)) => Arc::clone(&job.cutters[0].1),
+            _ => panic!("nothing is worked out yet"),
+        };
+        let first = shape(&doc);
+        assert!(Arc::ptr_eq(&first, &shape(&doc)));
+        assert!(Arc::ptr_eq(
+            &first,
+            &doc.scene().unmodified_shape(cutter).unwrap()
+        ));
+        // A change to the cutter is another shape.
+        doc.execute(Command::SetMirror {
+            ids: vec![cutter],
+            mirror: None,
+        })
+        .unwrap();
+        assert_ne!(*first, *shape(&doc));
+    }
 }

@@ -52,7 +52,7 @@ fn last_operation(harness: &H, id: scene::ObjectId) -> Option<scene::Operation> 
         .last()?
         .entries
         .last()
-        .map(|e| e.operation.clone())
+        .map(|e| (*e.operation).clone())
 }
 
 /// The plane in the Points mode with two corners selected.

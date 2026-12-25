@@ -684,7 +684,7 @@ impl LayersPanel {
                 right = at.left() - 8.0;
             };
             // A sculpt fitted to a changed shape (decision 0304).
-            let fitted = matches!(entry.operation, scene::Operation::Sculpt { .. })
+            let fitted = matches!(*entry.operation, scene::Operation::Sculpt { .. })
                 && warnings
                     .iter()
                     .any(|w| w.layer == index && w.operation == place && w.found_again);

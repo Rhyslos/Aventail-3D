@@ -313,7 +313,7 @@ fn flipped_bytes_in_a_file_with_places_never_crash_the_reader() {
         small.execute(Command::Create(object.kind.clone())).unwrap();
         let id = small.selection()[0];
         for entry in object.stack.layers().iter().flat_map(|l| &l.entries) {
-            let operation = entry.operation.clone();
+            let operation = (*entry.operation).clone();
             small.execute(Command::Record { id, operation }).unwrap();
         }
         small

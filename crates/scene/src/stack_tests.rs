@@ -704,7 +704,7 @@ fn an_extrudes_distance_can_be_changed_afterwards() {
         doc.scene().object(id).unwrap().stack.layers()[0]
             .entries
             .iter()
-            .map(|e| e.operation.clone())
+            .map(|e| (*e.operation).clone())
             .collect::<Vec<_>>(),
         vec![changed.clone()]
     );
@@ -1677,7 +1677,7 @@ fn every_edit_gets_an_id_that_stays_with_it() {
     .unwrap();
     let first = &entries(&doc, id)[0];
     assert_eq!((first.id, first.pinned), (EditId::from_raw(1), true));
-    assert_eq!(first.operation, lift(&[0], 9.0));
+    assert_eq!(*first.operation, lift(&[0], 9.0));
     assert_eq!(
         doc.scene()
             .object(id)
@@ -2229,4 +2229,58 @@ fn points_on_the_same_spot_are_told_apart_by_their_names() {
     })
     .unwrap();
     assert!(lifted_right(&doc), "the cap is lifted, not the old top");
+}
+
+#[test]
+fn copies_of_an_object_share_its_edits() {
+    // Regression (P9 of the December 2026 review): every copy of an object
+    // copied every point of every edit in its history, several times a
+    // frame.
+    let mut doc = Document::new();
+    doc.execute(Command::Create(ObjectKind::Primitive(
+        PrimitiveKind::Cube.standard(),
+    )))
+    .unwrap();
+    let id = doc.selection()[0];
+    for i in 0..5 {
+        doc.execute(Command::Record {
+            id,
+            operation: lift(&[0, 1], 1.0 + i as f32),
+        })
+        .unwrap();
+    }
+    let edits = |scene: &Scene| scene.object(id).unwrap().stack.layers()[0].entries.clone();
+    let now = edits(doc.scene());
+    let same = |a: &[Entry], b: &[Entry]| {
+        a.len() == b.len()
+            && a.iter()
+                .zip(b)
+                .all(|(a, b)| Arc::ptr_eq(&a.operation, &b.operation))
+    };
+    assert!(same(&now, &edits(&doc.scene().clone())), "a copied scene");
+    // Changing one edit leaves the others shared, and undo gives back the
+    // very same one.
+    doc.execute(Command::ReplaceOperation {
+        id,
+        layer: 0,
+        index: 4,
+        operation: lift(&[0, 1], 9.0),
+    })
+    .unwrap();
+    let changed = edits(doc.scene());
+    assert!(same(&now[..4], &changed[..4]));
+    assert!(!same(&now[4..], &changed[4..]));
+    assert_ne!(now, changed, "a change still tells");
+    doc.undo().unwrap();
+    assert!(same(&now, &edits(doc.scene())));
+    // Equal without being shared.
+    let apart: Vec<Entry> = now
+        .iter()
+        .map(|e| Entry {
+            operation: Arc::new((*e.operation).clone()),
+            ..e.clone()
+        })
+        .collect();
+    assert!(!same(&now, &apart));
+    assert_eq!(now, apart);
 }

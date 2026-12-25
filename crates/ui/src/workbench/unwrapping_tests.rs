@@ -37,7 +37,7 @@ fn last_operation(harness: &H) -> Option<scene::Operation> {
         .last()?
         .entries
         .last()
-        .map(|e| e.operation.clone())
+        .map(|e| (*e.operation).clone())
 }
 
 fn plane(harness: &mut H) -> scene::ObjectId {

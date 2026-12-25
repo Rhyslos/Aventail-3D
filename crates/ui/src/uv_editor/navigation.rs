@@ -2,12 +2,14 @@
 //! navigation controls, zooming at the mouse, and framing the texture
 //! square (H) or the selection (Z).
 
+use super::kept::View;
 use super::shape::UvShape;
 use super::{EditorDrag, UvEditor};
 use crate::text::tr;
-use egui::{Key, Pos2, Rect, Response, Ui, pos2};
+use egui::{Key, Pos2, Rect, Response, Ui};
 use glam::Vec2;
 use scene::{Document, Element, ObjectId};
+use std::sync::Arc;
 use tools::{DragKind, Modifiers, MouseButton, NavigationSettings};
 
 /// Zoom limits, in screen points per texture width.
@@ -61,12 +63,18 @@ impl UvEditor {
         }
     }
 
+    /// The part of the texture shown in `rect`.
+    pub(super) fn view(&self, rect: Rect) -> View {
+        View {
+            rect,
+            centre: self.centre,
+            zoom: self.zoom,
+            painting: self.plain,
+        }
+    }
+
     pub(super) fn to_screen(&self, rect: Rect, uv: Vec2) -> Pos2 {
-        let c = rect.center();
-        pos2(
-            c.x + (uv.x - self.centre.x) * self.zoom,
-            c.y - (uv.y - self.centre.y) * self.zoom,
-        )
+        self.view(rect).to_screen(uv)
     }
 
     pub(super) fn to_uv(&self, rect: Rect, at: Pos2) -> Vec2 {
@@ -88,7 +96,7 @@ impl UvEditor {
     pub(super) fn frame_from_request(
         &mut self,
         rect: Rect,
-        shapes: &[(ObjectId, UvShape)],
+        shapes: &[(ObjectId, Arc<UvShape>)],
         doc: &Document,
     ) {
         let Some(what) = self.frame_request.take() else {

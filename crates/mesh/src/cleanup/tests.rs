@@ -438,3 +438,51 @@ fn a_corner_of_the_shape_stays_after_a_dissolve() {
         }
     }
 }
+
+/// Fans joined by comparing each with every group, as it was done before
+/// it was made quick (P3 of the December 2026 review).
+fn joined_one_by_one(fans: &[&[FaceId]]) -> Vec<BTreeSet<FaceId>> {
+    let mut joined: Vec<BTreeSet<FaceId>> = Vec::new();
+    for fan in fans {
+        let mut fan: BTreeSet<FaceId> = fan.iter().copied().collect();
+        joined.retain(|g| {
+            let apart = g.is_disjoint(&fan);
+            if !apart {
+                fan.extend(g);
+            }
+            apart
+        });
+        joined.push(fan);
+    }
+    joined
+}
+
+#[test]
+fn fans_join_as_they_did_one_by_one() {
+    let mut seed = 0x2545_f491_u32;
+    let mut random = move |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed as usize % below
+    };
+    for round in 0..60 {
+        let mut mesh = crate::samples::heavy_ball(100 + random(1_500), 50.0);
+        // Some holes, so there are borders and pieces.
+        let every = 3 + random(40);
+        let holes: Vec<FaceId> = mesh
+            .faces()
+            .map(|(f, _)| f)
+            .filter(|_| random(every) == 0)
+            .collect();
+        mesh.delete_faces(&holes);
+        let few = 1 + random(12);
+        let topology = mesh.topology();
+        let fans: Vec<&[FaceId]> = mesh
+            .vertices()
+            .filter(|_| random(few) == 0)
+            .map(|(v, _)| topology.vertex_faces(v))
+            .collect();
+        assert_eq!(joined_fans(&fans), joined_one_by_one(&fans), "{round}");
+    }
+}

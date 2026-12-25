@@ -9,6 +9,7 @@ use super::{Command, Run};
 use crate::lod::{HandLevel, Lods, level_name};
 use crate::object::{Object, ObjectId, ObjectKind};
 use crate::tree::{Edit, Place, SceneError};
+use std::collections::BTreeSet;
 use words::text;
 
 /// Why a level can't be made by hand, or started again.
@@ -230,7 +231,10 @@ impl Run<'_> {
     /// Takes the levels whose shapes made by hand are among `going`
     /// (objects about to be deleted) back to being made from the model,
     /// for the objects that stay.
-    pub(super) fn forget_level_shapes(&mut self, going: &[ObjectId]) -> Result<(), SceneError> {
+    pub(super) fn forget_level_shapes(
+        &mut self,
+        going: &BTreeSet<ObjectId>,
+    ) -> Result<(), SceneError> {
         let owners: Vec<ObjectId> = self
             .scene
             .walk()

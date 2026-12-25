@@ -10,6 +10,7 @@ use egui::{Pos2, Rect, Response, Ui};
 use glam::Vec2;
 use scene::{Combine, Document, Element, ElementKind, ElementSelection, ObjectId};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// How close, in screen points, a click must be to a point or an edge.
 pub(super) const PICK_DISTANCE: f32 = 9.0;
@@ -27,7 +28,7 @@ impl UvEditor {
     pub(super) fn pick(
         &self,
         rect: Rect,
-        shapes: &[(ObjectId, UvShape)],
+        shapes: &[(ObjectId, Arc<UvShape>)],
         at: Pos2,
         mode: Mode,
     ) -> Option<Hit> {
@@ -106,7 +107,7 @@ impl UvEditor {
         ui: &Ui,
         response: &Response,
         rect: Rect,
-        shapes: &[(ObjectId, UvShape)],
+        shapes: &[(ObjectId, Arc<UvShape>)],
         doc: &mut Document,
         cx: &UvContext<'_>,
     ) {
@@ -210,7 +211,7 @@ pub(crate) fn element_kind(mode: Mode) -> Option<ElementKind> {
 pub(super) fn apply(
     doc: &mut Document,
     own: Option<&mut super::OwnSelection>,
-    shapes: &[(ObjectId, UvShape)],
+    shapes: &[(ObjectId, Arc<UvShape>)],
     hits: &[Hit],
     kind: ElementKind,
     how: Combine,

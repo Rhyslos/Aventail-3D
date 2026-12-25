@@ -62,7 +62,7 @@ fn projections(doc: &Document) -> Vec<ProjectOptions> {
         };
         for layer in object.stack.layers() {
             for entry in &layer.entries {
-                if let Operation::ProjectUvs { options, .. } = &entry.operation {
+                if let Operation::ProjectUvs { options, .. } = &*entry.operation {
                     out.push(**options);
                 }
             }

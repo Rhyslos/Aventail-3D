@@ -114,7 +114,8 @@ impl<Op: FileOperation> FileOperation for EntryWith<Op> {
     }
 
     fn into_operation(self) -> Result<Operation, Problem> {
-        Ok(self.into_entry(EditId::from_raw(1))?.operation)
+        let entry = self.into_entry(EditId::from_raw(1))?;
+        Ok(std::sync::Arc::unwrap_or_clone(entry.operation))
     }
 
     fn entry_to_file(entry: &Entry) -> Option<Self> {
@@ -139,7 +140,7 @@ impl<Op: FileOperation> FileOperation for EntryWith<Op> {
             id: EditId::from_raw(self.id),
             enabled: self.enabled,
             pinned: self.pinned,
-            operation,
+            operation: std::sync::Arc::new(operation),
         })
     }
 }

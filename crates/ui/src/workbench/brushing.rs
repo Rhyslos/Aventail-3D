@@ -12,7 +12,7 @@
 //! every shown object that uses it.
 
 use super::mirroring::{self, ModelMirror};
-use super::{LayoutChoice, Workbench};
+use super::{LayoutChoice, Workbench, brush_surfaces};
 use crate::attributes::colour_picker::PaletteRequest;
 use crate::attributes::{BrushSettings, PaintTool};
 use crate::drawing::SceneDrawing;
@@ -27,7 +27,6 @@ use paint::{
     BrushKind, Dab, DepthMap, Layer, PaintSurface, StrokeCanvas, Target, TextureSet, View,
 };
 use scene::{Mesh, ObjectId};
-use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Merge keys of paint strokes: apart from every other drag's.
@@ -70,12 +69,13 @@ pub(super) const SIZE_STEP: f32 = 1.15;
 /// The paint brush's state on the workbench.
 #[derive(Debug, Default)]
 pub(super) struct Brushing {
-    /// Each object's shape as the brush sees it, made again when the
-    /// shape changes.
-    surfaces: HashMap<ObjectId, (Arc<Mesh>, mesh::Hardness, Arc<PaintSurface>)>,
+    /// Each object's shape as the brush sees it, while it is drawn so.
+    pub(super) surfaces: brush_surfaces::Surfaces,
     /// The same of the real shape, for objects drawn as something less
     /// ([`Workbench::real_surface`]).
-    real_surfaces: HashMap<ObjectId, (Arc<Mesh>, mesh::Hardness, Arc<PaintSurface>)>,
+    pub(super) real_surfaces: brush_surfaces::Surfaces,
+    /// The drawing they were last looked through for.
+    pub(super) surfaces_for: Option<u64>,
     /// The stroke under way.
     session: Option<BrushSession>,
     /// The vertex colour stroke under way (decision 0205).
@@ -1003,111 +1003,6 @@ impl Workbench {
             .or(list.first())
             .map(|m| m.name.clone())
             .unwrap_or_default()
-    }
-
-    /// Object `id`'s shape as the brush sees it, shaded smooth where
-    /// `hardness` (the object's smoothing) says, as the viewport shades it.
-    pub(super) fn brush_surface(
-        &mut self,
-        id: ObjectId,
-        (mesh, hardness): &(Arc<Mesh>, mesh::Hardness),
-    ) -> Arc<PaintSurface> {
-        match self.brushing.surfaces.get(&id) {
-            Some((made_from, made_with, surface))
-                if Arc::ptr_eq(made_from, mesh) && made_with == hardness =>
-            {
-                Arc::clone(surface)
-            }
-            _ => {
-                let surface = Arc::new(PaintSurface::shaded(mesh, *hardness));
-                self.brushing
-                    .surfaces
-                    .insert(id, (Arc::clone(mesh), *hardness, Arc::clone(&surface)));
-                surface
-            }
-        }
-    }
-
-    /// Object `id`'s real shape as paint lies on it, if it is shown and
-    /// has polygons: as [`Self::brush_surface`], but polygons hidden from
-    /// view count, and a level of detail previewed doesn't. What is worked
-    /// out from a shape and kept in the project goes by this, never by
-    /// what happens to be in view.
-    pub(super) fn real_surface(
-        &mut self,
-        drawing: &SceneDrawing,
-        id: ObjectId,
-    ) -> Option<Arc<PaintSurface>> {
-        let item = drawing
-            .items
-            .iter()
-            .find(|i| i.id == id && !i.outline && i.cage.is_none())?;
-        let hardness = item.hardness;
-        let Some(mesh) = self.drawing.whole(id).cloned() else {
-            self.brushing.real_surfaces.remove(&id);
-            return (item.drawn.face_count() > 0)
-                .then(|| self.brush_surface(id, &(Arc::clone(&item.drawn), hardness)));
-        };
-        if mesh.face_count() == 0 {
-            return None;
-        }
-        if let Some((from, with, surface)) = self.brushing.real_surfaces.get(&id)
-            && Arc::ptr_eq(from, &mesh)
-            && *with == hardness
-        {
-            return Some(Arc::clone(surface));
-        }
-        let surface = Arc::new(PaintSurface::shaded(&mesh, hardness));
-        self.brushing
-            .real_surfaces
-            .insert(id, (mesh, hardness, Arc::clone(&surface)));
-        Some(surface)
-    }
-
-    /// The nearest shape under the mouse at `at` (points, in a view of
-    /// `size` seen through `camera`), with UVs to paint through.
-    pub(super) fn brush_hit(
-        &mut self,
-        drawing: &SceneDrawing,
-        camera: &tools::Camera,
-        size: Vec2,
-        at: Vec2,
-    ) -> Option<Hit> {
-        let ray = camera.ray_through(at, size);
-        let mut best: Option<(f32, Hit)> = None;
-        for item in &drawing.items {
-            if item.outline || item.cage.is_some() || item.drawn.face_count() == 0 {
-                continue;
-            }
-            let inverse = item.transform.inverse();
-            if !inverse.is_finite() {
-                continue;
-            }
-            let surface = self.brush_surface(item.id, &(Arc::clone(&item.drawn), item.hardness));
-            if !surface.has_uvs() {
-                continue;
-            }
-            let origin = inverse.transform_point3(ray.origin);
-            let direction = inverse.transform_vector3(ray.direction);
-            let Some((t, triangle)) = surface.hit(origin, direction) else {
-                continue;
-            };
-            let world = item.transform.transform_point3(origin + direction * t);
-            let distance = world.distance(ray.origin);
-            if best.as_ref().is_none_or(|(d, _)| distance < *d) {
-                best = Some((
-                    distance,
-                    Hit {
-                        id: item.id,
-                        world,
-                        triangle,
-                        surface,
-                        model: item.transform,
-                    },
-                ));
-            }
-        }
-        best.map(|(_, hit)| hit)
     }
 
     /// Ends the stroke under way, if any: its record joins the layer's

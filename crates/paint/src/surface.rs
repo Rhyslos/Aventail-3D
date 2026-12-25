@@ -132,6 +132,19 @@ impl PaintSurface {
         self.has_uvs
     }
 
+    /// About how many bytes it holds.
+    pub fn memory_size(&self) -> usize {
+        use std::mem::size_of_val;
+        size_of_val(self.triangles.as_slice())
+            + size_of_val(self.shading.as_slice())
+            + size_of_val(self.grid.as_slice())
+            + self
+                .grid
+                .iter()
+                .map(|cell| size_of_val(cell.as_slice()))
+                .sum::<usize>()
+    }
+
     fn build_grid(&mut self) {
         let finite = |t: &PaintTriangle| t.points.iter().all(|p| p.is_finite());
         let (mut min, mut max) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));

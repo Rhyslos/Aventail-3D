@@ -397,10 +397,16 @@ pub(crate) fn edit(edit: &Edit) -> usize {
         }
 }
 
-/// Roughly how many bytes one undo step takes up.
+/// Roughly how many bytes one undo step takes up, measured from scratch.
+#[cfg(test)]
 pub(crate) fn step(step: &Step) -> usize {
-    (size_of::<Step>() + text(&step.label) + step.edits.iter().map(edit).sum::<usize>())
-        .saturating_sub(sculpts_shared(&step.edits))
+    step_of(step, step.edits.iter().map(edit).sum())
+}
+
+/// Roughly how many bytes one undo step takes up, whose edits take up
+/// `edits` together (by [`edit`]).
+pub(crate) fn step_of(step: &Step, edits: usize) -> usize {
+    (size_of::<Step>() + text(&step.label) + edits).saturating_sub(sculpts_shared(&step.edits))
         + step
             .selections
             .iter()
@@ -416,7 +422,7 @@ pub(crate) fn step(step: &Step) -> usize {
 /// one in, and the two share every chunk the stroke didn't touch. Only
 /// the chunks one side has and the other doesn't are kept by the step.
 fn sculpts_shared(edits: &[Edit]) -> usize {
-    let sculpt_of = |entry: &Entry| match &entry.operation {
+    let sculpt_of = |entry: &Entry| match &*entry.operation {
         Operation::Sculpt { sculpt } => Some(sculpt.clone()),
         _ => None,
     };

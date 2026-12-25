@@ -240,9 +240,13 @@ impl ObjectManager {
         out: &mut Vec<DocRequest>,
     ) -> Rect {
         let scene = doc.scene();
-        let Some(object) = scene.object(id).cloned() else {
+        let Some(object) = scene.object(id) else {
             return Rect::NOTHING;
         };
+        // Only what the row shows: the object holds its whole edit
+        // history, and there is a row for every object, every frame.
+        let (name, visible) = (object.name.clone(), object.visible);
+        let (icon, icon_tint) = kind_icon(&object.kind);
         let selected = doc.is_selected(id);
         let shown = scene.is_shown(id);
         // Something to fold away: objects inside it, or its modifiers.
@@ -252,7 +256,7 @@ impl ObjectManager {
             Sense::click_and_drag(),
         );
         response.widget_info(|| {
-            WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, &object.name)
+            WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, &name)
         });
         // A level made by hand is drawn only while it is edited (decision
         // 0165): its name is quieter meanwhile, and says why.
@@ -292,11 +296,7 @@ impl ObjectManager {
             let toggle = ui.interact(arrow, ui.id().with(("fold", id)), Sense::click());
             let label = if folded { tr("Unfold") } else { tr("Fold") };
             toggle.widget_info(|| {
-                WidgetInfo::labeled(
-                    WidgetType::Button,
-                    true,
-                    crate::trf!("{} {}", label, object.name),
-                )
+                WidgetInfo::labeled(WidgetType::Button, true, crate::trf!("{} {}", label, name))
             });
             let color = if toggle.hovered() {
                 theme::TEXT_STRONG
@@ -315,7 +315,6 @@ impl ObjectManager {
         x += 16.0;
 
         // The kind's icon.
-        let (icon, icon_tint) = kind_icon(&object.kind);
         let icon_rect = Rect::from_min_size(pos2(x, rect.center().y - 7.5), vec2(15.0, 15.0));
         let icon_color = if shown {
             icon_tint
@@ -329,24 +328,16 @@ impl ObjectManager {
         let eye =
             Rect::from_center_size(pos2(rect.right() - 14.0, rect.center().y), vec2(20.0, 18.0));
         let eye_response = ui.interact(eye, ui.id().with(("eye", id)), Sense::click());
-        let eye_label = if object.visible {
-            tr("Hide")
-        } else {
-            tr("Show")
-        };
+        let eye_label = if visible { tr("Hide") } else { tr("Show") };
         eye_response.widget_info(|| {
             WidgetInfo::labeled(
                 WidgetType::Button,
                 true,
-                crate::trf!("{} {}", eye_label, object.name),
+                crate::trf!("{} {}", eye_label, name),
             )
         });
-        let eye_icon = if object.visible {
-            Icon::Shown
-        } else {
-            Icon::Hidden
-        };
-        let eye_color = match (eye_response.hovered(), object.visible, shown) {
+        let eye_icon = if visible { Icon::Shown } else { Icon::Hidden };
+        let eye_color = match (eye_response.hovered(), visible, shown) {
             (true, _, _) => theme::TEXT_STRONG,
             // On, but a parent is hidden: faint.
             (_, true, false) => theme::TEXT_WEAK.gamma_multiply(0.45),
@@ -359,14 +350,14 @@ impl ObjectManager {
             eye_icon,
             eye_color,
         );
-        let tip = if object.visible && !shown {
+        let tip = if visible && !shown {
             crate::trf!(
                 "{} {}\n(It is hidden now because something it is inside is hidden.)",
                 eye_label,
-                object.name
+                name
             )
         } else {
-            crate::trf!("{} {} in the viewport", eye_label, object.name)
+            crate::trf!("{} {} in the viewport", eye_label, name)
         };
         let eye_clicked = eye_response.on_hover_text(tip).clicked();
         if eye_clicked {
@@ -374,7 +365,7 @@ impl ObjectManager {
             let ids = if selected { doc.selection() } else { vec![id] };
             out.push(DocRequest::Run(Command::SetVisible {
                 ids,
-                visible: !object.visible,
+                visible: !visible,
             }));
         }
 
@@ -398,7 +389,7 @@ impl ObjectManager {
             name_painter.text(
                 pos2(name_rect.left(), rect.center().y),
                 Align2::LEFT_CENTER,
-                &object.name,
+                &name,
                 FontId::proportional(13.0),
                 color,
             );

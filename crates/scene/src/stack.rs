@@ -652,7 +652,7 @@ impl EditId {
 }
 
 /// One recorded edit in a layer: its operation, its id, and its switches.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Entry {
     /// The edit's id.
     pub id: EditId,
@@ -662,8 +662,20 @@ pub struct Entry {
     /// Pinned edits stay changeable; unpinned old ones may later be frozen
     /// into the shape to keep big models quick (Phase 6).
     pub pinned: bool,
-    /// What the edit does.
-    pub operation: Operation,
+    /// What the edit does. Shared between copies of the edit (the undo
+    /// history's, the kept shapes'), so copying an object costs next to
+    /// nothing however long its history, and comparing it with a copy
+    /// looks at no points.
+    pub operation: Arc<Operation>,
+}
+
+impl PartialEq for Entry {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.enabled == other.enabled
+            && self.pinned == other.pinned
+            && (Arc::ptr_eq(&self.operation, &other.operation) || self.operation == other.operation)
+    }
 }
 
 impl Entry {
@@ -673,7 +685,7 @@ impl Entry {
             id,
             enabled: true,
             pinned: false,
-            operation,
+            operation: Arc::new(operation),
         }
     }
 }
@@ -2303,7 +2315,7 @@ impl Layer {
     /// whose one edit is a sculpt.
     pub fn sculpt(&self) -> Option<&sculpt::Sculpt> {
         match self.entries.as_slice() {
-            [entry] => match &entry.operation {
+            [entry] => match &*entry.operation {
                 Operation::Sculpt { sculpt } => Some(sculpt),
                 _ => None,
             },
@@ -2487,7 +2499,7 @@ impl Stack {
                     (found.operation, found.missing, entry.operation.anchors())
                 {
                     let operation = operation.into_owned().anchored_again(&mesh);
-                    let operation = match &entry.operation {
+                    let operation = match &*entry.operation {
                         Operation::Mirrored { mirror, .. } => Operation::Mirrored {
                             op: Box::new(operation),
                             mirror: *mirror,
@@ -2495,7 +2507,7 @@ impl Stack {
                         _ => operation,
                     };
                     let entry = Entry {
-                        operation,
+                        operation: Arc::new(operation),
                         ..entry.clone()
                     };
                     out.push((l, i, entry));

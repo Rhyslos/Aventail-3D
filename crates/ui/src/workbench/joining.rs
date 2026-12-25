@@ -624,23 +624,68 @@ impl Workbench {
 /// `faces` in groups that share a point: each group welds to its own
 /// middle (decision 0128).
 fn polygon_groups(mesh: &scene::Mesh, faces: &[scene::FaceId]) -> Vec<Vec<scene::FaceId>> {
-    let mut groups: Vec<(std::collections::BTreeSet<VertexId>, Vec<scene::FaceId>)> = Vec::new();
-    for face in faces {
-        let Some(corners) = mesh.face(*face) else {
-            continue;
-        };
-        let points: std::collections::BTreeSet<VertexId> = corners.iter().copied().collect();
-        // Every group this polygon touches joins into one with it.
-        let (touching, apart): (Vec<_>, Vec<_>) = groups
-            .into_iter()
-            .partition(|(shared, _)| !shared.is_disjoint(&points));
-        let mut joined = (points, vec![*face]);
-        for (shared, members) in touching {
-            joined.0.extend(shared);
-            joined.1.extend(members);
+    let there: Vec<(scene::FaceId, &[VertexId])> = faces
+        .iter()
+        .filter_map(|f| Some((*f, mesh.face(*f)?)))
+        .collect();
+    mesh::sharing::groups_sharing(there.iter().map(|(_, corners)| *corners))
+        .into_iter()
+        .map(|group| group.into_iter().map(|i| there[i].0).collect())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// The groups by comparing each polygon with every group, as it was
+    /// done before it was made quick (P3 of the December 2026 review).
+    fn one_by_one(mesh: &scene::Mesh, faces: &[scene::FaceId]) -> Vec<BTreeSet<scene::FaceId>> {
+        let mut groups: Vec<(BTreeSet<VertexId>, BTreeSet<scene::FaceId>)> = Vec::new();
+        for face in faces {
+            let Some(corners) = mesh.face(*face) else {
+                continue;
+            };
+            let points: BTreeSet<VertexId> = corners.iter().copied().collect();
+            let (touching, apart): (Vec<_>, Vec<_>) = groups
+                .into_iter()
+                .partition(|(shared, _)| !shared.is_disjoint(&points));
+            let mut joined = (points, BTreeSet::from([*face]));
+            for (shared, members) in touching {
+                joined.0.extend(shared);
+                joined.1.extend(members);
+            }
+            groups = apart;
+            groups.push(joined);
         }
-        groups = apart;
-        groups.push(joined);
+        groups.into_iter().map(|(_, faces)| faces).collect()
     }
-    groups.into_iter().map(|(_, faces)| faces).collect()
+
+    #[test]
+    fn polygons_weld_in_the_groups_they_did_one_by_one() {
+        let mut seed = 0x1234_5679_u32;
+        let mut random = move |below: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as usize % below
+        };
+        for round in 0..60 {
+            let mesh = mesh::samples::heavy_ball(100 + random(1_500), 50.0);
+            let few = 1 + random(20);
+            let mut faces: Vec<scene::FaceId> = mesh
+                .faces()
+                .map(|(f, _)| f)
+                .filter(|_| random(few) == 0)
+                .collect();
+            // One the shape doesn't have is passed over.
+            faces.push(scene::FaceId::from_raw(u32::MAX));
+            let now: Vec<BTreeSet<scene::FaceId>> = polygon_groups(&mesh, &faces)
+                .into_iter()
+                .map(|g| g.into_iter().collect())
+                .collect();
+            assert_eq!(now, one_by_one(&mesh, &faces), "{round}");
+        }
+    }
 }

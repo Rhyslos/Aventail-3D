@@ -65,7 +65,10 @@ fn objects_are_targeted_at_their_axes() {
     assert!(t.pivot.abs_diff_eq(Vec3::new(100.0, 0.0, 0.0), 1e-4));
     assert_eq!(t.axes, [Vec3::X, Vec3::Y, Vec3::Z]);
     assert!(matches!(&t.targets, Targets::Objects(s) if s.len() == 1));
-    assert_eq!(t.gizmo(GizmoTool::Move).origin, t.pivot);
+    assert_eq!(
+        t.placed().gizmo(GizmoTool::Move, Axes::World).origin,
+        t.pivot
+    );
 
     // Two objects: the gizmo sits between them.
     doc.execute(Command::Create(ObjectKind::Group)).unwrap();

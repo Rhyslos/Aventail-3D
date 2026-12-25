@@ -6,6 +6,7 @@ use crate::curve::{CurveObject, CurveShape, CurveSolid, NOT_A_CURVE, SweepProfil
 use crate::object::{Object, ObjectId, ObjectKind};
 use crate::tree::{Edit, Place, SceneError};
 use mesh::curve::{Curve, CurveEdit, CurveEnd, CurvePointId, PointKind, ReadyCurve};
+use std::collections::BTreeSet;
 use words::{tr, trf};
 
 /// Why curve objects can't be joined: one is a loop.
@@ -113,7 +114,7 @@ impl Run<'_> {
 
     /// Curves whose cross-section is one of `going` (being deleted) take a
     /// round one instead, in the same step.
-    pub(super) fn forget_profiles(&mut self, going: &[ObjectId]) -> Result<(), SceneError> {
+    pub(super) fn forget_profiles(&mut self, going: &BTreeSet<ObjectId>) -> Result<(), SceneError> {
         let users: Vec<ObjectId> = self
             .scene
             .walk()

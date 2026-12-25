@@ -111,6 +111,8 @@ pub(crate) struct ComponentTracker {
     /// Shapes whose indexing went wrong, each with the empty index that
     /// stands for it until the shape changes.
     given_up: HashMap<ObjectId, (Arc<scene::Mesh>, Arc<MeshPick>)>,
+    /// The drawing they were last looked through for, for shapes gone.
+    let_go_for: Option<u64>,
     /// Whether a drag is under way: the scene stays as it was when the
     /// drag began (what moves is never a snap target, so nothing it holds
     /// goes out of date), and nothing is looked up under the mouse.
@@ -240,6 +242,16 @@ impl ComponentTracker {
         self.collision.forget();
     }
 
+    /// Lets go of every shape's index (the tab sleeps, or another project
+    /// takes its place); they are made again when next needed.
+    pub(crate) fn forget_shapes(&mut self) {
+        self.scene = None;
+        self.picks.clear();
+        self.building.clear();
+        self.given_up.clear();
+        self.let_go_for = None;
+    }
+
     /// Whether a tool that finds its own elements under the mouse is in
     /// use (see `quiet`).
     pub(crate) fn set_quiet(&mut self, quiet: bool) {
@@ -277,6 +289,7 @@ impl ComponentTracker {
         if self.frozen {
             return;
         }
+        self.let_go_of_gone(drawing);
         for item in &drawing.items {
             if item.shown.face_count() < BACKGROUND_FROM {
                 continue;
@@ -310,6 +323,33 @@ impl ComponentTracker {
             self.building
                 .insert(item.id, (Arc::clone(&item.shown), handle));
         }
+    }
+
+    /// Lets go of the indexes of shapes no longer drawn (deleted, or out of
+    /// sight), when the drawing changed: a heavy shape's is hundreds of
+    /// megabytes, and where nothing is picked (the Model and Paint modes)
+    /// nothing else would.
+    fn let_go_of_gone(&mut self, drawing: &SceneDrawing) {
+        if self.let_go_for == Some(drawing.version) {
+            return;
+        }
+        self.let_go_for = Some(drawing.version);
+        let drawn: std::collections::HashSet<ObjectId> =
+            drawing.items.iter().map(|i| i.id).collect();
+        self.building.retain(|id, _| drawn.contains(id));
+        self.given_up.retain(|id, _| drawn.contains(id));
+        let before = self.picks.len();
+        self.picks.retain(|id, _| drawn.contains(id));
+        if self.picks.len() < before {
+            // The scene holds them too, and is of an older drawing.
+            self.scene = None;
+        }
+    }
+
+    /// How many shapes have an index, or one being built (for tests).
+    #[cfg(test)]
+    pub(crate) fn indexed(&self) -> usize {
+        self.picks.len() + self.building.len()
     }
 
     /// Whether shapes are still being indexed in the background.

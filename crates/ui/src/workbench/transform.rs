@@ -8,7 +8,7 @@ use crate::coordinates::{CoordinatesView, Field, Interaction};
 use crate::drawing::SceneDrawing;
 use crate::text::tr;
 use crate::transforming::{
-    AXES_KEY, Axes, LOCK_KEYS, Session, Snapping, TOOL_KEYS, Target, Tool, describe,
+    AXES_KEY, Axes, LOCK_KEYS, Placed, Session, Snapping, TOOL_KEYS, Target, Tool, describe,
 };
 use crate::viewport::GizmoEvent;
 use glam::Vec3;
@@ -486,6 +486,19 @@ impl Workbench {
         })
     }
 
+    /// Where what the gizmo would change sits, worked out again only when
+    /// the drawing (every change to the scene or to which objects are
+    /// selected), the selected elements or the mode changes: both the
+    /// gizmo and the Coordinates panel ask each frame.
+    pub(super) fn placed(&mut self, drawing: &SceneDrawing) -> Option<Placed> {
+        let key = (drawing.version, self.document.element_revision(), self.mode);
+        if self.placed_for.as_ref().is_none_or(|(k, _)| *k != key) {
+            let placed = Placed::of(&self.document, drawing, self.mode);
+            self.placed_for = Some((key, placed));
+        }
+        self.placed_for.as_ref().and_then(|(_, placed)| *placed)
+    }
+
     /// Places the gizmo for this frame.
     pub(super) fn place_gizmo(&mut self, drawing: &SceneDrawing) {
         // While a projection is placed, the gizmo is on it (decision
@@ -506,10 +519,11 @@ impl Workbench {
             self.viewport.set_gizmo(gizmo);
             return;
         }
+        let axes = self.viewport.options().axes;
         let gizmo = self
             .tool
             .gizmo()
-            .and_then(|tool| Some(self.target(drawing)?.gizmo(tool)));
+            .and_then(|tool| Some(self.placed(drawing)?.gizmo(tool, axes)));
         self.viewport.set_gizmo(gizmo);
     }
 
@@ -597,9 +611,8 @@ impl Workbench {
     }
 
     /// What the Coordinates panel shows this frame.
-    pub(super) fn coordinates_view(&self, drawing: &SceneDrawing) -> CoordinatesView {
-        let target = Target::of(&self.document, drawing, self.mode, Axes::World);
-        CoordinatesView::of(target.as_ref(), &self.document)
+    pub(super) fn coordinates_view(&mut self, drawing: &SceneDrawing) -> CoordinatesView {
+        CoordinatesView::of(self.placed(drawing).as_ref(), &self.document)
     }
 
     /// Carries out what was typed or dragged in the Coordinates panel.
@@ -616,7 +629,7 @@ impl Workbench {
                         |mut target| {
                             target.keep_texture = self.viewport.options().texture_lock;
                             self.sessions += 1;
-                            let start = CoordinatesView::of(Some(&target), &self.document);
+                            let start = CoordinatesView::of(Some(&target.placed()), &self.document);
                             CoordinatesSession {
                                 field: edit.field,
                                 session: Session::new(target, self.sessions),

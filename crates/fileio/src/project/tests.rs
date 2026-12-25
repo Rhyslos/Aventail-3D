@@ -1560,7 +1560,7 @@ fn switch(doc: &mut Document, id: scene::ObjectId, edit: u64, enabled: bool) {
 /// while they were made, before decision 0324, and are now: off in the
 /// documents compared with them.
 fn lost_edits(entry: &scene::Entry) -> bool {
-    match (entry.id.get(), &entry.operation) {
+    match (entry.id.get(), &*entry.operation) {
         (4, Operation::ExtrudePolygons { distance, .. }) => *distance == -12.25,
         (8, Operation::MovePoints { offset, .. }) => *offset == Vec3::new(1.0, 2.0, 3.0),
         _ => false,
@@ -2473,7 +2473,7 @@ fn bevels_are_kept_and_checked() {
     let opened = from_bytes(&file_of_v4(&big)).unwrap();
     let id = *opened.scene().children(None).last().unwrap();
     let ops_now = &opened.scene().object(id).unwrap().stack.layers()[0].entries;
-    let Operation::BevelEdges { shape, .. } = &ops_now[ops - 2].operation else {
+    let Operation::BevelEdges { shape, .. } = &*ops_now[ops - 2].operation else {
         panic!("a bevel");
     };
     assert_eq!(shape.segments, mesh::bevel::MAX_SEGMENTS);
@@ -2488,7 +2488,7 @@ fn bevels_are_kept_and_checked() {
         let opened = from_bytes(&file_of_v4(&file)).unwrap();
         let id = *opened.scene().children(None).last().unwrap();
         let ops_now = &opened.scene().object(id).unwrap().stack.layers()[0].entries;
-        let Operation::BevelEdges { shape, .. } = &ops_now[ops - 2].operation else {
+        let Operation::BevelEdges { shape, .. } = &*ops_now[ops - 2].operation else {
             panic!("a bevel");
         };
         assert_eq!(shape.profile, opened_as, "stored {stored}");
@@ -2653,7 +2653,7 @@ fn loop_cuts_are_kept_and_checked() {
         .find(|id| opened.scene().object(*id).unwrap().name == "Cube")
         .unwrap();
     let entries = &opened.scene().object(id).unwrap().stack.layers()[0].entries;
-    let Operation::LoopCut { cuts, position, .. } = entries.last().unwrap().operation else {
+    let Operation::LoopCut { cuts, position, .. } = *entries.last().unwrap().operation else {
         panic!("a loop cut");
     };
     assert_eq!(cuts, mesh::loopcut::MAX_CUTS);
@@ -2779,7 +2779,7 @@ fn bent_extrudes_are_kept_and_checked() {
         .find(|id| opened.scene().object(*id).unwrap().name == "Cube")
         .unwrap();
     let entries = &opened.scene().object(id).unwrap().stack.layers()[0].entries;
-    let Operation::ExtrudeBent { bend, .. } = entries.last().unwrap().operation else {
+    let Operation::ExtrudeBent { bend, .. } = *entries.last().unwrap().operation else {
         panic!("a bent extrude");
     };
     assert_eq!(

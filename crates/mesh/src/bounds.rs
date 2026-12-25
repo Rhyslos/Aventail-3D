@@ -72,6 +72,29 @@ impl Bounds {
         point.cmpge(self.min).all() && point.cmple(self.max).all()
     }
 
+    /// How many times `direction` from `origin` the ray enters the box (0
+    /// from inside), or `None` when it passes by. The box is taken a hair
+    /// larger, so what lies in its surface is never missed by rounding.
+    pub fn entry_along(&self, origin: Vec3, direction: Vec3) -> Option<f32> {
+        let farthest = self.min.abs().max(self.max.abs()).max(origin.abs());
+        let slack = Vec3::splat(farthest.max_element() * 1e-4 + 1e-6);
+        let (lo, hi) = (self.min - slack, self.max + slack);
+        let (mut near, mut far) = (0.0f32, f32::INFINITY);
+        for axis in 0..3 {
+            let (o, d) = (origin[axis], direction[axis]);
+            if d.abs() < 1e-20 {
+                if o < lo[axis] || o > hi[axis] {
+                    return None;
+                }
+                continue;
+            }
+            let (a, b) = ((lo[axis] - o) / d, (hi[axis] - o) / d);
+            near = near.max(a.min(b));
+            far = far.min(a.max(b));
+        }
+        (near <= far).then_some(near)
+    }
+
     /// The box's eight corners.
     pub fn corners(&self) -> [Vec3; 8] {
         let (a, b) = (self.min, self.max);
@@ -134,6 +157,26 @@ mod tests {
             (Vec3::ONE, Vec3::ONE),
             "bad points skipped"
         );
+    }
+
+    #[test]
+    fn a_ray_enters_the_box_or_passes_by() {
+        let b = Bounds::new(Vec3::splat(-1.0), Vec3::ONE).unwrap();
+        let entry = |from: Vec3, way: Vec3| b.entry_along(from, way);
+        let at = entry(Vec3::X * 5.0, -Vec3::X).unwrap();
+        assert!((at - 4.0).abs() < 0.01, "{at}");
+        // Counted in the direction's own length.
+        let at = entry(Vec3::X * 5.0, Vec3::X * -2.0).unwrap();
+        assert!((at - 2.0).abs() < 0.01, "{at}");
+        assert_eq!(entry(Vec3::ZERO, Vec3::Z), Some(0.0), "from inside");
+        assert_eq!(entry(Vec3::X * 5.0, Vec3::X), None, "behind it");
+        assert_eq!(entry(Vec3::new(5.0, 2.0, 0.0), -Vec3::X), None, "beside");
+        // Along a face, and through a box with no height.
+        assert!(entry(Vec3::new(5.0, 1.0, 0.0), -Vec3::X).is_some());
+        let flat = Bounds::new(Vec3::new(-1.0, -1.0, 3.0), Vec3::new(1.0, 1.0, 3.0)).unwrap();
+        assert!(flat.entry_along(Vec3::ZERO, Vec3::Z).is_some());
+        assert!(flat.entry_along(Vec3::ZERO, Vec3::X).is_none());
+        assert!(flat.entry_along(Vec3::Z * 3.0, Vec3::X).is_some());
     }
 
     #[test]

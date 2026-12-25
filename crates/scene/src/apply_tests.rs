@@ -63,7 +63,7 @@ fn applying_rotation_and_scale_keeps_the_look_and_the_pivot() {
     // It is a primitive still, with the change recorded on top.
     assert!(matches!(object.kind, ObjectKind::Primitive(_)));
     assert!(matches!(
-        object.stack.layers()[0].entries.last().unwrap().operation,
+        *object.stack.layers()[0].entries.last().unwrap().operation,
         Operation::PlaceShape { .. }
     ));
     // No stretch left: new edits measure as they look.

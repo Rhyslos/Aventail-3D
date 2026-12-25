@@ -41,7 +41,7 @@ fn last_operation(harness: &H, id: scene::ObjectId) -> Option<scene::Operation> 
         .last()?
         .entries
         .last()
-        .map(|e| e.operation.clone())
+        .map(|e| (*e.operation).clone())
 }
 
 fn open_submenu(harness: &mut H, label: &str) {

@@ -6,6 +6,7 @@ use crate::boolean::{Boolean, BooleanKind, BooleanRefusal};
 use crate::object::ObjectId;
 use crate::tree::{Edit, SceneError};
 use mesh::Mesh;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 impl Run<'_> {
@@ -76,7 +77,7 @@ impl Run<'_> {
 
     /// Takes `going` (objects about to be deleted) out of every other
     /// object's booleans.
-    pub(super) fn forget_cutters(&mut self, going: &[ObjectId]) -> Result<(), SceneError> {
+    pub(super) fn forget_cutters(&mut self, going: &BTreeSet<ObjectId>) -> Result<(), SceneError> {
         let users: Vec<ObjectId> = self
             .scene
             .walk()

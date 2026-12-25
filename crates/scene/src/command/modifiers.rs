@@ -7,6 +7,7 @@ use super::Run;
 use crate::modifier::{Modifier, ModifierKind, ModifierRefusal, Purpose};
 use crate::object::ObjectId;
 use crate::tree::{Edit, SceneError};
+use std::collections::BTreeSet;
 use words::{tr, trf};
 
 /// The undo label for a modifier command.
@@ -247,7 +248,10 @@ impl Run<'_> {
 
     /// Takes out of every other object's modifiers each modifier that
     /// reads one of `going` (objects about to be deleted).
-    pub(super) fn forget_modifier_sources(&mut self, going: &[ObjectId]) -> Result<(), SceneError> {
+    pub(super) fn forget_modifier_sources(
+        &mut self,
+        going: &BTreeSet<ObjectId>,
+    ) -> Result<(), SceneError> {
         let users: Vec<ObjectId> = self
             .scene
             .walk()
@@ -304,6 +308,7 @@ impl Run<'_> {
                     .any(|m| m.kind.sources().contains(&changed) && !m.kind.takes_source(&kind))
             })
             .collect();
+        let changed_only = BTreeSet::from([changed]);
         for id in users {
             let before = self.scene.modifiers(id).to_vec();
             let after: Vec<Modifier> = before
@@ -313,7 +318,7 @@ impl Run<'_> {
                         return Some(m.clone());
                     }
                     Some(Modifier {
-                        kind: m.kind.without_sources(&[changed])?,
+                        kind: m.kind.without_sources(&changed_only)?,
                         ..m.clone()
                     })
                 })
@@ -321,7 +326,7 @@ impl Run<'_> {
             self.replace_modifiers(id, before, after)?;
         }
         if !kind.has_shape() {
-            self.forget_cutters(&[changed])?;
+            self.forget_cutters(&changed_only)?;
         }
         Ok(())
     }
