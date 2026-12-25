@@ -4719,6 +4719,7 @@ The bumps' look. Smooth: soft rolling lumps, in and out, for rock and ground. Ri
 The cage has nothing painted on it.
 The camera follows a character at eye height a few metres off (3 m standard): the tops and sides are seen, the bottom never
 The canvas can't hold more pieces or points.
+The cartoon outline is too big for the graphics card to draw, so it is left out in the views: {}.
 The chosen layer has a mask painted by hand: remove it first (··· → Remove mask) to give it a smart mask, or add a new layer.
 The chosen layer shows only where this map is light: dirt in the dark corners of occlusion (with Invert), wear on the light edges of curvature
 The collision shape Godot makes for it when you export for Godot: what the player bumps into
@@ -4959,6 +4960,7 @@ Then click another object: the selected objects' pivots move to its pivot, and t
 Then click on the model or in the UV Editor to take the colour shown there. P picks under the mouse at once
 Then drag in the editor: the line's length in texture pixels and on the surface, in centimetres. Esc stops.
 There is already a box called {}.
+There is more selected than the graphics card can show, so part of it isn't highlighted. All of it is selected.
 There is no graph to export.
 There is no layer below to merge into
 There is no recipe called {}.
@@ -5052,6 +5054,7 @@ To
 To change it: select the edge (Edges mode, 2) and choose UV → Seams → Clear seams, or Never seams here so suggestions avoid it. Prefer seams here on other edges draws cuts there instead.
 To stand an object on another: Z only, this object's Lowest with the other's Highest.
 To take the polygons away and leave a hole, use Delete instead. To keep the surface but lose a corner, Weld or Bevel are usually what you want.
+Too big for the graphics card to draw: {}. Something simpler stands in its place in the views. The shape itself is whole, and saves and exports as usual.
 Too small: past {} million polygons remeshing is refused. Make the voxel size bigger.
 Took a new picture of it.
 Took the alpha {} out of your alphas.

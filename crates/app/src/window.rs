@@ -529,6 +529,7 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
             .with_min_inner_size(MIN_SIZE)
             .with_icon(window_icon()),
         renderer: eframe::Renderer::Wgpu,
+        wgpu_options: crate::gpu::wanted(),
         ..Default::default()
     };
 

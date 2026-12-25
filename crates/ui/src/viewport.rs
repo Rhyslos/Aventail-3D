@@ -79,7 +79,7 @@ pub use picture::{MAX_MIP, MAX_PICTURE, Picture};
 pub use player::PlayerView;
 pub(crate) use player::SCREEN_HEIGHTS;
 pub use renderer::{
-    MemoryFreed, NoRenderer, PickAsk, PickReply, Picked, ViewportRenderer, ViewportView,
+    MemoryFreed, NoRenderer, PickAsk, PickReply, Picked, TooBig, ViewportRenderer, ViewportView,
 };
 pub use scene_look::{LookChoice, SceneLook};
 pub use view::{DEFAULT_FRAME, Frame, GLIDE_SECONDS};

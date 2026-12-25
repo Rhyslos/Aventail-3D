@@ -64,6 +64,7 @@ mod sleeping;
 #[cfg(test)]
 mod sleeping_tests;
 mod tabs;
+mod too_big;
 mod updating;
 mod uv_menu;
 pub use crate::paint_layers::presets::PresetKind;
@@ -673,6 +674,8 @@ pub struct Workbench {
     system_keyboard: crate::KeyboardLayout,
     /// A message for the status bar, such as "Panel layout reset".
     note: Option<String>,
+    /// What the graphics card had no room for in the last frame.
+    too_big: crate::viewport::TooBig,
     /// A newer build offered, and what the last check found (decision
     /// 0169).
     updating: updating::Updating,
@@ -827,6 +830,7 @@ impl Workbench {
             tabbed: false,
             tab_strip: None,
             asleep: false,
+            too_big: crate::viewport::TooBig::default(),
             scripts,
         }
         .with_new_project_number()
@@ -1356,6 +1360,7 @@ impl Workbench {
                     },
                 );
         });
+        self.say_what_is_too_big(renderer.too_big());
         // The brush bar and the paint tools over the whole painting area,
         // the viewport and the UV Editor beside it (decisions 0213 and
         // 0215).

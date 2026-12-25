@@ -33,6 +33,8 @@ pub(super) struct TestRenderer {
     pub(super) drawn: Vec<crate::ViewportView>,
     /// Every Material preview asked for, oldest first (decision 0260).
     pub(super) previews: Vec<crate::ViewportView>,
+    /// What it says was too big for the graphics card.
+    pub(super) too_big: crate::TooBig,
 }
 
 impl ViewportRenderer for TestRenderer {
@@ -44,6 +46,10 @@ impl ViewportRenderer for TestRenderer {
     fn render_preview(&mut self, view: &crate::ViewportView) -> Result<egui::TextureId, String> {
         self.previews.push(view.clone());
         NoRenderer::default().render_preview(view)
+    }
+
+    fn too_big(&self) -> crate::TooBig {
+        self.too_big.clone()
     }
 
     fn pick(&mut self, ask: Option<crate::PickAsk>) -> crate::PickReply {

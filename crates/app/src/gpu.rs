@@ -618,6 +618,10 @@ pub struct GpuViewport {
     /// The shape each outlined object's shell was made from (decision
     /// 0201).
     outlined: HashMap<u64, Arc<mesh::Mesh>>,
+    /// Shapes too big for the card, with something simpler in their place,
+    /// and those whose outline shell was.
+    stood_in_for: Vec<scene::ObjectId>,
+    without_outline: Vec<scene::ObjectId>,
     /// The same for the overlay.
     uploaded_overlay: Option<(u64, [f32; 3], bool, u32)>,
     /// The colours the numbered checker image on the GPU was made in, if
@@ -660,6 +664,8 @@ impl GpuViewport {
             meshes: HashMap::new(),
             preparing: HashMap::new(),
             outlined: HashMap::new(),
+            stood_in_for: Vec::new(),
+            without_outline: Vec::new(),
             uploaded_overlay: None,
             grid_for: None,
             picture_for: None,
@@ -901,10 +907,19 @@ impl GpuViewport {
                 continue;
             }
             let shell = render::OutlineGeometry::of(&item.drawn);
-            self.renderer.set_outline(device, key, &shell);
+            self.without_outline.retain(|left_out| *left_out != item.id);
+            if !self.renderer.set_outline(device, key, &shell) {
+                self.without_outline.push(item.id);
+            }
             self.outlined.insert(key, Arc::clone(&item.drawn));
         }
         self.outlined.retain(|key, _| keys.contains(key));
+        self.without_outline
+            .retain(|id| self.outlined.contains_key(&id.get()));
+        let shown = scene.items.iter().map(|item| item.id);
+        self.stood_in_for = shown
+            .filter(|id| self.renderer.stands_in(id.get()))
+            .collect();
     }
 
     /// Moves the heavy shapes' simplified copies along (decision 0316),
@@ -1019,6 +1034,38 @@ impl GpuViewport {
             texture,
         });
         Some(())
+    }
+}
+
+/// The most the app asks a graphics card for in one buffer: what DirectX
+/// 12 allows, and enough for a shape of thirty million polygons.
+const LARGEST_BUFFER: u64 = i32::MAX as u64;
+
+/// How the window's device is asked for: as eframe does, but with buffers
+/// as big as the card allows ([`limits_for`]). eframe asks for wgpu's
+/// standard 256 MB, which a shape of eleven million polygons goes over;
+/// most cards allow 2 GB. What still doesn't fit is drawn simpler.
+pub fn wanted() -> eframe::egui_wgpu::WgpuConfiguration {
+    let mut options = eframe::egui_wgpu::WgpuConfiguration::default();
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_setup {
+        let standard = Arc::clone(&setup.device_descriptor);
+        setup.device_descriptor = Arc::new(move |adapter| {
+            let mut device = standard(adapter);
+            device.required_limits = limits_for(device.required_limits, &adapter.limits());
+            device
+        });
+    }
+    options
+}
+
+/// `asked` with the largest buffer the card `allows`, up to
+/// [`LARGEST_BUFFER`]. Never more than it allows, as the window wouldn't
+/// open then.
+fn limits_for(asked: wgpu::Limits, allows: &wgpu::Limits) -> wgpu::Limits {
+    let largest = allows.max_buffer_size.min(LARGEST_BUFFER);
+    wgpu::Limits {
+        max_buffer_size: largest.max(asked.max_buffer_size),
+        ..asked
     }
 }
 
@@ -1387,6 +1434,14 @@ impl ViewportRenderer for GpuViewport {
         !self.preparing.is_empty()
     }
 
+    fn too_big(&self) -> ui::TooBig {
+        ui::TooBig {
+            shapes: self.stood_in_for.clone(),
+            outlines: self.without_outline.clone(),
+            marks: self.renderer.overlay_cut_short(),
+        }
+    }
+
     fn working_quietly(&self) -> bool {
         // A heavy shape's simplified copy waited for or being made.
         let quiet = |u: &Uploaded| !matches!(u.simpler, Simpler::Settled);
@@ -1418,6 +1473,8 @@ impl ViewportRenderer for GpuViewport {
         self.meshes.clear();
         self.preparing.clear();
         self.outlined.clear();
+        self.stood_in_for.clear();
+        self.without_outline.clear();
         self.uploaded_overlay = None;
         self.grid_for = None;
         self.picture_for = None;
@@ -1461,6 +1518,31 @@ mod smoothing_tests;
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_largest_buffer_asked_for_is_what_the_card_allows() {
+        // S5: eframe's 256 MB crashed the app on heavy shapes.
+        let asked = wgpu::Limits::default();
+        let with = |bytes: u64| wgpu::Limits {
+            max_buffer_size: bytes,
+            ..wgpu::Limits::default()
+        };
+        let got = |allows: u64| limits_for(asked.clone(), &with(allows)).max_buffer_size;
+        // DirectX 12, and Vulkan drivers that name no end.
+        assert_eq!(got(i32::MAX as u64), i32::MAX as u64);
+        assert_eq!(got(1 << 52), i32::MAX as u64);
+        assert_eq!(got(1 << 30), 1 << 30);
+        assert_eq!(got(256 << 20), 256 << 20);
+        // Nothing else is asked for that eframe didn't ask for.
+        let all = limits_for(asked.clone(), &with(1 << 40));
+        assert_eq!(
+            wgpu::Limits {
+                max_buffer_size: asked.max_buffer_size,
+                ..all
+            },
+            asked
+        );
+    }
 
     #[test]
     fn renderers_of_one_window_share_its_pipelines() {

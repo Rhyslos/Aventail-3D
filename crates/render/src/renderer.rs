@@ -22,11 +22,11 @@ use crate::simplified::Simplified;
 use crate::soft::SoftImages;
 use crate::stages::{Frame, FrameStats, MeshPart, OverlayBuffers, Pass, draw_mesh_parts};
 use crate::streams::VertexUpdate;
+use crate::upload::{self, Pieces};
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use wgpu::util::DeviceExt;
 
 /// Colour format the viewport renders in: 8-bit RGBA, sRGB-encoded, so
 /// shaders work in linear colour and the GPU encodes on write.
@@ -348,30 +348,6 @@ impl ViewportTarget {
     }
 }
 
-/// Vertices uploaded to the GPU, with how many there are.
-#[derive(Debug)]
-pub(crate) struct GpuBuffer {
-    pub(crate) buffer: wgpu::Buffer,
-    pub(crate) count: u32,
-}
-
-impl GpuBuffer {
-    fn new<T: bytemuck::Pod>(device: &wgpu::Device, label: &str, data: &[T]) -> Option<Self> {
-        if data.is_empty() {
-            return None;
-        }
-        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some(label),
-            contents: bytemuck::cast_slice(data),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        Some(Self {
-            buffer,
-            count: u32::try_from(data.len()).unwrap_or(u32::MAX),
-        })
-    }
-}
-
 /// One object's mesh on the GPU.
 #[derive(Debug)]
 pub(crate) struct GpuMesh {
@@ -406,6 +382,9 @@ pub(crate) struct GpuMesh {
     /// Its simplified copy for drawing it from afar (decision 0316), if
     /// one was made from the shape it is now.
     pub(crate) simplified: Option<GpuSimplified>,
+    /// Whether it is only a box where the shape is: the shape itself was
+    /// more than the card can hold.
+    pub(crate) stands_in: bool,
 }
 
 /// A heavy mesh's simplified copy on the GPU: vertices and triangles,
@@ -455,6 +434,8 @@ pub(crate) struct GpuIndices {
 }
 
 impl GpuIndices {
+    /// `data` on the graphics card; `None` for no numbers, or when the
+    /// card can't have them.
     fn new(device: &wgpu::Device, label: &str, data: &[u32]) -> Option<Self> {
         Self::with_usage(device, label, data, wgpu::BufferUsages::INDEX)
     }
@@ -465,12 +446,9 @@ impl GpuIndices {
         data: &[u32],
         usage: wgpu::BufferUsages,
     ) -> Option<Self> {
-        (!data.is_empty()).then(|| Self {
-            buffer: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents: bytemuck::cast_slice(data),
-                usage,
-            }),
+        let buffer = upload::buffer(device, label, bytemuck::cast_slice(data), usage)?;
+        Some(Self {
+            buffer,
             count: u32::try_from(data.len()).unwrap_or(u32::MAX),
         })
     }
@@ -562,6 +540,45 @@ impl<'a> RangeUpload<'a> {
     }
 }
 
+/// How many objects each view can place on `device`, each taking `stride`
+/// bytes of the one buffer they share: a power of two, so that the four
+/// views' parts together never ask for more than the card allows.
+fn objects_a_view(device: &wgpu::Device, stride: u64) -> usize {
+    let all = device.limits().max_buffer_size / stride.max(1);
+    let each = usize::try_from(all / 4).unwrap_or(usize::MAX).max(1);
+    1 << each.ilog2()
+}
+
+/// The box drawn in place of a shape the card can't hold, round `bounds`
+/// (a small one at the middle when even those aren't known).
+fn stand_in(bounds: Option<mesh::Bounds>) -> MeshGeometry {
+    let (low, high) = bounds.map_or((glam::Vec3::splat(-1.0), glam::Vec3::ONE), |b| {
+        (b.min, b.max)
+    });
+    let corner = |i: usize| {
+        let pick = |bit: usize, low: f32, high: f32| if i & bit == 0 { low } else { high };
+        glam::Vec3::new(
+            pick(1, low.x, high.x),
+            pick(2, low.y, high.y),
+            pick(4, low.z, high.z),
+        )
+    };
+    const SIDES: [[u32; 4]; 6] = [
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+    ];
+    let sides = SIDES.map(|side| Some(side.map(mesh::VertexId::from_raw).to_vec()));
+    let shape = mesh::Mesh::from_slots((0..8).map(|i| Some(corner(i))).collect(), sides.into(), []);
+    shape.map_or_else(
+        |_| MeshGeometry::default(),
+        |shape| MeshGeometry::shaded(&shape, mesh::Hardness::ByAngle(30.0)),
+    )
+}
+
 /// Whether a buffer of `bytes` can be bound as storage on `device`.
 fn fits_storage(device: &wgpu::Device, bytes: u64) -> bool {
     let limits = device.limits();
@@ -598,7 +615,7 @@ pub struct ViewportRenderer {
     uniform_buffer: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     picker: Picker,
-    axes: Option<GpuBuffer>,
+    axes: Pieces,
     overlay: OverlayBuffers,
     /// Outline shells by mesh key (decision 0201). (Watched, like the
     /// meshes, the painted textures and the checker image: surfaces
@@ -667,7 +684,7 @@ impl ViewportRenderer {
             grid_sampler,
             uniform_buffer,
             bind_group,
-            axes: GpuBuffer::new(device, "ground axes", &ground_axes(GRID_HALF_EXTENT)),
+            axes: Pieces::new(device, "ground axes", &ground_axes(GRID_HALF_EXTENT), 2),
             overlay: OverlayBuffers::default(),
             outlines: Watched::default(),
             meshes: Watched::default(),
@@ -690,7 +707,9 @@ impl ViewportRenderer {
     }
 
     /// Uploads an object's mesh under `key`, replacing any mesh it had.
-    /// It is drawn where [`Self::set_draws`] places it.
+    /// It is drawn where [`Self::set_draws`] places it. A mesh the
+    /// graphics card can't hold has a box drawn in its place
+    /// ([`Self::stands_in`]).
     pub fn set_mesh(&mut self, device: &wgpu::Device, key: u64, geometry: &MeshGeometry) {
         if geometry.hot.is_empty() {
             if self.meshes.contains_key(&key) {
@@ -698,36 +717,81 @@ impl ViewportRenderer {
             }
             return;
         }
+        let version = self.next_version;
+        self.next_version += 1;
+        let mesh = self.on_the_card(device, geometry, version).or_else(|| {
+            // Too big for the card (or its memory is full): a box stands
+            // where the shape is.
+            let stand_in = stand_in(geometry.chunks().bounds());
+            let mut mesh = self.on_the_card(device, &stand_in, version)?;
+            mesh.stands_in = true;
+            Some(mesh)
+        });
+        let meshes = self.meshes.change();
+        match mesh {
+            Some(mesh) => meshes.insert(key, mesh),
+            // No room even for a box: nothing is drawn.
+            None => meshes.remove(&key),
+        };
+    }
+
+    /// `geometry` on the graphics card, if the card can have all of it.
+    fn on_the_card(
+        &self,
+        device: &wgpu::Device,
+        geometry: &MeshGeometry,
+        version: u64,
+    ) -> Option<GpuMesh> {
         // The hot stream is read as storage too, for the edges' strips
         // (decision 0221), when the GPU can bind it and the edges whole
         // and reads storage in vertex shaders.
-        let hot_bytes = std::mem::size_of_val(geometry.hot.as_slice()) as u64;
-        let cold_bytes = std::mem::size_of_val(geometry.cold.as_slice()) as u64;
+        let hot: &[u8] = bytemuck::cast_slice(&geometry.hot);
+        let cold: &[u8] = bytemuck::cast_slice(&geometry.cold);
         let edge_bytes = std::mem::size_of_val(geometry.edges.as_slice()) as u64;
+        let triangle_bytes = std::mem::size_of_val(geometry.triangles.as_slice()) as u64;
+        // Asked of all of them first, so that nothing is uploaded for a
+        // shape whose last list doesn't fit.
+        let sizes = [
+            hot.len() as u64,
+            cold.len() as u64,
+            edge_bytes,
+            triangle_bytes,
+        ];
+        if !sizes.iter().all(|bytes| upload::fits(device, *bytes)) {
+            return None;
+        }
         let wide = self.pipelines.vertex_storage()
-            && fits_storage(device, hot_bytes)
+            && fits_storage(device, hot.len() as u64)
             && fits_storage(device, edge_bytes);
         let storage = if wide {
             wgpu::BufferUsages::STORAGE
         } else {
             wgpu::BufferUsages::empty()
         };
-        let hot = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("object vertices: places and shading"),
-            contents: bytemuck::cast_slice(&geometry.hot),
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST | storage,
-        });
-        let cold = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("object vertices: materials, UVs and colours"),
-            contents: bytemuck::cast_slice(&geometry.cold),
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-        });
+        let usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST;
+        let hot = upload::buffer(
+            device,
+            "object vertices: places and shading",
+            hot,
+            usage | storage,
+        )?;
+        let cold = upload::buffer(
+            device,
+            "object vertices: materials, UVs and colours",
+            cold,
+            usage,
+        )?;
         let edges = GpuIndices::with_usage(
             device,
             "object edges",
             &geometry.edges,
             wgpu::BufferUsages::INDEX | storage,
         );
+        let triangles = GpuIndices::new(device, "object triangles", &geometry.triangles);
+        // A list that isn't empty but isn't there didn't fit either.
+        if (edges.is_none() && edge_bytes > 0) || (triangles.is_none() && triangle_bytes > 0) {
+            return None;
+        }
         let wide_edges = edges.as_ref().filter(|_| wide).map(|edges| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("mesh edges"),
@@ -744,32 +808,29 @@ impl ViewportRenderer {
                 ],
             })
         });
-        let triangles = GpuIndices::new(device, "object triangles", &geometry.triangles);
-        self.count_upload(
-            hot_bytes
-                + cold_bytes
-                + edge_bytes
-                + std::mem::size_of_val(geometry.triangles.as_slice()) as u64,
-        );
-        let version = self.next_version;
-        self.next_version += 1;
-        self.meshes.change().insert(
-            key,
-            GpuMesh {
-                hot,
-                cold,
-                vertex_count: u32::try_from(geometry.hot.len()).unwrap_or(u32::MAX),
-                edge_length: geometry.edge_length,
-                triangles,
-                slot_ranges: geometry.slot_ranges.clone(),
-                edges,
-                wide_edges,
-                bounds: geometry.chunks().bounds(),
-                chunks: geometry.chunks().list().to_vec(),
-                version,
-                simplified: None,
-            },
-        );
+        self.count_upload(sizes.iter().sum());
+        Some(GpuMesh {
+            hot,
+            cold,
+            vertex_count: u32::try_from(geometry.hot.len()).unwrap_or(u32::MAX),
+            edge_length: geometry.edge_length,
+            triangles,
+            slot_ranges: geometry.slot_ranges.clone(),
+            edges,
+            wide_edges,
+            bounds: geometry.chunks().bounds(),
+            chunks: geometry.chunks().list().to_vec(),
+            version,
+            simplified: None,
+            stands_in: false,
+        })
+    }
+
+    /// Whether the mesh under `key` was too big for the graphics card, so
+    /// that something else is drawn in its place: a box round it, and its
+    /// simplified copy once it has one.
+    pub fn stands_in(&self, key: u64) -> bool {
+        self.meshes.get(&key).is_some_and(|mesh| mesh.stands_in)
     }
 
     /// Which shape the mesh under `key` is now: another number after
@@ -796,7 +857,8 @@ impl ViewportRenderer {
         copy: &Simplified,
     ) -> bool {
         let same = |mesh: &GpuMesh| {
-            mesh.version == version && mesh.vertex_count as usize == geometry.hot.len()
+            mesh.version == version
+                && (mesh.stands_in || mesh.vertex_count as usize == geometry.hot.len())
         };
         if !self.meshes.get(&key).is_some_and(same) || copy.triangles.is_empty() {
             return false;
@@ -804,32 +866,56 @@ impl ViewportRenderer {
         let Some((hot, cold)) = copy.vertices(geometry) else {
             return false;
         };
-        let Some(triangles) = GpuIndices::new(device, "simplified triangles", &copy.triangles)
-        else {
-            return false;
-        };
+        let hot_count = hot.len();
         let buffer = |label, contents: &[u8]| {
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents,
-                usage: wgpu::BufferUsages::VERTEX,
-            })
+            upload::buffer(device, label, contents, wgpu::BufferUsages::VERTEX)
         };
-        let simplified = GpuSimplified {
-            hot: buffer(
+        // A card with no room for it goes on drawing the full shape: the
+        // copy counts as taken, so that it isn't made again and again.
+        let (Some(triangles), Some(hot), Some(cold)) = (
+            GpuIndices::new(device, "simplified triangles", &copy.triangles),
+            buffer(
                 "simplified vertices: places and shading",
                 bytemuck::cast_slice(&hot),
             ),
-            cold: buffer(
+            buffer(
                 "simplified vertices: materials, UVs and colours",
                 bytemuck::cast_slice(&cold),
             ),
+        ) else {
+            return true;
+        };
+        let simplified = GpuSimplified {
+            hot,
+            cold,
             triangles,
             slot_ranges: copy.slot_ranges.clone(),
             bounds: copy.chunks().bounds(),
             chunks: copy.chunks().list().to_vec(),
             cell: copy.cell,
         };
+        // In place of a shape the card can't hold: the copy shows it
+        // better than a box.
+        if self.stands_in(key) {
+            self.count_upload(simplified.bytes());
+            let mesh = GpuMesh {
+                hot: simplified.hot,
+                cold: simplified.cold,
+                vertex_count: u32::try_from(hot_count).unwrap_or(u32::MAX),
+                triangles: Some(simplified.triangles),
+                slot_ranges: simplified.slot_ranges,
+                edges: None,
+                wide_edges: None,
+                bounds: simplified.bounds,
+                chunks: simplified.chunks,
+                edge_length: geometry.edge_length,
+                version,
+                simplified: None,
+                stands_in: true,
+            };
+            self.meshes.change().insert(key, mesh);
+            return true;
+        }
         self.count_upload(simplified.bytes());
         // Whether a frame draws the copy or the full shape is part of
         // what its kept surfaces were drawn from, so a first copy
@@ -877,7 +963,13 @@ impl ViewportRenderer {
         geometry: &MeshGeometry,
         update: &VertexUpdate,
     ) {
-        let same_size = |mesh: &GpuMesh| mesh.vertex_count as usize == geometry.hot.len();
+        if !update.hot.is_empty() && self.stands_in(key) {
+            // The box follows the shape it stands for.
+            self.set_mesh(device, key, geometry);
+            return;
+        }
+        let same_size =
+            |mesh: &GpuMesh| mesh.vertex_count as usize == geometry.hot.len() && !mesh.stands_in;
         if update.is_empty() || !self.meshes.get(&key).is_some_and(same_size) {
             return;
         }
@@ -911,6 +1003,7 @@ impl ViewportRenderer {
         // and changes no pixel.
         if let Some(mesh) = self.meshes.change_unseen().get_mut(&key)
             && mesh.vertex_count as usize == geometry.hot.len()
+            && !mesh.stands_in
         {
             mesh.take_boxes(geometry);
         }
@@ -918,17 +1011,28 @@ impl ViewportRenderer {
 
     /// Uploads the outline shell of the mesh under `key` (decision 0201),
     /// replacing any it had: draws of that mesh with an outline use it.
-    /// An empty shell removes it.
-    pub fn set_outline(&mut self, device: &wgpu::Device, key: u64, shell: &OutlineGeometry) {
-        let Some(triangles) = GpuIndices::new(device, "outline triangles", &shell.triangles) else {
+    /// An empty shell removes it, and so does one the graphics card can't
+    /// hold: the shape is then drawn without its outline, and `false`
+    /// returned.
+    pub fn set_outline(
+        &mut self,
+        device: &wgpu::Device,
+        key: u64,
+        shell: &OutlineGeometry,
+    ) -> bool {
+        let vertices: &[u8] = bytemuck::cast_slice(&shell.vertices);
+        let (Some(triangles), Some(vertices)) = (
+            GpuIndices::new(device, "outline triangles", &shell.triangles),
+            upload::buffer(
+                device,
+                "outline vertices",
+                vertices,
+                wgpu::BufferUsages::VERTEX,
+            ),
+        ) else {
             self.remove_outline(key);
-            return;
+            return shell.triangles.is_empty();
         };
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("outline vertices"),
-            contents: bytemuck::cast_slice(&shell.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
         self.count_upload(vertices.size() + triangles.buffer.size());
         self.outlines.change().insert(
             key,
@@ -937,6 +1041,7 @@ impl ViewportRenderer {
                 triangles,
             },
         );
+        true
     }
 
     /// Forgets the outline shell under `key`.
@@ -1072,6 +1177,10 @@ impl ViewportRenderer {
             self.count_upload(self.pipelines.matcaps.send(queue));
         }
         let stride = self.pipelines.object_stride as usize;
+        // What the card's largest buffer has room for: a hundred thousand
+        // objects and more, on any card.
+        let room = objects_a_view(device, self.pipelines.object_stride);
+        let draws = &draws[..draws.len().min(room)];
         let mut bytes = vec![0u8; stride * draws.len()];
         for (i, draw) in draws.iter().enumerate() {
             let edge_length = self.meshes.get(&draw.key).map_or(0.0, |m| m.edge_length);
@@ -1146,12 +1255,22 @@ impl ViewportRenderer {
             Some((buffer, group, capacity)) if capacity >= start => (buffer, group, capacity),
             _ => {
                 let capacity = start.next_power_of_two();
-                let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("object placements"),
-                    size: self.pipelines.object_stride * capacity as u64,
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
+                let size = self.pipelines.object_stride * capacity as u64;
+                let made = upload::quietly(device, || {
+                    upload::fits(device, size).then(|| {
+                        device.create_buffer(&wgpu::BufferDescriptor {
+                            label: Some("object placements"),
+                            size,
+                            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                            mapped_at_creation: false,
+                        })
+                    })
                 });
+                // No room: nothing is placed, and nothing drawn, until a
+                // smaller scene is.
+                let Some(buffer) = made.flatten() else {
+                    return;
+                };
                 let group = self.placements_bind_group(device, &buffer);
                 self.placements = Some(Placements {
                     buffer,
@@ -1283,18 +1402,20 @@ impl ViewportRenderer {
 
     /// Replaces the overlay drawn over the shape (the Points, Edges and
     /// Polygons modes' points, lines and tints). An empty overlay draws
-    /// nothing.
+    /// nothing. One too big for a single buffer is held in several.
     pub fn set_overlay(&mut self, device: &wgpu::Device, overlay: &Overlay) {
         self.overlay = OverlayBuffers {
-            tints: GpuBuffer::new(device, "overlay tints", &overlay.tints),
-            sprites: GpuBuffer::new(device, "overlay sprites", &overlay.sprites),
-            on_top: GpuBuffer::new(device, "overlay on top", &overlay.on_top),
+            tints: Pieces::new(device, "overlay tints", &overlay.tints, 3),
+            sprites: Pieces::new(device, "overlay sprites", &overlay.sprites, 1),
+            on_top: Pieces::new(device, "overlay on top", &overlay.on_top, 1),
         };
-        self.count_upload(
-            (std::mem::size_of_val(overlay.tints.as_slice())
-                + std::mem::size_of_val(overlay.sprites.as_slice())
-                + std::mem::size_of_val(overlay.on_top.as_slice())) as u64,
-        );
+        self.count_upload(self.overlay.bytes());
+    }
+
+    /// Whether the graphics card had no room for all of the overlay, so
+    /// that some of what is selected or marked isn't shown.
+    pub fn overlay_cut_short(&self) -> bool {
+        self.overlay.cut_short()
     }
 
     /// Asks what is under a pixel, without waiting: the answer arrives
@@ -1656,7 +1777,7 @@ impl ViewportRenderer {
             fringe: crate::frame::strip_fringe(setup.frame.look.finish, target.samples),
             placements: placements.map(|p| &p.bind_group),
             paint: &self.paint,
-            axes: self.axes.as_ref(),
+            axes: &self.axes,
             overlay: &self.overlay,
             target,
             plan: SurfacePlan::Draw,
@@ -1819,6 +1940,12 @@ fn grid_texture(
     size: u32,
     rgba: &[u8],
 ) -> wgpu::TextureView {
+    // Larger than the card's largest image: its smaller copy.
+    let most = device.limits().max_texture_dimension_2d.max(1);
+    if size > most {
+        let half = halved(rgba, size as usize);
+        return grid_texture(device, queue, (size / 2).max(1), &half);
+    }
     let levels = 32 - size.leading_zeros();
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("numbered checker"),
