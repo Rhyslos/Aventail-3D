@@ -366,6 +366,14 @@ pub fn dissolve_faces(mesh: &mut Mesh, faces: &[FaceId]) -> Outcome {
     }
 }
 
+/// The polygons of `fans` in one group for all the fans that share some.
+fn joined_fans(fans: &[&[FaceId]]) -> Vec<BTreeSet<FaceId>> {
+    crate::sharing::groups_sharing(fans.iter().copied())
+        .into_iter()
+        .map(|group| group.into_iter().flat_map(|i| fans[i]).copied().collect())
+        .collect()
+}
+
 /// Dissolves `points`: each point inside the surface goes and the
 /// polygons around it merge into one; a point between just two edges goes
 /// from its polygons. Points on an open border, or whose polygons wouldn't
@@ -393,28 +401,10 @@ pub fn dissolve_points(mesh: &mut Mesh, points: &[VertexId]) -> Outcome {
         if on_border {
             continue;
         }
-        fans.push(
-            topology
-                .vertex_faces(*v)
-                .iter()
-                .copied()
-                .collect::<BTreeSet<_>>(),
-        );
+        fans.push(topology.vertex_faces(*v));
     }
     // Fans sharing polygons merge into one group.
-    let mut joined: Vec<BTreeSet<FaceId>> = Vec::new();
-    for fan in fans {
-        let mut fan = fan;
-        joined.retain(|g| {
-            if g.is_disjoint(&fan) {
-                true
-            } else {
-                fan.extend(g.iter().copied());
-                false
-            }
-        });
-        joined.push(fan);
-    }
+    let joined = joined_fans(&fans);
     let before = mesh.vertex_count();
     let merged = merge(mesh, &joined);
     tidy(mesh, &lone, false);
