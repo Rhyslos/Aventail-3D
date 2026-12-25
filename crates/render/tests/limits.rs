@@ -374,7 +374,13 @@ fn a_lost_card_never_ends_the_program() {
     assert!(!trouble.lost());
     assert_eq!(trouble.take_refused(), None, "nothing wrong so far");
     gpu.device.destroy();
-    assert!(trouble.lost());
+    // A device ended on purpose says so once the work it was given is
+    // done (one lost by itself, at once).
+    let start = std::time::Instant::now();
+    while !trouble.lost() {
+        assert!(start.elapsed().as_secs() < 30, "never heard of it");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
 
     renderer.render(&gpu.device, &gpu.queue, &target, &setup());
     let mut moved = ball.clone();
