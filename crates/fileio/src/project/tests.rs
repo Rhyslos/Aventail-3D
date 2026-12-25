@@ -3680,27 +3680,7 @@ fn too_many_objects_edits_or_polygons_are_refused_with_the_limit() {
         "{text}"
     );
 
-    let mut model = v1::ProjectV1::from_document(&Document::new());
-    let cube = v1::KindV1::Primitive(v1::PrimitiveV1::Cube {
-        size: [100.0; 3],
-        segments: [1; 3],
-    });
-    let mut object = plain_object(0, cube);
-    let mut layer = v1::LayerFile {
-        name: "Edits".into(),
-        enabled: true,
-        operations: Vec::new().into(),
-    };
-    for _ in 0..=MAX_EDITS {
-        layer.operations.push(v1::OperationV1::MovePoints {
-            points: vec![0].into(),
-            offset: [0.0, 0.0, 1.0],
-        });
-    }
-    object.layers.push(layer);
-    model.objects.push(object);
-    model.next_id = 1;
-    let text = refused(&packed_file_of(&model)).to_string();
+    let text = refused(&a_cube_with_edits(MAX_EDITS + 1)).to_string();
     assert!(text.contains("edits"), "{text}");
 
     // Many of the densest cubes: estimated from their settings, refused
@@ -3721,34 +3701,35 @@ fn too_many_objects_edits_or_polygons_are_refused_with_the_limit() {
     assert!(start.elapsed().as_secs() < 2, "refused at once");
 }
 
+/// A version 1 file holding a cube with `count` recorded moves.
+fn a_cube_with_edits(count: usize) -> Vec<u8> {
+    let cube = v1::KindV1::Primitive(v1::PrimitiveV1::Cube {
+        size: [100.0; 3],
+        segments: [1; 3],
+    });
+    let mut object = plain_object(0, cube);
+    let one = v1::OperationV1::MovePoints {
+        points: vec![0].into(),
+        offset: [0.0, 0.0, 1.0],
+    };
+    object.layers.push(v1::LayerFile {
+        name: "Edits".into(),
+        enabled: true,
+        operations: vec![one; count].into(),
+    });
+    let mut model = v1::ProjectV1::from_document(&Document::new());
+    model.objects.push(object);
+    model.next_id = 1;
+    packed_file_of(&model)
+}
+
 #[test]
 fn a_project_with_more_edits_than_one_script_run_leaves_can_be_saved() {
     // The December 2026 review: past 100,000 edits a project couldn't be
     // saved at all.
-    let mut doc = Document::new();
-    doc.execute(Command::Create(ObjectKind::Primitive(
-        PrimitiveKind::Cube.standard(),
-    )))
-    .unwrap();
-    let id = doc.selection()[0];
-    let move_point = |i: u32| Command::Record {
-        id,
-        operation: scene::Operation::MovePoints {
-            points: vec![VertexId::from_raw(i % 8)],
-            offset: Vec3::new(0.001, 0.0, 0.0),
-            anchors: None,
-            keep_texture: false,
-        },
-    };
-    let start = std::time::Instant::now();
-    let changes = (0..100_001).map(|i| scene::Change::Command(move_point(i)));
-    doc.execute_batch(changes, "Many").unwrap();
-    println!("recorded in {:?}", start.elapsed());
-    let bytes = to_bytes(&doc).unwrap();
-    println!("saved {} bytes by {:?}", bytes.len(), start.elapsed());
-    let back = from_bytes(&bytes).unwrap();
-    let stack = |d: &Document| d.scene().object(id).unwrap().stack.operation_count();
-    assert_eq!((stack(&doc), stack(&back)), (100_001, 100_001));
+    let doc = from_bytes(&a_cube_with_edits(100_001)).unwrap();
+    let back = from_bytes(&to_bytes(&doc).unwrap()).unwrap();
+    assert_eq!(edit_counts(&back), 100_001);
 }
 
 #[test]

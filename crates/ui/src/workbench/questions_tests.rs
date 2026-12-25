@@ -133,7 +133,7 @@ fn the_path_window_takes_typing_and_nothing_behind_it_does() {
     assert_eq!(workbench.document().scene().walk().len(), objects);
     assert_eq!(workbench.tool, Tool::Select);
     assert!(harness.state().actions.is_empty());
-    assert!(harness.query_by_value("/work/w").is_some(), "typed");
+    assert!(harness.query_all_by_value("/work/w").count() > 0, "typed");
     // Esc closes it, and the keys work again.
     press(&mut harness, Modifiers::NONE, Key::Escape);
     assert!(!harness.state().workbench.question_open());

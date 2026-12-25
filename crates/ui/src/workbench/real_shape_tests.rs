@@ -180,7 +180,7 @@ fn paint_waits_for_a_heavy_modifier_and_then_follows() {
     let id = cube(&harness);
     let mut primitive = scene::PrimitiveKind::Cube.standard();
     if let scene::Primitive::Cube(c) = &mut primitive {
-        c.segments = [40; 3];
+        c.segments = [70; 3];
     }
     execute(
         &mut harness,
