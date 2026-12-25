@@ -472,11 +472,9 @@ pub fn export_bytes(
         document,
         &objects,
         texture_format,
-        options.padding,
         stem,
-        options.packing,
         format == ExportFormat::Glb,
-        options.green_down,
+        options,
     );
     let mut files = write_files_with(&objects, format, options, generator, file_name, &textures)?;
     // For Godot, a ready-made outline shader beside the file too.
@@ -864,7 +862,9 @@ fn exported(
     let shape = scene.exported_shape(id)?;
     let pivot = to_file * shift * scene.world_matrix(id) * from_file;
     let world = to_file * shift * scene.shape_matrix(id);
-    let local = to_file * object.offset.matrix();
+    // What a node can't hold goes into the points around its pivot.
+    let (pivot, lean) = without_lean(pivot);
+    let local = lean * to_file * object.offset.matrix();
     // An instance shows its original's materials.
     let materials = scene.material_list(id);
     // Shaded by the object's own smoothing (an instance's original's),
@@ -918,6 +918,32 @@ fn exported(
         levels,
         outline: object.outline,
     })
+}
+
+/// How far from square (as a cosine) a placement's axes may be from
+/// rounding alone.
+const SQUARE: f32 = 1e-5;
+
+/// `pivot` as a placement a node can hold (a place, a turn and a scale),
+/// and what is left to do to the points before it (decision 0323). A
+/// turned object inside an unevenly scaled one leans: its axes are no
+/// longer square to each other, which glTF forbids. Its node is then only
+/// placed and turned (and mirrored, if it was), and its points carry the
+/// lean and the size.
+fn without_lean(pivot: Mat4) -> (Mat4, Mat4) {
+    let axes = [pivot.x_axis, pivot.y_axis, pivot.z_axis].map(|a| a.truncate());
+    let [x, y, z] = axes.map(Vec3::normalize_or_zero);
+    let square = [(x, y), (x, z), (y, z)]
+        .iter()
+        .all(|(a, b)| a.dot(*b).abs() <= SQUARE);
+    // Flat or broken placements have no way back: left as they are.
+    if square || !pivot.is_finite() || pivot.determinant().abs() < 1e-24 {
+        return (pivot, Mat4::IDENTITY);
+    }
+    let y = (y - x * y.dot(x)).normalize_or_zero();
+    let z = x.cross(y) * pivot.determinant().signum();
+    let node = Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), pivot.w_axis);
+    (node, node.inverse() * pivot)
 }
 
 /// Bits of a number, so equal normals and UVs are listed once.
@@ -1058,6 +1084,8 @@ mod graph_textures_card_tests;
 mod graph_textures_pixel_tests;
 #[cfg(test)]
 mod graph_textures_tests;
+#[cfg(test)]
+pub(crate) mod leaning_tests;
 #[cfg(test)]
 mod levels_tests;
 mod lods;

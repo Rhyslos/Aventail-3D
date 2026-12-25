@@ -6,7 +6,7 @@
 //! and named in its `.mtl`.
 
 use super::{ExportedObject, file_materials};
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use scene::Document;
 use serde::{Deserialize, Serialize};
 
@@ -263,7 +263,8 @@ fn realism_maps(
 /// wants) rather than up (OpenGL: glTF, Godot, Unity, Blender).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NormalStyle {
-    /// Centimetres of surface a texel covers (from the texel density).
+    /// Centimetres of surface a texel covers where no shape says so (from
+    /// the project's texel density).
     pub texel_cm: f32,
     /// Whether green points down.
     pub green_down: bool,
@@ -386,21 +387,19 @@ pub fn plan(
 }
 
 /// The textures of `objects`' painted materials in `document`, in
-/// `format` (for glTF, PNG whatever is asked), padded by `padding`
-/// texels round their UV pieces.
-#[allow(clippy::too_many_arguments)]
+/// `format` (for glTF, PNG whatever is asked), packed, padded round their
+/// UV pieces and with green the way `options` says (those `objects` were
+/// made with).
 pub fn make(
     document: &Document,
     objects: &[ExportedObject],
     format: TextureFormat,
-    padding: u32,
     stem: &str,
-    packing: ChannelPacking,
     glb: bool,
-    green_down: bool,
+    options: &super::ExportOptions,
 ) -> Vec<ExportTexture> {
     let materials = file_materials(objects);
-    plan(document, objects, format, stem, packing, glb)
+    plan(document, objects, format, stem, options.packing, glb)
         .into_iter()
         .filter_map(|mut report| {
             let set = document.scene().paint().set(&report.material)?;
@@ -412,11 +411,25 @@ pub fn make(
             // A glTF's own normal map is always green up, as glTF says.
             let style = NormalStyle {
                 texel_cm: 100.0 / document.scene().texture().density.max(1.0),
-                green_down: green_down && !report.inside,
+                green_down: options.green_down && !report.inside,
             };
-            let mut rgba = map_pixels(set, report.map, colour, style)?;
+            let mut rgba = if report.map == TextureMap::Normal {
+                let material = OnShapes {
+                    objects,
+                    material: &report.material,
+                    per_cm: options.units.per_centimetre(),
+                };
+                normal_map(&mixed_height(set)?, style, Some(&material))
+            } else {
+                map_pixels(set, report.map, colour, style)?
+            };
             let mut covered = coverage(objects, &report.material, size);
-            pad(&mut rgba, &mut covered, size, padding.min(MAX_PADDING));
+            pad(
+                &mut rgba,
+                &mut covered,
+                size,
+                options.padding.min(MAX_PADDING),
+            );
             let bytes = encode(&rgba, size, report.format)?;
             report.file_bytes = bytes.len();
             Some(ExportTexture {
@@ -452,7 +465,7 @@ pub(crate) fn map_pixels(
     };
     let size = set.size;
     if map == TextureMap::Normal {
-        return Some(normal_map(&mixed(Channel::Height)?, style));
+        return Some(normal_map(&mixed_height(set)?, style, None));
     }
     if map == TextureMap::Height {
         let height = mixed(Channel::Height)?;
@@ -503,6 +516,12 @@ pub(crate) fn map_pixels(
     Some(out)
 }
 
+/// `set`'s height, mixed from its layers.
+fn mixed_height(set: &paint::TextureSet) -> Option<paint::Image> {
+    let view = paint::channel::channel_view(set, paint::Channel::Height);
+    Some(paint::Composite::of(&view)?.image().clone())
+}
+
 /// `image`'s pixels laid over `colour` (sRGB 0 to 1): opaque, as the
 /// viewport shows the material.
 pub(crate) fn flatten(image: &paint::Image, colour: [f32; 3]) -> Vec<u8> {
@@ -526,8 +545,14 @@ pub(crate) fn flatten(image: &paint::Image, colour: [f32; 3]) -> Vec<u8> {
 /// The mixed height `height` (over its standard, level) as a
 /// tangent-space normal map: each texel faces away from where the height
 /// rises, by how fast it rises across the surface, red right (+U), green
-/// up (+V, or down with `style.green_down`), blue out.
-pub(crate) fn normal_map(height: &paint::Image, style: NormalStyle) -> Vec<u8> {
+/// up (+V, or down with `style.green_down`), blue out. How big a texel is
+/// comes from the shapes it lies on (decision 0323), where they are known
+/// and cover it; elsewhere from `style`.
+pub(crate) fn normal_map(
+    height: &paint::Image,
+    style: NormalStyle,
+    on: Option<&OnShapes<'_>>,
+) -> Vec<u8> {
     use paint::Channel;
     let size = height.size();
     let h: Vec<f32> = (0..size * size)
@@ -540,22 +565,138 @@ pub(crate) fn normal_map(height: &paint::Image, style: NormalStyle) -> Vec<u8> {
         let c = |v: i64| v.clamp(0, size as i64 - 1) as u32;
         h[(c(y) * size + c(x)) as usize]
     };
-    // Height 0 to 1 is HEIGHT_DEPTH centimetres; a step of two texels is
-    // twice their width.
-    let k = paint::channel::HEIGHT_DEPTH / (2.0 * style.texel_cm.max(1e-4));
+    // How far it rises from one texel to the next, in centimetres (0 to 1
+    // is HEIGHT_DEPTH): right, and up, as rows run down the texture.
+    let rise = |x: u32, y: u32| {
+        let (x, y) = (i64::from(x), i64::from(y));
+        let across = at(x + 1, y) - at(x - 1, y);
+        let up = at(x, y - 1) - at(x, y + 1);
+        Vec2::new(across, up) * paint::channel::HEIGHT_DEPTH / 2.0
+    };
+    let pixel = |slope: Vec2| {
+        let n = Vec3::new(-slope.x, -slope.y, 1.0).normalize();
+        let green = if style.green_down { -n.y } else { n.y };
+        let byte = |v: f32| ((v * 0.5 + 0.5) * 255.0).round().clamp(0.0, 255.0) as u8;
+        [byte(n.x), byte(green), byte(n.z), 255]
+    };
     let mut out = Vec::with_capacity((size * size * 4) as usize);
-    for y in 0..size as i64 {
-        for x in 0..size as i64 {
-            let du = (at(x + 1, y) - at(x - 1, y)) * k;
-            // Rows run down the texture: V rises upward.
-            let dv = (at(x, y - 1) - at(x, y + 1)) * k;
-            let n = glam::Vec3::new(-du, -dv, 1.0).normalize();
-            let green = if style.green_down { -n.y } else { n.y };
-            let byte = |v: f32| ((v * 0.5 + 0.5) * 255.0).round().clamp(0.0, 255.0) as u8;
-            out.extend_from_slice(&[byte(n.x), byte(green), byte(n.z), 255]);
+    for y in 0..size {
+        for x in 0..size {
+            out.extend_from_slice(&pixel(rise(x, y) / style.texel_cm.max(1e-4)));
         }
     }
+    if let Some(on) = on {
+        on.each_triangle(size, |texel, slopes| {
+            covered_texels(size, texel, |x, y| {
+                let i = ((y * size + x) * 4) as usize;
+                out[i..i + 4].copy_from_slice(&pixel(slopes * rise(x, y)));
+            });
+        });
+    }
     out
+}
+
+/// The shapes a material's texture lies on, to know how big its texels
+/// are there.
+pub(crate) struct OnShapes<'a> {
+    pub(crate) objects: &'a [ExportedObject],
+    /// The material's name.
+    pub(crate) material: &'a str,
+    /// The file's units in a centimetre.
+    pub(crate) per_cm: f32,
+}
+
+impl OnShapes<'_> {
+    /// Hands each triangle of the material to `visit`: its corners in
+    /// texels, and what turns a rise in centimetres from one texel to the
+    /// next (right, up) into a slope along its tangent and bitangent.
+    /// Where shapes share texels, the first one's are the last handed out.
+    fn each_triangle(&self, size: u32, mut visit: impl FnMut([Vec2; 3], glam::Mat2)) {
+        let side = size as f32;
+        for object in self.objects.iter().rev() {
+            // Around its pivot when only that was built: its place in the
+            // world has its size.
+            let world = if object.world.polygons.is_empty() {
+                object.pivot
+            } else {
+                glam::Mat4::IDENTITY
+            };
+            let place = glam::Mat4::from_scale(Vec3::splat(1.0 / self.per_cm)) * world;
+            material_triangles(object, self.material, |shape, corners, uvs| {
+                let points =
+                    corners.map(|c| place.transform_point3(shape.points[c.point as usize]));
+                let Some(slopes) = slopes_on(points, uvs, side) else {
+                    return;
+                };
+                let texel = uvs.map(|uv| Vec2::new(uv.x * side, (1.0 - uv.y) * side));
+                for shift in paint::surface::tile_shifts(&texel, side) {
+                    visit(texel.map(|p| p + shift), slopes);
+                }
+            });
+        }
+    }
+}
+
+/// What turns a rise from one texel to the next (right, up) into a slope
+/// along the tangent (the way right runs) and the bitangent (square to it,
+/// on the side up is), on a triangle with its corners at `points` and
+/// `uvs`, the texture `side` texels across. `None` without area.
+fn slopes_on(points: [Vec3; 3], uvs: [Vec2; 3], side: f32) -> Option<glam::Mat2> {
+    let (e1, e2) = (points[1] - points[0], points[2] - points[0]);
+    let (d1, d2) = ((uvs[1] - uvs[0]) * side, (uvs[2] - uvs[0]) * side);
+    let det = d1.perp_dot(d2);
+    if det.abs() < 1e-9 {
+        return None;
+    }
+    // How far a texel right, and a texel up, goes over the surface.
+    let right = (e1 * d2.y - e2 * d1.y) / det;
+    let up = (e2 * d1.x - e1 * d2.x) / det;
+    let tangent = right.normalize_or_zero();
+    let along = up.dot(tangent);
+    let square = (up - tangent * along).length();
+    let wide = right.length();
+    if !(wide > 1e-6 && square > 1e-6 && (wide + square + along).is_finite()) {
+        return None;
+    }
+    // The rise right is all along the tangent; the rise up holds some of
+    // it where the texture leans.
+    Some(glam::Mat2::from_cols(
+        Vec2::new(1.0 / wide, -along / (wide * square)),
+        Vec2::new(0.0, 1.0 / square),
+    ))
+}
+
+/// Hands each triangle of `object` in `material` to `visit`, with its
+/// corners and their UVs.
+fn material_triangles(
+    object: &ExportedObject,
+    material: &str,
+    mut visit: impl FnMut(&super::ExportMesh, [super::ExportCorner; 3], [Vec2; 3]),
+) {
+    let shape = object.built();
+    if shape.uvs.is_empty() {
+        return;
+    }
+    for polygon in &shape.polygons {
+        let used = object
+            .materials
+            .get(polygon.material as usize)
+            .is_some_and(|m| m.name == material);
+        if !used || polygon.corners.len() < 3 {
+            continue;
+        }
+        let uv = |c: super::ExportCorner| c.uv.and_then(|i| shape.uvs.get(i as usize).copied());
+        for k in 1..polygon.corners.len() - 1 {
+            let corners = [
+                polygon.corners[0],
+                polygon.corners[k],
+                polygon.corners[k + 1],
+            ];
+            if let [Some(a), Some(b), Some(c)] = corners.map(uv) {
+                visit(shape, corners, [a, b, c]);
+            }
+        }
+    }
 }
 
 /// Which texels of a `size`-pixel texture `objects`' polygons of
@@ -564,40 +705,21 @@ pub(crate) fn coverage(objects: &[ExportedObject], material: &str, size: u32) ->
     let side = size as f32;
     let mut covered = vec![false; (size * size) as usize];
     for object in objects {
-        let shape = object.built();
-        if shape.uvs.is_empty() {
-            continue;
-        }
-        for polygon in &shape.polygons {
-            let used = object
-                .materials
-                .get(polygon.material as usize)
-                .is_some_and(|m| m.name == material);
-            if !used || polygon.corners.len() < 3 {
-                continue;
+        material_triangles(object, material, |_, _, uvs| {
+            let whole = uvs.map(|uv| Vec2::new(uv.x * side, (1.0 - uv.y) * side));
+            for shift in paint::surface::tile_shifts(&whole, side) {
+                covered_texels(size, whole.map(|p| p + shift), |x, y| {
+                    covered[(y * size + x) as usize] = true;
+                });
             }
-            let uv = |k: usize| {
-                let c = polygon.corners[k];
-                c.uv.and_then(|i| shape.uvs.get(i as usize).copied())
-                    .map(|uv| Vec2::new(uv.x * side, (1.0 - uv.y) * side))
-            };
-            for k in 1..polygon.corners.len() - 1 {
-                let (Some(a), Some(b), Some(c)) = (uv(0), uv(k), uv(k + 1)) else {
-                    continue;
-                };
-                let whole = [a, b, c];
-                for shift in paint::surface::tile_shifts(&whole, side) {
-                    fill_triangle(&mut covered, size, whole.map(|p| p + shift));
-                }
-            }
-        }
+        });
     }
     covered
 }
 
-/// Marks the texels whose middles `t` (texel space) covers, and those
-/// along its edges.
-fn fill_triangle(covered: &mut [bool], size: u32, t: [Vec2; 3]) {
+/// Hands the texels whose middles `t` (texel space) covers, and those
+/// along its edges, to `visit`.
+fn covered_texels(size: u32, t: [Vec2; 3], mut visit: impl FnMut(u32, u32)) {
     let side = size as f32;
     let lo = (t[0].min(t[1]).min(t[2]) - Vec2::splat(0.5)).max(Vec2::ZERO);
     let hi = (t[0].max(t[1]).max(t[2]) + Vec2::splat(0.5)).min(Vec2::splat(side - 1.0));
@@ -623,7 +745,7 @@ fn fill_triangle(covered: &mut [bool], size: u32, t: [Vec2; 3]) {
                 .iter()
                 .all(|(on, inside)| (p - *on).dot(*inside) >= -0.71)
             {
-                covered[(y * size + x) as usize] = true;
+                visit(x, y);
             }
         }
     }
@@ -711,6 +833,63 @@ mod tests {
         assert_eq!(rgba[(3 * 8 + 5) * 4], 255, "two texels out");
         assert!(!covered[3 * 8 + 6], "not three");
         assert_eq!(rgba[(3 * 8 + 6) * 4], 0);
+    }
+
+    /// A slope on a leaning, stretched triangle is the one its raised
+    /// surface really has, read as an engine reads it.
+    #[test]
+    fn slopes_are_those_of_the_raised_surface_whatever_the_uvs() {
+        let points = [
+            Vec3::new(3.0, 1.0, 2.0),
+            Vec3::new(40.0, 7.0, -9.0),
+            Vec3::new(12.0, 55.0, 20.0),
+        ];
+        let out = (points[1] - points[0])
+            .cross(points[2] - points[0])
+            .normalize();
+        for uvs in [
+            [
+                Vec2::new(0.0, 0.0),
+                Vec2::new(0.5, 0.1),
+                Vec2::new(0.2, 0.9),
+            ],
+            // Mirrored, and squeezed to a sliver.
+            [
+                Vec2::new(0.9, 0.0),
+                Vec2::new(0.1, 0.0),
+                Vec2::new(0.8, 0.9),
+            ],
+            [
+                Vec2::new(0.0, 0.0),
+                Vec2::new(0.0, 0.01),
+                Vec2::new(0.7, 0.3),
+            ],
+        ] {
+            let slopes = slopes_on(points, uvs, 256.0).unwrap();
+            // A height rising steadily: so much a texel right and up.
+            let rise = Vec2::new(0.02, -0.07);
+            let slope = slopes * rise;
+            // The surface raised by it at each corner, and its normal.
+            let texel = uvs.map(|uv| uv * 256.0);
+            let raised = [0, 1, 2].map(|k| points[k] + out * rise.dot(texel[k]));
+            let real = (raised[1] - raised[0])
+                .cross(raised[2] - raised[0])
+                .normalize();
+            let (d1, d2) = (texel[1] - texel[0], texel[2] - texel[0]);
+            let (e1, e2) = (points[1] - points[0], points[2] - points[0]);
+            let det = d1.perp_dot(d2);
+            let tangent = ((e1 * d2.y - e2 * d1.y) / det).normalize();
+            let up = (e2 * d1.x - e1 * d2.x) / det;
+            let side = out.cross(tangent);
+            let bitangent = side * side.dot(up).signum();
+            let read = (out - tangent * slope.x - bitangent * slope.y).normalize();
+            assert!(read.dot(real) > 0.9999, "{uvs:?}: {read}, not {real}");
+        }
+        // No area on the texture, or in the world: nothing to say.
+        assert!(slopes_on(points, [Vec2::ZERO; 3], 256.0).is_none());
+        let uvs = [Vec2::ZERO, Vec2::X, Vec2::Y];
+        assert!(slopes_on([Vec3::ONE; 3], uvs, 256.0).is_none());
+        assert!(slopes_on([Vec3::NAN; 3], uvs, 256.0).is_none());
     }
 
     #[test]

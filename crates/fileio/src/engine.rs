@@ -301,11 +301,9 @@ pub fn export_kit(
             document,
             &objects,
             texture_format,
-            options.padding,
             &stem,
-            options.packing,
             format == ExportFormat::Glb,
-            options.green_down,
+            &options,
         );
         let result = crate::export::write_files_with(
             &objects, format, &options, generator, &file_name, &textures,

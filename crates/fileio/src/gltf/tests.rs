@@ -640,6 +640,10 @@ fn files_for_outside_checkers() {
     let coloured = crate::export::vertex_colour_tests::red_and_green();
     write("vertex-colours.glb", &coloured, &plain);
 
+    // A turned shape inside an unevenly scaled one (decision 0323).
+    let leaning = crate::export::leaning_tests::inside(glam::Vec3::new(3.0, 1.0, 1.0));
+    write("leaning.glb", &leaning.0, &plain);
+
     // Curves' solids (decision 0138): a pipe swept round a spiral, a
     // lathed vase from a part turn, and a line, which goes out as nothing.
     let mut curves = Document::new();

@@ -8,12 +8,21 @@
 //! too.
 
 use super::{ExportCorner, ExportMesh, ExportPolygon, ExportedObject};
-use glam::Vec3;
+use glam::{Mat3, Vec3};
 use scene::{Collision, Material, Outline};
 
 /// `shape` as an outline shell `width` thick (in the file's units):
-/// pushed out, turned inside out, normals facing in, no UVs.
-pub(crate) fn shell(shape: &ExportMesh, width: f32) -> ExportMesh {
+/// pushed out, turned inside out, normals facing in, no UVs. `size` is
+/// what a node still turns and scales the shape by: the shell is as thick
+/// after it as asked for, however the object is scaled (decision 0323).
+pub(crate) fn shell(shape: &ExportMesh, width: f32, size: Mat3) -> ExportMesh {
+    // Squashed flat: no way back from the world to the shape.
+    let size = if size.determinant().abs() > 1e-12 {
+        size
+    } else {
+        Mat3::IDENTITY
+    };
+    let (back, normals_out) = (size.inverse(), size.inverse().transpose());
     let mut sums = vec![Vec3::ZERO; shape.points.len()];
     for polygon in &shape.polygons {
         let points: Vec<Vec3> = polygon
@@ -45,7 +54,7 @@ pub(crate) fn shell(shape: &ExportMesh, width: f32) -> ExportMesh {
         .points
         .iter()
         .zip(&directions)
-        .map(|(p, d)| *p + *d * width)
+        .map(|(p, d)| *p + back * (normals_out * *d).normalize_or_zero() * width)
         .collect();
     // One normal per point, facing in: the shell's inside is what shows.
     let normals = directions
@@ -102,8 +111,8 @@ pub(crate) fn outline_objects(objects: &[ExportedObject], scale: f32) -> Vec<Exp
             let width = outline.width * scale;
             Some(ExportedObject {
                 name: format!("{}-outline", o.name),
-                world: shell(&o.world, width),
-                local: shell(&o.local, width),
+                world: shell(&o.world, width, Mat3::IDENTITY),
+                local: shell(&o.local, width, Mat3::from_mat4(o.pivot)),
                 materials: vec![material(&outline)],
                 collision: Collision::None,
                 collision_parts: Vec::new(),
@@ -116,8 +125,9 @@ pub(crate) fn outline_objects(objects: &[ExportedObject], scale: f32) -> Vec<Exp
 }
 
 /// A Godot outline shader (decision 0201), for a material's Next Pass:
-/// draws the mesh again pushed out along its normals by `width` (metres),
-/// back faces only, unlit in the outline's colour. `generator` names the
+/// draws the mesh again pushed out along its normals by `width` (metres in
+/// the world, however the object is scaled), back faces only, unlit in the
+/// outline's colour. `generator` names the
 /// app on its first line, so a later export may replace it.
 pub(crate) fn godot_shader(generator: &str, outline: &Outline) -> String {
     let [r, g, b] = outline.colour.map(|c| f32::from(c) / 255.0);
@@ -132,7 +142,8 @@ pub(crate) fn godot_shader(generator: &str, outline: &Outline) -> String {
          uniform vec4 colour : source_color = vec4({r:.4}, {g:.4}, {b:.4}, 1.0);\n\
          \n\
          void vertex() {{\n\
-         \tVERTEX += NORMAL * width;\n\
+         \tvec3 out_there = normalize(MODEL_NORMAL_MATRIX * NORMAL);\n\
+         \tVERTEX += inverse(mat3(MODEL_MATRIX)) * out_there * width;\n\
          }}\n\
          \n\
          void fragment() {{\n\
@@ -174,7 +185,7 @@ mod tests {
 
     #[test]
     fn a_shell_is_pushed_out_and_turned_inside_out() {
-        let s = shell(&square(), 0.5);
+        let s = shell(&square(), 0.5, Mat3::IDENTITY);
         assert_eq!(s.points[0], Vec3::new(0.0, 0.0, 0.5));
         assert_eq!(s.normals[0], -Vec3::Z);
         let corners: Vec<u32> = s.polygons[0].corners.iter().map(|c| c.point).collect();

@@ -361,11 +361,12 @@ fn the_export_window_says_when_a_graph_material_is_still_being_made() {
         doc,
         &objects,
         fileio::export::TextureFormat::Png,
-        8,
         "model",
-        fileio::export::ChannelPacking::Standard,
         true,
-        false,
+        &fileio::export::ExportOptions {
+            padding: 8,
+            ..Default::default()
+        },
     );
     let maps: Vec<_> = textures.iter().map(|t| t.map).collect();
     use fileio::export::TextureMap::*;
