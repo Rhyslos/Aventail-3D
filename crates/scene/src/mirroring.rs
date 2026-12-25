@@ -30,7 +30,7 @@ use std::collections::BTreeSet;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Both {
     /// One edit on the elements of both sides.
-    Together(Operation),
+    Together(Box<Operation>),
     /// The edit, then these mirrored copies of it.
     Copies(Vec<Operation>),
 }
@@ -180,7 +180,7 @@ pub(crate) fn both_sides(op: &Operation, mesh: &Mesh, mirror: &Mirror) -> Both {
     let all_points = |p: &[VertexId]| with_mirrors(p, sides.iter().flat_map(|s| s.points(p)));
     let all_edges = |e: &[EdgeKey]| with_mirrors(e, sides.iter().flat_map(|s| s.edges(e)));
     let all_faces = |f: &[FaceId]| with_mirrors(f, sides.iter().flat_map(|s| s.faces(f)));
-    let together = |op: Operation| Both::Together(op);
+    let together = |op: Operation| Both::Together(Box::new(op));
     match op {
         Operation::ExtrudePolygons {
             faces,

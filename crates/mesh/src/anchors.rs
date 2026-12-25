@@ -679,9 +679,7 @@ impl<'a> Finder<'a> {
         let mut out = Vec3::ZERO;
         for i in 0..3 {
             let size = then.size()[i];
-            out[i] = if size <= 1e-6 {
-                now.min[i] + (p[i] - then.min[i])
-            } else if !whole && p[i] < then.min[i] {
+            out[i] = if size <= 1e-6 || (!whole && p[i] < then.min[i]) {
                 now.min[i] + (p[i] - then.min[i])
             } else if !whole && p[i] > then.max[i] {
                 now.max[i] + (p[i] - then.max[i])

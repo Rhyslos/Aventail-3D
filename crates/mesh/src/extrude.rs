@@ -1087,7 +1087,7 @@ pub fn extrude_bent(
         }
     }
     let parts = if bend.radius > 0.0 { bend.rows() } else { 1 };
-    name_rings(mesh, &follow, parts as usize, original.face_slots().len());
+    name_rings(mesh, &follow, parts, original.face_slots().len());
     let angle = bend.angle.to_radians();
     let rows = bend.rows();
     for ((piece, turn), follow) in pieces.iter().zip(&follow) {

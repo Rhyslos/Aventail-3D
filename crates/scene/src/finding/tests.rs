@@ -301,9 +301,12 @@ fn key(mesh: &Mesh, points: &[VertexId]) -> Key {
     out
 }
 
+/// Elements of one kind by their keys, each with its points.
+type Elements = BTreeMap<Key, (Element, Vec<VertexId>)>;
+
 /// Every point, edge and polygon of `mesh`, by its key and with its points;
 /// those on one spot with another are left out.
-fn everything(mesh: &Mesh) -> Vec<(ElementKind, BTreeMap<Key, (Element, Vec<VertexId>)>)> {
+fn everything(mesh: &Mesh) -> Vec<(ElementKind, Elements)> {
     let list = |all: Vec<(Element, Vec<VertexId>)>| {
         let mut out = BTreeMap::new();
         let mut twice = BTreeSet::new();

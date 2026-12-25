@@ -2,7 +2,7 @@
 //! under many later ones, each of which looks for its elements again
 //! (decision 0324). Run by hand:
 //! `cargo test -p scene --release --test refind_speed -- --ignored --nocapture`.
-#![allow(missing_docs)]
+#![allow(missing_docs, clippy::unwrap_used)]
 
 use glam::Vec3;
 use mesh::{Anchors, EdgeKey, ElementKind, FaceId, Mesh, VertexId};
