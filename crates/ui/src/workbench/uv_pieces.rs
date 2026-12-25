@@ -560,6 +560,7 @@ impl Workbench {
     pub(super) fn undo_with_lattice(&mut self) -> Option<String> {
         let place = self.history_place();
         let what = self.document.undo()?;
+        self.making.went_back = true;
         if let Some(l) = &mut self.lattice
             && l.grabbed.is_none()
             && l.done.last().is_some_and(|d| d.place == place)
@@ -575,6 +576,7 @@ impl Workbench {
     /// it left them when it was a lattice drag. Returns what was redone.
     pub(super) fn redo_with_lattice(&mut self) -> Option<String> {
         let what = self.document.redo()?;
+        self.making.went_back = true;
         let place = self.history_place();
         if let Some(l) = &mut self.lattice
             && l.grabbed.is_none()

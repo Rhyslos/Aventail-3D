@@ -52,7 +52,7 @@ impl Workbench {
             Some(StaysAwake::Closing)
         } else if self.scripts.is_running() || self.scripts.moments.busy() {
             Some(StaysAwake::RunningScript)
-        } else if self.long_work.busy() {
+        } else if self.long_work.busy() || self.making.behind() {
             Some(StaysAwake::LongWork)
         } else {
             None

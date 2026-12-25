@@ -472,6 +472,8 @@ pub struct Workbench {
     following: paint_following::Following,
     /// Long work done away from the interface thread (decision 0330).
     long_work: long_work::LongWork,
+    /// Layers being made from their settings.
+    making: paint_gradients::Making,
     /// The Edges switch ticked by the modes (decision 0220).
     edges_switch: edges_switch::EdgesSwitch,
     /// The texture sets' baked maps (decision 0192).
@@ -745,6 +747,7 @@ impl Workbench {
             sculpting: sculpting::Sculpting::default(),
             following: Default::default(),
             long_work: Default::default(),
+            making: Default::default(),
             edges_switch: Default::default(),
             bakes: Default::default(),
             graph_fills: Default::default(),
@@ -1273,13 +1276,17 @@ impl Workbench {
         if self.follow_paint(&summary.drawing, button_down) {
             ui.ctx().request_repaint();
         }
-        self.update_bakes(&summary.drawing, ui.ctx());
-        self.make_gradients(&summary.drawing, ui.ctx());
-        self.update_graph_fills(&summary.drawing, ui.ctx());
-        self.carry_out_seam_asks(&summary.drawing);
-        self.update_seam_blends(&summary.drawing, ui.ctx());
+        self.make_gradients(&summary.drawing);
+        // What looks at painted shapes' surfaces waits until they are
+        // ready (decision 0330).
+        if self.surfaces_ready(&summary.drawing, button_down) {
+            self.update_bakes(&summary.drawing, ui.ctx());
+            self.update_graph_fills(&summary.drawing, ui.ctx());
+            self.carry_out_seam_asks(&summary.drawing);
+            self.update_seam_blends(&summary.drawing, ui.ctx());
+            self.update_look_wrong(&summary.drawing);
+        }
         self.open_graph_from_paint();
-        self.update_look_wrong(&summary.drawing);
         self.update_shared_paint(ui.ctx());
         self.place_gizmo(&summary.drawing);
         self.place_drag_tool();
@@ -1816,6 +1823,8 @@ pub(crate) mod look_wrong;
 mod loop_cut;
 #[cfg(test)]
 mod loop_cut_tests;
+#[cfg(test)]
+mod making_tests;
 #[cfg(test)]
 mod mask_fill_tests;
 #[cfg(test)]

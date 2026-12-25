@@ -81,8 +81,9 @@ impl AllTabParts {
         for (id, workbench) in tabs.iter_mut() {
             if let Some(parts) = self.parts.get_mut(&id) {
                 // Paint behind its shapes (decision 0330): the copy from
-                // before the change it follows is the one to keep.
+                // before the change it follows is the one to write.
                 if workbench.paint_is_behind() {
+                    parts.snapshots.half_way();
                     continue;
                 }
                 let unsaved = workbench.has_unsaved_changes();
@@ -215,12 +216,13 @@ impl AllTabParts {
                 continue;
             };
             parts.backups.update(workbench);
-            // As above.
-            if workbench.paint_is_behind() {
-                continue;
-            }
             let unsaved = workbench.has_unsaved_changes();
-            if let Some(due) = parts.snapshots.update(workbench.document(), unsaved, now) {
+            let due = if workbench.paint_is_behind() {
+                Some(parts.snapshots.half_way())
+            } else {
+                parts.snapshots.update(workbench.document(), unsaved, now)
+            };
+            if let Some(due) = due {
                 wait = Some(wait.map_or(due, |w| w.min(due)));
             }
         }

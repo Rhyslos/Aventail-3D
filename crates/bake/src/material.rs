@@ -34,18 +34,11 @@ pub fn material(sources: &[Source<'_>], fill: &MaterialFill) -> Option<MadeMater
     let metal = grey(fill.metal);
     for source in sources {
         let texels = texels::covered(source.surface, source.slots, size);
-        let values = mesh::parallel::in_parallel(texels.len(), |range| {
-            texels[range]
-                .iter()
-                .map(|t| (t.x, t.y, at(fill, t.at, t.shading)))
-                .collect::<Vec<_>>()
-        });
-        for part in values {
-            for (x, y, (v, rough)) in part {
-                out.colour.set_pixel(x, y, mix(fill.colour, fill.second, v));
-                out.roughness.set_pixel(x, y, grey(rough));
-                out.metal.set_pixel(x, y, metal);
-            }
+        let values = crate::each_texel(&texels, |t| (t.x, t.y, at(fill, t.at, t.shading)))?;
+        for (x, y, (v, rough)) in values {
+            out.colour.set_pixel(x, y, mix(fill.colour, fill.second, v));
+            out.roughness.set_pixel(x, y, grey(rough));
+            out.metal.set_pixel(x, y, metal);
         }
     }
     Some(out)

@@ -252,13 +252,36 @@ pub fn gradient(sources: &[Source<'_>], gradient: &paint::Gradient) -> Option<Im
         // its own low side to its own high side (decision 0199).
         let groups = groups::of(source.surface, source.slots, gradient.span);
         let boxes = groups::bounds(source.surface, &groups);
-        for t in texels::covered(source.surface, source.slots, size) {
+        let texels = texels::covered(source.surface, source.slots, size);
+        let values = each_texel(&texels, |t| {
             let (lo, hi) = boxes[groups.of_triangle[t.triangle as usize] as usize];
             let span = (hi[axis] - lo[axis]).max(1e-6);
-            image.set_pixel(t.x, t.y, gradient.at((t.at[axis] - lo[axis]) / span));
+            gradient.at((t.at[axis] - lo[axis]) / span)
+        })?;
+        for (t, value) in texels.iter().zip(values) {
+            image.set_pixel(t.x, t.y, value);
         }
     }
     Some(image)
+}
+
+/// How many texels are worked out before asking whether to stop.
+const TEXELS_AT_A_TIME: usize = 4096;
+
+/// `of` each of `texels`, in order, on every core, watched
+/// ([`mesh::watch`]): `None` once the work is asked to stop.
+fn each_texel<T: Send>(
+    texels: &[texels::Texel],
+    of: impl Fn(&texels::Texel) -> T + Sync,
+) -> Option<Vec<T>> {
+    let parts = texels.len().div_ceil(TEXELS_AT_A_TIME);
+    mesh::watch::expect(parts);
+    let done = mesh::watch::each(parts, 2, |i| {
+        let from = i * TEXELS_AT_A_TIME;
+        let part = &texels[from..(from + TEXELS_AT_A_TIME).min(texels.len())];
+        part.iter().map(&of).collect::<Vec<T>>()
+    })?;
+    Some(done.into_iter().flatten().collect())
 }
 
 /// The box around `surface`'s triangles in `slots`.

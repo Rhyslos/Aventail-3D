@@ -312,3 +312,73 @@ fn a_fault_again_and_again_leaves_a_few_copies_and_never_two_of_the_same() {
     assert!(found[0].copies[0].emergency);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The painted cube, and its paint's top left texel.
+fn painted(shade: u8) -> Document {
+    let mut doc = cube();
+    let mut set = paint::TextureSet::new(64).unwrap();
+    let mut image = paint::Image::new(64).unwrap();
+    image.set_pixel(0, 0, [shade, 0, 0, 255]);
+    set.layers.push(paint::Layer::paint("Paint", image));
+    doc.execute(scene::Command::SetTextureSet {
+        material: "Default".into(),
+        set: Some(set),
+    })
+    .unwrap();
+    doc
+}
+
+/// Changes the cube's shape, its paint not moved with it.
+fn change_shape(doc: &mut Document) {
+    let id = doc.scene().children(None)[0];
+    let params = mesh::CubeParams {
+        segments: [3, 3, 3],
+        ..Default::default()
+    };
+    doc.execute(scene::Command::SetPrimitive {
+        ids: vec![id],
+        primitive: scene::Primitive::Cube(params),
+    })
+    .unwrap();
+}
+
+/// What a crash now leaves behind, opened again.
+fn after_a_crash(snapshots: &Snapshots) -> Document {
+    let path = snapshots.emergency().write_now(HOOK_WAIT).expect("a copy");
+    fileio::project::open(&path).expect("it opens")
+}
+
+fn polygons(doc: &Document) -> usize {
+    let id = doc.scene().children(None)[0];
+    doc.scene().evaluated(id).unwrap().mesh.face_count()
+}
+
+#[test]
+fn a_crash_while_paint_is_moved_leaves_the_last_whole_state() {
+    let _one = crate::one_at_a_time();
+    let root = root("half-way");
+    let session = Session::start(&root).unwrap();
+    // The work before the change saved, and not.
+    for unsaved in [false, true] {
+        let mut snapshots = Snapshots::new(Emergency::new());
+        snapshots
+            .emergency()
+            .set_folder(Some(session.folder().to_path_buf()));
+        let start = Instant::now();
+        let mut doc = painted(200);
+        assert_eq!(snapshots.update(&doc, unsaved, start), None);
+        change_shape(&mut doc);
+        assert_eq!(snapshots.half_way(), SNAPSHOT_EVERY);
+        snapshots.half_way();
+        let left = after_a_crash(&snapshots);
+        assert_eq!(polygons(&left), 6, "the shape its paint belongs to");
+        let set = left.scene().paint().set("Default").unwrap();
+        let texel = set.layers[0].image().unwrap().pixel(0, 0);
+        assert_eq!(texel, [200, 0, 0, 255]);
+        // The paint in: the change is rescued from now on.
+        assert_eq!(snapshots.update(&doc, true, start + SNAPSHOT_EVERY), None);
+        assert_eq!(polygons(&after_a_crash(&snapshots)), 54);
+    }
+    drop(session);
+    let _ = std::fs::remove_dir_all(&root);
+}

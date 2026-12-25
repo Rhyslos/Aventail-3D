@@ -31,24 +31,24 @@
 //! when the step is redone.
 
 use super::Workbench;
+use super::brush_surfaces::PaintedShape;
+use super::paint_gradients::MadePart;
 use crate::background::Task;
 use crate::drawing::SceneDrawing;
 use crate::text::tr;
-use paint::{PaintSurface, TextureSet};
+use paint::TextureSet;
 use scene::{ObjectId, Protected, StepId};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// The shapes using a material: each one's id, its surface, and its slots
-/// with that material.
-type Shapes = Vec<(u64, Arc<PaintSurface>, Vec<u32>)>;
+/// The shapes using a material.
+type Shapes = Vec<PaintedShape>;
 
 /// What a texture set was last seen with.
 #[derive(Debug)]
 struct Seen {
     set: Arc<TextureSet>,
-    key: u64,
     shapes: Shapes,
     /// A change was made whose shape isn't known yet.
     waiting: bool,
@@ -65,17 +65,29 @@ pub(super) struct Following {
     /// The drawing last looked at, while some shape in it isn't known yet:
     /// looked at again when the drawing changes.
     unsettled: Option<u64>,
-    /// Per material, the last time paint moved: the layout it moved from,
-    /// the set before and the set after. A change back to that layout
+    /// Per material, the last time paint moved: the layout of the shapes
+    /// that changed as it was before, the set before and the set after. A change back to that layout
     /// while the set is still the one after (Subdivide turned off again,
     /// say) gives the set before back, exactly and at once, rather than
     /// moving the paint a second time (slow on a dense shape, and each
     /// move blurs a little; a review found both).
     last_move: HashMap<String, (u64, Arc<TextureSet>, Arc<TextureSet>)>,
-    /// Work that was stopped because its step was undone: the paint, the
-    /// layout and the texture size it was to follow. Redoing the step
-    /// brings back just those, and the work is done then.
-    owed: Vec<(Arc<TextureSet>, u64, u32)>,
+    /// Work that was stopped because its step was undone: the step and the
+    /// paint it left. Redoing the step brings back just those, and the
+    /// work is done then.
+    owed: Vec<(Option<StepId>, Arc<TextureSet>)>,
+}
+
+impl Following {
+    /// Whether `document` has a change whose paint hasn't been looked at
+    /// yet: its shape isn't known (a heavy modifier), or a button is still
+    /// held.
+    pub(super) fn is_behind(&self, document: &scene::Document) -> bool {
+        self.seen.values().any(|s| s.waiting)
+            || (self.revision.is_some()
+                && !self.seen.is_empty()
+                && self.changes != document.changes_made())
+    }
 }
 
 /// How many stopped pieces of work are remembered, the newest.
@@ -88,20 +100,29 @@ pub(super) struct PaintWork {
     material: String,
     /// The step of the change it follows.
     step: Option<StepId>,
-    /// The paint it started from, the layout it is moved from, and what
-    /// it will fit: the shapes, their layout and the texture size.
+    /// The paint it started from, and the shapes it will fit.
     set: Arc<TextureSet>,
-    from: u64,
-    key: u64,
     shapes: Shapes,
-    size: u32,
     /// Whether the shapes changed, not only the texture size.
     moves: bool,
     /// What keeps the paint and the shapes as they are.
     protection: u64,
     /// Another change was made since, which may concern it.
     changed_since: bool,
-    pub(super) task: Task<Option<(TextureSet, bool)>>,
+    pub(super) task: Task<CaughtUp>,
+}
+
+/// What bringing paint up to date came to.
+#[derive(Debug)]
+pub(super) struct CaughtUp {
+    /// The paint, if it changed.
+    set: Option<TextureSet>,
+    /// If it moved with its polygons, the layout it moved from.
+    moved_from: Option<u64>,
+    /// The shapes it fits now, with the surfaces made for it.
+    shapes: Shapes,
+    /// The layers made from their settings, to keep.
+    made: Vec<Arc<MadePart>>,
 }
 
 impl PaintWork {
@@ -183,37 +204,41 @@ impl Workbench {
                 self.following.unsettled = Some(drawing.version);
                 continue;
             }
-            let mut shapes = Vec::new();
-            for (id, slots) in users {
-                if let Some(surface) = self.real_surface(drawing, id) {
-                    shapes.push((id.get(), surface, slots));
-                }
-            }
-            let key = paint::follow::layout_key(&view(&shapes));
+            let mut shapes = self.painted_shapes(&material, drawing);
             // The project's texture size changed: the set follows it,
             // painted again from its strokes where it can be (decision
             // 0191).
             let size = self.document.scene().texture().size;
             let seen = self.following.seen.get(&material);
+            // What was made for a shape that is the same serves again.
+            for shape in shapes.iter_mut().filter(|s| s.surface.is_none()) {
+                let before = seen.iter().flat_map(|s| &s.shapes);
+                shape.surface = before
+                    .filter(|was| was.lies_as(shape) && was.hardness == shape.hardness)
+                    .find_map(|was| was.surface.clone());
+            }
+            let step = self.document.last_change();
             let fresh_change = fresh_change
                 || seen.is_some_and(|s| s.waiting)
                 || self
                     .following
                     .owed
                     .iter()
-                    .any(|(s, k, n)| Arc::ptr_eq(s, &set) && *k == key && *n == size);
+                    .any(|(s, before)| *s == step && Arc::ptr_eq(before, &set));
             let from = seen
-                .filter(|s| fresh_change && Arc::ptr_eq(&s.set, &set) && s.key != key)
-                .map(|s| (s.key, s.shapes.clone()));
+                .filter(|s| fresh_change && Arc::ptr_eq(&s.set, &set))
+                .map(|s| s.shapes.clone())
+                .filter(|was| {
+                    was.len() != shapes.len() || was.iter().zip(&shapes).any(|(a, b)| !a.lies_as(b))
+                });
             if from.is_some() || (fresh_change && set.size != size) {
-                self.start_paint(material, set, from, (key, shapes), size);
+                self.start_paint(material, set, from, shapes, size);
                 continue;
             }
             self.following.seen.insert(
                 material,
                 Seen {
                     set,
-                    key,
                     shapes,
                     waiting: false,
                 },
@@ -225,42 +250,38 @@ impl Workbench {
     }
 
     /// Starts bringing `material`'s paint, `set`, up to date: moved from
-    /// the shapes `from` to `shapes` (with their layouts), and made `size`
-    /// pixels across.
+    /// the shapes `from` to `shapes` if those lie elsewhere on the texture,
+    /// and made `size` pixels across.
     fn start_paint(
         &mut self,
         material: String,
         set: Arc<TextureSet>,
-        from: Option<(u64, Shapes)>,
-        (key, shapes): (u64, Shapes),
+        from: Option<Shapes>,
+        shapes: Shapes,
         size: u32,
     ) {
         let back = self
             .following
             .last_move
             .get(&material)
-            .filter(|(before, _, after)| {
-                *before == key && from.is_some() && Arc::ptr_eq(after, &set)
-            })
-            .map(|(_, before, _)| Arc::clone(before));
+            .filter(|(_, _, after)| from.is_some() && Arc::ptr_eq(after, &set))
+            .map(|(layout, before, _)| (*layout, Arc::clone(before)));
         let protection = self
             .document
             .protect(self.kept_for_paint(&material, &shapes));
-        let (moves, from_key) = (from.is_some(), from.as_ref().map_or(key, |(k, _)| *k));
+        let moves = from.is_some();
         let first = self.long_work.first.clone();
         let (start, to) = (Arc::clone(&set), shapes.clone());
+        let made = self.making.kept();
         let task = Task::start(move || {
             first.run();
-            catch_up(&start, back, from.map(|(_, s)| s), &to, size)
+            catch_up(&start, back, from, to, size, made)
         });
         self.long_work.paint.push(PaintWork {
             material,
             step: self.document.last_change(),
             set,
-            from: from_key,
-            key,
             shapes,
-            size,
             moves,
             protection,
             changed_since: false,
@@ -272,13 +293,7 @@ impl Workbench {
     /// `shapes`: the paint, the shapes and what they are made from.
     fn kept_for_paint(&self, material: &str, shapes: &Shapes) -> Protected {
         let scene = self.document.scene();
-        let painted: BTreeSet<u64> = shapes.iter().map(|(id, ..)| *id).collect();
-        let mut kept: BTreeSet<ObjectId> = scene
-            .walk()
-            .into_iter()
-            .map(|(id, _)| id)
-            .filter(|id| painted.contains(&id.get()))
-            .collect();
+        let mut kept: BTreeSet<ObjectId> = shapes.iter().map(|s| s.id).collect();
         for id in kept.clone() {
             kept.extend(scene.shape_made_from(id));
         }
@@ -320,14 +335,21 @@ impl Workbench {
                 at += 1;
                 continue;
             };
-            let work = self.long_work.paint.remove(at);
+            let mut work = self.long_work.paint.remove(at);
             self.document.unprotect(work.protection);
             changed |= match done {
-                Ok(Some((set, moved))) => self.land_paint(work, set, moved),
-                Ok(None) => {
-                    let set = Arc::clone(&work.set);
-                    self.paint_is_up_to_date(work, set);
-                    false
+                Ok(done) => {
+                    self.keep_surfaces(&done.shapes);
+                    self.making.keep(done.made);
+                    work.shapes = done.shapes;
+                    match done.set {
+                        Some(set) => self.land_paint(work, set, done.moved_from),
+                        None => {
+                            let set = Arc::clone(&work.set);
+                            self.paint_is_up_to_date(work, set);
+                            false
+                        }
+                    }
                 }
                 Err(why) => {
                     self.note = Some(crate::trf!("Couldn't move the paint: {}.", why));
@@ -341,8 +363,8 @@ impl Workbench {
     }
 
     /// Puts `set`, what `work` came to, into the step it belongs to.
-    /// `moved`: it moved with its polygons.
-    fn land_paint(&mut self, work: PaintWork, set: TextureSet, moved: bool) -> bool {
+    /// `moved_from`: the layout it moved from, if it did.
+    fn land_paint(&mut self, work: PaintWork, set: TextureSet, moved_from: Option<u64>) -> bool {
         let command = scene::Command::SetTextureSet {
             material: work.material.clone(),
             set: Some(set),
@@ -353,14 +375,14 @@ impl Workbench {
                 if let Some(after) = self.document.scene().paint().set(&work.material) {
                     now = Arc::clone(after);
                 }
-                if moved {
+                if let Some(from) = moved_from {
                     self.note = Some(
                         tr("The paint moved with its polygons (one undo takes both back).")
                             .to_string(),
                     );
                     self.following.last_move.insert(
                         work.material.clone(),
-                        (work.from, Arc::clone(&work.set), Arc::clone(&now)),
+                        (from, Arc::clone(&work.set), Arc::clone(&now)),
                     );
                 }
                 true
@@ -381,7 +403,6 @@ impl Workbench {
             work.material,
             Seen {
                 set,
-                key: work.key,
                 shapes: work.shapes,
                 waiting: work.changed_since,
             },
@@ -408,52 +429,84 @@ impl Workbench {
         self.long_work.paint = kept;
         for work in gone {
             self.document.unprotect(work.protection);
-            self.following.owed.push((work.set, work.key, work.size));
+            self.following.owed.push((work.step, work.set));
         }
         let more = self.following.owed.len().saturating_sub(OWED);
         self.following.owed.drain(..more);
     }
 }
 
-/// `set` as it belongs to `shapes` at `size` pixels across, and whether it
-/// moved with its polygons; `None` when it is right as it is (or the work
-/// was stopped). It moves from the shapes `from`, or is `back`, what it
-/// was the last time the shapes were laid out so; it is resized; and the
-/// layers made from their settings are made again.
+/// `set` as it belongs to `shapes` at `size` pixels across. It moves from
+/// the shapes `from`, or is what it was the last time the changed shapes
+/// were laid out so (`back`: that layout, and the set then); it is
+/// resized; and the layers made from their settings are made again (or
+/// found in `kept`). Stopped, nothing changes.
 fn catch_up(
     set: &Arc<TextureSet>,
-    back: Option<Arc<TextureSet>>,
+    back: Option<(u64, Arc<TextureSet>)>,
     from: Option<Shapes>,
-    shapes: &Shapes,
+    mut shapes: Shapes,
     size: u32,
-) -> Option<(TextureSet, bool)> {
-    mesh::watch::stage("", 0.0, 0.5);
-    let moved = back
-        .map(|b| (*b).clone())
-        .or_else(|| from.and_then(|from| paint::follow::follow(set, &view(&from), &view(shapes))));
-    let has_moved = moved.is_some();
-    let mut now = moved;
+    kept: Vec<Arc<MadePart>>,
+) -> CaughtUp {
+    mesh::watch::stage(tr("looking at the shape"), 0.0, 0.1);
+    let (mut now, mut moved_from) = (None, None);
+    if let Some(mut from) = from {
+        // Only the shapes that changed: the paint of the rest stays.
+        from.retain(|was| !shapes.iter().any(|s| s.lies_as(was)));
+        let mut to: Shapes = Vec::new();
+        for shape in &mut shapes {
+            if let Some(was) = from.iter_mut().find(|was| was.id == shape.id) {
+                was.surface();
+                shape.surface();
+                to.push(shape.clone());
+            }
+        }
+        let layout = |shapes: &Shapes| paint::follow::layout_key(&view(shapes));
+        let (before, after) = (layout(&from), layout(&to));
+        if before != after && !mesh::watch::stopped() {
+            mesh::watch::stage(tr("moving"), 0.1, 0.5);
+            now = back
+                .filter(|(layout, _)| *layout == after)
+                .map(|(_, before)| (*before).clone())
+                .or_else(|| paint::follow::follow(set, &view(&from), &view(&to)));
+            moved_from = now.is_some().then_some(before);
+        }
+    }
     if set.size != size && !mesh::watch::stopped() {
+        shapes.iter_mut().for_each(|s| {
+            s.surface();
+        });
         mesh::watch::stage(tr("resizing"), 0.5, 0.8);
-        let bigger = paint::resize::resized(now.as_ref().unwrap_or(set), size, &view(shapes));
+        let bigger = paint::resize::resized(now.as_ref().unwrap_or(set), size, &view(&shapes));
         now = bigger.or(now);
     }
-    let mut now = now?;
-    if !mesh::watch::stopped() {
+    let mut made = Vec::new();
+    if let Some(now) = &mut now
+        && !mesh::watch::stopped()
+    {
         mesh::watch::stage(tr("making its layers"), 0.8, 1.0);
-        super::paint_gradients::make_layers(&mut now, shapes);
+        made = super::paint_gradients::make_layers(now, &mut shapes, kept);
     }
-    (!mesh::watch::stopped()).then_some((now, has_moved))
+    CaughtUp {
+        set: now.filter(|_| !mesh::watch::stopped()),
+        moved_from,
+        shapes,
+        made,
+    }
 }
 
-/// The shapes as `paint::follow` takes them.
-fn view(shapes: &[(u64, Arc<PaintSurface>, Vec<u32>)]) -> Vec<paint::follow::Shape<'_>> {
+/// The shapes as `paint::follow` takes them, those whose surfaces are
+/// known.
+fn view(shapes: &Shapes) -> Vec<paint::follow::Shape<'_>> {
     shapes
         .iter()
-        .map(|(id, surface, slots)| paint::follow::Shape {
-            id: *id,
-            surface,
-            slots,
+        .filter_map(|shape| {
+            Some(paint::follow::Shape {
+                id: shape.id.get(),
+                surface: shape.surface.as_deref()?,
+                slots: &shape.slots,
+            })
         })
         .collect()
 }

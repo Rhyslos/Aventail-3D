@@ -276,7 +276,8 @@ impl Workbench {
     /// Each frame, for every tab, shown or not: takes in the work that is
     /// done, and looks again soon while some isn't.
     pub(crate) fn poll_long_work(&mut self, ctx: &egui::Context) {
-        if !self.long_work.busy() && self.long_work.waiting.is_empty() {
+        let making = self.making.behind() || self.brushing.preparing.busy();
+        if !self.long_work.busy() && self.long_work.waiting.is_empty() && !making {
             return;
         }
         if !self.document.is_held() {
@@ -289,12 +290,12 @@ impl Workbench {
         }
         // What waited for the paint goes now, by way of the scripts that run
         // at its moment (decision 0309).
-        if !self.long_work.paint_is_behind() {
+        if !self.paint_is_behind() {
             let mut ready = std::mem::take(&mut self.long_work.waiting);
             self.hold_for_moments(&mut ready);
             self.scripts.moments.released.append(&mut ready);
         }
-        if self.long_work.busy() {
+        if self.long_work.busy() || making {
             ctx.request_repaint_after(LOOK_EVERY);
         }
     }
@@ -304,7 +305,14 @@ impl Workbench {
     /// Whether anything is shown.
     pub(super) fn long_work_status(&mut self, ui: &mut Ui) -> bool {
         let Some((name, help, doing, share)) = self.long_work_shown() else {
-            return false;
+            // Getting a shape ready to paint: short, and nothing to stop.
+            let age = self.brushing.preparing.age();
+            let shown = age.is_some_and(|age| age >= SHOW_AFTER);
+            if shown {
+                ui.label(egui::RichText::new(tr("Getting the shape ready to paint on…")).weak());
+                ui.add(egui::Spinner::new().size(12.0));
+            }
+            return shown;
         };
         if ui.small_button(tr("Stop")).on_hover_text(help).clicked() {
             self.stop_long_work();
@@ -344,7 +352,12 @@ impl Workbench {
                 work.task.watch(),
             )
         });
-        let (name, help, age, watch) = command.or(paint)?;
+        let making = self.making.work().map(|(age, watch)| {
+            let help = tr("Stop: the layers keep what they show until a setting is changed again");
+            let name = tr("Making the paint layers from their settings");
+            (name.to_string(), help.to_string(), age, watch)
+        });
+        let (name, help, age, watch) = command.or(paint).or(making)?;
         (age >= SHOW_AFTER).then(|| (name, help, watch.doing(), watch.share()))
     }
 
@@ -359,6 +372,12 @@ impl Workbench {
             self.stop_paint(work);
             self.note = Some(
                 tr("Stopped: the paint stays where it was on the texture. Ctrl + Z takes the change back.")
+                    .to_string(),
+            );
+        } else if self.making.work().is_some() {
+            self.leave_unmade();
+            self.note = Some(
+                tr("Stopped: the paint layers keep what they show until a setting is changed again. Ctrl + Z takes the last change back.")
                     .to_string(),
             );
         }
@@ -395,7 +414,7 @@ impl Workbench {
     /// behind its shapes: they are handed on once it isn't
     /// ([`Self::poll_long_work`], in a tab not in use too).
     pub(super) fn hold_for_paint(&mut self, actions: &mut Vec<WorkbenchAction>) {
-        if !self.long_work.paint_is_behind() {
+        if !self.paint_is_behind() {
             return;
         }
         let mut kept = Vec::new();
@@ -405,7 +424,7 @@ impl Workbench {
                     self.long_work.waiting.push(action);
                 }
                 self.note = Some(
-                    tr("The paint is still being moved: that starts by itself once it's done.")
+                    tr("The paint is still being worked out: that starts by itself once it's done.")
                         .to_string(),
                 );
             } else {
@@ -420,6 +439,8 @@ impl Workbench {
     /// one without the other.
     pub fn paint_is_behind(&self) -> bool {
         self.long_work.paint_is_behind()
+            || self.making.behind()
+            || self.following.is_behind(&self.document)
     }
 
     /// Has work started from now on wait at the gate returned until it is
@@ -448,6 +469,7 @@ impl Workbench {
             first,
             ..LongWork::default()
         };
+        self.making = Default::default();
     }
 }
 
