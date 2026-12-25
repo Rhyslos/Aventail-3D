@@ -78,7 +78,18 @@ impl Worker {
                 // One core: the canvas's own pictures come first.
                 let mut evaluator = Evaluator::with_threads(1);
                 while let Ok(job) = take.recv() {
-                    if give.send(job.run(&mut evaluator)).is_err() {
+                    // A card that goes wrong shows the graph mark, and
+                    // the others go on.
+                    let (id, graph) = (job.id.clone(), Arc::clone(&job.graph));
+                    let done = scene::caught(|| job.run(&mut evaluator)).unwrap_or_else(|_| {
+                        evaluator = Evaluator::with_threads(1);
+                        Done {
+                            id,
+                            graph,
+                            image: None,
+                        }
+                    });
+                    if give.send(done).is_err() {
                         break;
                     }
                 }

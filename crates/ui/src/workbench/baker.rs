@@ -780,9 +780,14 @@ impl Workbench {
         {
             let cancelled = job.progress.cancel.load(Relaxed);
             let result = job.handle.join();
-            if let Ok(None) = result
-                && !cancelled
-            {
+            if result.is_err() {
+                self.note = Some(
+                    tr("The bake preview went wrong: a fault in the app. Please report it.")
+                        .to_string(),
+                );
+            }
+            // (One that went wrong neither.)
+            if matches!(result, Ok(None) | Err(_)) && !cancelled {
                 // Nothing to show for this (problems when baking from
                 // itself): take the last one off the model, and don't start
                 // it again until something changes.

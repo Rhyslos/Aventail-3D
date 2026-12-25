@@ -385,6 +385,9 @@ pub struct TooBig {
     pub outlines: Vec<ObjectId>,
     /// Whether some of what is selected or marked isn't shown.
     pub marks: bool,
+    /// Shapes that couldn't be made ready to draw because something in
+    /// the app went wrong, not because they are big.
+    pub faulty: Vec<ObjectId>,
 }
 
 /// Memory let go of when a tab went to sleep (decision 0267), in bytes.

@@ -85,6 +85,20 @@ pub struct Given {
 }
 
 impl Evaluation {
+    /// No box of `graph` could run, for the same reason: working it out
+    /// went wrong.
+    pub fn refused(graph: &Graph, why: &Refusal) -> Self {
+        Self {
+            outcomes: graph
+                .boxes()
+                .map(|(id, _)| (id, Err(why.clone())))
+                .collect(),
+            keys: HashMap::new(),
+            made: 0,
+            reused: 0,
+        }
+    }
+
     /// What box `id` made, or why it couldn't run; `None` for a box that
     /// wasn't asked for.
     pub fn outcome(&self, id: BoxId) -> Option<&Result<Arc<BoxResult>, Refusal>> {

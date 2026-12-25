@@ -8,7 +8,7 @@ use crate::*;
 use glam::Vec3;
 use std::sync::Arc;
 
-fn create(doc: &mut Document, kind: PrimitiveKind) -> ObjectId {
+pub(crate) fn create(doc: &mut Document, kind: PrimitiveKind) -> ObjectId {
     doc.execute(Command::Create(ObjectKind::Primitive(kind.standard())))
         .unwrap();
     doc.selection()[0]
@@ -22,7 +22,7 @@ fn add(doc: &mut Document, id: ObjectId, kind: ModifierKind) {
     .unwrap();
 }
 
-fn subdivide(levels: u32) -> ModifierKind {
+pub(crate) fn subdivide(levels: u32) -> ModifierKind {
     ModifierKind::Subdivide(SubdivideOptions {
         levels,
         export_levels: levels,
@@ -45,7 +45,7 @@ fn cube_wrapped_onto_a_smoothed_sphere() -> (Document, ObjectId, ObjectId) {
     (doc, cube, sphere)
 }
 
-fn state(scene: &Scene, id: ObjectId, purpose: Purpose) -> Option<StackState> {
+pub(crate) fn state(scene: &Scene, id: ObjectId, purpose: Purpose) -> Option<StackState> {
     let input = scene.unmodified_shape(id).unwrap();
     scene.stack_state(id, purpose, input)
 }

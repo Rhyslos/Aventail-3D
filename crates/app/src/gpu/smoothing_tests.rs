@@ -56,6 +56,45 @@ fn item(id: u64, mesh: mesh::Mesh, at: Vec3) -> ui::DrawItem {
     }
 }
 
+#[test]
+fn a_shape_whose_preparing_goes_wrong_is_tried_once() {
+    // S15: it was started again on every frame, each time writing an
+    // emergency copy.
+    let Some(state) = window() else { return };
+    let mut tab = GpuViewport::new(&state);
+    let ball = mesh::samples::heavy_ball(BACKGROUND_FROM + 1_000, 50.0);
+    let scene = SceneDrawing {
+        version: 1,
+        items: vec![item(1, ball, Vec3::ZERO)],
+        ..SceneDrawing::default()
+    };
+    tab.upload_meshes(&scene);
+    let (mesh, _) = tab.preparing.remove(&1).expect("in the background");
+    let broken = std::thread::spawn(|| -> MeshGeometry { panic!("a fault made for a test") });
+    while !broken.is_finished() {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    tab.preparing.insert(1, (mesh, broken));
+    for _ in 0..5 {
+        tab.upload_meshes(&scene);
+        assert!(tab.preparing.is_empty(), "not started again");
+    }
+    assert_eq!(tab.too_big().faulty, [scene::ObjectId::from_raw(1)]);
+    // Another shape in its place is tried.
+    let other = SceneDrawing {
+        version: 2,
+        items: vec![item(
+            1,
+            mesh::PrimitiveKind::Cube.standard().mesh(),
+            Vec3::ZERO,
+        )],
+        ..SceneDrawing::default()
+    };
+    tab.upload_meshes(&other);
+    assert!(tab.too_big().faulty.is_empty());
+    assert!(tab.meshes.contains_key(&1));
+}
+
 /// One tab's scene: a cube and a ball, `n` moving them apart.
 fn tab_scene(n: u64) -> Arc<SceneDrawing> {
     let ball = mesh::PrimitiveKind::Sphere.standard().mesh();

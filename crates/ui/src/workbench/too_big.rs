@@ -19,6 +19,7 @@ impl Workbench {
         };
         let shapes = fresh(&now.shapes, &self.too_big.shapes);
         let outlines = fresh(&now.outlines, &self.too_big.outlines);
+        let faulty = fresh(&now.faulty, &self.too_big.faulty);
         let note = if let Some(note) = self.about(&shapes).map(|which| {
             crate::trf!(
                 "Too big for the graphics card to draw: {}. Something simpler stands in its \
@@ -27,6 +28,13 @@ impl Workbench {
             )
         }) {
             Some(note)
+        } else if let Some(which) = self.about(&faulty) {
+            Some(crate::trf!(
+                "Something in the app went wrong making this ready to draw: {}. It is shown as \
+                 it was before, or not at all, until it changes. The shape itself is whole. \
+                 Please report this.",
+                which
+            ))
         } else if now.marks && !self.too_big.marks {
             Some(
                 crate::text::tr(
@@ -119,6 +127,11 @@ mod tests {
             ..TooBig::default()
         };
         assert!(say(outline).contains("outline is too big"));
+        let faulty = TooBig {
+            faulty: vec![ids[2]],
+            ..TooBig::default()
+        };
+        assert!(say(faulty).contains("Please report this"));
         // A shape deleted meanwhile has no name to say.
         let gone = TooBig {
             shapes: vec![ObjectId::from_raw(9_999)],

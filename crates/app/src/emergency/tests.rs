@@ -271,3 +271,44 @@ fn a_real_panic_saves_the_copy() {
     assert_eq!(reopened.scene().children(None).len(), 1);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_fault_again_and_again_leaves_a_few_copies_and_never_two_of_the_same() {
+    // S15: a background job that crashed was started again every frame,
+    // each time writing another copy.
+    let _one = crate::one_at_a_time();
+    let root = root("bounded");
+    let session = Session::start(&root).unwrap();
+    let backup = session.write(b"a backup made before", 5).unwrap();
+    let emergency = Emergency::new();
+    emergency.set_folder(Some(session.folder().to_path_buf()));
+    emergency.keep(Some(cube()));
+    let first = emergency.write_now(HOOK_WAIT).expect("written");
+    for _ in 0..20 {
+        // The work hasn't changed: the copy there is stands.
+        assert_eq!(emergency.write_now(HOOK_WAIT).as_ref(), Some(&first));
+    }
+    let copies = || {
+        std::fs::read_dir(session.folder())
+            .unwrap()
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+                name.to_string_lossy().ends_with(".avtl")
+            })
+            .count()
+    };
+    assert_eq!(copies(), 2);
+    let mut last = first.clone();
+    for _ in 0..10 {
+        emergency.keep(Some(cube()));
+        last = emergency.write_now(HOOK_WAIT).expect("written");
+    }
+    assert_eq!(copies(), 1 + COPIES);
+    assert!(!first.exists() && last.exists());
+    assert!(backup.exists(), "a backup is never taken for one of them");
+    drop(session);
+    let found = autosave::leftovers(&root);
+    assert_eq!(found[0].copies[0].path, last);
+    assert!(found[0].copies[0].emergency);
+    let _ = std::fs::remove_dir_all(&root);
+}

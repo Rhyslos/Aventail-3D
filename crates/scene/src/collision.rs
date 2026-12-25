@@ -149,12 +149,18 @@ impl CollisionJob {
 
     /// Does the work, on any thread.
     pub fn run(self) -> CollisionDone {
-        let shapes = collision_shapes(
-            &self.input,
-            self.setting.collision,
-            &self.setting.parts,
-            self.setting.offset,
-        );
+        let shapes = crate::caught(|| {
+            collision_shapes(
+                &self.input,
+                self.setting.collision,
+                &self.setting.parts,
+                self.setting.offset,
+            )
+        })
+        .unwrap_or_else(|why| CollisionShapes {
+            hulls: Vec::new(),
+            problem: Some(trf!("No collision shape: {}.", why)),
+        });
         CollisionDone {
             id: self.id,
             purpose: self.purpose,

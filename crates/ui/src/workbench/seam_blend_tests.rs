@@ -456,3 +456,34 @@ fn a_saved_seam_blend_opens_made_and_is_not_made_again() {
     assert_eq!(set(&harness), saved);
     assert!(!harness.state().workbench.has_unsaved_changes());
 }
+
+#[test]
+fn a_seam_blend_whose_making_goes_wrong_is_tried_once() {
+    let mut harness = blending_the_cube();
+    let seams = seams_in_view(&harness);
+    click_seam(&mut harness, &seams[0], Modifiers::NONE);
+    wait(&mut harness);
+    // Wider: to be made again.
+    let mut wider = set(&harness).clone();
+    let blend = wider.layers.last_mut().unwrap().seam_blend.as_mut();
+    blend.unwrap().width *= 1.5;
+    let doc = harness.state_mut().workbench.document_mut();
+    doc.execute(Command::SetTextureSet {
+        material: "Default".into(),
+        set: Some(wider),
+    })
+    .unwrap();
+    let start = Instant::now();
+    while !harness.state_mut().workbench.seam_blends.break_down() {
+        assert!(start.elapsed().as_secs() < 30, "never started");
+        harness.step();
+    }
+    for _ in 0..8 {
+        harness.step();
+        assert!(!harness.state().workbench.seam_blends.busy(), "once");
+    }
+    // Another seam chosen: made from something else, so tried.
+    click_seam(&mut harness, &seams[1], Modifiers::SHIFT);
+    wait(&mut harness);
+    assert_ne!(top_blend(&harness).unwrap().made, 0);
+}

@@ -320,7 +320,9 @@ impl StackJob {
                     most
                 )
             });
-            let made = room.and_then(|_held| planned.kind.apply(&input, &context));
+            let made = room.and_then(|_held| {
+                crate::caught(|| planned.kind.apply(&input, &context)).and_then(|made| made)
+            });
             let result = made.and_then(|mut mesh| {
                 if !planned.kind.carries_custom_normals() {
                     mesh::custom_normals::forget_custom_normals(&mut mesh);

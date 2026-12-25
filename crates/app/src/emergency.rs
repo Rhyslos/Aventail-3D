@@ -47,6 +47,9 @@ struct Shared {
     /// An emergency copy is being written: a second panic (perhaps in the
     /// writing itself) doesn't start another.
     writing: AtomicBool,
+    /// The copies this run has written, oldest first, each with what it
+    /// was written from.
+    written: Mutex<Vec<(PathBuf, Weak<Document>)>>,
     /// The tabs' own emergency copies (decision 0266), written with this
     /// one's. A tab that has closed has gone from here too.
     children: Mutex<Vec<Weak<Shared>>>,
@@ -240,7 +243,7 @@ impl Emergency {
             .spawn(move || {
                 // Done once written, or if the writing panics.
                 let done = Done(&shared.writing);
-                let written = write(&folder, &document);
+                let written = write_bounded(&shared.written, &folder, &document);
                 drop(done);
                 let _ = send.send(written);
             });
@@ -256,6 +259,36 @@ impl Emergency {
 /// gone, as there is nothing more to do.
 pub(crate) fn say(line: &str) {
     let _ = writeln!(std::io::stderr(), "{line}");
+}
+
+/// The most emergency copies one run leaves of one project: a fault that
+/// comes again and again must not fill the disk.
+const COPIES: usize = 3;
+
+/// [`write`], keeping at most [`COPIES`]: the oldest that this run wrote
+/// goes once a newer one is safely there. A document already written needs
+/// no other copy: that one's file is given back.
+fn write_bounded(
+    written: &Mutex<Vec<(PathBuf, Weak<Document>)>>,
+    folder: &Path,
+    document: &Arc<Document>,
+) -> Option<PathBuf> {
+    let mut written = written
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let same = |(path, from): &&(PathBuf, Weak<Document>)| {
+        std::ptr::eq(from.as_ptr(), Arc::as_ptr(document)) && path.exists()
+    };
+    if let Some((path, _)) = written.iter().find(same) {
+        return Some(path.clone());
+    }
+    let path = write(folder, document)?;
+    written.push((path.clone(), Arc::downgrade(document)));
+    while written.len() > COPIES {
+        let (old, _) = written.remove(0);
+        let _ = std::fs::remove_file(old);
+    }
+    Some(path)
 }
 
 /// Writes `document` as the emergency copy in `folder`.

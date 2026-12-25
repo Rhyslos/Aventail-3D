@@ -197,7 +197,9 @@ impl CutJob {
             seam_angle: self.seam_angle,
             max_polygons: crate::MAX_SHAPE_POLYGONS,
         };
-        let result = booleans::apply(&self.kept, &list, &options).map(Arc::new);
+        let result = crate::caught(|| booleans::apply(&self.kept, &list, &options))
+            .unwrap_or_else(|why| Err(booleans::Problem::Failed(why)))
+            .map(Arc::new);
         CutDone { job: self, result }
     }
 

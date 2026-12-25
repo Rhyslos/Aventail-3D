@@ -105,6 +105,16 @@ impl GraphFills {
         bytes
     }
 
+    /// Ends the making under way as if its thread had stopped on a fault
+    /// (for tests); whether there was one.
+    #[cfg(test)]
+    pub(super) fn break_down(&mut self) -> bool {
+        self.job
+            .as_mut()
+            .map(|job| job.from = channel().1)
+            .is_some()
+    }
+
     /// Stops any making under way (a new project).
     pub(super) fn cancel(&mut self) {
         if let Some(job) = self.job.take() {
@@ -404,7 +414,17 @@ impl Workbench {
             Ok(done) => done,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
-                self.graph_fills.job = None;
+                // It went wrong: said on the layer, and not tried again
+                // until what it is made from changes.
+                if let Some(job) = self.graph_fills.job.take() {
+                    let why = crate::text::tr(
+                        "Something in the app went wrong making it. Please report it.",
+                    );
+                    self.graph_fills
+                        .failed
+                        .insert((job.material, job.key), (job.path, why.to_string()));
+                    self.graph_fills.checked = None;
+                }
                 return;
             }
         };

@@ -615,6 +615,9 @@ pub struct GpuViewport {
     meshes: HashMap<u64, Uploaded>,
     /// Heavy shapes' geometry being worked out in the background.
     preparing: HashMap<u64, (Arc<mesh::Mesh>, std::thread::JoinHandle<MeshGeometry>)>,
+    /// Shapes whose geometry couldn't be worked out, as something went
+    /// wrong: not tried again until they change.
+    given_up: HashMap<u64, (Arc<mesh::Mesh>, scene::ObjectId)>,
     /// The shape each outlined object's shell was made from (decision
     /// 0201).
     outlined: HashMap<u64, Arc<mesh::Mesh>>,
@@ -663,6 +666,7 @@ impl GpuViewport {
             uploaded: None,
             meshes: HashMap::new(),
             preparing: HashMap::new(),
+            given_up: HashMap::new(),
             outlined: HashMap::new(),
             stood_in_for: Vec::new(),
             without_outline: Vec::new(),
@@ -752,6 +756,12 @@ impl GpuViewport {
         for item in &scene.items {
             let key = item.id.get();
             keys.push(key);
+            if let Some((mesh, _)) = self.given_up.get(&key) {
+                if Arc::ptr_eq(mesh, &item.drawn) {
+                    continue;
+                }
+                self.given_up.remove(&key);
+            }
             // Each object's own smoothing (decision 0126).
             let hardness = item.hardness;
             let waiting = self
@@ -858,9 +868,15 @@ impl GpuViewport {
             let geometry = if item.drawn.face_count() < BACKGROUND_FROM {
                 Some(MeshGeometry::shaded(&item.drawn, hardness))
             } else if waiting && finished {
-                self.preparing
+                let made = self
+                    .preparing
                     .remove(&key)
-                    .and_then(|(_, handle)| handle.join().ok())
+                    .and_then(|(_, handle)| handle.join().ok());
+                if made.is_none() {
+                    self.given_up
+                        .insert(key, (Arc::clone(&item.drawn), item.id));
+                }
+                made
             } else {
                 // A newer shape waits until the one being worked out is
                 // done, so changes in quick succession don't pile up work.
@@ -888,6 +904,7 @@ impl GpuViewport {
         }
         self.meshes.retain(|key, _| keys.contains(key));
         self.preparing.retain(|key, _| keys.contains(key));
+        self.given_up.retain(|key, _| keys.contains(key));
         self.renderer.keep_meshes(&keys);
         // Outline shells (decision 0201): made again when the shape
         // changes, dropped when the outline goes.
@@ -1439,6 +1456,7 @@ impl ViewportRenderer for GpuViewport {
             shapes: self.stood_in_for.clone(),
             outlines: self.without_outline.clone(),
             marks: self.renderer.overlay_cut_short(),
+            faulty: self.given_up.values().map(|(_, id)| *id).collect(),
         }
     }
 
@@ -1472,6 +1490,7 @@ impl ViewportRenderer for GpuViewport {
         self.uploaded = None;
         self.meshes.clear();
         self.preparing.clear();
+        self.given_up.clear();
         self.outlined.clear();
         self.stood_in_for.clear();
         self.without_outline.clear();

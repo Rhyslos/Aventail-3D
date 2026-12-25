@@ -94,6 +94,10 @@ pub(crate) struct SeamBlends {
     job: Option<Job>,
     /// The scene and drawing last looked through.
     checked: Option<(u64, u64)>,
+    /// Layers that couldn't be made from what they are made from now (the
+    /// material, the layer and its key): not tried again until that
+    /// changes.
+    failed: std::collections::HashSet<(String, LayerPath, u64)>,
     /// Each object's seams on each material.
     seams: HashMap<(u64, String), KeptSeams>,
     /// Each object's seams where one material meets another (the
@@ -124,10 +128,21 @@ impl SeamBlends {
         self.job.is_some()
     }
 
+    /// Ends the making under way as if its thread had stopped on a fault
+    /// (for tests); whether there was one.
+    #[cfg(test)]
+    pub(super) fn break_down(&mut self) -> bool {
+        self.job
+            .as_mut()
+            .map(|job| job.from = channel().1)
+            .is_some()
+    }
+
     /// Stops any making under way and lets go of what is kept (a new
     /// project, or the tab going to sleep).
     pub(super) fn cancel(&mut self) {
         self.job = None;
+        self.failed.clear();
         self.checked = None;
         self.seams.clear();
         self.cross.clear();
@@ -337,7 +352,11 @@ impl Workbench {
             for (path, blend) in layers {
                 let key =
                     self.seam_blend_key(&material, &set, (&path, &blend), &shapes, layout, drawing);
-                if key != blend.made && wanted.is_none() {
+                let place = (material.clone(), path.clone(), key);
+                if key != blend.made
+                    && wanted.is_none()
+                    && !self.seam_blends.failed.contains(&place)
+                {
                     wanted = Some(Wanted {
                         material: material.clone(),
                         path,
@@ -476,6 +495,13 @@ impl Workbench {
         // as it is now.
         self.seam_blends.checked = None;
         let Some(made) = made else {
+            // What failed from something else is old news.
+            self.seam_blends
+                .failed
+                .retain(|(m, p, _)| !(*m == job.material && *p == job.path));
+            self.seam_blends
+                .failed
+                .insert((job.material, job.path, job.key));
             return;
         };
         if self.document.revision() != job.revision {
