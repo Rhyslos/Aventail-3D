@@ -73,6 +73,12 @@ fn the_uv_edit_layout_shows_the_editor_in_the_uv_mode() {
         .rect();
     let viewport = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
     assert!(editor.min.x > viewport.center().x, "beside the viewport");
+    let id = cube(&harness);
+    let doc = harness.state_mut().workbench.document_mut();
+    doc.set_selection([id]);
+    harness.run();
+    let kept = |h: &H| h.state().workbench.uv_editor.lines_drawn(id).is_some();
+    assert!(kept(&harness), "its lines are kept while it is shown");
     // Back to the standard layout, out of the UV mode, and the editor gone.
     harness.get_by_label("Standard").click();
     harness.run();
@@ -82,6 +88,9 @@ fn the_uv_edit_layout_shows_the_editor_in_the_uv_mode() {
             .query_by_label(crate::uv_editor::UV_EDITOR_LABEL)
             .is_none()
     );
+    harness.step();
+    harness.step();
+    assert!(!kept(&harness), "and let go of once it is closed");
 }
 
 #[test]

@@ -1254,6 +1254,7 @@ impl Workbench {
             self.attributes.picking = false;
         }
         self.let_go_of_surfaces(&summary.drawing);
+        self.uv_editor.rest_while_closed(ui.ctx());
         self.update_paint_mode(&summary.drawing);
         self.update_sculpt_brush();
         self.viewport.set_plain_page(self.plain_page());

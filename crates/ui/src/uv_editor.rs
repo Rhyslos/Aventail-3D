@@ -305,6 +305,16 @@ impl UvEditor {
         self.warnings = None;
     }
 
+    /// Lets go of what it worked out once its panel is closed (called each
+    /// frame before the panels are drawn).
+    pub(crate) fn rest_while_closed(&mut self, ctx: &egui::Context) {
+        let pass = ctx.cumulative_pass_nr();
+        if self.shown_pass.is_some_and(|p| p + 1 < pass) {
+            self.shown_pass = None;
+            self.sleep();
+        }
+    }
+
     /// Every UV edge of the objects shown here, once each, in the
     /// texture's units: the layout export (decision 0244).
     pub(crate) fn layout_lines(&mut self, doc: &Document) -> Vec<[Vec2; 2]> {
