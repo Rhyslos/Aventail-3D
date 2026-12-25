@@ -168,6 +168,13 @@ impl Document {
         Ok(())
     }
 
+    /// Whether `commands` could be carried out as far as what is protected
+    /// goes; why not, if not.
+    pub fn may_change(&self, commands: &[Command]) -> Result<(), SceneError> {
+        self.check_not_held()?;
+        self.check_not_protected(commands)
+    }
+
     /// The last step that can be undone.
     pub fn last_step(&self) -> Option<StepId> {
         self.history.last_number().map(StepId)
@@ -251,13 +258,34 @@ impl Document {
     /// [`Self::protect`]; take that back first). On failure nothing
     /// changes. Whether there was anything to do.
     pub fn land(&mut self, work: Document) -> Result<bool, SceneError> {
+        self.land_as(work, None)
+    }
+
+    /// [`Self::land`], merged into the last step when that was made with
+    /// `key` too, as [`Self::execute_merging`] does.
+    pub fn land_merging(&mut self, work: Document, key: u64) -> Result<bool, SceneError> {
+        self.land_as(work, Some(key))
+    }
+
+    /// [`Self::land`] in place of what step `step` did, which other steps
+    /// may have been made after: a drag's last result, which came in once
+    /// the person had gone on. What the step changed must be as it left it.
+    pub fn land_in_place_of(&mut self, work: Document, step: StepId) -> Result<(), SceneError> {
         self.check_not_held()?;
         let Document { scene, history, .. } = work;
-        let (edits, label) = history.into_edits();
-        if edits.is_empty() {
-            return Ok(false);
-        }
-        if let Some(why) = self.protections.refusal(&edits) {
+        let made = self.history.edits_of(step.0).iter().rev();
+        let mut edits: Vec<Edit> = made.map(Edit::inverse).collect();
+        edits.extend(history.into_edits().0);
+        self.apply_landing(&edits, &scene)?;
+        self.revision += 1;
+        self.history.add_to(step.0, edits);
+        Ok(())
+    }
+
+    /// Applies `edits` with the shapes `scene` has worked out for them, or
+    /// changes nothing.
+    fn apply_landing(&mut self, edits: &[Edit], scene: &crate::Scene) -> Result<(), SceneError> {
+        if let Some(why) = self.protections.refusal(edits) {
             return Err(why);
         }
         for (done, edit) in edits.iter().enumerate() {
@@ -270,8 +298,19 @@ impl Document {
             }
         }
         let shaped = edits.iter().filter_map(shape_changed).collect();
-        self.scene.take_shapes_from(&scene, &shaped);
+        self.scene.take_shapes_from(scene, &shaped);
         self.drop_missing_from_selection();
+        Ok(())
+    }
+
+    fn land_as(&mut self, work: Document, merge_key: Option<u64>) -> Result<bool, SceneError> {
+        self.check_not_held()?;
+        let Document { scene, history, .. } = work;
+        let (edits, label) = history.into_edits();
+        if edits.is_empty() {
+            return Ok(false);
+        }
+        self.apply_landing(&edits, &scene)?;
         self.revision += 1;
         self.changes_made += 1;
         self.history.record(Step {
@@ -279,7 +318,7 @@ impl Document {
             edits,
             selections: Vec::new(),
             objects: None,
-            merge_key: None,
+            merge_key,
             number: Default::default(),
         });
         Ok(true)

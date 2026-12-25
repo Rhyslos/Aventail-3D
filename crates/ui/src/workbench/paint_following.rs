@@ -148,7 +148,9 @@ impl Workbench {
     pub(super) fn follow_paint(&mut self, drawing: &SceneDrawing, button_down: bool) -> bool {
         // While a script works on the project nothing changes it: looked at
         // once it is done.
-        if self.document.is_held() {
+        // Nor while the shape's last change is worked out: it is followed
+        // once, from where it was.
+        if self.document.is_held() || self.long_work.reworking.busy() {
             return false;
         }
         let revision = self.document.revision();

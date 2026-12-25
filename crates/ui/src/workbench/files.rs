@@ -41,9 +41,10 @@ impl Workbench {
         self.file.path.as_deref()
     }
 
-    /// Whether the scene has changed since it was last saved or opened.
+    /// Whether the scene has changed since it was last saved or opened, or
+    /// is about to: a change made is still being worked out.
     pub fn has_unsaved_changes(&self) -> bool {
-        self.document.revision() != self.file.saved_revision
+        self.document.revision() != self.file.saved_revision || self.long_work.reworking.busy()
     }
 
     /// Recently saved or opened projects, newest first (for remembering

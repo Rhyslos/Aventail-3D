@@ -819,7 +819,7 @@ impl DrawingCache {
     fn cut_of(&mut self, scene: &scene::Scene, id: ObjectId) -> Option<Arc<Mesh>> {
         let cut = match scene.cut_state(id)? {
             scene::CutState::Ready(result) => result.ok(),
-            scene::CutState::Needed(job) if job.polygons() < scene::CUT_IN_BACKGROUND_FROM => {
+            scene::CutState::Needed(job) if job.work() < scene::CUT_IN_BACKGROUND_FROM => {
                 scene.cut_shape(id).and_then(Result::ok)
             }
             scene::CutState::Needed(job) => {

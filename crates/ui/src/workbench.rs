@@ -1912,6 +1912,9 @@ mod pen_tests;
 #[cfg(test)]
 mod plain_uv_tests;
 mod player_view;
+mod reworking;
+#[cfg(test)]
+mod reworking_tests;
 #[cfg(test)]
 mod sculpt_brush_tests;
 #[cfg(test)]

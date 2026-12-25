@@ -482,7 +482,7 @@ fn a_cut_can_be_worked_out_elsewhere_and_handed_back() {
         panic!("not worked out yet");
     };
     assert_eq!(job.object(), kept);
-    assert_eq!(job.polygons(), 12);
+    assert_eq!((job.polygons(), job.work()), (12, 12));
     let done = std::thread::spawn(move || job.run()).join().unwrap();
     assert_eq!(done.object(), kept);
     let made = done.result().unwrap();

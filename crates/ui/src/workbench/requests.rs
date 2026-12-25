@@ -184,7 +184,7 @@ impl Workbench {
                     };
                     let before = added_to.map(|id| ids_before(&self.document, id));
                     let places = leaning::Places::before(self.document.scene(), &command);
-                    match self.document.execute(command) {
+                    match self.run_or_rework(command, None) {
                         Ok(()) => {
                             if let (Some(id), Some(before)) = (added_to, before) {
                                 let new = ids_before(&self.document, id)
@@ -201,7 +201,7 @@ impl Workbench {
                 }
                 DocRequest::RunMerging(command, key) => {
                     let what = command.describe(self.document.scene());
-                    match self.document.execute_merging(command, key) {
+                    match self.run_or_rework(command, Some(key)) {
                         Ok(()) => None,
                         Err(why) => Some(crate::trf!("Couldn't {}: {}.", what.to_lowercase(), why)),
                     }

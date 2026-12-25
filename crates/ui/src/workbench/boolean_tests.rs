@@ -271,3 +271,41 @@ fn a_heavy_cut_is_worked_out_in_the_background_and_then_shown() {
     let (shown, now) = drawn(&harness);
     assert_ne!(shown, now, "the cut shows once it is in");
 }
+
+#[test]
+fn a_light_shape_with_many_cutters_is_cut_in_the_background_too() {
+    let mut doc = scene::Document::new();
+    let ball = |radius, sides, rings| {
+        Command::Create(ObjectKind::Primitive(scene::Primitive::Sphere(
+            mesh::primitives::SphereParams {
+                radius,
+                sides,
+                rings,
+            },
+        )))
+    };
+    doc.execute(ball(60.0, 32, 16)).unwrap();
+    let kept = doc.selection()[0];
+    let work = |doc: &scene::Document| match doc.scene().cut_state(kept) {
+        Some(scene::CutState::Needed(job)) => (job.polygons(), job.work()),
+        other => panic!("cut already: {other:?}"),
+    };
+    for many in 1..=12 {
+        doc.execute(ball(5.0, 8, 6)).unwrap();
+        let cutter = doc.selection()[0];
+        let subtract = Command::AddBoolean {
+            kept,
+            cutters: vec![cutter],
+            kind: BooleanKind::Subtract,
+        };
+        doc.execute(subtract).unwrap();
+        let (polygons, work) = work(&doc);
+        assert!(polygons < scene::CUT_IN_BACKGROUND_FROM);
+        // One is quick; a dozen aren't.
+        assert_eq!(
+            work >= scene::CUT_IN_BACKGROUND_FROM,
+            many >= 9,
+            "{many}: {work}"
+        );
+    }
+}

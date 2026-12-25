@@ -41,6 +41,8 @@ const LOOK_EVERY: Duration = Duration::from_millis(50);
 #[derive(Debug)]
 pub(super) struct LongWork {
     command: Option<CommandWork>,
+    /// A shape's changed settings or edits.
+    pub(super) reworking: super::reworking::Reworking,
     pub(super) paint: Vec<super::paint_following::PaintWork>,
     /// Saves and exports waiting for paint that is behind.
     waiting: Vec<WorkbenchAction>,
@@ -55,6 +57,7 @@ impl Default for LongWork {
     fn default() -> Self {
         Self {
             command: None,
+            reworking: Default::default(),
             paint: Vec::new(),
             waiting: Vec::new(),
             patience: if cfg!(test) {
@@ -91,7 +94,7 @@ struct Outcome {
 impl LongWork {
     /// Whether anything is under way.
     pub(super) fn busy(&self) -> bool {
-        self.command.is_some() || !self.paint.is_empty()
+        self.command.is_some() || self.reworking.busy() || !self.paint.is_empty()
     }
 
     /// Whether a command is.
@@ -102,13 +105,17 @@ impl LongWork {
 
     /// Whether anything is, other than paint following the step `last`.
     pub(super) fn busy_beside(&self, last: Option<StepId>) -> bool {
-        self.command.is_some() || self.paint.iter().any(|w| !w.follows(last))
+        self.command.is_some()
+            || self.reworking.busy()
+            || self.paint.iter().any(|w| !w.follows(last))
     }
 
     /// What is being done, in words, if anything is.
     pub(super) fn doing(&self) -> Option<String> {
         let command = self.command.as_ref().map(|w| w.name.clone());
-        command.or_else(|| Some(self.paint.first()?.name().to_string()))
+        command
+            .or_else(|| Some(self.reworking.work()?.0.to_string()))
+            .or_else(|| Some(self.paint.first()?.name().to_string()))
     }
 
     /// Whether the document's paint is behind its shapes: until it has
@@ -174,6 +181,13 @@ impl Workbench {
             self.note = Some(crate::trf!(
                 "{} is still being worked out: wait for it, or press Stop here.",
                 work.name
+            ));
+            return;
+        }
+        if let Some((label, ..)) = self.long_work.reworking.work() {
+            self.note = Some(crate::trf!(
+                "{} is still being worked out: wait for it, or press Stop here.",
+                label
             ));
             return;
         }
@@ -287,10 +301,13 @@ impl Workbench {
             if !dragging {
                 self.take_command(Duration::ZERO);
             }
+            if let Err(why) = self.take_rework(Duration::ZERO, dragging) {
+                self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            }
         }
         // What waited for the paint goes now, by way of the scripts that run
         // at its moment (decision 0309).
-        if !self.paint_is_behind() {
+        if !self.saves_wait() {
             let mut ready = std::mem::take(&mut self.long_work.waiting);
             self.hold_for_moments(&mut ready);
             self.scripts.moments.released.append(&mut ready);
@@ -339,6 +356,14 @@ impl Workbench {
             let help = crate::trf!("Stop {}: everything stays as it was", work.name);
             (work.name.clone(), help, work.task.age(), work.task.watch())
         });
+        let reworking = self.long_work.reworking.work().map(|(name, age, watch)| {
+            (
+                name.to_string(),
+                super::reworking::stop_help(name),
+                age,
+                watch,
+            )
+        });
         let paint = self.long_work.paint.first().map(|work| {
             let help = tr(
                 "Stop: the paint stays where it is on the texture, and the change that moved its \
@@ -357,7 +382,7 @@ impl Workbench {
             let name = tr("Making the paint layers from their settings");
             (name.to_string(), help.to_string(), age, watch)
         });
-        let (name, help, age, watch) = command.or(paint).or(making)?;
+        let (name, help, age, watch) = command.or(reworking).or(paint).or(making)?;
         (age >= SHOW_AFTER).then(|| (name, help, watch.doing(), watch.share()))
     }
 
@@ -365,6 +390,10 @@ impl Workbench {
     /// nothing of it.
     pub(super) fn stop_long_work(&mut self) {
         if self.stop_command() {
+            return;
+        }
+        if let Some(label) = self.stop_rework() {
+            self.note = Some(super::reworking::stopped_note(&label));
             return;
         }
         if !self.long_work.paint.is_empty() {
@@ -406,6 +435,9 @@ impl Workbench {
             self.stop_command();
             return Some(name);
         }
+        if let Some(name) = self.undo_rework() {
+            return Some(name);
+        }
         self.paint_goes_back(last);
         None
     }
@@ -414,24 +446,34 @@ impl Workbench {
     /// behind its shapes: they are handed on once it isn't
     /// ([`Self::poll_long_work`], in a tab not in use too).
     pub(super) fn hold_for_paint(&mut self, actions: &mut Vec<WorkbenchAction>) {
-        if !self.paint_is_behind() {
+        if !self.saves_wait() {
             return;
         }
+        let why = if self.long_work.reworking.busy() {
+            super::reworking::save_waits()
+        } else {
+            tr("The paint is still being worked out: that starts by itself once it's done.")
+                .to_string()
+        };
         let mut kept = Vec::new();
         for action in std::mem::take(actions) {
             if waits_for_paint(&action) {
                 if !self.long_work.waiting.contains(&action) {
                     self.long_work.waiting.push(action);
                 }
-                self.note = Some(
-                    tr("The paint is still being worked out: that starts by itself once it's done.")
-                        .to_string(),
-                );
+                self.note = Some(why.clone());
             } else {
                 kept.push(action);
             }
         }
         *actions = kept;
+    }
+
+    /// Whether a save would write the project without what the person has
+    /// done: paint behind its shapes, or a shape's last change still being
+    /// worked out.
+    fn saves_wait(&self) -> bool {
+        self.paint_is_behind() || self.long_work.reworking.busy()
     }
 
     /// Whether the document is between a change and the paint that belongs
@@ -470,6 +512,7 @@ impl Workbench {
             ..LongWork::default()
         };
         self.making = Default::default();
+        self.attributes.asked = None;
     }
 }
 

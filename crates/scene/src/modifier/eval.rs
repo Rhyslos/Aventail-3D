@@ -681,7 +681,7 @@ impl Scene {
     /// another thread).
     pub(crate) fn input_if_light(&self, id: ObjectId) -> Option<Arc<Mesh>> {
         if let Some(crate::CutState::Needed(job)) = self.cut_state(id)
-            && job.polygons() >= crate::CUT_IN_BACKGROUND_FROM
+            && job.work() >= crate::CUT_IN_BACKGROUND_FROM
         {
             return None;
         }

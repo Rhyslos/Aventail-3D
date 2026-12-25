@@ -221,6 +221,16 @@ impl AttributesPanel {
         stretch: glam::Vec3,
         out: &mut Vec<DocRequest>,
     ) {
+        let asked = self.asked.clone();
+        let operation = match &asked {
+            Some(Command::ReplaceOperation {
+                id: of,
+                layer: l,
+                index: i,
+                operation,
+            }) if (*of, *l, *i) == (id, layer, index) => operation,
+            _ => operation,
+        };
         let Some(settings) = operation.settings() else {
             return;
         };

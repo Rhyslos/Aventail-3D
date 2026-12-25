@@ -1734,6 +1734,15 @@ impl Operation {
         }
     }
 
+    /// Whether it lays UVs out by solving or by trying places, which can
+    /// take long on any shape.
+    pub fn solves_uvs(&self) -> bool {
+        matches!(
+            self.inner(),
+            Self::Unwrap { .. } | Self::PackUvs { .. } | Self::RelaxUvs { .. }
+        )
+    }
+
     /// Whether the operation reshapes polygons (adds, removes or rewires
     /// them), so UVs it leaves without room are mended afterwards
     /// ([decision 0104](../../../docs/decisions/0104-uvs-that-survive-modelling.md)).
@@ -2859,6 +2868,10 @@ struct PutBy {
 
 /// A layer that took this long to work out is put by when it changes.
 const WORTH_KEEPING: Duration = Duration::from_millis(50);
+/// From this many polygons, a change to a recorded edit is worked out away
+/// from the interface thread: bevelling a third of the edges of a shape
+/// this size takes about as long as is noticed.
+const REWORKED_AWAY_FROM: usize = 4_000;
 /// How many results are put by for an object, the newest.
 const PUT_BY: usize = 4;
 
@@ -3100,6 +3113,19 @@ impl StackCache {
             took: Duration::ZERO,
         });
         true
+    }
+
+    /// Whether working object `id` out again could take long, going by how
+    /// it is now: a heavy shape, or a layer that took long.
+    pub(crate) fn may_take_long(&self, id: ObjectId) -> bool {
+        self.entries.get(&id).is_some_and(|entry| {
+            let heavy = |mesh: &Mesh| mesh.face_count() >= REWORKED_AWAY_FROM;
+            heavy(&entry.base_mesh)
+                || entry
+                    .layers
+                    .iter()
+                    .any(|l| heavy(&l.mesh) || l.took >= WORTH_KEEPING)
+        })
     }
 
     /// Forgets an object (it was deleted).
