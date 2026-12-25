@@ -94,8 +94,105 @@ impl Workbench {
         self.file.saved_revision = revision;
         self.file.remember(&path);
         self.file.path = Some(path);
+        self.file.on_disk = None;
         if let Some(next) = self.file.after_save.take() {
             self.go_ahead(next);
+        }
+    }
+
+    /// The app opened or saved the project, and its file is now
+    /// `on_disk`: what the next save expects to find.
+    pub fn set_on_disk(&mut self, on_disk: Option<fileio::on_disk::OnDisk>) {
+        self.file.on_disk = on_disk;
+    }
+
+    /// Whether the project is the file `on_disk`.
+    pub(crate) fn has_open(&self, on_disk: &fileio::on_disk::OnDisk) -> bool {
+        self.file
+            .on_disk
+            .as_ref()
+            .is_some_and(|own| own.same_file(on_disk))
+    }
+
+    /// What a save to `path` expects to find there, if it is the project's
+    /// own file: something else in it is asked about before it is
+    /// replaced. `None` when nothing is expected (another file, chosen and
+    /// confirmed in the file window; or replacing it was agreed to, which
+    /// counts once).
+    pub fn expected_on_disk(&mut self, path: &Path) -> Option<fileio::on_disk::OnDisk> {
+        if std::mem::take(&mut self.file.replace) || self.file.path.as_deref() != Some(path) {
+            return None;
+        }
+        self.file.on_disk.clone()
+    }
+
+    /// Nothing was saved to `path`: somebody else changed the file since
+    /// it was opened or saved here. Asks what to do; whatever was waiting
+    /// for the save goes on waiting.
+    pub fn save_would_replace(&mut self, path: PathBuf) {
+        self.file_work_done();
+        self.file.changed = Some(path);
+    }
+
+    /// Whether the question about a file somebody else changed is showing.
+    pub fn is_asking_about_a_changed_file(&self) -> bool {
+        self.file.changed.is_some()
+    }
+
+    /// The "… was changed by something else" question, while asked.
+    pub(super) fn changed_on_disk_question(
+        &mut self,
+        ctx: &egui::Context,
+        actions: &mut Vec<WorkbenchAction>,
+    ) {
+        let Some(path) = self.file.changed.clone() else {
+            return;
+        };
+        let name = file_name(&path);
+        let mut answer = None;
+        crate::dialog::Dialog::new(crate::trf!("{} has changed", name), 460.0)
+            .id("changed_on_disk")
+            .modal()
+            .show(ctx, |d| {
+                d.header(false, |_| {});
+                d.body(|ui| {
+                    ui.label(tr(
+                        "The file was changed by something else since you opened or last saved \
+                         it: another window with this project, a sync, or another program. \
+                         Saving over it would lose those changes.",
+                    ));
+                    crate::dialog::help(ui, tr("Enter: save as another file · Esc: cancel"));
+                });
+                d.footer(None, |ui| {
+                    if crate::dialog::main_button(ui, tr("Save as…")).clicked() {
+                        answer = Some(ChangedAnswer::SaveAs);
+                    }
+                    if crate::dialog::plain_button(ui, tr("Cancel")).clicked() {
+                        answer = Some(ChangedAnswer::Cancel);
+                    }
+                    if crate::dialog::plain_button(ui, tr("Save over it")).clicked() {
+                        answer = Some(ChangedAnswer::Replace);
+                    }
+                });
+            });
+        let (enter, escape) = crate::dialog::enter_or_escape(ctx);
+        if enter {
+            answer = Some(ChangedAnswer::SaveAs);
+        } else if escape {
+            answer = Some(ChangedAnswer::Cancel);
+        }
+        let Some(answer) = answer else { return };
+        self.file.changed = None;
+        match answer {
+            ChangedAnswer::SaveAs => actions.push(WorkbenchAction::Save { path: None }),
+            ChangedAnswer::Replace => {
+                self.file.replace = true;
+                actions.push(WorkbenchAction::Save { path: Some(path) });
+            }
+            ChangedAnswer::Cancel => {
+                self.save_cancelled();
+                self.note = Some(crate::trf!("{} wasn't saved.", name));
+            }
         }
     }
 
@@ -137,6 +234,7 @@ impl Workbench {
         self.note = Some(note);
         self.file.remember(&path);
         self.file.path = Some(path);
+        self.file.on_disk = None;
         self.viewport.frame(crate::Frame::All);
         // Scripts switched on for a project opening run now (decision
         // 0309).
@@ -208,6 +306,7 @@ impl Workbench {
     pub(super) fn replace_document(&mut self, mut document: Document) {
         document.set_history_limit(self.undo_memory.limit());
         self.file.saved_revision = document.revision();
+        self.file.on_disk = None;
         self.document = document;
         // What waited for scripts belonged to the project replaced.
         self.scripts.moments.forget();
@@ -331,6 +430,14 @@ impl Workbench {
             });
         }
     }
+}
+
+/// An answer to "… has changed".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChangedAnswer {
+    SaveAs,
+    Replace,
+    Cancel,
 }
 
 /// The answers to "Save changes?".

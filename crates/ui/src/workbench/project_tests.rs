@@ -444,3 +444,102 @@ fn the_menu_bar_names_the_project_and_flags_unsaved_changes() {
     assert!(harness.query_by_label("crate.avtl").is_some());
     assert!(harness.query_by_label("Unsaved changes").is_none());
 }
+
+// -------------------------------------------- a file changed elsewhere ---
+
+/// The saved cube, its file really there, and the folder it is in.
+fn saved_for_real(name: &str) -> (Harness<'static, State>, PathBuf) {
+    let folder = std::env::temp_dir().join(format!("ui-changed-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("crate.avtl");
+    std::fs::write(&path, b"as saved here").unwrap();
+    let mut harness = fresh();
+    let bench = &mut harness.state_mut().workbench;
+    bench.saved(path.clone());
+    bench.set_on_disk(fileio::on_disk::OnDisk::of(&path));
+    harness.run();
+    actions(&mut harness);
+    (harness, path)
+}
+
+fn the_app_found_it_changed(harness: &mut Harness<'static, State>, path: &Path) {
+    let known = harness.state_mut().workbench.expected_on_disk(path);
+    assert!(known.expect("the next save looks").changed(path));
+    harness
+        .state_mut()
+        .workbench
+        .save_would_replace(path.to_path_buf());
+    harness.run();
+}
+
+#[test]
+fn a_file_changed_by_something_else_is_asked_about_before_it_is_replaced() {
+    // S8: the last save won, without a word.
+    let (mut harness, path) = saved_for_real("asks");
+    std::fs::write(&path, b"by another window").unwrap();
+    the_app_found_it_changed(&mut harness, &path);
+    assert!(workbench(&harness).is_asking_about_a_changed_file());
+    assert!(harness.query_by_label("crate.avtl has changed").is_some());
+    // While it asks, keys answer it and nothing else.
+    let cubes = workbench(&harness).document().scene().clone();
+    press(&mut harness, Modifiers::COMMAND, Key::A);
+    press(&mut harness, Modifiers::NONE, Key::Delete);
+    assert_eq!(*workbench(&harness).document().scene(), cubes);
+    // Esc: nothing is saved, and the next save asks again.
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    assert!(!workbench(&harness).is_asking_about_a_changed_file());
+    assert!(actions(&mut harness).is_empty());
+    assert!(workbench(&harness).note().unwrap().contains("wasn't saved"));
+    the_app_found_it_changed(&mut harness, &path);
+    // Save over it: saved to the same place, and that once without looking.
+    harness.get_by_label("Save over it").click();
+    harness.run();
+    let saves = actions(&mut harness);
+    assert!(
+        matches!(&saves[..], [WorkbenchAction::Save { path: Some(to) }] if *to == path),
+        "{saves:?}"
+    );
+    let bench = &mut harness.state_mut().workbench;
+    assert!(bench.expected_on_disk(&path).is_none());
+    assert!(bench.expected_on_disk(&path).is_some(), "once");
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn enter_saves_as_another_file_and_what_waited_for_the_save_goes_on_waiting() {
+    let (mut harness, path) = saved_for_real("save-as");
+    harness.get_by_label("Create group").click();
+    harness.run();
+    quit(&mut harness);
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(matches!(
+        &actions(&mut harness)[..],
+        [WorkbenchAction::Save { path: Some(_) }]
+    ));
+    std::fs::write(&path, b"by another window").unwrap();
+    the_app_found_it_changed(&mut harness, &path);
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(matches!(
+        &actions(&mut harness)[..],
+        [WorkbenchAction::Save { path: None }]
+    ));
+    // Saved elsewhere: now it quits.
+    let other = path.with_file_name("other.avtl");
+    harness.state_mut().workbench.saved(other);
+    harness.run();
+    assert!(actions(&mut harness).contains(&WorkbenchAction::Quit));
+    // Cancelled instead, nothing is waiting any more.
+    let (mut harness, path) = saved_for_real("cancel");
+    harness.get_by_label("Create group").click();
+    harness.run();
+    quit(&mut harness);
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    std::fs::write(&path, b"by another window").unwrap();
+    the_app_found_it_changed(&mut harness, &path);
+    press(&mut harness, Modifiers::NONE, Key::Escape);
+    harness.state_mut().workbench.saved(path.clone());
+    harness.run();
+    assert!(!actions(&mut harness).contains(&WorkbenchAction::Quit));
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}

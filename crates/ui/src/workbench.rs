@@ -1634,6 +1634,7 @@ impl Workbench {
         self.remesh_windows(ui.ctx());
         self.update_window(ui.ctx(), &mut actions);
         self.unsaved_question(ui.ctx(), &mut actions);
+        self.changed_on_disk_question(ui.ctx(), &mut actions);
         self.path_window(ui.ctx(), &mut actions);
         self.autosave_and_recovery(ui.ctx(), &mut actions);
         // One save or export at a time (decision 0163).

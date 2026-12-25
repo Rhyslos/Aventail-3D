@@ -1500,6 +1500,7 @@ Enough for most sessions on a computer with 4 GB or more
 Enter
 Enter: go through them, asking about each · Esc: cancel
 Enter: restore the chosen copy
+Enter: save as another file · Esc: cancel
 Enter: save · {}: don't save · Esc: cancel
 Enter: update now · Esc: open without updating
 Environment
@@ -3860,12 +3861,14 @@ Save As…
 Save a copy of it as a file of its own, to give to someone: they install it with Scripts → Install a script…
 Save as
 Save as a new variation
+Save as…
 Save backup copies in the background
 Save brushes…
 Save changes before closing?
 Save changes to {}?
 Save material…
 Save one of your scripts as a file of its own, to give to someone
+Save over it
 Save project
 Save project as
 Save style…
@@ -4763,6 +4766,7 @@ The export didn't go ahead: {} stopped it ({}).
 The export into the game project didn't go ahead: {} stopped it ({}).
 The export is set to leave textures out (Export → Textures): these maps would only go out once it sends them.
 The faces, with any number of corners
+The file was changed by something else since you opened or last saved it: another window with this project, a sync, or another program. Saving over it would lose those changes.
 The filling's colour: moss green, earth brown, grout grey.
 The first material can't be removed
 The first of the palette's swatches used, counting from 1 as the colour picker shows them.
@@ -6220,6 +6224,7 @@ the emergency copy saved as the app crashed ({})
 the file couldn't be written ({})
 the file is damaged: it claims to be impossibly large
 the file is damaged: {}
+the file was changed by something else since you opened or saved it
 the folder can't be reached ({})
 the game engine
 the game project folder {} isn't there; choose it again in the Export window
@@ -6472,6 +6477,7 @@ your own settings
 {} goes from {} to {}.
 {} has booleans, a live mirror or modifiers. They are worked out after its edits, so after anything you sculpt.
 {} has booleans, a mirror or modifiers: answer the question first.
+{} has changed
 {} has characters a file name can't have (or ends in a space or a dot)
 {} has more than {} settings: only the first are used.
 {} has no UVs: unwrap it first.
@@ -6520,6 +6526,7 @@ your own settings
 {} is on the Stamps box. Set its Size and Spacing in Attributes.
 {} is one of the app's own boxes, so there is nothing inside it to open up. Shift + G opens up boxes you made with Alt + G.
 {} is open already: this is its tab.
+{} is open in another tab. Save under another name, or close that tab first
 {} is out of this project (Ctrl + Z puts it back).
 {} is placed in graphs, so its plugs stay as they are; their names can change.
 {} is still used in {}. Remove the boxes of it there first (or open them up with Shift + G), then delete it.
@@ -6661,6 +6668,7 @@ your own settings
 {} was stopped: it used more than {} MB of memory, the most a script may use.
 {} was written for scripting version {}; this app has {}. It runs with that version's calls, but the output says which ones to change.
 {} wasn't added: {}.
+{} wasn't saved.
 {} with Preset.{} writes a .{} file: end the path in .{} (such as models/chair.{}).
 {} with a bend
 {} with a spiral

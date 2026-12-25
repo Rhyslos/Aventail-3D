@@ -101,6 +101,10 @@ impl App {
                 self.parts.open_as_saved(&mut self.tabs, tab, &folder, path);
                 return;
             }
+            WorkbenchAction::Open { path } => {
+                project::open_in(&mut self.tabs, tab, path);
+                return;
+            }
             WorkbenchAction::DiscardBackups { folder } => {
                 self.parts.discard_leftover(&folder);
                 return;
@@ -133,10 +137,20 @@ impl App {
         match action {
             WorkbenchAction::Save { path } => {
                 if let Some(path) = project::where_to_save(workbench, path) {
-                    self.files.save(workbench, path);
+                    if let Err(why) = project::may_save_to(&self.tabs, tab, &path) {
+                        if let Some(workbench) = self.tabs.get_mut(tab) {
+                            workbench.save_failed(&why);
+                        }
+                        return;
+                    }
+                    if let Some(parts) = self.parts.get_mut(tab) {
+                        parts.backups.save_begins();
+                    }
+                    if let Some(workbench) = self.tabs.get_mut(tab) {
+                        self.files.save(workbench, path);
+                    }
                 }
             }
-            WorkbenchAction::Open { path } => project::open(workbench, path),
             WorkbenchAction::Autosave { document, keep } => {
                 if let Some(parts) = self.parts.get_mut(tab) {
                     parts.backups.write(*document, keep, workbench);

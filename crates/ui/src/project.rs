@@ -58,6 +58,12 @@ impl Pending {
 pub(crate) struct ProjectFile {
     /// Where the project is saved, if it has been.
     pub(crate) path: Option<PathBuf>,
+    /// Its file as it was when last opened or saved here.
+    pub(crate) on_disk: Option<fileio::on_disk::OnDisk>,
+    /// Asking whether to save over this file, which somebody else changed.
+    pub(crate) changed: Option<PathBuf>,
+    /// The answer was to replace it: the next save doesn't look.
+    pub(crate) replace: bool,
     /// The document revision when last saved or opened.
     pub(crate) saved_revision: u64,
     /// Recently saved or opened projects, newest first.

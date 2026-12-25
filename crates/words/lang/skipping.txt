@@ -47,4 +47,6 @@ ui/src/sculpt_tab.rs 2
 ui/src/workbench/baker.rs 1
 ui/src/workbench/graph_giving.rs 1
 ui/src/workbench/paint_bakes.rs 1
+ui/src/workbench/paint_graphs.rs 1
+ui/src/workbench/seam_blending.rs 1
 uv/src/seams.rs 1

@@ -397,6 +397,9 @@ pub enum ProjectError {
     /// (or an edit couldn't be stored): writing it would have lost work.
     /// The previous save is untouched.
     WouldNotReopen(String),
+    /// The file was changed by somebody else since it was last read or
+    /// saved here, so it wasn't replaced ([`save_over`]).
+    ChangedOnDisk,
     /// The file couldn't be read or written.
     Io {
         /// What was being done ("read", "write"), in English: shown
@@ -423,6 +426,9 @@ impl fmt::Display for ProjectError {
             Self::TooLarge => {
                 f.write_str(tr("the file is damaged: it claims to be impossibly large"))
             }
+            Self::ChangedOnDisk => f.write_str(tr(
+                "the file was changed by something else since you opened or saved it",
+            )),
             Self::WouldNotReopen(why) => f.write_str(&trf!(
                 "it wasn't saved, because the saved copy wouldn't open again ({}). Your \
                  previous save is untouched; please report this so it can be fixed",
@@ -1135,6 +1141,23 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 /// unreadable project: the old file stays as it was until the new one is
 /// complete and known to open.
 pub fn save(path: &Path, document: &Document) -> Result<(), ProjectError> {
+    save_over(path, document, None)
+}
+
+/// [`save`], but only while the file at `path` still is as `known` says it
+/// was when last read or saved here: otherwise nothing is touched, and
+/// [`ProjectError::ChangedOnDisk`] says so. Looked at before the work, so
+/// the answer comes at once, and again just before the file is replaced.
+pub fn save_over(
+    path: &Path,
+    document: &Document,
+    known: Option<&crate::on_disk::OnDisk>,
+) -> Result<(), ProjectError> {
+    let unchanged = || match known {
+        Some(known) if known.changed(path) => Err(ProjectError::ChangedOnDisk),
+        _ => Ok(()),
+    };
+    unchanged()?;
     let io = |action, path: &Path| {
         let path = path.to_path_buf();
         move |source| ProjectError::Io {
@@ -1153,6 +1176,7 @@ pub fn save(path: &Path, document: &Document) -> Result<(), ProjectError> {
         }
         Err(other) => return Err(other),
     };
+    unchanged()?;
     if path.exists() {
         safe_copy(path, &backup_path(path)).map_err(io(text!("keep a backup of"), path))?;
     }

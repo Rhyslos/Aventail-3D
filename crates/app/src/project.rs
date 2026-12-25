@@ -6,6 +6,7 @@
 //! (decision 0163), and the report to the workbench afterwards.
 
 use crate::branding::{APP_NAME, PROJECT_EXTENSION};
+use fileio::on_disk::OnDisk;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use ui::{FilePurpose, Workbench};
@@ -157,23 +158,33 @@ pub struct SaveOutcome {
     pub result: Result<(), String>,
     /// The export after it, if any (only once saved).
     pub export: Option<ui::TargetOutcome>,
+    /// The file as it was left, once saved.
+    pub on_disk: Option<OnDisk>,
+    /// Nothing was saved, because somebody else changed the file.
+    pub changed: bool,
 }
 
 /// Saves `document` to `path`, then exports it as `export` says if the
 /// save succeeded. The work of a save: slow for heavy projects (the file
 /// is opened again to check it), so run away from the window's thread.
+/// Nothing is saved over a file that is no longer as `known` says.
 pub fn save_work(
     document: &scene::Document,
     path: &Path,
     export: Option<&ui::TargetRequest>,
+    known: Option<&OnDisk>,
 ) -> SaveOutcome {
-    match fileio::project::save(path, document) {
+    match fileio::project::save_over(path, document, known) {
         Ok(()) => SaveOutcome {
             result: Ok(()),
+            on_disk: OnDisk::of(path),
+            changed: false,
             export: export.map(|request| export_into_work(document, request)),
         },
         Err(error) => SaveOutcome {
             result: Err(error.to_string()),
+            on_disk: None,
+            changed: matches!(error, fileio::project::ProjectError::ChangedOnDisk),
             export: None,
         },
     }
@@ -183,7 +194,11 @@ pub fn save_work(
 /// `revision` to `path` went.
 pub fn report_saved(workbench: &mut Workbench, path: PathBuf, revision: u64, outcome: SaveOutcome) {
     match outcome.result {
-        Ok(()) => workbench.saved_at(path, revision, outcome.export),
+        Ok(()) => {
+            workbench.saved_at(path, revision, outcome.export);
+            workbench.set_on_disk(outcome.on_disk);
+        }
+        Err(_) if outcome.changed => workbench.save_would_replace(path),
         Err(why) => workbench.save_failed(&why),
     }
 }
@@ -194,7 +209,8 @@ pub fn report_saved(workbench: &mut Workbench, path: PathBuf, revision: u64, out
 pub fn save_to(workbench: &mut Workbench, path: PathBuf) {
     let export = workbench.save_export_request(&path);
     let revision = workbench.document().revision();
-    let outcome = save_work(workbench.document(), &path, export.as_ref());
+    let known = workbench.expected_on_disk(&path);
+    let outcome = save_work(workbench.document(), &path, export.as_ref(), known.as_ref());
     report_saved(workbench, path, revision, outcome);
 }
 
@@ -327,14 +343,6 @@ pub fn choose_graph_textures_folder(workbench: &mut Workbench) {
         }
     }
 }
-
-/// Opens a project: `path`, or the one the user chooses.
-pub fn open(workbench: &mut Workbench, path: Option<PathBuf>) {
-    if let Some(path) = which_to_open(workbench, path, FilePurpose::OpenProject) {
-        open_from(workbench, path);
-    }
-}
-
 /// The project to open: `path`, or the one the person chooses (the file
 /// window starting in the open project's folder). `None` if they close
 /// the window, or if no window came: then the workbench asks for the path
@@ -370,20 +378,17 @@ pub fn which_to_open(
 /// project already open in a tab isn't opened twice: its tab is used.
 /// Returns whether the project is open now.
 pub fn open_in_new_tab(tabs: &mut ui::SceneTabs, from: ui::TabId, path: PathBuf) -> bool {
-    if let Some(open) = tabs.tab_with_project(&path) {
-        tabs.switch_to(open);
-        tabs.active_mut().set_note(trf!(
-            "{} is open already: this is its tab.",
-            path.file_name().map_or_else(
-                || path.display().to_string(),
-                |n| n.to_string_lossy().into_owned()
-            )
-        ));
+    if let Some(open) = tab_with(tabs, &path) {
+        go_to_its_tab(tabs, open, &path);
         return true;
     }
+    // Looked at before it is read: changed while it is, it counts as
+    // changed since.
+    let on_disk = OnDisk::of(&path);
     match fileio::project::open_noting(&path) {
         Ok((document, notes)) => {
             tabs.opened_in_new_tab(document, path, &notes);
+            tabs.active_mut().set_on_disk(on_disk);
             true
         }
         Err(error) => {
@@ -395,10 +400,73 @@ pub fn open_in_new_tab(tabs: &mut ui::SceneTabs, from: ui::TabId, path: PathBuf)
     }
 }
 
+/// The tab that has the file at `path` open, however the path is written.
+pub fn tab_with(tabs: &ui::SceneTabs, path: &Path) -> Option<ui::TabId> {
+    tabs.tab_with_project(path)
+        .or_else(|| tabs.tab_with_file(&OnDisk::of(path)?))
+}
+
+/// Goes to the tab `open`, which has the project at `path` open already.
+fn go_to_its_tab(tabs: &mut ui::SceneTabs, open: ui::TabId, path: &Path) {
+    tabs.switch_to(open);
+    tabs.active_mut().set_note(trf!(
+        "{} is open already: this is its tab.",
+        file_name(path)
+    ));
+}
+
+/// A file's name, for a message.
+fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+/// Opens the project at `path` (or one chosen now) in the tab `tab`, in
+/// place of what it has; or, when another tab has that project open, goes
+/// there instead, so that no two tabs save over each other.
+pub fn open_in(tabs: &mut ui::SceneTabs, tab: ui::TabId, path: Option<PathBuf>) {
+    let Some(workbench) = tabs.get_mut(tab) else {
+        return;
+    };
+    let Some(path) = which_to_open(workbench, path, FilePurpose::OpenProject) else {
+        return;
+    };
+    match tab_with(tabs, &path).filter(|open| *open != tab) {
+        Some(open) => go_to_its_tab(tabs, open, &path),
+        None => {
+            if let Some(workbench) = tabs.get_mut(tab) {
+                open_from(workbench, path);
+            }
+        }
+    }
+}
+
+/// Whether the project of the tab `tab` can be saved to `path`: not over
+/// one that another tab has open (its name is then in the reason).
+pub fn may_save_to(tabs: &ui::SceneTabs, tab: ui::TabId, path: &Path) -> Result<(), String> {
+    let own = tabs.get(tab).and_then(Workbench::project_path);
+    if own == Some(path) {
+        return Ok(());
+    }
+    match tab_with(tabs, path).filter(|open| *open != tab) {
+        None => Ok(()),
+        Some(_) => Err(trf!(
+            "{} is open in another tab. Save under another name, or close that tab first",
+            file_name(path)
+        )),
+    }
+}
+
 /// Opens the project at `path` into the workbench and reports back.
 pub fn open_from(workbench: &mut Workbench, path: PathBuf) {
+    let on_disk = OnDisk::of(&path);
     match fileio::project::open_noting(&path) {
-        Ok((document, notes)) => workbench.opened_noting(document, path, &notes),
+        Ok((document, notes)) => {
+            workbench.opened_noting(document, path, &notes);
+            workbench.set_on_disk(on_disk);
+        }
         Err(error) => workbench.open_failed(&path, &error.to_string()),
     }
 }
@@ -1459,6 +1527,99 @@ mod tests {
     #[test]
     fn the_filter_uses_the_apps_name() {
         assert!(filter_name().starts_with(APP_NAME));
+    }
+
+    fn temporary(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("app-project-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    /// Adds an object to the project, as importing one does.
+    fn add_shape(workbench: &mut Workbench, folder: &Path) {
+        let model = folder.join("triangle.obj");
+        fileio::project::safe_write(&model, b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n").unwrap();
+        import(workbench, Some(model));
+        assert!(workbench.has_unsaved_changes(), "{:?}", workbench.note());
+    }
+
+    fn shapes_in(path: &Path) -> usize {
+        let document = fileio::project::open(path).unwrap();
+        document.scene().children(None).len()
+    }
+
+    #[test]
+    fn a_project_saved_by_another_window_meanwhile_isnt_replaced_unasked() {
+        // S8: each save replaced the other's work, and the second one
+        // after that the only backup too.
+        let folder = temporary("two-windows");
+        let path = folder.join("crate.avtl");
+        let mut first = workbench();
+        save_to(&mut first, path.clone());
+        let mut second = workbench();
+        open_from(&mut second, path.clone());
+        add_shape(&mut second, &folder);
+        // Its own saves, one after another, ask nothing.
+        save_to(&mut second, path.clone());
+        add_shape(&mut second, &folder);
+        save_to(&mut second, path.clone());
+        assert!(!second.is_asking_about_a_changed_file());
+        assert_eq!(shapes_in(&path), 2);
+        // The first window's would replace them.
+        save_to(&mut first, path.clone());
+        assert!(first.is_asking_about_a_changed_file());
+        assert_eq!(shapes_in(&path), 2, "nothing was replaced");
+        assert!(!folder.join("crate.avtl.unreadable").exists());
+        // Saved elsewhere, nothing is asked, and it goes on from there.
+        let other = folder.join("other.avtl");
+        save_to(&mut first, other.clone());
+        add_shape(&mut first, &folder);
+        save_to(&mut first, other.clone());
+        assert_eq!((shapes_in(&other), shapes_in(&path)), (1, 2));
+        // Deleted meanwhile, there is nothing to lose.
+        std::fs::remove_file(&path).unwrap();
+        save_to(&mut second, path.clone());
+        assert_eq!(shapes_in(&path), 2);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_project_open_in_a_tab_is_gone_to_not_opened_twice_or_saved_over() {
+        let folder = temporary("two-tabs");
+        std::fs::create_dir_all(folder.join("inner")).unwrap();
+        let path = folder.join("crate.avtl");
+        let mut made = workbench();
+        save_to(&mut made, path.clone());
+        let mut tabs = ui::SceneTabs::new(workbench());
+        let first = tabs.active_id();
+        assert!(open_in_new_tab(&mut tabs, first, path.clone()));
+        let holds = tabs.active_id();
+        add_shape(tabs.active_mut(), &folder);
+        let empty = tabs.add_tab();
+        assert_eq!(tabs.active_id(), empty);
+        // The same file by another way of writing its path.
+        let round = folder.join("inner").join("..").join("crate.avtl");
+        for asked in [&path, &round] {
+            tabs.switch_to(empty);
+            open_in(&mut tabs, empty, Some(asked.clone()));
+            assert_eq!(tabs.active_id(), holds, "its tab");
+            assert!(tabs.active().note().unwrap().contains("open already"));
+            assert!(tabs.active().has_unsaved_changes(), "left as it was");
+            assert_eq!(tabs.get(empty).unwrap().project_path(), None);
+            assert!(open_in_new_tab(&mut tabs, empty, asked.clone()));
+            assert_eq!(tabs.active_id(), holds);
+            // Nor saved over from the other tab; its own save is fine.
+            let why = may_save_to(&tabs, empty, asked).unwrap_err();
+            assert!(why.contains("open in another tab"), "{why}");
+        }
+        assert_eq!(may_save_to(&tabs, holds, &path), Ok(()));
+        assert_eq!(may_save_to(&tabs, empty, &folder.join("new.avtl")), Ok(()));
+        // Opened again in its own tab, it is read again.
+        open_in(&mut tabs, holds, Some(path.clone()));
+        assert!(!tabs.active().has_unsaved_changes());
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
