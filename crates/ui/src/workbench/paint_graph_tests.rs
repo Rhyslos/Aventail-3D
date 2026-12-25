@@ -510,23 +510,17 @@ fn a_graph_fill_whose_making_goes_wrong_is_tried_once() {
     // S15: it was started again whenever anything changed, each time
     // writing an emergency copy.
     let (mut harness, id) = with_graph(moss_on_top());
+    harness.state_mut().workbench.graph_fills.fault_next = true;
     add_graph_fill(&mut harness, id);
-    while !harness.state().workbench.graph_fills.busy() {
-        harness.step();
-    }
-    assert!(harness.state_mut().workbench.graph_fills.break_down());
-    for _ in 0..5 {
-        harness.step();
-        assert!(!harness.state().workbench.graph_fills.busy(), "once");
-    }
+    wait(&mut harness);
+    let started = |harness: &H| harness.state().workbench.graph_fills.started;
+    assert_eq!(started(&harness), 1);
     assert_eq!(top_fill(&harness).made, 0);
     // Something else changing doesn't start it again.
     let doc = harness.state_mut().workbench.document_mut();
-    let cube = scene::PrimitiveKind::Sphere.standard();
-    doc.execute(Command::Create(scene::ObjectKind::Primitive(cube)))
+    let ball = scene::PrimitiveKind::Sphere.standard();
+    doc.execute(Command::Create(scene::ObjectKind::Primitive(ball)))
         .unwrap();
-    for _ in 0..5 {
-        harness.step();
-        assert!(!harness.state().workbench.graph_fills.busy(), "once");
-    }
+    wait(&mut harness);
+    assert_eq!(started(&harness), 1, "once");
 }

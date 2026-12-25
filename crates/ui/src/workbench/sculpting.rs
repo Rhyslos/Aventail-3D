@@ -153,6 +153,11 @@ impl Sculpting {
         self.live.as_ref().map(|l| l.id)
     }
 
+    /// Whether a stroke is under way, or a mask's outline is being drawn.
+    pub(super) fn busy_with_a_stroke(&self) -> bool {
+        self.stroke.is_some() || self.outline.is_some()
+    }
+
     /// Whether a stroke is under way.
     #[cfg(test)]
     pub(super) fn stroking(&self) -> bool {

@@ -547,6 +547,36 @@ impl ViewportPanel {
         std::mem::take(&mut self.tool_events)
     }
 
+    /// Whether a brush stroke is under way in a view.
+    pub(crate) fn stroking(&self) -> bool {
+        self.brush.stroking()
+    }
+
+    /// Whether a box, a lasso or the selection brush is being dragged in
+    /// any view.
+    pub(crate) fn selecting(&self) -> bool {
+        self.views.iter().any(|view| view.select_drag.is_some())
+    }
+
+    /// Whether it is the selection brush.
+    pub(crate) fn selecting_with_a_brush(&self) -> bool {
+        self.selecting() && self.select_tool() == SelectTool::Brush
+    }
+
+    /// Whether a view is being turned, moved or zoomed by a drag.
+    pub(crate) fn navigating(&self) -> bool {
+        self.views.iter().any(|view| view.navigating())
+    }
+
+    /// Lets go of the gizmo and of a modelling tool's drag where they are.
+    pub(crate) fn let_go(&mut self) {
+        for view in &mut self.views {
+            view.gizmo_drag = None;
+            view.pressed_handle = None;
+            view.tool_drag = None;
+        }
+    }
+
     /// Whether a modelling tool is being dragged in any view.
     pub fn dragging_tool(&self) -> bool {
         self.views.iter().any(View::dragging_tool)

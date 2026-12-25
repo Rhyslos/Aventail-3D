@@ -70,6 +70,12 @@ pub(crate) struct GraphFills {
     /// now (by material and that hash), so they aren't tried again until
     /// it changes: where they were, and why.
     failed: HashMap<(String, u64), (LayerPath, String)>,
+    /// The next one's thread stops on a fault (for tests), and how many
+    /// have been started.
+    #[cfg(test)]
+    pub(super) fault_next: bool,
+    #[cfg(test)]
+    pub(super) started: usize,
 }
 
 impl std::fmt::Debug for GraphFills {
@@ -103,16 +109,6 @@ impl GraphFills {
         self.cancel();
         self.evaluator = None;
         bytes
-    }
-
-    /// Ends the making under way as if its thread had stopped on a fault
-    /// (for tests); whether there was one.
-    #[cfg(test)]
-    pub(super) fn break_down(&mut self) -> bool {
-        self.job
-            .as_mut()
-            .map(|job| job.from = channel().1)
-            .is_some()
     }
 
     /// Stops any making under way (a new project).
@@ -363,7 +359,15 @@ impl Workbench {
         let (to, from) = channel();
         let progress = Arc::new(bake::Progress::default());
         let watched = Arc::clone(&progress);
+        #[cfg(test)]
+        let fault = std::mem::take(&mut self.graph_fills.fault_next);
+        #[cfg(test)]
+        {
+            self.graph_fills.started += 1;
+        }
         std::thread::spawn(move || {
+            #[cfg(test)]
+            assert!(!fault, "a fault made for a test");
             let bake = match kept {
                 Some(bake) => Some((bake_key, bake)),
                 None => {

@@ -42,7 +42,7 @@ fn with_painted_box() -> H {
 
 /// The page with the painting view open on the Painted box, at a small
 /// resolution so tests run quickly.
-fn view_page() -> H {
+pub(super) fn view_page() -> H {
     let mut harness = with_painted_box();
     let bench = &mut harness.state_mut().workbench;
     bench.material().open_paint_canvas(BOX);
@@ -72,7 +72,7 @@ fn painting(harness: &H) -> Option<Arc<Painting>> {
 
 /// Where the texture place `p` (0 to 1 on the middle copy, y down) is
 /// on screen.
-fn at(harness: &mut H, p: Vec2) -> Pos2 {
+pub(super) fn at(harness: &mut H, p: Vec2) -> Pos2 {
     let v = view(harness);
     v.view.on_screen(v.area.unwrap(), p)
 }

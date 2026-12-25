@@ -290,6 +290,17 @@ impl UvEditor {
             .collect()
     }
 
+    /// Whether the gizmo or a selection box is being dragged.
+    pub(crate) fn dragging(&self) -> bool {
+        self.dragging_gizmo()
+            || matches!(self.drag, Some(EditorDrag::Box { .. } | EditorDrag::Gizmo))
+    }
+
+    /// Whether a brush stroke is under way.
+    pub(crate) fn stroking(&self) -> bool {
+        self.brush.capture.stroking()
+    }
+
     /// Whether a drag is moving the view (panning or zooming).
     pub(crate) fn navigating(&self) -> bool {
         matches!(self.drag, Some(EditorDrag::Navigate(_)))

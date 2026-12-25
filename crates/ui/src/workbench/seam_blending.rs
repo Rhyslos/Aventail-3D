@@ -98,6 +98,12 @@ pub(crate) struct SeamBlends {
     /// material, the layer and its key): not tried again until that
     /// changes.
     failed: std::collections::HashSet<(String, LayerPath, u64)>,
+    /// The next one's thread stops on a fault (for tests), and how many
+    /// have been started.
+    #[cfg(test)]
+    pub(super) fault_next: bool,
+    #[cfg(test)]
+    pub(super) started: usize,
     /// Each object's seams on each material.
     seams: HashMap<(u64, String), KeptSeams>,
     /// Each object's seams where one material meets another (the
@@ -126,16 +132,6 @@ impl SeamBlends {
     #[cfg(test)]
     pub(crate) fn busy(&self) -> bool {
         self.job.is_some()
-    }
-
-    /// Ends the making under way as if its thread had stopped on a fault
-    /// (for tests); whether there was one.
-    #[cfg(test)]
-    pub(super) fn break_down(&mut self) -> bool {
-        self.job
-            .as_mut()
-            .map(|job| job.from = channel().1)
-            .is_some()
     }
 
     /// Stops any making under way and lets go of what is kept (a new
@@ -464,7 +460,15 @@ impl Workbench {
         let below = set.below(&path);
         let others = other_materials(&shapes);
         let theirs = other_sets(&self.document, &others);
+        #[cfg(test)]
+        let fault = std::mem::take(&mut self.seam_blends.fault_next);
+        #[cfg(test)]
+        {
+            self.seam_blends.started += 1;
+        }
         std::thread::spawn(move || {
+            #[cfg(test)]
+            assert!(!fault, "a fault made for a test");
             let made = make(&set, below, (&others, &theirs), &shapes, &chosen, width);
             let _ = to.send(made);
         });

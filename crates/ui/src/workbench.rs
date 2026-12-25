@@ -38,6 +38,9 @@ pub(crate) use unwrapping::{
 pub(crate) use uv_pieces::{CUT_HELP, CUT_LABEL, STITCH_HELP, STITCH_LABEL};
 mod autosaving;
 mod bars;
+mod drag_keys;
+#[cfg(test)]
+mod drag_keys_tests;
 pub(crate) mod file_work;
 mod files;
 mod heavy_shape;
@@ -967,6 +970,8 @@ impl Workbench {
         self.poll_scripts(ui.ctx());
         // While a question is asked, keys answer it and nothing behind it.
         let mut held_keys = self.keys_for_questions(ui.ctx());
+        // While something is dragged, only its own keys work.
+        self.keys_for_the_drag(ui.ctx());
         self.script_keys(ui);
         actions.append(&mut self.queued);
         self.update_edges_switch();

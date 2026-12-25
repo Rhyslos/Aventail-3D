@@ -65,6 +65,11 @@ impl BrushCapture {
         self.ctrl_strokes = on;
     }
 
+    /// Whether a stroke is under way.
+    pub(crate) fn stroking(&self) -> bool {
+        self.painting
+    }
+
     /// Whether a Ctrl + drag is changing the brush (navigation keeps out).
     pub(crate) fn adjusting(&self) -> bool {
         self.adjusting.is_some()

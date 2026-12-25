@@ -464,6 +464,8 @@ fn a_seam_blend_whose_making_goes_wrong_is_tried_once() {
     click_seam(&mut harness, &seams[0], Modifiers::NONE);
     wait(&mut harness);
     // Wider: to be made again.
+    let started = harness.state().workbench.seam_blends.started;
+    harness.state_mut().workbench.seam_blends.fault_next = true;
     let mut wider = set(&harness).clone();
     let blend = wider.layers.last_mut().unwrap().seam_blend.as_mut();
     blend.unwrap().width *= 1.5;
@@ -473,15 +475,11 @@ fn a_seam_blend_whose_making_goes_wrong_is_tried_once() {
         set: Some(wider),
     })
     .unwrap();
-    let start = Instant::now();
-    while !harness.state_mut().workbench.seam_blends.break_down() {
-        assert!(start.elapsed().as_secs() < 30, "never started");
-        harness.step();
-    }
-    for _ in 0..8 {
-        harness.step();
-        assert!(!harness.state().workbench.seam_blends.busy(), "once");
-    }
+    wait(&mut harness);
+    frames(&mut harness);
+    frames(&mut harness);
+    let now = harness.state().workbench.seam_blends.started;
+    assert_eq!(now, started + 1, "once");
     // Another seam chosen: made from something else, so tried.
     click_seam(&mut harness, &seams[1], Modifiers::SHIFT);
     wait(&mut harness);

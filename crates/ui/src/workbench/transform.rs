@@ -37,6 +37,9 @@ impl Workbench {
 
     /// Switches to `tool`, saying so in the status bar.
     pub(crate) fn set_tool(&mut self, tool: Tool) {
+        if tool != self.tool {
+            self.end_drags();
+        }
         if tool != Tool::Slit {
             self.finish_slit();
         }

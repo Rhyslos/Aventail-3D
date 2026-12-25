@@ -312,6 +312,12 @@ impl std::ops::DerefMut for OwnTextures {
 }
 
 impl MaterialEditor {
+    /// Whether something is being dragged on the node canvas or the shape
+    /// canvas.
+    pub(crate) fn dragging(&self) -> bool {
+        self.canvas.drag.is_some() || self.shape.as_ref().is_some_and(|s| s.drag.is_some())
+    }
+
     /// Lets go of every picture on the page that [`Self::pictures`] and
     /// the preview don't hold; they are made again when next shown.
     pub(crate) fn forget_pictures(&mut self) {
