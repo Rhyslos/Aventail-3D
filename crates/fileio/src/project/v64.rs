@@ -110,46 +110,62 @@ pub(crate) struct TileV64 {
     /// Which tile, row by row from the top left.
     pub(crate) index: u32,
     /// Its pixels.
-    pub(crate) pixels: TileBytes,
+    pub(crate) pixels: TilePixels,
 }
 
-/// A tile's pixels, saved as one block of bytes (not a list of numbers)
-/// and read only if it is exactly a tile's size.
+/// A tile's pixels: held, saved as one block of bytes (not a list of
+/// numbers) and read only if it is exactly a tile's size; or, from version
+/// 115, the tile's number in the part of the file that holds them
+/// (`v115`).
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct TileBytes(pub(crate) Vec<u8>);
+pub(crate) enum TilePixels {
+    /// The pixels themselves, shared with the image they are in.
+    Held(Arc<Vec<u8>>),
+    /// Where they are stored.
+    Stored(u32),
+}
 
-impl Serialize for TileBytes {
+impl Serialize for TilePixels {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_bytes(&self.0)
+        match self {
+            Self::Held(pixels) => serializer.serialize_bytes(pixels),
+            Self::Stored(number) => serializer.serialize_u32(*number),
+        }
     }
 }
 
-impl<'de> Deserialize<'de> for TileBytes {
+impl<'de> Deserialize<'de> for TilePixels {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct Pixels;
 
         impl<'de> Visitor<'de> for Pixels {
-            type Value = TileBytes;
+            type Value = TilePixels;
 
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(tr("a tile's pixels"))
             }
 
-            fn visit_bytes<E: serde::de::Error>(self, bytes: &[u8]) -> Result<TileBytes, E> {
+            fn visit_u64<E: serde::de::Error>(self, number: u64) -> Result<TilePixels, E> {
+                u32::try_from(number)
+                    .map(TilePixels::Stored)
+                    .map_err(|_| E::custom(tr("its painted textures are damaged")))
+            }
+
+            fn visit_bytes<E: serde::de::Error>(self, bytes: &[u8]) -> Result<TilePixels, E> {
                 self.visit_byte_buf(bytes.to_vec())
             }
 
-            fn visit_byte_buf<E: serde::de::Error>(self, bytes: Vec<u8>) -> Result<TileBytes, E> {
+            fn visit_byte_buf<E: serde::de::Error>(self, bytes: Vec<u8>) -> Result<TilePixels, E> {
                 if bytes.len() != TILE_BYTES {
                     return Err(E::custom(tr("a painted tile is the wrong size")));
                 }
                 if !crate::limits::spend(TILE_BYTES) {
                     return Err(E::custom(tr(crate::limits::TOO_MUCH)));
                 }
-                Ok(TileBytes(bytes))
+                Ok(TilePixels::Held(Arc::new(bytes)))
             }
 
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<TileBytes, A::Error> {
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<TilePixels, A::Error> {
                 // Formats without byte blocks save the pixels as a list.
                 let mut bytes = Vec::with_capacity(TILE_BYTES);
                 while let Some(byte) = seq.next_element::<u8>()? {
@@ -164,7 +180,7 @@ impl<'de> Deserialize<'de> for TileBytes {
             }
         }
 
-        deserializer.deserialize_byte_buf(Pixels)
+        deserializer.deserialize_any(Pixels)
     }
 }
 
@@ -199,7 +215,7 @@ pub(crate) fn tiles_of(image: &Image) -> Bounded<TileV64> {
         .filter_map(|(index, tile)| {
             Some(TileV64 {
                 index: index as u32,
-                pixels: TileBytes(tile.as_ref()?.to_vec()),
+                pixels: TilePixels::Held(Arc::clone(tile.as_ref()?)),
             })
         })
         .collect()
@@ -217,7 +233,11 @@ pub(crate) fn image_from(tiles: Bounded<TileV64>, size: u32) -> Result<Image, Pr
             return Err(damaged());
         }
         seen[index] = true;
-        image.set_tile(index, Some(Arc::new(tile.pixels.0)));
+        // One still named by its number points at a tile the file hasn't.
+        let TilePixels::Held(pixels) = tile.pixels else {
+            return Err(damaged());
+        };
+        image.set_tile(index, Some(pixels));
     }
     Ok(image)
 }

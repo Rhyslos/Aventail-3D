@@ -11,7 +11,8 @@
 //! | 4–7 | The format version (little-endian), so old files can be upgraded and newer ones refused clearly |
 //! | 8–11 | Flags; bit 0 says the body is zstd-compressed. Other bits are reserved and must be 0 |
 //! | 12–19 | The body's length in bytes |
-//! | 20– | The body: the file model of that version (`project/v1.rs` to `project/v24.rs`), encoded with postcard |
+//! | 20– | The body: the file model of that version (`project/v1.rs` and on), encoded with postcard (from version 39 with CBOR) |
+//! | after the body | From version 115, the painted tiles, if there are any (`project/v115.rs`) |
 //!
 //! Reading never trusts the file: lengths are checked before anything is
 //! allocated, the unpacked body is capped, every list is paid for from a
@@ -38,6 +39,7 @@ pub(crate) mod v111;
 pub(crate) mod v112;
 pub(crate) mod v113;
 pub(crate) mod v114;
+mod v115;
 mod v12;
 mod v13;
 mod v14;
@@ -355,16 +357,19 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 /// the project: each one's file name and text (see `v113`).
 /// Version 114 (decision 0310) is version 113 with each Sculpt layer's
 /// mask, packed in chunks (see `v114`).
-pub const FORMAT_VERSION: u32 = 114;
+/// Version 115 (decision 0319) is version 114 with the painted tiles in a
+/// part of their own after the scene, each packed on its own (see `v115`).
+pub const FORMAT_VERSION: u32 = 115;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
 const KNOWN_FLAGS: u32 = FLAG_ZSTD;
 /// The header's size in bytes.
 const HEADER_LEN: usize = 20;
-/// The largest body, packed or unpacked, a file may have (the limits
-/// rulebook, [`crate::limits`]). Anything larger is taken as damaged
-/// rather than read into memory.
+/// The largest body (the scene, from version 115 without its painted
+/// tiles), packed or unpacked, a file may have (the limits rulebook,
+/// [`crate::limits`]). Anything larger is taken as damaged rather than
+/// read into memory.
 const MAX_BODY: u64 = crate::limits::MAX_UNPACKED;
 /// How hard zstd works: a good balance of speed and size for scenes.
 const ZSTD_LEVEL: i32 = 3;
@@ -446,8 +451,8 @@ impl std::error::Error for ProjectError {
 /// with the same loader that opens projects: bytes that wouldn't open
 /// again are never handed out, so a save can't silently lose a project.
 pub fn to_bytes(document: &Document) -> Result<Vec<u8>, ProjectError> {
-    let bytes = encode(document)?;
-    match from_bytes_noting(&bytes) {
+    let (bytes, tiles) = encode(document)?;
+    match read_back(&bytes, Some(&tiles)) {
         Ok((_, notes)) if notes.is_empty() => Ok(bytes),
         // It would open, but without something it holds.
         Ok((_, notes)) => Err(ProjectError::WouldNotReopen(notes.join(" "))),
@@ -466,9 +471,15 @@ fn edit_counts(document: &Document) -> usize {
         .sum()
 }
 
-/// The project file's bytes for `document`, unchecked.
-fn encode(document: &Document) -> Result<Vec<u8>, ProjectError> {
-    let model = v43::ProjectV43::from_document(document);
+/// The project file's bytes for `document`, unchecked, and the painted
+/// tiles in them.
+fn encode(document: &Document) -> Result<(Vec<u8>, Vec<v115::Tile>), ProjectError> {
+    let mut model = v43::ProjectV43::from_document(document);
+    let tiles = model
+        .paint
+        .as_mut()
+        .map(v115::take_tiles)
+        .unwrap_or_default();
     let stored: usize = model
         .project
         .project
@@ -505,7 +516,8 @@ fn encode(document: &Document) -> Result<Vec<u8>, ProjectError> {
     bytes.extend_from_slice(&FLAG_ZSTD.to_le_bytes());
     bytes.extend_from_slice(&(body.len() as u64).to_le_bytes());
     bytes.extend_from_slice(&body);
-    Ok(bytes)
+    v115::write_tiles(&tiles, &mut bytes);
+    Ok((bytes, tiles))
 }
 
 /// Reads a little-endian number from `bytes` at `at`.
@@ -523,7 +535,20 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, ProjectError> {
 /// sentence without its full stop): a modifier that reads an object of a
 /// kind it can't read is taken off.
 pub fn from_bytes_noting(bytes: &[u8]) -> Result<(Document, Vec<String>), ProjectError> {
-    let mut notes = Vec::new();
+    read_back(bytes, None)
+}
+
+/// What a project file's header says.
+struct Header {
+    version: u32,
+    flags: u32,
+    /// How long the body is, in bytes.
+    length: u64,
+}
+
+/// Reads and checks the header `bytes` start with, of a file (or as much
+/// of it as there is) that says it holds `size` bytes in all.
+fn header_of(bytes: &[u8], size: u64) -> Result<Header, ProjectError> {
     if bytes.len() < SIGNATURE.len() || bytes[..SIGNATURE.len()] != SIGNATURE {
         return Err(ProjectError::NotAProject);
     }
@@ -543,14 +568,35 @@ pub fn from_bytes_noting(bytes: &[u8]) -> Result<(Document, Vec<String>), Projec
     if length > MAX_BODY {
         return Err(ProjectError::TooLarge);
     }
-    let body = &bytes[HEADER_LEN.min(bytes.len())..];
-    if body.len() as u64 != length {
+    // From version 115 the painted tiles come after the body.
+    let there = size.saturating_sub(HEADER_LEN as u64);
+    if there < length || (there > length && version < v115::FIRST) {
         return Err(ProjectError::Damaged(trf!(
             "it should hold {} bytes of scene but holds {}; it may be cut short",
             length,
-            body.len()
+            there
         )));
     }
+    Ok(Header {
+        version,
+        flags,
+        length,
+    })
+}
+
+/// [`from_bytes_noting`]; `made_from` are the painted tiles the bytes
+/// were just made from, when checking a save (see [`v115::read_tiles`]).
+fn read_back(
+    bytes: &[u8],
+    made_from: Option<&[v115::Tile]>,
+) -> Result<(Document, Vec<String>), ProjectError> {
+    let mut notes = Vec::new();
+    let Header {
+        version,
+        flags,
+        length,
+    } = header_of(bytes, bytes.len() as u64)?;
+    let (body, tiles) = bytes[HEADER_LEN.min(bytes.len())..].split_at(length as usize);
     let unpacked;
     let encoded = if flags & FLAG_ZSTD != 0 {
         unpacked = unpack(body)?;
@@ -601,7 +647,7 @@ pub fn from_bytes_noting(bytes: &[u8]) -> Result<(Document, Vec<String>), Projec
         39 => decode_development(encoded),
         40 => decode_booleans(encoded),
         41 | 42 => decode_curves(encoded),
-        _ => decode_modifiers(encoded, &mut notes),
+        _ => decode_modifiers(encoded, (tiles, made_from), &mut notes),
     }?;
     // Older parts of the file hold curves and cages as empty groups, and
     // let what names one through until a later part gives it back: now
@@ -686,10 +732,20 @@ fn decode_curves(encoded: &[u8]) -> Result<Document, ProjectError> {
 }
 
 /// The document a body of version 43 (the development format with the
-/// modifier stack, decision 0142) or later holds.
-fn decode_modifiers(encoded: &[u8], notes: &mut Vec<String>) -> Result<Document, ProjectError> {
-    let model = crate::limits::within_budget(|| v43::decode(encoded))
+/// modifier stack, decision 0142) or later holds, with the painted
+/// `tiles` after it and what they were made from (see [`read_back`]).
+fn decode_modifiers(
+    encoded: &[u8],
+    (tiles, made_from): (&[u8], Option<&[v115::Tile]>),
+    notes: &mut Vec<String>,
+) -> Result<Document, ProjectError> {
+    let mut model = crate::limits::within_budget(|| v43::decode(encoded))
         .map_err(|e| ProjectError::Damaged(trf!("its scene can't be read ({})", e)))?;
+    let tiles = v115::read_tiles(tiles, made_from).map_err(ProjectError::Damaged)?;
+    if let Some(paint) = &mut model.paint {
+        v115::put_back(paint, &tiles).map_err(ProjectError::Damaged)?;
+    }
+    drop(tiles);
     model
         .project
         .project
@@ -1086,7 +1142,7 @@ pub fn save(path: &Path, document: &Document) -> Result<(), ProjectError> {
     let bytes = match to_bytes(document) {
         Ok(bytes) => bytes,
         Err(error @ ProjectError::WouldNotReopen(_)) => {
-            if let Ok(raw) = encode(document) {
+            if let Ok((raw, _)) = encode(document) {
                 let _ = safe_write(&with_suffix(path, ".unreadable"), &raw);
             }
             return Err(error);
@@ -1094,8 +1150,7 @@ pub fn save(path: &Path, document: &Document) -> Result<(), ProjectError> {
         Err(other) => return Err(other),
     };
     if path.exists() {
-        let previous = std::fs::read(path).map_err(io(text!("keep a backup of"), path))?;
-        safe_write(&backup_path(path), &previous).map_err(io(text!("keep a backup of"), path))?;
+        safe_copy(path, &backup_path(path)).map_err(io(text!("keep a backup of"), path))?;
     }
     safe_write(path, &bytes).map_err(io(text!("write"), path))
 }
@@ -1107,6 +1162,39 @@ pub fn save(path: &Path, document: &Document) -> Result<(), ProjectError> {
 /// link at `path` itself rather than the file it points to. Every save,
 /// backup and copy goes through here.
 pub fn safe_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    safely(path, &mut || Ok(bytes))
+}
+
+/// Copies the file at `from` to `to` as [`safe_write`] writes one, a
+/// piece at a time: a project with much paint in it is large.
+fn safe_copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    safely(to, &mut || {
+        std::fs::File::open(from).map(std::io::BufReader::new)
+    })
+}
+
+/// Whether `a` and `b` hold the same bytes, read a piece at a time.
+fn same_bytes(mut a: impl std::io::BufRead, mut b: impl std::io::BufRead) -> std::io::Result<bool> {
+    loop {
+        let (x, y) = (a.fill_buf()?, b.fill_buf()?);
+        let n = x.len().min(y.len());
+        if n == 0 {
+            return Ok(x.is_empty() && y.is_empty());
+        }
+        if x[..n] != y[..n] {
+            return Ok(false);
+        }
+        a.consume(n);
+        b.consume(n);
+    }
+}
+
+/// [`safe_write`], of what `contents` reads, which is asked for twice: to
+/// write it, and to check what was written.
+fn safely<R: std::io::BufRead>(
+    path: &Path,
+    contents: &mut dyn FnMut() -> std::io::Result<R>,
+) -> std::io::Result<()> {
     let temporary = unique_temporary(path)?;
     let result = (|| {
         {
@@ -1114,10 +1202,12 @@ pub fn safe_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
                 .write(true)
                 .create_new(true)
                 .open(&temporary)?;
-            std::io::Write::write_all(&mut file, bytes)?;
+            std::io::copy(&mut contents()?, &mut file)?;
             file.sync_all()?;
         }
-        if std::fs::read(&temporary)? != bytes {
+        let written = std::fs::File::open(&temporary)?;
+        let written = std::io::BufReader::with_capacity(1 << 20, written);
+        if !same_bytes(contents()?, written)? {
             return Err(std::io::Error::other(tr(
                 "the saved file didn't read back the same; the disk may be failing",
             )));
@@ -1176,21 +1266,20 @@ pub fn open(path: &Path) -> Result<Document, ProjectError> {
 /// [`open`], with what was left out so the rest could open
 /// ([`from_bytes_noting`]).
 pub fn open_noting(path: &Path) -> Result<(Document, Vec<String>), ProjectError> {
-    let size = std::fs::metadata(path)
-        .map_err(|source| ProjectError::Io {
-            action: text!("read"),
-            path: path.to_path_buf(),
-            source,
-        })?
-        .len();
-    if size > MAX_BODY + HEADER_LEN as u64 {
-        return Err(ProjectError::TooLarge);
-    }
-    let bytes = std::fs::read(path).map_err(|source| ProjectError::Io {
+    let io = |source| ProjectError::Io {
         action: text!("read"),
         path: path.to_path_buf(),
         source,
-    })?;
+    };
+    let size = std::fs::metadata(path).map_err(io)?.len();
+    // A file that isn't a project, or whose header makes no sense for its
+    // size, is refused before the rest of it is read into memory.
+    let mut start = Vec::with_capacity(HEADER_LEN);
+    std::fs::File::open(path)
+        .and_then(|f| f.take(HEADER_LEN as u64).read_to_end(&mut start))
+        .map_err(io)?;
+    header_of(&start, size)?;
+    let bytes = std::fs::read(path).map_err(io)?;
     from_bytes_noting(&bytes)
 }
 
@@ -1228,6 +1317,8 @@ mod v112_tests;
 mod v113_tests;
 #[cfg(test)]
 mod v114_tests;
+#[cfg(test)]
+mod v115_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

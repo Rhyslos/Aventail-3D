@@ -11,6 +11,7 @@
 //! | Limit | Value | Why |
 //! |---|---|---|
 //! | Unpacked body | [`MAX_UNPACKED`] | A tiny compressed file can unpack to gigabytes (a "zip bomb") |
+//! | Painted tiles | [`MAX_UNPACKED`], and 128 times what they take in the file | Paint is large and packs well, so its limit grows with the file ([decision 0319](../../../docs/decisions/0319-painted-tiles-packed-one-by-one.md)) |
 //! | Memory for the file's contents | [`MAX_MEMORY`] | Lists can claim more items than the file holds bytes for |
 //! | Objects | [`MAX_OBJECTS`] | |
 //! | Recorded edits, in all | [`MAX_EDITS`] | Each edit is replayed when the shape is worked out |
