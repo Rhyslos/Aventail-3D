@@ -42,7 +42,7 @@ fn changes(doc: &Document) -> Vec<SetChange> {
         };
         for layer in object.stack.layers() {
             for entry in &layer.entries {
-                if let Operation::UvSet { change } = &entry.operation {
+                if let Operation::UvSet { change } = &*entry.operation {
                     out.push(change.clone());
                 }
             }

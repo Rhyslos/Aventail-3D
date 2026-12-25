@@ -1572,12 +1572,17 @@ impl Run<'_> {
                     .and_then(|l| l.entries.get(*index))
                     .cloned()
                     .ok_or(SceneError::History(text!("that edit no longer exists")))?;
-                if before.operation == *operation {
+                if *before.operation == *operation {
                     return Ok(None);
                 }
                 // The same edit (id and switches) with new settings.
                 let after = Entry {
-                    operation: self.scene.anchored(*id, *layer, Some(*index), operation),
+                    operation: std::sync::Arc::new(self.scene.anchored(
+                        *id,
+                        *layer,
+                        Some(*index),
+                        operation,
+                    )),
                     ..before.clone()
                 };
                 self.swap_entry(*id, *layer, *index, before, after)?;

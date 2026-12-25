@@ -32,7 +32,7 @@ fn last(harness: &H, id: scene::ObjectId) -> Option<Operation> {
         .iter()
         .flat_map(|l| l.entries.iter())
         .last()
-        .map(|e| e.operation.clone())
+        .map(|e| (*e.operation).clone())
 }
 
 fn pointer() -> ViewPointer {

@@ -37,11 +37,11 @@ impl Run<'_> {
         match stack.sculpt_layer() {
             Some(layer) => {
                 let before = stack.layers()[layer].entries[0].clone();
-                if before.operation == operation {
+                if *before.operation == operation {
                     return Ok(());
                 }
                 let after = Entry {
-                    operation,
+                    operation: Arc::new(operation),
                     ..before.clone()
                 };
                 self.swap_entry(id, layer, 0, before, after)

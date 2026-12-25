@@ -39,8 +39,8 @@ fn lightmaps(doc: &Document) -> Vec<Operation> {
         };
         for layer in object.stack.layers() {
             for entry in &layer.entries {
-                if matches!(entry.operation, Operation::MakeLightmap { .. }) {
-                    out.push(entry.operation.clone());
+                if matches!(*entry.operation, Operation::MakeLightmap { .. }) {
+                    out.push((*entry.operation).clone());
                 }
             }
         }

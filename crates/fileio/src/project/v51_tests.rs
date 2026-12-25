@@ -46,7 +46,7 @@ fn edits(doc: &Document) -> Vec<(ObjectId, Vec<Operation>)> {
                 .layers()
                 .iter()
                 .flat_map(|layer| layer.entries.iter())
-                .map(|entry| entry.operation.clone())
+                .map(|entry| (*entry.operation).clone())
                 .filter(|op| matches!(op.inner(), Operation::Quadify { .. }))
                 .collect();
             (!list.is_empty()).then_some((*id, list))

@@ -416,7 +416,7 @@ pub(crate) fn step(step: &Step) -> usize {
 /// one in, and the two share every chunk the stroke didn't touch. Only
 /// the chunks one side has and the other doesn't are kept by the step.
 fn sculpts_shared(edits: &[Edit]) -> usize {
-    let sculpt_of = |entry: &Entry| match &entry.operation {
+    let sculpt_of = |entry: &Entry| match &*entry.operation {
         Operation::Sculpt { sculpt } => Some(sculpt.clone()),
         _ => None,
     };

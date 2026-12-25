@@ -326,11 +326,11 @@ fn follows(
         ids.dedup();
         ids == points
     };
-    match &entry.operation {
+    match &*entry.operation {
         Operation::MovePoints { points: p, .. } | Operation::TransformPoints { points: p, .. }
             if same(p) =>
         {
-            Some((layer, index, entry.operation.clone()))
+            Some((layer, index, (*entry.operation).clone()))
         }
         _ => None,
     }

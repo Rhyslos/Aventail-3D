@@ -6,6 +6,7 @@ use crate::object::ObjectId;
 use crate::tree::{Scene, SceneError};
 use mesh::ElementSelection;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use words::{tr, trf};
 
 /// Everything about the scene being worked on. The scene only changes
@@ -235,7 +236,7 @@ impl Document {
         let object = self.scene.object_mut(id)?;
         for layer in &mut object.stack.layers {
             for entry in &mut layer.entries {
-                if let Some(slot) = entry.operation.anchors_slot()
+                if let Some(slot) = Arc::make_mut(&mut entry.operation).anchors_slot()
                     && let Err(why) = attach(entry.id, slot)
                 {
                     return Some(Err(why));

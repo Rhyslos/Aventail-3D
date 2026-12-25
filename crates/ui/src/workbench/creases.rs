@@ -211,7 +211,7 @@ impl Workbench {
                 .object(*id)
                 .and_then(|o| o.stack.layers().get(*layer))
                 .and_then(|l| l.entries.get(*index))
-                .map(|e| e.operation.clone())
+                .map(|e| (*e.operation).clone())
             else {
                 return false;
             };

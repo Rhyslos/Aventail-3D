@@ -59,7 +59,7 @@ fn packs(doc: &Document) -> Vec<(PackValues, PackParts)> {
         };
         for layer in object.stack.layers() {
             for entry in &layer.entries {
-                if let Operation::SetPackValues { values, which, .. } = &entry.operation {
+                if let Operation::SetPackValues { values, which, .. } = &*entry.operation {
                     out.push((*values, *which));
                 }
             }

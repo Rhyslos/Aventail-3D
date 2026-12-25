@@ -92,7 +92,7 @@ fn slits(harness: &H) -> usize {
     doc.scene().object(cube(harness)).unwrap().stack.layers()[0]
         .entries
         .iter()
-        .filter(|e| matches!(e.operation, Operation::Slit { .. }))
+        .filter(|e| matches!(*e.operation, Operation::Slit { .. }))
         .count()
 }
 

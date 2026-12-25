@@ -58,7 +58,7 @@ fn locks(doc: &Document) -> Vec<bool> {
         for layer in object.stack.layers() {
             for entry in &layer.entries {
                 if let Operation::MovePoints { keep_texture, .. }
-                | Operation::TransformPoints { keep_texture, .. } = &entry.operation
+                | Operation::TransformPoints { keep_texture, .. } = &*entry.operation
                 {
                     out.push(*keep_texture);
                 }

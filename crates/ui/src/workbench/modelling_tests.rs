@@ -198,7 +198,7 @@ pub(super) fn last_operation(harness: &H) -> Option<Operation> {
         .last()?
         .entries
         .last()
-        .map(|e| e.operation.clone())
+        .map(|e| (*e.operation).clone())
 }
 
 #[test]

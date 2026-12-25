@@ -88,7 +88,9 @@ impl<E: FileOperation> ProjectV27<E> {
                     let Some(names) = edits.remove(&entry.id.get()) else {
                         continue;
                     };
-                    let Some(anchors) = entry.operation.anchors_mut() else {
+                    let Some(anchors) =
+                        std::sync::Arc::make_mut(&mut entry.operation).anchors_mut()
+                    else {
                         return Err(tr("names are stored for an edit without anchors").into());
                     };
                     if names.len() != anchors.points.len() || names.contains(&0) {

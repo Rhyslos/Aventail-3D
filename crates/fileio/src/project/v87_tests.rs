@@ -46,7 +46,7 @@ fn set_uvs(doc: &Document) -> Vec<Vec<(scene::FaceId, scene::VertexId, glam::Vec
         };
         for layer in object.stack.layers() {
             for entry in &layer.entries {
-                if let Operation::SetUvs { corners, .. } = &entry.operation {
+                if let Operation::SetUvs { corners, .. } = &*entry.operation {
                     out.push(corners.clone());
                 }
             }
