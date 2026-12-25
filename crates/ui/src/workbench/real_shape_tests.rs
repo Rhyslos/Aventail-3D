@@ -41,7 +41,10 @@ fn settle(harness: &mut H) {
         assert!(start.elapsed().as_secs() < 60, "never settled");
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    harness.run();
+    // (Not `run`: a layer still being made keeps asking for frames.)
+    for _ in 0..4 {
+        harness.step();
+    }
 }
 
 /// A change that leaves the shape alone: the cube a hair higher.

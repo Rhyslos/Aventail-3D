@@ -162,7 +162,7 @@ fn blend_width(harness: &mut H, width: f32) {
 #[test]
 fn a_seam_blend_made_after_an_undo_leaves_redo_working() {
     let mut harness = blending_the_cube();
-    let seam = seams_in_view(&harness)[0].clone();
+    let seam = seams_in_view(&harness)[0];
     let at = super::modelling_tests::on_screen(&harness, (seam.ends[0] + seam.ends[1]) / 2.0);
     click(&mut harness, at, Modifiers::NONE);
     wait(&mut harness);
