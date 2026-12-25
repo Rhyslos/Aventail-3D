@@ -1739,7 +1739,10 @@ impl Operation {
     pub fn solves_uvs(&self) -> bool {
         matches!(
             self.inner(),
-            Self::Unwrap { .. } | Self::PackUvs { .. } | Self::RelaxUvs { .. }
+            Self::Unwrap { .. }
+                | Self::PackUvs { .. }
+                | Self::RelaxUvs { .. }
+                | Self::MakeLightmap { .. }
         )
     }
 

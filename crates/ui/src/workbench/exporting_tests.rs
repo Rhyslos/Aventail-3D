@@ -941,9 +941,9 @@ fn an_imported_shape_keeps_the_shading_its_file_gives() {
 
 #[test]
 fn the_window_opens_before_its_numbers_are_in() {
-    use crate::background::ANSWERS_LATER;
+    use crate::background::ANSWER_WAIT;
     let mut harness = fresh();
-    ANSWERS_LATER.set(true);
+    ANSWER_WAIT.set(std::time::Duration::ZERO);
     // The numbers are looked for on the frame after they were asked.
     file_entry(&mut harness, "Export…");
     let counting = |harness: &super::modelling_tests::H| {
@@ -973,5 +973,4 @@ fn the_window_opens_before_its_numbers_are_in() {
         .unwrap();
     harness.step();
     assert!(harness.query_by_label("12").is_none());
-    ANSWERS_LATER.set(false);
 }

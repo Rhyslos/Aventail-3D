@@ -115,9 +115,10 @@ const FOR_AN_ANSWER: Duration = Duration::from_millis(50);
 
 #[cfg(test)]
 thread_local! {
-    /// Whether this test sees answers come in later, as in the app; tests
-    /// of everything else wait for them.
-    pub(crate) static ANSWERS_LATER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// How long this test waits for an answer: tests of what a window shows
+    /// before one is in don't, the others for as long as it takes.
+    pub(crate) static ANSWER_WAIT: std::cell::Cell<Duration> =
+        const { std::cell::Cell::new(Duration::from_secs(600)) };
 }
 
 /// [`FOR_AN_ANSWER`], or as long as it takes in most tests.
@@ -128,11 +129,7 @@ fn patience() -> Duration {
 
 #[cfg(test)]
 fn patience() -> Duration {
-    if ANSWERS_LATER.get() {
-        Duration::ZERO
-    } else {
-        Duration::from_secs(600)
-    }
+    ANSWER_WAIT.get()
 }
 
 impl<K: PartialEq + Clone, T: Send + 'static> Answer<K, T> {
