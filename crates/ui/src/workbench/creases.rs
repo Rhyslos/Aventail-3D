@@ -19,6 +19,7 @@ use crate::palette::Mode;
 use crate::text::tr;
 use mesh::Anchors;
 use scene::{Command, EdgeKey, ElementKind, ObjectId, Operation, VertexId};
+use std::sync::Arc;
 
 /// A drag of the Crease or Bevel weight field in progress: which, its
 /// gesture, its undo step, and where each edit it made sits in its
@@ -31,39 +32,67 @@ pub(super) struct CreaseDrag {
     edits: Vec<(ObjectId, usize, usize)>,
 }
 
+/// The selected edges' values as last read: the selected shapes and the
+/// selected elements' revision they were read from.
+pub(super) type EdgeValuesSeen = (Vec<(ObjectId, Arc<scene::Mesh>)>, u64, SelectedEdges);
+
 impl Workbench {
     /// The selected edges' creases and bevel weights, for the Attributes
-    /// panel: in the Edges mode only.
-    pub(super) fn edge_values_for_attributes(&self) -> Option<SelectedEdges> {
+    /// panel: in the Edges mode only. Asked each frame, and read again
+    /// only when a shape or the selection has changed.
+    pub(super) fn edge_values_for_attributes(&mut self) -> Option<SelectedEdges> {
         if self.mode != Mode::Edges {
+            self.edge_values_seen = None;
             return None;
         }
-        let parts = self.selected_parts();
-        let read = |what: EdgeValue| {
-            let mut edges = 0;
-            let mut first: Option<f32> = None;
-            let mut mixed = false;
-            for (_, selected, mesh) in &parts {
-                for edge in selected.edges() {
+        let scene = self.document.scene();
+        let shapes: Vec<(ObjectId, Arc<scene::Mesh>)> = self
+            .document
+            .selection()
+            .into_iter()
+            // A curve's selected parts are its points and handles, not its
+            // solid's (decision 0138).
+            .filter(|id| scene.object(*id).is_some_and(|o| o.kind.curve().is_none()))
+            .filter_map(|id| Some((id, scene.evaluated(id)?.mesh)))
+            .collect();
+        let elements = self.document.element_revision();
+        if let Some((seen, then, values)) = &self.edge_values_seen
+            && *then == elements
+            && seen.len() == shapes.len()
+            && seen
+                .iter()
+                .zip(&shapes)
+                .all(|(a, b)| a.0 == b.0 && Arc::ptr_eq(&a.1, &b.1))
+        {
+            return Some(*values);
+        }
+        crate::transforming::note_gathered();
+        let mut read =
+            [EdgeValue::Crease, EdgeValue::BevelWeight].map(|what| (what, None, 0, false));
+        for (id, mesh) in &shapes {
+            let Some(selected) = self.document.elements(*id) else {
+                continue;
+            };
+            let topology = mesh.topology();
+            for edge in selected.edges().filter(|e| topology.has_edge(*e)) {
+                for (what, first, edges, mixed) in &mut read {
                     let value = what.of(mesh, edge);
-                    edges += 1;
-                    match first {
-                        None => first = Some(value),
-                        Some(c) if (c - value).abs() > 1e-6 => mixed = true,
-                        Some(_) => {}
-                    }
+                    *edges += 1;
+                    *mixed |= (*first.get_or_insert(value) - value).abs() > 1e-6;
                 }
             }
-            SelectedEdgeValue {
-                edges,
-                value: first.unwrap_or(0.0),
-                mixed,
-            }
+        }
+        let [crease, bevel_weight] = read.map(|(_, first, edges, mixed)| SelectedEdgeValue {
+            edges,
+            value: first.unwrap_or(0.0),
+            mixed,
+        });
+        let values = SelectedEdges {
+            crease,
+            bevel_weight,
         };
-        Some(SelectedEdges {
-            crease: read(EdgeValue::Crease),
-            bevel_weight: read(EdgeValue::BevelWeight),
-        })
+        self.edge_values_seen = Some((shapes, elements, values));
+        Some(values)
     }
 
     /// The edits giving the selected edges `value` of `what`, one per

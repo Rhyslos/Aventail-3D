@@ -413,6 +413,151 @@ pub(crate) struct Target {
     pub(crate) keep_texture: bool,
 }
 
+/// Where what would change sits: all the gizmo and the Coordinates panel
+/// need, each frame. A [`Target`] holds everything a change needs besides
+/// (every point, and where each was), which on a big selection takes far
+/// longer to gather, so it is made only when a change starts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Placed {
+    pub(crate) pivot: Vec3,
+    /// The box around what would change, in the world.
+    pub(crate) bounds: Bounds,
+    /// The first object's place in the world, whose axes are used.
+    world: Mat4,
+    /// The object and its transform, when one whole object is what would
+    /// change.
+    pub(crate) one: Option<(ObjectId, Transform)>,
+    /// Whether objects' pivots would move instead of the objects.
+    pub(crate) pivots: bool,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How often a [`Placed`] or a [`Target`] was worked out on this
+    /// thread, for tests that nothing is gathered again for no reason.
+    pub(crate) static GATHERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts one more thing gathered (in tests).
+pub(crate) fn note_gathered() {
+    #[cfg(test)]
+    GATHERED.with(|n| n.set(n.get() + 1));
+}
+
+impl Placed {
+    /// Where what the gizmo would change now in `mode` sits: `None` when
+    /// nothing is selected that can move.
+    pub(crate) fn of(document: &Document, drawing: &SceneDrawing, mode: Mode) -> Option<Self> {
+        note_gathered();
+        match kind_for(mode) {
+            None => Self::objects(document, mode),
+            Some(kind) => Self::elements(document, drawing, kind),
+        }
+    }
+
+    /// Whole objects: the middle of their pivots.
+    fn objects(document: &Document, mode: Mode) -> Option<Self> {
+        let scene = document.scene();
+        let top = scene.topmost(&document.selection());
+        let first = *top.first()?;
+        let middle = |id: &ObjectId| scene.world_matrix(*id).w_axis.truncate();
+        let pivot = top.iter().map(middle).sum::<Vec3>() / top.len() as f32;
+        let bounds = scene
+            .bounds_of(top.iter().copied())
+            .or_else(|| Bounds::new(pivot, pivot))?;
+        Some(Self {
+            pivot,
+            bounds,
+            world: scene.world_matrix(first),
+            one: scene
+                .object(first)
+                .filter(|_| top.len() == 1)
+                .map(|o| (first, o.transform)),
+            pivots: mode == Mode::Object,
+        })
+    }
+
+    /// The selected elements of `kind`: the middle of the box round their
+    /// points.
+    fn elements(document: &Document, drawing: &SceneDrawing, kind: ElementKind) -> Option<Self> {
+        let mut around: Option<(Mat4, Bounds)> = None;
+        for item in drawing.items.iter().filter(|i| i.selected) {
+            if item.transform.determinant().abs() < 1e-12 {
+                continue;
+            }
+            let Some(selected) = document.elements(item.id) else {
+                continue;
+            };
+            let place = |v: VertexId| {
+                let at = item.mesh.position(v)?;
+                Some(item.transform.transform_point3(at))
+            };
+            let bounds = match kind {
+                ElementKind::Points => Bounds::around(selected.points().filter_map(place)),
+                ElementKind::Edges => {
+                    let topology = item.mesh.topology();
+                    let there = selected.edges().filter(|e| topology.has_edge(*e));
+                    let ends = there.flat_map(|e| {
+                        let (a, b) = e.ends();
+                        [a, b]
+                    });
+                    Bounds::around(ends.filter_map(place))
+                }
+                ElementKind::Polygons => {
+                    let there = selected.polygons().filter_map(|f| item.mesh.face(f));
+                    Bounds::around(there.flatten().copied().filter_map(place))
+                }
+            };
+            // An object with none of its elements left has no say.
+            let Some(bounds) = bounds else {
+                continue;
+            };
+            around = Some(match around {
+                None => (item.transform, bounds),
+                Some((world, others)) => (world, others.union(bounds)),
+            });
+        }
+        let (world, bounds) = around?;
+        Some(Self {
+            pivot: bounds.centre(),
+            bounds,
+            world,
+            one: None,
+            pivots: false,
+        })
+    }
+
+    /// The gizmo for `tool` here, along `axes`.
+    pub(crate) fn gizmo(&self, tool: GizmoTool, axes: Axes) -> Gizmo {
+        Gizmo {
+            origin: self.pivot,
+            axes: axes_of(axes, self.world),
+            tool,
+        }
+    }
+}
+
+/// The topmost selected objects, as a change of them starts.
+fn objects_start(document: &Document) -> Vec<ObjectStart> {
+    let scene = document.scene();
+    scene
+        .topmost(&document.selection())
+        .into_iter()
+        .filter_map(|id| {
+            let object = scene.object(id)?;
+            Some(ObjectStart {
+                id,
+                name: object.name.clone(),
+                world: scene.world_matrix(id),
+                parent: scene
+                    .parent(id)
+                    .map_or(Mat4::IDENTITY, |p| scene.world_matrix(p)),
+                transform: object.transform,
+            })
+        })
+        .collect()
+}
+
 impl Target {
     /// What the gizmo would change now, in `mode`: `None` when nothing
     /// is selected that can move.
@@ -422,56 +567,22 @@ impl Target {
         mode: Mode,
         axes: Axes,
     ) -> Option<Self> {
-        let scene = document.scene();
+        note_gathered();
         match kind_for(mode) {
             None => {
-                let selection = document.selection();
-                // Objects inside another selected one move with it.
-                let top: Vec<ObjectId> = selection
-                    .iter()
-                    .copied()
-                    .filter(|id| {
-                        !selection
-                            .iter()
-                            .any(|o| o != id && scene.is_inside(*id, *o))
-                    })
-                    .collect();
-                let starts: Vec<ObjectStart> = top
-                    .iter()
-                    .filter_map(|id| {
-                        let object = scene.object(*id)?;
-                        Some(ObjectStart {
-                            id: *id,
-                            name: object.name.clone(),
-                            world: scene.world_matrix(*id),
-                            parent: scene
-                                .parent(*id)
-                                .map_or(Mat4::IDENTITY, |p| scene.world_matrix(p)),
-                            transform: object.transform,
-                        })
-                    })
-                    .collect();
-                let first = starts.first()?;
-                let pivot = starts
-                    .iter()
-                    .map(|s| s.world.w_axis.truncate())
-                    .sum::<Vec3>()
-                    / starts.len() as f32;
-                let bounds = scene
-                    .bounds_of(top.iter().copied())
-                    .or_else(|| Bounds::new(pivot, pivot))?;
+                let placed = Placed::objects(document, mode)?;
+                let starts = objects_start(document);
                 Some(Self {
-                    pivot,
-                    axes: axes_of(axes, first.world),
-                    bounds,
+                    pivot: placed.pivot,
+                    axes: axes_of(axes, placed.world),
+                    bounds: placed.bounds,
                     targets: Targets::Objects(starts),
-                    pivots: mode == Mode::Object,
+                    pivots: placed.pivots,
                     keep_texture: false,
                 })
             }
             Some(kind) => {
                 let mut starts = Vec::new();
-                let mut world_points = Vec::new();
                 for item in drawing.items.iter().filter(|i| i.selected) {
                     // A shape squashed flat (scaled to 0) can't have its
                     // points moved: the change can't be worked out in its
@@ -518,12 +629,6 @@ impl Target {
                     if points.is_empty() {
                         continue;
                     }
-                    world_points.extend(
-                        points
-                            .iter()
-                            .filter_map(|v| item.mesh.position(*v))
-                            .map(|p| item.transform.transform_point3(p)),
-                    );
                     let follows = follows(document, item.id, &points);
                     starts.push(PointsStart {
                         id: item.id,
@@ -536,12 +641,11 @@ impl Target {
                         cage: item.cage.is_some(),
                     });
                 }
-                let first = starts.first()?;
-                let bounds = Bounds::around(world_points)?;
+                let placed = Placed::elements(document, drawing, kind)?;
                 Some(Self {
-                    pivot: bounds.centre(),
-                    axes: axes_of(axes, first.world),
-                    bounds,
+                    pivot: placed.pivot,
+                    axes: axes_of(axes, placed.world),
+                    bounds: placed.bounds,
                     targets: Targets::Points(starts, kind),
                     pivots: false,
                     keep_texture: false,
@@ -571,12 +675,24 @@ impl Target {
         matches!(&self.targets, Targets::Points(starts, _) if starts.iter().any(|s| s.slide.is_some()))
     }
 
-    /// The gizmo for `tool` at this target.
-    pub(crate) fn gizmo(&self, tool: GizmoTool) -> Gizmo {
-        Gizmo {
-            origin: self.pivot,
-            axes: self.axes,
-            tool,
+    /// Where this target sat when it was made.
+    pub(crate) fn placed(&self) -> Placed {
+        let (world, one) = match &self.targets {
+            Targets::Objects(starts) => (
+                starts.first().map(|s| s.world),
+                match starts.as_slice() {
+                    [one] => Some((one.id, one.transform)),
+                    _ => None,
+                },
+            ),
+            Targets::Points(starts, _) => (starts.first().map(|s| s.world), None),
+        };
+        Placed {
+            pivot: self.pivot,
+            bounds: self.bounds,
+            world: world.unwrap_or(Mat4::IDENTITY),
+            one,
+            pivots: self.pivots,
         }
     }
 

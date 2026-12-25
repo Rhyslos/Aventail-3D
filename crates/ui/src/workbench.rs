@@ -586,6 +586,11 @@ pub struct Workbench {
     /// Whether Extrude's next drag grows strips, worked out for the
     /// scene, selection and mode it was worked out for (their revisions).
     strips_seen: Option<((u64, u64, Mode), bool)>,
+    /// Where the gizmo sits, as last worked out ([`Self::placed`]): the
+    /// drawing's version, the selected elements' revision and the mode.
+    placed_for: Option<((u64, u64, Mode), Option<crate::transforming::Placed>)>,
+    /// The selected edges' creases and bevel weights as last read.
+    edge_values_seen: Option<creases::EdgeValuesSeen>,
     /// A drag editing UVs on the model, if one is going on (decision 0103).
     uv_model_drag: Option<uv_on_model::UvModelDrag>,
     /// A loop cut being placed (decision 0047).
@@ -784,6 +789,8 @@ impl Workbench {
             gizmo_session: None,
             modelling_session: None,
             strips_seen: None,
+            placed_for: None,
+            edge_values_seen: None,
             uv_model_drag: None,
             loop_cut_session: None,
             crease_drag: None,
@@ -2093,6 +2100,8 @@ mod following_tests;
 mod gradient_tests;
 #[cfg(test)]
 mod heavy_check;
+#[cfg(test)]
+mod gathering_tests;
 #[cfg(test)]
 mod heavy_paint_check;
 #[cfg(test)]

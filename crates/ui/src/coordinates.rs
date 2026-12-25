@@ -19,7 +19,7 @@
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme::{self, tint};
-use crate::transforming::{Target, Targets};
+use crate::transforming::Placed;
 use crate::units::Units;
 use egui::{Align2, FontId, RichText, Sense, Ui, WidgetInfo, WidgetType};
 use glam::Vec3;
@@ -37,31 +37,29 @@ pub(crate) struct CoordinatesView {
 }
 
 impl CoordinatesView {
-    /// The view of `target` (made with world axes), if anything is
-    /// selected.
-    pub(crate) fn of(target: Option<&Target>, document: &Document) -> Self {
-        let Some(target) = target else {
+    /// The view of what sits at `placed`, if anything is selected.
+    pub(crate) fn of(placed: Option<&Placed>, document: &Document) -> Self {
+        let Some(target) = placed else {
             return Self::default();
         };
-        match &target.targets {
-            Targets::Objects(starts) if starts.len() == 1 => {
-                let start = &starts[0];
+        match target.one {
+            Some((id, transform)) => {
                 let own = document
                     .scene()
-                    .local_bounds(start.id)
+                    .local_bounds(id)
                     .map_or(Vec3::ZERO, |b| b.size());
                 Self {
                     position: Some(target.pivot),
                     // A pivot has no size (Object mode).
-                    size: (!target.pivots).then(|| own * start.transform.scale.abs()),
+                    size: (!target.pivots).then(|| own * transform.scale.abs()),
                     rotation: Some(Vec3::new(
-                        start.transform.rotation.x.to_degrees(),
-                        start.transform.rotation.y.to_degrees(),
-                        start.transform.rotation.z.to_degrees(),
+                        transform.rotation.x.to_degrees(),
+                        transform.rotation.y.to_degrees(),
+                        transform.rotation.z.to_degrees(),
                     )),
                 }
             }
-            _ => Self {
+            None => Self {
                 position: Some(target.pivot),
                 size: (!target.pivots).then(|| target.bounds.size()),
                 rotation: None,
@@ -276,7 +274,6 @@ mod tests {
     use super::*;
     use crate::drawing::DrawingCache;
     use crate::palette::Mode;
-    use crate::transforming::Axes;
     use scene::{Command, ObjectKind, PrimitiveKind, Transform};
 
     #[test]
@@ -299,7 +296,7 @@ mod tests {
             .update(&doc, None, &crate::drawing::Hidden::default())
             .drawing
             .clone();
-        let target = Target::of(&doc, &drawing, Mode::Model, Axes::World);
+        let target = Placed::of(&doc, &drawing, Mode::Model);
         let view = CoordinatesView::of(target.as_ref(), &doc);
         assert!(view.position.unwrap().abs_diff_eq(placed.position, 1e-3));
         assert!(
@@ -315,7 +312,7 @@ mod tests {
             .update(&doc, None, &crate::drawing::Hidden::default())
             .drawing
             .clone();
-        let target = Target::of(&doc, &drawing, Mode::Model, Axes::World);
+        let target = Placed::of(&doc, &drawing, Mode::Model);
         assert_eq!(
             CoordinatesView::of(target.as_ref(), &doc),
             CoordinatesView::default()
