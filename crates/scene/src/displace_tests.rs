@@ -92,6 +92,7 @@ fn settings_are_clamped_when_added() {
         &mut doc,
         cube,
         ModifierKind::Displace(DisplaceSettings {
+            anchors: None,
             options: DisplaceOptions {
                 strength: f32::NAN,
                 detail: 99,

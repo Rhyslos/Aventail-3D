@@ -15,6 +15,7 @@
 mod boxy;
 mod kit;
 mod lathe;
+mod naming;
 mod polyhedra;
 mod prism;
 mod round;

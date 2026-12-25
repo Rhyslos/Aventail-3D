@@ -72,16 +72,23 @@ pub fn weights_inside(mesh: &Mesh, face: FaceId, spot: Vec3) -> Vec<(usize, Vert
         .iter()
         .map(|v| mesh.position(*v).unwrap_or(spot))
         .collect();
+    corners
+        .iter()
+        .zip(shares_inside(&places, spot))
+        .enumerate()
+        .map(|(k, (v, w))| (k, *v, w))
+        .collect()
+}
+
+/// How much each corner of the polygon through `places` counts at `spot`,
+/// inside or on it, as [`weights_inside`] says.
+pub fn shares_inside(places: &[Vec3], spot: Vec3) -> Vec<f32> {
     let n = places.len();
     let to: Vec<Vec3> = places.iter().map(|p| *p - spot).collect();
     let lengths: Vec<f32> = to.iter().map(|d| d.length()).collect();
     // On a corner: all of it.
     if let Some(i) = lengths.iter().position(|l| *l < 1e-6) {
-        return corners
-            .iter()
-            .enumerate()
-            .map(|(k, v)| (k, *v, if k == i { 1.0 } else { 0.0 }))
-            .collect();
+        return (0..n).map(|k| if k == i { 1.0 } else { 0.0 }).collect();
     }
     // tan(half the angle) at the spot between corners i and i + 1.
     let half_tan = |i: usize| {
@@ -99,11 +106,7 @@ pub fn weights_inside(mesh: &Mesh, face: FaceId, spot: Vec3) -> Vec<(usize, Vert
         weights = lengths.iter().map(|l| 1.0 / (l * l)).collect();
         sum = weights.iter().sum();
     }
-    corners
-        .iter()
-        .enumerate()
-        .map(|(k, v)| (k, *v, weights[k] / sum))
-        .collect()
+    weights.iter().map(|w| w / sum).collect()
 }
 
 /// Blends `values` by their weights (adding up to 1), one at a time.

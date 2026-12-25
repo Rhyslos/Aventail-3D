@@ -274,6 +274,18 @@ impl Workbench {
             return;
         }
         let polygons = remeshed.mesh.face_count();
+        // The polygons are new, so no UV set can follow: named, not
+        // dropped in silence.
+        let mut lost: Vec<String> = Vec::new();
+        for name in now
+            .iter()
+            .flatten()
+            .flat_map(|m| mesh::uv_sets::other_names(m))
+        {
+            if !lost.contains(&name) {
+                lost.push(name);
+            }
+        }
         let command = Command::RemeshForSculpting {
             id: order.id,
             shape: Arc::new(remeshed.mesh),
@@ -299,6 +311,15 @@ impl Workbench {
                         polygons
                     )
                 });
+                if let Some(note) = &mut self.note
+                    && !lost.is_empty()
+                {
+                    note.push(' ');
+                    note.push_str(&crate::trf!(
+                        "The UV sets of the old polygons are gone: {}.",
+                        lost.join(", ")
+                    ));
+                }
             }
             Err(why) => self.note = Some(crate::trf!("Couldn't remesh: {}.", why)),
         }

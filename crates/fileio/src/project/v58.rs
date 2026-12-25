@@ -28,6 +28,9 @@ pub(crate) struct DisplaceV58 {
     /// The points it pushes (none for all).
     #[serde(default = "Bounded::new")]
     pub(crate) points: Bounded<u32>,
+    /// Where those points are (version 116).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) places: Option<Box<super::v116::AnchorsV116>>,
 }
 
 /// A noise as stored.
@@ -62,6 +65,7 @@ impl DisplaceV58 {
             direction: direction_number(o.direction),
             falloff: o.falloff,
             points: settings.points.iter().map(|v| v.get()).collect(),
+            places: super::v116::places_of(&settings.anchors),
         }
     }
 
@@ -84,6 +88,7 @@ impl DisplaceV58 {
                 falloff: self.falloff,
             },
             points: self.points.iter().map(|v| VertexId::from_raw(*v)).collect(),
+            anchors: super::v116::places_from(&self.places),
         }
     }
 }

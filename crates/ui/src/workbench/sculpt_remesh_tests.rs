@@ -161,6 +161,44 @@ fn ctrl_r_remeshes_the_sculpt_in_one_undo_step() {
     );
 }
 
+/// The polygons are new, so no UV set follows: said, not dropped in
+/// silence; the vertex colours come from the nearest place (review
+/// finding C7).
+#[test]
+fn a_remesh_names_the_uv_sets_it_loses_and_keeps_the_colours() {
+    let mut harness = sculpting();
+    let id = sphere(&harness);
+    let doc = harness.state_mut().workbench.document_mut();
+    let mesh = doc.scene().evaluated(id).unwrap().mesh;
+    doc.execute(Command::Record {
+        id,
+        operation: scene::Operation::UvSet {
+            change: mesh::uv_sets::SetChange::Add("Lightmap".into()),
+        },
+    })
+    .unwrap();
+    let corners = mesh
+        .faces()
+        .flat_map(|(f, list)| list.iter().map(move |p| (f, *p, [0, 0, 255, 255])))
+        .collect();
+    doc.execute(Command::Record {
+        id,
+        operation: scene::Operation::PaintColours {
+            anchors: None,
+            corners,
+        },
+    })
+    .unwrap();
+    harness.run();
+    voxel(&mut harness, 6.0);
+    remesh(&mut harness);
+    let said = note(&harness);
+    assert!(said.contains("Remeshed into"), "{said}");
+    assert!(said.contains("are gone: Lightmap"), "{said}");
+    let colours = mesh::colours::colours(&shape(&harness)).expect("colours");
+    assert!(colours.iter().all(|c| *c == [0, 0, 255, 255]));
+}
+
 #[test]
 fn selected_shapes_merge_into_the_sculpt() {
     let mut harness = sculpting();

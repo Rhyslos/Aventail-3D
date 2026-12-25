@@ -288,6 +288,9 @@ pub enum Operation {
     PaintColours {
         /// The corners and their colours.
         corners: Vec<(FaceId, VertexId, [u8; 4])>,
+        /// Where their polygons were, to find them again (decision 0324). `None` in
+        /// files before version 116: by number only.
+        anchors: Option<Anchors>,
     },
     /// Lays out the shape's `lightmap` UV set for baked light (decision
     /// 0242): cut along the seams and the hard edges `hardness` gives,
@@ -334,6 +337,9 @@ pub enum Operation {
     SetCagePush {
         /// The points and their extra push, in the shape's own units.
         points: Vec<(VertexId, f32)>,
+        /// Where they were, to find them again (decision 0324). `None` in
+        /// files before version 116: by number only.
+        anchors: Option<Anchors>,
     },
     /// Sets these polygon corners' UVs (each a polygon, its point and the
     /// UV): stitching, cutting, aligning, orienting and warping pieces by
@@ -341,6 +347,9 @@ pub enum Operation {
     SetUvs {
         /// The corners and their UVs.
         corners: Vec<(FaceId, VertexId, glam::Vec2)>,
+        /// Where their polygons were, to find them again (decision 0324). `None` in
+        /// files before version 116: by number only.
+        anchors: Option<Anchors>,
     },
     /// Places the whole shape by a matrix: what applying an object's
     /// position, rotation or scale records, so the object looks the same
@@ -446,6 +455,9 @@ pub enum Operation {
     PackUvs {
         /// Each island's polygons and move.
         islands: Vec<(Vec<FaceId>, glam::Affine2)>,
+        /// Where the polygons were, to find them again (decision 0324). `None` in
+        /// files before version 116: by number only.
+        anchors: Option<Anchors>,
     },
     /// Puts a saved UV layout back (decision 0114): the UVs of the
     /// polygons it knows and the seams between them, as a layout snapshot
@@ -864,7 +876,7 @@ impl Operation {
                 faces.len(),
                 text!("polygon"),
             ),
-            Self::PackUvs { islands } => counted(text!("Pack"), islands.len(), text!("island")),
+            Self::PackUvs { islands, .. } => counted(text!("Pack"), islands.len(), text!("island")),
             Self::RestoreUvs { layout } => counted(
                 text!("Restore the UVs of"),
                 layout.polygon_count(),
@@ -877,10 +889,10 @@ impl Operation {
             ),
             Self::FixFacing => tr("Fix normals").to_string(),
             Self::PaintColours { .. } => tr("Paint vertex colours").to_string(),
-            Self::SetUvs { corners } => {
+            Self::SetUvs { corners, .. } => {
                 counted(text!("Set the UVs of"), corners.len(), text!("corner"))
             }
-            Self::SetCagePush { points } => counted(
+            Self::SetCagePush { points, .. } => counted(
                 text!("Paint the bake cage at"),
                 points.len(),
                 text!("point"),
@@ -1437,13 +1449,6 @@ impl Operation {
             a.bounds.min.is_finite()
                 && a.bounds.max.is_finite()
                 && a.points.iter().all(|(_, p)| p.is_finite())
-                && match &a.shape {
-                    mesh::AnchorShape::Points(p) => p.iter().all(|v| v.is_finite()),
-                    mesh::AnchorShape::Edges(e) => {
-                        e.iter().all(|[a, b]| a.is_finite() && b.is_finite())
-                    }
-                    mesh::AnchorShape::Polygons(p) => p.iter().flatten().all(|v| v.is_finite()),
-                }
         });
         let own = match self {
             Self::MovePoints { offset, .. } => offset.is_finite(),
@@ -1469,8 +1474,8 @@ impl Operation {
             | Self::StraightenUvs { .. }
             | Self::FixFacing
             | Self::PaintColours { .. } => true,
-            Self::SetUvs { corners } => corners.iter().all(|(_, _, uv)| uv.is_finite()),
-            Self::SetCagePush { points } => points.iter().all(|(_, p)| p.is_finite()),
+            Self::SetUvs { corners, .. } => corners.iter().all(|(_, _, uv)| uv.is_finite()),
+            Self::SetCagePush { points, .. } => points.iter().all(|(_, p)| p.is_finite()),
             Self::UvSet { change } => change.is_real(),
             Self::MakeLightmap {
                 size,
@@ -1507,7 +1512,7 @@ impl Operation {
                     && top > bottom
                     && *top <= 1.0
             }
-            Self::PackUvs { islands } => islands.iter().all(|(_, t)| t.is_finite()),
+            Self::PackUvs { islands, .. } => islands.iter().all(|(_, t)| t.is_finite()),
             Self::RestoreUvs { layout } => layout.is_real(),
             Self::TransformUvs { transform, .. } => transform.is_finite(),
             Self::PlaceShape { matrix } => matrix.is_finite() && matrix.determinant().abs() > 1e-12,
@@ -1547,6 +1552,10 @@ impl Operation {
     pub fn anchors(&self) -> Option<&Anchors> {
         match self {
             Self::MovePoints { anchors, .. }
+            | Self::PaintColours { anchors, .. }
+            | Self::SetUvs { anchors, .. }
+            | Self::SetCagePush { anchors, .. }
+            | Self::PackUvs { anchors, .. }
             | Self::TransformPoints { anchors, .. }
             | Self::ExtrudePolygons { anchors, .. }
             | Self::InsetPolygons { anchors, .. }
@@ -1586,24 +1595,44 @@ impl Operation {
             | Self::SetSeamPreference { anchors, .. }
             | Self::SlidePoints { anchors, .. } => anchors.as_ref(),
             Self::FixFacing
-            | Self::PaintColours { .. }
-            | Self::SetUvs { .. }
-            | Self::SetCagePush { .. }
             | Self::UvSet { .. }
             | Self::MakeLightmap { .. }
             | Self::PlaceShape { .. }
             | Self::HardEdgesByAngle { .. } => None,
-            Self::Slit { .. } | Self::PackUvs { .. } | Self::RestoreUvs { .. } => None,
+            Self::Slit { .. } | Self::RestoreUvs { .. } => None,
             Self::Mirrored { op, .. } => op.anchors(),
             Self::WeldMiddle { .. } | Self::Sculpt { .. } => None,
         }
     }
 
+    /// Whether its stored form has no room for its anchors, which are
+    /// saved beside it (`fileio`'s version 116): the kinds that were
+    /// recorded by number alone before decision 0324.
+    pub fn keeps_places_apart(&self) -> bool {
+        matches!(
+            self,
+            Self::PaintColours { .. }
+                | Self::SetUvs { .. }
+                | Self::SetCagePush { .. }
+                | Self::PackUvs { .. }
+        )
+    }
+
     /// Where the operation's elements were, to change (for opening saved
     /// files that keep more about them).
     pub fn anchors_mut(&mut self) -> Option<&mut Anchors> {
+        self.anchors_slot()?.as_mut()
+    }
+
+    /// Where the operation keeps where its elements were, whether or not it
+    /// does; `None` for an edit that names no elements.
+    pub fn anchors_slot(&mut self) -> Option<&mut Option<Anchors>> {
         match self {
             Self::MovePoints { anchors, .. }
+            | Self::PaintColours { anchors, .. }
+            | Self::SetUvs { anchors, .. }
+            | Self::SetCagePush { anchors, .. }
+            | Self::PackUvs { anchors, .. }
             | Self::TransformPoints { anchors, .. }
             | Self::ExtrudePolygons { anchors, .. }
             | Self::InsetPolygons { anchors, .. }
@@ -1641,17 +1670,14 @@ impl Operation {
             | Self::WeldByDistance { anchors, .. }
             | Self::SetSeams { anchors, .. }
             | Self::SetSeamPreference { anchors, .. }
-            | Self::SlidePoints { anchors, .. } => anchors.as_mut(),
+            | Self::SlidePoints { anchors, .. } => Some(anchors),
             Self::FixFacing
-            | Self::PaintColours { .. }
-            | Self::SetUvs { .. }
-            | Self::SetCagePush { .. }
             | Self::UvSet { .. }
             | Self::MakeLightmap { .. }
             | Self::PlaceShape { .. }
             | Self::HardEdgesByAngle { .. } => None,
-            Self::Slit { .. } | Self::PackUvs { .. } | Self::RestoreUvs { .. } => None,
-            Self::Mirrored { op, .. } => op.anchors_mut(),
+            Self::Slit { .. } | Self::RestoreUvs { .. } => None,
+            Self::Mirrored { op, .. } => op.anchors_slot(),
             Self::WeldMiddle { .. } | Self::Sculpt { .. } => None,
         }
     }
@@ -1786,29 +1812,43 @@ impl Operation {
         applied
     }
 
-    /// Applies the operation to `mesh`. Its ids are used as they are when
-    /// the shape has the structure the edit was made on (decision 0044), or
-    /// its anchored places still fit. Otherwise (a primitive given more
-    /// segments, say) its elements are found again by their anchors.
+    /// Applies the operation to `mesh`, on the elements it was made on as
+    /// they are there now ([`Self::found_in`]).
     fn apply_plain(&self, mesh: &mut Mesh, context: &EvalContext) -> Applied {
         // With symmetry: on both sides, together or as copies.
         if let Self::Mirrored { op, mirror } = self {
             // Clipping needs the points as they were, to keep them on
             // their side.
             let before = mirror.clip.then(|| mesh.clone());
-            let applied = match crate::mirroring::both_sides(op, mesh, mirror) {
+            // The edit's own elements are found first, so their mirrors are
+            // looked for on the shape as it is.
+            let found = op.found_in(mesh);
+            let Some(own) = found.operation else {
+                return Applied {
+                    missing: found.missing,
+                    found_again: true,
+                    too_big: false,
+                };
+            };
+            let own = if found.again {
+                own.into_owned().anchored_again(mesh)
+            } else {
+                own.into_owned()
+            };
+            let mut applied = match crate::mirroring::both_sides(&own, mesh, mirror) {
                 crate::mirroring::Both::Together(all) => all.apply(mesh, context),
                 crate::mirroring::Both::Copies(copies) => {
-                    let mut applied = op.apply(mesh, context);
+                    let mut applied = own.apply(mesh, context);
                     for copy in copies {
                         let more = copy.apply(mesh, context);
                         applied.missing += more.missing;
-                        applied.found_again |= more.found_again;
                         applied.too_big |= more.too_big;
                     }
                     applied
                 }
             };
+            applied.missing += found.missing;
+            applied.found_again = found.again;
             if let Some(before) = before {
                 mesh::symmetry::keep_sides(&before, mesh, mirror);
             }
@@ -1824,31 +1864,29 @@ impl Operation {
                 too_big: false,
             };
         }
-        let same = self.anchors().is_some_and(|a| a.same_structure(mesh));
-        // The points at the anchored places, when the ids can't be trusted.
-        let refound = match self.anchors() {
-            Some(anchors) if same || anchors.still_fit(mesh) => None,
-            // By place, points on the same spot told apart by their stable
-            // names (decision 0090).
-            Some(anchors) => Some(anchors.find(mesh, mesh.topology())),
-            None => None,
+        let found = self.found_in(mesh);
+        let Some(operation) = found.operation else {
+            return Applied {
+                missing: found.missing,
+                found_again: true,
+                too_big: false,
+            };
         };
         // Skipped (changing nothing) if it could grow the shape too large.
         let polygons = mesh.face_count();
         let too_big = |extra: usize| polygons.saturating_add(extra) > MAX_SHAPE_POLYGONS;
         let skipped = Applied {
             missing: 0,
-            found_again: refound.is_some(),
+            found_again: found.again,
             too_big: true,
         };
-        let outcome: Outcome = match self {
+        let outcome: Outcome = match operation.as_ref() {
             Self::MovePoints {
                 points,
                 offset,
                 keep_texture,
                 ..
             } => {
-                let points = refound.as_ref().map_or(points.as_slice(), |r| &r.0);
                 let outcome = edit::move_points(mesh, points, *offset);
                 if *keep_texture {
                     keep_texture_round(mesh, points);
@@ -1861,7 +1899,6 @@ impl Operation {
                 keep_texture,
                 ..
             } => {
-                let points = refound.as_ref().map_or(points.as_slice(), |r| &r.0);
                 let outcome = edit::transform_points(mesh, points, *matrix);
                 if *keep_texture {
                     keep_texture_round(mesh, points);
@@ -1876,16 +1913,13 @@ impl Operation {
                 stretch,
                 ..
             } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
                 // A wall of every row round each polygon.
                 let rows = shape.clamped().steps as usize;
-                if too_big(corner_count(mesh, &faces).saturating_mul(rows)) {
+                if too_big(corner_count(mesh, faces).saturating_mul(rows)) {
                     return skipped;
                 }
                 mesh::stretch::as_seen(mesh, *stretch, |mesh| {
-                    edit::extrude_shaped(mesh, &faces, *distance, *grouping, *shape)
+                    edit::extrude_shaped(mesh, faces, *distance, *grouping, *shape)
                 })
             }
             Self::ExtrudeBent {
@@ -1896,16 +1930,13 @@ impl Operation {
                 stretch,
                 ..
             } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
                 // A wall of every ring round each polygon.
                 let rings = bend.rings(*distance);
-                if too_big(corner_count(mesh, &faces).saturating_mul(rings)) {
+                if too_big(corner_count(mesh, faces).saturating_mul(rings)) {
                     return skipped;
                 }
                 mesh::stretch::as_seen(mesh, *stretch, |mesh| {
-                    edit::extrude_bent(mesh, &faces, *distance, *grouping, *bend)
+                    edit::extrude_bent(mesh, faces, *distance, *grouping, *bend)
                 })
             }
             Self::InsetPolygons {
@@ -1915,14 +1946,11 @@ impl Operation {
                 stretch,
                 ..
             } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                if too_big(corner_count(mesh, &faces)) {
+                if too_big(corner_count(mesh, faces)) {
                     return skipped;
                 }
                 mesh::stretch::as_seen(mesh, *stretch, |mesh| {
-                    edit::inset_polygons(mesh, &faces, *distance, *grouping)
+                    edit::inset_polygons(mesh, faces, *distance, *grouping)
                 })
             }
             Self::ExtrudeEdges {
@@ -1932,14 +1960,11 @@ impl Operation {
                 stretch,
                 ..
             } => {
-                let edges = refound
-                    .as_ref()
-                    .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
                 if too_big(edges.len()) {
                     return skipped;
                 }
                 mesh::stretch::as_seen(mesh, *stretch, |mesh| {
-                    edit::extrude_edges(mesh, &edges, *distance, *grouping)
+                    edit::extrude_edges(mesh, edges, *distance, *grouping)
                 })
             }
             Self::BevelEdges {
@@ -1948,16 +1973,13 @@ impl Operation {
                 stretch,
                 ..
             } => {
-                let edges = refound
-                    .as_ref()
-                    .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
                 // A strip of rows per edge, and a corner polygon at each end.
                 let rows = shape.segments.clamp(1, mesh::bevel::MAX_SEGMENTS) as usize;
                 if too_big(edges.len().saturating_mul(rows + 2)) {
                     return skipped;
                 }
                 mesh::stretch::as_seen(mesh, *stretch, |mesh| {
-                    edit::bevel_edges(mesh, &edges, *shape)
+                    edit::bevel_edges(mesh, edges, *shape)
                 })
             }
             Self::Groove {
@@ -1966,15 +1988,12 @@ impl Operation {
                 stretch,
                 ..
             } => {
-                let edges = refound
-                    .as_ref()
-                    .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
                 // A strip and its walls per edge, and ends.
                 if too_big(edges.len().saturating_mul(8)) {
                     return skipped;
                 }
                 mesh::stretch::as_seen(mesh, *stretch, |mesh| {
-                    edit::groove_edges(mesh, &edges, *shape)
+                    edit::groove_edges(mesh, edges, *shape)
                 })
             }
             Self::BevelPoints {
@@ -1983,7 +2002,6 @@ impl Operation {
                 stretch,
                 ..
             } => {
-                let points = refound.as_ref().map_or(points.as_slice(), |r| &r.0);
                 // One corner polygon per point.
                 if too_big(points.len()) {
                     return skipped;
@@ -1996,21 +2014,9 @@ impl Operation {
                 edge,
                 cuts,
                 position,
-                anchors,
+                ..
             } => {
-                let (edge, position) = match &refound {
-                    None => (*edge, *position),
-                    Some((points, _)) => {
-                        let Some(found) = edges_within(mesh, points).first().copied() else {
-                            return Applied {
-                                missing: 1,
-                                found_again: true,
-                                too_big: false,
-                            };
-                        };
-                        (found, facing(mesh, found, anchors.as_ref(), *position))
-                    }
-                };
+                let (edge, position) = (*edge, *position);
                 // Each polygon of the ring gains one polygon per cut.
                 let cuts_made = (*cuts).clamp(1, mesh::loopcut::MAX_CUTS) as usize;
                 if too_big(mesh::loopcut::ring_polygons(mesh, edge).saturating_mul(cuts_made)) {
@@ -2025,20 +2031,16 @@ impl Operation {
                 ..
             } => {
                 if edges.is_empty() {
-                    let points = refound.as_ref().map_or(points.as_slice(), |r| &r.0);
                     if too_big(points.len()) {
                         return skipped;
                     }
                     edit::connect_points(mesh, points)
                 } else {
-                    let edges = refound
-                        .as_ref()
-                        .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
                     let rows = (*cuts).clamp(1, mesh::join::MAX_CONNECT_CUTS) as usize;
                     if too_big(edges.len().saturating_mul(rows)) {
                         return skipped;
                     }
-                    edit::connect_edges(mesh, &edges, *cuts)
+                    edit::connect_edges(mesh, edges, *cuts)
                 }
             }
             Self::Bridge {
@@ -2050,192 +2052,87 @@ impl Operation {
             } => {
                 let rows = (*segments).clamp(1, mesh::join::MAX_BRIDGE_SEGMENTS) as usize;
                 if faces.is_empty() {
-                    let edges = refound
-                        .as_ref()
-                        .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
                     if too_big(edges.len().saturating_mul(rows)) {
                         return skipped;
                     }
-                    edit::bridge_edges(mesh, &edges, *segments, *twist)
+                    edit::bridge_edges(mesh, edges, *segments, *twist)
                 } else {
-                    let faces = refound
-                        .as_ref()
-                        .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                    if too_big(corner_count(mesh, &faces).saturating_mul(rows)) {
+                    if too_big(corner_count(mesh, faces).saturating_mul(rows)) {
                         return skipped;
                     }
-                    edit::bridge_faces(mesh, &faces, *segments, *twist)
+                    edit::bridge_faces(mesh, faces, *segments, *twist)
                 }
             }
-            Self::Weld {
-                points,
-                target,
-                anchors,
-            } => match &refound {
-                None => edit::weld(mesh, points, *target),
-                Some((found, _)) => {
-                    // The target is the point found nearest where it was.
-                    let target = target.and_then(|_| {
-                        let mesh::AnchorShape::Points(places) = &anchors.as_ref()?.shape else {
-                            return None;
-                        };
-                        let was = *places.last()?;
-                        found.iter().copied().min_by(|a, b| {
-                            let d = |v: &VertexId| {
-                                mesh.position(*v).map_or(f32::MAX, |p| p.distance(was))
-                            };
-                            d(a).total_cmp(&d(b))
-                        })
-                    });
-                    edit::weld(mesh, found, target)
-                }
-            },
+            Self::Weld { points, target, .. } => edit::weld(mesh, points, *target),
             Self::DeleteElements {
                 points,
                 edges,
                 faces,
                 ..
-            } => {
-                let (points, edges, faces) =
-                    elements_in(mesh, refound.as_ref(), points, edges, faces);
-                edit::delete_elements(mesh, &points, &edges, &faces)
-            }
+            } => edit::delete_elements(mesh, points, edges, faces),
             Self::Dissolve {
                 points,
                 edges,
                 faces,
                 ..
             } => {
-                let (points, edges, faces) =
-                    elements_in(mesh, refound.as_ref(), points, edges, faces);
                 if !faces.is_empty() {
-                    edit::dissolve_faces(mesh, &faces)
+                    edit::dissolve_faces(mesh, faces)
                 } else if !edges.is_empty() {
-                    edit::dissolve_edges(mesh, &edges)
+                    edit::dissolve_edges(mesh, edges)
                 } else {
-                    edit::dissolve_points(mesh, &points)
+                    edit::dissolve_points(mesh, points)
                 }
             }
             Self::FillHoles { points, .. } => {
-                let points = refound.as_ref().map_or(points.as_slice(), |r| &r.0);
                 // One polygon per hole, at most one per border edge.
                 if too_big(mesh.topology().border_edges().len()) {
                     return skipped;
                 }
                 edit::fill_holes(mesh, points)
             }
-            Self::FlipPolygons { faces, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                edit::flip_faces(mesh, &faces)
-            }
-            Self::SetMaterial { faces, slot, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                edit::set_material(mesh, &faces, *slot)
-            }
+            Self::FlipPolygons { faces, .. } => edit::flip_faces(mesh, faces),
+            Self::SetMaterial { faces, slot, .. } => edit::set_material(mesh, faces, *slot),
             Self::TransformUvs {
                 faces,
                 points,
                 transform,
                 ..
-            } => {
-                // The anchors hold the polygons' corners, or the points.
-                let (faces, points) = match (&refound, faces.is_empty()) {
-                    (Some(r), false) => (faces_within(mesh, &r.0), Vec::new()),
-                    (Some(r), true) => (Vec::new(), r.0.clone()),
-                    (None, _) => (faces.clone(), points.clone()),
-                };
-                mesh::uvs::transform_uvs(mesh, &faces, &points, *transform)
-            }
+            } => mesh::uvs::transform_uvs(mesh, faces, points, *transform),
             Self::SetUvPins {
                 faces, points, pin, ..
-            } => {
-                // The anchors hold the polygons' corners, or the points.
-                let (faces, points) = match (&refound, faces.is_empty()) {
-                    (Some(r), false) => (faces_within(mesh, &r.0), Vec::new()),
-                    (Some(r), true) => (Vec::new(), r.0.clone()),
-                    (None, _) => (faces.clone(), points.clone()),
-                };
-                mesh::uvs::set_pins(mesh, &faces, &points, *pin)
-            }
-            Self::Unwrap { faces, options, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                uv::unwrap_with(mesh, &faces, *options)
-            }
-            Self::StraightenUvs { faces, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                uv::straighten(mesh, &faces)
-            }
-            Self::ProjectUvs { faces, options, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                uv::project::project(mesh, &faces, options)
-            }
-            Self::RelaxUvs { faces, steps, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                uv::relax(
-                    mesh,
-                    &faces,
-                    (*steps).min(uv::unwrap::MAX_RELAX_STEPS) as usize,
-                )
-            }
-            Self::PackUvs { islands } => uv::pack::place(mesh, islands),
+            } => mesh::uvs::set_pins(mesh, faces, points, *pin),
+            Self::Unwrap { faces, options, .. } => uv::unwrap_with(mesh, faces, *options),
+            Self::StraightenUvs { faces, .. } => uv::straighten(mesh, faces),
+            Self::ProjectUvs { faces, options, .. } => uv::project::project(mesh, faces, options),
+            Self::RelaxUvs { faces, steps, .. } => uv::relax(
+                mesh,
+                faces,
+                (*steps).min(uv::unwrap::MAX_RELAX_STEPS) as usize,
+            ),
+            Self::PackUvs { islands, .. } => uv::pack::place(mesh, islands),
             Self::RestoreUvs { layout } => mesh::uvs::restore_layout(mesh, layout),
             Self::SetTexelDensity { faces, density, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                uv::density::set_density(mesh, &faces, *density)
+                uv::density::set_density(mesh, faces, *density)
             }
             Self::SetStretchBudget { faces, budget, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                mesh::uvs::set_budget(mesh, &faces, *budget)
+                mesh::uvs::set_budget(mesh, faces, *budget)
             }
-            Self::SetUvLock { faces, lock, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                mesh::uvs::set_locked(mesh, &faces, *lock)
-            }
+            Self::SetUvLock { faces, lock, .. } => mesh::uvs::set_locked(mesh, faces, *lock),
             Self::SetPieceSettings {
                 faces, settings, ..
-            } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                mesh::uvs::set_piece_values(mesh, &faces, settings.values())
-            }
+            } => mesh::uvs::set_piece_values(mesh, faces, settings.values()),
             Self::SetPackValues {
                 faces,
                 values,
                 which,
                 ..
-            } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                mesh::uvs::set_pack_values(mesh, &faces, *values, *which)
-            }
+            } => mesh::uvs::set_pack_values(mesh, faces, *values, *which),
             Self::SetUvIntent { faces, intent, .. } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                let outcome = mesh::uv_intents::set_intent(mesh, &faces, *intent);
+                let outcome = mesh::uv_intents::set_intent(mesh, faces, *intent);
                 // Turned upright now, not only on the next change.
                 if *intent == mesh::uv_intents::UvIntent::Upright {
-                    for piece in uv::pack::islands_of(mesh, &faces) {
+                    for piece in uv::pack::islands_of(mesh, faces) {
                         uv::intent::apply(mesh, &piece, *intent);
                     }
                 }
@@ -2243,16 +2140,11 @@ impl Operation {
             }
             Self::PlaceOnTrim {
                 faces, bottom, top, ..
-            } => {
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
-                uv::trim::place(mesh, &faces, *bottom, *top)
-            }
+            } => uv::trim::place(mesh, faces, *bottom, *top),
             Self::FixFacing => edit::fix_facing(mesh),
-            Self::PaintColours { corners } => mesh::colours::set_colours(mesh, corners),
-            Self::SetUvs { corners } => mesh::uvs::set_corner_uvs(mesh, corners),
-            Self::SetCagePush { points } => mesh::cage::set_push(mesh, points),
+            Self::PaintColours { corners, .. } => mesh::colours::set_colours(mesh, corners),
+            Self::SetUvs { corners, .. } => mesh::uvs::set_corner_uvs(mesh, corners),
+            Self::SetCagePush { points, .. } => mesh::cage::set_push(mesh, points),
             Self::UvSet { change } => mesh::uv_sets::change(mesh, change),
             Self::MakeLightmap {
                 size,
@@ -2277,38 +2169,17 @@ impl Operation {
                 }
             }
             Self::PlaceShape { matrix } => edit::place(mesh, *matrix),
-            Self::SetSeams { edges, seam, .. } => {
-                let edges = refound
-                    .as_ref()
-                    .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
-                mesh::uvs::set_seams(mesh, &edges, *seam)
-            }
+            Self::SetSeams { edges, seam, .. } => mesh::uvs::set_seams(mesh, edges, *seam),
             Self::SetSeamPreference {
                 edges, preference, ..
-            } => {
-                let edges = refound
-                    .as_ref()
-                    .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
-                mesh::uvs::set_seam_preference(mesh, &edges, *preference)
-            }
-            Self::SetHardEdges { edges, hard, .. } => {
-                let edges = refound
-                    .as_ref()
-                    .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
-                edit::set_hard_edges(mesh, &edges, *hard)
-            }
+            } => mesh::uvs::set_seam_preference(mesh, edges, *preference),
+            Self::SetHardEdges { edges, hard, .. } => edit::set_hard_edges(mesh, edges, *hard),
             Self::HardEdgesByAngle { angle } => edit::hard_edges_by_angle(mesh, *angle),
             Self::SetCreases { edges, crease, .. } => {
-                let edges = refound
-                    .as_ref()
-                    .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
-                mesh::crease::set_creases(mesh, &edges, *crease)
+                mesh::crease::set_creases(mesh, edges, *crease)
             }
             Self::SetBevelWeights { edges, weight, .. } => {
-                let edges = refound
-                    .as_ref()
-                    .map_or_else(|| edges.clone(), |r| edges_within(mesh, &r.0));
-                mesh::bevel_weight::set_bevel_weights(mesh, &edges, *weight)
+                mesh::bevel_weight::set_bevel_weights(mesh, edges, *weight)
             }
             Self::Quadify {
                 faces,
@@ -2318,9 +2189,6 @@ impl Operation {
             } => {
                 // None chosen: the whole shape.
                 let whole = faces.is_empty();
-                let faces = refound
-                    .as_ref()
-                    .map_or_else(|| faces.clone(), |r| faces_within(mesh, &r.0));
                 let chosen = (!whole).then_some(faces.as_slice());
                 mesh::quadify::quadify(mesh, chosen, options, *hardness)
             }
@@ -2328,7 +2196,7 @@ impl Operation {
                 points, options, ..
             } => {
                 // None chosen: the whole shape.
-                let chosen = refound.as_ref().map_or(points.as_slice(), |r| &r.0);
+                let chosen = points.as_slice();
                 let missing = chosen
                     .iter()
                     .filter(|v| mesh.position(**v).is_none())
@@ -2341,37 +2209,7 @@ impl Operation {
                     skipped: usize::from(went == 0),
                 }
             }
-            Self::SlidePoints { slides, anchors } => match (&refound, anchors) {
-                (Some((found, _)), Some(anchors)) => {
-                    // Each point and neighbour is the one found nearest
-                    // where it was.
-                    let mesh::AnchorShape::Points(places) = &anchors.shape else {
-                        return skipped;
-                    };
-                    let nearest = |was: Vec3| {
-                        found.iter().copied().min_by(|a, b| {
-                            let d = |v: &VertexId| {
-                                mesh.position(*v).map_or(f32::MAX, |p| p.distance(was))
-                            };
-                            d(a).total_cmp(&d(b))
-                        })
-                    };
-                    let n = slides.len();
-                    let moved: Vec<edit::Slide> = slides
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, s)| {
-                            Some(edit::Slide {
-                                point: nearest(*places.get(i)?)?,
-                                towards: nearest(*places.get(n + i)?)?,
-                                amount: s.amount,
-                            })
-                        })
-                        .collect();
-                    edit::slide_points(mesh, &moved)
-                }
-                _ => edit::slide_points(mesh, slides),
-            },
+            Self::SlidePoints { slides, .. } => edit::slide_points(mesh, slides),
             // Handled above.
             Self::Mirrored { .. } | Self::Sculpt { .. } => return skipped,
             Self::WeldMiddle { mirror, distance } => {
@@ -2390,17 +2228,14 @@ impl Operation {
                 edit::slit(mesh, line)
             }
         };
-        match refound {
-            Some((_, not_found)) => Applied {
-                missing: not_found,
-                found_again: true,
-                too_big: false,
+        Applied {
+            missing: if found.again {
+                found.missing
+            } else {
+                outcome.missing
             },
-            None => Applied {
-                missing: outcome.missing,
-                found_again: false,
-                too_big: false,
-            },
+            found_again: found.again,
+            too_big: false,
         }
     }
 }
@@ -2412,23 +2247,6 @@ fn corner_count(mesh: &Mesh, faces: &[FaceId]) -> usize {
         .iter()
         .map(|f| mesh.face(*f).map_or(0, <[VertexId]>::len))
         .sum()
-}
-
-/// A loop cut's `position` across `edge`, found again by its anchors:
-/// measured from the end nearest where the edge's lower point was, so the
-/// cut stays on the same side when the points are renumbered.
-fn facing(mesh: &Mesh, edge: EdgeKey, anchors: Option<&Anchors>, position: f32) -> f32 {
-    let Some(mesh::AnchorShape::Edges(ends)) = anchors.map(|a| &a.shape) else {
-        return position;
-    };
-    let Some([was_low, _]) = ends.first() else {
-        return position;
-    };
-    let (low, high) = edge.ends();
-    match (mesh.position(low), mesh.position(high)) {
-        (Some(l), Some(h)) if h.distance(*was_low) < l.distance(*was_low) => 1.0 - position,
-        _ => position,
-    }
 }
 
 /// "Delete 3 polygons", "Dissolve 1 edge": by the kind of element named.
@@ -2447,29 +2265,6 @@ fn elements(
     }
 }
 
-/// An edit's points, edges and polygons in `mesh`: as they are, or found
-/// again at the anchored places.
-fn elements_in(
-    mesh: &Mesh,
-    refound: Option<&(Vec<VertexId>, usize)>,
-    points: &[VertexId],
-    edges: &[EdgeKey],
-    faces: &[FaceId],
-) -> (Vec<VertexId>, Vec<EdgeKey>, Vec<FaceId>) {
-    match refound {
-        None => (points.to_vec(), edges.to_vec(), faces.to_vec()),
-        Some((found, _)) => {
-            if !faces.is_empty() {
-                (Vec::new(), Vec::new(), faces_within(mesh, found))
-            } else if !edges.is_empty() {
-                (Vec::new(), edges_within(mesh, found), Vec::new())
-            } else {
-                (found.clone(), Vec::new(), Vec::new())
-            }
-        }
-    }
-}
-
 /// "Extrude 1 polygon", "Inset 4 polygons", in the language in use:
 /// `verb` and `thing` are English texts marked with `text!`.
 fn counted(verb: &'static str, n: usize, thing: &'static str) -> String {
@@ -2478,29 +2273,6 @@ fn counted(verb: &'static str, n: usize, thing: &'static str) -> String {
     } else {
         trf!("{} {} {}s", tr(verb), n, tr(thing))
     }
-}
-
-/// The polygons of `mesh` whose corners are all among `points`: the
-/// polygons found again at an edit's anchored places.
-fn faces_within(mesh: &Mesh, points: &[VertexId]) -> Vec<FaceId> {
-    let points: BTreeSet<VertexId> = points.iter().copied().collect();
-    mesh.faces()
-        .filter(|(_, corners)| corners.iter().all(|v| points.contains(v)))
-        .map(|(f, _)| f)
-        .collect()
-}
-
-/// The edges of `mesh` with both ends among `points`.
-fn edges_within(mesh: &Mesh, points: &[VertexId]) -> Vec<EdgeKey> {
-    let points: BTreeSet<VertexId> = points.iter().copied().collect();
-    mesh.edges()
-        .iter()
-        .filter(|e| {
-            let (a, b) = e.ends();
-            points.contains(&a) && points.contains(&b)
-        })
-        .copied()
-        .collect()
 }
 
 /// A named group of edits that can be switched off as a whole.
@@ -2687,6 +2459,53 @@ impl Stack {
     }
 }
 
+impl Stack {
+    /// Every switched-on edit, on `base`, with where its elements are
+    /// recorded afresh: its layer, its place in it, and the edit. Edits some
+    /// of whose elements are gone, and edits that keep nothing, are left out.
+    pub(crate) fn edits_anchored_again(
+        &self,
+        base: &ObjectKind,
+        context: &EvalContext,
+    ) -> Vec<(usize, usize, Entry)> {
+        let mut out = Vec::new();
+        let any = self
+            .layers
+            .iter()
+            .any(|l| l.enabled && !l.entries.is_empty());
+        let Some(base) = any.then(|| base_mesh(base, None)).flatten() else {
+            return out;
+        };
+        let mut mesh = (*base).clone();
+        for (l, layer) in self.layers.iter().enumerate().filter(|(_, l)| l.enabled) {
+            for (i, entry) in layer.entries.iter().enumerate().filter(|(_, e)| e.enabled) {
+                let found = entry.operation.inner().found_in(&mesh);
+                if let (Some(operation), 0, Some(_)) =
+                    (found.operation, found.missing, entry.operation.anchors())
+                {
+                    let operation = operation.into_owned().anchored_again(&mesh);
+                    let operation = match &entry.operation {
+                        Operation::Mirrored { mirror, .. } => Operation::Mirrored {
+                            op: Box::new(operation),
+                            mirror: *mirror,
+                        },
+                        _ => operation,
+                    };
+                    let entry = Entry {
+                        operation,
+                        ..entry.clone()
+                    };
+                    out.push((l, i, entry));
+                }
+                mesh.begin_naming(entry.id.get());
+                entry.operation.apply(&mut mesh, context);
+                mesh.end_naming();
+            }
+        }
+        out
+    }
+}
+
 /// How many edits freezing up to `edit` would freeze: every edit in the
 /// layers below its layer, and those up to it in its own (0 if it isn't
 /// there).
@@ -2769,8 +2588,8 @@ pub struct StackWarning {
     pub operation: usize,
     /// How many of its elements are missing.
     pub missing: usize,
-    /// Whether its points were found again by position, because the
-    /// shape's points were renumbered (decision 0032). Not a problem in
+    /// Whether its elements had to be looked for, because the shape's points
+    /// were renumbered (decisions 0032 and 0324). Not a problem in
     /// itself: the edit still applies where it was made.
     pub found_again: bool,
     /// Whether the edit was skipped because it would have grown the shape
@@ -2796,12 +2615,14 @@ fn base_mesh(base: &ObjectKind, profile: Option<&mesh::curve::Curve>) -> Option<
         ObjectKind::Curve(c) => c.mesh(profile).map(Arc::new),
         ObjectKind::Group | ObjectKind::Instance(_) | ObjectKind::Lattice(_) => None,
         // Named for the edits on top (decision 0090).
-        ObjectKind::Primitive(p) => {
-            let mut mesh = p.mesh();
-            mesh.name_base();
-            Some(Arc::new(mesh))
+        ObjectKind::Primitive(p) => Some(Arc::new(p.named_mesh())),
+        // A plain mesh's ids never change: they name its points, whatever
+        // the edits it was made by called them (names aren't saved).
+        ObjectKind::Mesh(mesh) if mesh.has_names() => {
+            let mut plain = (**mesh).clone();
+            plain.forget_names();
+            Some(Arc::new(plain))
         }
-        // A plain mesh's ids never change: they name its points.
         ObjectKind::Mesh(mesh) => Some(Arc::clone(mesh)),
     }
 }

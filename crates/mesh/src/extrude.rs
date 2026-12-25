@@ -488,6 +488,49 @@ fn piece_ends(
         .collect()
 }
 
+/// Names the points of an extrude made ring by ring by where they are in
+/// it, not by which ring was made first (decision 0324): the end has the
+/// names an extrude of one ring gives it, and the rings between are named
+/// after how far along they are: ring `k` is `k` of `parts` of the way (a
+/// bend's rows come before its straight end, so they count on their own).
+/// `follow` holds each piece's points in every ring, from the ring before;
+/// `first` is the first new polygon.
+fn name_rings(
+    mesh: &mut Mesh,
+    follow: &[Vec<BTreeMap<VertexId, VertexId>>],
+    parts: usize,
+    first: usize,
+) {
+    if !mesh.names.naming() {
+        return;
+    }
+    let mut rows = Vec::new();
+    for rings in follow {
+        let Some((start, on)) = rings.split_first() else {
+            continue;
+        };
+        if on.is_empty() {
+            continue;
+        }
+        // A point that only moved is in every ring under one number.
+        for (_, copy) in start.iter().filter(|(from, to)| from != to) {
+            let mut id = *copy;
+            let Some(end) = mesh.point_name(id) else {
+                continue;
+            };
+            for (k, ring) in on.iter().enumerate() {
+                let share = (k + 1) as f32 / parts.max(1) as f32;
+                rows.push((id, end, Some(share)));
+                id = ring.get(&id).copied().unwrap_or(id);
+            }
+            rows.push((id, end, None));
+        }
+    }
+    if !rows.is_empty() {
+        mesh.rename_rows(&rows, first);
+    }
+}
+
 /// Extrudes `faces` by `distance` (in the mesh's own units; negative
 /// pushes them in) shaped by `shape` ([decision 0070](../../../docs/decisions/0070-extrude-freedom.md)):
 /// which way each piece goes, how big its end is, how many rows its walls
@@ -553,6 +596,7 @@ pub fn extrude_shaped(
             rings.push(step);
         }
     }
+    name_rings(mesh, &follow, steps, original.face_slots().len());
     for (rings, ends) in follow.iter().zip(&ends) {
         for (v, end) in ends {
             let Some(at) = original.position(*v) else {
@@ -1042,6 +1086,8 @@ pub fn extrude_bent(
             steps.push(step);
         }
     }
+    let parts = if bend.radius > 0.0 { bend.rows() } else { 1 };
+    name_rings(mesh, &follow, parts, original.face_slots().len());
     let angle = bend.angle.to_radians();
     let rows = bend.rows();
     for ((piece, turn), follow) in pieces.iter().zip(&follow) {

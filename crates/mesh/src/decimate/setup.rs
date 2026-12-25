@@ -1,6 +1,7 @@
 //! Setting a decimation up: the shape cut into triangles, its UV corner
 //! groups (wedges), the kept lines, the marks to carry, and the quadrics.
 
+use super::carried::Carried;
 use super::{Class, DecimateProblem, Decimator, Keep, Marks, Quadric, UvQuadric, key};
 use crate::attributes::{AttributeValues, Domain, UV, Value};
 use crate::material::slot_of;
@@ -48,6 +49,10 @@ struct Triangles {
     has_uvs: bool,
     tris: Vec<[u32; 3]>,
     tri_face: Vec<u32>,
+    /// Each triangle's corners in the mesh's list of corners, and the point
+    /// each of those is.
+    tri_corner: Vec<[u32; 3]>,
+    corner_point: Vec<u32>,
     /// Each point slot of the mesh's dense number (`u32::MAX`: not used).
     dense: Vec<u32>,
 }
@@ -70,6 +75,8 @@ fn triangles_of(mesh: &Mesh) -> Result<Triangles, DecimateProblem> {
         has_uvs: uv_values.is_some(),
         tris: Vec::new(),
         tri_face: Vec::new(),
+        tri_corner: Vec::new(),
+        corner_point: vec![0; mesh.face_layout().1.len()],
         dense: vec![u32::MAX; mesh.point_slot_count()],
     };
     let mut wedges: HashMap<(u32, [i64; 2]), u32> = HashMap::new();
@@ -105,11 +112,13 @@ fn triangles_of(mesh: &Mesh) -> Result<Triangles, DecimateProblem> {
                 (out.wedge_point.len() - 1) as u32
             });
             corner_wedges.push(wedge);
+            out.corner_point[flat + k] = point;
         }
         crate::triangulate::face_triangles(mesh, corners, |[a, b, c]| {
             out.tris
                 .push([corner_wedges[a], corner_wedges[b], corner_wedges[c]]);
             out.tri_face.push(face.get());
+            out.tri_corner.push([a, b, c].map(|k| (flat + k) as u32));
         });
     }
     Ok(out)
@@ -145,6 +154,7 @@ impl Decimator {
     pub fn new(mesh: &Mesh, keep: Keep, hardness: Hardness) -> Result<Self, DecimateProblem> {
         let shape = triangles_of(mesh)?;
         let points = shape.places.len();
+        let carried = Carried::of(mesh, shape.tri_corner, &shape.corner_point, points);
         let dense_key = |e: crate::EdgeKey| {
             let (a, b) = e.ends();
             let a = *shape.dense.get(a.get() as usize)?;
@@ -211,6 +221,16 @@ impl Decimator {
                         wedge_at(&c1, &shape.wedge_point, *p)
                             != wedge_at(&c2, &shape.wedge_point, *p)
                     });
+                    let ends = |c: &[u32; 3]| {
+                        [a, b].map(|p| {
+                            let at = |w: &u32| shape.wedge_point[*w as usize] == p;
+                            c.iter().position(at).unwrap_or(0)
+                        })
+                    };
+                    let split = split
+                        || carried
+                            .as_ref()
+                            .is_some_and(|l| l.split((*t1, ends(&c1)), (*t2, ends(&c2))));
                     if split {
                         kind |= SEAM;
                     }
@@ -308,6 +328,8 @@ impl Decimator {
             best: vec![None; points],
             version: vec![0; points],
             heap: BinaryHeap::new(),
+            carried,
+            corner_point: shape.corner_point,
             tie: 1e-3 * mean_area,
         };
         for p in 0..points as u32 {

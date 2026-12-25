@@ -71,7 +71,32 @@ impl Run<'_> {
             .check_modifiers(id, &after)
             .map_err(SceneError::Modifier)?;
         let before = object.modifiers.clone();
+        let after = self.keeping_places(id, after);
         self.replace_modifiers(id, before, after)
+    }
+
+    /// `modifiers` of object `id`, those with chosen points or polygons
+    /// keeping where they are (decision 0324).
+    pub(super) fn keeping_places(&self, id: ObjectId, modifiers: Vec<Modifier>) -> Vec<Modifier> {
+        let chosen = |m: &Modifier| match &m.kind {
+            ModifierKind::Displace(s) => !s.points.is_empty(),
+            ModifierKind::Shrinkwrap(s) => !s.points.is_empty(),
+            ModifierKind::Scatter(s) => !s.polygons.is_empty(),
+            _ => false,
+        };
+        if !modifiers.iter().any(chosen) {
+            return modifiers;
+        }
+        let Some(shape) = self.scene.evaluated(id) else {
+            return modifiers;
+        };
+        modifiers
+            .into_iter()
+            .map(|m| Modifier {
+                kind: m.kind.anchored_in(&shape.mesh),
+                ..m
+            })
+            .collect()
     }
 
     /// Gives object `id` the modifiers `after` in place of `before`, every

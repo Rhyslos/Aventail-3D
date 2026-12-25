@@ -2,13 +2,14 @@
 //! triangles (or flat pairs joined into quads), UVs, polygon values and
 //! edge marks.
 
+use super::carried::Carried;
 use super::{Decimator, key};
 use crate::attributes::{AttributeValues, Domain, SEAM, UV, Value};
 use crate::crease::CREASE;
 use crate::material::slot_of;
 use crate::quadify::pairing::{Candidate, best_pairs, quad_shape};
 use crate::{EdgeKey, FaceId, Mesh, VertexId};
-use glam::{DVec3, Vec2};
+use glam::{DVec3, Vec2, Vec4};
 use std::collections::HashMap;
 
 /// How far two triangles may lean from each other and still count as
@@ -43,18 +44,28 @@ impl Decimator {
         }
         let mut from: Vec<usize> = Vec::new();
         let mut uvs: Vec<Vec2> = Vec::new();
+        let mut others: Vec<Vec<Vec4>> = Vec::new();
         let mut wedges: Vec<u32> = Vec::with_capacity(4);
+        // The triangle each corner is of.
+        let mut of: Vec<u32> = Vec::with_capacity(4);
         let mut corners: Vec<VertexId> = Vec::with_capacity(4);
         for (t, tri) in self.tris.iter().enumerate() {
             if !self.tri_alive[t] {
                 continue;
             }
             wedges.clear();
+            of.clear();
             match pairs.get(&(t as u32)) {
                 // The second of a pair is part of the first's quad.
                 Some(Pair::Second) => continue,
-                Some(Pair::First(quad)) => wedges.extend_from_slice(quad),
-                None => wedges.extend_from_slice(tri),
+                Some(Pair::First(quad, second)) => {
+                    wedges.extend_from_slice(quad);
+                    of.extend([t as u32, *second, t as u32, t as u32]);
+                }
+                None => {
+                    wedges.extend_from_slice(tri);
+                    of.extend([t as u32; 3]);
+                }
             }
             corners.clear();
             corners.extend(
@@ -65,6 +76,9 @@ impl Decimator {
             if mesh.add_face(&corners).is_ok() {
                 from.push(self.tri_face[t] as usize);
                 uvs.extend(wedges.iter().map(|w| self.wedge_uv[*w as usize]));
+                if self.carried.is_some() {
+                    others.extend(wedges.iter().zip(&of).map(|(w, t)| self.others(*t, *w)));
+                }
             }
         }
         if self.has_uvs {
@@ -75,9 +89,23 @@ impl Decimator {
                 AttributeValues::Vec2(uvs),
             );
         }
+        if let Some(carried) = &self.carried {
+            carried.put(&mut mesh, &others);
+        }
         self.put_marks(&mut mesh, &ids);
         crate::subdivide::carry_face_values(&self.original, &mut mesh, &from);
         mesh
+    }
+
+    /// The other corner values (see [`super::carried`]) of triangle `t` at
+    /// its corner with wedge `w`.
+    fn others(&self, t: u32, w: u32) -> Vec<Vec4> {
+        let Some(carried) = &self.carried else {
+            return Vec::new();
+        };
+        let p = self.wedge_point[w as usize];
+        let placed = |c: u32| self.places[self.corner_point[c as usize] as usize];
+        carried.values((t, p), self.places[p as usize], placed)
     }
 
     /// Hard edges, seams and creases on the edges the result has.
@@ -188,7 +216,7 @@ impl Decimator {
         // The squarest first, as Quadify chooses (decision 0150).
         let mut pairs: HashMap<u32, Pair> = HashMap::new();
         for chosen in best_pairs(candidates) {
-            pairs.insert(chosen.first, Pair::First(chosen.item));
+            pairs.insert(chosen.first, Pair::First(chosen.item, chosen.second));
             pairs.insert(chosen.second, Pair::Second);
         }
         pairs
@@ -219,6 +247,13 @@ impl Decimator {
         if slot_of(&self.original, face(t1)) != slot_of(&self.original, face(t2)) {
             return None;
         }
+        // And everything else at those corners.
+        if self.carried.is_some() {
+            let same = |a: u32, b: u32| Carried::same(&self.others(t1, a), &self.others(t2, b));
+            if !same(w1[k1], w2[(k2 + 1) % 3]) || !same(w1[(k1 + 1) % 3], w2[k2]) {
+                return None;
+            }
+        }
         let quad = [w1[k1], w2[(k2 + 2) % 3], w1[(k1 + 1) % 3], w1[(k1 + 2) % 3]];
         let p: [DVec3; 4] = quad.map(|w| self.pos[self.wedge_point[w as usize] as usize]);
         // No dent, and flat together (shared with Quadify, decision 0150).
@@ -232,8 +267,9 @@ impl Decimator {
 
 /// A triangle's part in a quad.
 enum Pair {
-    /// The first: the quad's corners (wedges).
-    First([u32; 4]),
+    /// The first: the quad's corners (wedges), and the second triangle,
+    /// whose the second corner is.
+    First([u32; 4], u32),
     /// The second, drawn by the first.
     Second,
 }

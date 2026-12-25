@@ -49,6 +49,15 @@ pub enum SceneError {
     /// A material graph change that can't be made (decision 0257), with
     /// the reason in plain words and ways to make it work.
     Graph(matgraph::Refusal),
+    /// An object's placement that can't be applied without changing how the
+    /// object looks (decision 0325).
+    Apply {
+        /// The modifier in the way, by name, if it is one.
+        modifier: Option<&'static str>,
+        /// Why, marked with `text!` where it is made, with a place for the
+        /// modifier's name if it has one.
+        why: &'static str,
+    },
     /// A script is working on the project (decision 0302): changes wait
     /// until it ends.
     Held,
@@ -81,6 +90,11 @@ impl std::fmt::Display for SceneError {
             Self::Boolean(why) => write!(f, "{why}"),
             Self::Modifier(why) => write!(f, "{why}"),
             Self::Graph(why) => write!(f, "{why}"),
+            Self::Apply {
+                modifier: Some(name),
+                why,
+            } => f.write_str(&words::fill(tr(why), &[name as &dyn std::fmt::Display])),
+            Self::Apply { why, .. } => f.write_str(tr(why)),
             Self::Held => f.write_str(tr(
                 "a script is running on this project: wait for it to finish, or stop it with Esc",
             )),
@@ -698,6 +712,11 @@ impl Scene {
                 continue;
             };
             if !object.kind.has_shape() {
+                if object.mirror.is_some() {
+                    return Err(SceneError::History(text!(
+                        "an object with no shape has a mirror"
+                    )));
+                }
                 if object.collision == crate::Collision::Parts {
                     return Err(SceneError::History(text!(
                         "an object with no shape has collision parts"

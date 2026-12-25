@@ -27,7 +27,10 @@ fn painted_colours_replay_with_the_shape_and_undo() {
         .collect();
     doc.execute(Command::Record {
         id,
-        operation: Operation::PaintColours { corners },
+        operation: Operation::PaintColours {
+            corners,
+            anchors: None,
+        },
     })
     .unwrap();
     let painted = shown_colours(&doc, id).unwrap();
@@ -51,6 +54,7 @@ fn colours_survive_a_later_edit_that_keeps_the_polygons() {
         id,
         operation: Operation::PaintColours {
             corners: vec![(face, points[0], [9, 9, 9, 255])],
+            anchors: None,
         },
     })
     .unwrap();

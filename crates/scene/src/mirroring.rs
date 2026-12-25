@@ -30,7 +30,7 @@ use std::collections::BTreeSet;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Both {
     /// One edit on the elements of both sides.
-    Together(Operation),
+    Together(Box<Operation>),
     /// The edit, then these mirrored copies of it.
     Copies(Vec<Operation>),
 }
@@ -116,6 +116,7 @@ fn same<T: Copy + Ord>(a: &[T], b: &[T]) -> bool {
 
 /// One mirror's view of an edit's elements.
 struct Side<'a> {
+    mesh: &'a Mesh,
     partners: Partners<'a>,
     mirror: Mirror,
     reflect: [bool; 3],
@@ -147,8 +148,8 @@ impl Side<'_> {
 
     fn anchors(&self, anchors: &Option<mesh::Anchors>) -> Option<mesh::Anchors> {
         anchors.as_ref().map(|a| {
-            a.mirrored(&self.mirror, self.reflect, |v| {
-                self.partners.point(v).unwrap_or(v)
+            a.mirrored(self.mesh, &self.mirror, self.reflect, |v| {
+                self.partners.point(v)
             })
         })
     }
@@ -161,6 +162,7 @@ pub(crate) fn both_sides(op: &Operation, mesh: &Mesh, mirror: &Mirror) -> Both {
         .reflections()
         .into_iter()
         .map(|reflect| Side {
+            mesh,
             partners: Partners::new(mesh, *mirror, reflect),
             mirror: *mirror,
             reflect,
@@ -178,7 +180,7 @@ pub(crate) fn both_sides(op: &Operation, mesh: &Mesh, mirror: &Mirror) -> Both {
     let all_points = |p: &[VertexId]| with_mirrors(p, sides.iter().flat_map(|s| s.points(p)));
     let all_edges = |e: &[EdgeKey]| with_mirrors(e, sides.iter().flat_map(|s| s.edges(e)));
     let all_faces = |f: &[FaceId]| with_mirrors(f, sides.iter().flat_map(|s| s.faces(f)));
-    let together = |op: Operation| Both::Together(op);
+    let together = |op: Operation| Both::Together(Box::new(op));
     match op {
         Operation::ExtrudePolygons {
             faces,

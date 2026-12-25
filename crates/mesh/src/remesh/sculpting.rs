@@ -223,10 +223,11 @@ pub fn remesh_for_sculpting(
         None => Vec::new(),
     };
     drop(field);
-    let mesh = surface.into_mesh(&soup, false)?;
+    let mut new = surface.into_mesh(&soup, false)?;
+    crate::colours::from_nearest(mesh, &mut new, 0);
     progress.set(1.0);
     Ok(Remeshed {
-        mesh,
+        mesh: new,
         labels: new_labels,
     })
 }

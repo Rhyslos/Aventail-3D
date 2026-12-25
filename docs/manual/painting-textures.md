@@ -280,13 +280,13 @@ Under the list are the three buttons you use most, **+ Paint**, **+ Fill** and *
 | **+ Group** | A new empty group above the chosen layer. |
 | **Up**, **Down** (in ···) | Move the chosen layer one place, within its group. |
 | **Duplicate** (in ···) | A copy of the chosen layer just above it. |
-| **Merge down** (in ···) | Mixes the chosen layer into the one under it, as you see them, into one paint layer. The result can't be split again (Ctrl + Z can undo it). |
+| **Merge down** (in ···) | Mixes the chosen layer into the one under it, as you see them, into one paint layer. The result can't be split again (Ctrl + Z can undo it). It's greyed out where one layer couldn't look the same: when the layer under it is hidden, clipped or a group, or a layer clipped above them would change. |
 | **Group** / **Ungroup** (in ···) | Puts the chosen layer in a new group, or takes a group's layers out and removes the group. |
 | **Delete** (in ···) | Removes the chosen layer. |
 
 **Blend modes** decide how a layer's colour mixes with what's under it ([Blend mode](concepts.md#blend-mode)): **Normal** covers it; **Multiply** darkens (good for shadows and dirt: white does nothing); **Screen** lightens (highlights and glow: black does nothing); **Overlay** adds contrast; **Add** and **Subtract** add or take away colour; **Colour** tints, keeping the shading under it; **Hue** changes only the hue. Where nothing is under a layer, its own colour shows, whatever the mode.
 
-**Clip to the layer below** makes a layer show only where the layer under it is painted. Paint a shape on one layer, add a layer above it clipped to it, and you can shade, tint or pattern the shape with big loose strokes without going over its edges. A clipped layer follows the nearest unclipped layer under it, and hides when that layer is hidden.
+**Clip to the layer below** makes a layer show only where the layer under it is painted. Paint a shape on one layer, add a layer above it clipped to it, and you can shade, tint or pattern the shape with big loose strokes without going over its edges. A clipped layer follows the nearest unclipped layer under it, and hides when that layer is hidden. The same goes for its roughness, metal, glow and height.
 
 A **group** mixes its own layers first, then lays the result on as one layer, with the group's own opacity and blend mode: handy to dim, hide or move a whole set of layers at once. Groups can hold groups.
 
@@ -577,7 +577,7 @@ Each stroke is one step `Ctrl + Z` takes back. The brush and the **Blend seams**
 
 1. In Paint mode, choose **Paint on: Vertex colours** at the top of the **Paint** tab. The view switches to **Display → Surface → Vertex colours**.
 2. Paint on the model with the brush: the corners within its reach take on its colour, fading with the brush's **Hardness** and **Flow** (and your pen's pressure). The **eraser** paints back toward white.
-3. Use the **polygon fill tool** (`4`) to fill whole polygons, UV pieces or the material with one colour: each polygon's corners all get it, so it's a crisp, flat colour.
+3. Use the **polygon fill tool** (`4`) to fill whole polygons, UV pieces or the material with one colour: each polygon's corners all get it, so it's a crisp, flat colour. On a shape with [modifiers](modifiers.md) (Subdivide, say) it fills the shape's own polygon under your click, which can be bigger than the ones you see.
 
 **Soft or crisp?** Where polygons meet at a point, each keeps its own corner colour. Painting with the brush gives neighbours the same colour, so the colour blends smoothly; filling polygons gives each its own, so colours meet in a crisp line, the classic low-poly look.
 

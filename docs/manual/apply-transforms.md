@@ -51,7 +51,11 @@ There is no key of its own yet; Ctrl + A, which other programs use, selects ever
 - **Problem:** the Size in the Coordinates panel changed after applying a rotation. **Why:** Size is the box around the object along the world's axes; a turned shape takes up more room that way. **Fix:** nothing to fix: the shape didn't change.
 - **Problem:** nothing happened to an instance. **Why:** an instance's shape is its original's, so it can't take a change of its own. **Fix:** apply the original, or make the instance a copy of its own first.
 - **Problem:** "a value isn't a number". **Why:** the object is scaled to 0 along one axis, flattened to nothing, and that can't be applied. **Fix:** give it some size first.
-- **Tip:** a [live mirror](symmetry.md) stands in the world, so applying never moves the mirrored twin.
+- **Tip:** a [live mirror](symmetry.md), [modifiers](modifiers.md) and [instances](copies-and-instances.md) of the object take the change along: the mirrored half stays where it is, a bevel stays as wide as it looked (so its **Width** reads a new number), and instances stay as they are.
+- **Problem:** "Couldn't apply…: its live mirror lies along its own axes and can't turn or lean with the shape". **Why:** a mirror always lies straight along the object's own axes, so it can't follow a turn of 30°, say. **Fix:** use [Apply mirror](symmetry.md#apply-mirror) first, or apply only the position or scale.
+- **Problem:** "its … modifier would come out differently". **Why:** the modifier measures lengths or directions that the change can't be written into: a bevel has one width, so it can't be wider along X than along Y. **Fix:** bake the modifier into the shape first (**Ctrl + E**), or switch it off.
+- **Problem:** "its instances would have to lean to stay as they are". **Fix:** bake the instances into shapes of their own first, or apply only the position.
+- **Problem:** after applying a group, the status bar says a shape in it is "another shape now". **Why:** a turned shape inside a stretched group leans, and only the group's stretch can hold that. **Fix:** **Ctrl + Z**, apply the shape's own rotation and scale first, then the group's.
 
 ## Related
 

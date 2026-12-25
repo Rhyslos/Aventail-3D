@@ -43,6 +43,7 @@ mod files;
 mod heavy_shape;
 mod layout_buttons;
 mod layouts;
+mod leaning;
 mod levels;
 mod material_mode;
 mod mesh_menu;
@@ -1766,6 +1767,8 @@ mod kit_tests;
 mod last_edit_tests;
 #[cfg(test)]
 mod layout_buttons_tests;
+#[cfg(test)]
+mod leaning_tests;
 mod lightmap;
 #[cfg(test)]
 mod lightmap_tests;

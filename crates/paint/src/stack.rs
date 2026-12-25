@@ -215,8 +215,10 @@ impl TextureSet {
     }
 
     /// Whether the layer at `path` can be merged into the one under it
-    /// ([`Self::merge_down`]): there is one, it isn't a group, and they
-    /// aren't both clipped. Quick: nothing is mixed (decision 0188).
+    /// ([`Self::merge_down`]) without changing the picture: there is one, it
+    /// isn't a group, it is shown and not clipped (merged, the upper layer
+    /// would be hidden or clipped with it), and nothing clipped above them
+    /// would show differently. Quick: nothing is mixed (decision 0188).
     pub fn can_merge_down(&self, path: &[usize]) -> bool {
         let Some((last, parent)) = path.split_last() else {
             return false;
@@ -235,7 +237,15 @@ impl TextureSet {
         ) else {
             return false;
         };
-        !matches!(lower.content, Content::Group(_)) && !(upper.clipped && lower.clipped)
+        // One clipped to the upper layer would show wherever either is
+        // painted; one clipped, like the upper, to a lower layer that is
+        // partly see-through would show stronger.
+        let next_clipped = list.get(*last + 1).is_some_and(|l| l.clipped);
+        let clips_more = next_clipped && (!upper.clipped || lower.opacity < 1.0);
+        !matches!(lower.content, Content::Group(_))
+            && lower.visible
+            && !lower.clipped
+            && !clips_more
     }
 
     /// Mixes the layer at `path` into the one under it (in its group),
@@ -254,8 +264,6 @@ impl TextureSet {
         // The lower layer mixed on its own, as Normal: what it shows.
         let mut base = lower.clone();
         base.blend = crate::Blend::Normal;
-        base.clipped = false;
-        base.visible = true;
         let mut top = upper.clone();
         top.clipped = upper.clipped;
         let pair = [base, top];
@@ -396,6 +404,80 @@ mod tests {
         let after = Composite::of(&set).unwrap().image().pixel(3, 3);
         assert_eq!(before, after);
         assert_eq!(set.merge_down(&[0]), None, "nothing under it");
+    }
+
+    /// Merging changes nothing you see: colour, or any channel. Where it
+    /// would (the layer under it hidden or clipped, or one clipped to the
+    /// upper one), it can't be done (C21 of the December 2026 review).
+    #[test]
+    fn merging_any_stack_shows_what_it_showed() {
+        use crate::{Channel, ChannelPart};
+        let mut state = 21u32;
+        let mut next = move |n: u32| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 16) % n
+        };
+        let half = |rgba: [u8; 4], left: bool| {
+            let mut image = Image::new(64).unwrap();
+            for y in 0..64 {
+                for x in (0..64).filter(|x| (*x < 40) == left) {
+                    image.set_pixel(x, y, rgba);
+                }
+            }
+            image
+        };
+        let mut merged = 0;
+        for _ in 0..300 {
+            let mut set = TextureSet::new(64).unwrap();
+            set.realism = true;
+            for i in 0..4 {
+                let shade = next(256) as u8;
+                let image = half([shade, 90, 20, 255], next(2) == 0);
+                let mut layer = Layer::paint(format!("{i}"), image);
+                layer.visible = next(4) != 0;
+                layer.clipped = i > 0 && next(3) == 0;
+                layer.opacity = [1.0, 0.5][next(2) as usize];
+                if next(2) == 0 {
+                    let grey = next(256) as u8;
+                    let part = half([grey, grey, grey, 255], next(2) == 0);
+                    layer.channels.roughness = Some(ChannelPart::Paint(part));
+                }
+                set.layers.push(layer);
+            }
+            let shown = |set: &TextureSet| {
+                let rough = crate::channel::channel_view(set, Channel::Roughness);
+                [set, &rough].map(|s| {
+                    let mixed = Composite::of(s).unwrap();
+                    [10, 50].map(|x| mixed.image().pixel(x, 9))
+                })
+            };
+            let before = shown(&set);
+            let start = set.clone();
+            for i in 1..4 {
+                let mut set = set.clone();
+                if set.merge_down(&[i]).is_none() {
+                    continue;
+                }
+                merged += 1;
+                for (a, b) in before.iter().flatten().zip(shown(&set).iter().flatten()) {
+                    let near = 4;
+                    // A see-through pixel's colour doesn't show.
+                    let off = |k: usize| i32::from(a[k]).abs_diff(i32::from(b[k]));
+                    let same = off(3) <= near && (a[3] < 8 || (0..3).all(|k| off(k) <= near));
+                    let told = |s: &TextureSet| {
+                        let one = |l: &Layer| {
+                            let at = |i: Option<&Image>| i.map(|i| [10, 50].map(|x| i.pixel(x, 9)));
+                            let rough = l.channels.roughness.as_ref().and_then(ChannelPart::image);
+                            (l.visible, l.clipped, l.opacity, at(l.image()), at(rough))
+                        };
+                        s.layers.iter().map(one).collect::<Vec<_>>()
+                    };
+                    let (was, is) = (told(&start), told(&set));
+                    assert!(same, "{i}: {a:?} became {b:?}\n{was:?}\n{is:?}");
+                }
+            }
+        }
+        assert!(merged > 200, "{merged}");
     }
 
     #[test]

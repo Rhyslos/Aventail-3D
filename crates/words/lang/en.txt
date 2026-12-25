@@ -2869,6 +2869,7 @@ Merge paint layers
 Merge touching copies
 Merged {} shapes and remeshed them into {} polygons: one even surface, ready to sculpt. Ctrl + Z takes it back.
 Merging needs every shape to be a closed solid, so it will stop at these: fix them, or turn off Merge into one solid.
+Merging would change what you see, or there is no layer to merge into. The layer under it must be a single layer (not a group), shown and not clipped, and no layer may be clipped to this one
 Mesh
 Metal
 Metal only
@@ -4686,6 +4687,7 @@ The 3D preview can't be shown: {}.
 The 3D preview can't be shown: {}. Ball and Flat still show the material.
 The 3D view can't be shown: {}.
 The Levels panel, beside Attributes (Window → Levels), shows each level of detail and how it is made
+The UV sets of the old polygons are gone: {}.
 The UVs squash these polygons, so each texture pixel covers much more of the surface one way than the other and painted detail smears into streaks. Show picks them and the Stretch view colours them; unwrapping them again (UV → Unwrap) or relaxing them evens it out.
 The alpha's top points the way the stroke goes, as a stamp drags along. Off: it points up the view
 The app closed without saving your work on {}. Backup copies were kept:
@@ -5164,6 +5166,7 @@ UV brush put down: dragging selects again.
 UV brush: select objects with UVs first.
 UV piece
 UV sets
+UV sets not carried on to what it makes: {}. The shape under it still has them.
 UV settings
 UV · {}
 UVs are moved by numbers that aren't real
@@ -5720,6 +5723,9 @@ an edit with that id already exists
 an edit's names are stored twice
 an edit's names don't fit its anchored points
 an edit's place no longer exists
+an edit's places are stored twice
+an edit's polygons don't fit its recorded places
+an edit's recorded places are damaged
 an edit's stretch isn't a real number, or is out of range (above 0, under 1000)
 an export starts
 an id (a whole number 0 or more)
@@ -5730,6 +5736,7 @@ an object can have at most {} materials
 an object can't go inside itself or one of its children
 an object is listed as an instance twice
 an object is not where it was
+an object with no shape has a mirror
 an object with no shape has collision parts
 an object with no shape has levels of detail
 an object with that id already exists
@@ -5783,6 +5790,7 @@ an unwrap's or relax's settings are out of range
 and scaling every
 another box
 another kind of value
+another shape now: it leaned in a stretched group, and can't without the stretch. To keep it: Ctrl + Z, and apply the shape's own transforms first.
 any program
 are
 aren't
@@ -5963,9 +5971,11 @@ its format version is 0
 its game project folder is empty, too long or broken over lines
 its graph number {} is damaged: {}
 its header is cut short ({})
+its instances would have to lean to stay as they are: bake them into shapes of their own first, or apply only its position
 its kit grid isn't a size a kit can use
 its layout snapshots are too many, unnamed or share a name
 its levels of detail name an object that isn't there
+its live mirror lies along its own axes and can't turn or lean with the shape: use Apply mirror first, or apply only its position or scale
 its loop cut is across an edge joining a point to itself
 its loop cut's position isn't a real number
 its material graphs are damaged
@@ -5982,6 +5992,7 @@ its painted textures are damaged
 its pixels don't match its size
 its recorded box isn't a real box
 its recorded edits are damaged
+its recorded places don't fit together
 its scene can't be read ({})
 its scripts are damaged
 its shape is squashed flat against its pivot
@@ -5997,6 +6008,7 @@ its unwrap recipes are damaged
 its wires go round in a loop
 its {} distance isn't a real number
 its {} isn't a real number
+its {} modifier would come out differently: bake it into the shape first (Ctrl + E), or switch it off
 just now
 keep a backup of
 kept with this project: look, don't touch
@@ -6053,6 +6065,7 @@ nothing
 nothing (nil)
 nothing gives it
 nothing is left: the shape is thinner than a voxel. Make Voxel size smaller
+now somewhere else, or another size or shape: a place counts from the group it's in. To keep the look: Ctrl + Z, apply the shapes' transforms, then the group's, and do it again.
 object
 object "{}": {}
 object {} has more than {} materials
@@ -6093,6 +6106,9 @@ piece
 piece of quads
 pieces
 pixels
+places are stored for an edit that doesn't keep them so
+places are stored for edit {}, which isn't there
+places are stored for object {}, which isn't there
 point
 point {}
 point {} has no real position

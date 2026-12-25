@@ -28,7 +28,14 @@ fn wraps(doc: &Document) -> Vec<(ObjectId, Vec<Modifier>)> {
                         ModifierKind::BendAlongCurve(_) | ModifierKind::Shrinkwrap(_)
                     )
                 })
+                // (Where its elements are came with version 116.)
                 .cloned()
+                .map(|mut m| {
+                    if let ModifierKind::Shrinkwrap(w) = &mut m.kind {
+                        w.anchors = None;
+                    }
+                    m
+                })
                 .collect();
             (*id, list)
         })
@@ -114,6 +121,7 @@ pub(super) fn rich_document_v48() -> Document {
         &mut doc,
         cone,
         ModifierKind::Shrinkwrap(ShrinkwrapSettings {
+            anchors: None,
             options: odd_wrap(),
             target: plane,
             points,
@@ -219,6 +227,7 @@ fn settings_out_of_range_are_brought_within_limits() {
         panic!("a wrap")
     };
     model.modifiers[wrap].list[0].kind = v43::KindV43::Shrinkwrap {
+        places: None,
         target,
         mode: 99,
         offset: f32::NEG_INFINITY,

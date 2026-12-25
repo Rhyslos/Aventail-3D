@@ -152,7 +152,10 @@ fn two_pieces() -> (Document, scene::ObjectId) {
     let moved = uv::pieces::cut(&mesh, &[middle], 0.05);
     doc.execute(scene::Command::Record {
         id,
-        operation: scene::Operation::SetUvs { corners: moved },
+        operation: scene::Operation::SetUvs {
+            corners: moved,
+            anchors: None,
+        },
     })
     .unwrap();
     let faces: Vec<FaceId> = mesh.faces().map(|(f, _)| f).collect();

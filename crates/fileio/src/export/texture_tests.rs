@@ -184,7 +184,10 @@ fn painted_vertex_colours_go_out_as_colour_0() {
         .unwrap();
     doc.execute(Command::Record {
         id,
-        operation: scene::Operation::PaintColours { corners },
+        operation: scene::Operation::PaintColours {
+            corners,
+            anchors: None,
+        },
     })
     .unwrap();
     let objects = prepare(&doc, &ExportOptions::default());

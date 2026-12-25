@@ -9,7 +9,7 @@
 You don't have to do anything: it happens by itself. It matters whenever you change a shape after working on its [UVs](concepts.md#uvs-and-texturing). In many programs, a late extrude or bevel leaves squashed or stretched UVs that you have to fix by hand, so you're told to finish modelling before you unwrap. Here you can work in any order:
 
 - **Edits after UV work.** Extrude, inset, bevel, loop cut, bridge, fill holes and the other modelling tools give the polygons they make UVs that fit straight away.
-- **Edits before UV work.** Change an edit made earlier (in the [edit list](edit-list.md)), or a shape's settings such as a cube's segments. Your seams, unwraps, turns, moves and packing are made again on the new shape, as all edits are.
+- **Edits before UV work.** Change an edit made earlier (in the [edit list](edit-list.md)), or a shape's settings such as a cube's segments. Your seams, unwraps, turns, moves and packing are made again on the new shape, each on the pieces it was made on, as all edits are. [Vertex colours](painting-textures.md#vertex-colours) stay on their polygons too. A piece that is new since you packed isn't part of that packing: [Pack](packing.md) again to give it room.
 
 ## How it works
 

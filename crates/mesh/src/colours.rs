@@ -5,10 +5,10 @@
 //! attribute layer, [`COLOUR`], of four numbers 0 to 1 (red, green, blue
 //! as sRGB, and alpha); white where never painted.
 
-use crate::attributes::{AttributeElement, Domain, Value};
+use crate::attributes::{AttributeElement, AttributeValues, Domain, Value};
 use crate::edit::Outcome;
 use crate::{FaceId, Mesh, VertexId};
-use glam::Vec4;
+use glam::{Vec3, Vec4};
 
 /// The vertex colour layer's name.
 pub const COLOUR: &str = "colour";
@@ -86,6 +86,85 @@ pub fn set_colours(mesh: &mut Mesh, corners: &[(FaceId, VertexId, [u8; 4])]) -> 
         }
     }
     outcome
+}
+
+/// Every corner's colour, in the order of [`Mesh::face_layout`], if the
+/// shape has colours.
+pub(crate) fn layer(mesh: &Mesh) -> Option<Vec<Vec4>> {
+    match mesh.attribute_values(COLOUR) {
+        Some((Domain::Corner, Value::Vec4(default), AttributeValues::Vec4(mut list))) => {
+            list.resize(mesh.face_layout().1.len(), default);
+            Some(list)
+        }
+        _ => None,
+    }
+}
+
+/// Sets every corner's colour, as [`layer`] gives them.
+pub(crate) fn set_layer(mesh: &mut Mesh, colours: Vec<Vec4>) {
+    let _ = mesh.set_attribute_values(
+        COLOUR,
+        Domain::Corner,
+        Value::Vec4(Vec4::ONE),
+        AttributeValues::Vec4(colours),
+    );
+}
+
+/// Gives the corners of `mesh` from the `first` on the colours at the
+/// nearest places on `old`, for a surface built anew over it. Nothing for a
+/// shape without colours.
+pub(crate) fn from_nearest(old: &Mesh, mesh: &mut Mesh, first: usize) {
+    let Some(colours) = layer(old) else {
+        return;
+    };
+    // The old surface's triangles, each with its corners' places in the
+    // list of colours.
+    let (starts, _) = old.face_layout();
+    let mut triangles: Vec<[Vec3; 3]> = Vec::new();
+    let mut corners: Vec<[usize; 3]> = Vec::new();
+    for (face, list) in old.faces() {
+        let start = starts[face.get() as usize] as usize;
+        let at = |i: usize| old.position(list[i]).unwrap_or_default();
+        crate::face_triangles(old, list, |t| {
+            triangles.push(t.map(at));
+            corners.push(t.map(|i| start + i));
+        });
+    }
+    let tree = crate::bvh::TriangleTree::new(&triangles);
+    let at_place = |p: Vec3| -> Option<Vec4> {
+        let hit = tree.nearest(p)?;
+        let [a, b, c] = triangles[hit.triangle];
+        let (u, v, w) = (b - a, c - a, hit.point - a);
+        let (uu, uv, vv) = (u.dot(u), u.dot(v), v.dot(v));
+        let flat = uu * vv - uv * uv;
+        let (wu, wv) = (w.dot(u), w.dot(v));
+        let t = ((vv * wu - uv * wv) / flat).clamp(0.0, 1.0);
+        let s = ((uu * wv - uv * wu) / flat).clamp(0.0, 1.0 - t);
+        let [x, y, z] = corners[hit.triangle].map(|i| colours[i]);
+        Some(x * (1.0 - t - s) + y * t + z * s)
+    };
+    let points: Vec<Option<Vec3>> = mesh.point_slots().collect();
+    let new: Vec<crate::VertexId> = mesh.face_layout().1.to_vec();
+    let mut wanted = vec![false; points.len()];
+    for v in &new[first.min(new.len())..] {
+        wanted[v.get() as usize] = true;
+    }
+    let found: Vec<Vec4> = crate::parallel::in_parallel(points.len(), |range| {
+        range
+            .map(|i| {
+                points[i]
+                    .filter(|_| wanted[i])
+                    .and_then(at_place)
+                    .unwrap_or(Vec4::ONE)
+            })
+            .collect::<Vec<_>>()
+    })
+    .concat();
+    let mut all = layer(mesh).unwrap_or_else(|| vec![Vec4::ONE; new.len()]);
+    for (colour, v) in all.iter_mut().zip(&new).skip(first) {
+        *colour = found[v.get() as usize];
+    }
+    set_layer(mesh, all);
 }
 
 /// A stored colour as bytes.

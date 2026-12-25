@@ -49,6 +49,28 @@ fn the_palette_button_turns_the_cube_into_a_frame() {
     }
 }
 
+/// A UV set the struts have nothing in is named under the settings
+/// (review finding C7).
+#[test]
+fn the_panel_names_the_uv_sets_left_behind() {
+    let (mut harness, id) = cube();
+    let left = "UV sets not carried on to what it makes: Lightmap. The shape under it still has \
+                them.";
+    harness.get_by_label("Struts").click();
+    harness.run();
+    assert!(!shows(&harness, left));
+    let doc = harness.state_mut().workbench.document_mut();
+    doc.execute(Command::Record {
+        id,
+        operation: scene::Operation::UvSet {
+            change: mesh::uv_sets::SetChange::Add("Lightmap".into()),
+        },
+    })
+    .unwrap();
+    harness.run();
+    assert!(shows(&harness, left));
+}
+
 #[test]
 fn keep_the_faces_is_one_undo_step() {
     let (mut harness, id) = cube();

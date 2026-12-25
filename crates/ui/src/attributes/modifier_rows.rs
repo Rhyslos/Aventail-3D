@@ -120,6 +120,18 @@ impl AttributesPanel {
                         };
                         ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
                     }
+                    if let Some((_, names)) =
+                        scene.lost_uv_sets(id).iter().find(|(i, _)| *i == index)
+                    {
+                        let text = crate::trf!(
+                            "UV sets not carried on to what it makes: {}. The shape under it \
+                             still has them.",
+                            names.join(", ")
+                        );
+                        ui.add(
+                            egui::Label::new(RichText::new(text).color(theme::TEXT_WEAK)).wrap(),
+                        );
+                    }
                 });
                 ui.add_space(6.0);
                 ui.label(

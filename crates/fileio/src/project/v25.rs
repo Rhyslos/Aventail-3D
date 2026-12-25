@@ -89,7 +89,9 @@ impl<E: FileOperation> ProjectV25<E> {
         }
         let document = self.project.into_document_with(|id, object| {
             if let Some(mirror) = mirrors.remove(&id) {
-                if !object.kind.has_shape() {
+                // An empty group may stand in for a curve a later part of
+                // the file gives back; `check_opened` checks again then.
+                if !object.kind.has_shape() && object.kind != scene::ObjectKind::Group {
                     return Err(tr("a mirror is stored for an object without a shape").into());
                 }
                 object.mirror = Some(mirror);

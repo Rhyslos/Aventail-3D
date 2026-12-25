@@ -60,7 +60,7 @@ A result over 4 million polygons is refused, with a note asking for fewer levels
 - **Open borders** (the rim of a cup, a plane's edges) stay where they are and are smoothed along their length; the **corners** of an open sheet (a point with only one polygon) stay put.
 - **Edges shared by three or more polygons** stay sharp.
 - **Materials:** each new polygon keeps its old polygon's material.
-- **UVs** are smoothed too, so the texture keeps fitting the smoother shape. Along [seams](seams.md) each side keeps to its own island, smoothed along the seam, and a UV corner with only one polygon stays put (what Blender calls *keep corners*). Seams, hard edges and full creases carry over to the new edges; partial creases are used up by the levels.
+- **UVs** are smoothed too, so the texture keeps fitting the smoother shape. Along [seams](seams.md) each side keeps to its own island, smoothed along the seam, and a UV corner with only one polygon stays put (what Blender calls *keep corners*). Seams, hard edges and full creases carry over to the new edges; partial creases are used up by the levels. Every other [UV set](uv-sets.md) (a lightmap's, say) and the [vertex colours](painting-textures.md#vertex-colours) come along, shared out evenly over the new polygons.
 - **Shading:** the result is shaded by the object's own [Smoothing](hard-and-soft-edges.md); hard edges stay hard.
 
 ## Shortcuts

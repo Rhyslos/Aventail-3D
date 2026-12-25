@@ -9,6 +9,7 @@
 //! edits, so [`Document::undo`] and [`Document::redo`] can take it back
 //! and do it again exactly, with the same object ids.
 
+mod applying;
 pub mod array;
 mod axis_deform;
 pub mod boolean;
@@ -18,6 +19,7 @@ pub mod command;
 pub mod curve;
 pub mod displace;
 pub mod document;
+mod finding;
 pub mod game_bevel;
 mod history;
 mod kit;
@@ -166,6 +168,8 @@ mod live_bevel_tests;
 mod live_mirror_tests;
 #[cfg(test)]
 mod lod_tests;
+#[cfg(test)]
+mod look_tests;
 #[cfg(test)]
 mod mirroring_tests;
 #[cfg(test)]

@@ -169,23 +169,65 @@ impl Channels {
 
 /// `set` with each layer holding its part of `channel` in place of its
 /// colour, mixed by the Normal blend: what [`crate::Composite`] mixes to
-/// show that channel. Layers that don't change it are see-through.
-/// Images are shared, not copied.
+/// show that channel. Layers that don't change it are see-through. A layer
+/// that others are clipped to has a second one after it, its stencil
+/// ([`Layer::stencil`]): they show where it is painted, whether or not it
+/// changes the channel there. Images are shared, not copied.
 pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
-    fn view(layer: &Layer, channel: Channel, blank: &Image) -> Layer {
-        let content = match &layer.content {
+    /// Whether the layer, or one in the group, has any colour of its own.
+    fn coloured(layer: &Layer) -> bool {
+        match &layer.content {
+            Content::Paint(image) => !image.is_empty(),
+            Content::Fill(colour) => colour[3] > 0,
+            Content::Group(children) => children.iter().any(coloured),
+        }
+    }
+    /// What a layer covers, for those clipped to it: its colour, or,
+    /// painted in channels alone, this one or the first it has. (A group of
+    /// such layers covers what they do.)
+    fn covers(layer: &Layer, channel: Channel) -> Content {
+        let of = |part: &ChannelPart| match part {
+            ChannelPart::Paint(image) => Content::Paint(image.clone()),
+            ChannelPart::Fill(value) => Content::Fill(*value),
+        };
+        match &layer.content {
+            _ if coloured(layer) => layer.content.clone(),
             Content::Group(children) => Content::Group(
                 children
                     .iter()
-                    .map(|child| view(child, channel, blank))
+                    .map(|child| Layer {
+                        content: covers(child, channel),
+                        ..child.clone()
+                    })
                     .collect(),
             ),
-            _ => match layer.channels.get(channel) {
-                Some(ChannelPart::Paint(image)) => Content::Paint(image.clone()),
-                Some(ChannelPart::Fill(value)) => Content::Fill(*value),
-                None => Content::Paint(blank.clone()),
-            },
-        };
+            _ => std::iter::once(&channel)
+                .chain(&Channel::ALL)
+                .find_map(|c| layer.channels.get(*c))
+                .map_or_else(|| layer.content.clone(), of),
+        }
+    }
+    fn views(layers: &[Layer], channel: Channel, blank: &Image) -> Vec<Layer> {
+        let mut out = Vec::with_capacity(layers.len());
+        for (i, layer) in layers.iter().enumerate() {
+            let own = match &layer.content {
+                Content::Group(children) => Content::Group(views(children, channel, blank)),
+                _ => match layer.channels.get(channel) {
+                    Some(ChannelPart::Paint(image)) => Content::Paint(image.clone()),
+                    Some(ChannelPart::Fill(value)) => Content::Fill(*value),
+                    None => Content::Paint(blank.clone()),
+                },
+            };
+            out.push(view(layer, own, false));
+            // Those clipped to it show where the layer is painted, not only
+            // where it changes this channel.
+            if !layer.clipped && layers.get(i + 1).is_some_and(|l| l.clipped) {
+                out.push(view(layer, covers(layer, channel), true));
+            }
+        }
+        out
+    }
+    fn view(layer: &Layer, content: Content, stencil: bool) -> Layer {
         Layer {
             name: layer.name.clone(),
             visible: layer.visible,
@@ -202,6 +244,7 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
             graph: None,
             seam_blend: None,
             channels: Channels::default(),
+            stencil,
         }
     }
     // A see-through image (no tiles), shared by every layer that doesn't
@@ -216,11 +259,7 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
     };
     TextureSet {
         size: set.size,
-        layers: set
-            .layers
-            .iter()
-            .map(|layer| view(layer, channel, &blank))
-            .collect(),
+        layers: views(&set.layers, channel, &blank),
         realism: false,
         glow_strength: 1.0,
     }
@@ -310,5 +349,64 @@ mod tests {
         set.layers.push(Layer::group("Lamp", vec![inner]));
         let mixed = Composite::of(&channel_view(&set, Channel::Glow)).unwrap();
         assert_eq!(mixed.image().pixel(0, 0), [255, 128, 0, 255]);
+    }
+
+    /// C15 of the December 2026 review: a layer clipped to one that only
+    /// has colour keeps its roughness, metal, glow and height, where that
+    /// one is painted.
+    #[test]
+    fn a_clipped_layer_shows_its_channels_where_the_one_below_is_painted() {
+        let mut left = Image::new(64).unwrap();
+        for y in 0..64 {
+            for x in 0..30 {
+                left.set_pixel(x, y, [200, 10, 10, 255]);
+            }
+        }
+        let mut rust = Layer::fill("Rust", [120, 60, 20, 255]);
+        rust.clipped = true;
+        rust.channels.roughness = Some(ChannelPart::Fill([230, 230, 230, 255]));
+        let mut set = TextureSet::new(64).unwrap();
+        set.realism = true;
+        set.layers = vec![Layer::paint("Paint", left.clone()), rust.clone()];
+        let shown = |set: &TextureSet, x: u32| {
+            let view = channel_view(set, Channel::Roughness);
+            crate::Composite::of(&view).unwrap().image().pixel(x, 5)
+        };
+        assert_eq!(shown(&set, 10), [230, 230, 230, 255]);
+        assert_eq!(shown(&set, 50), [0; 4]);
+        // The layer under it alone changes nothing in the channel.
+        let mut alone = set.clone();
+        alone.layers.pop();
+        assert_eq!(shown(&alone, 10), [0; 4]);
+        // Half shown, half of it; hidden, none.
+        set.layers[0].opacity = 0.5;
+        assert_eq!(shown(&set, 10)[3], 128);
+        set.layers[0].visible = false;
+        assert_eq!(shown(&set, 10), [0; 4]);
+        set.layers[0].visible = true;
+        set.layers[0].opacity = 1.0;
+        // Clipped to a group with nothing in the channel, and inside one.
+        set.layers[0] = Layer::group("Group", vec![Layer::paint("In", left.clone())]);
+        assert_eq!(shown(&set, 10), [230, 230, 230, 255]);
+        assert_eq!(shown(&set, 50), [0; 4]);
+        let inside = vec![Layer::paint("In", left.clone()), rust.clone()];
+        set.layers = vec![Layer::group("Group", inside)];
+        assert_eq!(shown(&set, 10), [230, 230, 230, 255]);
+        // A layer under it painted in another channel alone, or in this one.
+        let mut metal = Layer::paint("Metal", Image::new(64).unwrap());
+        metal.channels.metal = Some(ChannelPart::Paint(left.clone()));
+        set.layers = vec![metal.clone(), rust.clone()];
+        assert_eq!(shown(&set, 10), [230, 230, 230, 255]);
+        assert_eq!(shown(&set, 50), [0; 4]);
+        metal.channels.roughness = metal.channels.metal.take();
+        set.layers = vec![metal, rust];
+        assert_eq!(shown(&set, 10), [230, 230, 230, 255]);
+        // Kept up to date like any mix.
+        set.layers[0].channels.roughness = None;
+        let mut kept = crate::Composite::of(&channel_view(&set, Channel::Roughness)).unwrap();
+        set.layers[0] = Layer::paint("Paint", left);
+        let view = channel_view(&set, Channel::Roughness);
+        kept.update(&view);
+        assert_eq!(kept.image(), crate::Composite::of(&view).unwrap().image());
     }
 }

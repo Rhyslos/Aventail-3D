@@ -318,7 +318,15 @@ impl Workbench {
             .iter()
             .map(|(id, spots)| (*id, spots.moved_corners()))
             .filter(|(_, c)| !c.is_empty())
-            .map(|(id, corners)| (id, Operation::SetUvs { corners }))
+            .map(|(id, corners)| {
+                (
+                    id,
+                    Operation::SetUvs {
+                        corners,
+                        anchors: None,
+                    },
+                )
+            })
             .collect();
         self.document.abandon(key);
         let label = crate::trf!("{} stroke", kind.name());

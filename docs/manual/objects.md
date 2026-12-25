@@ -96,6 +96,7 @@ On macOS, use `Cmd` instead of `Ctrl` and `Option` instead of `Alt`. They don't 
 ## Tips and common problems
 
 - **Tip:** name and group as you go. A tidy tree makes exporting easier later, because objects become the separate parts Godot and Substance Painter see.
+- **Problem:** a shape jumps, or changes size or shape, when you ungroup it or drag it into or out of a group, and the status bar says so. **Why:** its position, turn and scale count from the group it's in. If the group was moved, turned or scaled, that no longer counts once the shape is outside. **Fix:** **Ctrl + Z**; select the shapes and use [Apply transforms](apply-transforms.md) → **Rotation and scale**, then select the group and apply **Position, rotation and scale**; then ungroup or drag. Everything stays where it is.
 - **Problem:** something vanished from the viewport but is still in the list. **Why:** it, or a group it's inside, is hidden. **Fix:** look for a closed eye on the object or on the groups above it, and click it.
 - **Problem:** a row won't drop where you want. **Why:** an object can't go inside itself or one of its own children. **Fix:** drag the child out first, or drop the parent somewhere else.
 - **Problem:** Delete or Backspace does nothing. **Why:** nothing is selected, or you're typing a name. **Fix:** click the object first, or press Enter to finish the name.

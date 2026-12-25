@@ -136,17 +136,29 @@ pub(crate) fn operation_size(op: &Operation) -> usize {
                 + std::mem::size_of_val(points.as_slice())
                 + anchors.as_ref().map_or(0, mesh::Anchors::memory_size)
         }
-        Operation::PackUvs { islands } => islands
-            .iter()
-            .map(|(faces, _)| std::mem::size_of_val(faces.as_slice()) + size_of::<glam::Affine2>())
-            .sum(),
+        Operation::PackUvs { islands, anchors } => {
+            let islands: usize = islands
+                .iter()
+                .map(|(f, _)| std::mem::size_of_val(f.as_slice()) + size_of::<glam::Affine2>())
+                .sum();
+            islands + anchors.as_ref().map_or(0, mesh::Anchors::memory_size)
+        }
         Operation::RestoreUvs { layout } => layout.memory_size(),
         Operation::FixFacing
         | Operation::PlaceShape { .. }
         | Operation::HardEdgesByAngle { .. } => 0,
-        Operation::PaintColours { corners } => std::mem::size_of_val(corners.as_slice()),
-        Operation::SetUvs { corners } => std::mem::size_of_val(corners.as_slice()),
-        Operation::SetCagePush { points } => std::mem::size_of_val(points.as_slice()),
+        Operation::PaintColours { corners, anchors } => {
+            std::mem::size_of_val(corners.as_slice())
+                + anchors.as_ref().map_or(0, mesh::Anchors::memory_size)
+        }
+        Operation::SetUvs { corners, anchors } => {
+            std::mem::size_of_val(corners.as_slice())
+                + anchors.as_ref().map_or(0, mesh::Anchors::memory_size)
+        }
+        Operation::SetCagePush { points, anchors } => {
+            std::mem::size_of_val(points.as_slice())
+                + anchors.as_ref().map_or(0, mesh::Anchors::memory_size)
+        }
         Operation::UvSet { .. } => 64,
         Operation::MakeLightmap { .. } => 16,
         Operation::SlidePoints { slides, anchors } => {

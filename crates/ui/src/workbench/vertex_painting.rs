@@ -67,7 +67,7 @@ impl Workbench {
             last: at,
         });
         if self.attributes.brush.tool == PaintTool::Fill {
-            self.vertex_fill(hit.triangle, &hit.surface);
+            self.vertex_fill(hit.triangle, &hit.surface, hit.world);
         } else {
             self.vertex_dab(camera, size, hit.world);
         }
@@ -160,7 +160,10 @@ impl Workbench {
             }
             let command = Command::Record {
                 id,
-                operation: Operation::PaintColours { corners },
+                operation: Operation::PaintColours {
+                    corners,
+                    anchors: None,
+                },
             };
             match self.document.execute_labelled(
                 command,
@@ -259,8 +262,12 @@ impl Workbench {
     }
 
     /// Fills the corners of the polygons the fill tool reaches from
-    /// `triangle` of `surface` with the brush colour.
-    fn vertex_fill(&mut self, triangle: usize, surface: &paint::PaintSurface) {
+    /// `triangle` of `drawn`, clicked at `world`, with the brush colour.
+    ///
+    /// The colours go on the shape as edited, and a modifier such as
+    /// Subdivide draws other polygons than it has: there the polygon is
+    /// the one lying where the click was.
+    fn vertex_fill(&mut self, triangle: usize, drawn: &paint::PaintSurface, world: Vec3) {
         let settings = self.attributes.brush;
         let target = match settings.brush.kind {
             BrushKind::Erase => [255; 4],
@@ -268,6 +275,17 @@ impl Workbench {
         };
         let Some(session) = &mut self.brushing.vertex else {
             return;
+        };
+        let edited;
+        let (surface, triangle) = if drawn.triangles().iter().all(|t| is_of(&session.mesh, t)) {
+            (drawn, triangle)
+        } else {
+            edited = paint::PaintSurface::of(&session.mesh);
+            let place = session.model.inverse().transform_point3(world);
+            match triangle_under(&session.mesh, &edited, drawn, triangle, place) {
+                Some(under) => (&edited, under),
+                None => return,
+            }
         };
         let slot = surface.triangles().get(triangle).map_or(0, |t| t.slot);
         let triangles = paint::fill::fill_area(surface, triangle, settings.fill_area(), &[slot]);
@@ -298,6 +316,7 @@ impl Workbench {
         }
         session.dirty = false;
         let operation = Operation::PaintColours {
+            anchors: None,
             corners: session
                 .painted
                 .iter()
@@ -335,6 +354,59 @@ impl Workbench {
             session.recorded = place;
         }
     }
+}
+
+/// Whether `triangle` is a piece of the polygon of `mesh` it names: its
+/// corners are that polygon's, where that polygon has them.
+fn is_of(mesh: &Mesh, triangle: &paint::surface::PaintTriangle) -> bool {
+    let Some(list) = mesh.face(FaceId::from_raw(triangle.face)) else {
+        return false;
+    };
+    triangle
+        .corners
+        .iter()
+        .zip(triangle.points)
+        .all(|(corner, at)| {
+            let point = VertexId::from_raw(*corner);
+            list.contains(&point) && mesh.position(point) == Some(at)
+        })
+}
+
+/// The triangle of `edited` (the surface of `mesh`) that `triangle` of
+/// `drawn`, clicked at `place` in the shape's own space, shows: its own
+/// polygon where the modifiers kept it, or else the nearest facing the
+/// same way, or else the nearest.
+fn triangle_under(
+    mesh: &Mesh,
+    edited: &paint::PaintSurface,
+    drawn: &paint::PaintSurface,
+    triangle: usize,
+    place: Vec3,
+) -> Option<usize> {
+    let clicked = drawn.triangles().get(triangle)?;
+    if is_of(mesh, clicked) {
+        return edited
+            .triangles()
+            .iter()
+            .position(|t| t.face == clicked.face);
+    }
+    let away = |t: &paint::surface::PaintTriangle| {
+        paint::surface::closest_on_triangle(place, &t.points)
+            .0
+            .distance_squared(place)
+    };
+    let nearest = |facing: bool| {
+        edited
+            .triangles()
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| !facing || t.normal.dot(clicked.normal) > 0.5)
+            .map(|(i, t)| (i, away(t)))
+            .filter(|(_, d)| d.is_finite())
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    };
+    nearest(true).or_else(|| nearest(false))
 }
 
 /// The texel of `image` at `uv` (where the texture repeats).

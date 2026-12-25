@@ -35,6 +35,10 @@ pub struct ScatterSettings {
     /// The surface's polygons copies go on, by id (from the shape as
     /// modelled); empty for the whole surface.
     pub polygons: Vec<FaceId>,
+    /// Where they are, to find them again when the shape changes
+    /// ([decision 0324](../../../docs/decisions/0324-edits-keep-their-place.md));
+    /// kept when a command gives the modifier its settings.
+    pub anchors: Option<mesh::Anchors>,
 }
 
 impl ScatterSettings {
@@ -62,6 +66,7 @@ impl ScatterSettings {
             options: self.options.clamped(),
             shapes,
             polygons: polygons.into_iter().collect(),
+            anchors: self.anchors.clone(),
         }
     }
 }

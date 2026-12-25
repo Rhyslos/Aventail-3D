@@ -15,7 +15,12 @@ fn displaces(doc: &Document) -> Vec<(ObjectId, DisplaceSettings, bool)> {
     for (id, _) in doc.scene().walk() {
         for m in doc.scene().modifiers(id) {
             if let ModifierKind::Displace(d) = &m.kind {
-                out.push((id, d.clone(), m.in_viewport));
+                // (Where its points are came with version 116.)
+                let d = DisplaceSettings {
+                    anchors: None,
+                    ..d.clone()
+                };
+                out.push((id, d, m.in_viewport));
             }
         }
     }
@@ -32,6 +37,7 @@ fn create(doc: &mut Document, kind: PrimitiveKind) -> ObjectId {
 /// chosen points.
 fn odd() -> DisplaceSettings {
     DisplaceSettings {
+        anchors: None,
         options: DisplaceOptions {
             strength: -7.5,
             scale: 12.0,

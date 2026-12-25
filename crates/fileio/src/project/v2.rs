@@ -12,9 +12,10 @@ use super::v1::ProjectFile;
 use super::v1::{FileOperation, Problem, finite};
 use crate::limits::Bounded;
 use glam::{Mat4, Vec3};
-use mesh::{AnchorShape, Anchors, Bounds, VertexId};
+use mesh::{AnchorShape, Anchors, Bounds, ElementKind, VertexId};
 use scene::Operation;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use words::{text, tr};
 
 /// Version 2 of the file (written by tests; the app reads version 2 files
@@ -66,22 +67,69 @@ pub(crate) fn anchors_to_file(a: &Anchors) -> AnchorsV2 {
             .iter()
             .map(|(v, p)| (v.get(), p.to_array()))
             .collect(),
-        shape: match &a.shape {
-            AnchorShape::Points(p) => {
-                AnchorShapeV2::Points(p.iter().map(|v| v.to_array()).collect())
+        shape: match a.kind() {
+            ElementKind::Points => {
+                AnchorShapeV2::Points(elements(a).flatten().map(|p| p.to_array()).collect())
             }
-            AnchorShape::Edges(e) => AnchorShapeV2::Edges(
-                e.iter()
-                    .map(|[a, b]| [a.to_array(), b.to_array()])
+            ElementKind::Edges => AnchorShapeV2::Edges(
+                elements(a)
+                    .filter_map(|e| Some([e.first()?.to_array(), e.get(1)?.to_array()]))
                     .collect(),
             ),
-            AnchorShape::Polygons(p) => AnchorShapeV2::Polygons(
-                p.iter()
+            ElementKind::Polygons => AnchorShapeV2::Polygons(
+                elements(a)
                     .map(|c| c.iter().map(|v| v.to_array()).collect())
                     .collect(),
             ),
         },
     }
+}
+
+/// Each anchored element's places.
+fn elements(a: &Anchors) -> impl Iterator<Item = Vec<Vec3>> + '_ {
+    (0..a.element_count()).map(|i| a.places(i))
+}
+
+/// Which of `points` each element is made of, by its places. (Points on one
+/// spot can't be told apart so: version 116 stores the elements where there
+/// are any.) An element with a place that isn't a point's is left out.
+fn shape_from_file(
+    shape: AnchorShapeV2,
+    points: &[(VertexId, Vec3)],
+) -> Result<AnchorShape, Problem> {
+    let bits = |p: [f32; 3]| p.map(f32::to_bits);
+    let mut at: HashMap<[u32; 3], u32> = HashMap::new();
+    for (i, (_, p)) in points.iter().enumerate() {
+        at.entry(bits(p.to_array())).or_insert(i as u32);
+    }
+    let point = |p: [f32; 3]| -> Result<Option<u32>, Problem> {
+        finite(p, text!("recorded place"))?;
+        Ok(at.get(&bits(p)).copied())
+    };
+    let one = |places: &[[f32; 3]]| -> Result<Option<Vec<u32>>, Problem> {
+        places.iter().map(|p| point(*p)).collect()
+    };
+    let (kind, list) = match shape {
+        AnchorShapeV2::Points(p) => (
+            ElementKind::Points,
+            p.iter()
+                .map(|p| one(&[*p]))
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+        AnchorShapeV2::Edges(e) => (
+            ElementKind::Edges,
+            e.iter().map(|e| one(e)).collect::<Result<Vec<_>, _>>()?,
+        ),
+        AnchorShapeV2::Polygons(p) => (
+            ElementKind::Polygons,
+            p.iter()
+                .filter(|c| c.len() >= 3)
+                .map(|c| one(c))
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+    };
+    AnchorShape::new(kind, list.into_iter().flatten())
+        .ok_or_else(|| tr("its recorded places don't fit together").into())
 }
 
 pub(crate) fn anchors_from_file(a: AnchorsV2) -> Result<Anchors, Problem> {
@@ -93,21 +141,7 @@ pub(crate) fn anchors_from_file(a: AnchorsV2) -> Result<Anchors, Problem> {
         .into_iter()
         .map(|(v, p)| Ok((VertexId::from_raw(v), place(p)?)))
         .collect::<Result<Vec<_>, Problem>>()?;
-    let shape = match a.shape {
-        AnchorShapeV2::Points(p) => {
-            AnchorShape::Points(p.into_iter().map(place).collect::<Result<_, _>>()?)
-        }
-        AnchorShapeV2::Edges(e) => AnchorShape::Edges(
-            e.into_iter()
-                .map(|[a, b]| Ok([place(a)?, place(b)?]))
-                .collect::<Result<_, Problem>>()?,
-        ),
-        AnchorShapeV2::Polygons(p) => AnchorShape::Polygons(
-            p.into_iter()
-                .map(|c| c.into_iter().map(place).collect::<Result<Vec<Vec3>, _>>())
-                .collect::<Result<_, _>>()?,
-        ),
-    };
+    let shape = shape_from_file(a.shape, &points)?;
     Ok(Anchors {
         bounds,
         points,
@@ -116,6 +150,9 @@ pub(crate) fn anchors_from_file(a: AnchorsV2) -> Result<Anchors, Problem> {
         structure: None,
         // Kept from format version 27 on.
         names: None,
+        // Kept from format version 116 on.
+        faces: None,
+        base: None,
     })
 }
 

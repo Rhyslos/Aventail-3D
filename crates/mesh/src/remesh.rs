@@ -18,7 +18,9 @@
 //! The new surface keeps each polygon's material from the nearest
 //! original polygon. Its UVs can't follow from the old ones, so it gets a
 //! simple box projection (each polygon seen from the side it faces most),
-//! with seams where the projection changes side.
+//! with seams where the projection changes side; its other UV sets are gone
+//! ([`crate::uv_sets::other_names`] says which there were). Vertex colours
+//! come from the nearest place on the old surface.
 //!
 //! Only closed shapes can be remeshed: a shape with holes in its surface
 //! has no inside. Points at the same place count as one, so separate
@@ -425,5 +427,7 @@ pub fn remesh(mesh: &Mesh, options: &RemeshOptions) -> Result<Mesh, RemeshProble
         return Err(RemeshProblem::NothingLeft);
     }
     surface.relax(options.smooth, &progress)?;
-    surface.into_mesh(&soup, true)
+    let mut new = surface.into_mesh(&soup, true)?;
+    crate::colours::from_nearest(mesh, &mut new, 0);
+    Ok(new)
 }

@@ -849,7 +849,15 @@ impl Workbench {
         }
         let ops: Vec<(ObjectId, Operation)> = by_object
             .into_iter()
-            .map(|(id, islands)| (id, Operation::PackUvs { islands }))
+            .map(|(id, islands)| {
+                (
+                    id,
+                    Operation::PackUvs {
+                        islands,
+                        anchors: None,
+                    },
+                )
+            })
             .collect();
         let label = counted(tr("Pack"), islands, tr("piece"));
         let key = key.unwrap_or_else(|| self.new_step_key());

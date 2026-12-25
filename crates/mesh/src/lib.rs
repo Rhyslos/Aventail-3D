@@ -64,13 +64,14 @@ pub mod uvs;
 pub mod weighted_normals;
 pub mod weld_distance;
 
-pub use anchors::{AnchorShape, Anchors};
+pub use anchors::{AnchorShape, Anchors, Refound};
 pub use attributes::{
     AttributeElement, AttributeError, AttributeKind, AttributeValues, Domain, Value,
 };
 pub use bounds::Bounds;
 pub use builder::{Builder, CornerFrom, PointFrom};
 pub use check::MeshReport;
+pub use names::BaseBox;
 pub use polygon::{EdgeKey, FaceId, Mesh, MeshError, VertexId};
 pub use primitives::{
     ArchParams, CapsuleParams, ConeParams, CubeParams, CylinderParams, DiscParams, DomeParams,

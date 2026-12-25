@@ -75,6 +75,10 @@ pub struct ShrinkwrapSettings {
     /// The points that move, by id (from the shape as modelled), each
     /// once, in order; empty for every point.
     pub points: Vec<VertexId>,
+    /// Where they are, to find them again when the shape changes
+    /// ([decision 0324](../../../docs/decisions/0324-edits-keep-their-place.md));
+    /// kept when a command gives the modifier its settings.
+    pub anchors: Option<mesh::Anchors>,
 }
 
 impl Default for ShrinkwrapSettings {
@@ -83,6 +87,7 @@ impl Default for ShrinkwrapSettings {
             options: ShrinkwrapOptions::default(),
             target: NOTHING,
             points: Vec::new(),
+            anchors: None,
         }
     }
 }
@@ -103,6 +108,7 @@ impl ShrinkwrapSettings {
             options: self.options.clamped(),
             target: self.target,
             points: points.into_iter().collect(),
+            anchors: self.anchors.clone(),
         }
     }
 }

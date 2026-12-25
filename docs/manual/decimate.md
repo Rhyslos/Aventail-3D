@@ -54,7 +54,7 @@ Because corners never move, a target can't always be reached: a cube's 12 triang
 ### What the result keeps
 
 - **The shape:** every point left is one of the shape's own, never moved. Collapses that would turn a triangle over, make the same triangle twice, or pinch the surface through a point are never made.
-- **UVs:** each corner keeps one of its own UVs; collapses that would stretch the texture cost more, so they come later.
+- **UVs:** each corner keeps one of its own UVs; collapses that would stretch the texture cost more, so they come later. The other [UV sets](uv-sets.md) (a lightmap's, say) and the [vertex colours](painting-textures.md#vertex-colours) are kept the same way.
 - **Materials:** each triangle keeps its polygon's material.
 - **Hard edges, seams and creases:** they stay on the edges that are left, and follow a kept line as it shortens.
 - **Not kept:** values on points and other corner values; loose points (points with no polygon) are left out.

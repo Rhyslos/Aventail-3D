@@ -43,7 +43,10 @@ fn colour_all(doc: &mut Document, id: ObjectId, colour: [u8; 4]) {
         .collect();
     doc.execute(Command::Record {
         id,
-        operation: Operation::PaintColours { corners },
+        operation: Operation::PaintColours {
+            corners,
+            anchors: None,
+        },
     })
     .unwrap();
 }

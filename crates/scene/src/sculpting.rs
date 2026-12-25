@@ -95,14 +95,16 @@ impl Scene {
             .filter(|id| self.evaluated(*id).is_some())
             .collect();
         let into = self.shape_matrix(target).inverse();
-        let list = |id: ObjectId| {
-            self.object(id)
-                .map(crate::Object::material_list)
-                .unwrap_or_default()
+        // An instance shows its original's materials.
+        let list = |id: ObjectId| self.material_list(id);
+        let shown = |id: ObjectId| match self.object(id).map(|o| &o.kind) {
+            Some(crate::ObjectKind::Instance(source)) => *source,
+            _ => id,
         };
-        let any_materials = shapes
-            .iter()
-            .any(|id| self.object(*id).is_some_and(|o| !o.materials.is_empty()));
+        let any_materials = shapes.iter().any(|id| {
+            self.object(shown(*id))
+                .is_some_and(|o| !o.materials.is_empty())
+        });
         let mut merged = list(target);
         let meshes: Vec<(Arc<Mesh>, glam::Mat4)> = shapes
             .iter()

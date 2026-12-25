@@ -40,6 +40,7 @@ pub(crate) mod v112;
 pub(crate) mod v113;
 pub(crate) mod v114;
 mod v115;
+mod v116;
 mod v12;
 mod v13;
 mod v14;
@@ -359,7 +360,10 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 /// mask, packed in chunks (see `v114`).
 /// Version 115 (decision 0319) is version 114 with the painted tiles in a
 /// part of their own after the scene, each packed on its own (see `v115`).
-pub const FORMAT_VERSION: u32 = 115;
+/// Version 116 (decision 0324) is version 115 with more about where each
+/// edit's elements were, and those of the edits and modifiers that kept
+/// nothing before (see `v116`).
+pub const FORMAT_VERSION: u32 = 116;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -1319,6 +1323,8 @@ mod v113_tests;
 mod v114_tests;
 #[cfg(test)]
 mod v115_tests;
+#[cfg(test)]
+mod v116_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]
