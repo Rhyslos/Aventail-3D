@@ -121,15 +121,18 @@ thread_local! {
 }
 
 /// [`FOR_AN_ANSWER`], or as long as it takes in most tests.
+#[cfg(not(test))]
 fn patience() -> Duration {
-    #[cfg(test)]
-    if ANSWERS_LATER.get() {
-        return Duration::ZERO;
-    } else {
-        return Duration::from_secs(600);
-    }
-    #[cfg(not(test))]
     FOR_AN_ANSWER
+}
+
+#[cfg(test)]
+fn patience() -> Duration {
+    if ANSWERS_LATER.get() {
+        Duration::ZERO
+    } else {
+        Duration::from_secs(600)
+    }
 }
 
 impl<K: PartialEq + Clone, T: Send + 'static> Answer<K, T> {

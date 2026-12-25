@@ -49,6 +49,9 @@ pub(super) struct LongWork {
     /// How long to wait for work just started. Tests of everything else
     /// wait for all of it, so they see what a person sees once it is done.
     pub(super) patience: Duration,
+    /// On a workbench a command runs on away from the interface: what it
+    /// does in turn is done there and then.
+    pub(super) at_once: bool,
     /// What tests have the work started from now on do first.
     pub(super) first: First,
 }
@@ -65,6 +68,7 @@ impl Default for LongWork {
             } else {
                 PATIENCE
             },
+            at_once: false,
             first: First::default(),
         }
     }
@@ -176,6 +180,9 @@ impl Workbench {
         name: impl Into<String>,
         run: impl FnOnce(&mut Workbench) + Send + 'static,
     ) {
+        if self.long_work.at_once {
+            return run(self);
+        }
         let name = name.into();
         if let Some(work) = &self.long_work.command {
             self.note = Some(crate::trf!(
@@ -247,6 +254,7 @@ impl Workbench {
         desk.player_seen = std::mem::take(&mut self.player_seen);
         self.player_seen = desk.player_seen.clone();
         desk.note = None;
+        desk.long_work.at_once = true;
         desk
     }
 

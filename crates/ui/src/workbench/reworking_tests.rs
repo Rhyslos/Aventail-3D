@@ -395,3 +395,26 @@ fn a_tools_drag_goes_on_while_its_shape_is_worked_out() {
     assert_eq!(w.document.undo_steps(), steps);
     assert!(!w.document.is_protected());
 }
+
+#[test]
+fn a_weld_on_a_slow_shape_is_one_step_the_same_as_at_once() {
+    let (mut harness, id) = unwrapped();
+    let w = bench(&mut harness);
+    let mesh = w.document.scene().evaluated(id).unwrap().mesh;
+    let faces = mesh.faces().map(|(f, _)| scene::Element::Polygon(f));
+    let some = scene::ElementSelection::of(faces.step_by(37));
+    w.document.select_elements([(id, some)], "Select", None);
+    w.mode = Mode::Polygons;
+    let mut at_once = w.desk();
+    at_once.run_weld();
+    let steps = w.document.undo_steps();
+    let gate = w.gate_long_work();
+    w.run_weld();
+    assert_eq!(w.document.undo_steps(), steps, "not in yet");
+    gate.store(true, Relaxed);
+    done(&mut harness);
+    let w = bench(&mut harness);
+    assert_eq!(w.document.undo_steps(), steps + 1);
+    assert_eq!(w.document.scene(), at_once.document.scene());
+    assert!(w.note.as_ref().unwrap().starts_with("Weld"));
+}

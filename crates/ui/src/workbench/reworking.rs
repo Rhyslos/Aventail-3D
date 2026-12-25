@@ -120,12 +120,10 @@ impl Workbench {
         key: Option<u64>,
     ) -> Result<(), String> {
         let ids = reworks(&command);
-        if ids
-            .iter()
-            .any(|id| self.document.scene().may_take_long(*id))
-        {
+        let scene = self.document.scene();
+        if !self.long_work.at_once && ids.iter().any(|id| scene.may_take_long(*id)) {
             let asked = Asked {
-                label: command.describe(self.document.scene()),
+                label: command.describe(scene),
                 key,
                 ids: ids.iter().copied().collect(),
                 commands: vec![command],

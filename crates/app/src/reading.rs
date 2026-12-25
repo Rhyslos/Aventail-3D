@@ -35,7 +35,7 @@ pub enum Reading {
 enum Read {
     Project(
         Option<OnDisk>,
-        Result<(scene::Document, Vec<String>), String>,
+        Result<Box<(scene::Document, Vec<String>)>, String>,
     ),
     Shapes(Result<fileio::obj::ObjImport, String>),
     Picture(Result<(fileio::image_file::ReadImage, Option<paint::Image>), String>),
@@ -167,10 +167,8 @@ impl Running {
             (Reading::Picture(path, material), Ok(Read::Picture(Ok((image, fitted))))) => {
                 workbench.import_fitted_image(&path, &material, &image, fitted);
             }
-            (
-                Reading::Project { path, new_tab },
-                Ok(Read::Project(on_disk, Ok((document, notes)))),
-            ) => {
+            (Reading::Project { path, new_tab }, Ok(Read::Project(on_disk, Ok(opened)))) => {
+                let (document, notes) = *opened;
                 // Changed since it was asked to make way: it stays, and the
                 // project opens beside it.
                 let changed =
@@ -231,7 +229,7 @@ fn read_project(path: &Path) -> Read {
             scene.evaluated(id);
         }
     }
-    Read::Project(on_disk, read)
+    Read::Project(on_disk, read.map(Box::new))
 }
 
 /// Reads the shapes in the OBJ file at `path`, with its materials' files.
