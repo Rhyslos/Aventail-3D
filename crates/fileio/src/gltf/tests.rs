@@ -15,7 +15,7 @@ fn scene_of(kinds: &[PrimitiveKind]) -> Document {
 }
 
 /// The JSON and binary parts of a `.glb`, checking the container.
-pub(super) fn parts(glb: &[u8]) -> (Json, Vec<u8>) {
+pub(crate) fn parts(glb: &[u8]) -> (Json, Vec<u8>) {
     let word = |at: usize| u32::from_le_bytes(glb[at..at + 4].try_into().unwrap()) as usize;
     assert_eq!(&glb[0..4], b"glTF");
     assert_eq!(word(4), 2);
@@ -34,7 +34,7 @@ pub(super) fn parts(glb: &[u8]) -> (Json, Vec<u8>) {
 }
 
 /// The floats of an accessor.
-pub(super) fn floats(json: &Json, bin: &[u8], accessor: usize) -> Vec<f32> {
+pub(crate) fn floats(json: &Json, bin: &[u8], accessor: usize) -> Vec<f32> {
     let a = &json["accessors"][accessor];
     let view = &json["bufferViews"][a["bufferView"].as_u64().unwrap() as usize];
     let offset = view["byteOffset"].as_u64().unwrap() as usize;
@@ -635,6 +635,10 @@ fn files_for_outside_checkers() {
         &super::tangent_tests::standing_domes(),
         &plain,
     );
+
+    // Vertex colours over a material's (decision 0323).
+    let coloured = crate::export::vertex_colour_tests::red_and_green();
+    write("vertex-colours.glb", &coloured, &plain);
 
     // Curves' solids (decision 0138): a pipe swept round a spiral, a
     // lathed vase from a part turn, and a line, which goes out as nothing.

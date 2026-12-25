@@ -583,7 +583,14 @@ Each stroke is one step `Ctrl + Z` takes back. The brush and the **Blend seams**
 
 **From the texture** (under Paint on) turns a painted model into vertex colours: every corner of the selected objects takes the colour of the texture at its spot. Handy for a cheap, far-away copy of a prop, or a game without textures. The detail between corners is lost, so it suits shapes with enough points.
 
-A stroke is one undo step. The colours go out in glTF files (as the mesh's vertex colours, `COLOR_0`); OBJ files can't hold them. Choose **Paint on: Texture** to go back to painting the texture. Vertex colours are painted on the model only, not in the UV Editor.
+A stroke is one undo step. The colours go out in glTF files (as the mesh's vertex colours, `COLOR_0`); OBJ files can't hold them. See [Vertex colours, the material's colour and its texture](#vertex-colours-combine). Choose **Paint on: Texture** to go back to painting the texture. Vertex colours are painted on the model only, not in the UV Editor.
+
+<a id="vertex-colours-combine"></a>**Vertex colours, the material's colour and its texture.** A shape has all three, and they don't mix:
+
+- **Vertex colours cover the material's colour.** Green painted on a red material is green, in the app and in the game. A corner you never painted is white. (Game engines multiply the two, so the shape goes out with a white material. If another shape uses the same material without vertex colours, the white one goes out beside it, its name ending in `-vertex-colours`.)
+- **A painted texture covers both.** Where the material has a painted texture, the shape goes out with the texture only, as **Display → Surface → Painted** shows it. To send the vertex colours instead, set **Textures** to **Leave out** in the Export window.
+
+**In Godot 4.7, 4.7.1 and 4.7.2** the vertex colours of a shape with one material come in turned off, so it looks white: a fault in those versions. Select the material in Godot and tick **Vertex Color → Use as Albedo**.
 
 ## Getting your textures into the game
 

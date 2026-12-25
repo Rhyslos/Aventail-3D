@@ -1083,3 +1083,5 @@ mod tests;
 mod texture_tests;
 #[cfg(test)]
 mod triangulate_tests;
+#[cfg(test)]
+pub(crate) mod vertex_colour_tests;

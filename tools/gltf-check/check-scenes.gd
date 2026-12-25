@@ -46,6 +46,8 @@ func _init() -> void:
 			failed = true
 		if not green_is_up(root, name):
 			failed = true
+		if name == "vertex-colours.glb" and not colours_shown(root):
+			failed = true
 		root.free()
 	if not failed:
 		print("All scenes checked")
@@ -115,6 +117,26 @@ func count(node: Node, kind: String) -> int:
 	for child in node.get_children():
 		n += count(child, kind)
 	return n
+
+
+# Whether vertex-colours.glb's cubes are green and red (decision 0323):
+# Godot multiplies the vertex colours with the material's, so the green
+# one's material must be white. (Godot 4.7 to 4.7.2 forget to turn the
+# vertex colours on for a mesh of one material, a fault mended after them,
+# so whether they are on isn't checked, only what they give.)
+func colours_shown(root: Node) -> bool:
+	var seen := {}
+	for instance: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var material: BaseMaterial3D = instance.mesh.surface_get_material(0)
+		var colour: Color = material.albedo_color
+		var own = instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		if own != null:
+			colour *= own[0]
+		seen[colour.to_html(false)] = true
+	if seen.has("00ff00") and seen.has("ff0000") and seen.size() == 2:
+		return true
+	print("FAILED: vertex-colours.glb's cubes are %s, not green and red" % [seen.keys()])
+	return false
 
 
 # Whether green points up the picture on every triangle under `node`, as
