@@ -110,7 +110,6 @@ impl<K: Clone, T: Clone> Clone for Answer<K, T> {
 }
 
 /// How long the window waits for an answer.
-#[cfg(not(test))]
 const FOR_AN_ANSWER: Duration = Duration::from_millis(50);
 
 #[cfg(test)]
@@ -121,15 +120,12 @@ thread_local! {
         const { std::cell::Cell::new(Duration::from_secs(600)) };
 }
 
-/// [`FOR_AN_ANSWER`], or as long as it takes in most tests.
-#[cfg(not(test))]
-fn patience() -> Duration {
-    FOR_AN_ANSWER
-}
-
-#[cfg(test)]
-fn patience() -> Duration {
-    ANSWER_WAIT.get()
+/// `usual`, or in tests what they have chosen ([`ANSWER_WAIT`]).
+#[cfg_attr(test, allow(unused_variables))]
+pub(crate) fn waits(usual: Duration) -> Duration {
+    #[cfg(test)]
+    let usual = ANSWER_WAIT.get();
+    usual
 }
 
 impl<K: PartialEq + Clone, T: Send + 'static> Answer<K, T> {
@@ -145,7 +141,7 @@ impl<K: PartialEq + Clone, T: Send + 'static> Answer<K, T> {
     where
         W: FnOnce() -> T + Send + 'static,
     {
-        self.within(patience(), key, work);
+        self.within(waits(FOR_AN_ANSWER), key, work);
         if !self.has(key) {
             if self.failed(key) {
                 return None;

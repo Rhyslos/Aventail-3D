@@ -5,7 +5,7 @@
 
 use super::UvEditor;
 use crate::attributes::channel_view::ChannelView;
-use crate::background::Task;
+use crate::background::{Task, waits};
 use crate::paint_view::PaintedTexture;
 use paint::Image;
 use scene::Document;
@@ -164,11 +164,12 @@ impl UvEditor {
                 let task = Task::start(move || whole(&of, show, step));
                 self.painted_next.0 = Some((next, image.clone(), task));
             }
+            // Not waited for: the last picture will do.
             let done = self
                 .painted_next
                 .0
                 .as_ref()
-                .and_then(|(.., task)| task.finished(PATIENCE));
+                .and_then(|(.., task)| task.finished(waits(Duration::ZERO)));
             let Some(done) = done else {
                 ctx.request_repaint_after(std::time::Duration::from_millis(30));
                 return shown;
@@ -221,11 +222,6 @@ impl UvEditor {
 
 /// From this many pixels across a picture is made on another thread.
 const BIG_PICTURE: u32 = 1024;
-
-/// How long the window waits for one: not at all. Tests of everything else
-/// wait for it.
-const PATIENCE: std::time::Duration =
-    std::time::Duration::from_secs(if cfg!(test) { 600 } else { 0 });
 
 /// A picture being made: of which texture, shown how, `step` times smaller
 /// than its `size`.

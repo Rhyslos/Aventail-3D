@@ -41,6 +41,8 @@ The **Game project** part of General says whether every save also exports into y
 
 ![The Export window with Custom settings: the file type, units, up axis and triangles as rows to choose from](../screenshots/2026-10-16-export-custom.png)
 
+**The window doesn't keep you waiting.** In a big scene the numbers under *What goes out* show *…* and *Counting what goes out…* for a moment. You can change the settings or press **Export…** without waiting for them.
+
 **Exporting happens in the background.** A big scene takes a few seconds to export; meanwhile the status bar says *Exporting crate.glb…* with a small turning wheel, and you can keep working (what you change meanwhile goes out next time). One export (or save) at a time: another waits until this one is done, and closing the app waits too. The same goes for **Export to game project**, the export after every save, and **Export kit…**.
 
 **File → Export again** repeats the last export, to the same file, the same way: handy while you go back and forth between the app and the engine.
@@ -143,6 +145,8 @@ It is careful with your game project:
 
 1. Choose **File → Import…** and pick an OBJ file.
 2. Each object in the file (named by its `o` lines, or `g` lines if it has none) becomes a plain mesh at the top of the Objects panel, selected, and the view frames it. One **Ctrl + Z** takes the whole import back.
+
+A big file takes a few seconds to read. The status bar says *Importing statue.obj…*, with a **Stop** at the right end that leaves everything as it was. You can keep working on this project or in another tab meanwhile; the shapes come in when they're ready. Saving this project waits until then.
 
 The app reads an OBJ as metres with Y up, the usual way, and turns it to centimetres with Z up; a file this app exported says how it was written, and is read back that way. Where the file gives two polygons different normals along an edge they share, that edge is made **hard**, so a model shaded crisp elsewhere stays crisp, and one shaded smooth stays smooth: its [Smoothing](hard-and-soft-edges.md#smoothed-by-angle) is set to go by those marks. A file with no normals is smoothed by angle, the standard way. Polygons the app can't make (fewer than three points, a point that isn't in the file, or one impossibly far away) are left out, and the status bar says how many. UVs come along too, ready for the UV tools in Phase 7. Each material the file names (`usemtl`) becomes one of the object's [materials](materials.md), its polygons given it, coloured from the `.mtl` file when it is beside the OBJ (otherwise grey). Polygons the file gives no material get the standard one. Lines the app doesn't use (curves, groups of settings) are skipped, and broken polygons are left out and counted in the status bar.
 

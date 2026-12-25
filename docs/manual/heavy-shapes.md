@@ -42,12 +42,16 @@ Bringing in models from other programs (import) arrives with export in Phase 5. 
 
 ### Work that takes a while
 
-Some tools take seconds on heavy shapes: [unwrapping](unwrapping.md), [packing](packing.md) many pieces, moving [paint](painting-textures.md#paint-follows-the-model) with a shape you changed. They work in the background, and the right end of the status bar shows what is being done, a bar with how far it is, and **Stop**.
+Some tools take seconds on heavy shapes: [unwrapping](unwrapping.md), [packing](packing.md) many pieces, moving [paint](painting-textures.md#paint-follows-the-model) with a shape you changed, making [light and shade](painting-textures.md#light-and-shade) or a [smart mask](painting-textures.md#smart-masks) on a big texture. They work in the background, and the right end of the status bar shows what is being done, a bar with how far it is, and **Stop**.
 
 - **Go on working.** Only what the work is about has to wait: change that object (or its paint) and the status bar says why it can't be changed yet.
 - **Stop** ends it and leaves everything as it was.
 - **When it's done** it is one undo step, as if it had been quick.
 - **Quick work never shows there.** On ordinary shapes these tools are done before you'd notice.
+
+**Dragging a setting on a heavy shape** (a bevel's Width, say, or a tool such as Extrude): the view shows the last shape that is ready and catches up as you drag, while the number follows your mouse. Let go, and the last value appears as soon as it's worked out. The same goes for any change to an edit that has an [unwrap](unwrapping.md) above it, as the unwrap is made again on the new shape. **Stop** keeps the shape you see. If you save straight away, the save waits for the last value by itself.
+
+**Painting on a heavy shape:** the first time you point at it in Paint mode, the status bar may say *Getting the shape ready to paint on…*. A stroke started before that does nothing; try again a moment later.
 
 ### Sculpting a heavy shape
 

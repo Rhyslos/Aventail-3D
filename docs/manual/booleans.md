@@ -56,6 +56,8 @@ Booleans are worked out on triangles, then put back together into proper polygon
 - Hard edges stay hard. The new edges along the cut are made [hard](hard-and-soft-edges.md) where the surfaces meet more sharply than the kept shape's smoothing angle (30° as standard), and they're [seams](seams.md), because the UVs of the two shapes part there.
 - The kept shape's own edits, and the Points, Edges and Polygons modes, still work on its uncut shape: what you select and edit is the shape before the cut, and the cut is redone on top of every change. Bake into shape first to edit the cut surface itself.
 
+**On heavy shapes, or with many cutters,** the cut is worked out in the background: while you drag a cutter, the shape shows its last cut and catches up.
+
 ### Saving and exporting
 
 Booleans are saved with the project, live, and come back exactly as they were. [Export](export-and-import.md) sends out the cut shape and leaves the cutters out, so a game engine or Substance Painter gets just the finished part.

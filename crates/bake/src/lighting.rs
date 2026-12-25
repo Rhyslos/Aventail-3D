@@ -39,7 +39,7 @@ pub fn lighting(sources: &[Source<'_>], lighting: &Lighting) -> Option<Image> {
                     .filter(|&i| {
                         let a = i as f32 / count as f32 * std::f32::consts::TAU;
                         let d = (sun + (side * a.cos() + up * a.sin()) * spread).normalize_or(sun);
-                        rays.hit(from, d, reach).is_none()
+                        !rays.blocked(from, d, reach)
                     })
                     .count();
                 lit *= open as f32 / count as f32;
