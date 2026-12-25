@@ -210,6 +210,40 @@ fn clicking_into_a_field_and_out_doesnt_round_it() {
     }
 }
 
+/// A number typed in a menu is used when a click outside closes the menu.
+#[test]
+fn a_click_that_closes_a_menu_uses_the_number_typed_in_it() {
+    let mut harness = Harness::new_ui_state(
+        |ui, value: &mut f32| {
+            let button = ui.button("Exact");
+            egui::Popup::menu(&button)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                .show(|ui| ui.add(NumberField::new(value).suffix(" m")));
+            ui.allocate_space(egui::vec2(300.0, 300.0));
+        },
+        1.0,
+    );
+    harness.get_by_label("Exact").click();
+    harness.run();
+    type_over(&mut harness, "2,5");
+    let away = egui::pos2(280.0, 290.0);
+    harness.event(Event::PointerMoved(away));
+    harness.step();
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: away,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.step();
+    }
+    harness.run();
+    let field = harness.query_by_role(egui::accesskit::Role::SpinButton);
+    assert!(field.is_none(), "the menu is closed");
+    assert_eq!(*harness.state(), 2.5);
+}
+
 #[test]
 fn the_colour_buttons_own_fields_take_a_comma() {
     let mut harness = Harness::new_ui_state(
