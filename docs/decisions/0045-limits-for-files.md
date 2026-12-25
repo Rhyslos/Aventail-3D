@@ -19,7 +19,7 @@ Smaller loose ends (S4):
 ## Decision
 
 1. **One limits rulebook** (`fileio::limits`), applied while a file is read, so nothing is allocated before it is checked:
-   - **unpacked body:** at most 512 MB. A body that says up front it is larger is refused without unpacking. Before, the limit was 4 GB.
+   - **unpacked body:** at most 512 MB (from file format 115 without the painted tiles, whose limit grows with the file: [0319](0319-painted-tiles-packed-one-by-one.md)). A body that says up front it is larger is refused without unpacking. Before, the limit was 4 GB.
    - **memory budget:** every list in the file model is a `Bounded` list. It saves exactly like a plain list, so old files are unchanged. While it is read, each item is paid for from a 2 GB budget for the whole file, before room is made for it. A list claiming more items than the budget allows is refused at once.
    - **counts**, checked before anything is built:
      - up to 100,000 objects;
