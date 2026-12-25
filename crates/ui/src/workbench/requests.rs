@@ -3,7 +3,7 @@
 //! and panels asked for each frame.
 
 use super::selection::SelectRequest;
-use super::{BACK_KEY, MODE_KEYS, Workbench};
+use super::{BACK_KEY, MODE_KEYS, Workbench, leaning};
 use crate::commands::CommandId;
 use crate::components;
 use crate::objects::{self, DocRequest};
@@ -183,6 +183,7 @@ impl Workbench {
                         doc.scene().modifiers(id).iter().map(|m| m.id).collect()
                     };
                     let before = added_to.map(|id| ids_before(&self.document, id));
+                    let places = leaning::Places::before(self.document.scene(), &command);
                     match self.document.execute(command) {
                         Ok(()) => {
                             if let (Some(id), Some(before)) = (added_to, before) {
@@ -193,7 +194,7 @@ impl Workbench {
                                     self.attributes.picked_modifier = Some((id, new));
                                 }
                             }
-                            None
+                            places.and_then(|p| p.note(self.document.scene()))
                         }
                         Err(why) => Some(crate::trf!("Couldn't {}: {}.", what.to_lowercase(), why)),
                     }

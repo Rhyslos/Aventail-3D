@@ -57,6 +57,24 @@ fn clean_name(name: &str) -> String {
     }
 }
 
+/// The words of a line of an OBJ or `.mtl` file, a comment (`#` to the
+/// end of the line) left out. On a line that gives a name, everything
+/// after the keyword is the name: "Wood #2" is one, and other programs
+/// write it as it is.
+fn words(line: &str) -> Vec<&str> {
+    let named = ["o", "g", "usemtl", "newmtl", "mtllib"];
+    let is_named = line
+        .split_whitespace()
+        .next()
+        .is_some_and(|key| named.contains(&key));
+    let content = if is_named {
+        line
+    } else {
+        line.split('#').next().unwrap_or_default()
+    };
+    content.split_whitespace().collect()
+}
+
 /// The text of an OBJ file holding `objects` (made with `options`), with
 /// a first comment line naming `generator`. `mtl` names the `.mtl` file
 /// of its materials, if one is written beside it ([`write_mtl`]).
@@ -286,8 +304,7 @@ pub fn read_mtl(text: &str) -> HashMap<String, [f32; 3]> {
     let mut colours = HashMap::new();
     let mut current: Option<String> = None;
     for raw in text.lines().take(crate::limits::MAX_POLYGONS) {
-        let content = raw.split('#').next().unwrap_or_default();
-        let tokens: Vec<&str> = content.split_whitespace().collect();
+        let tokens = words(raw);
         match tokens.as_slice() {
             // The whole line, spaces and all, as `usemtl` is read.
             ["newmtl", name @ ..] => {
@@ -455,8 +472,7 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
     let near = |p: Vec3| p.is_finite() && p.abs().max_element() <= FARTHEST;
     for (number, raw) in text.lines().enumerate() {
         let line = number + 1;
-        let content = raw.split('#').next().unwrap_or_default();
-        let tokens: Vec<&str> = content.split_whitespace().collect();
+        let tokens = words(raw);
         let Some((&kind, rest)) = tokens.split_first() else {
             continue;
         };

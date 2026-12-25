@@ -488,3 +488,19 @@ fn many_material_names_are_read_quickly() {
     assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
     assert_eq!(back.objects[0].materials.len(), 64);
 }
+
+#[test]
+fn a_name_with_a_hash_in_it_is_read_whole() {
+    let text = "# made by hand\nmtllib set #1.mtl\no Crate #3\nv 0 0 0 # first\nv 1 0 0\n\
+                v 0 1 0\nusemtl Wood #2\nf 1 2 3 # the only one\n";
+    let mut back = read(text);
+    assert_eq!(back.material_files, ["set #1.mtl"]);
+    assert_eq!(back.objects.len(), 1);
+    assert_eq!(back.objects[0].name, "Crate #3");
+    assert_eq!(back.objects[0].mesh.face_count(), 1);
+    assert_eq!(back.objects[0].materials[0].name, "Wood #2");
+    let colours = read_mtl("# red\nnewmtl Wood #2 \nKd 1 0 0 # bright\n#newmtl None\nKd 1 0 0\n");
+    assert_eq!(colours.len(), 1);
+    back.colour_materials(&colours);
+    assert_eq!(back.objects[0].materials[0].color, [1.0, 0.0, 0.0]);
+}

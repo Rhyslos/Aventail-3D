@@ -157,14 +157,17 @@ fn the_fill_tool_finds_the_polygon_under_a_modifier() {
             let red: Vec<Vec3> = mesh
                 .faces()
                 .filter(|(f, list)| {
-                    list.iter().all(|p| {
-                        mesh::colours::colour_at(&mesh, *f, *p) == Some([255, 0, 0, 255])
-                    })
+                    list.iter()
+                        .all(|p| mesh::colours::colour_at(&mesh, *f, *p) == Some([255, 0, 0, 255]))
                 })
                 .map(|(f, _)| mesh.face_normal(f))
                 .collect();
             assert_eq!(red.len(), 1, "{kind:?} {facing}");
-            assert!(red[0].dot(facing) > 0.99, "{kind:?}: {} for {facing}", red[0]);
+            assert!(
+                red[0].dot(facing) > 0.99,
+                "{kind:?}: {} for {facing}",
+                red[0]
+            );
         }
     }
 }
