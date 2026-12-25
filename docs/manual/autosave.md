@@ -22,13 +22,13 @@ So keep saving as usual. Backups cover the minutes between your saves.
 
 1. **Choose a copy.** The newest is chosen already, and is usually the one you want. Pick an older one if the newest has a mistake in it, such as something you deleted just before the crash.
 2. **Choose what to do with it:**
-   - **Restore** (or **Enter**) brings that copy back. It opens as *unsaved* work, marked as unsaved (the dot on its tab), and keeps the project's name. Look it over, then press **Ctrl + S** to save it over your project. The status bar says which copy it was ("Restored your work from 4 minutes ago").
-   - **Open as saved** ignores the copies and opens the project as you last saved it. It's only offered when the project had been saved somewhere.
+   - **Restore** (or **Enter**) brings that copy back. It opens as *unsaved* work, marked as unsaved (the dot on its tab), and keeps the project's name. It takes the tab you're in only while that tab is empty and untouched, or the tab that has the same project open with nothing unsaved in it; otherwise it opens in a tab of its own, so it never replaces anything. Look it over, then press **Ctrl + S** to save it over your project. The status bar says which copy it was ("Restored your work from 4 minutes ago").
+   - **Open as saved** ignores the copies and opens the project as you last saved it. It's only offered when the project had been saved somewhere. The copies are deleted only once the project has opened: if it can't be opened (it was moved, or it's on a USB drive that isn't plugged in), the status bar says so, the copies are kept and the question is asked again.
    - **Discard** deletes the copies and starts afresh.
 
-   After any of these, the copies from the crashed run are deleted. If two runs crashed (two windows open, say), or several [tabs](working-on-several-projects.md) had unsaved work, the app asks about each in turn.
+   After any of these, that work's old copies are deleted. If two runs crashed (two windows open, say), or several [tabs](working-on-several-projects.md) had unsaved work, the app asks about each in turn, and each piece of work you restore gets a tab of its own. If you close the app before you've answered them all, the ones left are asked about at the next start.
 
-A restored copy is protected straight away: if the app crashes again before you save, the next start offers it again.
+A restored copy is protected straight away: it is copied into this run's own backups before the old copy is deleted, so if the app crashes again before you save, the next start offers it again. If it can't be copied (a full disk, say), the status bar says so and the old copy stays.
 
 ### The emergency copy
 
@@ -76,6 +76,7 @@ Inside, each run of the app has its own `session-…` folder. The copies are ord
 - **Problem:** the app didn't offer anything after a crash. **Why:** either the app was stopped from outside (a power cut, a frozen computer, ending it in Task Manager's *Details* tab) before the first copy was due, so nothing had been copied yet; or everything was saved, so there was nothing to rescue; or it didn't really crash: it closed normally and tidied its copies away. A crash of the app itself always leaves an emergency copy if there was unsaved work. **Fix:** open the project as usual. A shorter interval in Settings narrows that window.
 - **Problem:** the emergency copy is missing something you did just before the crash. **Why:** it holds the scene from a moment before (see [The emergency copy](#the-emergency-copy)); the very last step, often the one that crashed, isn't in it. **Fix:** do that step again, and save. If that step makes the app crash again, please report it on the project's Issues page on GitHub, saying what you did.
 - **Testing it yourself on Windows:** Task Manager's **End task** on the *Processes* tab doesn't crash the app. It asks the app to close, like clicking ×, so the app closes normally and deletes its copies. To end it the hard way, as a crash would, use the *Details* tab instead (right-click the app → **End task**), or type `taskkill /F /IM aventail.exe` in a Command Prompt.
+- **Problem:** the status bar says your work was restored "as a project of its own, because … is open in another tab with changes". **Why:** you restored two versions of the same project. With the same name, saving one would silently replace the other. **Fix:** compare the two tabs, then save the untitled one under a new name, or close the one you don't need.
 - **Problem:** "Couldn't restore the backup copy: …". **Why:** the copy was damaged or deleted. **Fix:** the copies are kept when this happens: start the app again and choose an older one, or Open as saved.
 - **Problem:** the question says "One newer copy is left out: restoring it closed the app last time". **Why:** that copy closed the app while it was being restored, so it isn't offered again, and you won't get stuck in a loop. The file itself is kept in the backup folder. **Fix:** restore one of the copies offered, or open the project as saved.
 

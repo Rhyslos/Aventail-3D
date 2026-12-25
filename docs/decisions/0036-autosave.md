@@ -55,6 +55,7 @@ Asked on 2026-10-12:
 
   Once answered, the left-behind folder is deleted.
 - **Restored work is protected at once.** It is copied into the new session straight away, keeping its original time, so a second crash before the next interval still finds it.
+- **Restored work never replaces other work** (changed 2026-12-25, after the December 2026 review found that restoring a crash's second tab replaced the first): it goes into the tab in use while that is empty and untouched, or into the tab with the same project open and unchanged, or else into a new tab. Each restored tab's copy goes into that tab's own session, and the left-behind folder is deleted only once it is there; "Open as saved" deletes it only once the project has opened. What earlier runs left belongs to the window (`backups::Leftovers`), not to a tab, and questions still to ask move with the person to the new tab. A second version of a project that is open with changes comes back untitled, so saving one can't replace the other.
 - **Problems are shown in the status bar** ("Couldn't save a backup copy: …"). They never stop the user's work.
 
 ## Consequences

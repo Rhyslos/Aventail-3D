@@ -72,6 +72,27 @@ impl App {
             }
             return;
         }
+        // What a crash left goes into a tab with nothing to lose.
+        match action {
+            WorkbenchAction::Restore {
+                folder,
+                copy,
+                project,
+            } => {
+                self.parts
+                    .restore(&mut self.tabs, tab, &folder, &copy, project);
+                return;
+            }
+            WorkbenchAction::OpenAsSaved { folder, path } => {
+                self.parts.open_as_saved(&mut self.tabs, tab, &folder, path);
+                return;
+            }
+            WorkbenchAction::DiscardBackups { folder } => {
+                self.parts.discard_leftover(&folder);
+                return;
+            }
+            _ => {}
+        }
         if matches!(
             action,
             WorkbenchAction::Save { .. }
@@ -105,23 +126,6 @@ impl App {
             WorkbenchAction::Autosave { document, keep } => {
                 if let Some(parts) = self.parts.get_mut(tab) {
                     parts.backups.write(*document, keep, workbench);
-                }
-            }
-            WorkbenchAction::Restore {
-                folder,
-                copy,
-                project,
-            } => {
-                let keep = workbench.autosave_settings().clamped().copies as usize;
-                if let Some(parts) = self.parts.get_mut(tab) {
-                    parts
-                        .backups
-                        .restore(&folder, &copy, project, keep, workbench);
-                }
-            }
-            WorkbenchAction::DiscardBackups { folder } => {
-                if let Some(parts) = self.parts.get_mut(tab) {
-                    parts.backups.discard(&folder);
                 }
             }
             WorkbenchAction::Export(request) => {

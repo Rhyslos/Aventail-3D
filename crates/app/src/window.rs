@@ -3,7 +3,7 @@
 //! window shows a splash screen and does one step of starting up between
 //! frames, saying which ([decision 0079](../../../docs/decisions/0079-splash-screen.md)).
 
-use crate::backups::{self, Backups};
+use crate::backups::{self, Backups, Leftovers};
 use crate::branding;
 use crate::emergency::{Emergency, Snapshots};
 use crate::file_work::FileJobs;
@@ -251,6 +251,8 @@ struct Starting {
     gpu: Option<eframe::egui_wgpu::RenderState>,
     workbench: Option<Workbench>,
     backups: Option<Backups>,
+    /// What earlier runs left behind.
+    leftovers: Leftovers,
     /// Shared with the panic hook (see [`crate::emergency`]).
     emergency: Emergency,
     /// The first tab's emergency copy, a child of `emergency`.
@@ -301,7 +303,9 @@ impl Starting {
             }
             Step::Backups => {
                 if let Some(workbench) = self.workbench.as_mut() {
-                    let backups = Backups::start(backups::folder().as_deref(), workbench);
+                    let folder = backups::folder();
+                    self.leftovers = Leftovers::find(folder.as_deref(), workbench);
+                    let backups = Backups::start_session(folder.as_deref(), workbench);
                     // A crash from now on saves an emergency copy here.
                     self.first_emergency
                         .set_folder(backups.folder().map(std::path::Path::to_path_buf));
@@ -352,6 +356,7 @@ impl Starting {
                 (tabs.active_id(), first),
                 self.gpu.take(),
                 self.emergency.clone(),
+                (backups::folder(), std::mem::take(&mut self.leftovers)),
             ),
             tabs,
             title: String::new(),
@@ -504,6 +509,7 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
                     gpu: None,
                     workbench: None,
                     backups: None,
+                    leftovers: Leftovers::default(),
                     first_emergency: emergency.child(),
                     emergency,
                     updating: Updating::default(),

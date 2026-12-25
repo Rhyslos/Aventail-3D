@@ -191,20 +191,16 @@ fn enter_restores_the_newest() {
 }
 
 #[test]
-fn open_as_saved_opens_the_project_and_lets_the_copies_go() {
+fn open_as_saved_asks_for_the_project_and_names_the_copies() {
     let mut harness = asking(Some("/work/crate.avtl"));
     harness.get_by_label("Open as saved").click();
     harness.run();
     assert_eq!(
         actions(&mut harness),
-        [
-            WorkbenchAction::Open {
-                path: Some(PathBuf::from("/work/crate.avtl"))
-            },
-            WorkbenchAction::DiscardBackups {
-                folder: PathBuf::from("/backups/session-1")
-            },
-        ]
+        [WorkbenchAction::OpenAsSaved {
+            folder: PathBuf::from("/backups/session-1"),
+            path: PathBuf::from("/work/crate.avtl"),
+        }]
     );
 }
 

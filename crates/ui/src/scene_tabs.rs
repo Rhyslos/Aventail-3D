@@ -218,6 +218,46 @@ impl SceneTabs {
         self.active_id()
     }
 
+    /// `document`, brought back from a backup copy saved `when`, for the
+    /// project at `project` if it had been saved: in the tab that has that
+    /// project open with nothing unsaved in it, or the tab in use while it
+    /// is empty and untouched, or else a new tab. Work already open, or
+    /// brought back a moment ago, is never replaced. That tab becomes the
+    /// tab in use, and asks about anything else a crash left. Returns its
+    /// number.
+    ///
+    /// With the project open in another tab that has changes of its own,
+    /// the work comes back as an untitled project, so saving the one can't
+    /// silently replace the other.
+    pub fn recovered(&mut self, document: Document, project: Option<PathBuf>, when: &str) -> TabId {
+        let open = project.as_deref().and_then(|p| self.tab_with_project(p));
+        let changed = |id| {
+            self.get(id)
+                .is_some_and(|w| w.has_unsaved_changes() || w.file_work().is_some())
+        };
+        let clash = open.is_some_and(changed);
+        match open {
+            Some(id) if !clash => {
+                self.switch_to(id);
+            }
+            _ if self.active().is_untouched() => {}
+            _ => {
+                self.add_tab();
+            }
+        }
+        let kept = if clash { None } else { project.clone() };
+        self.active_mut().recovered(document, kept, when);
+        if clash && let Some(name) = project.as_deref().and_then(Path::file_name) {
+            self.active_mut().set_note(crate::trf!(
+                "Restored your work from {} as a project of its own, because {} is open in \
+                 another tab with changes. Save it to keep it.",
+                when,
+                name.to_string_lossy()
+            ));
+        }
+        self.active_id()
+    }
+
     /// Makes `id` the tab in use. Returns `false` if there is no such tab.
     pub fn switch_to(&mut self, id: TabId) -> bool {
         let Some(place) = self.place_of(id) else {
@@ -234,6 +274,7 @@ impl SceneTabs {
         self.active = to;
         let (old, new) = two_mut(&mut self.tabs, from, to);
         new.workbench.take_shared_from(&old.workbench);
+        new.workbench.take_recovery_from(&mut old.workbench);
         old.left_at = Some(Instant::now());
         new.left_at = None;
         // A sleeping tab wakes: its next frame works out again what
@@ -378,6 +419,8 @@ impl SceneTabs {
         if let Some(backup) = self.tabs[self.active].workbench.leave_tab() {
             self.pending.push((left, backup));
         }
+        let (old, new_tab) = two_mut(&mut self.tabs, self.active, new);
+        new_tab.workbench.take_recovery_from(&mut old.workbench);
         self.active = new;
         id
     }
@@ -446,7 +489,7 @@ impl SceneTabs {
             self.tabs.push(Tab::new(self.next_id, fresh));
             self.next_id += 1;
         }
-        let tab = self.tabs.remove(place);
+        let mut tab = self.tabs.remove(place);
         self.closed.push(id);
         if place < self.active {
             self.active -= 1;
@@ -455,6 +498,7 @@ impl SceneTabs {
             // The closed tab was in use: its settings are the newest.
             let next = &mut self.tabs[self.active];
             next.workbench.take_shared_from(&tab.workbench);
+            next.workbench.take_recovery_from(&mut tab.workbench);
             next.left_at = None;
             if next.asleep.take().is_some() {
                 next.workbench.wake();

@@ -101,7 +101,6 @@ impl Workbench {
                 action,
                 WorkbenchAction::Save { .. }
                     | WorkbenchAction::Open { .. }
-                    | WorkbenchAction::Restore { .. }
                     | WorkbenchAction::Export(_)
                     | WorkbenchAction::ExportToTarget(_)
                     | WorkbenchAction::ExportKit(_)

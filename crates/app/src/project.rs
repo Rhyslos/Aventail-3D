@@ -368,7 +368,8 @@ pub fn which_to_open(
 /// Opens the project at `path` in a new tab of `tabs` (decision 0266),
 /// asked for by the tab `from` (which says so if it can't be opened). A
 /// project already open in a tab isn't opened twice: its tab is used.
-pub fn open_in_new_tab(tabs: &mut ui::SceneTabs, from: ui::TabId, path: PathBuf) {
+/// Returns whether the project is open now.
+pub fn open_in_new_tab(tabs: &mut ui::SceneTabs, from: ui::TabId, path: PathBuf) -> bool {
     if let Some(open) = tabs.tab_with_project(&path) {
         tabs.switch_to(open);
         tabs.active_mut().set_note(trf!(
@@ -378,16 +379,18 @@ pub fn open_in_new_tab(tabs: &mut ui::SceneTabs, from: ui::TabId, path: PathBuf)
                 |n| n.to_string_lossy().into_owned()
             )
         ));
-        return;
+        return true;
     }
     match fileio::project::open_noting(&path) {
         Ok((document, notes)) => {
             tabs.opened_in_new_tab(document, path, &notes);
+            true
         }
         Err(error) => {
             if let Some(workbench) = tabs.get_mut(from) {
                 workbench.open_failed(&path, &error.to_string());
             }
+            false
         }
     }
 }

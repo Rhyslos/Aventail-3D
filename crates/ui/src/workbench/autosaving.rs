@@ -33,6 +33,15 @@ impl Workbench {
             .extend(offers.into_iter().filter(|o| !o.copies.is_empty()));
     }
 
+    /// Takes over the questions about work left by a crash that `other`,
+    /// the tab in use until now, still has to ask: they are asked where
+    /// the person is.
+    pub(crate) fn take_recovery_from(&mut self, other: &mut Workbench) {
+        self.recovery
+            .offers
+            .append(&mut std::mem::take(&mut other.recovery).offers);
+    }
+
     /// Whether the question about work left by a crash is showing.
     pub fn is_asking_to_recover(&self) -> bool {
         !self.recovery.offers.is_empty()
@@ -52,7 +61,8 @@ impl Workbench {
 
     /// The app brought back `document` from a backup copy, for the
     /// project at `project` (if it had been saved): it replaces the
-    /// current scene as unsaved work, so saving keeps it.
+    /// current scene as unsaved work, so saving keeps it. The tabs choose
+    /// one with nothing to lose ([`crate::SceneTabs::recovered`]).
     pub fn recovered(&mut self, document: Document, project: Option<PathBuf>, when: &str) {
         self.replace_document(document);
         // Unsaved: the project file (if any) doesn't have this work.
@@ -88,8 +98,7 @@ impl Workbench {
                     project: offer.project,
                 }),
                 RecoveryAnswer::OpenSaved(path) => {
-                    actions.push(WorkbenchAction::Open { path: Some(path) });
-                    actions.push(WorkbenchAction::DiscardBackups { folder });
+                    actions.push(WorkbenchAction::OpenAsSaved { folder, path });
                 }
                 RecoveryAnswer::Discard => actions.push(WorkbenchAction::DiscardBackups { folder }),
             }

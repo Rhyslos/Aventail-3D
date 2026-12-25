@@ -185,9 +185,10 @@ pub enum WorkbenchAction {
         keep: usize,
     },
     /// Bring back the backup copy `copy` from the backups `folder` left by
-    /// a crash, for the project at `project` (if it had been saved). Report
-    /// back with [`Workbench::recovered`] or [`Workbench::recovery_failed`];
-    /// once restored, the folder can go.
+    /// a crash, for the project at `project` (if it had been saved), in a
+    /// tab where nothing is lost ([`crate::SceneTabs::recovered`]), or
+    /// report back with [`Workbench::recovery_failed`]. The folder can go
+    /// only once the work is in this run's own backups.
     Restore {
         /// The leftover backups.
         folder: PathBuf,
@@ -391,6 +392,15 @@ pub enum WorkbenchAction {
     /// into (decision 0262). Report back with
     /// [`Workbench::export_graph_textures_into`].
     ChooseGraphTexturesFolder,
+    /// Open the project at `path` as it was last saved instead of the
+    /// backups `folder` left by a crash, as opening it in a new tab does.
+    /// The folder can go only once the project has opened.
+    OpenAsSaved {
+        /// The leftover backups.
+        folder: PathBuf,
+        /// The project.
+        path: PathBuf,
+    },
     /// Delete the backups `folder` left by a crash.
     DiscardBackups {
         /// The leftover backups.

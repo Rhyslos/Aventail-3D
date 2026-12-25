@@ -801,3 +801,56 @@ fn a_script_in_a_tab_left_for_another_lands_when_it_ends_and_the_other_tab_stays
     assert_eq!(landed.scene().object(id).unwrap().name, "Renamed");
     assert_eq!(landed.undo_label(), Some("Slow rename"));
 }
+
+/// Work a crash left in `folder`, to ask about.
+fn left_by_a_crash(folder: &str) -> crate::RecoveryOffer {
+    crate::RecoveryOffer {
+        folder: folder.into(),
+        project: None,
+        copies: vec![crate::RecoveryCopy {
+            path: Path::new(folder).join("copy-1.avtl"),
+            saved: std::time::SystemTime::now(),
+        }],
+        left_out: false,
+    }
+}
+
+#[test]
+fn restored_work_gets_a_tab_of_its_own_and_the_next_question_follows() {
+    // The December 2026 review: restoring a crash's second tab replaced
+    // the first.
+    let mut harness = harness();
+    let tabs = &mut harness.state_mut().tabs;
+    tabs.active_mut()
+        .offer_recovery(vec![left_by_a_crash("/b/1"), left_by_a_crash("/b/2")]);
+    harness.run();
+    harness.get_by_label("Restore").click();
+    harness.run();
+    // The app reads the copy and hands its work over.
+    let mut work = Document::new();
+    work.execute(scene::Command::Create(scene::ObjectKind::Group))
+        .unwrap();
+    let tabs = &mut harness.state_mut().tabs;
+    let first = tabs.recovered(work.clone(), None, "just now");
+    assert_eq!(tabs.len(), 1, "the empty tab is used");
+    // Something else opens meanwhile: the question goes along.
+    let other = tabs.add_tab();
+    assert!(tabs.active().is_asking_to_recover());
+    assert!(!tabs.get(first).unwrap().is_asking_to_recover());
+    assert!(tabs.switch_to(first));
+    assert!(tabs.active().is_asking_to_recover());
+    let second = tabs.recovered(work, None, "just now");
+    assert_ne!(first, second);
+    assert_eq!(tabs.len(), 3, "a tab of its own");
+    assert!(tabs.active().is_asking_to_recover());
+    assert_ne!(
+        tabs.get(first).unwrap().project_name(),
+        tabs.get(second).unwrap().project_name()
+    );
+    assert!(tabs.get(first).unwrap().has_unsaved_changes());
+    // Closing the tab that asks hands the question on too.
+    tabs.active_mut().saved("/work/a.avtl".into());
+    tabs.close_tab(second);
+    assert!(tabs.active().is_asking_to_recover());
+    let _ = other;
+}
