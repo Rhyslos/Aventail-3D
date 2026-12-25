@@ -145,41 +145,44 @@ fn wait_if_painted(harness: &mut H) {
     }
 }
 
+/// Changes how wide the Seam blend layer on top blends, not waiting for
+/// it to be made.
+fn blend_width(harness: &mut H, width: f32) {
+    let mut layers = set(harness);
+    let top = layers.layers.last_mut().unwrap();
+    top.seam_blend.as_mut().unwrap().width = width;
+    document(harness)
+        .execute(Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(layers),
+        })
+        .unwrap();
+}
+
 #[test]
 fn a_seam_blend_made_after_an_undo_leaves_redo_working() {
     let mut harness = blending_the_cube();
-    let seams = seams_in_view(&harness);
-    let on = |harness: &H, seam: &paint::seams::Seam| {
-        super::modelling_tests::on_screen(harness, (seam.ends[0] + seam.ends[1]) / 2.0)
-    };
-    let first = on(&harness, &seams[0]);
-    click(&mut harness, first, Modifiers::NONE);
-    let marked = top_blend(&harness).unwrap().seams;
-    // Another line and a layer, whether or not the first is made yet.
-    let other = seams
-        .iter()
-        .find(|s| !marked.iter().any(|f| f.points == s.points))
-        .unwrap();
-    let second = on(&harness, other);
-    click(&mut harness, second, Modifiers::SHIFT);
-    let both = top_blend(&harness).unwrap().seams;
-    assert!(both.len() > marked.len());
-    // The undo lands before the blend of both is made; then the blend of
-    // the first is made.
+    let seam = seams_in_view(&harness)[0].clone();
+    let at = super::modelling_tests::on_screen(&harness, (seam.ends[0] + seam.ends[1]) / 2.0);
+    click(&mut harness, at, Modifiers::NONE);
+    wait(&mut harness);
+    // Two changes at once, so the layer is made for the second only.
+    blend_width(&mut harness, 6.0);
+    blend_width(&mut harness, 20.0);
+    wait(&mut harness);
+    let wide = top_blend(&harness).unwrap();
+    // Back to the first, which is made now.
     document(&mut harness).undo().unwrap();
     wait(&mut harness);
-    let one = top_blend(&harness).unwrap();
-    assert_eq!(one.seams, marked);
-    assert_ne!(one.made, 0);
+    let narrow = top_blend(&harness).unwrap();
+    assert_eq!((narrow.width, wide.width), (6.0, 20.0));
+    assert_ne!(narrow.made, wide.made);
     assert!(document(&mut harness).redo().is_some());
     wait(&mut harness);
-    let blend = top_blend(&harness).unwrap();
-    assert_eq!(blend.seams, both);
-    assert_ne!(blend.made, 0);
-    assert_ne!(blend.made, one.made, "made for both lines");
+    assert_eq!(top_blend(&harness).unwrap(), wide);
     document(&mut harness).undo().unwrap();
     wait(&mut harness);
-    assert_eq!(top_blend(&harness).unwrap(), one);
+    assert_eq!(top_blend(&harness).unwrap(), narrow);
 }
 
 #[test]
