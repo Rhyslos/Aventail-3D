@@ -220,7 +220,7 @@ impl Run<'_> {
             let place = self.place_of(*other)?;
             let children = self.scene.children(Some(*other)).to_vec();
             if !children.is_empty() {
-                self.move_into(&children, place.parent, place.index)?;
+                self.move_staying(&children, place.parent, place.index)?;
             }
             self.command(&Command::Delete(vec![*other]))?;
         }

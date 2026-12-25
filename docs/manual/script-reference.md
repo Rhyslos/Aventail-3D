@@ -23,7 +23,7 @@ LustScript: `fetch "aventail/scene":Scene;`
 | `Scene:find(name)` | `aventail.Scene:find(name)` | Shape | The first object with this name, in the Objects panel's order, or nothing. | 1 |
 | `Scene:add(kind)` | `aventail.Scene:add(kind)` | Shape | Makes a new shape of this kind with its standard settings, at the top of the Objects panel, and selects it, as the Create menu does. Its settings stay editable. | 1 |
 | `Scene:build(name, points, polygons)` | `aventail.Scene:build(name, points, polygons)` | Shape | Makes a new shape called name from points (where each is, in centimetres) and polygons (only each Polygon's corners are read: its points, named by their place in points counting from 0, in order around the side it faces). Each point's id in the new shape is its place in points. Refused with the reason when a polygon has fewer than three corners, names a point that isn't there or the same point twice, a point isn't a real number, or there are more than 100,000 points or polygons. The new shape is put at the top of the Objects panel and selected. | 1 |
-| `Scene:group(shapes)` | `aventail.Scene:group(shapes)` | Shape | Puts the shapes into a new group, which takes the place of the first of them, and selects the group. | 1 |
+| `Scene:group(shapes)` | `aventail.Scene:group(shapes)` | Shape | Puts the shapes into a new group, which takes the place of the first of them, and selects the group. They stay where they are. | 1 |
 
 ## Shape
 

@@ -3,6 +3,7 @@
 use crate::object::{Object, ObjectId, ObjectKind, Transform};
 use crate::stack::{EditId, Entry, Layer, LayerChange, Operation, Stack};
 use crate::tree::{Edit, Place, Scene, SceneError};
+use glam::Mat4;
 use mesh::Primitive;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
@@ -1425,7 +1426,7 @@ impl Run<'_> {
             }
             Command::Move { ids, parent, index } => {
                 let ids = top_level(self.scene, &existing(self.scene, ids)?);
-                self.move_into(&ids, *parent, *index)?;
+                self.move_staying(&ids, *parent, *index)?;
                 Ok(None)
             }
             Command::Delete(ids) => {
@@ -1483,7 +1484,7 @@ impl Run<'_> {
                 let mut group = Object::new(ObjectKind::Group);
                 group.name = self.scene.unused_name(ObjectKind::Group.name());
                 let group_id = self.insert(group, place)?;
-                self.move_into(&ids, Some(group_id), 0)?;
+                self.move_staying(&ids, Some(group_id), 0)?;
                 Ok(Some(vec![group_id]))
             }
             Command::SetPrimitive { ids, primitive } => {
@@ -2272,7 +2273,7 @@ impl Run<'_> {
                     let place = self.place_of(id)?;
                     let children = self.scene.children(Some(id)).to_vec();
                     // Into the group's place, before the group itself.
-                    self.move_into(&children, place.parent, place.index)?;
+                    self.move_staying(&children, place.parent, place.index)?;
                     let object = self
                         .scene
                         .object(id)
@@ -2473,8 +2474,52 @@ impl Run<'_> {
         Ok(id)
     }
 
+    /// As [`Self::move_into`], but every object stays where it is in the
+    /// world: a place counts from the group it is in, so the numbers change
+    /// with the group (decision 0331). In or out of a group both stretched
+    /// and turned a shape may come to lean, which its own place can't hold;
+    /// it is then put as near as a move, a turn and a scale can. A group
+    /// flattened to nothing can't be worked back from: there the numbers
+    /// stay.
+    fn move_staying(
+        &mut self,
+        ids: &[ObjectId],
+        parent: Option<ObjectId>,
+        index: usize,
+    ) -> Result<(), SceneError> {
+        let around = |scene: &Scene, id: Option<ObjectId>| {
+            id.map_or(Mat4::IDENTITY, |id| scene.world_matrix(id))
+        };
+        let before: Vec<(ObjectId, Mat4, Mat4)> = ids
+            .iter()
+            .map(|id| {
+                let group = around(self.scene, self.scene.parent(*id));
+                (*id, group, self.scene.world_matrix(*id))
+            })
+            .collect();
+        self.move_into(ids, parent, index)?;
+        let now = around(self.scene, parent);
+        for (id, was_in, place) in before {
+            // Groups that place alike (most groups place nothing): the
+            // object keeps its very numbers.
+            if was_in == now {
+                continue;
+            }
+            let Some(after) = Transform::placed_in(now, place) else {
+                continue;
+            };
+            let object = self.scene.object(id).ok_or(SceneError::UnknownObject(id))?;
+            let before = object.transform;
+            if before != after {
+                self.edit(Edit::SetTransform { id, before, after })?;
+            }
+        }
+        Ok(())
+    }
+
     /// Moves `ids` (top-level among themselves, in order) under `parent`,
-    /// before the child now at `index`.
+    /// before the child now at `index`, keeping the numbers of their
+    /// places.
     fn move_into(
         &mut self,
         ids: &[ObjectId],

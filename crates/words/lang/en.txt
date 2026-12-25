@@ -5983,6 +5983,7 @@ as a shape can have at most {} UV sets
 as a shape keeps at least one UV set
 as it couldn't be done
 as it is already the set worked on
+as near as can be, not quite as it was: a stretched group makes what is turned in it lean, and a place can't hold that. To keep the look: Ctrl + Z, apply the transforms of the shape and of the group, and do it again.
 as the export started
 as the project opened
 as the project was saved
@@ -6313,7 +6314,6 @@ nothing
 nothing (nil)
 nothing gives it
 nothing is left: the shape is thinner than a voxel. Make Voxel size smaller
-now somewhere else, or another size or shape: a place counts from the group it's in. To keep the look: Ctrl + Z, apply the shapes' transforms, then the group's, and do it again.
 object
 object "{}": {}
 object {} has more than {} materials

@@ -1,9 +1,9 @@
 //! Saying so when a shape's look changes because of the group it was in
-//! or is in (a review found it done without a word). An object's position,
-//! turn and scale count from its group: taken out of a moved, turned or
-//! stretched one, or put into one, it stands somewhere else. And inside a
-//! stretched group a turned object leans, which its own position, turn
-//! and scale can't hold once the group's stretch is applied.
+//! or is in (a review found it done without a word). Grouped, ungrouped or
+//! dragged between groups, a shape stays where it is (decision 0331), but
+//! inside a stretched group a turned object leans, which its own position,
+//! turn and scale can't hold: then it is put as near as they can, and this
+//! says so. The same when such a group's stretch is applied.
 
 use crate::text::tr;
 use glam::{Mat4, Vec3};
@@ -70,9 +70,9 @@ impl Places {
         };
         let why = if self.regroups {
             tr(
-                "now somewhere else, or another size or shape: a place counts from the group \
-                 it's in. To keep the look: Ctrl + Z, apply the shapes' transforms, then the \
-                 group's, and do it again.",
+                "as near as can be, not quite as it was: a stretched group makes what is turned \
+                 in it lean, and a place can't hold that. To keep the look: Ctrl + Z, apply the \
+                 transforms of the shape and of the group, and do it again.",
             )
         } else {
             tr(

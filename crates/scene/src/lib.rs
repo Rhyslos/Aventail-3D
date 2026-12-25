@@ -189,6 +189,8 @@ mod pivot_tests;
 #[cfg(test)]
 mod quadify_tests;
 #[cfg(test)]
+mod regroup_tests;
+#[cfg(test)]
 mod scatter_tests;
 #[cfg(test)]
 mod sculpt_remesh_tests;
