@@ -58,8 +58,17 @@ impl Operation {
                 again: true,
             };
         }
+        let operation = self.naming(anchors, &refound, mesh);
+        // A packed piece goes whole, however its polygons were cut or
+        // joined: only a piece with none of them left is missing.
+        let missing = match &operation {
+            Self::PackUvs { islands, .. } => {
+                islands.iter().filter(|(faces, _)| faces.is_empty()).count()
+            }
+            _ => missing,
+        };
         Found {
-            operation: Some(Cow::Owned(self.naming(anchors, &refound, mesh))),
+            operation: Some(Cow::Owned(operation)),
             missing,
             again: true,
         }
@@ -701,6 +710,24 @@ fn laid_on(given: &[(Vec3, Vec2)], at: Vec3) -> Option<Vec2> {
     uv.is_finite().then_some(uv)
 }
 
+/// How much each corner of the polygon through `places` counts at `at`,
+/// inside it: on a side, only that side's two ends do.
+fn shares(places: &[Vec3], at: Vec3) -> Vec<f32> {
+    let n = places.len();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let (a, along) = (places[i], places[j] - places[i]);
+        let length = along.length();
+        let t = (at - a).dot(along) / (length * length).max(1e-12);
+        if (0.0..=1.0).contains(&t) && (a + along * t).distance(at) <= length * 1e-4 {
+            let mut out = vec![0.0; n];
+            (out[i], out[j]) = (1.0 - t, t);
+            return out;
+        }
+    }
+    mesh::builder::shares_inside(places, at)
+}
+
 /// Every corner of the polygons `refound` names that has a value coming,
 /// and where it sits in the polygon it was, whose corners' values are
 /// `listed`.
@@ -740,7 +767,7 @@ fn spots<T: Copy>(
                 } else {
                     let at = mesh.position(*v).unwrap_or_default();
                     if mesh::anchors::holds(&places, at) {
-                        let shares = mesh::builder::shares_inside(&places, at);
+                        let shares = shares(&places, at);
                         Spot::Between(shares.into_iter().zip(values.iter().copied()).collect())
                     } else {
                         let given = places.iter().zip(&values);
