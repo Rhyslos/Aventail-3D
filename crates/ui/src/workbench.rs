@@ -571,7 +571,6 @@ pub struct Workbench {
     queued: Vec<WorkbenchAction>,
     /// Esc pressed in a number field, for the frame after its number is
     /// used.
-    waiting_escape: crate::number_field::WaitingEscape,
     /// How many forgotten undo steps the status bar has already told
     /// about (it says so once, when forgetting starts).
     forgotten_told: bool,
@@ -804,7 +803,6 @@ impl Workbench {
             settings: SettingsWindow::default(),
             file: ProjectFile::default(),
             queued: Vec::new(),
-            waiting_escape: crate::number_field::WaitingEscape::default(),
             shape_picker: ShapePicker::default(),
             tool_menu: ToolMenu::default(),
             search: crate::command_search::CommandSearch::default(),
@@ -981,8 +979,8 @@ impl Workbench {
         }
         let mut actions = Vec::new();
         let revision_at_start = self.document.revision();
-        // A number being typed is used before Esc does anything.
-        self.waiting_escape.begin_frame(ui.ctx());
+        // Esc while a number is typed is the field's alone.
+        crate::number_field::take_escape(ui.ctx());
         // On a Mac, texts say Cmd for Ctrl (decision 0133).
         crate::text::use_mac_keys(ui.ctx().os() == egui::os::OperatingSystem::Mac);
         // And they name the brush size keys as this keyboard prints them.
@@ -1906,9 +1904,9 @@ mod mirror_tests;
 mod mirroring;
 mod pack_values;
 #[cfg(test)]
-mod page_delete_tests;
-#[cfg(test)]
 mod pack_values_tests;
+#[cfg(test)]
+mod page_delete_tests;
 #[cfg(test)]
 mod paint_area_tests;
 #[cfg(test)]

@@ -13,6 +13,7 @@
 //! - a comma is a decimal point ([`read`]);
 //! - a length can end in mm, cm, m, km, in or ft, whatever unit the field
 //!   shows; other fields take the sign they show ("°", "%", "px");
+//! - Esc puts the old number back, and does nothing else ([`take_escape`]);
 //! - text that can't be read changes nothing, and the status bar says so
 //!   ([`take_note`]).
 //!
@@ -164,7 +165,10 @@ struct Reading<'a> {
 
 impl Reading<'_> {
     /// The value `text` gives; `None` leaves the field as it is.
-    fn parse(&self, text: &str) -> Option<f64> {
+    fn parse(&self, ctx: &Context, text: &str) -> Option<f64> {
+        if dropped(ctx) {
+            return None;
+        }
         // Left as it was shown: the value isn't rounded to what is shown.
         if text.trim() == *self.shown.borrow() {
             return None;
@@ -222,6 +226,10 @@ fn note_id() -> Id {
     Id::new("number_field_note")
 }
 
+fn dropped_id() -> Id {
+    Id::new("number_field_dropped")
+}
+
 fn typing_id() -> Id {
     Id::new("number_field_typing")
 }
@@ -250,38 +258,36 @@ pub(crate) fn finish_typing(ctx: &Context) {
     }
 }
 
-/// Esc in a number field keeps the number typed so far and does what Esc
-/// does elsewhere (whether it should is the review's U8). The field takes
-/// its number in this frame, and Esc goes on in the next.
-#[derive(Debug, Default)]
-pub(crate) struct WaitingEscape {
-    events: Vec<Event>,
+/// Esc while a number is typed puts the old number back and does nothing
+/// else (decision 0332): the next Esc does what Esc does there. Called at
+/// the start of each frame, before anything looks at keys; the toolkit has
+/// let go of the field already, so without this the number typed so far
+/// would be used, and Esc would go on to deselect or leave the page.
+pub(crate) fn take_escape(ctx: &Context) {
+    if !typing(ctx) || !ctx.input(|i| i.key_pressed(Key::Escape)) {
+        return;
+    }
+    ctx.input_mut(|i| {
+        i.events.retain(|e| {
+            !matches!(
+                e,
+                Event::Key {
+                    key: Key::Escape,
+                    pressed: true,
+                    ..
+                }
+            )
+        });
+    });
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(dropped_id(), frame));
 }
 
-impl WaitingEscape {
-    /// Called at the start of each frame, before anything looks at keys.
-    pub(crate) fn begin_frame(&mut self, ctx: &Context) {
-        let waited = std::mem::take(&mut self.events);
-        if !waited.is_empty() {
-            ctx.input_mut(|i| i.events.extend(waited));
-        } else if typing(ctx) && ctx.input(|i| i.key_pressed(Key::Escape)) {
-            self.events = ctx.input_mut(|i| {
-                let (escape, rest) = std::mem::take(&mut i.events).into_iter().partition(|e| {
-                    matches!(
-                        e,
-                        Event::Key {
-                            key: Key::Escape,
-                            pressed: true,
-                            ..
-                        }
-                    )
-                });
-                i.events = rest;
-                escape
-            });
-            ctx.request_repaint();
-        }
-    }
+/// Whether Esc was pressed in a field this frame, so what was typed is
+/// dropped.
+fn dropped(ctx: &Context) -> bool {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data(|d| d.get_temp::<u64>(dropped_id())) == Some(now)
 }
 
 /// A number to drag sideways, or to click and type.
@@ -371,6 +377,7 @@ impl<'a> NumberField<'a> {
 impl Widget for NumberField<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let reading = &self.reading;
+        let ctx = ui.ctx().clone();
         if self.take_keyboard {
             let id = ui.next_auto_id();
             ui.memory_mut(|m| m.request_focus(id));
@@ -378,7 +385,7 @@ impl Widget for NumberField<'_> {
         let response = self
             .drag
             .custom_formatter(formatted(reading, ui))
-            .custom_parser(|text| reading.parse(text))
+            .custom_parser(|text| reading.parse(&ctx, text))
             .ui(ui);
         reading.report(ui, &response);
         response
@@ -480,10 +487,11 @@ impl<'a> NumberSlider<'a> {
 impl Widget for NumberSlider<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let reading = &self.reading;
+        let ctx = ui.ctx().clone();
         let response = self
             .slider
             .custom_formatter(formatted(reading, ui))
-            .custom_parser(|text| reading.parse(text))
+            .custom_parser(|text| reading.parse(&ctx, text))
             .ui(ui);
         reading.report(ui, &response);
         response
