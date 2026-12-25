@@ -38,6 +38,7 @@ Bringing in models from other programs (import) arrives with export in Phase 5. 
 - **When it's selected**, it keeps a faint tint of the accent colour from afar, so you can still tell.
 - **The first time you use a mode on it**, it may take a moment longer. For example, the first hover in Points mode on a 3-million-point shape takes about a third of a second while the app sorts its points.
 - **Saving and opening** a project holding one takes a second or so, and the project file is larger (about 50 MB for 3 million polygons).
+- **A shape can be too big for the graphics card.** Cards differ in how large a shape they take: from about ten million polygons on small ones, several times that on others. The app then shows a plain box in its place, and after a moment the simpler copy it uses from afar. The status bar names the shape. Only the drawing is simpler: the shape is whole, and saves and exports as usual. To see it properly, make it lighter ([Decimate](decimate.md)) or [split it](split-and-join.md).
 
 ### Sculpting a heavy shape
 

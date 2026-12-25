@@ -1059,7 +1059,7 @@ impl GpuViewport {
 const LARGEST_BUFFER: u64 = i32::MAX as u64;
 
 /// How the window's device is asked for: as eframe does, but with buffers
-/// as big as the card allows ([`limits_for`]). eframe asks for wgpu's
+/// as big as the card allows (`limits_for`). eframe asks for wgpu's
 /// standard 256 MB, which a shape of eleven million polygons goes over;
 /// most cards allow 2 GB. What still doesn't fit is drawn simpler.
 pub fn wanted() -> eframe::egui_wgpu::WgpuConfiguration {

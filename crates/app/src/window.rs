@@ -554,7 +554,7 @@ impl eframe::App for Shell {
 
 /// Opens the app window and runs until it is closed, with the project at
 /// `open` open, if given. A window whose graphics card is lost is opened
-/// again, with everything as it was ([`lost`]).
+/// again, with everything as it was (`lost`).
 ///
 /// Returns what to tell the person if the window could not be opened (for
 /// example, no graphics driver that supports Vulkan, DirectX 12 or Metal),

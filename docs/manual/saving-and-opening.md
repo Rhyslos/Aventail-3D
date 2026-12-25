@@ -47,6 +47,12 @@ If you only closed the system's window quickly, the path window opens too: just 
 
 **Saving is safe.** The app writes the new file next to the old one, checks it arrived whole, and only then puts it in place. So a crash or a full disk while saving never leaves you with a damaged project. The previous save is kept as a backup beside it, named like `crate.avtl.bak`: if you ever need it, rename it to end in `.avtl` and open it.
 
+**If the file was changed by something else, the app asks.** The same project may be open in a second window of the app, or a sync may have brought in a version from another computer. Saving over it would lose that work, so Save asks first (*crate.avtl has changed*):
+
+- **Save as…** (or **Enter**) saves yours under another name, so both are kept. This is the safe choice.
+- **Cancel** (or **Esc**) saves nothing for now.
+- **Save over it** replaces the file with yours. It has no key, so it can't happen by accident. What was there is kept as `crate.avtl.bak`, until the next save.
+
 **Backup copies cover the time between saves.** While you work, the app also saves backup copies of your scene in the background (every 5 minutes as standard, only when something changed). They never replace your project file. If the app ever closes without saving, it offers them back the next time it starts. See [Backup copies and crash recovery](autosave.md).
 
 **Saving can export too.** When the project has a game project folder with **Export on every save** ticked, each save also exports the model into that folder, so Godot, Unity or Unreal Engine picks up the change. See [Export into a game project](export-and-import.md#export-into-a-game-project).
@@ -70,6 +76,7 @@ None of its own. Your preferences (accent colour, navigation and so on) are not 
 | Save | `Ctrl + S` |
 | Save As | `Ctrl + Shift + S` |
 | In "Save changes?": save / don't save / cancel | `Enter` / `Alt + N` / `Esc` |
+| In "… has changed": save as another file / cancel | `Enter` / `Esc` |
 
 On macOS, use `Cmd` instead of `Ctrl`.
 
@@ -78,6 +85,7 @@ On macOS, use `Cmd` instead of `Ctrl`.
 - **Problem:** a small *Save project as* (or *Open project*, *Export to*) window asks you to type a path. **Why:** your computer's own file window couldn't open: on Linux the app needs the desktop's file portal (`xdg-desktop-portal` with a desktop's portal package) or `zenity`. **Fix:** type the path there; to get the usual file window back, install one of those (your system's package manager has them).
 - **Problem:** pressing Ctrl + S (or Open, or Export) does nothing but say *… Try again when it's done.* **Why:** a save or export is still running in the background, and the app does one at a time, so two can't get in each other's way. **Fix:** wait for the turning wheel in the status bar to stop, then try again.
 - **Problem:** "Couldn't save … it wasn't saved, because the saved copy wouldn't open again". **Why:** a bug made the project into something the app couldn't read back, and the save was stopped before it could replace your previous save. **Fix:** your previous save is untouched, and your work is still open. Try undoing the last step and saving again, or use Save As under a new name. A copy of the unreadable save is kept beside the project (`name.avtl.unreadable`); please report the problem with it.
+- **Problem:** Save says the file has changed, but you didn't change it. **Why:** another window of the app, a sync (OneDrive, Dropbox) or another program wrote to it after you opened or saved it here. **Fix:** choose **Save as…** with a new name, open the other version beside it, and keep what you need from each (copying between [tabs](working-on-several-projects.md#copying-between-projects) works).
 - **Tip:** save often, and use Save As with a number (crate-01.avtl, crate-02.avtl) before big changes, so you can always go back.
 - **Problem:** "Couldn't open … it was saved by a newer version of the app". **Why:** the project was saved by a newer version, in a format this version doesn't know yet. **Fix:** update the app. Projects open in every newer version, but once saved by a newer version they may not open in an older one: this version saves in format 115, which holds your painting, materials and scripts too, and each object's own smoothing, mirrors that belong to the object, [booleans](booleans.md), [curves](curves.md), improved [bevels](bevel.md), [modifiers](modifiers.md), and the [Subdivide](subdivide.md) modifier with its creases. (Newer versions always open projects from older ones. Projects with extrudes, insets, bevels, loop cuts, slits, pipe bends, Connect, Bridge, Weld, clean-up edits, hard and soft edges, instances, slides, symmetry or spirals need a version from October 2026 on.)
 - **Problem:** "Couldn't open … the file is damaged". **Why:** the file was cut short or changed by something else (an interrupted copy, a sync tool). **Fix:** open the backup: rename `name.avtl.bak` so it ends in `.avtl`, and open that.
