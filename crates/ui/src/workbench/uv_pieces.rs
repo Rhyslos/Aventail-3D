@@ -542,6 +542,19 @@ impl Workbench {
         self.document.undo_steps() + self.document.forgotten_steps()
     }
 
+    /// Undoes the newest thing done: long work still under way, which
+    /// stops, or the last step. Returns what was undone, or why it can't
+    /// be now.
+    pub(super) fn undo_newest(&mut self) -> Result<Option<String>, scene::SceneError> {
+        if let Some(what) = self.undo_long_work() {
+            return Ok(Some(what));
+        }
+        match self.document.undo_must_wait() {
+            Some(why) => Err(why),
+            None => Ok(self.undo_with_lattice()),
+        }
+    }
+
     /// Undoes the last step, putting the lattice's handles back when it
     /// was a lattice drag. Returns what was undone.
     pub(super) fn undo_with_lattice(&mut self) -> Option<String> {

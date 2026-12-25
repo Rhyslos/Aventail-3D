@@ -630,7 +630,13 @@ pub fn suggest_explained(
             .or_insert_with(|| SeamReason::SharpCorner(edge_angle(mesh, e).unwrap_or(180.0)));
     }
     let mut cuts: BTreeSet<EdgeKey> = reasons.keys().copied().collect();
-    for piece in pieces(mesh, &cuts) {
+    let all = pieces(mesh, &cuts);
+    let count = mesh::watch::counting(all.len());
+    for piece in all {
+        if mesh::watch::stopped() {
+            break;
+        }
+        count.step();
         let more = disk_cuts(mesh, &piece, &cuts, options.hide);
         for e in &more {
             let preferred = mesh::uvs::seam_preference(mesh, *e) == SeamPreference::Prefer;
@@ -716,8 +722,10 @@ pub fn budget_cuts(
     let Some((mut worst, mut by_face)) = worst_stretch(mesh, piece, &all) else {
         return added;
     };
+    let count = mesh::watch::counting(MAX_BUDGET_CUTS);
     for _ in 0..MAX_BUDGET_CUTS {
-        if worst <= budget {
+        count.step();
+        if worst <= budget || mesh::watch::stopped() {
             break;
         }
         // The edges still joined inside the piece, and its border's points.

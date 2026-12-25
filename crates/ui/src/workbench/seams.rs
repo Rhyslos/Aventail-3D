@@ -89,6 +89,15 @@ impl Workbench {
         } else {
             tr("Clear seams")
         };
+        self.do_away(name, move |w| w.seams_here(seam));
+    }
+
+    fn seams_here(&mut self, seam: bool) {
+        let name = if seam {
+            tr("Mark seams")
+        } else {
+            tr("Clear seams")
+        };
         let mut ops = Vec::new();
         let mut count = 0;
         let mut any = false;
@@ -205,6 +214,10 @@ impl Workbench {
     /// Seams from hard edges: marks the selected objects' hard edges as
     /// seams.
     pub(crate) fn run_seams_from_hard_edges(&mut self) {
+        self.do_away(tr(SEAMS_FROM_HARD_LABEL), Self::seams_from_hard_edges_here);
+    }
+
+    fn seams_from_hard_edges_here(&mut self) {
         if self.document.selection().is_empty() {
             self.note = Some(crate::trf!(
                 "{}: select the objects first.",
@@ -249,6 +262,10 @@ impl Workbench {
     /// Suggest seams: replaces the selected objects' seams with
     /// `uv::seams::suggest`'s, as one undo step.
     pub(crate) fn run_suggest_seams(&mut self) {
+        self.do_away(tr(SUGGEST_SEAMS_LABEL), Self::suggest_seams_here);
+    }
+
+    pub(super) fn suggest_seams_here(&mut self) {
         if self.document.selection().is_empty() {
             self.note = Some(crate::trf!(
                 "{}: select the objects first.",

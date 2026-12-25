@@ -333,6 +333,21 @@ impl Scene {
         false
     }
 
+    /// Every other object `id`'s shape is made from, at any depth: its
+    /// cutters, its original, the shapes its modifiers read.
+    pub fn shape_made_from(&self, id: ObjectId) -> std::collections::BTreeSet<ObjectId> {
+        let mut out = std::collections::BTreeSet::new();
+        let mut waiting = vec![id];
+        while let Some(at) = waiting.pop() {
+            for source in self.shape_sources(at) {
+                if source != id && out.insert(source) {
+                    waiting.push(source);
+                }
+            }
+        }
+        out
+    }
+
     /// Whether `booleans` would make sense on `id`: a shape, not an
     /// instance, its cutters shapes other than itself that don't depend
     /// on it, at most [`MAX_CUTTERS`] of them.

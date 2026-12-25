@@ -157,6 +157,15 @@ impl Workbench {
             );
             return false;
         }
+        // A script works on the project as it is, and nothing may change it
+        // under it.
+        if let Some(what) = self.long_work.doing() {
+            self.note = Some(crate::trf!(
+                "{} is still being worked out: run the script when it's done, or press Stop here.",
+                what
+            ));
+            return false;
+        }
         let console = console.map(|before| (file.name.clone(), before));
         let mut snapshot = self.script_snapshot();
         snapshot.access = access;
@@ -203,6 +212,7 @@ impl Workbench {
             // back, and the next run replaces it in turn.
             if let Some(command) = self.find_command(&run.key) {
                 let replaces = if landed {
+                    self.paint_goes_back(self.document.last_step());
                     self.document.undo();
                     Some(self.live_after(&run, true))
                 } else {
@@ -282,12 +292,15 @@ impl Workbench {
             }
             return;
         }
-        if self.scripts.is_running() {
+        if self.scripts.is_running() || self.long_work.busy_beside(self.document.last_step()) {
             return;
         }
         let Some(command) = self.find_command(&live.key) else {
             return;
         };
+        if live.landed {
+            self.paint_goes_back(self.document.last_step());
+        }
         if live.landed && self.document.undo().is_none() {
             return;
         }

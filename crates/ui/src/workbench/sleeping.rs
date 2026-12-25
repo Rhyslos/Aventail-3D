@@ -31,12 +31,14 @@ pub(crate) enum StaysAwake {
     Closing,
     /// A script is running on it (decision 0302).
     RunningScript,
+    /// Long work is under way on it (decision 0330).
+    LongWork,
 }
 
 impl Workbench {
     /// Why this tab can't sleep now, if it can't: a save or export, a
     /// bake or a texture export under way, its closing being asked about,
-    /// or a script running on it. It sleeps once that is done.
+    /// a script running or long work under way on it. It sleeps once that is done.
     pub(crate) fn stays_awake(&self) -> Option<StaysAwake> {
         if self.file_work().is_some() {
             Some(StaysAwake::FileWork)
@@ -50,6 +52,8 @@ impl Workbench {
             Some(StaysAwake::Closing)
         } else if self.scripts.is_running() || self.scripts.moments.busy() {
             Some(StaysAwake::RunningScript)
+        } else if self.long_work.busy() {
+            Some(StaysAwake::LongWork)
         } else {
             None
         }

@@ -38,10 +38,14 @@ pub struct Document {
     /// 0302): while held, every change is turned away, so what the script
     /// did lands on the document exactly as it saw it.
     held: bool,
+    /// What must stay as it is while long work is done from it.
+    protections: working::Protections,
 }
 
 mod batch;
+mod working;
 pub use batch::{Change, Refused};
+pub use working::{Protected, StepId};
 
 impl Document {
     /// An empty document.
@@ -380,6 +384,7 @@ impl Document {
         merge_key: Option<u64>,
     ) -> Result<(), SceneError> {
         self.check_not_held()?;
+        self.check_not_protected([&command])?;
         let label = label.unwrap_or_else(|| command.describe(&self.scene));
         let before: Vec<ObjectId> = self.order.clone();
         let applied = command::apply(&mut self.scene, &command)?;
@@ -401,6 +406,7 @@ impl Document {
                 selections: Vec::new(),
                 objects,
                 merge_key,
+                number: Default::default(),
             });
         }
         Ok(())
@@ -416,6 +422,7 @@ impl Document {
     /// person did nothing to take back. On failure nothing changes.
     pub fn execute_with_last(&mut self, command: Command) -> Result<(), SceneError> {
         self.check_not_held()?;
+        self.check_not_protected([&command])?;
         let applied = command::apply(&mut self.scene, &command)?;
         if let Some(select) = applied.select {
             self.put_selection(select);
@@ -443,7 +450,7 @@ impl Document {
         if self.held {
             return false;
         }
-        if self.history.last_merge_key() != Some(merge_key) {
+        if self.history.last_merge_key() != Some(merge_key) || self.undo_must_wait().is_some() {
             return false;
         }
         let Some(step) = self.history.take_undo() else {
@@ -484,7 +491,7 @@ impl Document {
     /// Takes back the last step. Returns what was undone, or `None` if
     /// there was nothing to undo.
     pub fn undo(&mut self) -> Option<String> {
-        if self.held {
+        if self.held || self.undo_must_wait().is_some() {
             return None;
         }
         let step = self.history.take_undo()?;
@@ -507,7 +514,7 @@ impl Document {
     /// ([`Self::execute_with_last`]): the step then starts from the paint
     /// as it is now, so undoing it again gives that back.
     pub fn redo(&mut self) -> Option<String> {
-        if self.held {
+        if self.held || self.redo_must_wait().is_some() {
             return None;
         }
         let mut step = self.history.take_redo()?;
@@ -677,6 +684,7 @@ impl Document {
                 after: self.order.clone(),
             }),
             merge_key,
+            number: Default::default(),
         });
         true
     }
@@ -756,6 +764,7 @@ impl Document {
             selections: edits,
             objects: None,
             merge_key,
+            number: Default::default(),
         });
         true
     }

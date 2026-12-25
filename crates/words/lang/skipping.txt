@@ -41,9 +41,11 @@ ui/src/paint_bar.rs 3
 ui/src/paint_layers.rs 6
 ui/src/paint_layers/bakes.rs 1
 ui/src/paint_layers/own_texture.rs 1
+ui/src/paint_view/small.rs 2
 ui/src/scripts_panel/output.rs 1
 ui/src/sculpt_tab.rs 2
 ui/src/workbench/baker.rs 1
 ui/src/workbench/graph_giving.rs 1
+ui/src/workbench/long_work.rs 1
 ui/src/workbench/paint_bakes.rs 1
 uv/src/seams.rs 1

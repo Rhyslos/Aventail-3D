@@ -274,22 +274,24 @@ impl Workbench {
                 return;
             }
         };
-        let own = std::mem::replace(&mut self.uv_settings, settings);
-        let ran = self.auto_unwrap_at(usable_density(density));
-        self.uv_settings = own;
-        // When it didn't run, its note says why (nothing selected, say).
-        if ran {
-            let steps = AutoStep::ALL
-                .iter()
-                .filter(|s| s.on(&settings.auto_steps))
-                .count();
-            self.note = Some(crate::trf!(
-                "Applied the recipe {}: {} steps, each an edit in the Auto-unwrap layer. Ctrl + Z \
-                 takes it all back.",
-                name,
-                steps
-            ));
-        }
+        let (doing, name) = (name.to_string(), name.to_string());
+        self.do_away(doing, move |w| {
+            w.uv_settings = settings;
+            // When it doesn't run, its note says why (nothing selected,
+            // say).
+            if w.auto_unwrap_at(usable_density(density)) {
+                let steps = AutoStep::ALL
+                    .iter()
+                    .filter(|s| s.on(&settings.auto_steps))
+                    .count();
+                w.note = Some(crate::trf!(
+                    "Applied the recipe {}: {} steps, each an edit in the Auto-unwrap layer. \
+                     Ctrl + Z takes it all back.",
+                    name,
+                    steps
+                ));
+            }
+        });
     }
 
     /// Deletes the recipe `name`.

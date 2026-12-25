@@ -19,6 +19,18 @@ impl Scene {
         copy.lods = self.lods.copied();
         copy
     }
+
+    /// Takes over the shapes `work`, a copy of this scene that the same
+    /// changes were made to, worked out for the objects `ids`. A shape that
+    /// isn't theirs here (the object isn't as it is there) is worked out
+    /// again when next asked for, as always.
+    pub(crate) fn take_shapes_from(
+        &mut self,
+        work: &Scene,
+        ids: &std::collections::BTreeSet<crate::ObjectId>,
+    ) {
+        self.cache.take_from(&work.cache, ids);
+    }
 }
 
 #[cfg(test)]

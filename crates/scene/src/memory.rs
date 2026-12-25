@@ -799,6 +799,7 @@ mod tests {
             selections: Vec::new(),
             objects: None,
             merge_key: None,
+            number: Default::default(),
         });
         let parts: usize = edits.iter().map(edit).sum();
         assert_eq!(total, size_of::<Step>() + "Create group".len() + parts);

@@ -1020,6 +1020,9 @@ pub(crate) fn lay_out(
     // Pieces over their stretch budget are cut further.
     let mut over = BTreeSet::new();
     for piece in pieces {
+        if mesh::watch::stopped() {
+            return false;
+        }
         if let Some(budget) = mesh::uvs::budget_of(mesh, piece).or(options.budget) {
             over.extend(crate::seams::budget_cuts(
                 mesh,
@@ -1033,7 +1036,12 @@ pub(crate) fn lay_out(
     extra.extend(over.iter().copied());
     cuts.extend(over);
     let mut laid = Vec::new();
+    let count = mesh::watch::counting(pieces.len());
     for piece in pieces {
+        if mesh::watch::stopped() {
+            return false;
+        }
+        count.step();
         // The piece's own settings, over the app's (decision 0112).
         let own = PieceSettings::of(mesh, piece);
         let options = own.over(options);
@@ -1191,7 +1199,12 @@ pub fn relax(mesh: &mut Mesh, faces: &[FaceId], steps: usize) -> Outcome {
             .into_iter()
             .map(|(a, b)| (a, b, p(a).distance(p(b)) * scale))
             .collect();
+        let count = mesh::watch::counting(steps);
         for _ in 0..steps {
+            if mesh::watch::stopped() {
+                break;
+            }
+            count.step();
             let mut push = vec![Vec2::ZERO; chart.len()];
             let mut count = vec![0u32; chart.len()];
             for &(a, b, rest) in &springs {

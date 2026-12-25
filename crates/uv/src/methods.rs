@@ -460,7 +460,12 @@ pub(crate) fn as_rigid_as_possible(
             x[2 * slot[w] + 1] = f64::from(at[w].y);
         }
     }
+    let rounds = mesh::watch::counting(RIGID_ROUNDS);
     for _ in 0..RIGID_ROUNDS {
+        if mesh::watch::stopped() {
+            break;
+        }
+        rounds.step();
         // Each triangle's best turn from its real shape to where it lies.
         let turns: Vec<(f64, f64)> = triangles
             .iter()

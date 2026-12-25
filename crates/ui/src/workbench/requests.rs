@@ -209,13 +209,17 @@ impl Workbench {
                 DocRequest::Undo | DocRequest::Redo if self.document.is_held() => Some(
                     crate::trf!("Can't undo or redo now: {}.", scene::SceneError::Held),
                 ),
-                DocRequest::Undo => Some(match self.undo_with_lattice() {
-                    Some(what) => crate::trf!("Undone: {}.", what),
-                    None => tr("Nothing to undo.").into(),
+                DocRequest::Undo => Some(match self.undo_newest() {
+                    Ok(Some(what)) => crate::trf!("Undone: {}.", what),
+                    Ok(None) => tr("Nothing to undo.").into(),
+                    Err(why) => crate::trf!("Can't undo now: {}.", why),
                 }),
-                DocRequest::Redo => Some(match self.redo_with_lattice() {
-                    Some(what) => crate::trf!("Redone: {}.", what),
-                    None => tr("Nothing to redo.").into(),
+                DocRequest::Redo => Some(match self.document.redo_must_wait() {
+                    Some(why) => crate::trf!("Can't redo now: {}.", why),
+                    None => match self.redo_with_lattice() {
+                        Some(what) => crate::trf!("Redone: {}.", what),
+                        None => tr("Nothing to redo.").into(),
+                    },
                 }),
                 DocRequest::Select(ids) => {
                     self.document.set_selection(ids);

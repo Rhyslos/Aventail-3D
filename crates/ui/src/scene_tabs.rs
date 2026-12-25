@@ -391,6 +391,7 @@ impl SceneTabs {
         // 0309): it goes once they've run.
         for tab in self.tabs.iter_mut().filter(|t| t.id != id) {
             tab.workbench.poll_scripts(ui.ctx());
+            tab.workbench.poll_long_work(ui.ctx());
             for action in tab.workbench.released_actions() {
                 out.push((tab.id, action));
             }

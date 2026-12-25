@@ -56,7 +56,7 @@ pub use collision::{
 pub use command::Command;
 pub use curve::{CurveObject, CurveShape, CurveSolid, Sweep, SweepProfile};
 pub use displace::DisplaceSettings;
-pub use document::{Change, Document, Refused};
+pub use document::{Change, Document, Protected, Refused, StepId};
 pub use fault::caught;
 pub use game_bevel::{GameBevelDone, game_bevel_options};
 pub use history::HistoryLimit;

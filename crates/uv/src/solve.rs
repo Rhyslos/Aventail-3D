@@ -82,6 +82,9 @@ impl Normal {
         let mut rz: f64 = (0..n).map(|i| r[i] * z[i]).sum();
         let scale: f64 = b.iter().map(|v| v * v).sum::<f64>().sqrt().max(1e-30);
         for _ in 0..steps {
+            if mesh::watch::stopped() {
+                return false;
+            }
             let norm: f64 = r.iter().map(|v| v * v).sum::<f64>().sqrt();
             if norm <= SETTLED * scale {
                 return true;

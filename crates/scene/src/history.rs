@@ -76,6 +76,20 @@ pub(crate) struct Step {
     /// Steps made one after another with the same key become one step:
     /// a whole drag of a value is one undo, not one per frame.
     pub(crate) merge_key: Option<u64>,
+    /// Which step it is, given when it is recorded and kept through undo
+    /// and redo.
+    pub(crate) number: Number,
+}
+
+/// A step's number ([`crate::StepId`]). Not part of what the step is: two
+/// histories compare equal whatever their numbers.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Number(pub(crate) u64);
+
+impl PartialEq for Number {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 /// A step with its measured size, so the total can be kept without
@@ -162,12 +176,14 @@ pub(crate) struct History {
     forgotten: usize,
     /// What the last undo step changed; empty once another step is last.
     merging: Merging,
+    /// The number of the step recorded last.
+    numbered: Number,
 }
 
 impl History {
     /// Records a newly made step. Anything that could be redone is
     /// forgotten, as in every editor.
-    pub(crate) fn record(&mut self, step: Step) {
+    pub(crate) fn record(&mut self, mut step: Step) {
         for gone in self.redo.drain(..) {
             self.used -= gone.size;
         }
@@ -195,9 +211,60 @@ impl History {
                 self.used += last.size;
             }
         } else {
+            self.numbered.0 += 1;
+            step.number = self.numbered;
             self.push_undo(step);
         }
         self.trim();
+    }
+
+    /// The number of the last step that can be undone.
+    pub(crate) fn last_number(&self) -> Option<u64> {
+        self.undo.back().map(|k| k.step.number.0)
+    }
+
+    /// Whether step `number` is among those that can be undone.
+    pub(crate) fn has(&self, number: u64) -> bool {
+        self.undo.iter().rev().any(|k| k.step.number.0 == number)
+    }
+
+    /// Adds `edits` to step `number`, wherever it is among those that can
+    /// be undone, as [`Self::add_to_last`] does to the last.
+    pub(crate) fn add_to(&mut self, number: u64, edits: Vec<Edit>) {
+        if self.last_number() == Some(number) {
+            return self.add_to_last(edits);
+        }
+        let Some(kept) = self
+            .undo
+            .iter_mut()
+            .rev()
+            .find(|k| k.step.number.0 == number)
+        else {
+            return;
+        };
+        kept.merge(edits, &mut Merging::default());
+        self.used -= kept.size;
+        kept.count();
+        self.used += kept.size;
+        self.trim();
+    }
+
+    /// The edits of the last step that can be undone.
+    pub(crate) fn last_edits_made(&self) -> &[Edit] {
+        self.undo.back().map_or(&[], |k| &k.step.edits)
+    }
+
+    /// The edits of the next step that would be redone.
+    pub(crate) fn next_redo_edits(&self) -> &[Edit] {
+        self.redo.last().map_or(&[], |k| &k.step.edits)
+    }
+
+    /// Every edit of every step that can be undone, in the order they were
+    /// made, and the last step's label.
+    pub(crate) fn into_edits(self) -> (Vec<Edit>, Option<String>) {
+        let label = self.undo.back().map(|k| k.step.label.clone());
+        let edits = self.undo.into_iter().flat_map(|k| k.step.edits).collect();
+        (edits, label)
     }
 
     /// Takes the last step to undo it. The step before it is closed: a

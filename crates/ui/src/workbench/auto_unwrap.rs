@@ -196,10 +196,12 @@ impl Workbench {
     /// Runs the chosen steps on every selected object as one undo step,
     /// in a new edit layer, and opens the window listing them.
     pub(crate) fn run_auto_unwrap(&mut self) {
-        self.auto_unwrap_at(None);
+        self.do_away(tr(AUTO_UNWRAP_LABEL), |w| {
+            w.auto_unwrap_at(None);
+        });
     }
 
-    /// [`Self::run_auto_unwrap`], its Set texel density step giving the
+    /// What [`Self::run_auto_unwrap`] does, its Set texel density step giving the
     /// pieces `density` (pixels per metre) instead of the project's, as a
     /// recipe does. Whether it ran (`false`: nothing selected, every step
     /// off, or it couldn't, the note saying why).
@@ -231,7 +233,13 @@ impl Workbench {
             return false;
         }
         let mut done = Vec::new();
-        for step in AutoStep::ALL.into_iter().filter(|s| s.on(&steps)) {
+        let running: Vec<AutoStep> = AutoStep::ALL.into_iter().filter(|s| s.on(&steps)).collect();
+        for (at, step) in running.iter().copied().enumerate() {
+            if mesh::watch::stopped() {
+                break;
+            }
+            let share = |n: usize| n as f32 / running.len() as f32;
+            mesh::watch::stage(step.label(), share(at), share(at + 1));
             let before: Vec<(ObjectId, EditId)> = ids
                 .iter()
                 .filter_map(|id| {

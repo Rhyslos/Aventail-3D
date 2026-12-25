@@ -1,0 +1,430 @@
+//! The long work the person waits for, done away from the interface
+//! thread ([decision 0330](../../../../docs/decisions/0330-long-work-in-the-background.md)):
+//! starting it, the status bar's progress and Stop, what waits for it,
+//! and taking in its result.
+//!
+//! Two kinds of work go through here:
+//! - a **command** that takes long (the UV tools): it runs on a workbench
+//!   of its own with a copy of the document ([`Workbench::do_away`]), and
+//!   everything it did lands as one undo step. One at a time;
+//! - **paint** that has to follow a change of the model or the texture
+//!   size (`paint_following`): it lands in the step of the change that
+//!   brought it about. One for each material.
+//!
+//! Work is started at once and given a moment ([`PATIENCE`]): done by
+//! then, it lands in the same frame, as if it had never left. What takes
+//! longer shows in the status bar, and what it relies on is protected
+//! meanwhile (`scene::Protected`), so its result always lands on just what
+//! it was worked out from.
+
+use super::{Workbench, WorkbenchAction};
+use crate::background::Task;
+use crate::text::tr;
+use egui::Ui;
+use scene::{Document, ObjectId, Protected, StepId};
+use std::collections::BTreeSet;
+use std::time::Duration;
+
+/// How long the window waits for work it starts: what is done by then
+/// shows at once, and nobody notices so short a wait.
+const PATIENCE: Duration = Duration::from_millis(50);
+
+/// Work younger than this isn't shown in the status bar: a bar that comes
+/// and goes at once is only a flicker.
+const SHOW_AFTER: Duration = Duration::from_millis(250);
+
+/// How often the window looks whether work is done, and shows how far it
+/// is.
+const LOOK_EVERY: Duration = Duration::from_millis(50);
+
+/// The long work under way.
+#[derive(Debug)]
+pub(super) struct LongWork {
+    command: Option<CommandWork>,
+    pub(super) paint: Vec<super::paint_following::PaintWork>,
+    /// Saves and exports waiting for paint that is behind.
+    waiting: Vec<WorkbenchAction>,
+    /// How long to wait for work just started. Tests of everything else
+    /// wait for all of it, so they see what a person sees once it is done.
+    pub(super) patience: Duration,
+    /// What tests have the work started from now on do first.
+    pub(super) first: First,
+}
+
+impl Default for LongWork {
+    fn default() -> Self {
+        Self {
+            command: None,
+            paint: Vec::new(),
+            waiting: Vec::new(),
+            patience: if cfg!(test) {
+                Duration::from_secs(600)
+            } else {
+                PATIENCE
+            },
+            first: First::default(),
+        }
+    }
+}
+
+/// A command being carried out on a copy.
+#[derive(Debug)]
+struct CommandWork {
+    name: String,
+    task: Task<Box<Outcome>>,
+    /// What keeps the objects it works on as they are.
+    protection: u64,
+    /// The last step when it started: nothing was done since while that is
+    /// still the last.
+    after: Option<StepId>,
+}
+
+/// What a command carried out on a copy came to.
+#[derive(Debug)]
+struct Outcome {
+    document: Document,
+    note: Option<String>,
+    report: Option<super::auto_unwrap::AutoReport>,
+    seen: super::player_view::PlayerSeen,
+}
+
+impl LongWork {
+    /// Whether anything is under way.
+    pub(super) fn busy(&self) -> bool {
+        self.command.is_some() || !self.paint.is_empty()
+    }
+
+    /// Whether a command is.
+    #[cfg(test)]
+    pub(super) fn busy_with_a_command(&self) -> bool {
+        self.command.is_some()
+    }
+
+    /// Whether anything is, other than paint following the step `last`.
+    pub(super) fn busy_beside(&self, last: Option<StepId>) -> bool {
+        self.command.is_some() || self.paint.iter().any(|w| !w.follows(last))
+    }
+
+    /// What is being done, in words, if anything is.
+    pub(super) fn doing(&self) -> Option<String> {
+        let command = self.command.as_ref().map(|w| w.name.clone());
+        command.or_else(|| Some(self.paint.first()?.name().to_string()))
+    }
+
+    /// Whether the document's paint is behind its shapes: until it has
+    /// caught up, the project isn't as it will be, so it isn't saved.
+    pub(super) fn paint_is_behind(&self) -> bool {
+        !self.paint.is_empty()
+    }
+}
+
+/// What work does before anything else, for tests: goes wrong, or waits
+/// at a gate until the test has done what it does meanwhile. Nothing in
+/// the app.
+#[derive(Debug, Clone, Default)]
+pub(super) struct First {
+    #[cfg(test)]
+    pub(super) fault: bool,
+    #[cfg(test)]
+    pub(super) gate: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+}
+
+impl First {
+    /// On the work's thread, as it starts.
+    pub(super) fn run(self) {
+        #[cfg(test)]
+        {
+            assert!(!self.fault, "a fault made for a test");
+            while let Some(gate) = &self.gate
+                && !gate.load(std::sync::atomic::Ordering::Relaxed)
+                && !mesh::watch::stopped()
+            {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+    }
+}
+
+impl Workbench {
+    /// Carries `run` out, called `name` in words ("Auto-unwrap"), as one
+    /// undo step, away from the interface thread: on a workbench of its
+    /// own holding a copy of the document, with the selection, mode and UV
+    /// settings as they are now. `run` does what it always did there,
+    /// notes and all. What is quick lands before this returns.
+    ///
+    /// The selected objects are protected meanwhile.
+    pub(super) fn do_away(
+        &mut self,
+        name: impl Into<String>,
+        run: impl FnOnce(&mut Workbench) + Send + 'static,
+    ) {
+        let name = name.into();
+        if let Some(work) = &self.long_work.command {
+            self.note = Some(crate::trf!(
+                "{} is still being worked out: wait for it, or press Stop here.",
+                work.name
+            ));
+            return;
+        }
+        if self.document.is_held() {
+            self.note = Some(crate::trf!(
+                "Couldn't do that: {}.",
+                scene::SceneError::Held
+            ));
+            return;
+        }
+        let ids: BTreeSet<ObjectId> = self.document.selection().into_iter().collect();
+        let mut desk = self.desk();
+        let targets: Vec<ObjectId> = ids.iter().copied().collect();
+        let first = self.long_work.first.clone();
+        let task = Task::start(move || {
+            first.run();
+            run(&mut desk);
+            // The shapes too, so the window has nothing left to work out.
+            for id in targets {
+                if mesh::watch::stopped() {
+                    break;
+                }
+                desk.document.scene().evaluated(id);
+            }
+            Box::new(Outcome {
+                note: desk.note.take(),
+                report: desk.auto_report.take(),
+                seen: std::mem::take(&mut desk.player_seen),
+                document: std::mem::take(&mut desk.document),
+            })
+        });
+        let protection = self.document.protect(Protected {
+            shapes: ids,
+            why: crate::trf!(
+                "{} is still being worked out from it. Wait for that, or press Stop in the status bar",
+                name
+            ),
+            ..Protected::default()
+        });
+        self.long_work.command = Some(CommandWork {
+            name,
+            task,
+            protection,
+            after: self.document.last_step(),
+        });
+        self.take_command(self.long_work.patience);
+    }
+
+    /// A workbench for a command to run on away from the interface.
+    fn desk(&mut self) -> Workbench {
+        let mut info = self.info.clone();
+        // It looks at no scripts and no files.
+        info.script_library = None;
+        let mut desk = Workbench::new(info, None);
+        desk.document = self.document.copy_for_work();
+        desk.mode = self.mode;
+        desk.uv_settings = self.uv_settings;
+        desk.player_seen = std::mem::take(&mut self.player_seen);
+        self.player_seen = desk.player_seen.clone();
+        desk.note = None;
+        desk
+    }
+
+    /// Takes in the command under way if it is done, waiting `patience`.
+    fn take_command(&mut self, patience: Duration) {
+        let Some(done) = self
+            .long_work
+            .command
+            .as_ref()
+            .and_then(|work| work.task.finished(patience))
+        else {
+            return;
+        };
+        let Some(work) = self.long_work.command.take() else {
+            return;
+        };
+        self.document.unprotect(work.protection);
+        let outcome = match done {
+            Ok(outcome) => *outcome,
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't do {}: {}.", work.name, why));
+                return;
+            }
+        };
+        self.player_seen = outcome.seen;
+        match self.document.land(outcome.document) {
+            Ok(_) => {
+                if outcome.note.is_some() {
+                    self.note = outcome.note;
+                }
+                if outcome.report.is_some() {
+                    self.auto_report = outcome.report;
+                }
+            }
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            }
+        }
+    }
+
+    /// Each frame, for every tab, shown or not: takes in the work that is
+    /// done, and looks again soon while some isn't.
+    pub(crate) fn poll_long_work(&mut self, ctx: &egui::Context) {
+        if !self.long_work.busy() && self.long_work.waiting.is_empty() {
+            return;
+        }
+        if !self.document.is_held() {
+            self.take_paint(Duration::ZERO);
+            // A drag builds on the last step: nothing comes between.
+            let dragging = ctx.input(|i| i.pointer.any_down() || i.pointer.any_released());
+            if !dragging {
+                self.take_command(Duration::ZERO);
+            }
+        }
+        if self.long_work.busy() || !self.long_work.waiting.is_empty() {
+            ctx.request_repaint_after(LOOK_EVERY);
+        }
+    }
+
+    /// The status bar's part for long work: what is being done and how
+    /// far it is, and Stop. Drawn from the right, as a running script's.
+    /// Whether anything is shown.
+    pub(super) fn long_work_status(&mut self, ui: &mut Ui) -> bool {
+        let Some((name, help, doing, share)) = self.long_work_shown() else {
+            return false;
+        };
+        if ui.small_button(tr("Stop")).on_hover_text(help).clicked() {
+            self.stop_long_work();
+        }
+        let words = if doing.is_empty() || doing == name {
+            crate::trf!("{}…", name)
+        } else {
+            crate::trf!("{}: {}…", name, doing)
+        };
+        ui.add(
+            egui::ProgressBar::new(share)
+                .desired_width(120.0)
+                .show_percentage(),
+        );
+        ui.label(egui::RichText::new(words).weak());
+        ui.add(egui::Spinner::new().size(12.0));
+        true
+    }
+
+    /// The work the status bar shows: its name, what Stop does, what it is
+    /// doing now and how far it is.
+    fn long_work_shown(&self) -> Option<(String, String, String, f32)> {
+        let command = self.long_work.command.as_ref().map(|work| {
+            let help = crate::trf!("Stop {}: everything stays as it was", work.name);
+            (work.name.clone(), help, work.task.age(), work.task.watch())
+        });
+        let paint = self.long_work.paint.first().map(|work| {
+            let help = tr(
+                "Stop: the paint stays where it is on the texture, and the change that moved its \
+                 polygons stays too (Ctrl + Z takes that back)",
+            )
+            .to_string();
+            (
+                work.name().to_string(),
+                help,
+                work.task.age(),
+                work.task.watch(),
+            )
+        });
+        let (name, help, age, watch) = command.or(paint)?;
+        (age >= SHOW_AFTER).then(|| (name, help, watch.doing(), watch.share()))
+    }
+
+    /// Stop in the status bar: ends the work shown there and keeps
+    /// nothing of it.
+    pub(super) fn stop_long_work(&mut self) {
+        if self.stop_command() {
+            return;
+        }
+        if !self.long_work.paint.is_empty() {
+            let work = self.long_work.paint.remove(0);
+            self.stop_paint(work);
+            self.note = Some(
+                tr("Stopped: the paint stays where it was on the texture. Ctrl + Z takes the change back.")
+                    .to_string(),
+            );
+        }
+    }
+
+    /// Ends the command under way, if any. Whether there was one.
+    fn stop_command(&mut self) -> bool {
+        let Some(work) = self.long_work.command.take() else {
+            return false;
+        };
+        self.document.unprotect(work.protection);
+        self.note = Some(crate::trf!("Stopped {}: nothing changed.", work.name));
+        true
+    }
+
+    /// Before an undo: the newest thing done goes first. A command still
+    /// under way, with nothing done since, is that; its stopping is the
+    /// undo, and what it was is returned. Paint still following the last
+    /// step stops with it (and follows it again if it is redone).
+    pub(super) fn undo_long_work(&mut self) -> Option<String> {
+        let last = self.document.last_step();
+        if let Some(work) = &self.long_work.command
+            && work.after == last
+        {
+            let name = work.name.clone();
+            self.stop_command();
+            return Some(name);
+        }
+        self.paint_goes_back(last);
+        None
+    }
+
+    /// Holds back the saves and exports among `actions` while the paint is
+    /// behind its shapes, and hands on those that waited once it isn't.
+    pub(super) fn hold_for_paint(&mut self, actions: &mut Vec<WorkbenchAction>) {
+        if !self.long_work.paint_is_behind() {
+            actions.append(&mut self.long_work.waiting);
+            return;
+        }
+        let mut kept = Vec::new();
+        for action in std::mem::take(actions) {
+            if waits_for_paint(&action) {
+                if !self.long_work.waiting.contains(&action) {
+                    self.long_work.waiting.push(action);
+                }
+                self.note = Some(
+                    tr("The paint is still being moved: that starts by itself once it's done.")
+                        .to_string(),
+                );
+            } else {
+                kept.push(action);
+            }
+        }
+        *actions = kept;
+    }
+
+    /// Whether the document is between a change and the paint that belongs
+    /// to it: a backup copy or an emergency copy made now would keep the
+    /// one without the other.
+    pub fn paint_is_behind(&self) -> bool {
+        self.long_work.paint_is_behind()
+    }
+
+    /// Ends all long work, keeping nothing of it (another project takes
+    /// this one's place).
+    pub(super) fn forget_long_work(&mut self) {
+        let patience = self.long_work.patience;
+        let first = self.long_work.first.clone();
+        self.long_work = LongWork {
+            patience,
+            first,
+            ..LongWork::default()
+        };
+    }
+}
+
+/// Whether `action` writes the project's paint to a file.
+fn waits_for_paint(action: &WorkbenchAction) -> bool {
+    matches!(
+        action,
+        WorkbenchAction::Save { .. }
+            | WorkbenchAction::Export(_)
+            | WorkbenchAction::ExportToTarget(_)
+            | WorkbenchAction::ExportKit(_)
+    )
+}
