@@ -123,6 +123,9 @@ fn a_file_being_read_can_be_stopped_and_new_waits_for_it() {
     let workbench = &mut harness.state_mut().workbench;
     workbench.saved(path("crate.avtl"));
     workbench.file_work_started(FileWork::Importing(path("statue.obj")));
+    // Just begun, however long this machine takes over a frame.
+    let now = std::time::Instant::now();
+    workbench.file.reading_since = Some(now + std::time::Duration::from_secs(600));
     harness.step();
     assert!(harness.query_by_label("Importing statue.obj…").is_some());
     assert!(harness.query_by_label("Stop").is_none(), "not at once");
@@ -130,6 +133,7 @@ fn a_file_being_read_can_be_stopped_and_new_waits_for_it() {
     harness.step();
     let workbench = &harness.state().workbench;
     assert!(workbench.note().unwrap().contains("Try again"));
+    harness.state_mut().workbench.file.reading_since = Some(now);
     std::thread::sleep(std::time::Duration::from_millis(300));
     harness.step();
     harness.get_by_label("Stop").click();

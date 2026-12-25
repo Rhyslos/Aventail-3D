@@ -944,8 +944,13 @@ fn the_window_opens_before_its_numbers_are_in() {
     use crate::background::ANSWER_WAIT;
     let mut harness = fresh();
     ANSWER_WAIT.set(std::time::Duration::ZERO);
-    // The numbers are looked for on the frame after they were asked.
-    file_entry(&mut harness, "Export…");
+    // Opened a frame at a time: with its wheel turning while it counts, the
+    // window doesn't come to rest.
+    main_menu(&harness, "File").click();
+    harness.run();
+    harness.get_by_label("Export…").click();
+    harness.step();
+    harness.step();
     let counting = |harness: &super::modelling_tests::H| {
         harness
             .query_by_label_contains("Counting what goes out")
