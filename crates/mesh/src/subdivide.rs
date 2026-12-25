@@ -22,8 +22,10 @@
 //! used up by the levels). UVs are smoothed too, as their own surface, so
 //! they stay a smooth fit to the shape: where UVs are split (a seam) the
 //! border is smoothed along itself and each side keeps to its own, and a
-//! UV corner with one polygon stays put (Blender's "keep corners"). Point
-//! values and other corner values aren't carried.
+//! UV corner with one polygon stays put (Blender's "keep corners"). Every
+//! other UV set (a lightmap, say) is smoothed the same way. Vertex colours
+//! are blended evenly across each polygon, so a painted corner keeps its
+//! colour. Point values and other corner values aren't carried.
 
 mod step;
 #[cfg(test)]
@@ -33,8 +35,9 @@ use crate::attributes::{AttributeValues, Domain, Value};
 use crate::attributes::{SEAM, UV};
 use crate::crease::CREASE;
 use crate::{EdgeKey, Mesh, VertexId};
-use glam::{Vec2, Vec3};
+use glam::{Vec2, Vec3, Vec4};
 use std::collections::HashMap;
+use std::hash::Hash;
 use step::{ALWAYS, Layout, step};
 use words::{tr, trf};
 
@@ -166,6 +169,10 @@ struct Cage {
     marks: Vec<u8>,
     /// The UVs, welded: their values and each corner's.
     uvs: Option<(Vec<Vec2>, Layout)>,
+    /// The other UV sets, by their layers' names, welded alike.
+    sets: Vec<(String, (Vec<Vec2>, Layout))>,
+    /// The vertex colours, welded alike.
+    colours: Option<(Vec<Vec4>, Layout)>,
     /// Each polygon's polygon in the original mesh (its slot number).
     face_from: Vec<u32>,
 }
@@ -248,7 +255,21 @@ impl Cage {
         }
         layout.starts.push(layout.corners.len() as u32);
         uv_layout.starts.push(uv_layout.corners.len() as u32);
+        let sets = crate::uv_sets::other_layers(mesh)
+            .into_iter()
+            .map(|(name, values)| {
+                let near = |uv: Vec2| [(uv.x * 1e5).round() as i64, (uv.y * 1e5).round() as i64];
+                let real = |uv: Vec2| if uv.is_finite() { uv } else { Vec2::ZERO };
+                (name, welded(mesh, &layout, |c| real(values[c]), near))
+            })
+            .collect();
+        let colours = crate::colours::layer(mesh).map(|values| {
+            let near = |c: Vec4| c.to_array().map(|x| (x * 255.0).round() as i64);
+            welded(mesh, &layout, |c| values[c], near)
+        });
         Ok(Self {
+            sets,
+            colours,
             points,
             layout,
             sharp,
@@ -281,6 +302,17 @@ impl Cage {
                 uvs.as_ref().map(uv_step),
             ),
         };
+        let sets = self
+            .sets
+            .iter()
+            .map(|(name, set)| (name.clone(), uv_step(set)))
+            .collect();
+        // Colours blend evenly: every edge kept sharp keeps every corner's
+        // colour, and the middles between them are their averages.
+        let colours = self.colours.as_ref().map(|(values, layout)| {
+            let s = step(values, layout, &vec![ALWAYS; self.sharp.len()], true);
+            (s.values, s.layout)
+        });
         let marks = stepped
             .edge_from
             .iter()
@@ -298,6 +330,8 @@ impl Cage {
             sharp: stepped.sharp,
             marks,
             uvs,
+            sets,
+            colours,
             face_from,
         }
     }
@@ -351,18 +385,24 @@ impl Cage {
                 }
             }
         }
-        if let Some((values, layout)) = &self.uvs {
-            let list: Vec<Vec2> = kept_faces
+        fn listed<T: Copy>(faces: &[usize], (values, layout): &(Vec<T>, Layout)) -> Vec<T> {
+            faces
                 .iter()
                 .flat_map(|f| layout.range(*f))
                 .map(|c| values[layout.corners[c] as usize])
-                .collect();
+                .collect()
+        }
+        let uvs = self.uvs.iter().map(|set| (UV, set));
+        for (name, set) in uvs.chain(self.sets.iter().map(|(n, set)| (n.as_str(), set))) {
             let _ = mesh.set_attribute_values(
-                UV,
+                name,
                 Domain::Corner,
                 Value::Vec2(Vec2::ZERO),
-                AttributeValues::Vec2(list),
+                AttributeValues::Vec2(listed(&kept_faces, set)),
             );
+        }
+        if let Some(colours) = &self.colours {
+            crate::colours::set_layer(&mut mesh, listed(&kept_faces, colours));
         }
         if !seams.is_empty() || original.attribute_values(SEAM).is_some() {
             let _ = mesh.set_attribute_values(
@@ -387,6 +427,33 @@ impl Cage {
         carry_face_values(original, &mut mesh, &from);
         mesh
     }
+}
+
+/// A value at every corner of `mesh`, those of one point that are `near`ly
+/// the same made one: the values, and each corner's in `points`' order.
+fn welded<T: Copy, K: Hash + Eq>(
+    mesh: &Mesh,
+    points: &Layout,
+    value: impl Fn(usize) -> T,
+    near: impl Fn(T) -> K,
+) -> (Vec<T>, Layout) {
+    let (starts, _) = mesh.face_layout();
+    let mut values = Vec::new();
+    let mut corners = Vec::with_capacity(points.corners.len());
+    let mut index: HashMap<(u32, K), u32> = HashMap::new();
+    let flat = mesh.faces().flat_map(|(face, list)| {
+        let start = starts[face.get() as usize] as usize;
+        start..start + list.len()
+    });
+    for (c, point) in flat.zip(&points.corners) {
+        let v = value(c);
+        corners.push(*index.entry((*point, near(v))).or_insert_with(|| {
+            values.push(v);
+            (values.len() - 1) as u32
+        }));
+    }
+    let starts = points.starts.clone();
+    (values, Layout { starts, corners })
 }
 
 /// Gives each polygon of `mesh` the polygon values (every polygon layer)

@@ -32,12 +32,18 @@
 //! join into four-sided polygons again. Polygon values (materials) come
 //! from the polygon each triangle was cut from; hard edges, seams and
 //! creases stay on the edges that are left (carried along a kept line as
-//! it shortens); UVs stay on their corners. Point values and other corner
-//! values aren't carried. Loose points are left out.
+//! it shortens); UVs stay on their corners. The other UV sets (a lightmap)
+//! and vertex colours come along (`carried`): where another set alone is
+//! cut counts as a seam too, and a triangle never takes values from across
+//! a cut. Point values and other corner values aren't carried. Loose points
+//! are left out.
 //!
 //! **Deterministic:** the same shape and settings give the same mesh,
 //! point for point.
 
+mod carried;
+#[cfg(test)]
+mod carried_tests;
 mod collapse;
 mod output;
 mod quadric;
@@ -336,6 +342,10 @@ pub struct Decimator {
     best: Vec<Option<Best>>,
     version: Vec<u32>,
     heap: BinaryHeap<Entry>,
+    /// The other UV sets and the vertex colours, if there are any.
+    carried: Option<carried::Carried>,
+    /// Where each corner of the shape's list of corners is, for `carried`.
+    corner_point: Vec<u32>,
     /// How much a collapse's length counts, to break ties between costs
     /// of nothing (flat areas) in favour of short edges: even triangles.
     tie: f64,

@@ -657,12 +657,17 @@ impl<'a> Finder<'a> {
     }
 
     /// Whether every element is still exactly the one recorded.
+    ///
+    /// Older files' elements count as the ones recorded when their points
+    /// are, as they always did, though an edit below may have cut them: a
+    /// project that opens must show what it showed.
     fn all_as_recorded(&self) -> bool {
         self.direct.iter().all(|d| *d)
-            && (0..self.anchors.element_count()).all(|i| {
-                self.as_recorded(i)
-                    .is_some_and(|c| self.through(i, &c).is_some())
-            })
+            && (self.anchors.base.is_none()
+                || (0..self.anchors.element_count()).all(|i| {
+                    self.as_recorded(i)
+                        .is_some_and(|c| self.through(i, &c).is_some())
+                }))
     }
 
     /// The element through exactly these points, if there is one (`i`: the

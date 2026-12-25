@@ -81,6 +81,15 @@ pub fn values(mesh: &Mesh, name: &str) -> Option<Vec<Vec2>> {
     }
 }
 
+/// Every set but the active one, as its layer's name and its UVs, one per
+/// corner: for carrying them onto a shape made from this one.
+pub(crate) fn other_layers(mesh: &Mesh) -> Vec<(String, Vec<Vec2>)> {
+    other_names(mesh)
+        .into_iter()
+        .filter_map(|name| Some((format!("{SET_PREFIX}{name}"), values(mesh, &name)?)))
+        .collect()
+}
+
 /// The first set that isn't active, the lightmap first: the one exported
 /// as the second UV set (glTF `TEXCOORD_1`, Godot's UV2).
 pub fn second(mesh: &Mesh) -> Option<String> {

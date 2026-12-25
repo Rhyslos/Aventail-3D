@@ -30,7 +30,8 @@
 //! faces, into the square above it, so the shape's own UVs stay as they
 //! were), with seams round each island. **Materials:** a strut takes the
 //! material of the first polygon along its edge, a joint of the first
-//! polygon round its point.
+//! polygon round its point. **Vertex colours** come from the nearest place
+//! on the shape; its other UV sets have nothing to give the struts.
 //!
 //! The pieces overlap at the joints (they aren't welded into one
 //! surface): each is closed, which renders, bakes and exports cleanly,
@@ -223,6 +224,7 @@ pub fn struts(input: &Mesh, options: &StrutsOptions, most: usize) -> Result<Mesh
     }
     give_materials(&mut out, input, &pieces, &made);
     give_uvs(&mut out, &pieces, &made, kept_corners, options.keep_faces);
+    crate::colours::from_nearest(input, &mut out, kept_corners);
     for (piece, made) in pieces.iter().zip(&made) {
         for (a, b) in made.hard_edges(piece) {
             out.set_hard(a, b, true);
