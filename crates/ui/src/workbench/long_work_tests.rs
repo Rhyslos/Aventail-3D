@@ -537,6 +537,69 @@ fn undoing_the_change_ends_its_paint_and_redoing_it_starts_it_again() {
 }
 
 #[test]
+fn selecting_something_doesnt_come_between_a_change_and_its_paint() {
+    let (mut harness, cube, _, gate, [before, after]) = paint_behind();
+    bench(&mut harness).document.clear_selection();
+    harness.step();
+    undo(&mut harness);
+    assert!(harness.state().workbench.paint_is_behind(), "still at it");
+    let_go(&mut harness, &gate);
+    assert!(set(&harness) == after);
+    // Work that starts after a selection belongs to the change too.
+    undo(&mut harness);
+    assert!(Arc::ptr_eq(&set(&harness), &before));
+    let mesh = harness.state().workbench.document.scene().evaluated(cube);
+    let faces = mesh.unwrap().mesh.faces().map(|(f, _)| f).collect();
+    let doc = &mut bench(&mut harness).document;
+    doc.execute(Command::Record {
+        id: cube,
+        operation: Operation::TransformUvs {
+            faces,
+            points: Vec::new(),
+            transform: glam::Affine2::from_translation(glam::Vec2::new(0.1, 0.0)),
+            anchors: None,
+        },
+    })
+    .unwrap();
+    doc.clear_selection();
+    harness.step();
+    let_go(&mut harness, &gate);
+    assert!(set(&harness) == after);
+    undo(&mut harness);
+    assert!(set(&harness) == after, "only the selection is undone");
+    undo(&mut harness);
+    assert!(Arc::ptr_eq(&set(&harness), &before));
+}
+
+#[test]
+fn paint_waits_for_a_script_and_then_follows() {
+    let (mut harness, cube, _) = painted_cube();
+    let before = set(&harness);
+    move_uvs(&mut harness, cube, 0.1).unwrap();
+    harness.run_steps(3);
+    undo(&mut harness);
+    let mesh = harness.state().workbench.document.scene().evaluated(cube);
+    let faces = mesh.unwrap().mesh.faces().map(|(f, _)| f).collect();
+    let doc = &mut bench(&mut harness).document;
+    doc.execute(Command::Record {
+        id: cube,
+        operation: Operation::TransformUvs {
+            faces,
+            points: Vec::new(),
+            transform: glam::Affine2::from_translation(glam::Vec2::new(0.1, 0.0)),
+            anchors: None,
+        },
+    })
+    .unwrap();
+    doc.hold();
+    harness.run_steps(3);
+    assert!(Arc::ptr_eq(&set(&harness), &before));
+    bench(&mut harness).document.release();
+    harness.run_steps(3);
+    assert!(set(&harness) != before, "it followed");
+}
+
+#[test]
 fn stopping_leaves_the_paint_and_the_change() {
     let (mut harness, cube, _, gate, [before, _]) = paint_behind();
     std::thread::sleep(Duration::from_millis(300));

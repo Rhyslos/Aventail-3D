@@ -287,7 +287,14 @@ impl Workbench {
                 self.take_command(Duration::ZERO);
             }
         }
-        if self.long_work.busy() || !self.long_work.waiting.is_empty() {
+        // What waited for the paint goes now, by way of the scripts that run
+        // at its moment (decision 0309).
+        if !self.long_work.paint_is_behind() {
+            let mut ready = std::mem::take(&mut self.long_work.waiting);
+            self.hold_for_moments(&mut ready);
+            self.scripts.moments.released.append(&mut ready);
+        }
+        if self.long_work.busy() {
             ctx.request_repaint_after(LOOK_EVERY);
         }
     }
@@ -385,10 +392,10 @@ impl Workbench {
     }
 
     /// Holds back the saves and exports among `actions` while the paint is
-    /// behind its shapes, and hands on those that waited once it isn't.
+    /// behind its shapes: they are handed on once it isn't
+    /// ([`Self::poll_long_work`], in a tab not in use too).
     pub(super) fn hold_for_paint(&mut self, actions: &mut Vec<WorkbenchAction>) {
         if !self.long_work.paint_is_behind() {
-            actions.append(&mut self.long_work.waiting);
             return;
         }
         let mut kept = Vec::new();

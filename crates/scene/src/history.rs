@@ -223,6 +223,17 @@ impl History {
         self.undo.back().map(|k| k.step.number.0)
     }
 
+    /// The number of the last step that can be undone that changed the
+    /// scene, not only what is selected.
+    pub(crate) fn last_change(&self) -> Option<u64> {
+        let changed = |k: &&Kept| !k.step.edits.is_empty();
+        self.undo
+            .iter()
+            .rev()
+            .find(changed)
+            .map(|k| k.step.number.0)
+    }
+
     /// Whether step `number` is among those that can be undone.
     pub(crate) fn has(&self, number: u64) -> bool {
         self.undo.iter().rev().any(|k| k.step.number.0 == number)

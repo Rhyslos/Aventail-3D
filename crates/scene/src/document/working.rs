@@ -173,6 +173,13 @@ impl Document {
         self.history.last_number().map(StepId)
     }
 
+    /// The last step that can be undone that changed the scene, not only
+    /// what is selected: the one that what a change brings with it belongs
+    /// to.
+    pub fn last_change(&self) -> Option<StepId> {
+        self.history.last_change().map(StepId)
+    }
+
     /// Whether `step` is among those that can be undone.
     pub fn has_step(&self, step: StepId) -> bool {
         self.history.has(step.0)

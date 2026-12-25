@@ -125,6 +125,11 @@ impl Workbench {
     /// button is held), each frame after the drawing is made. Whether any
     /// paint changed (the views show it from the next frame).
     pub(super) fn follow_paint(&mut self, drawing: &SceneDrawing, button_down: bool) -> bool {
+        // While a script works on the project nothing changes it: looked at
+        // once it is done.
+        if self.document.is_held() {
+            return false;
+        }
         let revision = self.document.revision();
         let settled = self
             .following
@@ -250,7 +255,7 @@ impl Workbench {
         });
         self.long_work.paint.push(PaintWork {
             material,
-            step: self.document.last_step(),
+            step: self.document.last_change(),
             set,
             from: from_key,
             key,

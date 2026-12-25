@@ -188,6 +188,11 @@ fn a_result_joins_the_step_that_brought_it_about() {
     })
     .unwrap();
     let step = doc.last_step().unwrap();
+    assert_eq!(doc.last_change(), Some(step));
+    doc.clear_selection();
+    assert_ne!(doc.last_step(), Some(step), "a step of its own");
+    assert_eq!(doc.last_change(), Some(step), "that changed nothing");
+    doc.undo().unwrap();
     let other = create(&mut doc, PrimitiveKind::Sphere);
     assert_ne!(doc.last_step(), Some(step));
     let memory = doc.history_memory();

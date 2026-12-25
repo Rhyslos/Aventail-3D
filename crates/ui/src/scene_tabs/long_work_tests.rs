@@ -122,12 +122,17 @@ fn a_save_before_closing_waits_for_the_paint() {
     harness.run_steps(5);
     let save = (first, WorkbenchAction::Save { path: None });
     assert!(!harness.state().actions.contains(&save), "it waits");
+    // Looking at another tab meanwhile doesn't lose it.
+    tab(&harness, "Untitled 2").click();
+    harness.run_steps(3);
+    assert_ne!(harness.state().tabs.active_id(), first);
     gate.store(true, Relaxed);
     until(&mut harness, |h| h.state().actions.contains(&save));
     let bench = harness.state_mut().tabs.get_mut(first).unwrap();
     let set = bench.document().scene().paint().set("Default").unwrap();
     assert_eq!(set.size, 1024, "the paint is in it");
     bench.saved("/work/crate.avtl".into());
+    harness.state_mut().tabs.switch_to(first);
     harness.run_steps(3);
     assert!(harness.state().tabs.get(first).is_none(), "and it closes");
 }
