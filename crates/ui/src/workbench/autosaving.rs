@@ -37,9 +37,9 @@ impl Workbench {
     /// the tab in use until now, still has to ask: they are asked where
     /// the person is.
     pub(crate) fn take_recovery_from(&mut self, other: &mut Workbench) {
-        self.recovery
-            .offers
-            .append(&mut std::mem::take(&mut other.recovery).offers);
+        let mut asked = std::mem::take(&mut other.recovery);
+        self.recovery.answered += asked.answered;
+        self.recovery.offers.append(&mut asked.offers);
     }
 
     /// Whether the question about work left by a crash is showing.

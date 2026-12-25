@@ -168,6 +168,9 @@ pub struct RecoveryOffer {
     pub folder: PathBuf,
     /// The project it had open, if that had been saved somewhere.
     pub project: Option<PathBuf>,
+    /// What its tab was called and how many objects it held, if the app
+    /// that left it noted that.
+    pub held: Option<(String, usize)>,
     /// Its copies, newest first.
     pub copies: Vec<RecoveryCopy>,
     /// Whether a copy was left out because restoring it closed the app.
@@ -201,8 +204,30 @@ pub(crate) enum RecoveryAnswer {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RecoveryQuestion {
     pub(crate) offers: Vec<RecoveryOffer>,
+    /// How many offers of the same start have been answered already, to
+    /// say "2 of 3" (the same words twice looked as if the first Restore
+    /// had failed).
+    pub(crate) answered: usize,
     /// Which copy of the first offer is chosen.
     chosen: usize,
+}
+
+/// What an offer's work was: the project's file or the unsaved tab's name,
+/// and how much it held.
+fn what_was_open(offer: &RecoveryOffer) -> String {
+    let name = match (&offer.project, &offer.held) {
+        (Some(p), _) => p.file_name().map_or_else(
+            || p.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        ),
+        (None, Some((name, _))) => crate::trf!("{}, never saved", name),
+        (None, None) => tr("an unsaved scene").to_string(),
+    };
+    match &offer.held {
+        Some((_, 1)) => crate::trf!("{} (1 object)", name),
+        Some((_, n)) => crate::trf!("{} ({} objects)", name, n),
+        None => name,
+    }
 }
 
 /// The window's title (also how tests find it).
@@ -215,6 +240,7 @@ impl RecoveryQuestion {
         let offer = self.offers.first()?.clone();
         let now = SystemTime::now();
         let mut answer = None;
+        let (number, many) = (self.answered + 1, self.answered + self.offers.len());
         let chosen = &mut self.chosen;
         crate::dialog::Dialog::new(tr(RECOVERY_TITLE), 480.0)
             .id("recover_unsaved_work")
@@ -222,15 +248,13 @@ impl RecoveryQuestion {
             .show(ctx, |d| {
                 d.header(false, |_| {});
                 d.body(|ui| {
-                    let what = offer.project.as_ref().map_or_else(
-                        || tr("an unsaved scene").to_string(),
-                        |p| {
-                            p.file_name().map_or_else(
-                                || p.display().to_string(),
-                                |n| n.to_string_lossy().into(),
-                            )
-                        },
-                    );
+                    let what = what_was_open(&offer);
+                    if many > 1 {
+                        ui.label(
+                            egui::RichText::new(crate::trf!("Project {} of {}", number, many))
+                                .strong(),
+                        );
+                    }
                     ui.label(crate::trf!("The app closed without saving your work on {}. Backup copies were \
                          kept:", what));
                     ui.add_space(2.0);
@@ -249,7 +273,17 @@ impl RecoveryQuestion {
                             tr("One newer copy is left out: restoring it closed the app last time."),
                         );
                     }
-                    crate::dialog::help(ui, tr("Enter: restore the chosen copy"));
+                    if many > number {
+                        crate::dialog::help(
+                            ui,
+                            tr("Restored work opens in a tab of its own; the next project is asked \
+                                about after this one."),
+                        );
+                    }
+                    crate::dialog::help(
+                        ui,
+                        tr("Enter: restore the chosen copy. Discard deletes the copies for good."),
+                    );
                 });
                 d.footer(None, |ui| {
                     if crate::dialog::main_button(ui, tr("Restore"))
@@ -290,6 +324,11 @@ impl RecoveryQuestion {
         }
         let answer = answer?;
         self.offers.remove(0);
+        self.answered = if self.offers.is_empty() {
+            0
+        } else {
+            self.answered + 1
+        };
         self.chosen = 0;
         Some((offer, answer))
     }
