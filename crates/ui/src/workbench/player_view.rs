@@ -80,7 +80,7 @@ pub(crate) type SeenMap = Arc<BTreeMap<FaceId, Seen>>;
 
 /// What the player sees of each shown object, made for one shape and one
 /// view and kept until either changes.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct PlayerSeen {
     view: Option<PlayerView>,
     by: HashMap<ObjectId, (Arc<scene::Mesh>, SeenMap)>,

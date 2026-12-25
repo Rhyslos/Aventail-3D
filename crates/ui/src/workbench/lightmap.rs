@@ -62,6 +62,10 @@ impl Workbench {
     /// them the lightmap, are left out and named in the note; with only
     /// those, nothing is recorded.
     pub(crate) fn run_make_lightmap(&mut self) {
+        self.do_away(tr(MAKE_LIGHTMAP_LABEL), Self::make_lightmap_here);
+    }
+
+    pub(super) fn make_lightmap_here(&mut self) {
         let size = self.uv_settings.lightmap_size;
         let padding = self.uv_settings.lightmap_padding.clamp(1, 64);
         let shapes: Vec<_> = self

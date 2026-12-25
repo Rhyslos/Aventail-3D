@@ -22,6 +22,7 @@ use mesh::edit::{self, Bend, BevelShape, ExtrudeShape, Grouping, Outcome, SlitLi
 use mesh::{Anchors, EdgeKey, FaceId, Mesh, VertexId};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use words::{text, tr, trf};
 
 /// The name of the layer edits go into until layers can be managed.
@@ -2720,9 +2721,12 @@ fn evaluate_layer(
             mesh: Arc::clone(below),
             previous: None,
             warnings: Vec::new(),
+            took: Duration::ZERO,
         };
         return (cached, 0);
     }
+    let started = Instant::now();
+    let mut took_before = Duration::ZERO;
     // Where to start: after the longest run of operations that is still
     // the same, from the nearest shape the cache kept (none, all but the
     // last, or all of them).
@@ -2746,6 +2750,7 @@ fn evaluate_layer(
             };
             match resume {
                 Some((mesh, from, kept_previous)) => {
+                    took_before = old.took;
                     let warnings = old
                         .warnings
                         .into_iter()
@@ -2773,6 +2778,7 @@ fn evaluate_layer(
             mesh,
             previous,
             warnings,
+            took: took_before + started.elapsed(),
         },
         applied,
     )
@@ -2788,6 +2794,7 @@ fn evaluate_layers(
     from: usize,
     mut first: Option<CachedLayer>,
     out: &mut Vec<CachedLayer>,
+    put_by: &[PutBy],
     context: &EvalContext,
 ) -> usize {
     let mut below = out
@@ -2795,6 +2802,16 @@ fn evaluate_layers(
         .map_or_else(|| Arc::clone(input), |l| Arc::clone(&l.mesh));
     let mut applied = 0;
     for (index, layer) in layers.iter().enumerate().skip(from) {
+        // As it was before an undo, say.
+        if let Some(kept) = put_by
+            .iter()
+            .find(|p| p.index == index && Arc::ptr_eq(&p.below, &below) && p.cached.layer == *layer)
+        {
+            first = None;
+            below = Arc::clone(&kept.cached.mesh);
+            out.push(kept.cached.clone());
+            continue;
+        }
         let (cached, count) = evaluate_layer(&below, index, layer, first.take(), context);
         applied += count;
         below = Arc::clone(&cached.mesh);
@@ -2826,7 +2843,24 @@ struct CachedLayer {
     /// changing the last edit starts from here (decision 0042).
     previous: Option<Arc<Mesh>>,
     warnings: Vec<StackWarning>,
+    /// How long working it out took, from the shape below.
+    took: Duration,
 }
+
+/// A layer's result kept after the layer changed, because it took long to
+/// work out: undo, then redo, finds it again (decision 0330).
+#[derive(Debug, Clone)]
+struct PutBy {
+    index: usize,
+    /// The shape it was worked out on.
+    below: Arc<Mesh>,
+    cached: CachedLayer,
+}
+
+/// A layer that took this long to work out is put by when it changes.
+const WORTH_KEEPING: Duration = Duration::from_millis(50);
+/// How many results are put by for an object, the newest.
+const PUT_BY: usize = 4;
 
 /// One object's cached evaluation.
 #[derive(Debug, Clone)]
@@ -2839,9 +2873,38 @@ struct CachedObject {
     base_mesh: Arc<Mesh>,
     layers: Vec<CachedLayer>,
     last: Rebuilt,
+    put_by: Vec<PutBy>,
 }
 
 impl CachedObject {
+    /// Keeps those of `old`, the results of the layers from `from` up
+    /// until now, that took long to work out.
+    fn put_by(&mut self, from: usize, old: &[CachedLayer]) {
+        let mut below = self
+            .layers
+            .last()
+            .map_or_else(|| Arc::clone(&self.base_mesh), |l| Arc::clone(&l.mesh));
+        for (i, cached) in old.iter().enumerate() {
+            let (index, on) = (
+                from + i,
+                std::mem::replace(&mut below, Arc::clone(&cached.mesh)),
+            );
+            if cached.took < WORTH_KEEPING {
+                continue;
+            }
+            self.put_by.retain(|p| {
+                !(p.index == index && Arc::ptr_eq(&p.below, &on) && p.cached.layer == cached.layer)
+            });
+            self.put_by.push(PutBy {
+                index,
+                below: on,
+                cached: cached.clone(),
+            });
+        }
+        let more = self.put_by.len().saturating_sub(PUT_BY);
+        self.put_by.drain(..more);
+    }
+
     fn result(&self) -> Evaluated {
         Evaluated {
             mesh: self
@@ -2906,13 +2969,15 @@ impl StackCache {
             }
             // The changed layer itself can start from its checkpoints; the
             // layers above it sit on a new shape and start over.
-            let mut old = entry.layers.split_off(first_changed).into_iter();
+            let old = entry.layers.split_off(first_changed);
+            entry.put_by(first_changed, &old);
             let operations = evaluate_layers(
                 &entry.base_mesh.clone(),
                 &stack.layers,
                 first_changed,
-                old.next(),
+                old.into_iter().next(),
                 &mut entry.layers,
+                &entry.put_by,
                 context,
             );
             entry.last = Rebuilt::From {
@@ -2927,7 +2992,15 @@ impl StackCache {
             return None;
         };
         let mut layers = Vec::new();
-        evaluate_layers(&base_mesh, &stack.layers, 0, None, &mut layers, context);
+        evaluate_layers(
+            &base_mesh,
+            &stack.layers,
+            0,
+            None,
+            &mut layers,
+            &[],
+            context,
+        );
         let entry = CachedObject {
             base: base.clone(),
             profile: profile.cloned(),
@@ -2935,6 +3008,7 @@ impl StackCache {
             base_mesh,
             layers,
             last: Rebuilt::Everything,
+            put_by: Vec::new(),
         };
         let result = entry.result();
         self.entries.insert(id, entry);
@@ -3023,6 +3097,7 @@ impl StackCache {
             mesh,
             previous: Some(below),
             warnings: Vec::new(),
+            took: Duration::ZERO,
         });
         true
     }
@@ -3071,6 +3146,17 @@ impl SharedCache {
     pub(crate) fn copied(&self) -> Self {
         let entries = self.with(|cache| cache.entries.clone());
         Self(Mutex::new(StackCache { entries }))
+    }
+
+    /// Takes over what `other` has for the objects `ids`. (What doesn't
+    /// fit an object as it is here is noticed when it is next asked for.)
+    pub(crate) fn take_from(&mut self, other: &Self, ids: &BTreeSet<ObjectId>) {
+        let taken: Vec<(ObjectId, CachedObject)> = other.with(|cache| {
+            ids.iter()
+                .filter_map(|id| Some((*id, cache.entries.get(id)?.clone())))
+                .collect()
+        });
+        self.get_mut().entries.extend(taken);
     }
 }
 

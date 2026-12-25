@@ -9,6 +9,7 @@
 
 mod attributes;
 mod autosave;
+mod background;
 mod booleans;
 pub mod brush_bar;
 mod colour_shelf;

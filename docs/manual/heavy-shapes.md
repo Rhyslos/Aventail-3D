@@ -40,6 +40,15 @@ Bringing in models from other programs (import) arrives with export in Phase 5. 
 - **Saving and opening** a project holding one takes a second or so, and the project file is larger (about 50 MB for 3 million polygons).
 - **A shape can be too big for the graphics card.** Cards differ in how large a shape they take: from about ten million polygons on small ones, several times that on others. The app then shows a plain box in its place, and after a moment the simpler copy it uses from afar. The status bar names the shape. Only the drawing is simpler: the shape is whole, and saves and exports as usual. To see it properly, make it lighter ([Decimate](decimate.md)) or [split it](split-and-join.md).
 
+### Work that takes a while
+
+Some tools take seconds on heavy shapes: [unwrapping](unwrapping.md), [packing](packing.md) many pieces, moving [paint](painting-textures.md#paint-follows-the-model) with a shape you changed. They work in the background, and the right end of the status bar shows what is being done, a bar with how far it is, and **Stop**.
+
+- **Go on working.** Only what the work is about has to wait: change that object (or its paint) and the status bar says why it can't be changed yet.
+- **Stop** ends it and leaves everything as it was.
+- **When it's done** it is one undo step, as if it had been quick.
+- **Quick work never shows there.** On ordinary shapes these tools are done before you'd notice.
+
 ### Sculpting a heavy shape
 
 Sculpts are where heavy shapes become ordinary: a stylised sculpt is easily a million polygons, sometimes three. Press **Sculpt** with the test shape selected and try a few strokes. What to expect on an ordinary computer:

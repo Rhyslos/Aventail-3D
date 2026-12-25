@@ -18,11 +18,11 @@
 //! it, a row of UDIM tiles) in texture units, so the padding is always
 //! the same texture pixels.
 
-use glam::{Affine2, Vec2};
+use glam::{Affine2, Vec2, Vec2Swizzles};
 use mesh::edit::Outcome;
 use mesh::uvs::Uvs;
 use mesh::{FaceId, Mesh};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// A piece to pack: the UV outline of each of its polygons (triangles or
 /// more), as it lies now.
@@ -155,6 +155,60 @@ impl Grid {
         false
     }
 
+    /// The next place along the row to try `mask` at after (`x`, `y`),
+    /// where it clashes; `None` if it fits there. Every place passed over
+    /// clashes too: a run of the mask's cells that meets a set cell does so
+    /// until it is wholly past it.
+    fn next_place(&self, mask: &Mask, x: usize, y: usize) -> Option<usize> {
+        for (r, &(from, to)) in mask.runs.iter().enumerate() {
+            if from > to {
+                continue;
+            }
+            if let Some(set) = self.last_set(y + r, x + from, x + to) {
+                return Some(set - from + 1);
+            }
+        }
+        self.clashes(&mask.cells, x, y).then_some(x + 1)
+    }
+
+    /// The last set cell of row `y` from `from` to `to`.
+    fn last_set(&self, y: usize, from: usize, to: usize) -> Option<usize> {
+        let row = &self.rows[y * self.words..(y + 1) * self.words];
+        let (first, last) = (from / 64, to / 64);
+        for word in (first..=last).rev() {
+            let mut bits = row[word];
+            if word == last {
+                bits &= u64::MAX >> (63 - to % 64);
+            }
+            if word == first {
+                bits &= u64::MAX << (from % 64);
+            }
+            if bits != 0 {
+                return Some(word * 64 + 63 - bits.leading_zeros() as usize);
+            }
+        }
+        None
+    }
+
+    /// The first place `mask` fits, row by row, from (`x`, `y`) on and no
+    /// higher than row `top`.
+    fn first_fit(&self, mask: &Mask, (x, y): (usize, usize), top: usize) -> Option<(usize, usize)> {
+        if mask.cells.width > self.width || mask.cells.height > self.height {
+            return None;
+        }
+        let mut x = x;
+        for y in y..=(self.height - mask.cells.height).min(top) {
+            while x <= self.width - mask.cells.width {
+                match self.next_place(mask, x, y) {
+                    None => return Some((x, y)),
+                    Some(next) => x = next,
+                }
+            }
+            x = 0;
+        }
+        None
+    }
+
     /// Sets every cell of `mask` placed at (`x`, `y`) (cells that would
     /// fall off the grid are left out).
     fn stamp(&mut self, mask: &Grid, x: usize, y: usize) {
@@ -203,6 +257,39 @@ impl Grid {
             span += step;
         }
         out
+    }
+}
+
+/// The cells a piece covers, and each row's longest run of them (first and
+/// last; the first past the last in an empty row).
+#[derive(Clone)]
+struct Mask {
+    cells: Grid,
+    runs: Vec<(usize, usize)>,
+}
+
+impl Mask {
+    fn of(cells: Grid) -> Self {
+        let runs = (0..cells.height)
+            .map(|y| {
+                let mut best = (1, 0);
+                let mut start = None;
+                for x in 0..=cells.width {
+                    match (cells.get(x, y), start) {
+                        (true, None) => start = Some(x),
+                        (false, Some(from)) => {
+                            if best.0 > best.1 || x - from > best.1 - best.0 + 1 {
+                                best = (from, x - 1);
+                            }
+                            start = None;
+                        }
+                        _ => {}
+                    }
+                }
+                best
+            })
+            .collect();
+        Self { cells, runs }
     }
 }
 
@@ -376,6 +463,14 @@ fn same_shape(a: &Shape, b: &Shape) -> bool {
             .all(|(p, q)| (p.0 - q.0).abs() <= 1 && (p.1 - q.1).abs() <= 1)
 }
 
+/// Whether two pieces may be the same shape, one of them turned by
+/// quarters: a quick look before turning them ([`same_shape`]).
+fn may_be_same(a: &Shape, b: &Shape) -> bool {
+    let slack = 4e-3 * a.size.max_element().max(1e-6);
+    let near = |x: Vec2, y: Vec2| (x - y).abs().max_element() <= slack;
+    a.polygons.len() == b.polygons.len() && (near(a.size, b.size) || near(a.size, b.size.yx()))
+}
+
 /// Where each piece goes: one move per piece (turning, scaling and
 /// moving it from where it lies now), or `None` if there's nothing to
 /// pack (no piece has any area).
@@ -536,11 +631,17 @@ pub fn pack_with(
     let mut copy_of: Vec<Option<(usize, usize)>> = vec![None; base.len()];
     if options.stack {
         for i in 0..base.len() {
+            if mesh::watch::stopped() {
+                return None;
+            }
             if copy_of[i].is_some() {
                 continue;
             }
             for j in i + 1..base.len() {
-                if copy_of[j].is_some() || fixed(i) != fixed(j) {
+                if copy_of[j].is_some()
+                    || fixed(i) != fixed(j)
+                    || !may_be_same(&base[i].0, &base[j].0)
+                {
                     continue;
                 }
                 // Free pieces may be turned by quarters, as packing would.
@@ -572,36 +673,35 @@ pub fn pack_with(
         // padding apart, and half of one from the square's edges.
         let mut grid = start.clone();
         let mut spots = vec![(0, 0, 0); base.len()];
+        // Where each shape of mask was last found to fit first. Cells only
+        // ever fill up, so another just like it fits nowhere before that.
+        let mut after: HashMap<(usize, Vec<u64>), (usize, usize)> = HashMap::new();
         for &i in &order {
+            if mesh::watch::stopped() {
+                return None;
+            }
             let turns: &[usize] = if options.rotate && !ask(i).grain {
                 &[0, 1]
             } else {
                 &[0]
             };
-            let mut best: Option<(usize, usize, usize, Grid)> = None;
+            let mut best: Option<(usize, usize, usize, Mask)> = None;
             for &k in turns {
                 let (shape, _) = quarter(&base[i].0.polygons, k);
-                let m = mask(&shape, scale, cell, pad);
-                if m.width > width || m.height > height {
+                let m = Mask::of(mask(&shape, scale, cell, pad));
+                let known = (m.cells.width, m.cells.rows.clone());
+                let from = after.get(&known).copied().unwrap_or((0, 0));
+                let top = best.as_ref().map_or(usize::MAX, |b| b.1);
+                let Some((x, y)) = grid.first_fit(&m, from, top) else {
                     continue;
-                }
-                'search: for y in 0..=height - m.height {
-                    if best.as_ref().is_some_and(|b| y > b.1) {
-                        break;
-                    }
-                    for x in 0..=width - m.width {
-                        if !grid.clashes(&m, x, y) {
-                            let better = best.as_ref().is_none_or(|b| (y, x) < (b.1, b.0));
-                            if better {
-                                best = Some((x, y, k, m.clone()));
-                            }
-                            break 'search;
-                        }
-                    }
+                };
+                after.insert(known, (x, y));
+                if best.as_ref().is_none_or(|b| (y, x) < (b.1, b.0)) {
+                    best = Some((x, y, k, m));
                 }
             }
             let (x, y, k, m) = best?;
-            grid.stamp(&m, x, y);
+            grid.stamp(&m.cells, x, y);
             spots[i] = (x, y, k);
         }
         Some(spots)
@@ -612,7 +712,14 @@ pub fn pack_with(
     let mut high = (room_area / packed_area).sqrt();
     let mut low = high;
     let mut fits = None;
+    // About how many tries it takes: a few to find a scale that fits, then
+    // ten closer to the largest.
+    let count = mesh::watch::counting(14);
     for _ in 0..40 {
+        if mesh::watch::stopped() {
+            return None;
+        }
+        count.step();
         if let Some(s) = attempt(low) {
             fits = Some((low, s));
             break;
@@ -623,6 +730,7 @@ pub fn pack_with(
     let (mut scale, mut spots) = fits?;
     if (high - scale).abs() > 1e-9 {
         for _ in 0..10 {
+            count.step();
             let mid = (scale + high) / 2.0;
             match attempt(mid) {
                 Some(s) => {

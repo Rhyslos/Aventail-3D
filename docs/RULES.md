@@ -40,6 +40,7 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 - Files from outside are hostile: check sizes and counts before allocating, within the limits rulebook, and add a fuzz test (CR 8, [0045](decisions/0045-limits-for-files.md)).
 - Only the interface thread changes the scene, through commands; background jobs send messages (CR 9).
 - Background work goes through `scene::caught`, and a fault is kept with what it was worked out from, so it isn't started again every frame ([0327](decisions/0327-room-in-memory.md)).
+- Work that can take long is a `ui::background::Task`: its loops ask `mesh::watch::stopped()`, what it relies on is protected (`Document::protect`), and commands go through `Workbench::do_away` ([0330](decisions/0330-long-work-in-the-background.md)).
 - A modifier says how many polygons it will make (`polygons_made`), so it can be refused before it fills the memory ([0327](decisions/0327-room-in-memory.md)).
 - Buffers whose size follows the scene are made with `render::upload`, never with `create_buffer` alone ([0326](decisions/0326-the-graphics-cards-limits-and-its-loss.md)).
 - Never lose work: save to a temporary file, check it opens, then swap; every edit undoable; base settings stay editable (CR 10, [0041](decisions/0041-saves-that-always-reopen.md)).

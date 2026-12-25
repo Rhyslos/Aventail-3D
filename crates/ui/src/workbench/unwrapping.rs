@@ -549,6 +549,10 @@ impl Workbench {
 
     /// Unwrap, Relax or Straighten on what is selected, as one undo step.
     pub(crate) fn run_uv_tool(&mut self, tool: UvTool) {
+        self.do_away(tool.name(), move |w| w.uv_tool_here(tool));
+    }
+
+    pub(super) fn uv_tool_here(&mut self, tool: UvTool) {
         let shapes = self.own_shapes();
         if shapes.is_empty() {
             self.note = Some(crate::trf!("{}: select the objects first.", tool.name()));
@@ -684,6 +688,10 @@ impl Workbench {
     /// into the texture square, as one undo step: all together, or each
     /// material's (and each object's) on a texture of their own.
     pub(crate) fn run_pack(&mut self) {
+        self.do_away(tr("Pack"), Self::pack_here);
+    }
+
+    pub(super) fn pack_here(&mut self) {
         let shapes = self.own_shapes();
         if shapes.is_empty() {
             self.note = Some(tr("Pack: select the objects first.").into());

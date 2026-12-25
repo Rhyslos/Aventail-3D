@@ -32,6 +32,8 @@ use selection::SelectRequest;
 pub const DOUBLE_CLICK_SECONDS: f64 = 0.5;
 pub(crate) use selection::VISIBLE_ONLY_HELP;
 use std::path::PathBuf;
+#[cfg(test)]
+pub(crate) use unwrapping::UvTool;
 pub(crate) use unwrapping::{
     UNFOLD_ACROSS_HELP, UNFOLD_ACROSS_LABEL, UNFOLD_UP_HELP, UNFOLD_UP_LABEL,
 };
@@ -468,6 +470,8 @@ pub struct Workbench {
     sculpting: sculpting::Sculpting,
     /// Paint following the model (decision 0189).
     following: paint_following::Following,
+    /// Long work done away from the interface thread (decision 0330).
+    long_work: long_work::LongWork,
     /// The Edges switch ticked by the modes (decision 0220).
     edges_switch: edges_switch::EdgesSwitch,
     /// The texture sets' baked maps (decision 0192).
@@ -740,6 +744,7 @@ impl Workbench {
             brushing: brushing::Brushing::default(),
             sculpting: sculpting::Sculpting::default(),
             following: Default::default(),
+            long_work: Default::default(),
             edges_switch: Default::default(),
             bakes: Default::default(),
             graph_fills: Default::default(),
@@ -975,6 +980,7 @@ impl Workbench {
         // stop it (decision 0301), before any other key takes Esc; what
         // the Scripts panel asked for joins the actions straight away.
         self.poll_scripts(ui.ctx());
+        self.poll_long_work(ui.ctx());
         // While a question is asked, keys answer it and nothing behind it.
         let mut held_keys = self.keys_for_questions(ui.ctx());
         // While something is dragged, only its own keys work.
@@ -1646,6 +1652,9 @@ impl Workbench {
         self.changed_on_disk_question(ui.ctx(), &mut actions);
         self.path_window(ui.ctx(), &mut actions);
         self.autosave_and_recovery(ui.ctx(), &mut actions);
+        // Nothing is saved while the paint is behind its shapes (decision
+        // 0330).
+        self.hold_for_paint(&mut actions);
         // One save or export at a time (decision 0163).
         self.hold_file_actions(&mut actions);
         // Saves and exports wait for the scripts that run by themselves
@@ -1800,6 +1809,9 @@ mod lightmap_tests;
 mod live_preview;
 #[cfg(test)]
 mod live_preview_tests;
+mod long_work;
+#[cfg(test)]
+mod long_work_tests;
 pub(crate) mod look_wrong;
 mod loop_cut;
 #[cfg(test)]

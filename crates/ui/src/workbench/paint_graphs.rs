@@ -139,6 +139,12 @@ impl Workbench {
     /// Each frame after the drawing is made: takes a finished graph fill,
     /// and starts the next one waiting, when nothing is held down.
     pub(super) fn update_graph_fills(&mut self, drawing: &SceneDrawing, ctx: &egui::Context) {
+        // While paint catches up with its shapes, nothing else changes it
+        // (decision 0330): what is made meanwhile is taken in, or made
+        // again, after that.
+        if self.paint_is_behind() {
+            return;
+        }
         self.collect_graph_fill();
         self.show_graph_fill_status();
         if self.graph_fills.job.is_some() {

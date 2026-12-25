@@ -64,22 +64,26 @@ impl Workbench {
             self.note = None;
         }
     }
+}
 
-    /// Asks for `material`'s gradient layers to be made again, if it has
-    /// any.
-    pub(super) fn remake_gradients_of(&mut self, material: &str, set: &TextureSet) {
-        if has_gradient(&set.layers)
-            && !self
-                .paint_layers
-                .gradients_to_make
-                .iter()
-                .any(|m| m == material)
-        {
-            self.paint_layers
-                .gradients_to_make
-                .push(material.to_string());
-        }
+/// Makes `set`'s made layers again on `shapes`, if it has any.
+pub(super) fn make_layers(
+    set: &mut TextureSet,
+    shapes: &[(u64, std::sync::Arc<paint::PaintSurface>, Vec<u32>)],
+) {
+    if !has_gradient(&set.layers) {
+        return;
     }
+    let sources: Vec<bake::Source<'_>> = shapes
+        .iter()
+        .map(|(_, surface, slots)| bake::Source {
+            surface,
+            slots,
+            size: set.size,
+        })
+        .collect();
+    let realism = set.realism;
+    remake(&mut set.layers, &sources, realism);
 }
 
 /// Makes every gradient layer, light-and-shade layer (decision 0196),

@@ -632,3 +632,94 @@ fn packing_twice_gives_the_same_layout() {
         assert!(worst < 0.02, "{name}: moved {worst} on a second pack");
     }
 }
+
+/// Numbers that look random, the same on every run.
+struct Dice(u64);
+
+impl Dice {
+    fn up_to(&mut self, most: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        ((self.0 >> 33) as usize) % (most + 1)
+    }
+}
+
+/// `count` blobs of cells on a grid.
+fn blobs(dice: &mut Dice, width: usize, height: usize, count: usize) -> Grid {
+    let mut grid = Grid::new(width, height);
+    for _ in 0..count {
+        let (x, y) = (dice.up_to(width - 1), dice.up_to(height - 1));
+        let (w, h) = (dice.up_to(width / 3), dice.up_to(height / 4));
+        for v in y..=y + h {
+            for u in x..=x + w {
+                grid.set(u, v);
+            }
+        }
+    }
+    grid
+}
+
+/// The first place `mask` fits, looked for at every place.
+fn looked_for_everywhere(grid: &Grid, mask: &Grid) -> Option<(usize, usize)> {
+    let (right, top) = (
+        grid.width.checked_sub(mask.width)?,
+        grid.height.checked_sub(mask.height)?,
+    );
+    (0..=top)
+        .flat_map(|y| (0..=right).map(move |x| (x, y)))
+        .find(|(x, y)| !grid.clashes(mask, *x, *y))
+}
+
+#[test]
+fn the_quick_search_finds_the_first_place_that_fits() {
+    let mut dice = Dice(7);
+    let (mut found, mut full) = (0, 0);
+    for round in 0..400 {
+        let (width, height) = (1 + dice.up_to(200), 1 + dice.up_to(60));
+        let count = dice.up_to(12);
+        let mut grid = blobs(&mut dice, width, height, count);
+        let (w, h) = (1 + dice.up_to(90), 1 + dice.up_to(12));
+        let count = dice.up_to(4);
+        let mask = Mask::of(blobs(&mut dice, w, h, count));
+        // Placed again and again until it doesn't fit: each time from
+        // where the last one went.
+        let mut from = (0, 0);
+        for _ in 0..6 {
+            let first = looked_for_everywhere(&grid, &mask.cells);
+            assert_eq!(grid.first_fit(&mask, from, usize::MAX), first, "{round}");
+            let Some((x, y)) = first else {
+                full += 1;
+                break;
+            };
+            assert_eq!(grid.first_fit(&mask, from, y), first, "{round}: up to it");
+            if let Some(below) = y.checked_sub(1) {
+                assert_eq!(grid.first_fit(&mask, (0, 0), below), None, "{round}");
+            }
+            found += 1;
+            grid.stamp(&mask.cells, x, y);
+            from = (x, y);
+        }
+    }
+    assert!(found > 300 && full > 50, "{found} fitted, {full} didn't");
+}
+
+#[test]
+fn packing_says_how_far_it_is_and_stops() {
+    let pieces: Vec<Piece> = (0..40)
+        .map(|i| rect(Vec2::splat(i as f32), Vec2::new(1.0 + i as f32 * 0.1, 1.0)))
+        .collect();
+    let options = PackOptions {
+        stack: true,
+        ..PackOptions::default()
+    };
+    let watch = std::sync::Arc::new(mesh::watch::Watch::default());
+    mesh::watch::watched(&watch, || {
+        mesh::watch::stage("packing", 0.0, 1.0);
+        assert!(pack(&pieces, &options).is_some());
+        assert!(watch.share() > 0.7, "{}", watch.share());
+        watch.stop();
+        assert!(pack(&pieces, &options).is_none());
+    });
+}

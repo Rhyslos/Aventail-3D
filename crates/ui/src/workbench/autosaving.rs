@@ -103,6 +103,11 @@ impl Workbench {
                 RecoveryAnswer::Discard => actions.push(WorkbenchAction::DiscardBackups { folder }),
             }
         }
+        // Paint behind its shapes would be saved so (decision 0330): the
+        // copy is made once it has caught up.
+        if self.paint_is_behind() {
+            return;
+        }
         let now = ctx.input(|i| i.time);
         let revision = self.document.revision();
         match self.autosaver.tick(now, revision) {

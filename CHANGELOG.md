@@ -18,6 +18,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Long work no longer stops the window** (from the [December review](docs/reviews/2026-12-25-whole-app-review.md); [decision 0330](docs/decisions/0330-long-work-in-the-background.md)). It shows what it is doing, how far it is and a **Stop** on the right of the status bar, and you can go on working on everything else:
+  - **Changing the shape of something painted.** Moving the paint with it could freeze the window for seconds to minutes. It is done in the background now, and ten to twenty times sooner. **Changing the texture size** of a painted project, too.
+  - **Unwrap, Suggest seams, Lightmap UVs, Auto-unwrap** and recipes, on heavy shapes.
+  - **Pack** finds the same places far sooner: thousands of pieces take under a second instead of most of a minute.
+  - **Dragging a layer's opacity** (or any setting of a whole layer) on a big texture shows a slightly softer picture at once, and the exact one as soon as you stop. Opening a painted project shows it the same way.
+  - Undoing and redoing a slow UV edit no longer works it out again.
 - **Quicker with much in the scene** (from the [December review](docs/reviews/2026-12-25-whole-app-review.md)); nothing works differently:
   - **Live mirrors and hidden polygons:** moving or clicking anything made every mirrored shape in the scene again. With many of them each click could take seconds.
   - **Weld on a big connected selection, and Dissolve on many points,** took up to minutes and are now done in a moment.

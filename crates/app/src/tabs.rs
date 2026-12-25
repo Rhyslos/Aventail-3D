@@ -80,6 +80,11 @@ impl AllTabParts {
     pub fn rescue(&mut self, tabs: &mut SceneTabs, wait: Duration) -> Vec<PathBuf> {
         for (id, workbench) in tabs.iter_mut() {
             if let Some(parts) = self.parts.get_mut(&id) {
+                // Paint behind its shapes (decision 0330): the copy from
+                // before the change it follows is the one to keep.
+                if workbench.paint_is_behind() {
+                    continue;
+                }
                 let unsaved = workbench.has_unsaved_changes();
                 parts.snapshots.take_now(workbench.document(), unsaved);
             }
@@ -210,6 +215,10 @@ impl AllTabParts {
                 continue;
             };
             parts.backups.update(workbench);
+            // As above.
+            if workbench.paint_is_behind() {
+                continue;
+            }
             let unsaved = workbench.has_unsaved_changes();
             if let Some(due) = parts.snapshots.update(workbench.document(), unsaved, now) {
                 wait = Some(wait.map_or(due, |w| w.min(due)));

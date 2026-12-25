@@ -72,6 +72,13 @@ impl Input {
             (None, None) => true,
             _ => false,
         };
+        // With no pixels here before or now, a layer adds nothing to the mix
+        // and lets nothing clipped to it show, whatever its settings.
+        if let (Source::Tile(None), Content::Paint(image)) = (&self.source, &layer.content)
+            && image.tile(index).is_none()
+        {
+            return self.clipped == layer.clipped;
+        }
         let same_source = match (&self.source, &layer.content) {
             (Source::Tile(a), Content::Paint(image)) => same_tile(a, image.tile(index)),
             (Source::Fill(a), Content::Fill(b)) => a == b,
@@ -154,6 +161,8 @@ pub struct Composite {
     /// there, and how many layers that is: painting on one layer then
     /// mixes only from it up (decision 0188).
     under: Vec<Option<(usize, MixState)>>,
+    /// Which tiles have been mixed at all.
+    mixed: Vec<bool>,
 }
 
 impl std::fmt::Debug for Composite {
@@ -171,9 +180,21 @@ impl Composite {
             image: Image::new(set.size)?,
             inputs: Vec::new(),
             under: Vec::new(),
+            mixed: Vec::new(),
         };
         composite.update(set);
         Some(composite)
+    }
+
+    /// An empty mix, `size` pixels across, for [`Self::update_while`] to
+    /// begin with.
+    pub fn empty(size: u32) -> Option<Self> {
+        Some(Self {
+            image: Image::new(size)?,
+            inputs: Vec::new(),
+            under: Vec::new(),
+            mixed: Vec::new(),
+        })
     }
 
     /// The mixed image.
@@ -185,6 +206,80 @@ impl Composite {
     /// their indices. A set of a different size starts afresh (every tile
     /// returned).
     pub fn update(&mut self, set: &TextureSet) -> Vec<usize> {
+        self.update_while(set, &|| true)
+    }
+
+    /// [`Self::update`], as long as `go_on` says so: asked every so often,
+    /// and when it says no, the tiles already mixed are as `set` has them
+    /// and the rest as they were, to go on with later (from this or any
+    /// other set). The tiles mixed are returned.
+    pub fn update_while(&mut self, set: &TextureSet, go_on: &dyn Fn() -> bool) -> Vec<usize> {
+        self.fit(set);
+        let changes = self.changes(set);
+        let mut changed = Vec::with_capacity(changes.len());
+        for part in changes.chunks(TILES_AT_A_TIME) {
+            if !go_on() {
+                break;
+            }
+            let work: Vec<Work> = part
+                .iter()
+                .map(|&(index, first)| {
+                    let old = &self.inputs[index];
+                    // When the layers from the first that changed up added
+                    // nothing, the tile shown was the mix of those under
+                    // it: a stroke on an empty part of a layer needn't mix
+                    // them again.
+                    let shown = (first > 0 && old[first..].iter().all(Input::adds_nothing))
+                        .then(|| self.image.tile(index).cloned());
+                    Work {
+                        index,
+                        first,
+                        under: self.under[index].take(),
+                        shown,
+                        inputs: set.layers.iter().map(|l| Input::of(l, index)).collect(),
+                    }
+                })
+                .collect();
+            let mixed = mix_all(&work);
+            for (work, (tile, under)) in work.into_iter().zip(mixed) {
+                changed.push(work.index);
+                self.image.set_tile(work.index, tile);
+                self.inputs[work.index] = work.inputs;
+                self.under[work.index] = under;
+                self.mixed[work.index] = true;
+            }
+        }
+        changed
+    }
+
+    /// About how much there is to mix to bring it up to `set`.
+    pub fn work_to(&self, set: &TextureSet) -> MixWork {
+        let shown = |index: usize, from: usize| -> usize {
+            let from = from.min(set.layers.len());
+            let layers = &set.layers[from..];
+            layers.iter().map(|l| layers_shown(l, index)).sum()
+        };
+        let mut work = MixWork::default();
+        let mut add = |index: usize, from: usize| {
+            work.tiles += 1;
+            work.layers += shown(index, from);
+        };
+        if set.size != self.image.size() || self.inputs.len() != self.image.tile_count() {
+            let across = crate::image::tiles_across(set.size) as usize;
+            (0..across * across).for_each(|index| add(index, 0));
+            return work;
+        }
+        for (index, first) in self.changes(set) {
+            // From the first layer that changed, when what is under it was
+            // kept from last time.
+            let kept = matches!(&self.under[index], Some((kept, _)) if *kept <= first);
+            add(index, if kept { first } else { 0 });
+        }
+        work
+    }
+
+    /// Made ready for `set`'s size: afresh if it has another.
+    fn fit(&mut self, set: &TextureSet) {
         if set.size != self.image.size()
             && let Some(image) = Image::new(set.size)
         {
@@ -193,49 +288,51 @@ impl Composite {
             self.under.clear();
         }
         let count = self.image.tile_count();
-        let fresh = self.inputs.len() != count;
-        if fresh {
+        if self.inputs.len() != count {
             self.inputs = vec![Vec::new(); count];
             self.under = vec![None; count];
+            self.mixed = vec![false; count];
         }
-        let mut changed = Vec::new();
-        let mut work = Vec::new();
-        for index in 0..count {
-            let old = &self.inputs[index];
-            // The first layer that changed here (all of them when fresh).
-            let first = if fresh {
-                0
-            } else {
-                old.iter()
+    }
+
+    /// The tiles `set`'s layers give something else now, each with the
+    /// first layer that does.
+    fn changes(&self, set: &TextureSet) -> Vec<(usize, usize)> {
+        (0..self.inputs.len())
+            .filter_map(|index| {
+                let old = &self.inputs[index];
+                let first = old
+                    .iter()
                     .zip(&set.layers)
                     .position(|(a, b)| !a.matches(b, index))
-                    .unwrap_or(old.len().min(set.layers.len()))
-            };
-            if !fresh && old.len() == set.layers.len() && first == old.len() {
-                continue;
-            }
-            let now: Vec<Input> = set.layers.iter().map(|l| Input::of(l, index)).collect();
-            changed.push(index);
-            // When the layers from the first that changed up added
-            // nothing, the tile shown was the mix of those under it: a
-            // stroke on an empty part of a layer needn't mix them again.
-            let shown = (!fresh && first > 0 && old[first..].iter().all(Input::adds_nothing))
-                .then(|| self.image.tile(index).cloned());
-            work.push(Work {
-                index,
-                first,
-                under: self.under[index].take(),
-                shown,
-                inputs: now,
-            });
-        }
-        let mixed = mix_all(&work);
-        for (work, (tile, under)) in work.into_iter().zip(mixed) {
-            self.image.set_tile(work.index, tile);
-            self.inputs[work.index] = work.inputs;
-            self.under[work.index] = under;
-        }
-        changed
+                    .unwrap_or(old.len().min(set.layers.len()));
+                let same = self.mixed[index] && old.len() == set.layers.len() && first == old.len();
+                (!same).then_some((index, first))
+            })
+            .collect()
+    }
+}
+
+/// How much there is to mix ([`Composite::work_to`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MixWork {
+    /// How many tiles change.
+    pub tiles: usize,
+    /// How many layers are laid on in them, all together: what the time
+    /// goes with.
+    pub layers: usize,
+}
+
+/// How many layers show something in tile `index` of `layer`: itself, or
+/// those in its group.
+fn layers_shown(layer: &Layer, index: usize) -> usize {
+    if !layer.visible || layer.opacity <= 0.0 {
+        return 0;
+    }
+    match &layer.content {
+        Content::Paint(image) => usize::from(image.tile(index).is_some()),
+        Content::Fill(colour) => usize::from(colour[3] > 0),
+        Content::Group(layers) => 1 + layers.iter().map(|l| layers_shown(l, index)).sum::<usize>(),
     }
 }
 
@@ -282,6 +379,10 @@ impl Work {
         (state.finish(), Some((first, under)))
     }
 }
+
+/// How many tiles are mixed before asking whether to go on
+/// ([`Composite::update_while`]): some milliseconds' worth.
+const TILES_AT_A_TIME: usize = 32;
 
 /// Fewer tiles than this are mixed on one thread: starting threads costs
 /// more than it saves.
@@ -796,5 +897,75 @@ mod tests {
         paint(&mut set, top, [255, 0, 255, 255]);
         kept.update(&set);
         check(&kept, &set, "another empty layer painted");
+    }
+
+    /// Layers of every kind, all over the image, each its own colour.
+    fn busy_set() -> TextureSet {
+        let mut set = TextureSet::new(1024).unwrap();
+        for i in 0..5u8 {
+            let mut layer = Layer::paint("Paint", filled(1024, [i * 40, 200, 10, 120 + i]));
+            layer.opacity = 0.3 + f32::from(i) * 0.1;
+            layer.clipped = i == 3;
+            set.layers.push(layer);
+        }
+        let inside = Layer::fill("Inside", [10, 20, 200, 90]);
+        set.layers.push(Layer::group("Group", vec![inside]));
+        set.layers
+            .push(Layer::paint("Empty", Image::new(1024).unwrap()));
+        set
+    }
+
+    #[test]
+    fn mixing_stopped_part_way_goes_on_to_the_same_picture() {
+        let mut set = busy_set();
+        let mut composite = Composite::empty(1024).unwrap();
+        let everything = composite.work_to(&set);
+        assert_eq!(everything.tiles, 256);
+        assert!(everything.layers >= 256 * 6, "{everything:?}");
+        // A few tiles at a time, the layers changed in between.
+        let mut rounds = 0;
+        while composite.work_to(&set).tiles > 0 {
+            let asked = std::cell::Cell::new(0);
+            let changed = composite.update_while(&set, &|| asked.replace(asked.get() + 1) == 0);
+            assert!(changed.len() <= TILES_AT_A_TIME && !changed.is_empty());
+            rounds += 1;
+            if rounds == 2 {
+                set.layers[1].opacity = 0.9;
+            }
+        }
+        assert!(rounds > 3, "{rounds}");
+        let whole = Composite::of(&set).unwrap();
+        assert!(composite.image() == whole.image());
+        assert!(composite.update(&set).is_empty());
+        // Told to stop at once, nothing is touched.
+        set.layers[0].visible = false;
+        assert!(composite.update_while(&set, &|| false).is_empty());
+        assert!(composite.image() == whole.image());
+    }
+
+    #[test]
+    fn settings_of_a_layer_with_nothing_on_it_mix_nothing() {
+        let mut set = busy_set();
+        let mut composite = Composite::of(&set).unwrap();
+        let empty = set.layers.len() - 1;
+        set.layers[empty].opacity = 0.2;
+        set.layers[empty].visible = false;
+        set.layers[empty].blend = Blend::Multiply;
+        assert_eq!(composite.work_to(&set), MixWork::default());
+        assert!(composite.update(&set).is_empty());
+        // Clipping others to it matters, and so does painting on it.
+        let mut tint = Layer::fill("Tint", [255, 0, 0, 255]);
+        tint.clipped = true;
+        set.layers.push(tint);
+        composite.update(&set);
+        assert!(composite.image() == Composite::of(&set).unwrap().image());
+        set.layers[empty].clipped = true;
+        assert_eq!(composite.update(&set).len(), 256);
+        assert!(composite.image() == Composite::of(&set).unwrap().image());
+        set.layers[empty].visible = true;
+        let image = set.layers[empty].image_mut().unwrap();
+        image.set_pixel(5, 5, [1, 2, 3, 255]);
+        assert_eq!(composite.update(&set), [0]);
+        assert!(composite.image() == Composite::of(&set).unwrap().image());
     }
 }

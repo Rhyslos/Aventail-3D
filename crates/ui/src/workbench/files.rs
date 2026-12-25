@@ -305,6 +305,7 @@ impl Workbench {
     /// memory limit, and starts the view and panels afresh.
     pub(super) fn replace_document(&mut self, mut document: Document) {
         document.set_history_limit(self.undo_memory.limit());
+        self.forget_long_work();
         self.file.saved_revision = document.revision();
         self.file.on_disk = None;
         self.document = document;

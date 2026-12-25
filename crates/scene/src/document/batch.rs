@@ -86,6 +86,13 @@ impl Document {
                 why: SceneError::Held,
             });
         }
+        let changes: Vec<Change> = changes.into_iter().collect();
+        let commands = changes.iter().filter_map(|change| match change {
+            Change::Command(command) => Some(command),
+            _ => None,
+        });
+        self.check_not_protected(commands)
+            .map_err(|why| Refused { at: 0, why })?;
         let order_before = self.order.clone();
         let selection_before = self.selection.clone();
         let elements_before = self.elements.clone();
@@ -153,6 +160,7 @@ impl Document {
             selections,
             objects,
             merge_key: None,
+            number: Default::default(),
         });
         Ok(())
     }

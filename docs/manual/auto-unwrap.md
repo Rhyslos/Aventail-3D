@@ -21,6 +21,8 @@ For a hero asset where every seam matters, do the steps by hand instead, or run 
 
 Ctrl + Z straight after Auto-unwrap takes the whole thing back in one go, layer and all.
 
+**On a heavy shape** it can take a while: a smooth ball of 20 000 polygons, one big piece, takes about half a minute. It's done in the background. The right end of the status bar says which step it's at and how far it is, and **Stop** (or Ctrl + Z) ends it with everything as it was. Meanwhile you can go on with other objects. The ones being unwrapped can be looked at and moved, but not changed; if you try, the status bar says why.
+
 ## Recipes: the same unwrap for a whole kit
 
 A **recipe** keeps the steps you ticked, every UV setting (seam rules, padding, lightmap size…) and the project's [texel density](texture-and-density.md) at the time (in pixels per metre, from UV Editor → Texture) under a name, so a whole kit can be unwrapped the same way, and the next kit too.

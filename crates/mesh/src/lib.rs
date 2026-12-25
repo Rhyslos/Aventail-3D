@@ -62,6 +62,7 @@ pub mod triangulate;
 pub mod uv_intents;
 pub mod uv_sets;
 pub mod uvs;
+pub mod watch;
 pub mod weighted_normals;
 pub mod weld_distance;
 

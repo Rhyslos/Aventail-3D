@@ -68,6 +68,9 @@ pub enum SceneError {
     /// A script is working on the project (decision 0302): changes wait
     /// until it ends.
     Held,
+    /// Something is being worked out from what would change, away from the
+    /// interface (decision 0330): what, in words.
+    Busy(String),
 }
 
 impl std::fmt::Display for SceneError {
@@ -108,6 +111,7 @@ impl std::fmt::Display for SceneError {
             Self::Held => f.write_str(tr(
                 "a script is running on this project: wait for it to finish, or stop it with Esc",
             )),
+            Self::Busy(why) => f.write_str(why),
             Self::Curve(why) | Self::Lattice(why) | Self::Level(why) | Self::Paint(why) => {
                 f.write_str(tr(why))
             }

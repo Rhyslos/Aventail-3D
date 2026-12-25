@@ -31,7 +31,7 @@ pub mod tip;
 pub use blend::Blend;
 pub use brush::{Alignment, Brush, BrushKind};
 pub use channel::{Channel, ChannelPart, Channels};
-pub use composite::Composite;
+pub use composite::{Composite, MixWork};
 pub use fill::FillBy;
 pub use gradient::{Gradient, GradientAxis, GradientSpan};
 pub use graph_fill::{GraphFill, GraphValue};

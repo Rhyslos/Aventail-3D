@@ -151,7 +151,9 @@ impl Workbench {
     /// scripts have all ended.
     pub(super) fn poll_moments(&mut self) {
         loop {
-            if self.scripts.is_running() {
+            // One at a time, and only on a project nothing else is at work
+            // on (decision 0330).
+            if self.scripts.is_running() || self.long_work.busy() {
                 return;
             }
             if self.scripts.moments.current.is_none() {

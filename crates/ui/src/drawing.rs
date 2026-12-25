@@ -500,7 +500,8 @@ impl DrawingCache {
         // drawn.
         let cuts = self.collect_cuts(document.scene());
         let lods = self.collect_lods(document.scene());
-        if self.collect_stacks(document.scene()) || cuts || lods {
+        let mixes = self.composites.collect();
+        if self.collect_stacks(document.scene()) || cuts || lods || mixes {
             self.built_for = None;
         }
         let key = (
@@ -787,7 +788,10 @@ impl DrawingCache {
     /// Whether heavy cuts or modifiers are being worked out on other
     /// threads (the window keeps drawing until they are in).
     pub(crate) fn busy(&self) -> bool {
-        !self.cutting.is_empty() || !self.stacking.is_empty() || !self.lodding.is_empty()
+        !self.cutting.is_empty()
+            || !self.stacking.is_empty()
+            || !self.lodding.is_empty()
+            || self.composites.busy()
     }
 
     /// Hands every finished cut to the scene; whether any was.

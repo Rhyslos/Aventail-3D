@@ -763,6 +763,8 @@ Camera
 Cameras
 Can't bake into the shape: {}
 Can't bake into the shape: {}.
+Can't redo now: {}.
+Can't undo now: {}.
 Can't undo or redo now: {}.
 Cancel
 Cancel Pivot to object
@@ -863,6 +865,7 @@ Changes how dark and light a height is. Greys below Darkest become black and abo
 Changes made while it was saving aren't in it yet.
 Changes since the last save. {} saves.
 Changes the hue only, keeping saturation and lightness
+Changing the texture size
 Changing them is a step Ctrl + Z can take back
 Check for baking
 Check for baking…
@@ -1123,7 +1126,6 @@ Couldn't paint the vertex colours: {}.
 Couldn't paint: {}.
 Couldn't paste: {}.
 Couldn't remesh: {}.
-Couldn't resize the paint: {}.
 Couldn't restore the backup copy: {}.
 Couldn't restore “{}”.
 Couldn't save a backup copy: {}.
@@ -2994,6 +2996,7 @@ Moves snap to:
 Moves, turns or flips a height, a colour or a whole material: plug in any of them (or all three, moved together) and take each from its output. Whatever moves off one edge comes back on the other, so the texture still tiles. It turns in quarter turns only: any other angle would break the tiling. A material's bumps turn with it. To make a pattern smaller, use Repeat.
 Moving
 Moving and in the game
+Moving the paint with its polygons
 Moving: {}
 Multiply
 My box
@@ -4452,6 +4455,10 @@ Stop the script that's running
 Stop this project's scripts running on this computer: their commands leave the Scripts menu, and they don't run by themselves, until you turn them on again
 Stop this shape cutting: it becomes an ordinary shape
 Stop {} (Esc)
+Stop {}: everything stays as it was
+Stop: the paint stays where it is on the texture, and the change that moved its polygons stays too (Ctrl + Z takes that back)
+Stopped {}: nothing changed.
+Stopped: the paint stays where it was on the texture. Ctrl + Z takes the change back.
 Stopping the script…
 Straight
 Straight along this axis of the object (its own axes), out the way the polygons face: pull a sloped patch out level, say.
@@ -4846,6 +4853,7 @@ The outline as you drew it.
 The outline's colour: near black reads as ink
 The outline's colour; with Limit to a palette, the palette's closest.
 The paint is kept at {} pixels across now. Undo puts it back as it was.
+The paint is still being moved: that starts by itself once it's done.
 The paint moved with its polygons (one undo takes both back).
 The painted cage is cleared. Ctrl + Z takes it back.
 The painting blurred, as if squinting at it: only big shapes and colours remain, as from far away in a game
@@ -5913,6 +5921,7 @@ it
 it can't be read ({})
 it couldn't be kept in the alpha library ({})
 it couldn't be packed ({})
+it couldn't be started: the computer may be short of memory
 it couldn't be taken out of the alpha library ({})
 it couldn't be worked out ({})
 it gave no reason
@@ -6042,6 +6051,7 @@ locked piece
 loose point
 loose points
 m
+making its layers
 many
 many-sided polygon
 mask
@@ -6155,6 +6165,7 @@ read the project folder
 recorded move
 recorded place
 recorded turn or scale
+resizing
 right side
 rotation
 roughness
@@ -6243,6 +6254,7 @@ the other is as it was
 the others are as they were
 the out handle of point {} of {}
 the paint breaks at {} seams
+the paint on it is still being worked out. Wait for that, or press Stop in the status bar
 the palettes have changed
 the path goes more than {} folders deep
 the path is empty
@@ -6529,6 +6541,9 @@ your own settings
 {} is open in another tab. Save under another name, or close that tab first
 {} is out of this project (Ctrl + Z puts it back).
 {} is placed in graphs, so its plugs stay as they are; their names can change.
+{} is still being worked out from it. Wait for that, or press Stop in the status bar
+{} is still being worked out: run the script when it's done, or press Stop here.
+{} is still being worked out: wait for it, or press Stop here.
 {} is still used in {}. Remove the boxes of it there first (or open them up with Shift + G), then delete it.
 {} is stored with a bevel's settings, which it can't have
 {} is stored with a stretch, which it can't have
@@ -6816,8 +6831,10 @@ your own settings
 {}: {} {} (Ctrl + wheel for more or fewer).
 {}: {}%
 {}: {}.\nClick or press Q for {}.
+{}: {}…
 {}; {}
 {}{}{} — {} {}
+{}…
 ° of square
 ···
 • {}

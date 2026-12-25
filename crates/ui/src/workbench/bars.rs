@@ -31,7 +31,15 @@ impl Workbench {
                 });
             });
         } else {
-            self.status_texts(ui);
+            // Long work's the same (decision 0330).
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if self.long_work_status(ui) {
+                    ui.add_space(12.0);
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    self.status_texts(ui);
+                });
+            });
         }
     }
 
