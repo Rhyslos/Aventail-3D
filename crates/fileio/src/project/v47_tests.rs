@@ -76,6 +76,7 @@ pub(super) fn rich_document_v47() -> Document {
     doc.execute(Command::AddModifier {
         ids: vec![sphere],
         kind: ModifierKind::Scatter(ScatterSettings {
+            anchors: None,
             options: odd_options(),
             shapes: vec![cube, cone],
             polygons,
@@ -165,6 +166,7 @@ fn settings_out_of_range_are_brought_within_limits() {
         panic!("scatter")
     };
     model.modifiers[last].list[0].kind = v43::KindV43::Scatter {
+        places: None,
         place_on: 200,
         count: u32::MAX,
         seed: 0,

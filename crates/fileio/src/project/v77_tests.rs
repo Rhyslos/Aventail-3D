@@ -20,6 +20,7 @@ pub(super) fn rich_document_v77() -> Document {
     doc.execute(scene::Command::Record {
         id,
         operation: scene::Operation::PaintColours {
+            anchors: None,
             corners: vec![
                 (face, points[0], [255, 0, 0, 255]),
                 (face, points[1], [0, 80, 0, 128]),

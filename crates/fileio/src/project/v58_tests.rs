@@ -32,6 +32,7 @@ fn create(doc: &mut Document, kind: PrimitiveKind) -> ObjectId {
 /// chosen points.
 fn odd() -> DisplaceSettings {
     DisplaceSettings {
+        anchors: None,
         options: DisplaceOptions {
             strength: -7.5,
             scale: 12.0,

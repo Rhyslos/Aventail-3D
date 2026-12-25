@@ -46,6 +46,10 @@ impl<E: FileOperation> ProjectV27<E> {
             };
             for layer in object.stack.layers() {
                 for entry in &layer.entries {
+                    // Kept with the rest of their anchors (version 116).
+                    if entry.operation.keeps_places_apart() {
+                        continue;
+                    }
                     if let Some(list) = entry.operation.anchors().and_then(|a| a.names.clone()) {
                         names.push(NamesV27 {
                             object: id.get(),

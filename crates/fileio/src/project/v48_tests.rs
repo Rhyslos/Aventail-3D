@@ -114,6 +114,7 @@ pub(super) fn rich_document_v48() -> Document {
         &mut doc,
         cone,
         ModifierKind::Shrinkwrap(ShrinkwrapSettings {
+            anchors: None,
             options: odd_wrap(),
             target: plane,
             points,
@@ -219,6 +220,7 @@ fn settings_out_of_range_are_brought_within_limits() {
         panic!("a wrap")
     };
     model.modifiers[wrap].list[0].kind = v43::KindV43::Shrinkwrap {
+        places: None,
         target,
         mode: 99,
         offset: f32::NEG_INFINITY,

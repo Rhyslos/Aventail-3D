@@ -28,7 +28,10 @@ pub(super) fn rich_document_v87() -> Document {
         .collect();
     doc.execute(Command::Record {
         id,
-        operation: Operation::SetUvs { corners },
+        operation: Operation::SetUvs {
+            corners,
+            anchors: None,
+        },
     })
     .unwrap();
     doc
@@ -43,7 +46,7 @@ fn set_uvs(doc: &Document) -> Vec<Vec<(scene::FaceId, scene::VertexId, glam::Vec
         };
         for layer in object.stack.layers() {
             for entry in &layer.entries {
-                if let Operation::SetUvs { corners } = &entry.operation {
+                if let Operation::SetUvs { corners, .. } = &entry.operation {
                     out.push(corners.clone());
                 }
             }

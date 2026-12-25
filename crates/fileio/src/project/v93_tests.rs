@@ -31,6 +31,7 @@ pub(super) fn rich_document_v93() -> Document {
     doc.execute(Command::Record {
         id,
         operation: Operation::SetCagePush {
+            anchors: None,
             points: vec![(v, 3.5)],
         },
     })

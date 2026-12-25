@@ -82,6 +82,7 @@ mod tests {
     #[test]
     fn packed_islands_survive_the_trip_and_broken_ones_are_refused() {
         let op = Operation::PackUvs {
+            anchors: None,
             islands: vec![
                 (
                     vec![FaceId::from_raw(1), FaceId::from_raw(2)],
