@@ -46,3 +46,19 @@ So that names can be followed:
 - Files grow by the names: about 8 bytes for each point and 12 for each polygon an edit names, before packing.
 - **Not covered:** [layout snapshots](0114-layout-snapshots.md) put a whole shape's UVs back by polygon number, as before; they are meant for the shape they were taken of.
 - A mirrored edit from before edit symmetry (decision 0126) finds both sides again (C25).
+
+## Speed
+
+Measured before and after on the two-core test machine (`crates/scene/tests/refind_speed.rs`, a sphere with an extrude under many later edits, a quarter of them extrudes; the middle of several runs):
+
+| Polygons | Later edits | Dragging the first edit | Switching it off |
+|---|---|---|---|
+| 2 048 | 10 | 4.5 ms, was 4.5 | 2.7 ms, was 2.6 (9 of 10 edits were lost) |
+| 2 048 | 100 | 37 ms, was 37 | 35 ms, was 16 (91 lost) |
+| 2 048 | 400 | 150 ms, was 153 | 149 ms, was 53 (370 lost) |
+| 64 800 | 10 | 41 ms, was 42 | 28 ms, was 35 |
+| 64 800 | 100 | 334 ms, was 329 | 307 ms, was 328 |
+
+Finding elements costs no more than it did. Switching an edit off takes longer on a light shape because the later edits are now really made.
+
+**Slower:** a stroke of vertex colours now also keeps where its polygons are. A frame of one takes 0.3 ms instead of 0.1 with 1 300 polygons painted, and 38 ms instead of 21 with 131 000 painted in one stroke.

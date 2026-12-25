@@ -271,10 +271,23 @@ impl Operation {
     /// afresh in `mesh`.
     #[must_use]
     pub(crate) fn anchored_again(mut self, mesh: &Mesh) -> Self {
-        let Some((kind, elements)) = self.elements(mesh) else {
-            return self;
+        // The kinds that can name every polygon of a heavy shape.
+        let faces: Option<Vec<FaceId>> = match &self {
+            Self::PaintColours { corners, .. } => {
+                Some(first_faces(corners.iter().map(|c| c.0), mesh).collect())
+            }
+            Self::SetUvs { corners, .. } => {
+                Some(first_faces(corners.iter().map(|c| c.0), mesh).collect())
+            }
+            _ => None,
         };
-        let fresh = Anchors::record(mesh, kind, &elements);
+        let fresh = match faces {
+            Some(faces) => Anchors::record_faces(mesh, &faces),
+            None => match self.elements(mesh) {
+                Some((kind, elements)) => Anchors::record(mesh, kind, &elements),
+                None => return self,
+            },
+        };
         if let Some(anchors) = self.anchors_slot() {
             *anchors = fresh;
         }
@@ -603,8 +616,17 @@ fn first_faces<'a>(
     faces: impl Iterator<Item = FaceId> + 'a,
     mesh: &'a Mesh,
 ) -> impl Iterator<Item = FaceId> + 'a {
-    let mut seen = std::collections::HashSet::new();
-    faces.filter(move |f| seen.insert(*f) && mesh.face(*f).is_some())
+    let mut seen: Vec<bool> = Vec::new();
+    faces.filter(move |f| {
+        if mesh.face(*f).is_none() {
+            return false;
+        }
+        let slot = f.get() as usize;
+        if slot >= seen.len() {
+            seen.resize((slot + 1).max(seen.len() * 2), false);
+        }
+        !std::mem::replace(&mut seen[slot], true)
+    })
 }
 
 /// The polygons anchored polygon `i` is now.

@@ -376,6 +376,56 @@ impl Anchors {
         })
     }
 
+    /// The same as [`Self::record`] of the polygons `faces` (those that are
+    /// there), much quicker for many of them: a stroke of vertex colours
+    /// records every polygon it has painted, on every frame.
+    pub fn record_faces(mesh: &Mesh, faces: &[FaceId]) -> Option<Self> {
+        const NONE: u32 = u32::MAX;
+        let bounds = mesh.bounds()?;
+        let there = || {
+            faces
+                .iter()
+                .filter_map(|f| Some((*f, mesh.face(*f).filter(|c| c.len() >= 3)?)))
+        };
+        // Each point's number among the anchored ones, in id order.
+        let mut number = vec![NONE; mesh.point_slot_count()];
+        for v in there().flat_map(|(_, corners)| corners) {
+            number[v.get() as usize] = 0;
+        }
+        let mut points = Vec::new();
+        let mut names = Some(Vec::new());
+        for (slot, n) in number.iter_mut().enumerate().filter(|(_, n)| **n == 0) {
+            let v = VertexId::from_raw(slot as u32);
+            *n = points.len() as u32;
+            points.push((v, mesh.position(v)?));
+            match (&mut names, mesh.trusted_point_name(v)) {
+                (Some(names), Some(name)) => names.push(name),
+                _ => names = None,
+            }
+        }
+        let mut corners = Vec::new();
+        let mut ends = Vec::with_capacity(faces.len());
+        let mut kept = Vec::with_capacity(faces.len());
+        for (f, list) in there() {
+            corners.extend(list.iter().map(|v| number[v.get() as usize]));
+            ends.push(u32::try_from(corners.len()).ok()?);
+            kept.push((f, mesh.trusted_face_name(f).unwrap_or(0)));
+        }
+        Some(Self {
+            bounds,
+            points,
+            shape: AnchorShape {
+                kind: ElementKind::Polygons,
+                corners,
+                ends,
+            },
+            structure: Some(mesh.structure_fingerprint()),
+            names,
+            faces: Some(kept),
+            base: Some(mesh.base_box()),
+        })
+    }
+
     /// Whether they are points, edges or polygons.
     pub fn kind(&self) -> ElementKind {
         self.shape.kind

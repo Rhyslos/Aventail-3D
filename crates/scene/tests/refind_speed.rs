@@ -180,6 +180,10 @@ fn painting_vertex_colours() {
             })
             .collect();
         frames.sort_by(f64::total_cmp);
-        println!("| {} | {painted} | {:.1} ms |", base.face_count(), frames[3]);
+        println!(
+            "| {} | {painted} | {:.1} ms |",
+            base.face_count(),
+            frames[3]
+        );
     }
 }

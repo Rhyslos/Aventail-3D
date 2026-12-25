@@ -1,7 +1,7 @@
 //! Tests for finding an edit's elements again by position.
 
 use super::*;
-use crate::{CubeParams, PlaneParams, Primitive};
+use crate::{CubeParams, PlaneParams, Primitive, PrimitiveKind};
 
 fn cube(size: Vec3, segments: u32) -> Mesh {
     Primitive::Cube(CubeParams {
@@ -259,4 +259,39 @@ fn anchors_know_the_structure_they_were_made_on() {
     assert!(anchors.same_structure(&small));
     assert!(anchors.same_structure(&cube(Vec3::new(10.0, 20.0, 30.0), 1)));
     assert!(!anchors.same_structure(&cube(SIZE, 2)));
+}
+
+#[test]
+fn many_polygons_are_recorded_the_same_the_quick_way() {
+    for primitive in PrimitiveKind::ALL {
+        let mut mesh = primitive.standard().named_mesh();
+        for step in 0..2 {
+            let all: Vec<FaceId> = mesh.faces().map(|(f, _)| f).collect();
+            let gone = FaceId::from_raw(u32::MAX - 1);
+            for every in [1, 3] {
+                let some: Vec<FaceId> = all.iter().rev().step_by(every).copied().collect();
+                let lists: Vec<Vec<VertexId>> = some
+                    .iter()
+                    .map(|f| mesh.face(*f).unwrap().to_vec())
+                    .collect();
+                let slow = Anchors::record(&mesh, ElementKind::Polygons, &lists).unwrap();
+                let mut asked = some.clone();
+                asked.insert(some.len() / 2, gone);
+                let quick = Anchors::record_faces(&mesh, &asked).unwrap();
+                assert_eq!(quick, slow, "{primitive:?} {step}");
+                assert_eq!(quick.names, slow.names);
+                assert_eq!(quick.faces, slow.faces);
+                assert_eq!(quick.base, slow.base);
+            }
+            mesh.begin_naming(7);
+            crate::extrude::extrude_polygons(
+                &mut mesh,
+                &all[..1],
+                5.0,
+                crate::extrude::Grouping::Together,
+            );
+            mesh.end_naming();
+        }
+    }
+    assert!(Anchors::record_faces(&Mesh::new(), &[]).is_none());
 }
