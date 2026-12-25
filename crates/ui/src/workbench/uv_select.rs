@@ -250,7 +250,13 @@ impl Workbench {
             let (corners, count) = uv::select::copy_layout(&mesh, &pieces[0], &pieces[1..]);
             if count > 0 {
                 copied += count;
-                ops.push((id, Operation::SetUvs { corners }));
+                ops.push((
+                    id,
+                    Operation::SetUvs {
+                        corners,
+                        anchors: None,
+                    },
+                ));
             }
         }
         if ops.is_empty() {

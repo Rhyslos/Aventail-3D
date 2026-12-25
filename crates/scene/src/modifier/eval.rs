@@ -80,7 +80,14 @@ pub(crate) struct StackCache {
     runs: Mutex<HashMap<(ObjectId, Purpose), Run>>,
     mirrored: Mutex<HashMap<ObjectId, Mirrored>>,
     estimates: Mutex<HashMap<(ObjectId, Purpose), Estimate>>,
+    /// Modifiers of chosen points or polygons whose shape was renumbered
+    /// since, with those as they are now: the shape as modelled, the
+    /// modifier as set, and with its choice found again.
+    found: Mutex<HashMap<(ObjectId, crate::ModifierId), Found>>,
 }
+
+/// See [`StackCache`]'s `found`.
+type Found = (Arc<Mesh>, ModifierKind, Option<ModifierKind>);
 
 impl StackCache {
     /// How many work estimates are kept (for tests).
@@ -103,6 +110,10 @@ impl StackCache {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&id);
         self.estimates
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|(object, _), _| *object != id);
+        self.found
             .get_mut()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|(object, _), _| *object != id);
@@ -144,6 +155,7 @@ impl StackCache {
             runs: copy(&self.runs),
             mirrored: copy(&self.mirrored),
             estimates: copy(&self.estimates),
+            found: copy(&self.found),
         }
     }
 }
@@ -472,7 +484,7 @@ impl Scene {
                 let (sources, pending) = self.source_shapes(owner, &m.kind, purpose.for_sources());
                 Planned {
                     index,
-                    kind: m.kind.clone(),
+                    kind: self.kind_as_found(owner, m),
                     sources,
                     pending,
                     hardness,
@@ -534,6 +546,37 @@ impl Scene {
             plan: rest,
             work,
         }))
+    }
+
+    /// Modifier `m` of `id`, its chosen points or polygons named as they
+    /// are in the shape as modelled now (decision 0324).
+    fn kind_as_found(&self, id: ObjectId, m: &super::Modifier) -> ModifierKind {
+        let Some(anchors) = m.kind.anchors() else {
+            return m.kind.clone();
+        };
+        let Some(shape) = self.evaluated(id).map(|e| e.mesh) else {
+            return m.kind.clone();
+        };
+        if anchors.same_structure(&shape) {
+            return m.kind.clone();
+        }
+        let mut found = self
+            .stacks
+            .found
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let kept = found
+            .get(&(id, m.id))
+            .filter(|(mesh, kind, _)| Arc::ptr_eq(mesh, &shape) && *kind == m.kind);
+        let now = match kept {
+            Some((_, _, now)) => now.clone(),
+            None => {
+                let now = m.kind.found_in(&shape);
+                found.insert((id, m.id), (shape, m.kind.clone(), now.clone()));
+                now
+            }
+        };
+        now.unwrap_or_else(|| m.kind.clone())
     }
 
     /// Keeps modifiers worked out elsewhere ([`StackJob::run`]), the

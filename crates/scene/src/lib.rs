@@ -18,6 +18,7 @@ pub mod command;
 pub mod curve;
 pub mod displace;
 pub mod document;
+mod finding;
 pub mod game_bevel;
 mod history;
 mod kit;

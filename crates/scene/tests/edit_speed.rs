@@ -7,7 +7,7 @@
 // A test that prints its table.
 #![allow(clippy::unwrap_used, clippy::print_stdout)]
 
-use mesh::{Anchors, EdgeKey, ElementKind, FaceId, Primitive, SphereParams, Topology, VertexId};
+use mesh::{Anchors, EdgeKey, ElementKind, FaceId, Primitive, SphereParams, VertexId};
 use scene::{BevelShape, Command, Document, Grouping, ObjectKind, Operation};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -174,9 +174,15 @@ fn edit_speed_check() {
         .step_by((ball.vertex_count() / 1000).max(1))
         .map(|(v, _)| vec![v])
         .collect();
-    let anchors = Anchors::record(&ball, ElementKind::Points, &some).unwrap();
-    let topology = Topology::new(&ball);
-    let ((found, _), took) = timed(|| anchors.find(&ball, &topology));
+    let mut anchors = Anchors::record(&ball, ElementKind::Points, &some).unwrap();
+    // By place: no names, other numbers, on a shape changed elsewhere.
+    anchors.names = None;
+    for (v, _) in &mut anchors.points {
+        *v = VertexId::from_raw(v.get() + 1);
+    }
+    let mut changed = ball.clone();
+    changed.add_vertex(glam::Vec3::ZERO).unwrap();
+    let (found, took) = timed(|| anchors.refind(&changed).unwrap().points(&changed));
     assert_eq!(found.len(), some.len());
     all_met &= row("Find 1,000 edited points again, heavy shape", took, 2_000);
     println!();

@@ -223,6 +223,28 @@ impl Document {
         Ok(self)
     }
 
+    /// The same document with `attach` given where each of object `id`'s
+    /// edits that name elements keeps where those were, to fill in, for a
+    /// project being opened (decision 0324). `None` for an unknown object.
+    #[allow(clippy::type_complexity)]
+    pub fn with_edit_places<E>(
+        mut self,
+        id: ObjectId,
+        mut attach: impl FnMut(crate::EditId, &mut Option<mesh::Anchors>) -> Result<(), E>,
+    ) -> Option<Result<Self, E>> {
+        let object = self.scene.object_mut(id)?;
+        for layer in &mut object.stack.layers {
+            for entry in &mut layer.entries {
+                if let Some(slot) = entry.operation.anchors_slot()
+                    && let Err(why) = attach(entry.id, slot)
+                {
+                    return Some(Err(why));
+                }
+            }
+        }
+        Some(Ok(self))
+    }
+
     /// The same document with object `id` given back the primitive it was
     /// built from (see [`Scene::with_primitive`]), for a project being
     /// opened.

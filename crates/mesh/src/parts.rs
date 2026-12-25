@@ -172,6 +172,7 @@ pub fn place(mesh: &mut Mesh, matrix: Mat4) -> crate::edit::Outcome {
         let faces: Vec<FaceId> = mesh.faces().map(|(f, _)| f).collect();
         crate::cleanup::flip_faces(mesh, &faces);
     }
+    mesh.placed_by(matrix);
     crate::edit::Outcome {
         matched: points.len(),
         missing: 0,

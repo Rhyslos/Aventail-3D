@@ -19,7 +19,7 @@ pub(crate) struct UvsEditV87 {
 impl UvsEditV87 {
     /// The stored form of `op`, if it sets UVs.
     pub(crate) fn of(op: &Operation) -> Option<Self> {
-        let Operation::SetUvs { corners } = op else {
+        let Operation::SetUvs { corners, .. } = op else {
             return None;
         };
         Some(Self {
@@ -46,6 +46,10 @@ impl UvsEditV87 {
         if corners.iter().any(|(_, _, uv)| !uv.is_finite()) {
             return Err(tr("a UV that isn't a number").into());
         }
-        Ok(Operation::SetUvs { corners })
+        Ok(Operation::SetUvs {
+            corners,
+            // Kept from version 116 on.
+            anchors: None,
+        })
     }
 }

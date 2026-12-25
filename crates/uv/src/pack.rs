@@ -22,7 +22,7 @@ use glam::{Affine2, Vec2};
 use mesh::edit::Outcome;
 use mesh::uvs::Uvs;
 use mesh::{FaceId, Mesh};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A piece to pack: the UV outline of each of its polygons (triangles or
 /// more), as it lies now.
@@ -688,6 +688,26 @@ pub fn piece_of(mesh: &Mesh, faces: &[FaceId]) -> Piece {
         None => Vec::new(),
     };
     Piece { polygons }
+}
+
+/// Gives each move in `moves` (some polygons of an island, and where it
+/// goes) the island's other polygons too, where the island holds polygons of
+/// no other move: what is packed again on a shape that has more polygons
+/// than when it was packed isn't torn between them.
+pub fn whole_islands(mesh: &Mesh, moves: &mut [(Vec<FaceId>, Affine2)]) {
+    let of: BTreeMap<FaceId, usize> = moves
+        .iter()
+        .enumerate()
+        .flat_map(|(i, (faces, _))| faces.iter().map(move |f| (*f, i)))
+        .collect();
+    for island in mesh::uvs::islands(mesh) {
+        let holds: BTreeSet<usize> = island.iter().filter_map(|f| of.get(f).copied()).collect();
+        let mut holds = holds.into_iter();
+        if let (Some(only), None) = (holds.next(), holds.next()) {
+            let more = island.iter().filter(|f| !of.contains_key(f));
+            moves[only].0.extend(more);
+        }
+    }
 }
 
 /// Moves each island's corners (exactly those of its polygons, nothing

@@ -19,7 +19,7 @@ pub(crate) struct ColoursEditV77 {
 impl ColoursEditV77 {
     /// The stored form of `op`, if it paints vertex colours.
     pub(crate) fn of(op: &Operation) -> Option<Self> {
-        let Operation::PaintColours { corners } = op else {
+        let Operation::PaintColours { corners, .. } = op else {
             return None;
         };
         Some(Self {
@@ -34,6 +34,8 @@ impl ColoursEditV77 {
     /// the shape are left out when it replays).
     pub(crate) fn into_operation(self) -> Result<Operation, Problem> {
         Ok(Operation::PaintColours {
+            // Kept from version 116 on.
+            anchors: None,
             corners: self
                 .corners
                 .into_iter()

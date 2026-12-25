@@ -116,6 +116,7 @@ fn same<T: Copy + Ord>(a: &[T], b: &[T]) -> bool {
 
 /// One mirror's view of an edit's elements.
 struct Side<'a> {
+    mesh: &'a Mesh,
     partners: Partners<'a>,
     mirror: Mirror,
     reflect: [bool; 3],
@@ -147,8 +148,8 @@ impl Side<'_> {
 
     fn anchors(&self, anchors: &Option<mesh::Anchors>) -> Option<mesh::Anchors> {
         anchors.as_ref().map(|a| {
-            a.mirrored(&self.mirror, self.reflect, |v| {
-                self.partners.point(v).unwrap_or(v)
+            a.mirrored(self.mesh, &self.mirror, self.reflect, |v| {
+                self.partners.point(v)
             })
         })
     }
@@ -161,6 +162,7 @@ pub(crate) fn both_sides(op: &Operation, mesh: &Mesh, mirror: &Mirror) -> Both {
         .reflections()
         .into_iter()
         .map(|reflect| Side {
+            mesh,
             partners: Partners::new(mesh, *mirror, reflect),
             mirror: *mirror,
             reflect,

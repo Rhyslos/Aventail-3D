@@ -106,6 +106,9 @@ pub(crate) struct ProjectV43 {
     /// The scripts kept with the project (version 113), when it has any.
     #[serde(default = "Bounded::new")]
     pub(crate) scripts: Bounded<super::v113::ScriptV113>,
+    /// More about where each edit's elements were (version 116).
+    #[serde(default = "Bounded::new")]
+    pub(crate) places: Bounded<super::v116::EditV116>,
 }
 
 /// One object's modifiers, first to last.
@@ -207,6 +210,9 @@ pub(crate) enum KindV43 {
         /// The polygons copies go on (none for the whole surface).
         #[serde(default = "Bounded::new")]
         polygons: Bounded<u32>,
+        /// Where those polygons are (version 116).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        places: Option<Box<super::v116::AnchorsV116>>,
     },
     /// The shape bent along a curve object (version 48).
     BendAlongCurve {
@@ -234,6 +240,9 @@ pub(crate) enum KindV43 {
         /// The points that move (none for all).
         #[serde(default = "Bounded::new")]
         points: Bounded<u32>,
+        /// Where those points are (version 116).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        places: Option<Box<super::v116::AnchorsV116>>,
     },
     /// Weighted normals (version 49).
     WeightedNormals {
@@ -336,6 +345,7 @@ impl KindV43 {
                 offset: s.options.offset,
                 shapes: s.shapes.iter().map(|id| id.get()).collect(),
                 polygons: s.polygons.iter().map(|f| f.get()).collect(),
+                places: super::v116::places_of(&s.anchors),
             },
             ModifierKind::BendAlongCurve(b) => Self::BendAlongCurve {
                 curve: b.curve.get(),
@@ -349,6 +359,7 @@ impl KindV43 {
                 mode: mode_number(w.options.mode),
                 offset: w.options.offset,
                 points: w.points.iter().map(|v| v.get()).collect(),
+                places: super::v116::places_of(&w.anchors),
             },
             ModifierKind::WeightedNormals(o) => Self::WeightedNormals {
                 weight_by: weight_number(o.weight_by),
@@ -426,6 +437,7 @@ impl KindV43 {
                 offset,
                 shapes,
                 polygons,
+                places,
             } => ModifierKind::Scatter(ScatterSettings {
                 options: ScatterOptions {
                     place_on: match place_on {
@@ -444,6 +456,7 @@ impl KindV43 {
                 },
                 shapes: shapes.iter().map(|id| ObjectId::from_raw(*id)).collect(),
                 polygons: polygons.iter().map(|f| FaceId::from_raw(*f)).collect(),
+                anchors: super::v116::places_from(places),
             }),
             Self::BendAlongCurve {
                 curve,
@@ -468,6 +481,7 @@ impl KindV43 {
                 mode,
                 offset,
                 points,
+                places,
             } => ModifierKind::Shrinkwrap(ShrinkwrapSettings {
                 options: ShrinkwrapOptions {
                     mode: WrapMode::ALL
@@ -478,6 +492,7 @@ impl KindV43 {
                 },
                 target: ObjectId::from_raw(*target),
                 points: points.iter().map(|v| VertexId::from_raw(*v)).collect(),
+                anchors: super::v116::places_from(places),
             }),
             Self::WeightedNormals {
                 weight_by,
@@ -541,6 +556,7 @@ impl ProjectV43 {
             bake: super::v94::bake_of(document),
             graphs: super::v95::graphs_of(document),
             scripts: super::v113::scripts_of(document),
+            places: super::v116::edits_of(document),
         }
     }
 
@@ -555,6 +571,7 @@ impl ProjectV43 {
     /// read (a curve baked into a mesh by an older app) is taken off.
     pub(crate) fn into_document_noting(self, notes: &mut Vec<String>) -> Result<Document, Problem> {
         let document = self.project.into_document()?;
+        let document = super::v116::with_edits(document, self.places)?;
         let document = super::v61::with_kit_grid(document, self.kit_grid)?;
         let document = super::v64::with_paint(document, self.paint)?;
         let document = super::v91::with_recipes(document, self.recipes)?;

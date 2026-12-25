@@ -22,8 +22,8 @@
 //! equal. They are worked out again whenever a shape is worked out from
 //! its edits, never saved with a shape.
 
-use crate::{FaceId, Mesh, VertexId};
-use glam::Vec3;
+use crate::{Bounds, FaceId, Mesh, VertexId};
+use glam::{Mat4, Vec3};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -39,6 +39,24 @@ pub struct Names {
     /// mesh, whose ids never change) has its points named after their ids,
     /// trusted.
     named: bool,
+    /// The size its base shape has, if it is one that can be resized.
+    base: BaseBox,
+    /// Where an edit placed the whole shape since (decision 0089), if one
+    /// did.
+    frame: Option<Mat4>,
+}
+
+/// The size of the base shape under a mesh's edits: what an edit's
+/// recorded places are measured against
+/// ([decision 0324](../../../docs/decisions/0324-edits-keep-their-place.md)).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum BaseBox {
+    /// A plain mesh: its points stay where they are.
+    #[default]
+    Fixed,
+    /// A primitive with this box ([`crate::Primitive::nominal_box`]), whose
+    /// points move when it is resized.
+    Sized(Bounds),
 }
 
 impl Names {
@@ -87,6 +105,7 @@ const COPY: u64 = 0xc0b1;
 const BETWEEN: u64 = 0xbe7e;
 const INSIDE: u64 = 0x1251;
 const FACE: u64 = 0xface;
+const ROW: u64 = 0x2016;
 
 impl Origin {
     fn key(self) -> u64 {
@@ -137,13 +156,122 @@ impl Mesh {
     pub fn face_name(&self, f: FaceId) -> Option<u64> {
         let corners = self.face(f)?;
         Some(
-            self.names
-                .faces
-                .get(f.get() as usize)
-                .copied()
-                .filter(|n| *n != 0)
+            self.trusted_face_name(f)
                 .unwrap_or_else(|| self.corner_key(corners)),
         )
+    }
+
+    /// The name of polygon `f` if it has one that stays with it whatever
+    /// becomes of its corners: one it was given, or, on a plain mesh, one
+    /// from its id (a plain mesh's ids never change, and every polygon an
+    /// edit adds to it is given a name).
+    pub fn trusted_face_name(&self, f: FaceId) -> Option<u64> {
+        self.face(f)?;
+        match self.names.faces.get(f.get() as usize).copied() {
+            Some(n) if n != 0 => Some(n),
+            _ if self.names.base == BaseBox::Fixed => {
+                Some(mix(mix(FACE, u64::from(f.get())), PLAIN))
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether elements were given names (by [`Self::name_base`] or an
+    /// edit), rather than named after their ids.
+    pub fn has_names(&self) -> bool {
+        self.names.named || !self.names.faces.is_empty()
+    }
+
+    /// Makes this a plain mesh again, its elements named after their ids.
+    pub fn forget_names(&mut self) {
+        self.names = Names::default();
+    }
+
+    /// The size of the base shape under this mesh's edits.
+    pub fn base_box(&self) -> BaseBox {
+        self.names.base
+    }
+
+    /// Where an edit placed the whole shape (decision 0089), if one did.
+    pub(crate) fn base_frame(&self) -> Option<Mat4> {
+        self.names.frame
+    }
+
+    /// Keeps that an edit placed the whole shape by `matrix`.
+    pub(crate) fn placed_by(&mut self, matrix: Mat4) {
+        let frame = matrix * self.names.frame.unwrap_or(Mat4::IDENTITY);
+        self.names.frame = Some(frame);
+    }
+
+    /// The points that have one of the `wanted` names, each with the number
+    /// that name goes with.
+    pub(crate) fn points_named(&self, wanted: &HashMap<u64, usize>) -> Vec<(usize, VertexId)> {
+        let there = |i: usize| {
+            let v = VertexId::from_raw(i as u32);
+            self.position(v).map(|_| v)
+        };
+        if wanted.is_empty() {
+            return Vec::new();
+        }
+        if self.plain_names() {
+            return (0..self.point_slot_count())
+                .filter_map(|i| {
+                    let name = slot_name(VertexId::from_raw(i as u32));
+                    Some((*wanted.get(&name)?, there(i)?))
+                })
+                .collect();
+        }
+        Self::named(&self.names.points, wanted, there)
+    }
+
+    /// The same for polygons.
+    pub(crate) fn faces_named(&self, wanted: &HashMap<u64, usize>) -> Vec<(usize, FaceId)> {
+        Self::named(&self.names.faces, wanted, |i| {
+            let f = FaceId::from_raw(i as u32);
+            self.face(f).map(|_| f)
+        })
+    }
+
+    fn named<T>(
+        names: &[u64],
+        wanted: &HashMap<u64, usize>,
+        there: impl Fn(usize) -> Option<T>,
+    ) -> Vec<(usize, T)> {
+        if wanted.is_empty() {
+            return Vec::new();
+        }
+        names
+            .iter()
+            .enumerate()
+            .filter_map(|(i, name)| Some((*wanted.get(name)?, there(i)?)))
+            .collect()
+    }
+
+    /// Names point `v` as `place` (0 to 1, not 1) of the way out to a point
+    /// an edit named `end`: a row between the start and the end of what it
+    /// made, whose end keeps its name whatever the number of rows. Then
+    /// names the polygons from `first` on again, after their corners.
+    pub(crate) fn rename_rows(&mut self, rows: &[(VertexId, u64, Option<f32>)], first: usize) {
+        let Some(salt) = self.names.session.as_ref().map(|s| s.salt) else {
+            return;
+        };
+        for (v, end, place) in rows {
+            let name = place.map_or(*end, |t| mix(mix(*end, ROW), u64::from(t.to_bits())));
+            set(&mut self.names.points, v.get() as usize, name);
+        }
+        let mut seen: HashMap<u64, u32> = HashMap::new();
+        let count = self.face_slots().len();
+        for i in first..count {
+            let f = FaceId::from_raw(i as u32);
+            let Some(corners) = self.face(f) else {
+                continue;
+            };
+            let key = self.corner_key(corners);
+            let n = seen.entry(key).or_insert(0);
+            let name = mix(mix(salt, key), u64::from(*n));
+            *n += 1;
+            set(&mut self.names.faces, i, name);
+        }
     }
 
     /// A polygon's key from its corners' names: in order, starting from
@@ -162,9 +290,16 @@ impl Mesh {
     /// plain mesh) is named before its edits are worked out. Two points on
     /// the same spot are told apart by their order.
     pub fn name_base(&mut self) {
-        let Some(bounds) = self.bounds() else {
-            return;
-        };
+        if let Some(bounds) = self.bounds() {
+            self.name_base_in(bounds);
+        }
+    }
+
+    /// [`Self::name_base`], places measured in `bounds`: the size the shape
+    /// is set to, which more sides or rings don't change as they can change
+    /// the box round its points ([`crate::Primitive::nominal_box`]).
+    pub fn name_base_in(&mut self, bounds: Bounds) {
+        self.names.base = BaseBox::Sized(bounds);
         let size = bounds.size().max(Vec3::splat(1e-6));
         let mut seen: HashMap<u64, u32> = HashMap::new();
         let mut points = vec![0; self.point_slot_count()];

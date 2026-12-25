@@ -3,12 +3,17 @@
 use super::*;
 use crate::{CubeParams, PlaneParams, Primitive};
 
+fn named(p: Primitive) -> Mesh {
+    let mut mesh = p.mesh();
+    mesh.name_base_in(p.nominal_box());
+    mesh
+}
+
 fn cube(size: Vec3, segments: u32) -> Mesh {
-    Primitive::Cube(CubeParams {
+    named(Primitive::Cube(CubeParams {
         size,
         segments: [segments; 3],
-    })
-    .mesh()
+    }))
 }
 
 const SIZE: Vec3 = Vec3::new(100.0, 100.0, 100.0);
@@ -21,6 +26,24 @@ fn points_where(mesh: &Mesh, filter: impl Fn(Vec3) -> bool) -> Vec<VertexId> {
         .collect()
 }
 
+/// The points, edges' points or polygons' points `anchors` finds in `mesh`,
+/// and how many elements are missing; the recorded ones when its numbers
+/// are right as they are.
+fn find(anchors: &Anchors, mesh: &Mesh) -> (Vec<VertexId>, usize) {
+    match anchors.refind(mesh) {
+        Some(found) => (found.points(mesh), found.missing),
+        None => (anchors.points.iter().map(|(v, _)| *v).collect(), 0),
+    }
+}
+
+/// `mesh` with a point more, so its structure isn't what was recorded and
+/// everything has to be looked at.
+fn changed(mesh: &Mesh) -> Mesh {
+    let mut more = mesh.clone();
+    more.add_vertex(Vec3::ZERO).unwrap();
+    more
+}
+
 /// The top polygon of a one-segment cube, as its corners.
 fn top_polygon(mesh: &Mesh) -> Vec<VertexId> {
     mesh.faces()
@@ -30,15 +53,18 @@ fn top_polygon(mesh: &Mesh) -> Vec<VertexId> {
 }
 
 #[test]
-fn ids_still_fit_a_resized_shape_but_not_a_renumbered_one() {
+fn numbers_hold_on_a_resized_shape_but_not_a_renumbered_one() {
     let small = cube(SIZE, 1);
     let anchors = Anchors::record(&small, ElementKind::Polygons, &[top_polygon(&small)]).unwrap();
-    assert!(anchors.still_fit(&small));
-    // Taller: the same points, in the same places relative to the box.
-    assert!(anchors.still_fit(&cube(Vec3::new(100.0, 100.0, 250.0), 1)));
-    // More segments: the IDs now name other points.
-    assert!(!anchors.still_fit(&cube(SIZE, 2)));
-    assert!(!anchors.still_fit(&Mesh::new()));
+    assert_eq!(anchors.refind(&small), None);
+    // Taller: the same points under the same numbers.
+    assert_eq!(
+        anchors.refind(&cube(Vec3::new(100.0, 100.0, 250.0), 1)),
+        None
+    );
+    // More segments: the numbers now name other points.
+    assert!(anchors.refind(&cube(SIZE, 2)).is_some());
+    assert_eq!(anchors.refind(&Mesh::new()).unwrap().missing, 1);
 }
 
 #[test]
@@ -46,7 +72,7 @@ fn a_polygon_finds_every_polygon_inside_it() {
     let small = cube(SIZE, 1);
     let anchors = Anchors::record(&small, ElementKind::Polygons, &[top_polygon(&small)]).unwrap();
     let finer = cube(SIZE, 2);
-    let (found, missing) = anchors.find(&finer, &Topology::new(&finer));
+    let (found, missing) = find(&anchors, &finer);
     let top = points_where(&finer, |p| (p.z - 100.0).abs() < 1e-3);
     assert_eq!(missing, 0);
     assert_eq!(top.len(), 9, "a 3 × 3 grid of points on top");
@@ -63,7 +89,7 @@ fn an_edge_finds_the_edges_along_it() {
     assert_eq!(front_top.len(), 2);
     let anchors = Anchors::record(&small, ElementKind::Edges, &[front_top]).unwrap();
     let finer = cube(Vec3::new(200.0, 100.0, 100.0), 3);
-    let (found, missing) = anchors.find(&finer, &Topology::new(&finer));
+    let (found, missing) = find(&anchors, &finer);
     assert_eq!(missing, 0);
     assert_eq!(
         found.len(),
@@ -85,7 +111,7 @@ fn a_point_finds_the_point_in_its_place() {
     let corner = points_where(&small, |p| p == Vec3::new(50.0, -50.0, 100.0));
     let anchors = Anchors::record(&small, ElementKind::Points, &[corner]).unwrap();
     let finer = cube(SIZE, 4);
-    let (found, missing) = anchors.find(&finer, &Topology::new(&finer));
+    let (found, missing) = find(&anchors, &finer);
     assert_eq!(missing, 0);
     assert_eq!(found.len(), 1);
     assert_eq!(
@@ -102,12 +128,12 @@ fn elements_with_no_place_left_are_counted_missing() {
     let middle = points_where(&finer, |p| p == Vec3::new(0.0, 0.0, 100.0));
     let anchors = Anchors::record(&finer, ElementKind::Points, &[middle]).unwrap();
     let coarse = cube(SIZE, 1);
-    let (found, missing) = anchors.find(&coarse, &Topology::new(&coarse));
+    let (found, missing) = find(&anchors, &coarse);
     assert!(found.is_empty());
     assert_eq!(missing, 1);
     assert_eq!(anchors.element_count(), 1);
     // An empty shape has nothing at all.
-    let (found, missing) = anchors.find(&Mesh::new(), &Topology::new(&Mesh::new()));
+    let (found, missing) = find(&anchors, &Mesh::new());
     assert!(found.is_empty() && missing == 1);
 }
 
@@ -116,19 +142,17 @@ fn flat_shapes_keep_their_height() {
     // A plane has no height: its box is flat, which must not divide by
     // zero.
     let plane = |segments| {
-        Primitive::Plane(PlaneParams {
+        named(Primitive::Plane(PlaneParams {
             width: 100.0,
             depth: 100.0,
             segments: [segments, segments],
-        })
-        .mesh()
+        }))
     };
     let one = plane(1);
     let face = one.faces().next().unwrap().1.to_vec();
     let anchors = Anchors::record(&one, ElementKind::Polygons, &[face]).unwrap();
-    assert!(anchors.still_fit(&one));
     let finer = plane(3);
-    let (found, missing) = anchors.find(&finer, &Topology::new(&finer));
+    let (found, missing) = find(&anchors, &finer);
     assert_eq!(missing, 0);
     assert_eq!(found.len(), 16, "every point of the 3 × 3 plane");
     assert!(anchors.memory_size() > 0);
@@ -168,7 +192,7 @@ fn on_a_dense_mesh_a_polygon_finds_only_itself() {
         .unwrap();
     let anchors =
         Anchors::record(&strip, ElementKind::Polygons, std::slice::from_ref(&middle)).unwrap();
-    let (found, missing) = anchors.find(&strip, &Topology::new(&strip));
+    let (found, missing) = find(&anchors, &changed(&strip));
     assert_eq!(missing, 0);
     let mut expected = middle;
     expected.sort();
@@ -178,7 +202,7 @@ fn on_a_dense_mesh_a_polygon_finds_only_itself() {
 #[test]
 fn on_a_dense_mesh_an_edge_finds_only_itself() {
     let strip = narrow_strip();
-    let topology = Topology::new(&strip);
+    let topology = strip.topology();
     let edge = topology
         .edges()
         .find(|e| {
@@ -189,7 +213,7 @@ fn on_a_dense_mesh_an_edge_finds_only_itself() {
         .unwrap();
     let (a, b) = edge.ends();
     let anchors = Anchors::record(&strip, ElementKind::Edges, &[vec![a, b]]).unwrap();
-    let (found, missing) = anchors.find(&strip, &topology);
+    let (found, missing) = find(&anchors, &changed(&strip));
     assert_eq!(missing, 0);
     assert_eq!(found, vec![a.min(b), a.max(b)]);
 }
@@ -199,7 +223,7 @@ fn every_point_of_a_dense_mesh_is_found_in_its_own_place() {
     let strip = narrow_strip();
     let all: Vec<VertexId> = strip.vertices().map(|(v, _)| v).collect();
     let anchors = Anchors::record(&strip, ElementKind::Points, std::slice::from_ref(&all)).unwrap();
-    let (found, missing) = anchors.find(&strip, &Topology::new(&strip));
+    let (found, missing) = find(&anchors, &changed(&strip));
     assert_eq!(missing, 0);
     assert_eq!(found, all);
 }

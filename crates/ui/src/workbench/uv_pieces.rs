@@ -170,6 +170,7 @@ impl Workbench {
                 id,
                 Operation::SetUvs {
                     corners: done.corners,
+                    anchors: None,
                 },
             ));
             let seams = changing(&mesh, done.joined, false);
@@ -213,7 +214,13 @@ impl Workbench {
             let moved = uv::pieces::cut(&mesh, &marked, gap);
             ops.push((id, seams_op(&mesh, marked, true)));
             if !moved.is_empty() {
-                ops.push((id, Operation::SetUvs { corners: moved }));
+                ops.push((
+                    id,
+                    Operation::SetUvs {
+                        corners: moved,
+                        anchors: None,
+                    },
+                ));
             }
         }
         if ops.is_empty() {
@@ -272,7 +279,13 @@ impl Workbench {
                 continue;
             }
             count += pieces.len();
-            ops.push((id, Operation::SetUvs { corners }));
+            ops.push((
+                id,
+                Operation::SetUvs {
+                    corners,
+                    anchors: None,
+                },
+            ));
         }
         if ops.is_empty() {
             self.note = Some(crate::trf!(
@@ -320,7 +333,13 @@ impl Workbench {
                 }
             }
             if !corners.is_empty() {
-                ops.push((id, Operation::SetUvs { corners }));
+                ops.push((
+                    id,
+                    Operation::SetUvs {
+                        corners,
+                        anchors: None,
+                    },
+                ));
             }
         }
         if ops.is_empty() {
@@ -487,7 +506,13 @@ impl Workbench {
                     })
                     .filter(|(_, _, uv)| uv.is_finite())
                     .collect();
-                (*id, Operation::SetUvs { corners: moved })
+                (
+                    *id,
+                    Operation::SetUvs {
+                        corners: moved,
+                        anchors: None,
+                    },
+                )
             })
             .collect();
         let key = drag.key;

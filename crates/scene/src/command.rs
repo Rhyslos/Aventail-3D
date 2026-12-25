@@ -936,7 +936,53 @@ impl Run<'_> {
             id,
             before,
             after: ObjectKind::Mesh(shape.mesh),
-        })
+        })?;
+        self.anchor_edits_again(id)
+    }
+
+    /// Records afresh where `id`'s edits are: its base became a plain mesh,
+    /// whose points are named after their numbers, no longer after the
+    /// edits that made them (decision 0324).
+    fn anchor_edits_again(&mut self, id: ObjectId) -> Result<(), SceneError> {
+        let Some(object) = self.scene.object(id) else {
+            return Ok(());
+        };
+        let changes = object
+            .stack
+            .edits_anchored_again(&object.kind, &self.scene.eval_context());
+        for (layer, index, after) in changes {
+            let before = self
+                .scene
+                .object(id)
+                .and_then(|o| o.stack.layers().get(layer)?.entries.get(index).cloned());
+            if let Some(before) = before {
+                self.swap_entry(id, layer, index, before, after)?;
+            }
+        }
+        self.anchor_modifiers_again(id)
+    }
+
+    /// The same for `id`'s modifiers of chosen points or polygons.
+    fn anchor_modifiers_again(&mut self, id: ObjectId) -> Result<(), SceneError> {
+        let before = self.scene.modifiers(id).to_vec();
+        if !before.iter().any(|m| m.kind.anchors().is_some()) {
+            return Ok(());
+        }
+        let Some(shape) = self.scene.evaluated(id).map(|e| e.mesh) else {
+            return Ok(());
+        };
+        let after = before
+            .iter()
+            .map(|m| {
+                let mut kind = m.kind.found_in(&shape).unwrap_or_else(|| m.kind.clone());
+                kind.forget_places();
+                crate::modifier::Modifier {
+                    kind: kind.anchored_in(&shape),
+                    ..m.clone()
+                }
+            })
+            .collect();
+        self.replace_modifiers(id, before, after)
     }
 
     /// Changes layer `index` of object `id` (decision 0091). A change
@@ -1387,6 +1433,7 @@ impl Run<'_> {
                         index
                     }
                 };
+                let operation = self.scene.anchored(*id, layer, None, operation);
                 let stack = self.scene.object(*id).map(|o| &o.stack);
                 let index = stack.map_or(0, |s| s.layers()[layer].entries.len());
                 let edit = stack.map_or(EditId::from_raw(1), crate::stack::Stack::next_edit_id);
@@ -1394,7 +1441,7 @@ impl Run<'_> {
                     id: *id,
                     layer,
                     index,
-                    entry: Entry::new(edit, operation.clone()),
+                    entry: Entry::new(edit, operation),
                 })?;
                 Ok(None)
             }
@@ -1423,7 +1470,7 @@ impl Run<'_> {
                 }
                 // The same edit (id and switches) with new settings.
                 let after = Entry {
-                    operation: operation.clone(),
+                    operation: self.scene.anchored(*id, *layer, Some(*index), operation),
                     ..before.clone()
                 };
                 self.swap_entry(*id, *layer, *index, before, after)?;

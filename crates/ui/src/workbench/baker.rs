@@ -872,7 +872,13 @@ impl Workbench {
             .filter_map(|(id, mesh)| {
                 let surface = paint::PaintSurface::shaded(&mesh, self.smoothing_of(id));
                 let corners = bake::maps::bake_corners(&mesh, &surface, kind, &settings)?;
-                Some((id, scene::Operation::PaintColours { corners }))
+                Some((
+                    id,
+                    scene::Operation::PaintColours {
+                        corners,
+                        anchors: None,
+                    },
+                ))
             })
             .collect();
         if ops.is_empty() {

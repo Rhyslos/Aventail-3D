@@ -27,7 +27,10 @@ fn painted_colours_replay_with_the_shape_and_undo() {
         .collect();
     doc.execute(Command::Record {
         id,
-        operation: Operation::PaintColours { corners },
+        operation: Operation::PaintColours {
+            corners,
+            anchors: None,
+        },
     })
     .unwrap();
     let painted = shown_colours(&doc, id).unwrap();

@@ -1,42 +1,56 @@
-//! Finding an edit's points again after its shape's points were renumbered
-//! ([decision 0032](../../../docs/decisions/0032-edits-find-their-points-again.md)).
+//! Finding an edit's elements again after the shape under it changed
+//! ([decision 0032](../../../docs/decisions/0032-edits-find-their-points-again.md),
+//! [decision 0324](../../../docs/decisions/0324-edits-keep-their-place.md)).
 //!
-//! Recorded edits name points by ID. That is exact and fast, but a
-//! primitive's points are numbered in the order it builds them: give a
-//! cube more segments and the IDs land on different points. So an edit
-//! also keeps [`Anchors`]: where its points, edges or polygons were, in
-//! the shape as it was when the edit was made. When the IDs no longer sit
-//! where the anchors say, the edit finds its elements again by position,
-//! measured against the shape's box so a resized shape still matches:
+//! Recorded edits name their elements by ID. That is exact and fast, but
+//! IDs are handed out in order: give a cube more segments, or switch off an
+//! earlier edit that made points, and the IDs land on different elements.
+//! So an edit also keeps [`Anchors`]: which points, edges or polygons it was
+//! made on, their stable names ([`crate::names`]), and where they were.
+//! [`Anchors::refind`] says what became of them, element by element:
 //!
-//! - **Points:** the point at each anchor's place.
-//! - **Edges:** every edge lying along an anchored edge, so an edge split
-//!   in two by more segments moves as a whole.
-//! - **Polygons:** every polygon lying inside an anchored polygon, so a
-//!   face split into four moves as a whole.
+//! 1. **The shape has the structure the edit was made on**
+//!    ([decision 0044](../../../docs/decisions/0044-edits-that-hold.md),
+//!    [`Mesh::structure_fingerprint`]): the IDs are right as they are,
+//!    wherever the points now are.
+//! 2. **The same number and the same name:** the same element. Edits below
+//!    that never touched it leave both alone.
+//! 3. **The same name under another number** (an edit below makes more or
+//!    fewer points than it did): the element is followed there. A polygon
+//!    whose corners are all still there, but that is now cut into several,
+//!    is every polygon inside those corners; an edge likewise.
+//! 4. **By place**, where the names are gone (a primitive with other
+//!    segments has other points): the point at the place, every edge along
+//!    the edge, every polygon inside the polygon. Places are looked for
+//!    exactly where they were; only a primitive that was itself resized
+//!    stretches them, by as much as it was.
 //!
-//! **Ids are trusted when the structure is the same**
-//! ([decision 0044](../../../docs/decisions/0044-edits-that-hold.md)). Anchors keep a fingerprint of the
-//! shape's structure ([`Mesh::structure_fingerprint`]). When an earlier
-//! edit changes only where points are (a longer extrude, say), the
-//! structure is unchanged, so the ids still name the right elements even
-//! though they moved: they are used as they are, not searched for.
+//! What none of these finds is missing, and is said to be: nothing else is
+//! taken in its place.
+//!
+//! Anchors from files before version 116 don't know the primitive's size
+//! ([`Anchors::base`]) and carry names from before they followed an element
+//! (or none). For those, both readings are tried, the places as they were
+//! and stretched with the shape's whole box (as before decision 0324), and
+//! the one the names, numbers and places bear out best is used.
 
-use crate::topology::Topology;
-use crate::{Bounds, ElementKind, FaceId, Mesh, VertexId};
+use crate::names::BaseBox;
+use crate::{Bounds, EdgeKey, Element, ElementKind, FaceId, Mesh, VertexId};
 use glam::{Vec2, Vec3};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::cell::OnceCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-/// Where an edit's elements were, in the shape it was made on. Two
-/// anchors are equal when they hold the same places, whatever names they
-/// carry: names are worked out again from the edits, like a mesh's.
+/// Which elements an edit was made on: their stable names and where they
+/// were, in the shape it was made on. Two anchors are equal when they hold
+/// the same places, whatever names they carry: names are worked out again
+/// from the edits, like a mesh's.
 #[derive(Debug, Clone)]
 pub struct Anchors {
     /// The box around that shape.
     pub bounds: Bounds,
     /// Each point the edit names, and where it was.
     pub points: Vec<(VertexId, Vec3)>,
-    /// The elements the edit was made on, by position.
+    /// The elements the edit was made on, by their points.
     pub shape: AnchorShape,
     /// The structure of the shape the edit was made on
     /// ([`Mesh::structure_fingerprint`]); `None` in older files.
@@ -46,6 +60,14 @@ pub struct Anchors {
     /// when every one had a trusted name; `None` otherwise, and in older
     /// files.
     pub names: Option<Vec<u64>>,
+    /// For polygons, each one's number and stable name (0 for none), in
+    /// the order of `shape`; `None` for other elements and in files before
+    /// version 116.
+    pub faces: Option<Vec<(FaceId, u64)>>,
+    /// The box of the base shape under the edits (a primitive's size), so
+    /// places move only when the primitive itself is resized; `None` in
+    /// files before version 116.
+    pub base: Option<BaseBox>,
 }
 
 impl PartialEq for Anchors {
@@ -57,56 +79,291 @@ impl PartialEq for Anchors {
     }
 }
 
-/// The elements an edit was made on, by position.
+/// The elements an edit was made on, each by its points: numbers into
+/// [`Anchors::points`], kept in one list so many elements stay small.
 #[derive(Debug, Clone, PartialEq)]
-pub enum AnchorShape {
-    /// Points.
-    Points(Vec<Vec3>),
-    /// Edges, by their two ends.
-    Edges(Vec<[Vec3; 2]>),
-    /// Polygons, by their corners in order.
-    Polygons(Vec<Vec<Vec3>>),
+pub struct AnchorShape {
+    kind: ElementKind,
+    /// Every element's points, one element after another: one for a point,
+    /// two for an edge, a polygon's corners in order.
+    corners: Vec<u32>,
+    /// Where each polygon ends in `corners`; empty for points and edges.
+    ends: Vec<u32>,
 }
 
-/// How far (as a part of the shape's box diagonal) a point may be from
-/// its anchored place and still be the same.
-const TOLERANCE: f32 = 1e-3;
+impl AnchorShape {
+    /// Elements of `kind`, each a list of numbers into the anchored points.
+    /// `None` if one has the wrong number of points for its kind.
+    pub fn new(
+        kind: ElementKind,
+        elements: impl IntoIterator<Item = impl AsRef<[u32]>>,
+    ) -> Option<Self> {
+        let mut out = Self {
+            kind,
+            corners: Vec::new(),
+            ends: Vec::new(),
+        };
+        for element in elements {
+            let element = element.as_ref();
+            let fits = match kind {
+                ElementKind::Points => element.len() == 1,
+                ElementKind::Edges => element.len() == 2,
+                ElementKind::Polygons => element.len() >= 3,
+            };
+            if !fits {
+                return None;
+            }
+            out.corners.extend_from_slice(element);
+            if kind == ElementKind::Polygons {
+                out.ends.push(u32::try_from(out.corners.len()).ok()?);
+            }
+        }
+        Some(out)
+    }
+
+    /// Elements of `kind` from one list of every element's points and, for
+    /// polygons, where each ends in it (as [`Self::lists`] gives them).
+    /// `None` if they don't fit together.
+    pub fn from_lists(kind: ElementKind, corners: Vec<u32>, ends: Vec<u32>) -> Option<Self> {
+        let fits = match kind {
+            ElementKind::Points => ends.is_empty(),
+            ElementKind::Edges => ends.is_empty() && corners.len().is_multiple_of(2),
+            ElementKind::Polygons => {
+                ends.first().is_none_or(|e| *e >= 3)
+                    && ends.windows(2).all(|w| w[1] >= w[0].saturating_add(3))
+                    && ends.last().map_or(0, |e| *e as usize) == corners.len()
+            }
+        };
+        fits.then_some(Self {
+            kind,
+            corners,
+            ends,
+        })
+    }
+
+    /// Every element's points in one list, and where each polygon ends in
+    /// it.
+    pub fn lists(&self) -> (&[u32], &[u32]) {
+        (&self.corners, &self.ends)
+    }
+
+    /// Whether they are points, edges or polygons.
+    pub fn kind(&self) -> ElementKind {
+        self.kind
+    }
+
+    /// How many elements there are.
+    pub fn len(&self) -> usize {
+        match self.kind {
+            ElementKind::Points => self.corners.len(),
+            ElementKind::Edges => self.corners.len() / 2,
+            ElementKind::Polygons => self.ends.len(),
+        }
+    }
+
+    /// Whether there are none.
+    pub fn is_empty(&self) -> bool {
+        self.corners.is_empty()
+    }
+
+    /// Element `i`'s points (empty past the last).
+    pub fn element(&self, i: usize) -> &[u32] {
+        let (start, end) = match self.kind {
+            ElementKind::Points => (i, i + 1),
+            ElementKind::Edges => (i * 2, i * 2 + 2),
+            ElementKind::Polygons => (
+                i.checked_sub(1)
+                    .map_or(0, |b| self.ends.get(b).map_or(usize::MAX, |e| *e as usize)),
+                self.ends.get(i).map_or(usize::MAX, |e| *e as usize),
+            ),
+        };
+        self.corners.get(start..end).unwrap_or_default()
+    }
+
+    /// Every element's points, in order.
+    pub fn elements(&self) -> impl Iterator<Item = &[u32]> {
+        (0..self.len()).map(|i| self.element(i))
+    }
+
+    /// The highest number an element holds, if there are any.
+    pub fn highest(&self) -> Option<u32> {
+        self.corners.iter().copied().max()
+    }
+}
+
+/// What became of an edit's elements ([`Anchors::refind`]): for each, the
+/// elements of the shape as it is now (none, one, or the several it was cut
+/// into).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Refound {
+    found: Vec<Element>,
+    /// Where each anchored element ends in `found`.
+    ends: Vec<usize>,
+    /// How many of the anchored elements weren't found at all.
+    pub missing: usize,
+    /// Every anchored element's corners, one element after another: which
+    /// point each is now, if it is still there, and its place now.
+    corners: Vec<(Option<VertexId>, Vec3)>,
+    /// Where each anchored element ends in `corners`.
+    corner_ends: Vec<usize>,
+}
+
+impl Refound {
+    fn push(
+        &mut self,
+        elements: impl IntoIterator<Item = Element>,
+        corners: impl IntoIterator<Item = (Option<VertexId>, Vec3)>,
+    ) {
+        let before = self.found.len();
+        self.found.extend(elements);
+        self.missing += usize::from(self.found.len() == before);
+        self.ends.push(self.found.len());
+        self.corners.extend(corners);
+        self.corner_ends.push(self.corners.len());
+    }
+
+    /// Anchored element `i`'s own corners: which point each is now, if it
+    /// is still there, and where it is (or would be).
+    pub fn corners(&self, i: usize) -> &[(Option<VertexId>, Vec3)] {
+        part(&self.corners, &self.corner_ends, i)
+    }
+
+    /// Whether nothing was found at all.
+    pub fn is_empty(&self) -> bool {
+        self.found.is_empty()
+    }
+
+    /// What became of anchored element `i`.
+    pub fn of(&self, i: usize) -> &[Element] {
+        part(&self.found, &self.ends, i)
+    }
+
+    /// Every point found (of edges and polygons, their points in `mesh`),
+    /// once each, in order.
+    pub fn points(&self, mesh: &Mesh) -> Vec<VertexId> {
+        let mut out = Vec::new();
+        for element in &self.found {
+            match element {
+                Element::Point(v) => out.push(*v),
+                Element::Edge(e) => out.extend([e.ends().0, e.ends().1]),
+                Element::Polygon(f) => out.extend(mesh.face(*f).unwrap_or_default()),
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Every edge found, once each, in order.
+    pub fn edges(&self) -> Vec<EdgeKey> {
+        let mut out: Vec<EdgeKey> = self
+            .found
+            .iter()
+            .filter_map(|e| match e {
+                Element::Edge(e) => Some(*e),
+                _ => None,
+            })
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Every polygon found, once each, in order.
+    pub fn faces(&self) -> Vec<FaceId> {
+        let mut out: Vec<FaceId> = self
+            .found
+            .iter()
+            .filter_map(|e| match e {
+                Element::Polygon(f) => Some(*f),
+                _ => None,
+            })
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
+/// Part `i` of `list`, whose parts end at `ends` (empty past the last).
+fn part<'a, T>(list: &'a [T], ends: &[usize], i: usize) -> &'a [T] {
+    let start = i
+        .checked_sub(1)
+        .map_or(0, |b| ends.get(b).copied().unwrap_or(usize::MAX));
+    let end = ends.get(i).copied().unwrap_or(usize::MAX);
+    list.get(start..end).unwrap_or_default()
+}
+
+/// How far (as a part of the shape's box diagonal) a point may be from its
+/// place and still be the same. Places are exact, so this only has to
+/// allow for rounding.
+const TOLERANCE: f32 = 1e-4;
+/// The same for anchors from files before version 116, whose places are
+/// stretched with the shape's whole box.
+const OLD_TOLERANCE: f32 = 1e-3;
+
+/// Where recorded places are in the shape as it is now.
+#[derive(Debug, Clone, Copy)]
+enum Places {
+    /// Exactly where they were.
+    Exact,
+    /// Stretched with the primitive under the edits, from its box then to
+    /// its box now. Beyond the box (what an edit pushed out of it) the
+    /// distance from its side stays.
+    Base(Bounds, Bounds),
+    /// Stretched with the shape's whole box, from then to now (files
+    /// before version 116).
+    Whole(Bounds, Bounds),
+}
 
 impl Anchors {
     /// The anchors of `elements` of `kind` (point IDs, edge ends or
     /// polygon corners, as listed) in `mesh`. `None` for an empty mesh.
     pub fn record(mesh: &Mesh, kind: ElementKind, elements: &[Vec<VertexId>]) -> Option<Self> {
         let bounds = mesh.bounds()?;
-        let at = |v: &VertexId| mesh.position(*v);
-        let mut points = BTreeSet::new();
-        for element in elements {
-            points.extend(element.iter().copied());
-        }
-        let points: Vec<(VertexId, Vec3)> = points
-            .into_iter()
-            .filter_map(|v| Some((v, at(&v)?)))
-            .collect();
-        let shape = match kind {
-            ElementKind::Points => {
-                AnchorShape::Points(elements.iter().flatten().filter_map(at).collect())
-            }
-            ElementKind::Edges => AnchorShape::Edges(
-                elements
-                    .iter()
-                    .filter_map(|e| Some([at(e.first()?)?, at(e.get(1)?)?]))
-                    .collect(),
-            ),
-            ElementKind::Polygons => AnchorShape::Polygons(
-                elements
-                    .iter()
-                    .map(|corners| corners.iter().filter_map(at).collect::<Vec<_>>())
-                    .filter(|c| c.len() >= 3)
-                    .collect(),
-            ),
+        let mut ids: Vec<VertexId> = elements.iter().flatten().copied().collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.retain(|v| mesh.position(*v).is_some());
+        let at = |v: &VertexId| ids.binary_search(v).ok().map(|i| i as u32);
+        let list: Vec<Vec<u32>> = match kind {
+            ElementKind::Points => elements
+                .iter()
+                .flatten()
+                .filter_map(|v| Some(vec![at(v)?]))
+                .collect(),
+            ElementKind::Edges => elements
+                .iter()
+                .filter_map(|e| Some(vec![at(e.first()?)?, at(e.get(1)?)?]))
+                .collect(),
+            ElementKind::Polygons => elements
+                .iter()
+                .map(|corners| corners.iter().filter_map(at).collect::<Vec<_>>())
+                .filter(|c| c.len() >= 3)
+                .collect(),
         };
-        let names = points
+        let faces = (kind == ElementKind::Polygons)
+            .then(|| {
+                let topology = mesh.topology();
+                list.iter()
+                    .map(|corners| {
+                        let corners: Vec<VertexId> =
+                            corners.iter().map(|i| ids[*i as usize]).collect();
+                        let face = topology
+                            .vertex_faces(corners[0])
+                            .iter()
+                            .copied()
+                            .find(|f| same_loop(mesh.face(*f).unwrap_or_default(), &corners))?;
+                        Some((face, mesh.trusted_face_name(face).unwrap_or(0)))
+                    })
+                    .collect::<Option<Vec<_>>>()
+            })
+            .flatten();
+        let shape = AnchorShape::new(kind, &list)?;
+        let names = ids.iter().map(|v| mesh.trusted_point_name(*v)).collect();
+        let points = ids
             .iter()
-            .map(|(v, _)| mesh.trusted_point_name(*v))
+            .filter_map(|v| Some((*v, mesh.position(*v)?)))
             .collect();
         Some(Self {
             bounds,
@@ -114,48 +371,57 @@ impl Anchors {
             shape,
             structure: Some(mesh.structure_fingerprint()),
             names,
+            faces,
+            base: Some(mesh.base_box()),
         })
     }
 
-    /// The stable name of the anchored point that was at `place`, if
-    /// known.
-    fn name_at(&self, place: Vec3) -> Option<u64> {
-        let names = self.names.as_ref()?;
-        let i = self.points.iter().position(|(_, p)| *p == place)?;
-        names.get(i).copied()
+    /// Whether they are points, edges or polygons.
+    pub fn kind(&self) -> ElementKind {
+        self.shape.kind
+    }
+
+    /// Element `i`'s places, in order.
+    pub fn places(&self, i: usize) -> Vec<Vec3> {
+        self.shape
+            .element(i)
+            .iter()
+            .filter_map(|p| Some(self.points.get(*p as usize)?.1))
+            .collect()
     }
 
     /// The anchors of the same elements' mirrors across `reflect` of
-    /// `mirror`, in the same shape: every place mirrored, and each point
-    /// id given as `partner` maps it (its mirror's id, where known).
+    /// `mirror`, in `mesh`, the shape the edit is about to be made on:
+    /// every place mirrored, and each point id given as `partner` maps it
+    /// (its mirror's id, where known).
     pub fn mirrored(
         &self,
+        mesh: &Mesh,
         mirror: &crate::symmetry::Mirror,
         reflect: [bool; 3],
-        partner: impl Fn(VertexId) -> VertexId,
+        partner: impl Fn(VertexId) -> Option<VertexId>,
     ) -> Self {
-        let at = |p: Vec3| mirror.point(reflect, p);
+        let partners: Vec<Option<VertexId>> =
+            self.points.iter().map(|(v, _)| partner(*v)).collect();
+        // Points without a mirror have no name: they are looked for at
+        // their mirrored places.
+        let names = partners
+            .iter()
+            .map(|v| mesh.trusted_point_name((*v)?))
+            .collect();
         Self {
             bounds: self.bounds,
             points: self
                 .points
                 .iter()
-                .map(|(v, p)| (partner(*v), at(*p)))
+                .zip(&partners)
+                .map(|((v, p), m)| (m.unwrap_or(*v), mirror.point(reflect, *p)))
                 .collect(),
-            shape: match &self.shape {
-                AnchorShape::Points(p) => AnchorShape::Points(p.iter().map(|p| at(*p)).collect()),
-                AnchorShape::Edges(e) => {
-                    AnchorShape::Edges(e.iter().map(|[a, b]| [at(*a), at(*b)]).collect())
-                }
-                AnchorShape::Polygons(f) => AnchorShape::Polygons(
-                    f.iter()
-                        .map(|c| c.iter().map(|p| at(*p)).collect())
-                        .collect(),
-                ),
-            },
+            shape: self.shape.clone(),
             structure: self.structure,
-            // Mirrored points have names of their own, not known here.
-            names: None,
+            names,
+            faces: None,
+            base: self.base,
         }
     }
 
@@ -165,25 +431,40 @@ impl Anchors {
     #[must_use]
     pub fn joined(&self, other: &Self) -> Self {
         let mut out = self.clone();
-        let other_names = other.names.as_deref();
+        if other.shape.kind != self.shape.kind {
+            return out;
+        }
+        let mut at: HashMap<(VertexId, [u32; 3]), u32> = self
+            .points
+            .iter()
+            .enumerate()
+            .map(|(i, (v, p))| ((*v, bits(*p)), i as u32))
+            .collect();
+        let mut number = Vec::with_capacity(other.points.len());
         for (i, (v, p)) in other.points.iter().enumerate() {
-            if !out.points.iter().any(|(w, _)| w == v) {
+            number.push(*at.entry((*v, bits(*p))).or_insert_with(|| {
                 out.points.push((*v, *p));
-                out.names = match (out.names.take(), other_names.and_then(|n| n.get(i))) {
-                    (Some(mut names), Some(name)) => {
-                        names.push(*name);
-                        Some(names)
-                    }
-                    _ => None,
-                };
+                let name = other.names.as_ref().and_then(|n| n.get(i)).copied();
+                out.names = out.names.take().zip(name).map(|(mut names, name)| {
+                    names.push(name);
+                    names
+                });
+                (out.points.len() - 1) as u32
+            }));
+        }
+        for element in other.shape.elements() {
+            out.shape
+                .corners
+                .extend(element.iter().filter_map(|i| number.get(*i as usize)));
+            if self.shape.kind == ElementKind::Polygons {
+                out.shape.ends.push(out.shape.corners.len() as u32);
             }
         }
-        match (&mut out.shape, &other.shape) {
-            (AnchorShape::Points(a), AnchorShape::Points(b)) => a.extend(b.iter().copied()),
-            (AnchorShape::Edges(a), AnchorShape::Edges(b)) => a.extend(b.iter().copied()),
-            (AnchorShape::Polygons(a), AnchorShape::Polygons(b)) => a.extend(b.iter().cloned()),
-            _ => {}
-        }
+        out.faces = self.faces.clone().zip(other.faces.clone()).map(|(a, b)| {
+            let mut all = a;
+            all.extend(b);
+            all
+        });
         out
     }
 
@@ -193,172 +474,470 @@ impl Anchors {
         self.structure == Some(mesh.structure_fingerprint())
     }
 
-    /// Where a recorded place is in `mesh`, whose box is `now`: the same
-    /// spot relative to the box. A flat side of the box (a plane's height)
-    /// keeps its distance instead.
-    fn moved(&self, p: Vec3, now: &Bounds) -> Vec3 {
-        let then = &self.bounds;
-        let mut out = Vec3::ZERO;
-        for i in 0..3 {
-            let size = then.size()[i];
-            out[i] = if size > 1e-6 {
-                now.min[i] + (p[i] - then.min[i]) / size * now.size()[i]
-            } else {
-                now.min[i] + (p[i] - then.min[i])
+    /// What became of the edit's elements in `mesh`, or `None` when the
+    /// ids it was recorded with still name them. See the module's
+    /// description for how.
+    pub fn refind(&self, mesh: &Mesh) -> Option<Refound> {
+        if self.same_structure(mesh) {
+            return None;
+        }
+        let Some(now) = mesh.bounds() else {
+            let mut none = Refound::default();
+            (0..self.element_count()).for_each(|_| none.push([], []));
+            return Some(none);
+        };
+        if let Some(then) = self.base {
+            let places = match (then, mesh.base_box()) {
+                (BaseBox::Sized(a), BaseBox::Sized(b)) if a != b => Places::Base(a, b),
+                _ => Places::Exact,
             };
+            let finder = Finder::new(self, mesh, places, TOLERANCE, &now);
+            return (!finder.all_as_recorded()).then(|| finder.find());
         }
-        out
-    }
-
-    /// How close counts as "the same place" in `mesh`.
-    fn tolerance(now: &Bounds) -> f32 {
-        TOLERANCE * now.size().length().max(1.0) + 1e-4
-    }
-
-    /// Whether the IDs still sit where the anchors say (allowing for the
-    /// shape being resized), so they can be used as they are.
-    pub fn still_fit(&self, mesh: &Mesh) -> bool {
-        let Some(now) = mesh.bounds() else {
-            return self.points.is_empty();
-        };
-        let tolerance = Self::tolerance(&now);
-        self.points.iter().all(|(v, then)| {
-            mesh.position(*v)
-                .is_some_and(|p| p.distance(self.moved(*then, &now)) <= tolerance)
-        })
-    }
-
-    /// The points of `mesh` at the anchored elements, and how many of the
-    /// anchored elements weren't found.
-    ///
-    /// The points are sorted into a grid first, so each element only looks
-    /// at the points near it rather than the whole mesh. Edges and polygons
-    /// also tighten "the same place" to a quarter of their own shortest
-    /// side, so on a dense mesh a polygon doesn't pick up its neighbours.
-    pub fn find(&self, mesh: &Mesh, topology: &Topology) -> (Vec<VertexId>, usize) {
-        let Some(now) = mesh.bounds() else {
-            return (Vec::new(), self.element_count());
-        };
-        let tolerance = Self::tolerance(&now);
-        let grid = PointGrid::new(mesh, &now, tolerance);
-        let mut found = BTreeSet::new();
-        let mut missing = 0;
-        match &self.shape {
-            AnchorShape::Points(places) => {
-                for anchored in places {
-                    // Of points on the same spot, the one with the
-                    // anchored point's stable name (decision 0090).
-                    let name = self.name_at(*anchored);
-                    let place = self.moved(*anchored, &now);
-                    let nearest = grid
-                        .near(mesh, place, place, tolerance)
-                        .map(|(v, p)| (v, p.distance(place)))
-                        .filter(|(_, d)| *d <= tolerance)
-                        .min_by(|a, b| {
-                            let other =
-                                |v: VertexId| name.is_some() && mesh.trusted_point_name(v) != name;
-                            other(a.0)
-                                .cmp(&other(b.0))
-                                .then(a.1.total_cmp(&b.1))
-                                .then(a.0.cmp(&b.0))
-                        });
-                    match nearest {
-                        Some((v, _)) => {
-                            found.insert(v);
-                        }
-                        None => missing += 1,
-                    }
-                }
-            }
-            AnchorShape::Edges(edges) => {
-                for [a, b] in edges {
-                    let (a, b) = (self.moved(*a, &now), self.moved(*b, &now));
-                    let tolerance = tighter(tolerance, a.distance(b));
-                    let on: HashSet<VertexId> = grid
-                        .near(mesh, a.min(b), a.max(b), tolerance)
-                        .filter(|(_, p)| distance_to_segment(*p, a, b) <= tolerance)
-                        .map(|(v, _)| v)
-                        .collect();
-                    let mut any = false;
-                    for x in &on {
-                        for edge in topology.vertex_edges(*x) {
-                            let (lo, hi) = edge.ends();
-                            if on.contains(&lo) && on.contains(&hi) {
-                                found.insert(lo);
-                                found.insert(hi);
-                                any = true;
-                            }
-                        }
-                    }
-                    if !any {
-                        missing += 1;
-                    }
-                }
-            }
-            AnchorShape::Polygons(polygons) => {
-                for corners in polygons {
-                    let corners: Vec<Vec3> = corners.iter().map(|c| self.moved(*c, &now)).collect();
-                    let Some(flat) = Flat::new(&corners) else {
-                        missing += 1;
-                        continue;
-                    };
-                    let shortest = (0..corners.len())
-                        .map(|i| corners[i].distance(corners[(i + 1) % corners.len()]))
-                        .fold(f32::INFINITY, f32::min);
-                    let tolerance = tighter(tolerance, shortest);
-                    let (lo, hi) = corners
-                        .iter()
-                        .fold((corners[0], corners[0]), |(lo, hi), c| {
-                            (lo.min(*c), hi.max(*c))
-                        });
-                    let inside: HashSet<VertexId> = grid
-                        .near(mesh, lo, hi, tolerance)
-                        .filter(|(_, p)| flat.contains(*p, tolerance))
-                        .map(|(v, _)| v)
-                        .collect();
-                    let faces: BTreeSet<FaceId> = inside
-                        .iter()
-                        .flat_map(|v| topology.vertex_faces(*v).iter().copied())
-                        .collect();
-                    let mut any = false;
-                    for face in faces {
-                        let Some(face) = mesh.face(face) else {
-                            continue;
-                        };
-                        if face.iter().all(|v| inside.contains(v)) {
-                            found.extend(face.iter().copied());
-                            any = true;
-                        }
-                    }
-                    if !any {
-                        missing += 1;
-                    }
-                }
-            }
+        // From before version 116: as it was, or stretched?
+        let exact = Finder::new(self, mesh, Places::Exact, OLD_TOLERANCE, &now);
+        if exact.all_as_recorded() {
+            return None;
         }
-        (found.into_iter().collect(), missing)
+        if now == self.bounds {
+            return Some(exact.find());
+        }
+        let whole = Places::Whole(self.bounds, now);
+        let stretched = Finder::new(self, mesh, whole, OLD_TOLERANCE, &now);
+        if stretched.all_as_recorded() {
+            return None;
+        }
+        let (a, b) = (exact.find(), stretched.find());
+        let better = (exact.evidence(), b.missing) > (stretched.evidence(), a.missing);
+        Some(if better { a } else { b })
     }
 
     /// How many elements are anchored.
     pub fn element_count(&self) -> usize {
-        match &self.shape {
-            AnchorShape::Points(p) => p.len(),
-            AnchorShape::Edges(e) => e.len(),
-            AnchorShape::Polygons(p) => p.len(),
-        }
+        self.shape.len()
     }
 
     /// Roughly how many bytes the anchors take, for the undo budget.
     pub fn memory_size(&self) -> usize {
-        let shape = match &self.shape {
-            AnchorShape::Points(p) => std::mem::size_of_val(p.as_slice()),
-            AnchorShape::Edges(e) => std::mem::size_of_val(e.as_slice()),
-            AnchorShape::Polygons(p) => p
-                .iter()
-                .map(|c| std::mem::size_of_val(c.as_slice()) + size_of::<Vec<Vec3>>())
-                .sum(),
+        std::mem::size_of_val(self.points.as_slice())
+            + std::mem::size_of_val(self.shape.corners.as_slice())
+            + std::mem::size_of_val(self.shape.ends.as_slice())
+            + self
+                .names
+                .as_ref()
+                .map_or(0, |n| n.len() * size_of::<u64>())
+            + self
+                .faces
+                .as_ref()
+                .map_or(0, |f| f.len() * size_of::<(FaceId, u64)>())
+    }
+}
+
+/// A place's exact bits, to tell places apart.
+fn bits(p: Vec3) -> [u32; 3] {
+    p.to_array().map(f32::to_bits)
+}
+
+/// Whether two polygons have the same corners in the same order round,
+/// whichever comes first (or, turned over, in the opposite order).
+fn same_loop(a: &[VertexId], b: &[VertexId]) -> bool {
+    if a == b {
+        return true;
+    }
+    let n = a.len();
+    if n != b.len() {
+        return false;
+    }
+    (0..n).any(|start| a[start] == b[0] && (0..n).all(|i| a[(start + i) % n] == b[i]))
+        || (0..n).any(|start| a[start] == b[0] && (0..n).all(|i| a[(start + n - i) % n] == b[i]))
+}
+
+/// Looks for one edit's elements in one shape, reading its places one way.
+struct Finder<'a> {
+    anchors: &'a Anchors,
+    mesh: &'a Mesh,
+    places: Places,
+    /// How close counts as "the same place".
+    tolerance: f32,
+    bounds: Bounds,
+    /// Each anchored point as it is now, when its number still names it.
+    direct: Vec<bool>,
+    /// The shape's points by place, sorted when first needed.
+    grid: OnceCell<PointGrid>,
+    /// Points and polygons followed by name, when first needed.
+    followed: OnceCell<Followed>,
+}
+
+/// Where the anchored names are now.
+struct Followed {
+    /// Each anchored point's number now, if its name is still there.
+    points: Vec<Option<VertexId>>,
+    /// Each anchored polygon's.
+    faces: Vec<Option<FaceId>>,
+}
+
+impl<'a> Finder<'a> {
+    fn new(
+        anchors: &'a Anchors,
+        mesh: &'a Mesh,
+        places: Places,
+        tolerance: f32,
+        bounds: &Bounds,
+    ) -> Self {
+        let mut out = Self {
+            anchors,
+            mesh,
+            places,
+            tolerance: tolerance * bounds.size().length().max(1.0) + 1e-4,
+            bounds: *bounds,
+            direct: Vec::new(),
+            grid: OnceCell::new(),
+            followed: OnceCell::new(),
         };
-        std::mem::size_of_val(self.points.as_slice()) + shape
+        out.direct = anchors
+            .points
+            .iter()
+            .enumerate()
+            .map(|(i, (v, then))| {
+                let Some(p) = mesh.position(*v) else {
+                    return false;
+                };
+                let name = anchors.names.as_ref().and_then(|n| n.get(i)).copied();
+                if name.is_some() && mesh.trusted_point_name(*v) == name {
+                    return true;
+                }
+                // Without a name of its own to go by, a point is the one
+                // it was when it is where it was.
+                (name.is_none() || anchors.base.is_none())
+                    && p.distance(out.moved(*then)) <= out.tolerance
+            })
+            .collect();
+        out
+    }
+
+    /// Where a recorded place is now.
+    fn moved(&self, p: Vec3) -> Vec3 {
+        let (then, now, whole) = match &self.places {
+            Places::Exact => return p,
+            Places::Base(then, now) => (then, now, false),
+            Places::Whole(then, now) => (then, now, true),
+        };
+        // An object's placement worked into its shape (decision 0089)
+        // stands between the primitive's own space and the shape's.
+        let frame = self.mesh.base_frame().filter(|_| !whole);
+        let p = frame.map_or(p, |f| f.inverse().transform_point3(p));
+        let mut out = Vec3::ZERO;
+        for i in 0..3 {
+            let size = then.size()[i];
+            out[i] = if size <= 1e-6 {
+                now.min[i] + (p[i] - then.min[i])
+            } else if !whole && p[i] < then.min[i] {
+                now.min[i] + (p[i] - then.min[i])
+            } else if !whole && p[i] > then.max[i] {
+                now.max[i] + (p[i] - then.max[i])
+            } else {
+                now.min[i] + (p[i] - then.min[i]) / size * now.size()[i]
+            };
+        }
+        frame.map_or(out, |f| f.transform_point3(out))
+    }
+
+    /// Element `i`'s points by the numbers recorded, if each still names
+    /// the same point.
+    fn as_recorded(&self, i: usize) -> Option<Vec<VertexId>> {
+        self.anchors
+            .shape
+            .element(i)
+            .iter()
+            .map(|p| {
+                let p = *p as usize;
+                (*self.direct.get(p)?).then(|| self.anchors.points[p].0)
+            })
+            .collect()
+    }
+
+    /// Whether every element is still exactly the one recorded.
+    fn all_as_recorded(&self) -> bool {
+        self.direct.iter().all(|d| *d)
+            && (0..self.anchors.element_count()).all(|i| {
+                self.as_recorded(i)
+                    .is_some_and(|c| self.through(i, &c).is_some())
+            })
+    }
+
+    /// The element through exactly these points, if there is one (`i`: the
+    /// anchored element it would be).
+    fn through(&self, i: usize, points: &[VertexId]) -> Option<Element> {
+        match (self.anchors.shape.kind, points) {
+            (ElementKind::Points, [v]) => Some(Element::Point(*v)),
+            (ElementKind::Edges, [a, b]) => {
+                let edge = EdgeKey::new(*a, *b);
+                (a != b && self.mesh.topology().has_edge(edge)).then_some(Element::Edge(edge))
+            }
+            (ElementKind::Polygons, [first, ..]) => {
+                let is = |f: FaceId| same_loop(self.mesh.face(f).unwrap_or_default(), points);
+                let recorded = self.anchors.faces.as_ref().and_then(|f| f.get(i));
+                recorded
+                    .map(|(f, _)| *f)
+                    .filter(|f| is(*f))
+                    .or_else(|| {
+                        let topology = self.mesh.topology();
+                        topology
+                            .vertex_faces(*first)
+                            .iter()
+                            .copied()
+                            .find(|f| is(*f))
+                    })
+                    .map(Element::Polygon)
+            }
+            _ => None,
+        }
+    }
+
+    /// The anchored names, looked up in the shape as it is now. Names from
+    /// before version 116 aren't followed to another number: they didn't
+    /// always say which row of an extrude they meant.
+    fn followed(&self) -> &Followed {
+        self.followed.get_or_init(|| {
+            let anchors = self.anchors;
+            let mut points: Vec<Option<VertexId>> = anchors
+                .points
+                .iter()
+                .zip(&self.direct)
+                .map(|((v, _), direct)| direct.then_some(*v))
+                .collect();
+            let mut faces: Vec<Option<FaceId>> = anchors
+                .faces
+                .iter()
+                .flatten()
+                .map(|(f, name)| (self.mesh.trusted_face_name(*f) == Some(*name)).then_some(*f))
+                .collect();
+            if anchors.base.is_none() {
+                return Followed { points, faces };
+            }
+            if let Some(names) = &anchors.names {
+                let wanted: HashMap<u64, usize> = (points.iter().zip(names).enumerate())
+                    .filter(|(_, (now, _))| now.is_none())
+                    .map(|(i, (_, name))| (*name, i))
+                    .collect();
+                for (i, v) in self.mesh.points_named(&wanted) {
+                    points[i] = Some(v);
+                }
+            }
+            let wanted: HashMap<u64, usize> = faces
+                .iter()
+                .zip(anchors.faces.iter().flatten())
+                .enumerate()
+                .filter(|(_, (now, (_, name)))| now.is_none() && *name != 0)
+                .map(|(i, (_, (_, name)))| (*name, i))
+                .collect();
+            for (i, f) in self.mesh.faces_named(&wanted) {
+                faces[i] = Some(f);
+            }
+            Followed { points, faces }
+        })
+    }
+
+    fn grid(&self) -> &PointGrid {
+        self.grid
+            .get_or_init(|| PointGrid::new(self.mesh, &self.bounds, self.tolerance))
+    }
+
+    /// Every element, found again.
+    fn find(&self) -> Refound {
+        let mut out = Refound::default();
+        for i in 0..self.anchors.element_count() {
+            if let Some((same, c)) = self
+                .as_recorded(i)
+                .and_then(|c| Some((self.through(i, &c)?, c)))
+            {
+                out.push([same], self.there(&c));
+                continue;
+            }
+            let ids = self.anchors.shape.element(i);
+            let now: Vec<Option<VertexId>> = ids
+                .iter()
+                .map(|p| self.followed().points.get(*p as usize).copied().flatten())
+                .collect();
+            let all: Option<Vec<VertexId>> = now.iter().copied().collect();
+            if let Some(c) = &all
+                && let Some(there) = self.through(i, c)
+            {
+                out.push([there], self.there(c));
+                continue;
+            }
+            // Its points' places now: where those still there are, and
+            // where the others were, moved as those were.
+            let then: Vec<Vec3> = self.anchors.places(i);
+            let mut moved: Vec<Vec3> = then.iter().map(|p| self.moved(*p)).collect();
+            let known: Vec<(usize, Vec3)> = now
+                .iter()
+                .enumerate()
+                .filter_map(|(k, v)| Some((k, self.mesh.position((*v)?)?)))
+                .collect();
+            if !known.is_empty() {
+                let shift =
+                    known.iter().map(|(k, p)| *p - moved[*k]).sum::<Vec3>() / known.len() as f32;
+                moved.iter_mut().for_each(|p| *p += shift);
+                known.iter().for_each(|(k, p)| moved[*k] = *p);
+            }
+            let found = match self.anchors.shape.kind {
+                ElementKind::Points => self.point_at(ids, &moved).into_iter().collect(),
+                ElementKind::Edges => self.edges_along(&moved),
+                ElementKind::Polygons => {
+                    let named = self.followed().faces.get(i).copied().flatten();
+                    self.polygons_at(all.as_deref(), named, &moved)
+                }
+            };
+            out.push(found, now.into_iter().zip(moved));
+        }
+        out
+    }
+
+    /// Points that are still there, with where they are.
+    fn there(&self, points: &[VertexId]) -> Vec<(Option<VertexId>, Vec3)> {
+        points
+            .iter()
+            .map(|v| (Some(*v), self.mesh.position(*v).unwrap_or_default()))
+            .collect()
+    }
+
+    /// The point at `place`: of points on the same spot, the one with the
+    /// anchored name (decision 0090), or else the recorded number.
+    fn point_at(&self, ids: &[u32], place: &[Vec3]) -> Option<Element> {
+        let (index, place) = (*ids.first()? as usize, *place.first()?);
+        let recorded = self.anchors.points.get(index)?.0;
+        let name = self
+            .anchors
+            .names
+            .as_ref()
+            .and_then(|n| n.get(index))
+            .copied();
+        let other = |v: VertexId| name.is_some() && self.mesh.trusted_point_name(v) != name;
+        self.grid()
+            .near(self.mesh, place, place, self.tolerance)
+            .map(|(v, p)| (v, p.distance(place)))
+            .filter(|(_, d)| *d <= self.tolerance)
+            .min_by(|a, b| {
+                other(a.0)
+                    .cmp(&other(b.0))
+                    .then((a.0 != recorded).cmp(&(b.0 != recorded)))
+                    .then(a.1.total_cmp(&b.1))
+                    .then(a.0.cmp(&b.0))
+            })
+            .map(|(v, _)| Element::Point(v))
+    }
+
+    /// Every edge lying along the line between two places.
+    fn edges_along(&self, places: &[Vec3]) -> Vec<Element> {
+        let [a, b] = *places else {
+            return Vec::new();
+        };
+        let tolerance = tighter(self.tolerance, a.distance(b));
+        let on: HashSet<VertexId> = self
+            .grid()
+            .near(self.mesh, a.min(b), a.max(b), tolerance)
+            .filter(|(_, p)| distance_to_segment(*p, a, b) <= tolerance)
+            .map(|(v, _)| v)
+            .collect();
+        let topology = self.mesh.topology();
+        let found: BTreeSet<EdgeKey> = on
+            .iter()
+            .flat_map(|v| topology.vertex_edges(*v))
+            .filter(|e| on.contains(&e.ends().0) && on.contains(&e.ends().1))
+            .copied()
+            .collect();
+        found.into_iter().map(Element::Edge).collect()
+    }
+
+    /// What became of a polygon whose corners are now at `places` (`all`:
+    /// its corners' numbers, when every one is still there), and that is
+    /// polygon `named` if its name is still there: the polygons inside
+    /// those places, with the one of its name.
+    fn polygons_at(
+        &self,
+        all: Option<&[VertexId]>,
+        named: Option<FaceId>,
+        places: &[Vec3],
+    ) -> Vec<Element> {
+        // Only given more corners along its sides: the same polygon.
+        if let (Some(f), Some(all)) = (named, all) {
+            let corners = self.mesh.face(f).unwrap_or_default();
+            if all.iter().all(|v| corners.contains(v)) {
+                return vec![Element::Polygon(f)];
+            }
+        }
+        let mut found = self.polygons_inside(places);
+        if let Some(f) = named {
+            // With corners gone, what now lies at the old places is only
+            // the polygon's own if the polygon itself is among it.
+            if all.is_none() && !found.contains(&f) {
+                found.clear();
+            }
+            found.insert(f);
+        }
+        found.into_iter().map(Element::Polygon).collect()
+    }
+
+    /// Every polygon lying inside the polygon through `corners`, facing its
+    /// way where some do and some don't.
+    fn polygons_inside(&self, corners: &[Vec3]) -> BTreeSet<FaceId> {
+        let Some(flat) = Flat::new(corners) else {
+            return BTreeSet::new();
+        };
+        let shortest = (0..corners.len())
+            .map(|i| corners[i].distance(corners[(i + 1) % corners.len()]))
+            .fold(f32::INFINITY, f32::min);
+        let tolerance = tighter(self.tolerance, shortest);
+        let (lo, hi) = corners
+            .iter()
+            .fold((corners[0], corners[0]), |(lo, hi), c| {
+                (lo.min(*c), hi.max(*c))
+            });
+        let inside: HashSet<VertexId> = self
+            .grid()
+            .near(self.mesh, lo, hi, tolerance)
+            .filter(|(_, p)| flat.contains(*p, tolerance))
+            .map(|(v, _)| v)
+            .collect();
+        let topology = self.mesh.topology();
+        let faces: BTreeSet<FaceId> = inside
+            .iter()
+            .flat_map(|v| topology.vertex_faces(*v).iter().copied())
+            .filter(|f| {
+                let corners = self.mesh.face(*f).unwrap_or_default();
+                !corners.is_empty() && corners.iter().all(|v| inside.contains(v))
+            })
+            .collect();
+        let (same, turned): (BTreeSet<FaceId>, BTreeSet<FaceId>) = faces
+            .into_iter()
+            .partition(|f| self.mesh.face_normal(*f).dot(flat.normal) >= 0.0);
+        if same.is_empty() { turned } else { same }
+    }
+
+    /// How many of the anchored points this reading of the places puts on
+    /// a point with their own name or number: how much speaks for it.
+    fn evidence(&self) -> usize {
+        let mut at: BTreeMap<u64, VertexId> = BTreeMap::new();
+        if let Some(names) = &self.anchors.names {
+            let wanted: HashMap<u64, usize> =
+                names.iter().enumerate().map(|(i, n)| (*n, i)).collect();
+            for (i, v) in self.mesh.points_named(&wanted) {
+                at.insert(names[i], v);
+            }
+        }
+        let anchors = self.anchors;
+        (anchors.points.iter().enumerate())
+            .filter(|(i, (id, then))| {
+                let named = anchors.names.as_ref().and_then(|n| at.get(n.get(*i)?));
+                let place = self.moved(*then);
+                [Some(id), named].into_iter().flatten().any(|v| {
+                    self.mesh
+                        .position(*v)
+                        .is_some_and(|p| p.distance(place) <= self.tolerance)
+                })
+            })
+            .count()
     }
 }
 
@@ -496,6 +1075,16 @@ impl Flat {
         });
         on_outline || inside_outline(&self.outline, q)
     }
+}
+
+/// Whether `p` lies in the polygon through `corners` (on its plane, inside
+/// or on its outline), allowing for rounding.
+pub fn holds(corners: &[Vec3], p: Vec3) -> bool {
+    let size = corners
+        .iter()
+        .map(|c| c.distance(corners[0]))
+        .fold(0.0, f32::max);
+    Flat::new(corners).is_some_and(|flat| flat.contains(p, size * 1e-3 + 1e-4))
 }
 
 fn distance_to_segment(p: Vec3, a: Vec3, b: Vec3) -> f32 {

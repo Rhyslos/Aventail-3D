@@ -272,6 +272,7 @@ impl Workbench {
                 Some((
                     *id,
                     Operation::SetCagePush {
+                        anchors: None,
                         points: points
                             .iter()
                             .map(|(v, before)| (*v, before + step))
@@ -301,7 +302,13 @@ impl Workbench {
                     .into_iter()
                     .map(|(v, _)| (v, 0.0))
                     .collect();
-                (!points.is_empty()).then_some((id, Operation::SetCagePush { points }))
+                (!points.is_empty()).then_some((
+                    id,
+                    Operation::SetCagePush {
+                        points,
+                        anchors: None,
+                    },
+                ))
             })
             .collect();
         if ops.is_empty() {

@@ -18,7 +18,7 @@ pub(crate) struct CageEditV93 {
 impl CageEditV93 {
     /// The stored form of `op`, if it paints the cage.
     pub(crate) fn of(op: &Operation) -> Option<Self> {
-        let Operation::SetCagePush { points } = op else {
+        let Operation::SetCagePush { points, .. } = op else {
             return None;
         };
         Some(Self {
@@ -36,6 +36,10 @@ impl CageEditV93 {
         if points.iter().any(|(_, p)| !p.is_finite()) {
             return Err(tr("a cage push that isn't a number").into());
         }
-        Ok(Operation::SetCagePush { points })
+        Ok(Operation::SetCagePush {
+            points,
+            // Kept from version 116 on.
+            anchors: None,
+        })
     }
 }

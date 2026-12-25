@@ -35,7 +35,7 @@ pub(crate) struct IslandV32 {
 
 impl FileOperation for OperationV32 {
     fn to_file(op: &Operation) -> Option<Self> {
-        if let Operation::PackUvs { islands } = op {
+        if let Operation::PackUvs { islands, .. } = op {
             return Some(Self::PackUvs {
                 islands: islands
                     .iter()
@@ -54,6 +54,8 @@ impl FileOperation for OperationV32 {
             Self::V31(op) => op.into_operation(),
             Self::PackUvs { islands } => {
                 let operation = Operation::PackUvs {
+                    // Kept from version 116 on.
+                    anchors: None,
                     islands: islands
                         .into_iter()
                         .map(|i| {

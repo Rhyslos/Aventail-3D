@@ -743,6 +743,48 @@ impl Primitive {
         self.kind().name()
     }
 
+    /// The box of the shape at its sizes alone, whatever its numbers of
+    /// sides, rings, steps and segments: a cylinder of six sides is
+    /// narrower than one of seven, but both are set to one radius. What an
+    /// edit's places are measured against, so they move only when the
+    /// primitive is resized ([`crate::names::BaseBox`]).
+    pub fn nominal_box(&self) -> crate::Bounds {
+        // Enough round to touch the box on every side.
+        const ROUND: u32 = 64;
+        let mut plain = *self;
+        match &mut plain {
+            Self::Cube(p) => p.segments = [1; 3],
+            Self::Plane(p) => p.segments = [1; 2],
+            Self::Cylinder(p) => {
+                (p.sides, p.height_segments, p.cap_segments) = (ROUND, 1, 1);
+            }
+            Self::Cone(p) => {
+                (p.sides, p.height_segments, p.cap_segments) = (ROUND, 1, 1);
+            }
+            Self::Sphere(p) => (p.sides, p.rings) = (ROUND, ROUND / 2),
+            Self::Disc(p) => (p.sides, p.ring_segments) = (ROUND, 1),
+            Self::Tube(p) => (p.sides, p.height_segments) = (ROUND, 1),
+            Self::Icosphere(p) => p.subdivisions = 2,
+            Self::HexSphere(p) => p.subdivisions = 2,
+            Self::Torus(p) => (p.sides, p.tube_sides) = (ROUND, ROUND / 2),
+            Self::Capsule(p) => {
+                (p.sides, p.cap_rings, p.height_segments) = (ROUND, 8, 1);
+            }
+            Self::Dome(p) => (p.sides, p.rings) = (ROUND, 8),
+            Self::Elbow(p) => (p.sides, p.segments) = (ROUND / 2, ROUND),
+            Self::Sector(p) => p.sides = ROUND,
+            Self::Gear(p) => p.teeth = ROUND,
+            // More rings go round the ones that are there.
+            Self::HexGrid(p) => p.rings = 1,
+            Self::Stairs(p) => p.steps = 1,
+            Self::Arch(p) => p.segments = ROUND,
+        }
+        plain.mesh().bounds().unwrap_or(crate::Bounds {
+            min: Vec3::ZERO,
+            max: Vec3::ZERO,
+        })
+    }
+
     /// How many polygons the shape has, at most, worked out from its
     /// settings (brought within limits) without building it: for checking
     /// a file before opening it.

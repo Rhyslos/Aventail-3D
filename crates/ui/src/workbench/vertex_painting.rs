@@ -160,7 +160,10 @@ impl Workbench {
             }
             let command = Command::Record {
                 id,
-                operation: Operation::PaintColours { corners },
+                operation: Operation::PaintColours {
+                    corners,
+                    anchors: None,
+                },
             };
             match self.document.execute_labelled(
                 command,
@@ -298,6 +301,7 @@ impl Workbench {
         }
         session.dirty = false;
         let operation = Operation::PaintColours {
+            anchors: None,
             corners: session
                 .painted
                 .iter()
