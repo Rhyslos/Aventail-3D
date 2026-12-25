@@ -3,7 +3,7 @@
 //! the workbench to run the command again with it, in place of the run
 //! before (one undo step).
 
-use super::{AttributesPanel, LABEL_WIDTH, section};
+use super::{AttributesPanel, label_width, section};
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
@@ -23,7 +23,7 @@ impl AttributesPanel {
         ui.push_id("script_settings", |ui| {
             egui::Grid::new("attributes_script")
                 .num_columns(2)
-                .min_col_width(LABEL_WIDTH)
+                .min_col_width(label_width(ui))
                 .spacing(vec2(12.0, 6.0))
                 .show(ui, |ui| {
                     for setting in &view.settings {

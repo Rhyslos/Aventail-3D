@@ -377,6 +377,10 @@ impl Workbench {
     }
 }
 
+/// Room the project tabs (or the project's name) keep in the menu bar
+/// beside the layout buttons, which leave out their names for it.
+const TABS_ROOM: f32 = 150.0;
+
 /// The layout switch on the right of the menu bar, beside the project's
 /// name: the layout buttons (the standard, decision 0265) or the small
 /// text tabs, as `style` says. Returns the layout clicked.
@@ -399,7 +403,14 @@ pub(super) fn layout_switch(
             LayoutSwitch::Buttons => {
                 ui.add_space(2.0);
                 let entries = all.iter().collect::<Vec<_>>();
-                super::layout_buttons::layout_buttons(ui, &entries, current)
+                let rest = if tabs.as_ref().is_some_and(|strip| {
+                    strip.placement != crate::viewport::TabPlacement::InMenuBar
+                }) {
+                    0.0
+                } else {
+                    TABS_ROOM
+                };
+                super::layout_buttons::layout_buttons(ui, &entries, current, rest)
             }
             LayoutSwitch::SmallTabs => {
                 ui.add_space(6.0);

@@ -8,7 +8,7 @@ use super::tool_rows::{
     extrude_rows, groove_rows, keep_together, position_row, profile_row, segments_row, through_row,
 };
 use super::tool_section::{HardAngle, grouping_of};
-use super::{AttributesPanel, LABEL_WIDTH, label, section, stepper};
+use super::{AttributesPanel, label, label_width, section, stepper};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -122,7 +122,7 @@ impl AttributesPanel {
         ui.push_id("opened_edit_switches", |ui| {
             egui::Grid::new("attributes_opened_edit")
                 .num_columns(2)
-                .min_col_width(LABEL_WIDTH)
+                .min_col_width(label_width(ui))
                 .spacing(vec2(12.0, 6.0))
                 .show(ui, |ui| {
                     label(
@@ -253,7 +253,7 @@ impl AttributesPanel {
         ui.push_id("last_edit", |ui| {
             egui::Grid::new("attributes_last_edit")
                 .num_columns(2)
-                .min_col_width(LABEL_WIDTH)
+                .min_col_width(label_width(ui))
                 .spacing(vec2(12.0, 6.0))
                 .show(ui, |ui| {
                     if let Some(mut cuts) = edited.cuts {

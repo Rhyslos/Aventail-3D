@@ -322,3 +322,103 @@ fn the_display_menu_fits_a_small_window_whatever_the_surface() {
         }
     }
 }
+
+// ------------------------------- small windows: nothing over anything else ---
+
+/// A window as small as a laptop's 1440 × 900 at 150%.
+fn small(layout: LayoutChoice) -> H {
+    let mut harness = harness_built_sized(
+        egui_kittest::Harness::builder(),
+        with_a_cube(Workbench::new(info(), None)),
+        super::tests::TestRenderer::default(),
+        [960.0, 600.0],
+    );
+    harness.state_mut().workbench.switch_layout(layout);
+    harness.run();
+    harness
+}
+
+#[test]
+fn the_layout_buttons_leave_out_their_names_when_the_menus_need_the_room() {
+    for layout in [LayoutChoice::Standard, LayoutChoice::Sculpt] {
+        let mut harness = small(layout);
+        let keys = harness.get_by_label(super::shortcuts::KEYS_BUTTON).rect();
+        // The only other "Paint" is the mode's: the button is in the bar.
+        let paint = harness
+            .get_all_by_label("Paint")
+            .map(|n| n.rect())
+            .find(|r| r.top() < 30.0)
+            .unwrap();
+        let first = paint.left() - 3.0 * paint.width();
+        assert!(
+            first > keys.right() + 80.0,
+            "{layout:?}: {keys:?} {paint:?}"
+        );
+        // Still a button that works.
+        harness.event(Event::PointerMoved(paint.center()));
+        harness.run();
+        quick_click(&mut harness, paint.center());
+        assert_eq!(harness.state().workbench.layout_choice, LayoutChoice::Paint);
+    }
+}
+
+#[test]
+fn a_narrow_viewport_keeps_its_menus_and_buttons_apart() {
+    let harness = small(LayoutChoice::UvEdit);
+    let menu = harness.get_by_label("Panel").rect();
+    let maximise = harness
+        .get_by_label(crate::viewport::chrome::FOUR_VIEWS_BUTTON)
+        .rect();
+    assert!(menu.right() <= maximise.left(), "{menu:?} {maximise:?}");
+    for name in [
+        crate::viewport::chrome::PAN_BUTTON,
+        crate::viewport::chrome::ZOOM_BUTTON,
+        crate::viewport::chrome::ORBIT_BUTTON,
+    ] {
+        if let Some(button) = harness.query_by_label(name) {
+            assert!(menu.right() <= button.rect().left(), "{name}");
+        }
+    }
+    // In a wide one they are all there.
+    let harness = harness_for(with_a_cube(Workbench::new(info(), None)));
+    harness.get_by_label(crate::viewport::chrome::PAN_BUTTON);
+}
+
+#[test]
+fn a_narrow_uv_editor_shows_all_its_menus() {
+    let harness = small(LayoutChoice::UvEdit);
+    let snapshots = harness.get_by_label("Snapshots").rect();
+    let view = harness
+        .get_all_by_label("View")
+        .map(|n| n.rect())
+        .find(|r| (r.center().y - snapshots.center().y).abs() < 2.0 && r.left() > snapshots.left())
+        .unwrap();
+    let editor = harness.state().workbench.uv_editor.drawn().unwrap();
+    assert!(view.right() <= editor.right(), "{view:?} {editor:?}");
+}
+
+#[test]
+fn narrow_attributes_show_the_whole_of_a_field() {
+    let mut harness = small(LayoutChoice::UvEdit);
+    let document = harness.state_mut().workbench.document_mut();
+    let cube = document.scene().walk()[0].0;
+    document.set_selection([cube]);
+    harness.run();
+    let angle = harness.get_by_label("Smoothing angle").rect();
+    assert!(angle.right() <= 960.0 - 6.0, "{angle:?}");
+}
+
+#[test]
+fn the_uv_editors_name_is_under_a_brush_bar_of_several_rows() {
+    let ctx = egui::Context::default();
+    let at = Pos2::new(100.0, 50.0);
+    assert_eq!(crate::paint_bar::below(&ctx, at, 80.0), 50.0, "no bar");
+    let place = |rect: egui::Rect| {
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::paint_bar::BAR_PLACE), rect));
+    };
+    let bar = |right: f32| egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(right, 110.0));
+    place(bar(150.0));
+    assert!(crate::paint_bar::below(&ctx, at, 80.0) > 110.0);
+    place(bar(90.0));
+    assert_eq!(crate::paint_bar::below(&ctx, at, 80.0), 50.0, "beside it");
+}

@@ -259,13 +259,11 @@ impl UvEditor {
             [first, rest @ ..] => crate::trf!("{} and {} more", first, rest.len()),
         };
         let title = crate::trf!("UV · {}", what);
-        painter.text(
-            rect.left_top() + vec2(10.0, NAME_TOP),
-            Align2::LEFT_TOP,
-            &title,
-            FontId::proportional(12.0),
-            theme::TEXT_WEAK,
-        );
+        let font = FontId::proportional(12.0);
+        let galley = painter.layout_no_wrap(title.clone(), font, theme::TEXT_WEAK);
+        let mut at = rect.left_top() + vec2(10.0, NAME_TOP);
+        at.y = crate::paint_bar::below(painter.ctx(), at, galley.size().x);
+        painter.galley(at, galley, theme::TEXT_WEAK);
         self.title = Some(title);
     }
 

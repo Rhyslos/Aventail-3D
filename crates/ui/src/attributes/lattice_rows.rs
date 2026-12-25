@@ -5,7 +5,7 @@
 //! drag of a value is one undo step.
 
 use super::curve_rows::Rows;
-use super::{AttributesPanel, LABEL_WIDTH, label, section, stepper};
+use super::{AttributesPanel, label, label_width, section, stepper};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -30,7 +30,7 @@ impl AttributesPanel {
         let mut picked = None;
         egui::Grid::new("attributes_lattice")
             .num_columns(2)
-            .min_col_width(LABEL_WIDTH)
+            .min_col_width(label_width(ui))
             .spacing(vec2(12.0, 6.0))
             .show(ui, |ui| {
                 for (axis, value) in ["X", "Y", "Z"].iter().zip(divisions.iter_mut()) {

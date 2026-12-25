@@ -28,6 +28,8 @@ const ICON_SIZE: f32 = 16.0;
 const ICON_GAP: f32 = 6.0;
 /// The space on each side of a button's contents.
 const PADDING: f32 = 10.0;
+/// The space either side of the picture when the names are left out.
+const PICTURE_PADDING: f32 = 8.0;
 /// The space between two buttons.
 const GAP: f32 = 2.0;
 /// The name's size.
@@ -50,13 +52,17 @@ pub(super) type Entry<'a> = &'a (&'a str, Result<LayoutChoice, &'a str>, &'a str
 
 /// Draws the bar of layout buttons, left to right, with `current` filled
 /// in the accent colour. Returns the layout clicked, if another.
+///
+/// When `ui` has less room than they and `rest` need, only their pictures
+/// are drawn, and pointing at one names it.
 pub(super) fn layout_buttons(
     ui: &mut Ui,
     entries: &[Entry<'_>],
     current: LayoutChoice,
+    rest: f32,
 ) -> Option<LayoutChoice> {
     let font = FontId::new(TEXT_SIZE, egui::FontFamily::Proportional);
-    let widths: Vec<f32> = entries
+    let mut widths: Vec<f32> = entries
         .iter()
         .map(|(name, _, _)| {
             let text = ui
@@ -68,7 +74,12 @@ pub(super) fn layout_buttons(
         })
         .collect();
     let gaps = GAP * entries.len().saturating_sub(1) as f32;
-    let width = widths.iter().sum::<f32>() + gaps + 2.0 * BAR_MARGIN;
+    let whole = |widths: &[f32]| widths.iter().sum::<f32>() + gaps + 2.0 * BAR_MARGIN;
+    let names = whole(&widths) + rest <= ui.available_width();
+    if !names {
+        widths.fill(2.0 * PICTURE_PADDING + ICON_SIZE);
+    }
+    let width = whole(&widths);
     let (bar, _) = ui.allocate_exact_size(vec2(width, BAR_HEIGHT), Sense::hover());
     ui.painter().rect(
         bar,
@@ -85,7 +96,7 @@ pub(super) fn layout_buttons(
             vec2(width, BUTTON_HEIGHT),
         );
         left += width + GAP;
-        if let Some(choice) = button(ui, rect, entry, current, &font) {
+        if let Some(choice) = button(ui, rect, entry, current, names.then_some(&font)) {
             picked = Some(choice);
         }
     }
@@ -99,7 +110,7 @@ fn button(
     rect: Rect,
     (name, layout, help): Entry<'_>,
     current: LayoutChoice,
-    font: &FontId,
+    font: Option<&FontId>,
 ) -> Option<LayoutChoice> {
     let id = egui::Id::new("layout_button").with(*name);
     let choice = match layout {
@@ -129,6 +140,10 @@ fn button(
     painter.rect_filled(rect, CornerRadius::same(4), fill);
     contents(ui, rect, Some(choice), name, font, color);
     let clicked = response.clicked();
+    let response = match font {
+        Some(_) => response,
+        None => response.on_hover_text(egui::RichText::new(*name).strong()),
+    };
     if in_use {
         response.on_hover_text(crate::trf!("{} (in use)", help));
         None
@@ -144,22 +159,27 @@ fn contents(
     rect: Rect,
     choice: Option<LayoutChoice>,
     name: &str,
-    font: &FontId,
+    font: Option<&FontId>,
     color: Color32,
 ) {
     let painter = ui.painter();
     let icon = Rect::from_center_size(
-        egui::pos2(rect.left() + PADDING + ICON_SIZE / 2.0, rect.center().y),
+        match font {
+            Some(_) => egui::pos2(rect.left() + PADDING + ICON_SIZE / 2.0, rect.center().y),
+            None => rect.center(),
+        },
         vec2(ICON_SIZE, ICON_SIZE),
     );
     if let Some(choice) = choice {
         icons::paint(painter, icon, icon_of(choice), color);
     }
-    painter.text(
-        egui::pos2(icon.right() + ICON_GAP, rect.center().y),
-        Align2::LEFT_CENTER,
-        name,
-        font.clone(),
-        color,
-    );
+    if let Some(font) = font {
+        painter.text(
+            egui::pos2(icon.right() + ICON_GAP, rect.center().y),
+            Align2::LEFT_CENTER,
+            name,
+            font.clone(),
+            color,
+        );
+    }
 }

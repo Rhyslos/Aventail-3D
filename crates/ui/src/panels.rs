@@ -29,7 +29,6 @@ pub(crate) fn menu_line_with(ui: &mut Ui, add_menus: impl FnOnce(&mut Ui)) {
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     line.spacing_mut().item_spacing.x = 0.0;
-    line.spacing_mut().button_padding = egui::vec2(7.0, 2.0);
     let (icon, _) = line.allocate_exact_size(egui::vec2(20.0, 20.0), Sense::hover());
     icons::paint(
         line.painter(),
@@ -37,12 +36,38 @@ pub(crate) fn menu_line_with(ui: &mut Ui, add_menus: impl FnOnce(&mut Ui)) {
         Icon::Menu,
         theme::TEXT_WEAK,
     );
-    egui::MenuBar::new()
+    let room = line.available_width();
+    menus_in(&mut line, room, add_menus);
+}
+
+/// A panel's menus in one row, `room` wide: closer together when they
+/// don't fit, so the last ones aren't cut off in a narrow panel. Returns
+/// how wide they came out.
+pub(crate) fn menus_in(line: &mut Ui, room: f32, add_menus: impl FnOnce(&mut Ui)) -> f32 {
+    // How wide they are is only known once drawn, so the frame before
+    // decides.
+    let wide = line.id().with("menus_width");
+    let tight = line
+        .data(|d| d.get_temp::<f32>(wide))
+        .is_some_and(|width| width > room);
+    let (padding, gap) = if tight { (3.0, 1.0) } else { (7.0, 4.0) };
+    line.spacing_mut().button_padding = egui::vec2(padding, 2.0);
+    let width = egui::MenuBar::new()
         .config(crate::dialog::menu_config())
-        .ui(&mut line, |ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
+        .ui(line, |ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            let left = ui.cursor().left();
             add_menus(ui);
-        });
+            ui.cursor().left() - left - gap
+        })
+        .inner;
+    if !tight {
+        line.data_mut(|d| d.insert_temp(wide, width));
+        if width > room {
+            line.ctx().request_discard("menus_width");
+        }
+    }
+    width
 }
 
 /// A heading and an explanation, centred, for panels with nothing in them.

@@ -50,7 +50,6 @@ pub(super) fn header(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) {
             .id_salt("viewport_header"),
     );
     ui.spacing_mut().item_spacing.x = 0.0;
-    ui.spacing_mut().button_padding = vec2(7.0, 2.0);
     let (menu_icon, _) = ui.allocate_exact_size(vec2(22.0, 20.0), Sense::hover());
     icons::paint(
         ui.painter(),
@@ -59,13 +58,15 @@ pub(super) fn header(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) {
         theme::TEXT_WEAK,
     );
     // Inside a menu bar, so the menus look like plain words, as on the
-    // main menu bar, rather than buttons.
-    egui::MenuBar::new()
-        .config(crate::dialog::menu_config())
-        .ui(&mut ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            menus(ui, panel);
-        });
+    // main menu bar, rather than buttons; with room kept for the four
+    // views button.
+    let whole = ui.available_width();
+    let width = crate::panels::menus_in(&mut ui, whole - NAVIGATION_BUTTON, |ui| {
+        menus(ui, panel);
+    });
+    // The buttons that only repeat what dragging in the view does go
+    // first when the panel is too narrow for all of them.
+    let fits = ((whole - width) / NAVIGATION_BUTTON).floor() as usize;
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let four = panel.four_views();
@@ -89,7 +90,10 @@ pub(super) fn header(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) {
             (Icon::Rotate, tr(ORBIT_BUTTON), DragKind::Orbit),
             (Icon::Dolly, tr(ZOOM_BUTTON), DragKind::Dolly),
             (Icon::Move, tr(PAN_BUTTON), DragKind::Pan),
-        ] {
+        ]
+        .into_iter()
+        .take(fits.saturating_sub(1))
+        {
             let response = icon_button(ui, icon, label, Sense::drag());
             if response.dragged() {
                 panel.button_drag(kind, response.drag_delta());
@@ -480,6 +484,9 @@ pub(crate) fn frame_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
 }
 
 /// A small icon button on the viewport's menu line.
+/// Room for one of the navigation buttons, with the gap beside it.
+const NAVIGATION_BUTTON: f32 = 26.0;
+
 fn icon_button(ui: &mut Ui, icon: Icon, label: &str, sense: Sense) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(24.0, 22.0), sense);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));

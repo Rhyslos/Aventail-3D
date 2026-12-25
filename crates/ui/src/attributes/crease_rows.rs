@@ -6,7 +6,7 @@
 //! one asks the workbench to record it as an edit (one drag is one edit
 //! and one undo step).
 
-use super::{AttributesPanel, LABEL_WIDTH, label, section, stepper};
+use super::{AttributesPanel, label, label_width, section, stepper};
 use crate::edge_values::EdgeValue;
 use crate::text::tr;
 use crate::theme;
@@ -73,7 +73,7 @@ impl AttributesPanel {
         let mut asked = None;
         egui::Grid::new("attributes_creases")
             .num_columns(2)
-            .min_col_width(LABEL_WIDTH)
+            .min_col_width(label_width(ui))
             .spacing(vec2(12.0, 6.0))
             .show(ui, |ui| {
                 for what in EdgeValue::ALL {

@@ -1,7 +1,7 @@
 //! The Mesh section: what the object's final mesh is made of and whether
 //! anything is wrong with it, checked in the background for heavy meshes.
 
-use super::{LABEL_WIDTH, label, section};
+use super::{label, label_width, section};
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Ui, vec2};
@@ -121,7 +121,7 @@ pub(super) fn mesh_section(
     };
     egui::Grid::new("attributes_mesh")
         .num_columns(2)
-        .min_col_width(LABEL_WIDTH)
+        .min_col_width(label_width(ui))
         .spacing(vec2(12.0, 6.0))
         .show(ui, |ui| {
             let mut rows = vec![

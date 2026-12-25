@@ -5,7 +5,7 @@
 //! workbench to run the same commands as the menus, so the status bar
 //! says what happened and undo works the same.
 
-use super::{AttributesPanel, LABEL_WIDTH, label, section, stepper};
+use super::{AttributesPanel, label, label_width, section, stepper};
 use crate::commands::CommandId;
 use crate::text::tr;
 use crate::theme;
@@ -85,7 +85,7 @@ impl AttributesPanel {
         section(ui, tr("Curve points"));
         egui::Grid::new("attributes_curve_points")
             .num_columns(2)
-            .min_col_width(LABEL_WIDTH)
+            .min_col_width(label_width(ui))
             .spacing(vec2(12.0, 6.0))
             .show(ui, |ui| {
                 label(

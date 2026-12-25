@@ -116,8 +116,26 @@ pub(crate) fn floating(
                     }
                 })
                 .response;
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(egui::Id::new(BAR_PLACE), response.rect));
             response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(label)));
         });
+}
+
+/// Where the last drawn brush bar is kept, see [`below`].
+pub(crate) const BAR_PLACE: &str = "brush_bar_place";
+
+/// A height for something written at `at`, `width` wide: `at`'s, or just
+/// under the brush bar when that reaches over it (in a narrow view the bar
+/// has two or three rows).
+pub(crate) fn below(ctx: &egui::Context, at: Pos2, width: f32) -> f32 {
+    let bar = ctx.data(|d| d.get_temp::<Rect>(egui::Id::new(BAR_PLACE)));
+    match bar {
+        Some(bar) if bar.left() < at.x + width && bar.right() > at.x && bar.top() <= at.y => {
+            at.y.max(bar.bottom() + GAP)
+        }
+        _ => at.y,
+    }
 }
 
 /// The gap between groups, across and between rows.

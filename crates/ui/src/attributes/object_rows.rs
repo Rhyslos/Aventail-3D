@@ -2,7 +2,7 @@
 //! collision shape and smoothing.
 
 use super::fields::{Value, fields};
-use super::{AttributesPanel, FIELD_WIDTH, LABEL_WIDTH, label, stepper};
+use super::{AttributesPanel, FIELD_WIDTH, label, label_width, stepper};
 use crate::number_field::NumberField;
 use crate::objects::{DocRequest, kind_icon};
 use crate::text::tr;
@@ -71,7 +71,7 @@ impl AttributesPanel {
         let mut changed = false;
         egui::Grid::new("attributes_shape")
             .num_columns(2)
-            .min_col_width(LABEL_WIDTH)
+            .min_col_width(label_width(ui))
             .spacing(vec2(12.0, 6.0))
             .show(ui, |ui| {
                 for field in fields(&mut edited) {

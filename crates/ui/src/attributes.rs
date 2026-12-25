@@ -78,9 +78,19 @@ pub(crate) use last_edit::CHANGE_LAST_EDIT_LABEL;
 
 /// Width of the column of setting names, so both sections line up.
 const LABEL_WIDTH: f32 = 110.0;
+/// The narrowest that column gets when the panel is narrow.
+const LABEL_WIDTH_MIN: f32 = 70.0;
+/// The gap between the names and their values.
+const LABEL_GAP: f32 = 12.0;
 /// Width of a text field (the name), matching a value field with its
 /// arrows.
 const FIELD_WIDTH: f32 = stepper::NUMBER_WIDTH + 16.0;
+
+/// The names' column in a panel as wide as `ui`: [`LABEL_WIDTH`], or less
+/// when the values beside it would be cut off at the panel's edge.
+fn label_width(ui: &Ui) -> f32 {
+    (ui.available_width() - LABEL_GAP - FIELD_WIDTH).clamp(LABEL_WIDTH_MIN, LABEL_WIDTH)
+}
 
 /// The Attributes panel's own state.
 #[derive(Debug, Clone, Default)]
@@ -437,7 +447,7 @@ impl AttributesPanel {
                 section(ui, tr("Basic"));
                 egui::Grid::new("attributes_basic")
                     .num_columns(2)
-                    .min_col_width(LABEL_WIDTH)
+                    .min_col_width(label_width(ui))
                     .spacing(vec2(12.0, 6.0))
                     .show(ui, |ui| {
                         self.name_row(ui, id, &object.name, out);

@@ -790,7 +790,8 @@ impl UvEditor {
             // Below the brush bar and the name while painting, where it lay
             // under the bar.
             let down = if self.plain {
-                painting::NAME_TOP + 20.0
+                let name = rect.left_top() + vec2(10.0, painting::NAME_TOP);
+                crate::paint_bar::below(ui.ctx(), name, rect.width()) - rect.top() + 20.0
             } else {
                 10.0
             };

@@ -4,7 +4,7 @@
 //! solid it makes (none, a sweep or a lathe) with that solid's settings.
 //! Every change is a command; one drag of a value is one undo step.
 
-use super::{AttributesPanel, FIELD_WIDTH, LABEL_WIDTH, label, section, stepper};
+use super::{AttributesPanel, FIELD_WIDTH, label, label_width, section, stepper};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -69,7 +69,7 @@ impl AttributesPanel {
         section(ui, tr("Curve"));
         egui::Grid::new("attributes_curve")
             .num_columns(2)
-            .min_col_width(LABEL_WIDTH)
+            .min_col_width(label_width(ui))
             .spacing(vec2(12.0, 6.0))
             .show(ui, |ui| {
                 self.curve_shape_rows(ui, id, &curve, units, out);
@@ -323,7 +323,7 @@ impl AttributesPanel {
         };
         egui::Grid::new("attributes_sweep")
             .num_columns(2)
-            .min_col_width(LABEL_WIDTH)
+            .min_col_width(label_width(ui))
             .spacing(vec2(12.0, 6.0))
             .show(ui, |ui| {
                 label(
@@ -476,7 +476,7 @@ impl AttributesPanel {
         let mut rows = Rows::default();
         egui::Grid::new("attributes_lathe")
             .num_columns(2)
-            .min_col_width(LABEL_WIDTH)
+            .min_col_width(label_width(ui))
             .spacing(vec2(12.0, 6.0))
             .show(ui, |ui| {
                 label(
