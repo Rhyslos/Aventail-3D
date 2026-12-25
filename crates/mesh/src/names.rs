@@ -286,24 +286,30 @@ impl Mesh {
     }
 
     /// Names every point after where it sits in the shape's box, and every
-    /// polygon after its corners: what a base shape (a primitive, or a
-    /// plain mesh) is named before its edits are worked out. Two points on
-    /// the same spot are told apart by their order.
+    /// polygon after its corners: what a base shape is named before its
+    /// edits are worked out. Two points on the same spot are told apart by
+    /// their order. ([`crate::Primitive::named_mesh`] names a primitive's
+    /// so that its size doesn't matter.)
     pub fn name_base(&mut self) {
         if let Some(bounds) = self.bounds() {
-            self.name_base_in(bounds);
+            self.name_base_after(&self.clone(), bounds);
+            self.set_base_box(bounds);
         }
     }
 
-    /// [`Self::name_base`], places measured in `bounds`: the size the shape
-    /// is set to, which more sides or rings don't change as they can change
-    /// the box round its points ([`crate::Primitive::nominal_box`]).
-    pub fn name_base_in(&mut self, bounds: Bounds) {
+    /// Keeps `bounds` as the size of the base shape.
+    pub(crate) fn set_base_box(&mut self, bounds: Bounds) {
         self.names.base = BaseBox::Sized(bounds);
+    }
+
+    /// [`Self::name_base`], each point named after where the point with its
+    /// number is in `standard` (a shape of the same structure), measured in
+    /// `bounds`.
+    pub(crate) fn name_base_after(&mut self, standard: &Mesh, bounds: Bounds) {
         let size = bounds.size().max(Vec3::splat(1e-6));
         let mut seen: HashMap<u64, u32> = HashMap::new();
         let mut points = vec![0; self.point_slot_count()];
-        for (v, p) in self.vertices() {
+        for (v, p) in standard.vertices() {
             let at = ((p - bounds.min) / size / BASE_STEP).round();
             let key = mix(
                 mix(mix(BASE, at.x as i64 as u64), at.y as i64 as u64),

@@ -491,9 +491,16 @@ fn piece_ends(
 /// Names the points of an extrude made ring by ring by where they are in
 /// it, not by which ring was made first (decision 0324): the end has the
 /// names an extrude of one ring gives it, and the rings between are named
-/// after how far along they are. `follow` holds each piece's points in
-/// every ring, from the ring before; `first` is the first new polygon.
-fn name_rings(mesh: &mut Mesh, follow: &[Vec<BTreeMap<VertexId, VertexId>>], first: usize) {
+/// after how far along they are: ring `k` is `k` of `parts` of the way (a
+/// bend's rows come before its straight end, so they count on their own).
+/// `follow` holds each piece's points in every ring, from the ring before;
+/// `first` is the first new polygon.
+fn name_rings(
+    mesh: &mut Mesh,
+    follow: &[Vec<BTreeMap<VertexId, VertexId>>],
+    parts: usize,
+    first: usize,
+) {
     if !mesh.names.naming() {
         return;
     }
@@ -512,7 +519,7 @@ fn name_rings(mesh: &mut Mesh, follow: &[Vec<BTreeMap<VertexId, VertexId>>], fir
                 continue;
             };
             for (k, ring) in on.iter().enumerate() {
-                let share = (k + 1) as f32 / rings.len() as f32;
+                let share = (k + 1) as f32 / parts.max(1) as f32;
                 rows.push((id, end, Some(share)));
                 id = ring.get(&id).copied().unwrap_or(id);
             }
@@ -589,7 +596,7 @@ pub fn extrude_shaped(
             rings.push(step);
         }
     }
-    name_rings(mesh, &follow, original.face_slots().len());
+    name_rings(mesh, &follow, steps, original.face_slots().len());
     for (rings, ends) in follow.iter().zip(&ends) {
         for (v, end) in ends {
             let Some(at) = original.position(*v) else {
@@ -1079,7 +1086,8 @@ pub fn extrude_bent(
             steps.push(step);
         }
     }
-    name_rings(mesh, &follow, original.face_slots().len());
+    let parts = if bend.radius > 0.0 { bend.rows() } else { 1 };
+    name_rings(mesh, &follow, parts as usize, original.face_slots().len());
     let angle = bend.angle.to_radians();
     let rows = bend.rows();
     for ((piece, turn), follow) in pieces.iter().zip(&follow) {

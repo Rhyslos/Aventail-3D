@@ -2615,11 +2615,7 @@ fn base_mesh(base: &ObjectKind, profile: Option<&mesh::curve::Curve>) -> Option<
         ObjectKind::Curve(c) => c.mesh(profile).map(Arc::new),
         ObjectKind::Group | ObjectKind::Instance(_) | ObjectKind::Lattice(_) => None,
         // Named for the edits on top (decision 0090).
-        ObjectKind::Primitive(p) => {
-            let mut mesh = p.mesh();
-            mesh.name_base_in(p.nominal_box());
-            Some(Arc::new(mesh))
-        }
+        ObjectKind::Primitive(p) => Some(Arc::new(p.named_mesh())),
         // A plain mesh's ids never change: they name its points, whatever
         // the edits it was made by called them (names aren't saved).
         ObjectKind::Mesh(mesh) if mesh.has_names() => {

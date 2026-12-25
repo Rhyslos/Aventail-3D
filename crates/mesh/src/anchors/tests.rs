@@ -3,17 +3,12 @@
 use super::*;
 use crate::{CubeParams, PlaneParams, Primitive};
 
-fn named(p: Primitive) -> Mesh {
-    let mut mesh = p.mesh();
-    mesh.name_base_in(p.nominal_box());
-    mesh
-}
-
 fn cube(size: Vec3, segments: u32) -> Mesh {
-    named(Primitive::Cube(CubeParams {
+    Primitive::Cube(CubeParams {
         size,
         segments: [segments; 3],
-    }))
+    })
+    .named_mesh()
 }
 
 const SIZE: Vec3 = Vec3::new(100.0, 100.0, 100.0);
@@ -142,11 +137,12 @@ fn flat_shapes_keep_their_height() {
     // A plane has no height: its box is flat, which must not divide by
     // zero.
     let plane = |segments| {
-        named(Primitive::Plane(PlaneParams {
+        Primitive::Plane(PlaneParams {
             width: 100.0,
             depth: 100.0,
             segments: [segments, segments],
-        }))
+        })
+        .named_mesh()
     };
     let one = plane(1);
     let face = one.faces().next().unwrap().1.to_vec();
