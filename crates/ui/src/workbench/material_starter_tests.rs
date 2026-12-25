@@ -5,6 +5,7 @@
 use super::material_mode_tests::{H, page, undo};
 use super::tests::fresh;
 use crate::material::starters::{START_FROM_LABEL, STARTERS_LABEL};
+use egui::Modifiers;
 use egui_kittest::kittest::Queryable;
 use fileio::starter_graphs::STARTERS;
 
@@ -189,4 +190,48 @@ fn every_starter_is_tidy_and_its_notes_fit_above_its_boxes() {
             );
         }
     }
+}
+
+#[test]
+fn a_double_click_on_a_starter_opens_one_copy() {
+    let mut harness = super::material_mode_tests::quick_page();
+    let count = |harness: &H| {
+        let doc = harness.state().workbench.document();
+        doc.scene().graphs().iter().count()
+    };
+    let before = count(&harness);
+    // On the shelf.
+    let card = harness.get_by_label("Starter graph Bricks").rect().center();
+    double_click(&mut harness, card);
+    assert_eq!(count(&harness), before + 1);
+    // In the window, which closes under the mouse: the second click isn't
+    // the canvas's.
+    harness.state_mut().workbench.material.starters_open = true;
+    harness.run_steps(5);
+    let card = harness.get_by_label("Open a copy of Bark").rect().center();
+    double_click(&mut harness, card);
+    assert_eq!(count(&harness), before + 2);
+    let canvas = &harness.state().workbench.material.canvas;
+    assert!(canvas.looking_at.is_none() && canvas.selected.is_empty());
+    // Two clicks far enough apart are two copies, as asked for.
+    let card = harness.get_by_label("Starter graph Bricks").rect().center();
+    super::material_mode_tests::click(&mut harness, card, Modifiers::NONE);
+    harness.run_steps(60);
+    super::material_mode_tests::click(&mut harness, card, Modifiers::NONE);
+    assert_eq!(count(&harness), before + 4);
+}
+
+fn double_click(harness: &mut H, at: egui::Pos2) {
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run_steps(2);
+    for pressed in [true, false, true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        harness.run_steps(2);
+    }
+    harness.run_steps(6);
 }

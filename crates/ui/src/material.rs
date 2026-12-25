@@ -211,6 +211,9 @@ pub(crate) struct MaterialEditor {
     player_for: Option<GraphId>,
     /// Whether the Material mode was on last frame.
     pub(crate) on: bool,
+    /// Until when (the interface's clock) the canvas takes no clicks: a
+    /// starter's window has just closed under a double-click.
+    pub(crate) quiet_until: f64,
     /// The graph's name being typed, while renaming it, and whether the
     /// field still has to take the keyboard.
     renaming_graph: Option<(String, bool)>,

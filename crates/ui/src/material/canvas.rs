@@ -418,7 +418,9 @@ impl MaterialEditor {
         let graph = self.current(document).cloned().unwrap_or(graph);
         let registry = self.registry_of(document);
         let places = Places::of(&graph, &registry, &self.canvas.view, rect);
-        self.pointer(ui, rect, &response, &graph, &places, document, note);
+        if ui.input(|i| i.time) >= self.quiet_until {
+            self.pointer(ui, rect, &response, &graph, &places, document, note);
+        }
         let graph = self.current(document).cloned().unwrap_or(graph);
         let registry = self.registry_of(document);
         let places = Places::of(&graph, &registry, &self.canvas.view, rect);
