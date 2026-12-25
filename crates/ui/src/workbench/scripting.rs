@@ -45,7 +45,7 @@ pub(crate) const MANAGER_ENTRY: &str = crate::text!("Script manager…");
 pub(crate) const EXAMPLES_ENTRY: &str = crate::text!("Example scripts");
 
 /// The Scripts menu's entry that runs a file.
-pub(super) const RUN_FILE_ENTRY: &str = crate::text!("Run a script file…");
+pub(crate) const RUN_FILE_ENTRY: &str = crate::text!("Run a script file…");
 
 impl Workbench {
     /// Reads the script file at `path` and runs it (the app hands it over
@@ -322,6 +322,25 @@ impl Workbench {
     /// Export a script: a list of your scripts and the project's, each
     /// saved as a file of its own to give to someone.
     fn export_menu(&mut self, ui: &mut Ui, actions: &mut Vec<WorkbenchAction>) {
+        let any =
+            !self.scripts.registry.scripts.is_empty() || !self.scripts.project.entries.is_empty();
+        ui.add_enabled_ui(any, |ui| {
+            ui.menu_button(tr("Export a script"), |ui| {
+                self.export_script_entries(ui, actions);
+            })
+            .response
+            .on_hover_text(tr(
+                "Save one of your scripts as a file of its own, to give to someone",
+            ));
+        });
+    }
+
+    /// The scripts that can be exported, yours and the project's.
+    pub(super) fn export_script_entries(
+        &mut self,
+        ui: &mut Ui,
+        actions: &mut Vec<WorkbenchAction>,
+    ) {
         let yours: Vec<String> = self
             .scripts
             .registry
@@ -336,56 +355,50 @@ impl Workbench {
             .iter()
             .map(|e| e.name.clone())
             .collect();
-        ui.add_enabled_ui(!yours.is_empty() || !theirs.is_empty(), |ui| {
-            ui.menu_button(tr("Export a script"), |ui| {
-                for (list, project) in [(yours, false), (theirs, true)] {
-                    if project && !list.is_empty() {
-                        ui.separator();
-                        ui.label(egui::RichText::new(tr("In this project")).weak().small());
-                    }
-                    for file in list {
-                        if ui.button(&file).clicked() {
-                            actions.push(WorkbenchAction::ExportScript {
-                                file,
-                                project,
-                                path: None,
-                            });
-                            ui.close();
-                        }
-                    }
+        for (list, project) in [(yours, false), (theirs, true)] {
+            if project && !list.is_empty() {
+                ui.separator();
+                ui.label(egui::RichText::new(tr("In this project")).weak().small());
+            }
+            for file in list {
+                if ui.button(&file).clicked() {
+                    actions.push(WorkbenchAction::ExportScript {
+                        file,
+                        project,
+                        path: None,
+                    });
+                    ui.close();
                 }
-            })
-            .response
-            .on_hover_text(tr(
-                "Save one of your scripts as a file of its own, to give to someone",
-            ));
-        });
+            }
+        }
     }
 
     /// Example scripts: each added to your library and opened in the
     /// editor (decision 0309).
     fn examples_menu(&mut self, ui: &mut Ui) {
-        let examples = script::examples(&self.scripts.names());
         ui.add_enabled_ui(self.scripts.library.is_some(), |ui| {
-            ui.menu_button(tr(EXAMPLES_ENTRY), |ui| {
-                for example in examples {
-                    let header = script::read_header(&example.text);
-                    let name = header.shown_name(&example.name);
-                    if ui
-                        .button(&name)
-                        .on_hover_text(header.about.clone().unwrap_or_default())
-                        .clicked()
-                    {
-                        self.add_example(&example);
-                        ui.close();
-                    }
-                }
-            })
+            ui.menu_button(tr(EXAMPLES_ENTRY), |ui| self.example_entries(ui))
             .response
             .on_hover_text(tr(
                 "Scripts to learn from and change: each is added to your library and opened in the editor. The manual's Scripting page explains each one.",
             ));
         });
+    }
+
+    /// The example scripts by name.
+    pub(super) fn example_entries(&mut self, ui: &mut Ui) {
+        for example in script::examples(&self.scripts.names()) {
+            let header = script::read_header(&example.text);
+            let name = header.shown_name(&example.name);
+            if ui
+                .button(&name)
+                .on_hover_text(header.about.clone().unwrap_or_default())
+                .clicked()
+            {
+                self.add_example(&example);
+                ui.close();
+            }
+        }
     }
 
     /// Adds `example` to your library (with a number when you have one of

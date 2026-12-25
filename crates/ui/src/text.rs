@@ -3,4 +3,4 @@
 //! interface's code reads `crate::text::tr`, `crate::trf!` and
 //! `crate::text!` as before. See the `words` crate for how it works.
 
-pub use words::{Package, escape, fill, tr, use_mac_keys, use_package};
+pub use words::{Package, brackets, escape, fill, tr, use_brackets, use_mac_keys, use_package};

@@ -230,7 +230,7 @@ impl Workbench {
         if ui
             .button(tr(CLEAR_BUDGET_LABEL))
             .on_hover_text(tr(
-                "The pieces holding the selection follow the budget in UV → Seam suggestions again",
+                "The pieces holding the selection follow the budget in UV → Settings → Seam suggestions again",
             ))
             .clicked()
         {

@@ -10,21 +10,11 @@ impl Workbench {
     /// the graph shown sent to be worked out.
     pub(super) fn update_material_mode(&mut self, ctx: &egui::Context) {
         let on = self.mode == Mode::Material;
-        if on && !self.material.on && self.layout_choice != LayoutChoice::Material {
-            self.material.layout_before = Some(self.layout_choice);
+        if on && !self.material.on {
             self.swap_layout(LayoutChoice::Material);
         }
         if !on && self.material.on {
-            let before = self.material.layout_before.take();
-            if self.layout_choice == LayoutChoice::Material {
-                let back = before.unwrap_or(match self.mode {
-                    Mode::Uv => LayoutChoice::UvEdit,
-                    Mode::Paint => LayoutChoice::Paint,
-                    Mode::Sculpt => LayoutChoice::Sculpt,
-                    _ => LayoutChoice::Standard,
-                });
-                self.swap_layout(back);
-            }
+            self.leave_page(LayoutChoice::Material);
             self.material.cancel_drag(&mut self.document);
             self.material.shape = None;
             self.material.paint = None;
@@ -56,7 +46,7 @@ impl Workbench {
                 .set_drawing(&mut self.document, changed, label, None)
             {
                 Ok(()) => crate::trf!(
-                    "{} is under the canvas: draw over it, and change its opacity on the bar. It                      never changes the shape.",
+                    "{} is under the canvas: draw over it, and change its opacity on the bar. It never changes the shape.",
                     name
                 ),
                 Err(why) => why.reason,

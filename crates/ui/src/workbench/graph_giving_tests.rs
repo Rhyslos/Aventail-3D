@@ -236,7 +236,8 @@ fn painted_textures_keep_their_paint_over_the_graph() {
     let set = set(&harness).unwrap();
     assert_eq!(set.layers.len(), 2);
     assert_eq!(set.layers[1].name, "Scratches", "the paint stays on top");
-    assert!(note(&harness).contains("stays on top"));
+    // The useful part first: a long message is cut short at its end.
+    assert!(note(&harness).contains("is under the paint already on"));
 }
 
 #[test]

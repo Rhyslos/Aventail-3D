@@ -212,8 +212,10 @@ fn field_widget(
         let response = ui.add_enabled(false, egui::Button::new("—").min_size(size));
         response.widget_info(|| WidgetInfo::labeled(WidgetType::DragValue, false, label));
         response.on_disabled_hover_text(match field {
-            Field::Rotation(_) => tr("Rotation shows for one object in the Model and Object modes"),
-            Field::Size(_) => tr("Size shows for a selection; a pivot (Object mode) has none"),
+            Field::Rotation(_) => {
+                tr("Rotation shows for one object, in the Model mode or with Edit pivot on")
+            }
+            Field::Size(_) => tr("Size shows for a selection; a pivot (Edit pivot) has none"),
             _ => tr("Select something to see and type its coordinates"),
         });
         return;

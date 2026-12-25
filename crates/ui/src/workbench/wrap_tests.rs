@@ -178,7 +178,7 @@ fn the_mesh_menu_and_command_search_offer_them_under_deform() {
     let entries = harness.state().workbench.search_entries(&harness.ctx);
     for name in ["Bend along curve", "Shrinkwrap onto"] {
         let entry = entries.iter().find(|e| e.name == name).unwrap();
-        assert_eq!(entry.place, "Mesh");
+        assert_eq!(entry.place, "Mesh → Modifiers");
         assert!(entry.not_now.is_some(), "nothing selected");
     }
     pick_in_order(&mut harness, shape, curve);

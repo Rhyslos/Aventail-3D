@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 /// How far below the editor's top its name is written while painting:
 /// under the brush bar, which may reach over it (decision 0225).
-const NAME_TOP: f32 = 44.0;
+pub(super) const NAME_TOP: f32 = 44.0;
 
 /// Selected edges in the editor: thicker than seams (2) and borders (1.6),
 /// so the selection is the clearest thing drawn (decision 0126).
@@ -241,18 +241,20 @@ impl UvEditor {
         rect: Rect,
         doc: &scene::Document,
         shapes: &[(ObjectId, Arc<UvShape>)],
-        too_many: bool,
+        missing: super::Missing,
     ) {
         let names: Vec<&str> = shapes
             .iter()
             .filter_map(|(id, _)| doc.scene().object(*id).map(|o| o.name.as_str()))
             .collect();
         let what = match names.as_slice() {
-            [] if too_many => tr("too many polygons to draw").to_string(),
-            [] if super::shown_objects(doc).is_empty() => {
-                tr("select an object to see its UVs").to_string()
-            }
-            [] => tr("no UVs").to_string(),
+            [] => match missing {
+                super::Missing::None => tr("select an object to see its UVs").to_string(),
+                super::Missing::TooHeavy => tr("too many polygons to draw").to_string(),
+                super::Missing::Uvs => {
+                    tr("no UVs yet: UV → Lay out → Unwrap makes some").to_string()
+                }
+            },
             [one] => (*one).to_string(),
             [first, rest @ ..] => crate::trf!("{} and {} more", first, rest.len()),
         };

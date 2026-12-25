@@ -211,8 +211,6 @@ pub(crate) struct MaterialEditor {
     player_for: Option<GraphId>,
     /// Whether the Material mode was on last frame.
     pub(crate) on: bool,
-    /// The layout in use before the Material mode, to go back to.
-    pub(crate) layout_before: Option<crate::workbench::LayoutChoice>,
     /// The graph's name being typed, while renaming it, and whether the
     /// field still has to take the keyboard.
     renaming_graph: Option<(String, bool)>,

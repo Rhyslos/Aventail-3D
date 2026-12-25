@@ -82,6 +82,45 @@ impl Workbench {
         });
     }
 
+    /// Window → Edit layers: shows the panel, or puts it away.
+    pub(super) fn toggle_edit_layers(&mut self) {
+        match self.dock.find_tab(&Panel::EditLayers) {
+            Some(path) => {
+                self.dock.remove_tab(path);
+            }
+            None => crate::layout::show_tab(&mut self.dock, Panel::EditLayers),
+        }
+    }
+
+    /// Window → Levels: shows the panel, or puts it away.
+    pub(super) fn toggle_levels(&mut self) {
+        match self.dock.find_tab(&Panel::Levels) {
+            Some(path) => {
+                self.dock.remove_tab(path);
+            }
+            None => crate::layout::show_levels(&mut self.dock),
+        }
+    }
+
+    /// File → Open recent's projects.
+    pub(super) fn recent_entries(&mut self, ui: &mut Ui, actions: &mut Vec<WorkbenchAction>) {
+        for path in self.file.recent.clone() {
+            if ui
+                .button(recent_label(&path))
+                .on_hover_text(path.display().to_string())
+                .clicked()
+            {
+                self.ask_then(Pending::Open(Some(path)), actions);
+                ui.close();
+            }
+        }
+        ui.separator();
+        if ui.button(tr("Clear the list")).clicked() {
+            self.file.recent.clear();
+            ui.close();
+        }
+    }
+
     pub(super) fn menu_bar(
         &mut self,
         ui: &mut Ui,
@@ -108,24 +147,9 @@ impl Workbench {
                 self.ask_then(Pending::Open(None), actions);
                 ui.close();
             }
-            let recent = self.file.recent.clone();
-            ui.add_enabled_ui(!recent.is_empty(), |ui| {
+            ui.add_enabled_ui(!self.file.recent.is_empty(), |ui| {
                 crate::dialog::menu(ui, tr("Open recent"), |ui| {
-                    for path in &recent {
-                        if ui
-                            .button(recent_label(path))
-                            .on_hover_text(path.display().to_string())
-                            .clicked()
-                        {
-                            self.ask_then(Pending::Open(Some(path.clone())), actions);
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    if ui.button(tr("Clear the list")).clicked() {
-                        self.file.recent.clear();
-                        ui.close();
-                    }
+                    self.recent_entries(ui, actions);
                 })
             })
             .response
@@ -343,28 +367,18 @@ impl Workbench {
                 ))
                 .clicked()
             {
-                match self.dock.find_tab(&Panel::EditLayers) {
-                    Some(path) => {
-                        self.dock.remove_tab(path);
-                    }
-                    None => crate::layout::show_tab(&mut self.dock, Panel::EditLayers),
-                }
+                self.toggle_edit_layers();
                 ui.close();
             }
             let levels_shown = self.dock.find_tab(&Panel::Levels).is_some();
             if ui
                 .add(egui::Button::selectable(levels_shown, tr(LEVELS_ENTRY)))
                 .on_hover_text(tr(
-                    "Show the Levels panel beside Attributes, or put it away: the selected                      shape's levels of detail and how each is made. It shows by itself when a                      shape with levels is selected.",
+                    "Show the Levels panel beside Attributes, or put it away: the selected shape's levels of detail and how each is made. It shows by itself when a shape with levels is selected.",
                 ))
                 .clicked()
             {
-                match self.dock.find_tab(&Panel::Levels) {
-                    Some(path) => {
-                        self.dock.remove_tab(path);
-                    }
-                    None => crate::layout::show_levels(&mut self.dock),
-                }
+                self.toggle_levels();
                 ui.close();
             }
             self.scripts_panel_entry(ui, tr(SCRIPTS_ENTRY));

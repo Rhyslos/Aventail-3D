@@ -821,23 +821,25 @@ pub(crate) const APPLY_MENU: &str = crate::text!("Apply transforms");
 /// goes back to none while they look the same, so edits measure as they
 /// look.
 pub(crate) fn apply_entries(ui: &mut Ui, doc: &Document, out: &mut Vec<DocRequest>) {
-    let selection = doc.selection();
-    let any = !selection.is_empty();
+    let any = !doc.selection().is_empty();
     ui.add_enabled_ui(any, |ui| {
-        crate::dialog::menu(ui, tr(APPLY_MENU), |ui| {
-            for (name, parts, help) in APPLY_CHOICES {
-                if ui.button(tr(name)).on_hover_text(tr(help)).clicked() {
-                    out.push(DocRequest::Run(Command::ApplyTransforms {
-                        ids: selection.clone(),
-                        parts,
-                    }));
-                    ui.close();
-                }
-            }
-        });
+        crate::dialog::menu(ui, tr(APPLY_MENU), |ui| apply_choices(ui, doc, out));
     })
     .response
     .on_disabled_hover_text(tr("Select the objects to apply first"));
+}
+
+/// Apply transforms' choices: which parts of the placement.
+pub(crate) fn apply_choices(ui: &mut Ui, doc: &Document, out: &mut Vec<DocRequest>) {
+    for (name, parts, help) in APPLY_CHOICES {
+        if ui.button(tr(name)).on_hover_text(tr(help)).clicked() {
+            out.push(DocRequest::Run(Command::ApplyTransforms {
+                ids: doc.selection(),
+                parts,
+            }));
+            ui.close();
+        }
+    }
 }
 
 /// An object kind's icon and its colour, for the Objects panel and the

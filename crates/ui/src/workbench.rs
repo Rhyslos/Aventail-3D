@@ -30,14 +30,30 @@ use selection::SelectRequest;
 /// How quickly two clicks must follow each other to be a double-click, in
 /// seconds: Windows' standard.
 pub const DOUBLE_CLICK_SECONDS: f64 = 0.5;
+pub(crate) use aligning::{ALIGN_LABEL as ALIGN_OBJECTS_LABEL, SNAP_TO_LABEL};
+pub(crate) use auto_unwrap::RUN_LABEL as RUN_AUTO_UNWRAP;
+pub(crate) use baker::BAKER_ENTRY;
+pub(crate) use bars::{EDIT_LAYERS_ENTRY, LEVELS_ENTRY};
+pub(crate) use copying::{COPY_KEYS, PASTE_INSTANCES_KEYS, PASTE_KEYS};
+pub(crate) use lightmap::MAKE_LIGHTMAP_LABEL;
+pub(crate) use piece_settings::{LOCK_LABEL, UNLOCK_LABEL};
+pub(crate) use script_sharing::INSTALL_ENTRY;
+pub(crate) use scripting::{MANAGER_ENTRY, RUN_FILE_ENTRY, SCRIPTS_PANEL_KEY};
+pub(crate) use seam_preferences::{CLEAR_PREFERENCE_LABEL, NEVER_LABEL, PREFER_LABEL};
+pub(crate) use seam_tools::{
+    MIRROR_SEAMS_LABEL, SEAM_BRUSH_LABEL, SEAM_LOOP_LABEL, SEAM_RING_LABEL,
+};
+pub(crate) use seams::{SEAMS_FROM_HARD_LABEL, SUGGEST_SEAMS_LABEL};
 pub(crate) use selection::VISIBLE_ONLY_HELP;
 use std::path::PathBuf;
 #[cfg(test)]
 pub(crate) use unwrapping::UvTool;
+pub(crate) use unwrapping::{MATCH_DENSITY_LABEL, SET_DENSITY_LABEL};
 pub(crate) use unwrapping::{
     UNFOLD_ACROSS_HELP, UNFOLD_ACROSS_LABEL, UNFOLD_UP_HELP, UNFOLD_UP_LABEL,
 };
 pub(crate) use uv_pieces::{CUT_HELP, CUT_LABEL, STITCH_HELP, STITCH_LABEL};
+pub(crate) use uv_pieces::{LATTICE_LABEL as UV_LATTICE_LABEL, ORIENT_LABEL};
 mod autosaving;
 mod bars;
 mod drag_keys;
@@ -51,6 +67,7 @@ mod layouts;
 mod leaning;
 mod levels;
 mod material_mode;
+pub(crate) mod menu_lists;
 mod mesh_menu;
 mod preferences;
 mod requests;
@@ -91,8 +108,7 @@ pub(crate) use updating::{SKIP_HELP, SKIP_VERSION};
 use crate::autosave::AutosaveSettings;
 #[cfg(test)]
 pub(crate) use bars::{
-    DEVELOPER_MENU, EDIT_LAYERS_ENTRY, LEVELS_ENTRY, MANUAL_ENTRY, SEARCH_ENTRY, SHOW_HIDE_MENU,
-    UV_EDITOR_ENTRY,
+    DEVELOPER_MENU, MANUAL_ENTRY, SEARCH_ENTRY, SHOW_HIDE_MENU, UV_EDITOR_ENTRY,
 };
 #[cfg(test)]
 use egui::Modifiers;
@@ -513,6 +529,11 @@ pub struct Workbench {
     /// The standard layout still needs Coordinates fitted to its content,
     /// which can only happen once the panels' sizes are known.
     fit_pending: bool,
+    /// The menu list opened from command search, if any.
+    menu_list: Option<menu_lists::MenuList>,
+    /// The layout in use before the Paint, Sculpt or Material one, to go
+    /// back to when its mode is left.
+    layout_before_page: Option<LayoutChoice>,
     /// Whether Coordinates has the height it was fitted to, so a change
     /// of window size fits it again.
     coordinates_fitted: bool,
@@ -765,6 +786,8 @@ impl Workbench {
             uv_menu: false,
             uv_settings: unwrapping::UvSettings::default(),
             fit_pending,
+            layout_before_page: None,
+            menu_list: None,
             coordinates_fitted: false,
             coordinates_checked: None,
             coordinates_last: None,
@@ -962,6 +985,9 @@ impl Workbench {
         self.waiting_escape.begin_frame(ui.ctx());
         // On a Mac, texts say Cmd for Ctrl (decision 0133).
         crate::text::use_mac_keys(ui.ctx().os() == egui::os::OperatingSystem::Mac);
+        // And they name the brush size keys as this keyboard prints them.
+        crate::text::use_brackets(self.keyboard_layout().brackets());
+        ui.input_mut(|i| crate::keyboard::read_brackets_by_place(&mut i.events));
         // The plain page (Paint's and Sculpt's, decision 0311) is calm: a
         // quiet slate accent whatever the chosen one, so highlights don't
         // fight the paint or the forms.
@@ -1493,6 +1519,7 @@ impl Workbench {
             Some(crate::layers::ModifierPick::Modifier(command)) => {
                 self.run_modifier(command, &mut requests);
             }
+            Some(crate::layers::ModifierPick::NotNow(why)) => self.note = Some(why),
             None => {}
         }
         if let Some(slot) = self.attributes.assign.take() {
@@ -1603,6 +1630,7 @@ impl Workbench {
         self.tool_menu_show(ui.ctx(), &entries, &mut requests);
         self.open_quad_menu();
         self.quad_menu_show(ui.ctx(), &mut requests);
+        self.menu_list_window(ui.ctx(), &mut actions, &mut requests);
         self.search_window(ui.ctx(), &mut actions, &mut requests);
         if !requests.is_empty() {
             self.carry_out(requests);
@@ -1703,6 +1731,7 @@ impl Workbench {
             || self.baking.open
             || self.baker.open
             || self.look_wrong.open
+            || self.menu_list.is_some()
             || self.settings.open
             || self.shortcuts.open
             || self.about_open
@@ -1773,6 +1802,8 @@ mod edges_switch;
 mod edges_switch_tests;
 #[cfg(test)]
 mod effect_tests;
+#[cfg(test)]
+mod everyday_tests;
 pub(crate) mod exporting;
 #[cfg(test)]
 mod exporting_stl_tests;
@@ -1868,6 +1899,8 @@ mod material_variety_tests;
 #[cfg(test)]
 mod material_weathering_tests;
 mod materials;
+#[cfg(test)]
+mod menu_walk_tests;
 #[cfg(test)]
 mod mirror_tests;
 mod mirroring;

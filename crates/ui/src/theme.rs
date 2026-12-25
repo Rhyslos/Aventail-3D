@@ -274,10 +274,10 @@ pub mod code {
     ];
 }
 
-/// How strongly an unavailable command's icon is drawn: a little dimmer
-/// than an available one, so the palettes keep the mockups' look while
-/// still hinting that the command isn't there yet.
-pub const UNAVAILABLE_STRENGTH: f32 = 0.85;
+/// How strongly an unavailable command's icon is drawn: clearly dimmer
+/// than an available one, so what can be clicked is seen at a glance (at
+/// 0.85 the two looked almost the same).
+pub const UNAVAILABLE_STRENGTH: f32 = 0.55;
 
 /// Name of the bolder font family, for headings.
 pub const SEMIBOLD: &str = "semibold";

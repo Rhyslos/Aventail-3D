@@ -199,7 +199,7 @@ pub(super) fn mesh_section(
             tr("edges between faces facing opposite ways"),
             tr(
                 "One face on each of these edges points inwards (a flipped normal); it will \
-             shade and bake wrongly. Mesh → Fix normals turns them the right way.",
+             shade and bake wrongly. Mesh → Shading → Fix normals turns them the right way.",
             ),
         ),
         (

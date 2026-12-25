@@ -152,7 +152,7 @@ fn command_search_finds_them_and_says_when_they_cant_be_used() {
     let entries = harness.state().workbench.search_entries(&harness.ctx);
     for name in ["Union", "Subtract", "Intersect"] {
         let entry = entries.iter().find(|e| e.name == name).expect(name);
-        assert_eq!(entry.place, "Mesh");
+        assert_eq!(entry.place, "Mesh → Booleans");
         assert!(entry.not_now.is_some(), "nothing selected");
     }
     pick_in_order(&mut harness, kept, cutter);

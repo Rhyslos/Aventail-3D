@@ -405,6 +405,11 @@ impl ViewportPanel {
         self.pointer
     }
 
+    /// The Display menu's paint previews, for command search's window.
+    pub(crate) fn preview_entries(&mut self, ui: &mut Ui) {
+        look::preview_choices(ui, &mut self.options, self.realism);
+    }
+
     /// What a left drag selects with.
     pub fn select_tool(&self) -> SelectTool {
         self.select_tool

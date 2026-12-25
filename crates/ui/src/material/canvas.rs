@@ -424,6 +424,7 @@ impl MaterialEditor {
         let places = Places::of(&graph, &registry, &self.canvas.view, rect);
         let painter = ui.painter_at(rect);
         self.draw(ui.ctx(), &painter, rect, &graph, &places);
+        self.working_note(&painter, rect);
         self.canvas.overlays.clear();
         self.canvas.map = None;
         self.minimap(ui.ctx(), &painter, rect, &graph, &places);

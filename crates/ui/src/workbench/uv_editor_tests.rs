@@ -278,6 +278,16 @@ fn h_and_z_frame_in_the_editor_when_the_mouse_is_over_it() {
     );
 }
 
+/// Opens the viewport's Display → Surface list.
+fn surface_menu(harness: &mut H) {
+    harness.get_by_label("Display").click();
+    harness.run();
+    harness
+        .get_by_label_contains(crate::viewport::chrome::SURFACE_MENU)
+        .hover();
+    harness.run_steps(8);
+}
+
 #[test]
 fn the_display_menu_switches_the_surface_to_checker_and_stretch() {
     let mut harness = fresh();
@@ -290,8 +300,7 @@ fn the_display_menu_switches_the_surface_to_checker_and_stretch() {
         ("Stretch", crate::viewport::Surface::Stretch),
         ("Colours", crate::viewport::Surface::Plain),
     ] {
-        harness.get_by_label("Display").click();
-        harness.run();
+        surface_menu(&mut harness);
         harness.get_by_label(label).click();
         harness.run();
         assert_eq!(harness.state().workbench.view_options().surface, wanted);
@@ -307,8 +316,7 @@ fn the_numbered_checker_shows_behind_the_uvs_in_blue_whatever_the_accent() {
         .switch_layout(crate::workbench::LayoutChoice::UvEdit);
     harness.run();
     assert!(harness.state().workbench.uv_editor.grid_colors().is_none());
-    harness.get_by_label("Display").click();
-    harness.run();
+    surface_menu(&mut harness);
     harness.get_by_label("Numbered checker").click();
     harness.run();
     harness.run();

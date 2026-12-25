@@ -380,8 +380,8 @@ fn general(
     dialog::help(
         ui,
         tr(
-            "Shading goes out as you see it: with Automatic hard edges on (Mesh menu), by angle; \
-         otherwise by the edges you marked hard.",
+            "Shading goes out as you see it: by angle on objects whose Smoothing (Attributes) \
+         is By angle, otherwise by the edges you marked hard.",
         ),
     );
     dialog::divider(ui);

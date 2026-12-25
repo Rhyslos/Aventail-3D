@@ -160,7 +160,7 @@ impl AttributesPanel {
             )
         } else if self.tool == Tool::Slit {
             tr(
-                "Click or drag points over the shape. Esc or Enter finishes the line; click the first point to close it into a loop.",
+                "Click or drag points over the shape. Enter finishes the line, Esc cancels it; click the first point to close it into a loop.",
             )
         } else if self.tool == Tool::LoopCut {
             tr(

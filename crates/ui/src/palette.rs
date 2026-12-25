@@ -214,6 +214,15 @@ pub fn tinted_button(
     response.on_hover_text(tip)
 }
 
+/// Why the greyed-out button `response` is for can't be used, said when it
+/// is clicked (its tooltip says it too, but only to someone who waits).
+pub(crate) fn why_not(ui: &Ui, response: &Response, label: &str, why: &str) -> Option<String> {
+    (response.hovered() && ui.input(|i| i.pointer.primary_clicked())).then(|| {
+        let why = why.trim_end_matches('.');
+        crate::trf!("{}: {}.", label, why)
+    })
+}
+
 /// The colour an icon is drawn in, by the group of commands it belongs to
 /// (see `theme::tint`).
 pub fn icon_tint(icon: Icon) -> Color32 {

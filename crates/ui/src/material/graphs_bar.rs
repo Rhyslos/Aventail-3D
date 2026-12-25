@@ -15,6 +15,12 @@ use scene::{Command, Document};
 pub(crate) const GRAPH_LIST_LABEL: &str = crate::text!("Material graph shown");
 /// The button that renames the graph.
 pub(crate) const RENAME_LABEL: &str = crate::text!("Rename");
+/// The list Rename and Delete graph move into when the bar is narrow.
+pub(crate) const GRAPH_MORE_LABEL: &str = crate::text!("More for this graph");
+/// How much room the bar needs for every button, and for all of them but
+/// Rename and Delete graph.
+const FULL_BAR: f32 = 1010.0;
+const MIDDLE_BAR: f32 = 860.0;
 /// The button that deletes the graph.
 pub(crate) const DELETE_LABEL: &str = crate::text!("Delete graph");
 
@@ -36,6 +42,11 @@ impl MaterialEditor {
             .iter()
             .map(|(id, g)| (id, g.name().to_string()))
             .collect();
+        let room = ui.available_width();
+        let narrow = room < FULL_BAR;
+        let list_width = if room < MIDDLE_BAR { 130.0 } else { 200.0 };
+        let mut rename = false;
+        let mut delete = false;
         let shown = self
             .graph
             .and_then(|id| graphs.iter().find(|(g, _)| *g == id))
@@ -70,7 +81,7 @@ impl MaterialEditor {
             }
         } else if let Some(name) = &shown {
             let mut picked = None;
-            crate::dialog::drop_down(ui, tr(GRAPH_LIST_LABEL), name, "", 200.0, |ui| {
+            crate::dialog::drop_down(ui, tr(GRAPH_LIST_LABEL), name, "", list_width, |ui| {
                 for (id, name) in &graphs {
                     if crate::dialog::drop_down_entry(ui, Some(*id) == self.graph, name, "")
                         .clicked()
@@ -86,11 +97,23 @@ impl MaterialEditor {
             if let Some(id) = picked {
                 self.show_graph(Some(id));
             }
-            if ui
-                .button(tr(RENAME_LABEL))
-                .on_hover_text(tr("Give the graph another name"))
-                .clicked()
-            {
+            if narrow {
+                let more = ui.menu_button("···", |ui| {
+                    ui.set_min_width(crate::dialog::MENU_WIDTH);
+                    rename = rename_button(ui);
+                    delete = delete_button(ui);
+                    if rename || delete {
+                        ui.close();
+                    }
+                });
+                more.response.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tr(GRAPH_MORE_LABEL))
+                });
+                more.response.on_hover_text(tr(GRAPH_MORE_LABEL));
+            } else {
+                rename = rename_button(ui);
+            }
+            if rename {
                 self.renaming_graph = Some((name.clone(), true));
             }
         }
@@ -122,12 +145,7 @@ impl MaterialEditor {
             self.browser.open = !self.browser.open;
         }
         if let (Some(id), Some(name)) = (self.graph, &shown)
-            && ui
-                .button(tr(DELETE_LABEL))
-                .on_hover_text(tr(
-                    "Take the graph out of the project (undo brings it back)",
-                ))
-                .clicked()
+            && (delete || (!narrow && delete_button(ui)))
         {
             match document.execute(Command::SetGraph { id, graph: None }) {
                 Ok(()) => {
@@ -140,14 +158,37 @@ impl MaterialEditor {
                 Err(why) => *note = Some(why.to_string()),
             }
         }
+    }
+
+    /// Said on the canvas's top right while its pictures are made. (On the
+    /// bar it lay over the search field and the dice in a narrow window.)
+    pub(super) fn working_note(&self, painter: &egui::Painter, rect: egui::Rect) {
         if self.graph.is_some() && self.pictures.waiting() {
-            ui.label(
-                RichText::new(tr("Working out the pictures…"))
-                    .color(theme::TEXT_WEAK)
-                    .small(),
+            painter.text(
+                rect.right_top() + egui::vec2(-10.0, 8.0),
+                egui::Align2::RIGHT_TOP,
+                tr("Working out the pictures…"),
+                egui::FontId::proportional(12.0),
+                theme::TEXT_WEAK,
             );
         }
     }
+}
+
+/// Rename, on the bar or in its ··· list. Whether it was clicked.
+fn rename_button(ui: &mut Ui) -> bool {
+    ui.button(tr(RENAME_LABEL))
+        .on_hover_text(tr("Give the graph another name"))
+        .clicked()
+}
+
+/// Delete graph, on the bar or in its ··· list. Whether it was clicked.
+fn delete_button(ui: &mut Ui) -> bool {
+    ui.button(tr(DELETE_LABEL))
+        .on_hover_text(tr(
+            "Take the graph out of the project (undo brings it back)",
+        ))
+        .clicked()
 }
 
 impl MaterialEditor {

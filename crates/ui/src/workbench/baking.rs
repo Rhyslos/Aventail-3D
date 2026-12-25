@@ -86,7 +86,7 @@ pub(crate) enum Kind {
     /// Polygons of pieces lying over other pieces.
     Overlapping(Vec<scene::FaceId>),
     /// Polygons of pieces stacked on identical ones, and whether packing
-    /// stacks identical pieces on purpose (UV → Packing).
+    /// stacks identical pieces on purpose (UV → Settings → Packing).
     Stacked(Vec<scene::FaceId>, bool),
     /// Polygons of pieces closer to others than the padding (pixels).
     TooClose(Vec<scene::FaceId>, u32),
@@ -214,7 +214,7 @@ impl Kind {
         match self {
             Self::Flipped(_) => tr(
                 "The bake sees these from behind: the normal map comes out inverted or black \
-                 there. Fix turns them the right way round (Mesh → Fix normals).",
+                 there. Fix turns them the right way round (Mesh → Shading → Fix normals).",
             ),
             Self::NonManifold(_) => tr(
                 "Three or more polygons on one edge can't be unfolded or baked cleanly. Select \
@@ -247,7 +247,7 @@ impl Kind {
             Self::NoUvs => tr(
                 "Without UVs there is nowhere on the texture for the bake to go. Fix places \
                  seams where they show least, unwraps the shape and packs it with whatever \
-                 shares its texture (UV → Suggest seams, Unwrap, Pack).",
+                 shares its texture (UV → Seams → Suggest seams, then UV → Lay out → Unwrap and Pack).",
             ),
             Self::HardJoined(_) => tr(
                 "A hard edge turns the shading sharply, and a normal map can only hold that \
@@ -260,29 +260,29 @@ impl Kind {
             ),
             Self::Outside(_) => tr(
                 "A bake fills only the texture square: parts outside get nothing, or wrap \
-                 round onto other parts. Fix packs the pieces into the square (UV → Pack).",
+                 round onto other parts. Fix packs the pieces into the square (UV → Lay out → Pack).",
             ),
             Self::Overlapping(_) => tr(
                 "Pieces lying over each other share pixels, so one bakes over the other. Fix \
-                 packs them apart (UV → Pack).",
+                 packs them apart (UV → Lay out → Pack).",
             ),
             Self::Stacked(_, true) => tr(
                 "These pieces lie exactly on identical ones and share their pixels, to save \
-                 room (UV → Packing → Stack identical pieces is on). That is right for \
+                 room (UV → Settings → Packing → Stack identical pieces is on). That is right for \
                  identical parts, but shadow bakes (ambient occlusion) see only one of them. \
                  To bake them apart, switch that off and Pack.",
             ),
             Self::Stacked(_, false) => tr(
                 "These pieces lie exactly on identical ones (two copies of a shape, say) and \
-                 share their pixels, so one bakes over the other. Fix packs them apart (UV → \
-                 Pack). To share pixels on purpose, switch on UV → Packing → Stack identical \
+                 share their pixels, so one bakes over the other. Fix packs them apart (UV → Lay out → \
+                 Pack). To share pixels on purpose, switch on UV → Settings → Packing → Stack identical \
                  pieces.",
             ),
             Self::TooClose(..) => tr(
                 "Pieces need a gap of empty pixels: the bake spreads each piece's colours \
                  into it so seams don't show, and a game shows smaller copies of the texture \
                  at a distance (mipmaps), where close pieces blur into each other. Fix packs \
-                 them with the gap set in UV → Packing.",
+                 them with the gap set in UV → Settings → Packing.",
             ),
             Self::TrimShared(_) => tr(
                 "These polygons lie on the trim sheet, but share a material (and so a texture) \
@@ -293,7 +293,7 @@ impl Kind {
             Self::Uneven(..) => tr(
                 "These pieces get much more or much less texture than the rest of the \
                  object, so they look sharper or blurrier. Fix scales them to the object's \
-                 usual texel density (UV → Match texel density does this for a selection).",
+                 usual texel density (UV → Lay out → Match texel density does this for a selection).",
             ),
         }
     }

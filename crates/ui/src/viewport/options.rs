@@ -113,7 +113,7 @@ impl Surface {
                  (its texel density): green where right, red where twice off. Shape doesn't count.",
             ),
             Self::Texture => tr(
-                "A picture of your own (UV → Texture picture → Choose…), laid on by the UVs and \
+                "A picture of your own (UV → Texture picture → Choose picture…), laid on by the UVs and \
                  shown behind the UVs in the UV Editor: see how a real texture will sit. Its mip \
                  level shows how it looks far away.",
             ),

@@ -15,14 +15,13 @@
  MB
  No automatic tool changes them; move them by hand as usual.
  Only pieces made of quads are straightened; others are left as they were.
- Seams show in orange in the UV Editor and the UV mode, or with Display → Seams.
+ Seams show in orange in the UV Editor and the UV mode, or with Display → Show seams.
  Select an object to see its {}.
  Suggest seams and Unwrap cut there first when they need to.
  Suggest seams and Unwrap cut these pieces until no polygon is more than {:.2}× off.
  Suggest seams and Unwrap won't cut there.
- The paint already there stays on top of it (the graph is the bottom layer in the Paint mode).
  The pieces around them are unwrapped again.
- The pieces around them are unwrapped again. Seams show in orange in the UV Editor and the UV mode, or with Display → Seams.
+ The pieces around them are unwrapped again. Seams show in orange in the UV Editor and the UV mode, or with Display → Show seams.
  The region has no size (its From and To are level), so the whole square was used.
  They follow the app's settings again.
  Under the mouse: {}.
@@ -131,7 +130,7 @@
 A 1 m box standing on the ground
 A Godot material (normal map and ORM)
 A Stamps box holds at most 16 stamps: take one off first, or use a second Stamps box.
-A bake fills only the texture square: parts outside get nothing, or wrap round onto other parts. Fix packs the pieces into the square (UV → Pack).
+A bake fills only the texture square: parts outside get nothing, or wrap round onto other parts. Fix packs the pieces into the square (UV → Lay out → Pack).
 A ball 1 m across made of even triangles, with no poles: subdivides and bends evenly
 A ball 1 m across, resting on the ground
 A ball made of hexagons and 12 pentagons, like a football
@@ -238,7 +237,8 @@ A pattern box, Bevel to round its edges, and a Gradient map to colour it by its 
 A photo or a painting brought in from a file (Bring in a picture… in Attributes). It gives a square part of it as a colour, and its lightness as a height. A photo doesn't repeat cleanly and has light and shadow baked in: Make into material (in Attributes) adds the boxes that fix that and guess its height and roughness, each with its own settings.
 A photo or sketch to draw over; it never changes the shape
 A picture laid over the views, for the projection brush (3) to paint onto the model.
-A picture of your own (UV → Texture picture → Choose…), laid on by the UVs and shown behind the UVs in the UV Editor: see how a real texture will sit. Its mip level shows how it looks far away.
+A picture of your own (UV → Texture picture → Choose picture…), laid on by the UVs and shown behind the UVs in the UV Editor: see how a real texture will sit. Its mip level shows how it looks far away.
+A picture of your own on the model, and the UV layout as a picture
 A pie slice of a round slab, a quarter of a circle
 A piece needs a name of up to 100 letters.
 A piece of pipe bent through 90°, lying on the ground
@@ -263,7 +263,7 @@ A script is already running: stop it first (Esc).
 A script is already running: stop it first (Esc, or Stop in the status bar).
 A script is running: stop it first.
 A script is running: the line runs when you press Enter again after it ends.
-A script that runs past its time, or uses more memory than this, is stopped with a          message, and nothing it did is kept. That keeps a script with an endless loop from          holding up your work. Raise them for a script that does a lot of work on heavy shapes.
+A script that runs past its time, or uses more memory than this, is stopped with a message, and nothing it did is kept. That keeps a script with an endless loop from holding up your work. Raise them for a script that does a lot of work on heavy shapes.
 A script's name can't hold {}: file names can't. Use letters, numbers, spaces and dashes.
 A script's name can't start or end with a dot.
 A seam is where the model is cut open on the texture: the two sides lie apart, so paint rarely matches across them. Click a seam on the model, or either of its two lines in the UV Editor, and the texture on both sides is blended so they meet smoothly. The blend goes in a Seam blend layer on top, which remakes itself when the paint under it changes.
@@ -279,6 +279,7 @@ A shape can't cut itself
 A shape you draw yourself on its own canvas: a leaf, a blade, a rune. Open the canvas (double-click the box) and draw with the pen or start from a basic shape, cut pieces out, and mirror one half to make the other. It gives the shape as a sharp mask at any texture size, a rounded height (the shape puffed up by Puff, each piece as high as you set it), its outline, and its colours (each piece in its own colour, over black). Build an assembly from many pieces: a twig of linked leaves, say. Give a shape a jagged, serrated, wavy or torn edge, let every copy differ, and draw lines for veins. A shape crossing the texture's edge comes back on the other side, so it tiles. For alpha cards, set Layout to Leaf sheet: every leaf or twig is laid out apart on the texture, as large as they all fit, and the Mask is their opacity.
 A simpler ball, drawn without the graphics card ({}).
 A small map of the whole graph in the canvas's corner, shown when the graph doesn't fit on screen: click or drag on it to go there
+A small map of the whole graph in the canvas's corner: on or off
 A soft highlight where the light reflects towards you
 A soft shadow on the ground under each object
 A solid flight of 6 stairs, 1 m wide and 1 m high
@@ -338,6 +339,7 @@ Add a reroute dot
 Add a reroute dot to a wire / move it
 Add a row
 Add a script someone gave you (a .lsc or .lua file) to your library. Its name, what it asks for and its code are shown first; nothing runs.
+Add a script someone gave you to your library
 Add a set with this name
 Add a smart mask
 Add a stamp
@@ -358,6 +360,7 @@ Add dirt
 Add edit layer
 Add every element touching the selection
 Add every piece like the selected ones: the same polygons and about the same size (bolts, planks, repeated parts)
+Add every polygon facing within 30° of a selected polygon
 Add every polygon facing within 30° of a selected polygon: the top of a shape, say, or every wall facing one way
 Add heavy test shape
 Add lattice
@@ -371,7 +374,7 @@ Add the boxes that turn the picture into a material: Even out light, Make seamle
 Add the brush's colour to the palette
 Add the brushes in a preset file to your own
 Add the colour to the palette
-Add the other selected shapes to the one selected first, as one solid.                  They stay shapes of their own, drawn as outlines: move or edit one and the                  result follows.
+Add the other selected shapes to the one selected first, as one solid. They stay shapes of their own, drawn as outlines: move or edit one and the result follows.
 Add the polygons next to the selection in the texture: it never grows across a seam
 Add the starter palettes to this project
 Add the style {}
@@ -394,6 +397,7 @@ Added the boxes turning the picture into a material, in a comment frame. Materia
 Added {} brushes from {}.
 Added {} to your library: it is on the shelf in the Material mode; click it to place it.
 Adds a bumpy ball of 3 million polygons, like a detailed model you might import, to see how your computer copes with heavy shapes. Undo takes it away again.
+Adds a bumpy ball of 3 million polygons, to see how your computer copes
 Adds a colour in the widest gap of the gradient
 Adds contrast: darkens the dark parts under it and lightens the light
 Adds its colour: strong highlights and glow
@@ -503,7 +507,6 @@ Area and angle
 Around
 Arrange
 Array
-Arrives with the tools in Phase 3
 As Godot, Unity and Blender read them
 As Unreal Engine reads them. A glTF's own normal map is always green up, as glTF says; this is for the files beside it
 As in this app; Blender and 3ds Max's own axes
@@ -531,6 +534,7 @@ At random, or in rows and columns (scales, rivets, studs).
 At the back
 At this voxel size the shape would have about {} million polygons. Past {} million, sculpting slows down and baking takes longer.
 Attributes
+Attributes → Edit
 Attributes → Makes
 Auto
 Auto handles
@@ -581,6 +585,7 @@ Bake into vertex colours: select the objects first.
 Bake into vertex colours: tick occlusion, curvature, thickness, colour ID or position first.
 Bake maps
 Bake maps into
+Bake normal, occlusion, curvature and other maps onto the selected object's UVs as picture files
 Bake normal, occlusion, curvature and other maps onto the selected object's UVs, from a high-detail object or from itself, as picture files
 Bake preview
 Bake seams
@@ -625,6 +630,7 @@ Bend a shape along a curve: a rope, a rail, a vine. Select the shape first, then
 Bend along curve
 Bend radius
 Bend segments
+Bend the selected UVs with a grid of handles: on or off
 Bend, twist or taper
 Bend, twist or taper the shape along one of its axes, from its pivot: a curved horn, a twisted column, a tapered leg. Limits keep it to part of the shape. The shape needs points along the axis to bend smoothly.
 Bends: {}. Press 1 and move its points to bend them.
@@ -677,6 +683,7 @@ Box-project from the world's axes at the project's texel density, so modular kit
 Box-project onto
 Boxes that fit a {} wire
 Boxes you made, in this project and your library
+Boxes, lassos and the paint select leave out what is behind the shape: on or off
 Break points' handles
 Break-up
 Bricks
@@ -693,6 +700,7 @@ Bridge works on edges or polygons: press 2 for the Edges mode, or 3 for Polygons
 Bridge: drag from one open edge to another to join them. With two open borders (or two polygons) selected, C bridges them at once.
 Bridge: press on an open edge of a selected object and drag to another.
 Brighten ridges and darken creases on the surfaces, so edges and the shape's form read clearly at a glance. Only how it looks: nothing about the shape changes.
+Brighten ridges and darken creases, so the form reads: on or off
 Brightens a colour (or a material's colour) and strengthens a height, then lets them go again, over and over: glowing embers, a beating heart, a blinking light. The strength goes from Lowest to Highest and back Rate times a second: smoothly, sharply (a quick flash that fades), or in steps. 1 leaves it as it is, 2 doubles it. With nothing plugged in it gives the strength as a flat grey, to drive other boxes. It moves in the preview while the player plays; exports bake the moment chosen there.
 Bring in
 Bring in a box file
@@ -714,6 +722,7 @@ Broken handles
 Brought {} graphs and {} own boxes into your library: they are in the Library window, in every project.
 Brush
 Brush bar
+Brush bigger
 Brush cards
 Brush colour
 Brush flow
@@ -723,12 +732,13 @@ Brush size (sideways) and strength (up and down)
 Brush size on screen
 Brush size on the surface
 Brush size on the texture
-Brush smaller / bigger
+Brush smaller
 Brush smaller, bigger
 Brush spacing
 Brush strokes
 Brushed metal
 Brushes
+Brushes that move, relax and pinch UVs in the UV Editor
 Budget
 Build
 Build materials as a graph of boxes joined by wires
@@ -883,6 +893,7 @@ Choose
 Choose (shape list, tool menu)
 Choose (shape list, tool menu); Save ("Save changes?")
 Choose a Stamps box first: the picture goes on it.
+Choose a game project folder in the Export window first
 Choose a game project folder in the Export window first; this then exports straight into it
 Choose a layer to put the mask on first.
 Choose a picture file to paint onto the model
@@ -901,6 +912,7 @@ Choose graphs or own boxes of this project or your library first (starter graphs
 Choose one to open a copy of it in this project, to change as you like. Each is laid out step by step in frames, with a note in each frame saying what the step does and why.
 Choose picture…
 Choose the moment to bake
+Choose the steps of Auto-unwrap, run it, and keep them as recipes
 Choose which mouse buttons and keys move the view
 Choose…
 Chosen piece
@@ -949,7 +961,7 @@ Click for a sharp point, press and drag for a smooth bend. Enter or a right clic
 Click its picture
 Click one to give the chosen layer that smart mask.
 Click one to lay it over the object, above the chosen layer.
-Click or drag points over the shape. Esc or Enter finishes the line; click the first point to close it into a loop.
+Click or drag points over the shape. Enter finishes the line, Esc cancels it; click the first point to close it into a loop.
 Click or press Shift+{} to lock it, so moving, rotating and scaling leave {} alone.
 Click points, or drag a box round them; Ctrl adds, Shift takes away
 Click the end first
@@ -960,6 +972,7 @@ Click the wire / drag the dot
 Click to go to this line in the editor
 Click to hide or show the keys for this situation
 Click to see its settings in the Attributes panel. Drag to change the order; right-click for more.
+Clicking the view dice also makes the view flat: on or off
 Clicking the view dice in the bottom-left corner (or snapping to it with Ctrl while orbiting) also makes the view flat, with no perspective, so lines line up. Orbit away and it goes back to perspective.
 Climb
 Clip a paint layer
@@ -1025,6 +1038,7 @@ Colours a height: each grey takes the colour at the same place along the gradien
 Colours kept with the project. Click a colour to paint with it, double-click to open the colour picker too, right click to remove it. Palettes read and write GIMP palette files (.gpl)
 Colours kept with the project. Click a swatch to use it, + to add the colour, right click a swatch to remove it
 Comes back to the start every Loop length seconds without a jump, so a game can play it round and round.
+Command palette
 Command search
 Command search box
 Comment
@@ -1058,7 +1072,9 @@ Copy
 Copy UVs to
 Copy UVs to similar pieces
 Copy a UV set as {}
+Copy a shape's settings and give them to another of its kind
 Copy a shape's settings, then select shapes of the same kind
+Copy and paste settings
 Copy boxes, for linked copies of your own boxes (on the shape canvas: pieces)
 Copy it into this project, so it travels with the project file to whoever opens it. A copy already there is updated.
 Copy it into your library, to edit it or use it in every project
@@ -1070,6 +1086,7 @@ Copy the colour as hex
 Copy the selected boxes (on the shape canvas: pieces)
 Copy the selected objects' seams to the other side, left to right and right to left (across the object's own X axis), so both halves unwrap alike. Shapes made with Symmetry get mirrored seams already.
 Copy the selected objects, to paste as copies (Ctrl + V) or instances (Alt + V)
+Copy the selected objects, to paste as copies or instances
 Copy the selected objects, with their edits, right where they are. Or Ctrl + C, then Ctrl + V to paste copies.
 Copy the selected pieces (Ctrl + C)
 Copy the selected shape's settings
@@ -1173,6 +1190,7 @@ Create group
 Create plane
 Create sphere
 Create {}
+Create → Modular kit
 Created by Rhyslos, built with AI assistance (Claude by Anthropic).
 Crisp pixels
 Cross-section
@@ -1229,7 +1247,7 @@ Cut out the middle: zero for a pie slice, more for a slice of a ring
 Cut polygons into triangles
 Cut the corner off the selected edges or points, with a width, segments and roundness
 Cut the curve in two at the selected points: each piece becomes a curve of its own, with the same sweep or lathe. A closed curve opens there.
-Cut the other selected shapes out of the one selected first, like a hole                  or a notch. The cutters stay shapes of their own, drawn as outlines: move or                  edit one and the cut follows.
+Cut the other selected shapes out of the one selected first, like a hole or a notch. The cutters stay shapes of their own, drawn as outlines: move or edit one and the cut follows.
 Cut the shapes where they need it to lie flat, by the seam settings (UV → Settings)
 Cut the texture along the selected edges: they become seams, and a part cut off is nudged away so you can move it. X over the UV Editor.
 Cut through
@@ -1257,6 +1275,7 @@ Dark tiles; the highlighted one gets an accent bar along the edge facing the mid
 Dark to light
 Darken hollows
 Darken surfaces a little where they meet and in deep folds, so pieces sit together and a sculpt's forms read. Only how it looks: nothing about the shape changes. Other programs call it ambient occlusion.
+Darken surfaces a little where they meet: on or off
 Darkens creases and lights ridges, so detail reads clearly
 Darkens: good for shadows and dirt (white does nothing)
 Darker
@@ -1322,6 +1341,7 @@ Disconnect a wire
 Disconnect boxes
 Displace
 Display
+Display → Surface
 Dissolve
 Dissolve across a sharp corner?
 Dissolve cancelled: nothing changed.
@@ -1382,6 +1402,7 @@ Drag into the surface for a groove, out of it for a ridge. Hold Shift for fine s
 Drag it in the Objects panel to change the order; right-click it there to duplicate it, bake it into the shape or remove it. Delete removes it.
 Drag its end away from the dot
 Drag its title / its edges
+Drag over edges to mark them as seams: on or off
 Drag over points to push the cage further out there; Ctrl + drag pulls it in. [ and ] change the size; Esc stops.
 Drag the UVs under the brush along with the mouse, most in the middle: for nudging a bulge or bending a piece into place
 Drag the title to move the frame with everything inside; drag its edges to size it; double-click the title to rename it. Delete removes the frame, not its boxes.
@@ -1413,6 +1434,7 @@ Draw curve: this view looks along the curve's plane; draw in another view.
 Draw curve: {} points.
 Draw curve: {} points. Drag for a smooth bend; Enter or a right click finishes, Esc cancels, Backspace takes the last point back.
 Draw every edge over the surfaces, to see how the shape is built. The Points, Edges and Polygons modes tick it while you use them
+Draw every edge over the surfaces: on or off
 Draw faint lines where every shown shape's polygons are cut into triangles, exactly as the export cuts them for a game engine: see a long thin triangle or a bent polygon's fold before the game does.
 Draw faint lines where the export cuts polygons into triangles
 Draw it earlier, under the pieces below it
@@ -1504,12 +1526,13 @@ Enough for a long session on a computer with 8 GB or more
 Enough for most sessions on a computer with 4 GB or more
 Enter
 Enter: go through them, asking about each · Esc: cancel
-Enter: restore the chosen copy
+Enter: restore the chosen copy. Discard deletes the copies for good.
 Enter: save as another file · Esc: cancel
 Enter: save · {}: don't save · Esc: cancel
 Enter: update now · Esc: open without updating
 Environment
 Erase
+Erase by filling
 Erase stroke
 Eraser
 Eraser (2)
@@ -1572,6 +1595,7 @@ Export again
 Export as a box file…
 Export as a pack…
 Export each selected object (with what's inside it) as a file of its own, named after it, its pivot at the file's origin: modular pieces for a game engine. Uses the Export window's settings
+Export each selected object as a file of its own: modular pieces for a game engine
 Export into {} now, named after the project
 Export kit into
 Export kit: select the pieces to export first.
@@ -1580,6 +1604,7 @@ Export on every save
 Export once first; this then repeats it
 Export palette…
 Export straight into a Godot, Unity, Unreal Engine or Solis project: pick the folder inside it that your models go in. Every save then exports the model there too, named after the project, so the engine picks up the change by itself.
+Export straight into the game project folder chosen in the Export window
 Export textures…
 Export the UV layout
 Export the UV layout to
@@ -1648,6 +1673,7 @@ Fill the gaps
 Fill the layer
 Fill the layer (8)
 Fill the rims
+Fill with colour
 Filling colour
 Filling roughness
 Fills
@@ -1679,9 +1705,12 @@ First person
 First swatch
 Fit
 Fit cage
+Fit every box of the material graph on its canvas
 Fit every piece into the texture square, by the packing settings
 Fit everything in the scene in the view
-Fit the islands holding the selection (or whole objects) into the texture square as large as they go, with padding between them (UV → Packing)
+Fit everything in the view
+Fit the pieces holding the selection (or whole objects) into the texture square as large as they go, with padding between them (UV → Settings → Packing)
+Fit the selected boxes of the material graph on its canvas
 Fit the selected objects in the view (everything, while nothing is selected)
 Fix
 Fix holes
@@ -1718,6 +1747,7 @@ Flow
 Flow is how strong the effect is.
 Flow map
 Fold
+Fold every group in the Objects panel
 Folder
 Folder: {}
 Follow UV → Settings → Packing → Keep the grain
@@ -1804,6 +1834,8 @@ Give points auto handles
 Give the graph another name
 Give the recipe a name first.
 Give the script a name.
+Give the selected object another name
+Give the selected objects a second UV set for baked light
 Give the selected objects {}'s rotation
 Give the selected pieces a stretch budget of their own
 Give the selected pieces new seeds: each comes out another way
@@ -1931,6 +1963,7 @@ Height varies
 Heights of their own
 Held with
 Help
+Help → Developer
 Hex grid
 Hex sphere
 Hexagon size
@@ -2003,6 +2036,7 @@ How far apart the copies are along this axis
 How far apart the copies are along this axis, as a share of the shape's size: 1 touches, more leaves a gap
 How far apart the copies are, in centimetres: at random, about one copy in each square this wide.
 How far apart the grid the shape is rebuilt on is: about the size of the new polygons. Smaller keeps more detail and makes more polygons.
+How far apart the ground grid's lines are
 How far apart the scratches are, in centimetres: about one in each square this wide.
 How far apart the stamps are, in centimetres: at random, about one stamp in each square this wide.
 How far down a chip cuts the height: 1 is right to the bottom.
@@ -2172,6 +2206,7 @@ How many triangles this level has as it is exported, as a game counts them, and 
 How many triangles to end with. Fewer can't always be reached: kept lines' corners never move.
 How many wobbles fit across, when nothing is in By.
 How metal what shows through is, with nothing in Under.
+How modelling edits fix the UVs they break
 How modelling edits fix the UVs they break (saved with the project)
 How much Relax evens UVs out
 How much a copy may be lighter, darker or tinted
@@ -2269,8 +2304,9 @@ How the brush's strength fades from its middle to its rim: Smooth for soft forms
 How the cage's points pull the shape: Smooth blends them with no creases (the shape follows a little less closely); Linear follows straight between points, creasing along the cage's lines
 How the copies are laid out: one after another in a line, along X, Y and Z in a grid, or turned round a centre in a ring
 How the greys run.
-How the layouts (Standard, UV Edit, Paint, Material) are shown on the right of the menu bar.
+How the layouts (Standard, UV Edit, Sculpt, Paint, Material) are shown on the right of the menu bar.
 How the model is drawn: shaded or wireframe, and how the painting is lit
+How the mouse moves the view
 How the mouse moves the view. Also chosen from the button in the viewport's bottom-right corner.
 How the mouse moves the view. Try them, keep your favourite.
 How the new polygon count is given: a share of the triangles the shape has, or a number of triangles (a game's budget)
@@ -2280,10 +2316,10 @@ How the player sees your assets: Suggest seams can hide cuts where they don't lo
 How the roughness, metal and glow you painted go out. Glow always goes as an emissive map
 How the sculpt is shown while you sculpt: a matcap (a lit material picture wrapped on the shape) makes forms read clearly. Only the view changes
 How the selected points' handles behave: sharp, smooth, broken or auto. Choose this to see the four.
-How the shading breaks into crisp edges. By angle: wherever polygons meet more sharply than the angle, after every change. Unticked: only the edges you mark hard (Mesh → Mark hard edges). Marking edges switches it to that.
+How the shading breaks into crisp edges. By angle: wherever polygons meet more sharply than the angle, after every change. Unticked: only the edges you mark hard (Mesh → Shading → Mark hard edges). Marking edges switches it to that.
 How the shape is shaded: smoothing, hard and soft edges, creases, normals
 How the viewport draws the scene: its backdrop, grid and light. The layout stays the same.
-How these pieces are laid flat, whatever UV → Unwrapping says
+How these pieces are laid flat, whatever UV → Settings → Unwrapping says
 How thick the arch is round the opening
 How thick the dust is where it lies: low lets the colour under it show through.
 How thick the gear is
@@ -2320,6 +2356,7 @@ How wide the square is
 How wide the turn is, from its middle to the middle of the pipe: 0 is a sharp corner (a mitre joint, up to 150°), more is a smooth elbow.
 How wide the vein is
 How your painted textures go out: inside a glTF file (always PNG, as glTF wants), or beside an OBJ file and named in its materials
+How your painting is lit, or one of its channels on its own
 Hue
 Hue and saturation
 Hue shift
@@ -2376,7 +2413,7 @@ Ins
 Inset
 Inset works on polygons: press 3 for the Polygons mode
 Inset works on polygons: press 3 for the Polygons mode and select some.
-Inset: drag left or right anywhere in the viewport to shrink the selected polygons inward. Shift for fine steps; Esc or a right click cancels.
+Inset: drag towards the middle of the selected polygons, anywhere in the viewport, to shrink them inward; away from it grows them back. Shift for fine steps; Esc or a right click cancels.
 Inside
 Inside your own box: changes here change every box of it.
 Inside {}, the box giving {} couldn't run.
@@ -2457,6 +2494,10 @@ Joined {} pairs of triangles into quads. Ctrl + Z takes it back; change the sett
 Joins show on both sides: the edges don't match the ones they meet when the texture repeats. Every box in a graph tiles, so the picture that doesn't is one that came from outside the graph.
 Keep
 Keep UV seams
+Keep X as it is while moving, rotating or scaling: on or off
+Keep Y as it is while moving, rotating or scaling: on or off
+Keep Z as it is while moving, rotating or scaling: on or off
+Keep a UV layout, compare with it and put it back
 Keep apart
 Keep at least one output: a box that gives nothing out does nothing.
 Keep detail
@@ -2472,7 +2513,7 @@ Keep it for every project
 Keep it on the shelf for every project
 Keep material borders
 Keep mine
-Keep only where the shape selected first and the other selected shapes                  overlap. They stay shapes of their own, drawn as outlines: move or edit one                  and the result follows.
+Keep only where the shape selected first and the other selected shapes overlap. They stay shapes of their own, drawn as outlines: move or edit one and the result follows.
 Keep open borders
 Keep shapes
 Keep shapes, smoother
@@ -2492,6 +2533,7 @@ Keep the graph's look as it is now in {}
 Keep the graph's look as it is now under a name, to come back to
 Keep the lines where one material meets another exactly where they are
 Keep the newest
+Keep the next edits in a layer of their own, to switch off or delete together
 Keep the points this far off the target's surface, along the way it faces: a little above it stops the two flickering through each other. Below 0, inside it.
 Keep the selected points' handles in one line, so the curve bends through without a kink: dragging one handle turns the other
 Keep the shading crisp along the edges the object's shading shows hard (marked, or sharper than its Smoothing angle). Off, the whole shape shades smooth.
@@ -2554,12 +2596,13 @@ Lay every piece flat, by the unwrap settings
 Lay every selected piece out like the first one (the piece holding the lowest-numbered selected polygon), each where it was: for pieces made the same way, such as copies of a part. Pieces made differently are skipped.
 Lay out
 Lay out a second UV set called lightmap for Godot's baked lighting: cut along the seams and hard edges, every piece at its real size with its own pixels and room round it. Exported as UV2; the UVs you paint with stay as they are.
-Lay strips on them: UV → Put on trim row.
+Lay strips on them: UV → Lay out → Put on trim row.
 Lay the UVs of all these shapes side by side on the shared texture, so each has its own part of it. Their paint moves with them. One texture for them all, as games like
 Lay the colour too. Untick it to paint only the ticked channels below, such as bumps with Height alone, without changing the colour
 Lay the new end flat, square to the way it went: a curved patch ends in a flat face.
 Lay the pieces holding the selection (or whole objects) flat along their seams, with as little stretching as can be, at the object's texel density
 Lay the selected pieces straight along this row, filling its height, from its left end
+Lay the selected strips on a row of the trim sheet
 Lay the selection's UVs on from a shape placed round it: flat, a box, a cylinder or a ball, then move, turn and size it with W, R and S. Enter or Done keeps it; Esc cancels.
 Lay the strips by their own heights
 Lay the strips on the project's rows
@@ -2601,6 +2644,7 @@ Less stretch
 Let go of the drag (or press Esc) first, then Tab.
 Let go on another one of the same object to join them.
 Let go, then pick one of these:
+Let suggested seams go along the selected edges or not, as suits
 Let the automatic tools change the selected pieces again
 Let the automatic tools choose freely again on the selected edges (or polygons)
 Let the selected points' handles shape themselves from their neighbours, a third of the way to each, following as the neighbours move
@@ -2652,10 +2696,12 @@ Line
 Line only
 Line the pieces made of quads up into a straight grid, for strips and panels
 Line the selected objects up with another object: click this, then click that object, and choose the sides or middles to line up in the window
+Line the selected objects up with the object you click next
 Line the selected objects up with {}. The change shows as you choose.
 Line up
 Line up pieces made of quads in rows and columns, so trim and tiling textures run straight
 Line up the pieces holding the selection by a side or their middles, or spread them evenly
+Line up the pieces holding the selection, or spread them evenly
 Line {}
 Line {}: a script can ask to {}, to {} or to {}.
 Line {}: the api line wants a whole number from 1, such as -- api: 1.
@@ -2682,6 +2728,9 @@ Load preset…
 Load the material {}
 Load theirs
 Loaded {} onto {}.
+Lock X
+Lock Y
+Lock Z
 Lock pieces
 Lock the UVs of
 Lock the {} axis
@@ -2735,6 +2784,7 @@ Make a point a corner
 Make a point smooth
 Make a shape from the mask
 Make every bevelled edge's new polygon the same width, however sharp or flat the edge is (the width you set is what a right-angled edge gets)
+Make every edit on the other side of the selected objects too: on or off
 Make from the model
 Make instances of the selected objects right where they are: they show the original's shape and follow its changes. Or Alt + C, then Alt + V.
 Make into material
@@ -2760,6 +2810,7 @@ Make the mirrored half part of the shape for real, as Blender's Apply: the mirro
 Make the mirrored half part of the shape for real: symmetry goes off and both halves stay
 Make the selected curves lathes: each spun round an axis, for vases, bottles and wheels
 Make the selected curves sweeps: a cross-section carried along each, for pipes, cables and rails
+Make the selection's UVs by projecting a picture's shape onto it
 Make the trim sheet's rows first: the UV Editor's Trim menu, or UV → Trim sheet
 Make these the project's trim rows
 Make this level by hand
@@ -2787,7 +2838,9 @@ Making the paint layers from their settings
 Marine green
 Mark a setting to change in the game
 Mark as seams
-Mark every hard edge of the selected objects as a seam (as shown: by angle while Automatic hard edges is on). A normal-map bake needs the UVs split wherever the shading breaks.
+Mark every edge sharper than an angle hard, and the rest soft
+Mark every hard edge of the selected objects as a seam
+Mark every hard edge of the selected objects as a seam (as shown: by angle on objects whose Smoothing is By angle). A normal-map bake needs the UVs split wherever the shading breaks.
 Mark every seam of this material whose two sides don't match (painted differently), on the shapes shown
 Mark every seam that shows
 Mark hard edges
@@ -2801,7 +2854,10 @@ Mark seams to blend
 Mark seams while editing points, edges or polygons
 Mark seams, where the surface is cut open for its UVs, in orange while editing points, edges or polygons (the UV mode always shows them)
 Mark soft edges
+Mark the edge loop through each selected edge as a seam
+Mark the edge ring through each selected edge as seams
 Mark the edge ring through each selected edge as seams: the edges side by side across a strip of quads, as Alt + double-click selects them. Good for cutting a strip into pieces.
+Mark the same seams on the other side of the shape
 Mark the seam under the mouse (in place of those marked)
 Mark the selected edges as seams: where the surface is cut open to lie flat. With polygons selected, the edges around them.
 Mark the whole edge loop through each selected edge as a seam: the line of edges running straight on, as a double-click selects it. Good for cutting a cylinder open along its length.
@@ -2814,7 +2870,7 @@ Marked {} seam edges that show: the Seam blend layer blends them.
 Mask
 Mask (9)
 Mask brush
-Mask brush: paint what should stay still. Press 9 again for the box                             mask, then the lasso mask.
+Mask brush: paint what should stay still. Press 9 again for the box mask, then the lasso mask.
 Mask brush; again for the box and lasso masks
 Mask brush; again: box mask, then lasso mask
 Mask from cavity
@@ -2838,6 +2894,7 @@ Material from height
 Material graph
 Material graph canvas
 Material graph shown
+Material graph → View
 Material graphs
 Material graphs made in the Material mode are listed here too, to lay on as a graph fill.
 Material mode
@@ -2881,6 +2938,15 @@ Merged {} shapes and remeshed them into {} polygons: one even surface, ready to 
 Merging needs every shape to be a closed solid, so it will stop at these: fix them, or turn off Merge into one solid.
 Merging would change what you see, or there is no layer to merge into. The layer under it must be a single layer (not a group), shown and not clipped, and no layer may be clipped to this one
 Mesh
+Mesh → Booleans
+Mesh → Build
+Mesh → Clean up
+Mesh → Curve
+Mesh → Cut and join
+Mesh → Modifiers
+Mesh → Remove
+Mesh → Shading
+Mesh → Shape and object
 Metal
 Metal only
 Metal plate
@@ -2933,7 +2999,10 @@ Modifier:
 Modifiers
 Modifiers at this level
 Modular kit
+More buttons above: turn the mouse wheel here
+More buttons below: turn the mouse wheel here
 More copies let you go further back after a crash. A heavy scene takes tens of MB per copy.
+More for this graph
 More pieces where the curve bends, one along a straight stretch
 More shapes
 More shapes (icosphere, torus, gear, stairs and the rest)
@@ -2976,6 +3045,7 @@ Move the chosen layer down one place
 Move the chosen layer up one place, over the one above it
 Move the mirror line
 Move the mirror to
+Move the selected objects onto the object you click next
 Move the selected objects so their pivots sit on another object's pivot: click this, then click that object
 Move the selected objects' pivots to the middle of their shapes' bottoms, where props stand; the shapes stay where they are
 Move the selected objects' pivots to the middle of their shapes' tops, for pieces that hang from a ceiling; the shapes stay where they are
@@ -2983,6 +3053,7 @@ Move the selected objects' pivots to the middle of their shapes; the shapes stay
 Move the selected objects' pivots to the world origin, where the red and blue lines cross; the shapes stay where they are
 Move the selected objects' pivots to their shapes' bottom front left corner (lowest along X and Y), where wall and floor pieces snap; the shapes stay
 Move the selected objects, shape and pivot together, so their pivots sit at the world origin
+Move the selected polygons into a new object of their own
 Move the selected polygons into a new object of their own, in the same place (Polygons mode)
 Move the selection: drag the gizmo's arrows, squares or centre
 Move the unmasked part
@@ -3047,6 +3118,7 @@ Next select tool (Box, Lasso, Paint select)
 No alpha
 No alpha: the brush works evenly, by its falloff
 No automatic tool changes the pieces holding the selection: Unwrap, Relax, Straighten, Pack, texel density, trim rows, Suggest seams and mending all leave them as they are. You can still move, turn and scale them by hand. Drawn hatched in the UV Editor.
+No automatic tool changes the selected pieces
 No box matches.
 No brushes match.
 No collision goes out: give an object some in Attributes → Collision.
@@ -3061,6 +3133,7 @@ No graph
 No graphs yet
 No joins show: the texture repeats seamlessly. If the repeats are still easy to spot, a large feature is repeating in a grid; more variation, or a larger real-world size, hides it.
 No keys match.
+No layer that is on can take edits: the next edit makes a new one on top.
 No layers yet: paint on the model, or add one with + Paint.
 No levels of detail: {}.
 No match
@@ -3087,6 +3160,7 @@ No problems: every texel found the high-detail model, square on.
 No real solid has these, and most tools can't work on them. They usually come from faces stacked on each other.
 No rows yet
 No rows yet.
+No script is running
 No seam shows on {}: the paint already matches across every seam.
 No seam under the brush: the seam blend brush only evens out the two sides of a UV seam. Stroke along one (Blend seams, 9, shows them).
 No seam under the mouse: click on one of the faint lines along a piece's edge, where it is cut from the piece it meets on the model.
@@ -3156,6 +3230,7 @@ Nothing painted yet.
 Nothing selected
 Nothing selected: back in the Model mode. Click a shape to select it.
 Nothing shown uses this material: nothing to bake.
+Nothing there to fill: click a shape that has UVs.
 Nothing to bake into the shape: groups and meshes have no settings to bake
 Nothing to do: {}.
 Nothing to erase here: the eraser takes paint off a paint layer. Choose one in Paint layers, or lower this layer's opacity or paint its mask.
@@ -3183,10 +3258,10 @@ ORM beside it
 Object
 Object axes
 Object name
-Object settings
 Object smoothed by angle
 Object to world origin
 Objects
+Objects → View
 Occlusion
 Off
 Off (standard): green up, as Godot and Blender read normal maps. On: green down, as Unreal and other DirectX engines do.
@@ -3226,7 +3301,7 @@ On: the ends meet in a point in the middle, with triangles around it. Off: the m
 On: the gizmo follows the object's own axes. Off: the world's.
 One colour everywhere: plug it into Material from height's Colour to colour a whole material.
 One even middle grey behind the shape, in the studio's light: nothing around it to throw your eye off when judging colours
-One face on each of these edges points inwards (a flipped normal); it will shade and bake wrongly. Mesh → Fix normals turns them the right way.
+One face on each of these edges points inwards (a flipped normal); it will shade and bake wrongly. Mesh → Shading → Fix normals turns them the right way.
 One newer copy is left out: restoring it closed the app last time.
 One of your own boxes
 One picture split down a line: drag on the picture to move the line
@@ -3392,6 +3467,8 @@ Paint with this picture (the projection brush)
 Painted
 Painted at {} pixels across ({} of {} squares hold paint).
 Painted highlight
+Painting on a Painted box: brush bigger
+Painting on a Painted box: brush smaller
 Painting on {} → {}
 Painting view
 Paints a mask, shown darker: masked parts stay still under every brush and the gizmo. Hold Ctrl to take the mask away; press 9 again for the box mask, then the lasso mask
@@ -3409,9 +3486,11 @@ Paste
 Paste boxes
 Paste boxes at the pointer (on the shape canvas: pieces)
 Paste copies
+Paste copies of the copied objects
 Paste copies of the copied objects, each just after its original
 Paste copies with shapes of their own (Ctrl + V)
 Paste instances
+Paste instances of the copied objects: they follow their original
 Paste instances of the copied objects: they show the original's shape and follow its changes
 Paste linked
 Paste linked copies
@@ -3486,9 +3565,9 @@ Pieces are fitted on a grid as fine as half the padding
 Pieces are fitted on the finest grid: the tightest fit, and the slowest
 Pieces in one group are packed as one block, as they lie together: a belt and its buckle, a door and its frame
 Pieces lying on top of others in the texture (stacked copies, mirrored halves) are left out of the bake, so the piece they share bakes once, cleanly
-Pieces lying over each other share pixels, so one bakes over the other. Fix packs them apart (UV → Pack).
+Pieces lying over each other share pixels, so one bakes over the other. Fix packs them apart (UV → Lay out → Pack).
 Pieces may be turned (lined up with the square, and a quarter turn) to fit better
-Pieces need a gap of empty pixels: the bake spreads each piece's colours into it so seams don't show, and a game shows smaller copies of the texture at a distance (mipmaps), where close pieces blur into each other. Fix packs them with the gap set in UV → Packing.
+Pieces need a gap of empty pixels: the bake spreads each piece's colours into it so seams don't show, and a game shows smaller copies of the texture at a distance (mipmaps), where close pieces blur into each other. Fix packs them with the gap set in UV → Settings → Packing.
 Pieces of exactly the same shape share the same texture space
 Pieces the player sees up close get up to twice as much texture across, pieces seen only from far off or never down to half, against the object's average
 Pieces with sharp outer edges and corners, where wear, chips and edge highlights get painted, get up to half again as much texture across; flat pieces a little less
@@ -3526,6 +3605,7 @@ Pixels between pieces in the lightmap, so baked light doesn't bleed from one to 
 Place it
 Place on
 Place your own box
+Place, turn and size the selected UVs by typing numbers
 Placed {}.
 Placed {}. This project already has its own version of it (changed here), so that is the one placed.
 Places copies of a shape, a colour or a whole material at random or in a grid, each with its own size, turn, height and colour: pebbles, grass tufts, scales, rivets. Plug the shape of one copy into Shape (a height works too: its greys become each copy's height); with only a colour or a material, each copy is the whole picture, square. With nothing plugged in, it places round pebbles. Where copies overlap, the higher one is on top. Copies reach over the edges and come back on the other side, so the texture still tiles. Copies gives where they are, to mix them over something else.
@@ -3601,7 +3681,8 @@ Project each polygon from the box side it faces most: for boxy parts (crates, wa
 Project flat onto
 Project flat straight from where you're looking: the texture lies on the model as you see it now.
 Project straight on from one side, like a slide projector: for flat or nearly flat parts (a sign, a floor, a decal).
-Project the selection's UVs flat from where you're looking, then move, turn                  and size the projection with W, R and S (Enter keeps it). Boxes, cylinders and                  balls are in UV → Lay out → Project.
+Project the selection's UVs flat from where you're looking, then move, turn and size the projection with W, R and S (Enter keeps it). Boxes, cylinders and balls are in UV → Project.
+Project {} of {}
 Projecting: move, turn and size the projection with W, R and S (or T) and watch the UVs follow. Enter or Done keeps it; Esc or Cancel takes it back.
 Projection
 Projection (3)
@@ -3645,6 +3726,7 @@ Put the selected objects into a new group
 Put this bar away; the scripts stay off
 Put this layer's edits at the end of the layer below, making them one layer
 Put this layout back: the UVs and seams of {} {}, as one step to undo. Polygons made since keep theirs.
+Put this layout's panels back where they were at first
 Puts more of the bevel on one side of the edges than the other: 0% is even. Along a loop it stays on the same side all the way round. Flip side swaps the side.
 Q
 Q select, W move, R rotate, S scale, T all; P pen, B basic shapes, M mirror line. Double-click a piece to edit its points. Ctrl + C / V copy and paste; Alt + V pastes linked copies. Alt + G groups, Shift + G ungroups. Tab goes back; Esc cancels.
@@ -3766,11 +3848,13 @@ Rename, update and delete them in Attributes, with nothing selected.
 Rename…
 Repaints a colour as overlapping strokes of a brush, for a hand-painted look: fine detail becomes dabs of paint, each a little lighter or darker, with faint streaks from the bristles. Plug in a colour (or a whole material, whose colour is repainted). Length and Width are each stroke's size, in centimetres on the finished material; Direction turns them all and Direction varies lets each stray. Detail kept lets some of the colour under a stroke show through. Height gives the strokes' paint ridges, to blend into a height.
 Repeat
+Repeat the last export, the same way to the same file
 Repeats
 Repeats each stroke round an axis, for flowers, wheels, crowns and tentacles
 Repeats every stroke on the other side, across the shape's own planes through its pivot (L)
 Repeats the texture three times each way and marks where the copies meet, so you can see whether the joins show
 Replace it with the current layout of the objects shown
+Replace the selected objects' seams with suggested ones
 Replace the selected objects' seams with suggested ones: along hard edges and sharp corners, then where each piece needs cutting to lie flat, in hidden places (facing down, in corners)
 Replace this level's shape with what it would show from the model now. Its edits go (undo brings them back)
 Reset cage points
@@ -3784,6 +3868,7 @@ Restore
 Restore standard
 Restore the UVs of
 Restore the snapshot “{}”
+Restored work opens in a tab of its own; the next project is asked about after this one.
 Restored your work from {} as a project of its own, because {} is open in another tab with changes. Save it to keep it.
 Restored your work from {}, but it couldn't be backed up again ({}). Save it now: until you do, the old backup copy is kept.
 Restored your work from {}. Save it to keep it.
@@ -3822,7 +3907,7 @@ Rotate {}'s pivot
 Rotating: {:.1}°
 Rotation
 Rotation and scale
-Rotation shows for one object in the Model and Object modes
+Rotation shows for one object, in the Model mode or with Edit pivot on
 Rough
 Roughest
 Roughness
@@ -3846,6 +3931,7 @@ Rows of bricks down the texture (made even).
 Rows of half-round ridges: roof tiles, shells, feathers
 Run
 Run a LustScript (.lsc) or Lua (.lua) file on this project. What it changes lands as one step you can undo; what it prints shows in the Scripts panel.
+Run a LustScript or Lua file on this project
 Run a script file
 Run a script file…
 Run the whole script. Ctrl + Enter in the editor runs it too, or only the lines selected.
@@ -3906,6 +3992,8 @@ Scale (S)
 Scale UVs
 Scale the selected pieces (or whole objects) so each has the project's texel density (UV → Texture), each about its own middle
 Scale the selected pieces (or whole objects) so they share one texel density: the average of theirs
+Scale the selected pieces to the project's texel density
+Scale the selected pieces to the same texel density as each other
 Scale the selection: drag the gizmo's boxes, or its centre for all axes
 Scale {}
 Scales
@@ -3923,8 +4011,9 @@ Script manager…
 Scripts
 Scripts kept with this project: they travel with the project file. They don't run until you turn them on.
 Scripts panel
+Scripts to learn from and change
 Scripts to learn from and change: each is added to your library and opened in the editor. The manual's Scripting page explains each one.
-Scripts' commands, their keys and their places on the command palette are in          Scripts → Script manager….
+Scripts' commands, their keys and their places on the command palette are in Scripts → Script manager….
 Scroll
 Sculpt
 Sculpt a shape with booleans or modifiers?
@@ -3956,6 +4045,7 @@ Seam check
 Seam suggestions
 Seams
 Seams from hard edges
+Seams, unwrap, texel density and packing for the selected objects in one go
 Search
 Search brushes
 Search for a command
@@ -3968,6 +4058,7 @@ See inside your own box
 See it as the player will
 See the shape without it; it keeps its settings
 See the shape without this layer's edits. New edits go into the top layer that is on.
+See where a normal map will show its seams: on or off
 Seed
 Seeing the selection
 Seen from {} m away. Zoom out with the wheel to see it as it looks from afar.
@@ -4028,6 +4119,7 @@ Select nothing
 Select objects with UVs first
 Select objects with UVs first: a snapshot keeps their layout.
 Select objects with UVs to update it from.
+Select one object first
 Select one object to see its settings.
 Select one of your own boxes first, then press Shift + G to open it back up.
 Select one or more objects first
@@ -4041,6 +4133,7 @@ Select only visible
 Select overlapping
 Select overlapping, mirrored, stretched or similar pieces, grow and shrink in the texture, isolate pieces, and copy UVs between matching pieces
 Select pieces
+Select pieces by what is wrong with them, and grow or shrink in the texture
 Select pieces first: click one, or drag round several.
 Select points of this shape in the Points mode (press 1) first
 Select polygons of this shape in the Polygons mode (press 3) first
@@ -4059,7 +4152,6 @@ Select target
 Select the boxes to make into your own box first: click one, or drag round several.
 Select the cage, to change it or move its points
 Select the curve, to reshape or move it
-Select the islands to move first (click one on the model or in the UV Editor).
 Select the low-detail object
 Select the low-detail object to bake onto first.
 Select the object again: the viewport shows the model, and its level goes on as you left it
@@ -4067,8 +4159,10 @@ Select the objects to apply first
 Select the objects to set how they're smoothed
 Select the painted objects to turn their texture into vertex colours.
 Select the pieces laid face down in the texture (shown purple)
+Select the pieces to move first (click one on the model or in the UV Editor).
 Select the polygons facing the wrong way round: inside out compared with their neighbours, or facing into a closed shape
 Select the polygons lying over others in the texture (shown red): they'd share the same paint
+Select the polygons of the selected objects that use a material
 Select the polygons of the selected objects that use a material. Shows the Polygons mode.
 Select the polygons stretched one and a half times or more: the ones the Stretch view shows red
 Select the shape first, then Ctrl + click the curve to bend it along
@@ -4110,6 +4204,7 @@ Set texel density
 Set the UVs of
 Set the intent of
 Set the material of
+Set the objects' position, rotation or size back to none, looking the same
 Set the piece settings of
 Set the stretch budget of
 Set the texel density of
@@ -4121,6 +4216,7 @@ Settings of the automatic tools
 Settings section: {}
 Settings…
 Several UV layouts on one object: choose the one to work on, add, rename and delete them
+Several UV layouts on one object: choose, add, rename and delete them
 Shade
 Shade and light
 Shade and light: the bands go from the Shade colour to the Light colour. Palette: every colour is then snapped to the closest of a palette's swatches (with no colour plugged in, each band is one swatch, dark to light).
@@ -4129,10 +4225,11 @@ Shade the bevels round even where their edges are marked hard: on a shape smooth
 Shade the selected edges (or the selected polygons' edges) as crisp edges: the light breaks there
 Shade the selected edges (or the selected polygons' edges) smoothly: the light flows across, so a curve looks round
 Shade the selected objects by angle: edges where polygons meet more sharply than {}° are crisp, the rest smooth, after every change. Untick it to shade them only by the hard edges you mark. Each object keeps its own (the Attributes panel shows its angle).
+Shade the selected objects by angle: sharp edges crisp, the rest smooth
 Shade with bigger polygons counting for more, so a bevelled shape's big flat faces look flat and its bevels look round. Exported with the shape: best as the last modifier.
 Shaded
 Shading
-Shading goes out as you see it: with Automatic hard edges on (Mesh menu), by angle; otherwise by the edges you marked hard.
+Shading goes out as you see it: by angle on objects whose Smoothing (Attributes) is By angle, otherwise by the edges you marked hard.
 Shadows
 Shape
 Shape UVs with a soft round brush: drag over them in the UV Editor. Ctrl + drag does the opposite, [ and ] change the size, Esc goes back to selecting.
@@ -4177,6 +4274,7 @@ Show a setting in the painter
 Show all
 Show all that's hidden
 Show and hide
+Show and type lengths in metres or centimetres
 Show and type lengths in {}
 Show collision
 Show everything
@@ -4196,8 +4294,11 @@ Show only the pieces holding the selection in the UV Editor, to work on them wit
 Show or put away the Scripts panel
 Show seams
 Show the Edit layers panel beside Objects, or put it away. It shows by itself once an object has more than one layer.
-Show the Levels panel beside Attributes, or put it away: the selected                      shape's levels of detail and how each is made. It shows by itself when a                      shape with levels is selected.
+Show the Edit layers panel, or put it away
+Show the Levels panel beside Attributes, or put it away: the selected shape's levels of detail and how each is made. It shows by itself when a shape with levels is selected.
+Show the Levels panel, or put it away
 Show the Scripts panel beside Coordinates, or put it away: your scripts, the editor, what scripts print and the console line.
+Show the Scripts panel, or put it away
 Show the UV Editor beside the viewport, or put it away
 Show the UV Editor beside the viewport, or put it away. The UV Edit layout (top right) always has it.
 Show the alphas
@@ -4210,7 +4311,9 @@ Show the last auto-unwrap
 Show the material next to a picture kept from before, or next to another graph's material, to see what a change did
 Show the materials
 Show the model as small as a player sees it in the game, its pixels enlarged: the texture blurs and loses detail as the game will show it. Painting still works
+Show the model as small as a player sees it in the game: on or off
 Show the perspective, top, front and right views at once (middle click)
+Show the perspective, top, front and right views at once, or only one
 Show the perspective, top, front and right views at once; click again (or middle click a view) to show only the active one
 Show the sculpt brushes
 Show the smart masks
@@ -4264,7 +4367,7 @@ Size along X
 Size along Y
 Size along Z (up)
 Size pieces
-Size shows for a selection; a pivot (Object mode) has none
+Size shows for a selection; a pivot (Edit pivot) has none
 Size space
 Size the objects back to 100%; the shapes keep the size
 Size to kit grid
@@ -4292,7 +4395,7 @@ Slit closed: the loop is cut in. Ctrl + Z takes it back.
 Slit finished. Ctrl + Z takes it back.
 Slit through
 Slit works in the Points, Edges or Polygons mode: press 1, 2 or 3
-Slit: click points over the shape to cut along them. Drag a point to move it, Ctrl + click to remove it; Esc or Enter finishes, and clicking the first point closes the line into a loop.
+Slit: click points over the shape to cut along them. Drag a point to move it, Ctrl + click to remove it. Enter finishes, Esc cancels, and clicking the first point closes the line into a loop.
 Slit: nothing was cut.
 Slit: select an object to cut first.
 Slope blur
@@ -4309,6 +4412,7 @@ Smears a height, a colour or a whole material along the slopes of another height
 Smooth
 Smooth by angle
 Smooth by angle ({:.0}°)
+Smooth by angle: select a shape first.
 Smooth by marked edges only
 Smooth points
 Smooth rises and falls gently; Sharp jumps up and fades, like a flash; Steps holds at even levels, like a blinking light.
@@ -4334,6 +4438,7 @@ Snap
 Snap (or not, when snapping is on)
 Snap moves to points, edges, polygons and the grid, turns to 15° and scaling to 10% steps. Hold Ctrl while dragging to flip it for that drag.
 Snap moves to points, edges, polygons and the grid. Settings → Viewport has the details.
+Snap moves to points, edges, polygons and the grid: on or off
 Snap moves to the kit grid
 Snap to
 Snap to a palette
@@ -4371,6 +4476,7 @@ Some of its UVs are pinned: Unwrap lays it out around them.
 Some of the points these edits move have no place on the shape now (for example after giving it fewer segments). The edits still apply to what remains; nothing else is lost, and going back to the earlier settings brings the rest back.
 Some screens with a variable refresh rate (FreeSync, G-Sync) flicker when the app draws unevenly. Drawing at the screen's own steady pace stops it.
 Some selected objects have more than {} polygons: their UVs aren't drawn.
+Some selected objects have no UVs: UV → Lay out → Unwrap makes some.
 Something in the app went wrong making it. Please report it.
 Something in the app went wrong making this ready to draw: {}. It is shown as it was before, or not at all, until it changes. The shape itself is whole. Please report this.
 Something went wrong checking the shapes.
@@ -4552,6 +4658,8 @@ Suggest seams looks at the shape from the player's cameras (UV → Settings → 
 Suggest seams wouldn't put one here with the current settings: it was marked by hand, came with the ready-made shape, or was added by Seams from hard edges or an unwrap cutting a closed piece open.
 Suggest seams, Unwrap and Seams from hard edges never put a seam on the selected edges (or anywhere on the selected polygons), unless a piece couldn't lie flat otherwise. Drawn blue.
 Suggest seams, unwrap, straighten, set the texel density, pack and make lightmap UVs in one go, each step an edit of its own in an Auto-unwrap edit layer, then see what each did and switch any off
+Suggested seams go along the selected edges when they can
+Suggested seams stay off the selected edges
 Sun around
 Sun height
 Sunset
@@ -4715,7 +4823,7 @@ The 3D preview can't be shown: {}. Ball and Flat still show the material.
 The 3D view can't be shown: {}.
 The Levels panel, beside Attributes (Window → Levels), shows each level of detail and how it is made
 The UV sets of the old polygons are gone: {}.
-The UVs squash these polygons, so each texture pixel covers much more of the surface one way than the other and painted detail smears into streaks. Show picks them and the Stretch view colours them; unwrapping them again (UV → Unwrap) or relaxing them evens it out.
+The UVs squash these polygons, so each texture pixel covers much more of the surface one way than the other and painted detail smears into streaks. Show picks them and the Stretch view colours them; unwrapping them again (UV → Lay out → Unwrap) or relaxing them evens it out.
 The alpha's top points the way the stroke goes, as a stamp drags along. Off: it points up the view
 The app closed without saving your work on {}. Backup copies were kept:
 The app keeps no more recipes: delete one first.
@@ -4723,11 +4831,13 @@ The app's
 The app's own folder, so your project folders stay tidy. Copies are deleted when the app closes normally.
 The app's settings file was damaged and there was no good copy, so the settings are the standard ones. The damaged file is kept: {}.
 The app's settings file was damaged, so the copy kept from the time before is used: your brushes, own boxes and library are as they were then.
+The app's version, licence and where to find it
+The automatic tools may change the selected pieces again
 The average
 The average of the picture under it (smoother, keeps thin lines as a blend), or the picture at its middle (crisper, but thin lines may vanish or double).
 The axis the copies turn round
 The bake preview went wrong: a fault in the app. Please report it.
-The bake sees these from behind: the normal map comes out inverted or black there. Fix turns them the right way round (Mesh → Fix normals).
+The bake sees these from behind: the normal map comes out inverted or black there. Fix turns them the right way round (Mesh → Shading → Fix normals).
 The bake stopped: something went wrong.
 The bake stopped: {}.
 The bevel's curve: 100% round, 0% a straight slope, -100% hollow (curving inward, a cove)
@@ -4802,6 +4912,7 @@ The gap between the brush's dabs along a stroke, as a share of its radius: small
 The gap between the brush's dabs along a stroke, as a share of its width: small for smooth lines
 The gap between the brush's dabs, as a share of its width: small for smooth lines
 The gap's colour when nothing is plugged into Between strips.
+The gizmo follows the object's own axes, or the world's
 The gizmo follows the object's own axes.
 The gizmo follows the world's axes.
 The glossary opens in your web browser.
@@ -4821,6 +4932,7 @@ The high-detail object whose bumps and bevels the normal and height maps take. P
 The high-detail shape's bumps and bevels as a tangent-space normal map, lit on the low shape in a game as if they were there
 The highest point of the box around it along each axis (its right, front or top)
 The key light, from the front, above and left: shapes show their form
+The kit grid modular pieces fit on, and its helpers
 The language the console line is written in
 The largest random size a copy gets
 The last export stopped: {}.
@@ -4880,15 +4992,18 @@ The piece needed a cut to lie flat, and you preferred a seam here (UV → Seams 
 The pieces holding the selection (or whole objects) keep these settings for every unwrap
 The pieces holding the selection (or whole objects) keep this budget: Suggest seams and Unwrap cut them further until they are within it
 The pieces holding the selection follow the app's settings again
-The pieces holding the selection follow the budget in UV → Seam suggestions again
+The pieces holding the selection follow the budget in UV → Settings → Seam suggestions again
+The point turns and sizes work round in the UV Editor
 The polygons facing the wrong way
 The polygons meet at {:.0}°, sharper than the {:.0}° set in UV → Settings → Seam suggestions. Pieces fold apart best along sharp corners.
 The previous match
 The print's width × depth × height on the bed, standing as it stands on the grid here (Z up). Check it fits your printer.
 The project has no trim rows yet, so the strips share the texture by their own heights. Make these the project's trim rows to lay strips of a model on them.
 The project open now
+The project's texture size and texel density
 The project's trim rows
 The project's trim rows now match the strips. In the UV mode, put strips of a model on them with UV → Lay out → Put on trim row.
+The projects you saved or opened last
 The quad menu (switched on in Settings → Interface)
 The quickest, for a slow computer: the outlines of shapes show small steps. Edges, points and the grid stay smooth
 The recipe {} can't be read ({}).
@@ -4897,6 +5012,7 @@ The recipe {} is kept in the project, saved with it. Ctrl + Z takes it back.
 The result under
 The roughness of the busiest parts: 0 is a mirror, 1 fully matt.
 The roughness of the smoothest parts: 0 is a mirror, 1 fully matt.
+The rows of a shared texture strips are laid on
 The rust's brightest colour, fresh orange.
 The rust's darkest colour, deep in a patch.
 The saved panel layout was incomplete, so the standard layout is used.
@@ -4921,7 +5037,7 @@ The selected boxes become one box. Wires coming in become its inputs, wires goin
 The selected boxes have no settings.
 The selected curves already make a {}.
 The selected object has no UVs: unwrap it first.
-The selected objects have no UVs.
+The selected objects have no UVs: UV → Lay out → Unwrap makes some.
 The selected objects' UV edges as a {} × {} picture, to paint over in another program
 The selected objects, with what's inside them
 The selected pieces forget what they were told: edits lay them out as mending does, and nothing more
@@ -4942,12 +5058,13 @@ The shape of the brush's dabs. The shelf under the views holds ready-made brushe
 The shape this one is wrapped onto. It stays live: edit or move it and the wrapped shape follows. Hidden, it still counts.
 The shape to keep already cuts one of the others (or is shown by it): each would wait for the other
 The shape under the sculpt changed its points: the sculpt was fitted to it by position.
-The shape under this sculpt changed its points since it was sculpted:                         each point took the sculpting of the nearest one, by position. Undo                         brings the old shape back exactly.
+The shape under this sculpt changed its points since it was sculpted: each point took the sculpting of the nearest one, by position. Undo brings the old shape back exactly.
 The shape's points were renumbered (more or fewer segments, say), so these edits looked for the points, edges and polygons they were made on by where they are. A polygon split into smaller ones moves as a whole. Nothing to fix.
 The shapes changed while they were remeshed, so the remesh was left out: press Ctrl + R again.
 The shapes cut each other in a loop
 The shapes scattered: each copy is one of them, picked at random. They stay shapes of their own; edit one and every copy follows. Hide them to keep them out of exports: hidden, they still scatter.
 The share of the shape's triangles to keep: 50% halves them. Counted in triangles, as a game engine counts them (a square polygon is two).
+The size and padding of a second UV set for baked light
 The size of the texture this project's UVs are made for
 The size the material's textures will be made at: larger is sharper but takes more memory in the game
 The snapshot's name. Each must differ.
@@ -4995,9 +5112,11 @@ Then click on the model or in the UV Editor to take the colour shown there. P pi
 Then drag in the editor: the line's length in texture pixels and on the surface, in centimetres. Esc stops.
 There is already a box called {}.
 There is more selected than the graphics card can show, so part of it isn't highlighted. All of it is selected.
+There is no folder for your scripts
 There is no graph to export.
 There is no layer below to merge into
 There is no recipe called {}.
+There is no script to export yet
 There's already a script called {} in your library: choose another name.
 There's no box called {}.
 There's no chosen layer for the mask.
@@ -5007,9 +5126,9 @@ There's no folder to download new versions into.
 There's no room under the lowest row: make it shorter first
 These are warnings: the file is still written if you export now.
 These edits would have made the shape larger than {} million polygons, or than there is memory free for, so they were left out. Undo them, or use fewer rows or a smaller selection.
-These pieces get much more or much less texture than the rest of the object, so they look sharper or blurrier. Fix scales them to the object's usual texel density (UV → Match texel density does this for a selection).
-These pieces lie exactly on identical ones (two copies of a shape, say) and share their pixels, so one bakes over the other. Fix packs them apart (UV → Pack). To share pixels on purpose, switch on UV → Packing → Stack identical pieces.
-These pieces lie exactly on identical ones and share their pixels, to save room (UV → Packing → Stack identical pieces is on). That is right for identical parts, but shadow bakes (ambient occlusion) see only one of them. To bake them apart, switch that off and Pack.
+These pieces get much more or much less texture than the rest of the object, so they look sharper or blurrier. Fix scales them to the object's usual texel density (UV → Lay out → Match texel density does this for a selection).
+These pieces lie exactly on identical ones (two copies of a shape, say) and share their pixels, so one bakes over the other. Fix packs them apart (UV → Lay out → Pack). To share pixels on purpose, switch on UV → Settings → Packing → Stack identical pieces.
+These pieces lie exactly on identical ones and share their pixels, to save room (UV → Settings → Packing → Stack identical pieces is on). That is right for identical parts, but shadow bakes (ambient occlusion) see only one of them. To bake them apart, switch that off and Pack.
 These polygons get fewer texture pixels per metre than the project aims for, so the paint looks soft or blocky up close. Fix raises the texture size, repainting your strokes sharp at the new size. Making their UV pieces bigger helps too.
 These polygons lie on the trim sheet, but share a material (and so a texture) with pieces that don't: the trim texture would land on those too. Select them and give them a material of their own (Materials, in the Attributes panel), so the trim sheet is a texture set of its own.
 They're off on this computer until you turn them on.
@@ -5090,18 +5209,20 @@ To change it: select the edge (Edges mode, 2) and choose UV → Seams → Clear 
 To stand an object on another: Z only, this object's Lowest with the other's Highest.
 To take the polygons away and leave a hole, use Delete instead. To keep the surface but lose a corner, Weld or Bevel are usually what you want.
 Too big for the graphics card to draw: {}. Something simpler stands in its place in the views. The shape itself is whole, and saves and exports as usual.
+Too few points to sculpt: a brush only moves the points a shape has. Remesh (Ctrl + R) gives it an even surface of many.
 Too small: past {} million polygons remeshing is refused. Make the voxel size bigger.
 Took a new picture of it.
 Took the alpha {} out of your alphas.
 Took {} out of your library.
 Took “{}” of {} {}.
+Tool menu
 Tool menu: 
 Tool menu: every tool for the mode, at the mouse (over the UV Editor, the UV tools)
-Tool settings
 Tools
 Tools for UVs
 Tools for objects
 Tools for {}
+Tools → Pivot presets
 Toon
 Toon bands
 Tooth depth
@@ -5142,6 +5263,7 @@ Turn each copy round its up direction by a random angle up to this: 360° for an
 Turn each piece holding a selected edge so the edge lies straight across or straight up in the texture, whichever is nearer. Select one edge per piece.
 Turn every edge into a bar of its own, with a joint at each point: a frame, a cage, a grille, scaffolding. Unlike the Wireframe look, which only draws the edges, these are real polygons that export.
 Turn every polygon of the selected objects that faces the wrong way round: inside out compared with its neighbours, or facing into a closed shape. Select → Select flipped shows them first.
+Turn every polygon that faces the wrong way round
 Turn left 90°
 Turn on this project's scripts
 Turn pieces
@@ -5155,13 +5277,14 @@ Turn the mirror line on
 Turn the mirror line on (M) to use this
 Turn the objects back to 0° and 100%; they stay where they are and look the same
 Turn the objects back to 0°; the shapes keep the turn
+Turn the piece so the selected edge lies level or upright
 Turn the realism channels off
 Turn the realism channels on
 Turn the selected UVs a quarter turn to the left (anticlockwise), about their middle
 Turn the selected UVs a quarter turn to the right (clockwise), about their middle
 Turn the selected UVs a quarter turn, or mirror them: choose this to see the four
 Turn the selected curves round, so they run from their last point to their first: a sweep's twist and caps follow
-Turn the selected objects back to 0° and 100% while they look exactly the same: their shapes take the rotation and scale, so edits measure as they look. Mesh → Apply transforms has position too.
+Turn the selected objects back to 0° and 100% while they look exactly the same: their shapes take the rotation and scale, so edits measure as they look. Mesh → Shape and object → Apply transforms has position too.
 Turn the selected pieces so the world's up runs up the texture, and keep them so after edits: for wood grain, writing, drips
 Turn the selected polygons inside out, for when they face the wrong way
 Turn the selected shapes into plain meshes, ready for editing points, edges and polygons. Their settings and recorded edits are baked in. Undo brings the settings back.
@@ -5207,6 +5330,15 @@ UV sets
 UV sets not carried on to what it makes: {}. The shape under it still has them.
 UV settings
 UV · {}
+UV → Auto-unwrap
+UV → Lay out
+UV → Lightmap UVs
+UV → Pieces
+UV → Seams
+UV → Settings
+UV → Turn and flip
+UV, seam and cage brushes: bigger
+UV, seam and cage brushes: smaller
 UVs are moved by numbers that aren't real
 UVs side by side
 Uncrease
@@ -5226,6 +5358,7 @@ Undone: {}.
 Unfold
 Unfold across
 Unfold across only
+Unfold every group in the Objects panel
 Unfold up
 Unfold up only
 Ungroup
@@ -5322,6 +5455,7 @@ View angle
 View controls
 View dice
 View menus
+View → Show and hide
 Viewport
 Viewport display
 Viewport look
@@ -5382,6 +5516,8 @@ What it does along the axis. Bend: curls the shape into an arc. Twist: turns eac
 What it paints: a Mask (greys, black where nothing is painted), a Height (greys, mid grey where nothing is painted) or a Colour. The brush's colour is taken by its lightness for a mask or a height.
 What makes a place white.
 What makes a polygon count for more at its corners: its area (big faces win, the usual choice), the angle it fills there (as plain shading counts), or both
+What moves in the UV Editor snap to
+What pieces keep after modelling changes them
 What pieces keep after modelling changes them: a strip, a density, a trim row, this way up
 What points, pieces, seams, pivots and the rest mean (glossary)
 What scripts print, and their mistakes, show here. Run the script you're editing with Ctrl + Enter, or one from a file with Scripts → Run a script file…
@@ -5389,6 +5525,7 @@ What shows through, with nothing in Under: bare steel to start.
 What surrounds the model: the light it gets from all round and what shiny surfaces reflect. Studio lights shows metal and gloss most clearly
 What surrounds the shape: the light it gets from all round and what shiny surfaces reflect
 What the Mask brush (9) draws with: press 9 again to go round them
+What the UV Editor shows: numbers on pieces, why a seam is there, a ruler
 What the app's words mean: points, pieces, seams, pivots, smoothing and the rest, each explained in plain words, in your web browser
 What the box gives
 What the box paints: its output of this kind gives the paint
@@ -5397,6 +5534,7 @@ What the curve makes: nothing (a line, to guide or be another sweep's cross-sect
 What the cutters do to this shape
 What the ring turns round: the shape's own pivot, or another object's (it stays live: move that object and the ring follows)
 What the row holds: bolts, a panel edge, a seal
+What the shapes show: their colours, your painting, a checker or how their UVs stretch
 What the viewport draws over your shapes. Also in the viewport's Display menu.
 What this part of the graph does, for later
 What's new in this build
@@ -5405,7 +5543,7 @@ Wheel down
 Wheel up
 When Suggest seams or Unwrap needs a cut, put it on the selected edges first (or around the selected polygons). Drawn dashed yellow.
 When on (standard), each modelling edit lays out again the UVs it broke (squashed, stretched, mirrored or far off in size), around the UVs it kept. Off: edits leave UVs as they come out, for you to unwrap.
-When on, Suggest seams and Unwrap cut each piece further, a slit at a time from its worst place to its border, until no polygon is more than this many times off. Pieces given a budget of their own (UV → Stretch budget) keep theirs.
+When on, Suggest seams and Unwrap cut each piece further, a slit at a time from its worst place to its border, until no polygon is more than this many times off. Pieces given a budget of their own (UV → Pieces → Stretch budget) keep theirs.
 When on, a piece made only of square-cornered quads (a cylinder's side, a bevel's strip) unwraps as a perfectly straight grid
 When on, marking or clearing seams lays the pieces around them flat again at once. Off: only the seam marks change, until you Unwrap.
 When on, the box, lasso and brush only select what you can see. When off (the standard), they select through the shape, catching its far side too.
@@ -5443,6 +5581,7 @@ Where this colour sits: 0 is for black, 1 for white
 Where {} meets {}: a click blends both sides, each on its own material's texture.
 Whether it changes this channel
 Whether it is shown in the viewport
+Whether suggested seams are few, or cut more so pieces stretch less
 Whether the ends are closed
 Whether the flat bottom is closed
 Whether the height's bumps cast shadows on the rest.
@@ -5502,7 +5641,7 @@ With chosen points, how far from them the push fades out, measured along the sur
 With the wheel: a tool's count (segments, cuts) while using it; otherwise grow or shrink the selection
 With two points selected, select the edges between them by the shortest way in the texture, never across a seam
 With {}'s
-Without UVs there is nowhere on the texture for the bake to go. Fix places seams where they show least, unwraps the shape and packs it with whatever shares its texture (UV → Suggest seams, Unwrap, Pack).
+Without UVs there is nowhere on the texture for the bake to go. Fix places seams where they show least, unwraps the shape and packs it with whatever shares its texture (UV → Seams → Suggest seams, then UV → Lay out → Unwrap and Pack).
 Without a hole: on, the middle is a point with triangles around it; off, one flat face with many corners (an n-gon).
 Wobble
 Wood
@@ -5579,13 +5718,13 @@ Your script library isn't available on this computer.
 Your script library's folder ({}) couldn't be made ({}).
 Your scripts
 Your scripts' commands show here.
+Your scripts: what each does, its keys and its place on the palette
 Your unsaved work was kept, and the next start offers it back.
 Your unsaved work was saved as an emergency copy ({}). The next start offers it back.
 Z
 Z (up and down)
 Z up
 [  ]
-[ / ]
 [3D objects copied: paste them in the viewport]
 a Painted box's painting is damaged
 a Polygon with its corners
@@ -5645,6 +5784,7 @@ a frame's corners are out of place
 a frame's note is too long
 a frame's title is too long
 a function
+a grid of texture pixels other pieces' corners other pieces' edges trim rows
 a groove's stretch isn't a real number, or is out of range
 a groove's width or depth isn't a real number
 a group has no shape to edit
@@ -5745,7 +5885,12 @@ about {} million polygons
 about {} polygons
 about {} thousand polygons
 accent colour
+add a row even rows: 2 4 8 16 trims
+add a set with this name rename the set worked on delete the set worked on uv channel uv map second set
+align left align centres across align right align top align middles up and down align bottom spread evenly across spread evenly up distribute
+all settings preferences options layouts tabs autosave backup language keyboard
 alpha card
+ambient occlusion ao
 an Edge (with a and b)
 an Image box's picture is damaged: {}
 an alpha has the wrong number of pixels
@@ -5843,47 +5988,72 @@ as the project opened
 as the project was saved
 as there is already a set called {}
 as there is no set called {}
+automatic
+automatic hard edges auto smooth smoothing
+automatic unwrap everything
+axis
+back
 backup copies
+bake maps high detail
+balance slider
 bend segments
 besides colour
+bigger expand
 binary
+boolean combine merge cut
 border edge
 bottom
 bottom left
 bottom right
 bridged
+brush
+budget give the selection this budget clear the selection's budget
 build {} has no download address
 build {} has no setup program yet
 build {}'s setup program is empty
 cage point {} of {}
+camera home
+camera view look
+cancel
 cancelled
 centimetres
 changed here
 checking the script took more than {} seconds, so it was given up on. Something in it is more than the checker can handle: undo the last change, or look for something unusual (please report it).
+choose picture… clear picture mip level export uv layout as png… export uv layout as svg… image template
+clear the list
 clipped
 closing
 closing its tab
 cloth
 cm
+code
+code editor console output
 colour
 connected
+copy remove
+copy settings paste settings
 corner
 couldn't find a free temporary file name
 couldn't make the folder {}: {}
 couldn't write {}: {}
 couldn't {} {}: {}
 curl couldn't be started: {}
+curvature
 curve
 curve, lathed
 curve, swept
+cut corners sharper than cut along hard edges stretch budget for every piece hide cuts underneath and at the back anywhere (shortest cuts) where the player doesn't look
 cut to the strip
 cuts
 darker
 day
+direction
+distance size
 drag a box around what to select
 draw a loop around what to select
 edge
 edge between faces facing opposite ways
+edge loop ring insert
 edge shared by three or more faces
 edge with no length
 edge {}–{} of {}
@@ -5893,6 +6063,7 @@ edges shared by three or more faces
 edges with no length
 edit
 every polygon is a triangle already
+exit
 extrude
 face with no area
 faces with no area
@@ -5900,11 +6071,17 @@ feeds nothing
 feeds {}
 fitted
 flags
+flat box cylinder ball flat, from the view world-aligned planar cubic sphere
 flat lighting: hardly any light and dark
+flipped inside out recalculate
 floor
 foliage
+frame the texture square frame selected texels per screen pixel explain choices piece numbers measure ruler
+free
+freeze reset
 gets {:.1} times less texture for its size than the rest of the shape, so it looks blurrier. Fix: Unwrap its piece, or Set texel density.
 gets {:.1} times more texture for its size than the rest of the shape. Fix: Unwrap its piece (it keeps the shape's density), or Set texel density.
+gizmo transform
 glTF (.glb)
 glTF is always metres, Y up and triangles: every program reads it that way.
 glTF, each object at its pivot, in metres with Y up: Unity reads it once its glTFast package is installed
@@ -5912,8 +6089,11 @@ glTF, each object at its pivot, in metres with Y up: Unreal Engine 5 reads it an
 glTF, each object at its pivot, in metres with Y up: drop it into the Godot project and it imports by itself
 glTF, each object at its pivot, in metres with Y up: what the Solis game engine imports
 glow
+godot unity unreal engine
+grab uvs relax uvs pinch uvs brushes
 graph in this project
 graph in your library
+grid lines
 hand painted
 hard
 hard edge
@@ -6052,20 +6232,33 @@ its {} isn't a real number
 its {} modifier would come out differently: bake it into the shape first (Ctrl + E), or switch it off
 just now
 keep a backup of
+keep this way up clear intents
 kept with this project: look, don't touch
+kit grid 1 m 2 m 4 m other: increase decrease size to kit grid
+knife cut line
 lattice cage
+layouts page workspace tab switch
 left side
 length
 lies mirrored on the texture, so a texture shows back to front on it. Fix: Unwrap its piece, or flip it back.
+light map baking godot
 lighter
 lightmap settings out of range
+lightmap size room round pieces light map 128 256 512 1024 2048 × px
+line up distribute
 line {} holds a number that isn't real
+lit unlit toon godot value check squint godot toon realistic roughness only metal only height only glow only studio lights outdoors sunset light
+load tab
+local global
 locked
 locked piece
+lod levels of detail
+lod lods
 looking at the shape
 loose point
 loose points
 m
+make editable collapse
 making its layers
 many
 many-sided polygon
@@ -6074,27 +6267,38 @@ mask map
 material
 materials
 materials are stored for object {}, which isn't there
+mend uvs after each edit mend when stretched mend when sized off repair
+merge combine attach
+merge join points
 mesh layers are stored for object {}, which isn't there
 metal
+method automatic keep shapes, smoother keep sizes straighten strips when unwrapping strip corners within unwrap as seams change live unwrap
+method the app's automatic keep shapes, smoother keep sizes straighten as a strip don't straighten its own texel density give the selection these settings clear the selection's settings
 metres
+metres centimetres cm m length
 middle
 minute
+mirror
 mm
 modifier
+modular
 moss
 moving
 names are stored for an edit without anchors
 names are stored for edit {}, which isn't there
 names are stored for object {}, which isn't there
 nature
+navigation controls… orbit and zoom around the point under the mouse invert orbit direction show the turning point while orbiting alt + mouse works in every scheme pan
 new edits
 no UVs
+no UVs yet: UV → Lay out → Unwrap makes some
 no edge has a bevel weight: select edges in the Edges mode (press 2) and set their Bevel weight in the Attributes panel
 no edge is sharper than the angle: lower the Angle to bevel more edges
 no graphics device
 no internet connection
 no limit
 no partner called {}
+no rows yet
 no two neighbouring triangles can be joined: raise Max angle or Max shape distortion, or untick a Keep setting
 no two points are closer together than the Distance: raise it to weld points further apart
 no version has been published yet
@@ -6135,12 +6339,16 @@ one of your own boxes has changed
 only an empty object can be taken out
 opacity
 opening another project
+origin
+other
 own box in this project
 own box in your library
 packed bytes are damaged
 packing values out of range
+padding turn pieces to fit stack identical pieces a texture per material a texture per object keep the grain more texture where wear is painted pack into a region udim tiles across fit fast standard best margin rotate
 paint over what to select; Ctrl + wheel changes the brush size
 paints through
+panels windows dock default
 parts missing
 path
 pattern
@@ -6149,10 +6357,17 @@ pick a curve for the cross-section
 piece
 piece of quads
 pieces
+pivot origin
 pixels
+pixels 0 to 1 numbers typed position rotate scale move place
+pixels per metre resolution
+pixels per metre resolution even
+place onto surface
 places are stored for an edit that doesn't keep them so
 places are stored for edit {}, which isn't there
 places are stored for object {}, which isn't there
+plugin addon
+plugins addons
 point
 point {}
 point {} has no real position
@@ -6168,11 +6383,17 @@ polygons
 polygons are given material {}, but an object has at most {}
 polygons kept
 position
+position rotation scale size everything freeze reset
 pressure → flow
 pressure → size
 pressure → strength
+primitive add
 profile
+protect avoid
+protect freeze
+put in this group take out of its group keep the grain free to turn as the app's setting standard texture scale set
 px
+quad split
 radial {}
 read
 read and write a folder you choose
@@ -6182,45 +6403,71 @@ recorded move
 recorded place
 recorded turn or scale
 resizing
+reverse facing
 right side
+rotate mirror
 rotation
 roughness
 s were
+samples learn
 scale
 sci-fi
 scripts
 sculpt
 seam
+see through hidden
 segments
 select an object to add the style to its material
 select an object to load the preset onto its material
 select an object to see its UVs
+select nothing none clear
+select overlapping select mirrored select stretched select similar pieces grow in the texture shrink in the texture shortest path in the texture isolate the selected pieces uv editor follows the viewport's selection copy uvs to similar pieces
 select the shape to keep, then Ctrl + click the cutters
+select tool
 selected 
 selected edges
 selected polygons' edges
+separate detach
+sew weld
+shading look wire solid
 shape
+shape primitive
 shape's place
 shape's size
 shape's turn
+share
+sharp smooth smoothing
+sharp smoothing
 shelf or E
 shrunk to fit
 skipped
 slide
+smaller
 smart mask
 smoothing
+snap magnet
 soft
 something in the app went wrong working it out. It is tried again when the shape or a setting changes; please report it
+split rip
 starter graph
 starting a new project
 step
 steps
+steps suggest seams unwrap straighten set texel density pack lightmap uvs show the last auto-unwrap recipes keep in the project keep in the app
 stone
+straight rotate
+strength steps
+stress performance
 stretched pixels (up to {}× one way)
+subdivide sharp
+surface show view uv checker numbered checker per object
 switch both layers on before merging them
+tab project scene start
 table
+take a snapshot compare put back save layout
 texels
 text
+texture size texel density 256 512 1024 2048 4096 8192 16384 × px pixels per metre resolution
 that edit no longer exists
 that element isn't in the mesh
 that layer no longer exists
@@ -6307,6 +6554,7 @@ the script ran out of time, so it was stopped
 the script was stopped
 the script wasn't checked: an earlier check never finished, and is still running. Scripts can be checked again when it ends, or when the app is restarted.
 the selection's UVs
+the selection's middle bottom left of the selection bottom right of the selection top left of the selection top right of the selection each piece's own middle the texture's middle your own point (ctrl + click) corner
 the shape
 the shape has no four-sided polygons to cut: switch Quads only off to cut its bigger polygons
 the shape has no hard edges: mark some in the Edges mode, or bevel by angle instead
@@ -6347,6 +6595,7 @@ they carry different things
 they were
 thickness
 thing
+third person first person top-down distance pack gives more texture where the player looks closest camera
 this curve has had 65536 points made over time, the most it can: draw it again
 too few pixels ({} px/m, aiming for {})
 too many palettes or colours, or too long a palette name
@@ -6374,12 +6623,15 @@ typing and closing windows
 undo memory
 units
 unlocked
+unwrap
 value
 value {}
 version
+version licence build
 wall
 whole material
 width
+wireframe wires show
 with
 without
 wood
@@ -6387,6 +6639,7 @@ write
 your library hasn't room for all of it
 your library is full
 your own settings
+zoom fit
 {:.0} px/m
 {:.1} MB
 {:.1}% meets the high-detail surface at a steep slant, so its detail smears (yellow). Fix: add an edge loop or a bevel to the low model there so it follows the high one, or make that edge hard and a seam.
@@ -6398,6 +6651,7 @@ your own settings
 {}\n{}\nMiddle-click or × closes it; drag it to move it along the row.
 {}    {}
 {}  ({})
+{} (1 object)
 {} (UV Editor)
 {} (and {} more)
 {} (build {})
@@ -6412,6 +6666,7 @@ your own settings
 {} (off)
 {} (this project's)
 {} ({} edges changed)
+{} ({} objects)
 {} ({} selected)
 {} ({} skipped: made differently). Ctrl + Z takes it back.
 {} ({})
@@ -6509,6 +6764,7 @@ your own settings
 {} has changed
 {} has characters a file name can't have (or ends in a space or a dot)
 {} has more than {} settings: only the first are used.
+{} has no UVs yet, so paint has nowhere to go: UV → Lay out → Unwrap makes some.
 {} has no UVs: unwrap it first.
 {} has no body in this app. This is a bug; please report it.
 {} has no boxes yet.
@@ -6569,7 +6825,8 @@ your own settings
 {} is taken: it's {}. Press another.
 {} is there already: it will be replaced.
 {} is too big for a script: a script may be at most {} KB.
-{} is under the canvas: draw over it, and change its opacity on the bar. It                      never changes the shape.
+{} is under the canvas: draw over it, and change its opacity on the bar. It never changes the shape.
+{} is under the paint already on {}, which hides it where it covers it: the graph is the bottom layer in the Paint mode. Ctrl + Z takes it back.
 {} is updated in this project. Save the project to keep it.
 {} is used by {} polygon{}: assign {} another material first (Select → Select by material finds {}).
 {} is where the graph ends: nothing comes after it to pass its input on to, so it can't be bypassed. Bypass a box before it instead.
@@ -6582,6 +6839,7 @@ your own settings
 {} isn't one of the scripts in your library.
 {} isn't painted on; a Painted box is.
 {} isn't text a script can hold (it must be UTF-8).
+{} layout
 {} lays its strips by their own heights, and they don't match the project's {} trim rows: strips of a model put on a row in the UV Editor won't line up with a strip.
 {} lays its strips on the project's trim rows, but the project has none yet: the strips share the texture by their own heights for now, and the UV Editor's Put on trim row has no rows to put strips of a model on.
 {} lays one material on each strip: plug a whole material into Strip 1, and more into Strip 2 and on. Between strips only fills the gaps.
@@ -6645,7 +6903,7 @@ your own settings
 {} points
 {} polygons
 {} polygons using {} selected.
-{} polygon{} facing the wrong way selected: Flip normals turns {}, or Mesh → Fix normals turns every one.
+{} polygon{} facing the wrong way selected: Flip normals turns {}, or Mesh → Shading → Fix normals turns every one.
 {} project
 {} projects have changes that will be lost if you don't save them:
 {} px · aim {} px/m
@@ -6764,6 +7022,7 @@ your own settings
 {}, cavity
 {}, kept at {} × {} pixels.
 {}, mirrored
+{}, never saved
 {}, {}
 {}, {} and {}
 {}, {} and {} others
@@ -6848,6 +7107,7 @@ your own settings
 {}: {} is still being made on the shape. Wait a moment for it to finish, or the textures go out as they were last made.
 {}: {} {} (Ctrl + wheel for more or fewer).
 {}: {}%
+{}: {}.
 {}: {}.\nClick or press Q for {}.
 {}: {}…
 {}; {}

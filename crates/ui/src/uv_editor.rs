@@ -288,6 +288,17 @@ pub(crate) fn shown_objects(doc: &Document) -> Vec<ObjectId> {
         .collect()
 }
 
+/// Why a selected object's UVs aren't drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Missing {
+    /// They all are.
+    None,
+    /// It has more than [`UV_POLYGONS_UP_TO`] polygons.
+    TooHeavy,
+    /// It has none: a remeshed shape, say, before it is unwrapped.
+    Uvs,
+}
+
 impl UvEditor {
     /// Lets go of the pictures behind the UVs; they are made again when
     /// next shown.
@@ -605,9 +616,26 @@ impl UvEditor {
         out
     }
 
-    /// Draws the editor and handles the mouse. Selection changes go
-    /// straight to the document, as one undo step each, like the
-    /// viewport's.
+    /// Why some selected objects aren't drawn, once [`Self::shapes`] has
+    /// looked at them.
+    fn missing(&self, doc: &Document) -> Missing {
+        let mut why = Missing::None;
+        for id in shown_objects(doc) {
+            if !matches!(self.cache.get(&id), Some(None)) {
+                continue;
+            }
+            let heavy = doc
+                .scene()
+                .evaluated(id)
+                .is_some_and(|e| e.mesh.face_count() > UV_POLYGONS_UP_TO);
+            if !heavy {
+                return Missing::Uvs;
+            }
+            why = Missing::TooHeavy;
+        }
+        why
+    }
+
     /// Where the editor was last drawn.
     pub(crate) fn drawn(&self) -> Option<Rect> {
         self.rect
@@ -625,6 +653,9 @@ impl UvEditor {
         self.notes
     }
 
+    /// Draws the editor and handles the mouse. Selection changes go
+    /// straight to the document, as one undo step each, like the
+    /// viewport's.
     pub(crate) fn show(&mut self, ui: &mut Ui, doc: &mut Document, cx: &UvContext<'_>) {
         let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(UV_EDITOR_LABEL)));
@@ -690,7 +721,7 @@ impl UvEditor {
             (response.hover_pos().is_none() && Some(element.kind()) == kind)
                 .then_some(Hit { id, element })
         });
-        let too_many = shown_objects(doc).len() > shapes.len();
+        let missing = self.missing(doc);
         let view = self.view(rect);
         let is_shown = |id| shapes.iter().any(|(shown, _)| *shown == id);
         self.lines.keep_only(is_shown);
@@ -756,8 +787,15 @@ impl UvEditor {
         if let Some(text) = checking::warning_text(checking::WarningCounts::of(
             warnings.values().map(Arc::as_ref),
         )) {
+            // Below the brush bar and the name while painting, where it lay
+            // under the bar.
+            let down = if self.plain {
+                painting::NAME_TOP + 20.0
+            } else {
+                10.0
+            };
             painter.text(
-                rect.right_top() + vec2(-10.0, 10.0),
+                rect.right_top() + vec2(-10.0, down),
                 Align2::RIGHT_TOP,
                 text,
                 FontId::proportional(12.0),
@@ -819,15 +857,19 @@ impl UvEditor {
             painter.galley(at, galley, theme::TEXT);
         }
         if self.plain {
-            self.paint_name(&painter, rect, doc, &shapes, too_many);
+            self.paint_name(&painter, rect, doc, &shapes, missing);
         } else {
-            let note = if shapes.is_empty() && !too_many {
-                if shown_objects(doc).is_empty() {
-                    tr("Select an object to see its UVs.").to_string()
+            let note = if shapes.is_empty() && missing == Missing::None {
+                tr("Select an object to see its UVs.").to_string()
+            } else if missing == Missing::Uvs {
+                if shapes.is_empty() {
+                    tr("The selected objects have no UVs: UV → Lay out → Unwrap makes some.")
+                        .to_string()
                 } else {
-                    tr("The selected objects have no UVs.").to_string()
+                    tr("Some selected objects have no UVs: UV → Lay out → Unwrap makes some.")
+                        .to_string()
                 }
-            } else if too_many {
+            } else if missing == Missing::TooHeavy {
                 crate::trf!(
                     "Some selected objects have more than {} polygons: their UVs aren't drawn.",
                     UV_POLYGONS_UP_TO
@@ -901,7 +943,14 @@ impl UvEditor {
                 room.max(60.0),
             );
             let at = rect.left_bottom() + vec2(10.0, -10.0 - galley.size().y);
-            self.notes[0] = Some(egui::Rect::from_min_size(at, galley.size()));
+            let behind = Rect::from_min_size(at, galley.size());
+            self.notes[0] = Some(behind);
+            // On a ground of its own: the square's corner may lie under it.
+            painter.rect_filled(
+                behind.expand(4.0),
+                3.0,
+                theme::UV_BACKGROUND.gamma_multiply(0.92),
+            );
             painter.galley(at, galley, theme::TEXT_WEAK);
         }
         // Why what the mouse points at is there (decision 0116), on top.

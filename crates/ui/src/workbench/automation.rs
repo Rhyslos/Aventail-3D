@@ -153,7 +153,7 @@ impl UvSettingsView<'_> {
             ui.checkbox(&mut s.budget_on, tr(BUDGET_ON_LABEL)).on_hover_text(
                 tr("When on, Suggest seams and Unwrap cut each piece further, a slit at a time from \
                  its worst place to its border, until no polygon is more than this many times \
-                 off. Pieces given a budget of their own (UV → Stretch budget) keep theirs."),
+                 off. Pieces given a budget of their own (UV → Pieces → Stretch budget) keep theirs."),
             );
             ui.add_enabled(
                 s.budget_on,

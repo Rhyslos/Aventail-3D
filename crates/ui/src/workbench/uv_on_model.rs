@@ -219,9 +219,11 @@ impl Workbench {
                     self.uv_model_drag = self.begin_uv_model_drag(drawing, &pointer);
                     if self.uv_model_drag.is_none() {
                         self.note = Some(
-                            tr("Select the islands to move first (click one on the model or in the \
-                             UV Editor).")
-                                .into(),
+                            tr(
+                                "Select the pieces to move first (click one on the model or in the \
+                             UV Editor).",
+                            )
+                            .into(),
                         );
                     }
                 }

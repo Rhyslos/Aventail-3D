@@ -464,12 +464,7 @@ impl Workbench {
             ))
             .clicked()
         {
-            match self.kit_request() {
-                Some(request) => actions.push(WorkbenchAction::ExportKit(Box::new(request))),
-                None => {
-                    self.note = Some(tr("Export kit: select the pieces to export first.").into());
-                }
-            }
+            self.export_kit(actions);
             ui.close();
         }
         let target = self.target_request(None);
@@ -495,6 +490,28 @@ impl Workbench {
             actions.push(WorkbenchAction::ExportToTarget(Box::new(request)));
             ui.close();
         }
+    }
+
+    /// File → Export kit….
+    pub(super) fn export_kit(&mut self, actions: &mut Vec<WorkbenchAction>) {
+        match self.kit_request() {
+            Some(request) => actions.push(WorkbenchAction::ExportKit(Box::new(request))),
+            None => {
+                self.note = Some(tr("Export kit: select the pieces to export first.").into());
+            }
+        }
+    }
+
+    /// File → Export again, once something was exported.
+    pub(super) fn export_again(&mut self, actions: &mut Vec<WorkbenchAction>) {
+        if let Some((path, choice)) = self.exporting.last.clone() {
+            actions.push(self.export_action(choice, Some(path)));
+        }
+    }
+
+    /// Whether File → Export again has something to repeat.
+    pub(super) fn can_export_again(&self) -> bool {
+        self.exporting.last.is_some()
     }
 
     /// The engine the game project folder belongs to, if any, and that

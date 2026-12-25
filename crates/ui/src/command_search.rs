@@ -33,6 +33,22 @@ pub(crate) enum SearchAction {
     /// A script's command (decision 0305), by its place among the
     /// commands of the scripts turned on.
     Script(usize),
+    /// A menu's list of settings or choices, opened as a small window.
+    List(crate::workbench::menu_lists::MenuList),
+    /// Display → Shading, and its Edges switch (`None`).
+    Shading(Option<crate::viewport::Shading>),
+    /// Display → Surface.
+    Surface(crate::viewport::Surface),
+    /// Cameras.
+    Camera(tools::ViewKind),
+    /// The viewport's grid lines (the View and Display menus).
+    Grid(crate::viewport::GridDetail),
+    /// One of the select tools (the Select menu).
+    SelectTool(crate::selecting::SelectTool),
+    /// Help → About the app.
+    About,
+    /// A layout (the buttons on the right of the menu bar).
+    Layout(crate::workbench::LayoutChoice),
 }
 
 /// Menu entries that aren't tool menu commands.
@@ -88,13 +104,80 @@ pub(crate) enum MenuAction {
     CommentFrame,
     /// Finding a box in the material graph (decision 0279).
     FindMaterialBox,
+    // The rest of the menus (the December 2026 review: every entry can be
+    // found).
+    Bake,
+    ExportAgain,
+    ExportKit,
+    ExportToGame,
+    Quit,
+    Rename,
+    CopyObjects,
+    PasteCopies,
+    PasteInstances,
+    Grow,
+    Shrink,
+    SimilarFacing,
+    VisibleOnly,
+    LockX,
+    LockY,
+    LockZ,
+    ObjectAxes,
+    Snapping,
+    Symmetry,
+    SmoothByAngle,
+    HardByAngle,
+    FixNormals,
+    SplitOff,
+    AddEditLayer,
+    AutoUnwrap,
+    SeamsFromHard,
+    SuggestSeams,
+    SeamLoop,
+    SeamRing,
+    MirrorSeams,
+    SeamBrush,
+    PreferSeams,
+    NeverSeams,
+    ClearPreference,
+    SetDensity,
+    MatchDensity,
+    Orient,
+    LatticeWarp,
+    LockPieces,
+    UnlockPieces,
+    MakeLightmap,
+    ResetView,
+    FrameAll,
+    ResetLayout,
+    FourViews,
+    Cavity,
+    SoftCorners,
+    BakeSeams,
+    PlayerView,
+    EditLayersPanel,
+    LevelsPanel,
+    ScriptsPanel,
+    RunScript,
+    StopScript,
+    InstallScript,
+    ScriptManager,
+    HeavyShape,
+    SnapTo,
+    Align,
+    FlatFromDice,
+    ExpandAll,
+    CollapseAll,
+    FrameGraph,
+    FrameBoxes,
+    Minimap,
 }
 
 /// The command search's entry finding a box in the material graph.
 pub(crate) const FIND_MATERIAL_BOX_LABEL: &str = crate::text!("Find a box in the graph…");
 
 impl MenuAction {
-    pub(crate) const ALL: [MenuAction; 43] = [
+    pub(crate) const ALL: [MenuAction; 108] = [
         Self::New,
         Self::Open,
         Self::Save,
@@ -138,16 +221,77 @@ impl MenuAction {
         Self::AddMaterialBox,
         Self::CommentFrame,
         Self::FindMaterialBox,
+        Self::Bake,
+        Self::ExportAgain,
+        Self::ExportKit,
+        Self::ExportToGame,
+        Self::Quit,
+        Self::Rename,
+        Self::CopyObjects,
+        Self::PasteCopies,
+        Self::PasteInstances,
+        Self::Grow,
+        Self::Shrink,
+        Self::SimilarFacing,
+        Self::VisibleOnly,
+        Self::LockX,
+        Self::LockY,
+        Self::LockZ,
+        Self::ObjectAxes,
+        Self::Snapping,
+        Self::Symmetry,
+        Self::SmoothByAngle,
+        Self::HardByAngle,
+        Self::FixNormals,
+        Self::SplitOff,
+        Self::AddEditLayer,
+        Self::AutoUnwrap,
+        Self::SeamsFromHard,
+        Self::SuggestSeams,
+        Self::SeamLoop,
+        Self::SeamRing,
+        Self::MirrorSeams,
+        Self::SeamBrush,
+        Self::PreferSeams,
+        Self::NeverSeams,
+        Self::ClearPreference,
+        Self::SetDensity,
+        Self::MatchDensity,
+        Self::Orient,
+        Self::LatticeWarp,
+        Self::LockPieces,
+        Self::UnlockPieces,
+        Self::MakeLightmap,
+        Self::ResetView,
+        Self::FrameAll,
+        Self::ResetLayout,
+        Self::FourViews,
+        Self::Cavity,
+        Self::SoftCorners,
+        Self::BakeSeams,
+        Self::PlayerView,
+        Self::EditLayersPanel,
+        Self::LevelsPanel,
+        Self::ScriptsPanel,
+        Self::RunScript,
+        Self::StopScript,
+        Self::InstallScript,
+        Self::ScriptManager,
+        Self::HeavyShape,
+        Self::SnapTo,
+        Self::Align,
+        Self::FlatFromDice,
+        Self::ExpandAll,
+        Self::CollapseAll,
+        Self::FrameGraph,
+        Self::FrameBoxes,
+        Self::Minimap,
     ];
 
     /// Its name, where it lives, and what it does.
     pub(crate) fn info(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Self::New => (
-                tr("New project"),
-                tr("File"),
-                tr("Start a new, empty project"),
-            ),
+            Self::New => (tr("New"), tr("File"), tr("Start a new, empty project")),
             Self::Open => (tr("Open…"), tr("File"), tr("Open a saved project")),
             Self::Save => (tr("Save"), tr("File"), tr("Save the project")),
             Self::SaveAs => (
@@ -201,11 +345,7 @@ impl MenuAction {
             Self::Undo => (tr("Undo"), tr("Edit"), tr("Take back the last step")),
             Self::Redo => (tr("Redo"), tr("Edit"), tr("Do again what was taken back")),
             Self::SelectAll => (tr("Select all"), tr("Select"), tr("Select everything")),
-            Self::SelectNothing => (
-                tr("Select nothing"),
-                tr("Select"),
-                tr("Clear the selection"),
-            ),
+            Self::SelectNothing => (tr("Deselect"), tr("Select"), tr("Clear the selection")),
             Self::InvertSelection => (
                 tr("Invert the selection"),
                 tr("Select"),
@@ -233,17 +373,17 @@ impl MenuAction {
             ),
             Self::Hide => (
                 tr("Hide the selection"),
-                tr("View"),
+                tr("View → Show and hide"),
                 tr("Hide what is selected"),
             ),
             Self::Isolate => (
                 tr("Isolate the selection"),
-                tr("View"),
+                tr("View → Show and hide"),
                 tr("Hide everything except what is selected"),
             ),
             Self::ShowAll => (
                 tr("Show everything"),
-                tr("View"),
+                tr("View → Show and hide"),
                 tr("Show everything hidden"),
             ),
             Self::UvEditor => (
@@ -288,7 +428,7 @@ impl MenuAction {
             ),
             Self::ApplyMirror => (
                 tr("Apply mirror"),
-                tr("Mesh"),
+                tr("Mesh → Shape and object"),
                 tr(
                     "Make the mirrored half of a symmetrical object part of its shape (symmetry off)",
                 ),
@@ -308,12 +448,12 @@ impl MenuAction {
             ),
             Self::KitSizedShapes => (
                 tr(crate::kit::KIT_SIZED_LABEL),
-                tr(crate::kit::KIT_MENU),
+                tr("Create → Modular kit"),
                 tr(crate::kit::KIT_SIZED_HELP),
             ),
             Self::SnapToKitGrid => (
                 tr(crate::kit::KIT_SNAP_LABEL),
-                tr(crate::kit::KIT_MENU),
+                tr("Create → Modular kit"),
                 tr(crate::kit::KIT_SNAP_HELP),
             ),
             Self::MakesSweep => (
@@ -347,6 +487,333 @@ impl MenuAction {
                 tr("Material"),
                 tr("A coloured frame with a title round the selected boxes, to group them"),
             ),
+            Self::Bake => (
+                tr(crate::workbench::BAKER_ENTRY),
+                tr("File"),
+                tr(
+                    "Bake normal, occlusion, curvature and other maps onto the selected object's UVs as picture files",
+                ),
+            ),
+            Self::ExportAgain => (
+                tr("Export again"),
+                tr("File"),
+                tr("Repeat the last export, the same way to the same file"),
+            ),
+            Self::ExportKit => (
+                tr("Export kit…"),
+                tr("File"),
+                tr(
+                    "Export each selected object as a file of its own: modular pieces for a game engine",
+                ),
+            ),
+            Self::ExportToGame => (
+                tr("Export to game project"),
+                tr("File"),
+                tr("Export straight into the game project folder chosen in the Export window"),
+            ),
+            Self::Quit => (tr("Quit"), tr("File"), tr("Close the app")),
+            Self::Rename => (
+                tr("Rename"),
+                tr("Edit"),
+                tr("Give the selected object another name"),
+            ),
+            Self::CopyObjects => (
+                tr("Copy objects"),
+                tr("Edit"),
+                tr("Copy the selected objects, to paste as copies or instances"),
+            ),
+            Self::PasteCopies => (
+                tr("Paste copies"),
+                tr("Edit"),
+                tr("Paste copies of the copied objects"),
+            ),
+            Self::PasteInstances => (
+                tr("Paste instances"),
+                tr("Edit"),
+                tr("Paste instances of the copied objects: they follow their original"),
+            ),
+            Self::Grow => (
+                tr("Grow selection"),
+                tr("Select"),
+                tr("Add every element touching the selection"),
+            ),
+            Self::Shrink => (
+                tr("Shrink selection"),
+                tr("Select"),
+                tr("Take away the selection's outer rim"),
+            ),
+            Self::SimilarFacing => (
+                tr("Select same facing"),
+                tr("Select"),
+                tr("Add every polygon facing within 30° of a selected polygon"),
+            ),
+            Self::VisibleOnly => (
+                tr("Select only visible"),
+                tr("Select"),
+                tr(
+                    "Boxes, lassos and the paint select leave out what is behind the shape: on or off",
+                ),
+            ),
+            Self::LockX => (
+                tr("Lock X"),
+                tr("Tools"),
+                tr("Keep X as it is while moving, rotating or scaling: on or off"),
+            ),
+            Self::LockY => (
+                tr("Lock Y"),
+                tr("Tools"),
+                tr("Keep Y as it is while moving, rotating or scaling: on or off"),
+            ),
+            Self::LockZ => (
+                tr("Lock Z"),
+                tr("Tools"),
+                tr("Keep Z as it is while moving, rotating or scaling: on or off"),
+            ),
+            Self::ObjectAxes => (
+                tr("Object axes"),
+                tr("Tools"),
+                tr("The gizmo follows the object's own axes, or the world's"),
+            ),
+            Self::Snapping => (
+                tr("Snapping"),
+                tr("Tools"),
+                tr("Snap moves to points, edges, polygons and the grid: on or off"),
+            ),
+            Self::Symmetry => (
+                tr("Symmetry"),
+                tr("Tools"),
+                tr("Make every edit on the other side of the selected objects too: on or off"),
+            ),
+            Self::SmoothByAngle => (
+                tr(crate::viewport::chrome::AUTO_HARD_EDGES_ENTRY),
+                tr("Mesh → Shading"),
+                tr("Shade the selected objects by angle: sharp edges crisp, the rest smooth"),
+            ),
+            Self::HardByAngle => (
+                tr("Hard edges by angle"),
+                tr("Mesh → Shading"),
+                tr("Mark every edge sharper than an angle hard, and the rest soft"),
+            ),
+            Self::FixNormals => (
+                tr("Fix normals"),
+                tr("Mesh → Shading"),
+                tr("Turn every polygon that faces the wrong way round"),
+            ),
+            Self::SplitOff => (
+                tr("Split off"),
+                tr("Mesh → Shape and object"),
+                tr("Move the selected polygons into a new object of their own"),
+            ),
+            Self::AddEditLayer => (
+                tr(crate::layers::ADD_LAYER_LABEL),
+                tr("Mesh → Shape and object"),
+                tr("Keep the next edits in a layer of their own, to switch off or delete together"),
+            ),
+            Self::AutoUnwrap => (
+                tr(crate::workbench::RUN_AUTO_UNWRAP),
+                tr("UV → Auto-unwrap"),
+                tr("Seams, unwrap, texel density and packing for the selected objects in one go"),
+            ),
+            Self::SeamsFromHard => (
+                tr(crate::workbench::SEAMS_FROM_HARD_LABEL),
+                tr("UV → Seams"),
+                tr("Mark every hard edge of the selected objects as a seam"),
+            ),
+            Self::SuggestSeams => (
+                tr(crate::workbench::SUGGEST_SEAMS_LABEL),
+                tr("UV → Seams"),
+                tr("Replace the selected objects' seams with suggested ones"),
+            ),
+            Self::SeamLoop => (
+                tr(crate::workbench::SEAM_LOOP_LABEL),
+                tr("UV → Seams"),
+                tr("Mark the edge loop through each selected edge as a seam"),
+            ),
+            Self::SeamRing => (
+                tr(crate::workbench::SEAM_RING_LABEL),
+                tr("UV → Seams"),
+                tr("Mark the edge ring through each selected edge as seams"),
+            ),
+            Self::MirrorSeams => (
+                tr(crate::workbench::MIRROR_SEAMS_LABEL),
+                tr("UV → Seams"),
+                tr("Mark the same seams on the other side of the shape"),
+            ),
+            Self::SeamBrush => (
+                tr(crate::workbench::SEAM_BRUSH_LABEL),
+                tr("UV → Seams"),
+                tr("Drag over edges to mark them as seams: on or off"),
+            ),
+            Self::PreferSeams => (
+                tr(crate::workbench::PREFER_LABEL),
+                tr("UV → Seams"),
+                tr("Suggested seams go along the selected edges when they can"),
+            ),
+            Self::NeverSeams => (
+                tr(crate::workbench::NEVER_LABEL),
+                tr("UV → Seams"),
+                tr("Suggested seams stay off the selected edges"),
+            ),
+            Self::ClearPreference => (
+                tr(crate::workbench::CLEAR_PREFERENCE_LABEL),
+                tr("UV → Seams"),
+                tr("Let suggested seams go along the selected edges or not, as suits"),
+            ),
+            Self::SetDensity => (
+                tr(crate::workbench::SET_DENSITY_LABEL),
+                tr("UV → Lay out"),
+                tr("Scale the selected pieces to the project's texel density"),
+            ),
+            Self::MatchDensity => (
+                tr(crate::workbench::MATCH_DENSITY_LABEL),
+                tr("UV → Lay out"),
+                tr("Scale the selected pieces to the same texel density as each other"),
+            ),
+            Self::Orient => (
+                tr(crate::workbench::ORIENT_LABEL),
+                tr("UV → Pieces"),
+                tr("Turn the piece so the selected edge lies level or upright"),
+            ),
+            Self::LatticeWarp => (
+                tr(crate::workbench::UV_LATTICE_LABEL),
+                tr("UV → Pieces"),
+                tr("Bend the selected UVs with a grid of handles: on or off"),
+            ),
+            Self::LockPieces => (
+                tr(crate::workbench::LOCK_LABEL),
+                tr("UV → Pieces"),
+                tr("No automatic tool changes the selected pieces"),
+            ),
+            Self::UnlockPieces => (
+                tr(crate::workbench::UNLOCK_LABEL),
+                tr("UV → Pieces"),
+                tr("The automatic tools may change the selected pieces again"),
+            ),
+            Self::MakeLightmap => (
+                tr(crate::workbench::MAKE_LIGHTMAP_LABEL),
+                tr("UV → Lightmap UVs"),
+                tr("Give the selected objects a second UV set for baked light"),
+            ),
+            Self::ResetView => (
+                tr("Reset view"),
+                tr("View"),
+                tr("Go back to the opening camera view"),
+            ),
+            Self::FrameAll => (
+                tr("Frame all"),
+                tr("View"),
+                tr("Fit everything in the view"),
+            ),
+            Self::ResetLayout => (
+                tr("Reset panel layout"),
+                tr("View"),
+                tr("Put this layout's panels back where they were at first"),
+            ),
+            Self::FourViews => (
+                tr(crate::viewport::chrome::FOUR_VIEWS_ENTRY),
+                tr("Panel"),
+                tr("Show the perspective, top, front and right views at once, or only one"),
+            ),
+            Self::Cavity => (
+                tr(crate::viewport::chrome::CAVITY_ENTRY),
+                tr("Display"),
+                tr("Brighten ridges and darken creases, so the form reads: on or off"),
+            ),
+            Self::SoftCorners => (
+                tr(crate::viewport::chrome::SOFT_CORNERS_ENTRY),
+                tr("Display"),
+                tr("Darken surfaces a little where they meet: on or off"),
+            ),
+            Self::BakeSeams => (
+                tr(crate::viewport::chrome::BAKE_SEAMS_ENTRY),
+                tr("Display"),
+                tr("See where a normal map will show its seams: on or off"),
+            ),
+            Self::PlayerView => (
+                tr(crate::viewport::look::PLAYER_ENTRY),
+                tr("Display"),
+                tr("Show the model as small as a player sees it in the game: on or off"),
+            ),
+            Self::EditLayersPanel => (
+                tr(crate::workbench::EDIT_LAYERS_ENTRY),
+                tr("Window"),
+                tr("Show the Edit layers panel, or put it away"),
+            ),
+            Self::LevelsPanel => (
+                tr(crate::workbench::LEVELS_ENTRY),
+                tr("Window"),
+                tr("Show the Levels panel, or put it away"),
+            ),
+            Self::ScriptsPanel => (
+                tr("Scripts panel"),
+                tr("Scripts"),
+                tr("Show the Scripts panel, or put it away"),
+            ),
+            Self::RunScript => (
+                tr(crate::workbench::RUN_FILE_ENTRY),
+                tr("Scripts"),
+                tr("Run a LustScript or Lua file on this project"),
+            ),
+            Self::StopScript => (
+                tr("Stop the script"),
+                tr("Scripts"),
+                tr("Stop the script that's running"),
+            ),
+            Self::InstallScript => (
+                tr(crate::workbench::INSTALL_ENTRY),
+                tr("Scripts"),
+                tr("Add a script someone gave you to your library"),
+            ),
+            Self::ScriptManager => (
+                tr(crate::workbench::MANAGER_ENTRY),
+                tr("Scripts"),
+                tr("Your scripts: what each does, its keys and its place on the palette"),
+            ),
+            Self::HeavyShape => (
+                tr("Add a heavy test shape"),
+                tr("Help → Developer"),
+                tr("Adds a bumpy ball of 3 million polygons, to see how your computer copes"),
+            ),
+            Self::SnapTo => (
+                tr(crate::workbench::SNAP_TO_LABEL),
+                tr("Tools"),
+                tr("Move the selected objects onto the object you click next"),
+            ),
+            Self::Align => (
+                tr(crate::workbench::ALIGN_OBJECTS_LABEL),
+                tr("Tools"),
+                tr("Line the selected objects up with the object you click next"),
+            ),
+            Self::FlatFromDice => (
+                tr(crate::viewport::chrome::FLAT_FROM_DICE_ENTRY),
+                tr("Display"),
+                tr("Clicking the view dice also makes the view flat: on or off"),
+            ),
+            Self::ExpandAll => (
+                tr("Expand all"),
+                tr("Objects → View"),
+                tr("Unfold every group in the Objects panel"),
+            ),
+            Self::CollapseAll => (
+                tr("Collapse all"),
+                tr("Objects → View"),
+                tr("Fold every group in the Objects panel"),
+            ),
+            Self::FrameGraph => (
+                tr(crate::material::minimap::FRAME_ALL_LABEL),
+                tr("Material graph → View"),
+                tr("Fit every box of the material graph on its canvas"),
+            ),
+            Self::FrameBoxes => (
+                tr(crate::material::minimap::FRAME_SELECTED_LABEL),
+                tr("Material graph → View"),
+                tr("Fit the selected boxes of the material graph on its canvas"),
+            ),
+            Self::Minimap => (
+                tr(crate::material::minimap::MINIMAP_LABEL),
+                tr("Material graph → View"),
+                tr("A small map of the whole graph in the canvas's corner: on or off"),
+            ),
             Self::FindMaterialBox => (
                 tr(FIND_MATERIAL_BOX_LABEL),
                 tr("Material"),
@@ -355,6 +822,67 @@ impl MenuAction {
                      to it (the search field on the canvas bar)",
                 ),
             ),
+        }
+    }
+
+    /// Other words for it, or for what it does, that people search for.
+    pub(crate) fn words(self) -> &'static str {
+        match self {
+            Self::New => tr("tab project scene start"),
+            Self::Open => tr("load tab"),
+            Self::SelectNothing => tr("select nothing none clear"),
+            Self::InvertSelection => tr("other"),
+            Self::Undo => tr("back"),
+            Self::ShowHardEdges => tr("sharp smoothing"),
+            Self::Settings => tr(
+                "all settings preferences options layouts tabs autosave backup language keyboard",
+            ),
+            Self::MakeLods => tr("lod lods"),
+            Self::Bake => tr("bake maps high detail"),
+            Self::ExportKit => tr("modular"),
+            Self::ExportToGame => tr("godot unity unreal engine"),
+            Self::Quit => tr("exit"),
+            Self::Grow => tr("bigger expand"),
+            Self::Shrink => tr("smaller"),
+            Self::SimilarFacing => tr("direction"),
+            Self::VisibleOnly => tr("see through hidden"),
+            Self::LockX => tr("axis"),
+            Self::LockY => tr("axis"),
+            Self::LockZ => tr("axis"),
+            Self::ObjectAxes => tr("local global"),
+            Self::Snapping => tr("snap magnet"),
+            Self::Symmetry => tr("mirror"),
+            Self::SmoothByAngle => tr("automatic hard edges auto smooth smoothing"),
+            Self::HardByAngle => tr("smoothing"),
+            Self::FixNormals => tr("flipped inside out recalculate"),
+            Self::SplitOff => tr("separate detach"),
+            Self::AutoUnwrap => tr("automatic unwrap everything"),
+            Self::SuggestSeams => tr("automatic"),
+            Self::NeverSeams => tr("protect avoid"),
+            Self::ClearPreference => tr("free"),
+            Self::SetDensity => tr("pixels per metre resolution"),
+            Self::MatchDensity => tr("pixels per metre resolution even"),
+            Self::Orient => tr("straight rotate"),
+            Self::LockPieces => tr("protect freeze"),
+            Self::UnlockPieces => tr("free"),
+            Self::MakeLightmap => tr("light map baking godot"),
+            Self::ResetView => tr("camera home"),
+            Self::FrameAll => tr("zoom fit"),
+            Self::ResetLayout => tr("panels windows dock default"),
+            Self::FourViews => tr("quad split"),
+            Self::Cavity => tr("curvature"),
+            Self::SoftCorners => tr("ambient occlusion ao"),
+            Self::PlayerView => tr("distance size"),
+            Self::LevelsPanel => tr("lod levels of detail"),
+            Self::ScriptsPanel => tr("code editor console output"),
+            Self::RunScript => tr("code"),
+            Self::StopScript => tr("cancel"),
+            Self::InstallScript => tr("plugin addon"),
+            Self::ScriptManager => tr("plugins addons"),
+            Self::HeavyShape => tr("stress performance"),
+            Self::SnapTo => tr("place onto surface"),
+            Self::Align => tr("line up distribute"),
+            _ => "",
         }
     }
 
@@ -376,6 +904,27 @@ impl MenuAction {
             Self::Hide => showing::HIDE_KEYS,
             Self::Isolate => showing::ISOLATE_KEYS,
             Self::ShowAll => showing::SHOW_ALL_KEYS,
+            Self::CopyObjects => crate::workbench::COPY_KEYS,
+            Self::PasteCopies => crate::workbench::PASTE_KEYS,
+            Self::PasteInstances => crate::workbench::PASTE_INSTANCES_KEYS,
+            Self::LockX | Self::LockY | Self::LockZ => {
+                let axis = match self {
+                    Self::LockX => 0,
+                    Self::LockY => 1,
+                    _ => 2,
+                };
+                crate::transforming::LOCK_KEYS[axis].0
+            }
+            Self::ObjectAxes => {
+                KeyboardShortcut::new(Modifiers::NONE, crate::transforming::AXES_KEY)
+            }
+            Self::FrameAll => {
+                KeyboardShortcut::new(Modifiers::NONE, crate::viewport::Frame::All.key())
+            }
+            Self::FourViews => {
+                KeyboardShortcut::new(Modifiers::NONE, crate::viewport::FOUR_VIEWS_KEY)
+            }
+            Self::ScriptsPanel => crate::workbench::SCRIPTS_PANEL_KEY,
             Self::AddMaterialBox => {
                 KeyboardShortcut::new(Modifiers::NONE, crate::material::BOX_SEARCH_KEY)
             }
@@ -396,6 +945,8 @@ pub(crate) struct SearchEntry {
     pub(crate) place: String,
     /// What it does.
     pub(crate) help: String,
+    /// Other words it is found by, never shown.
+    pub(crate) words: String,
     /// Its key, as shown.
     pub(crate) keys: Option<String>,
     /// Why it can't be used now, if it can't.
@@ -406,7 +957,7 @@ pub(crate) struct SearchEntry {
 /// How well `entry` matches `query` (lower is better), or `None` for no
 /// match. Every word of the query must appear in the name or the help; a
 /// name starting with the query beats a word of the name starting with
-/// it, which beats a match only in the help.
+/// it, which beats a match only in the help, the place or its other words.
 pub(crate) fn score(entry: &SearchEntry, query: &str) -> Option<u32> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
@@ -415,8 +966,10 @@ pub(crate) fn score(entry: &SearchEntry, query: &str) -> Option<u32> {
     let name = entry.name.to_lowercase();
     let help = entry.help.to_lowercase();
     let place = entry.place.to_lowercase();
+    let other = entry.words.to_lowercase();
     let words: Vec<&str> = query.split_whitespace().collect();
-    let everywhere = |w: &str| name.contains(w) || help.contains(w) || place.contains(w);
+    let everywhere =
+        |w: &str| name.contains(w) || help.contains(w) || place.contains(w) || other.contains(w);
     if !words.iter().all(|w| everywhere(w)) {
         return None;
     }
@@ -432,7 +985,7 @@ pub(crate) fn score(entry: &SearchEntry, query: &str) -> Option<u32> {
         2
     } else if words
         .iter()
-        .all(|w| starts_word(&help, w) || starts_word(&name, w))
+        .all(|w| starts_word(&help, w) || starts_word(&name, w) || starts_word(&other, w))
     {
         3
     } else {
@@ -523,10 +1076,15 @@ impl CommandSearch {
                     let edit = egui::TextEdit::singleline(&mut self.query)
                         .hint_text(tr("Type a command, such as extrude or export"))
                         .desired_width(f32::INFINITY);
-                    let response = ui.add(edit).labelled_by(
-                        ui.label(egui::RichText::new(tr(SEARCH_LABEL)).small().weak())
-                            .id,
-                    );
+                    let response = ui.add(edit);
+                    // Its name is for screen readers (and tests) only.
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::WidgetType::TextEdit,
+                            true,
+                            tr(SEARCH_LABEL),
+                        )
+                    });
                     if self.focus_pending {
                         response.request_focus();
                         self.focus_pending = false;
@@ -596,6 +1154,7 @@ mod tests {
             name: name.into(),
             place: "Mesh".into(),
             help: help.into(),
+            words: String::new(),
             keys: None,
             not_now: None,
             action: SearchAction::Menu(MenuAction::Save),

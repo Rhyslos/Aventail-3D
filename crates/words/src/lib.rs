@@ -26,6 +26,7 @@
 //! the app's keys use Cmd there, and the texts are written once, with
 //! Ctrl.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt::{Display, Write as _};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -180,11 +181,62 @@ pub fn tr(english: &'static str) -> &'static str {
         .ok()
         .and_then(|p| p.words.get(english).copied())
         .unwrap_or(english);
-    if MAC_KEYS.load(Ordering::Relaxed) {
+    let text = if MAC_KEYS.load(Ordering::Relaxed) {
         with_mac_keys(text)
     } else {
         text
+    };
+    match BRACKETS.get() {
+        Some(printed) => with_brackets(text, printed),
+        None => text,
     }
+}
+
+thread_local! {
+    /// What the keyboard prints on the two keys right of P, where an
+    /// American one has [ and ]; `None` when it has those too. Kept for
+    /// each thread: only the interface's says texts about keys.
+    static BRACKETS: Cell<Option<[&'static str; 2]>> = const { Cell::new(None) };
+}
+
+/// Says what the person's keyboard prints on the two keys right of P
+/// ("Å" and "¨" on a Norwegian one): texts then name the keys `[ and ]`,
+/// `[ / ]` and `[ ]` so. Called each frame.
+pub fn use_brackets(printed: [&'static str; 2]) {
+    BRACKETS.set((printed != ["[", "]"]).then_some(printed));
+}
+
+/// What [`use_brackets`] was last told: `[` and `]` until then.
+pub fn brackets() -> [&'static str; 2] {
+    BRACKETS.get().unwrap_or(["[", "]"])
+}
+
+/// `text` with the keys [ and ] named as printed. Each text is changed once
+/// for each keyboard and kept, as with [`with_mac_keys`].
+fn with_brackets(text: &'static str, printed: [&'static str; 2]) -> &'static str {
+    const WAYS: [&str; 3] = ["[ and ]", "[ / ]", "[ ]"];
+    if !text.contains('[') || !WAYS.iter().any(|w| text.contains(w)) {
+        return text;
+    }
+    type Changed = HashMap<(&'static str, [&'static str; 2]), &'static str>;
+    static CHANGED: OnceLock<RwLock<Changed>> = OnceLock::new();
+    let changed = CHANGED.get_or_init(|| RwLock::new(HashMap::new()));
+    if let Some(done) = changed
+        .read()
+        .ok()
+        .and_then(|c| c.get(&(text, printed)).copied())
+    {
+        return done;
+    }
+    let mut out = text.to_string();
+    for way in WAYS {
+        out = out.replace(way, &way.replace('[', printed[0]).replace(']', printed[1]));
+    }
+    let done: &'static str = Box::leak(out.into_boxed_str());
+    if let Ok(mut changed) = changed.write() {
+        changed.insert((text, printed), done);
+    }
+    done
 }
 
 /// `text` with "Ctrl" said as "Cmd". Each text is changed once and kept,
@@ -287,6 +339,24 @@ mod tests {
         assert_eq!(package.words["Two\nlines"], "To\nlinjer");
         assert_eq!(package.words["a = b"], "a = b");
         assert_eq!(escape("a = b\nc\\d"), "a \\= b\\nc\\\\d");
+    }
+
+    #[test]
+    fn the_keys_right_of_p_are_named_as_printed() {
+        let text = "Drag. [ and ] change it ([ / ]).";
+        assert_eq!(tr(text), text);
+        use_brackets(["Å", "¨"]);
+        assert_eq!(tr(text), "Drag. Å and ¨ change it (Å / ¨).");
+        assert_eq!(tr("[ ]"), "Å ¨");
+        assert_eq!(brackets(), ["Å", "¨"]);
+        // A second time it is the same kept text; others are left alone.
+        assert!(std::ptr::eq(tr(text), tr(text)));
+        assert_eq!(tr("A list [1, 2] stays"), "A list [1, 2] stays");
+        // Another keyboard, and back.
+        use_brackets(["Ü", "+"]);
+        assert_eq!(tr(text), "Drag. Ü and + change it (Ü / +).");
+        use_brackets(["[", "]"]);
+        assert_eq!(tr(text), text);
     }
 
     #[test]

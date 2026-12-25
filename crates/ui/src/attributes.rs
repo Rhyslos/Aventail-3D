@@ -323,7 +323,7 @@ pub(crate) fn settings_entries(
 }
 
 impl AttributesPanel {
-    /// The panel's menu line: Mode, Edit and Units.
+    /// The panel's menu line: Edit and Units.
     pub(crate) fn menus(
         &mut self,
         ui: &mut Ui,
@@ -331,11 +331,6 @@ impl AttributesPanel {
         shared: &mut Shared<'_>,
         out: &mut Vec<DocRequest>,
     ) {
-        crate::dialog::menu(ui, tr("Mode"), |ui| {
-            let _ = ui.radio(true, tr("Object settings"));
-            ui.add_enabled(false, egui::RadioButton::new(false, tr("Tool settings")))
-                .on_disabled_hover_text(tr("Arrives with the tools in Phase 3"));
-        });
         crate::dialog::menu(ui, tr("Edit"), |ui| {
             settings_entries(ui, doc, shared.clipboard, out)
         });

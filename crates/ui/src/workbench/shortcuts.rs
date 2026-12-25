@@ -136,6 +136,9 @@ impl Binding {
     /// on a Mac).
     pub(crate) fn keys(&self, ctx: &Context) -> String {
         match self.key {
+            // Named as this keyboard prints them (they have no keys held).
+            KeyId::Key(Key::OpenBracket) => crate::text::brackets()[0].to_string(),
+            KeyId::Key(Key::CloseBracket) => crate::text::brackets()[1].to_string(),
             KeyId::Key(key) => ctx.format_shortcut(&KeyboardShortcut::new(self.modifiers, key)),
             held => crate::trf!("Hold {}", modifier_name(ctx, held)),
         }
@@ -525,6 +528,8 @@ pub(crate) fn bindings() -> Vec<Binding> {
         plain(Key::P, tr("Pick the colour under the mouse"), Painting),
         plain(Key::D, tr("Smoothing on or off"), Painting),
         plain(Key::L, tr("Mirror painting on or off"), Painting),
+        plain(Key::OpenBracket, tr("Brush smaller"), Painting),
+        plain(Key::CloseBracket, tr("Brush bigger"), Painting),
         plain(Key::Escape, tr("Leave Paint mode"), Painting),
     ]);
 
@@ -542,6 +547,28 @@ pub(crate) fn bindings() -> Vec<Binding> {
             Key::Num9,
             tr("Mask brush; again: box mask, then lasso mask"),
             Sculpting,
+        ),
+        plain(Key::OpenBracket, tr("Brush smaller"), Sculpting),
+        plain(Key::CloseBracket, tr("Brush bigger"), Sculpting),
+        plain(
+            Key::OpenBracket,
+            tr("UV, seam and cage brushes: smaller"),
+            Editing,
+        ),
+        plain(
+            Key::CloseBracket,
+            tr("UV, seam and cage brushes: bigger"),
+            Editing,
+        ),
+        plain(
+            Key::OpenBracket,
+            tr("Painting on a Painted box: brush smaller"),
+            Material,
+        ),
+        plain(
+            Key::CloseBracket,
+            tr("Painting on a Painted box: brush bigger"),
+            Material,
         ),
         plain(Key::L, tr("Symmetry on or off"), Sculpting),
         bind(
@@ -677,9 +704,7 @@ pub(crate) fn mouse() -> Vec<MouseLine> {
             tr("Ctrl + left drag (sideways)"),
             Painting,
         ),
-        line(tr("Brush smaller / bigger"), tr("[ / ]"), Painting),
         line(tr("Sculpt"), tr("Left drag"), Sculpting),
-        line(tr("Brush smaller / bigger"), tr("[ / ]"), Sculpting),
         line(tr("Dig in"), tr("Ctrl + left drag"), Sculpting),
         line(tr("Smooth"), tr("Shift + left drag"), Sculpting),
         line(

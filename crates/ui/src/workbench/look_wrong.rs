@@ -76,7 +76,7 @@ impl Found {
             Finding::Stretched { .. } => tr(
                 "The UVs squash these polygons, so each texture pixel covers much more of the \
                  surface one way than the other and painted detail smears into streaks. Show \
-                 picks them and the Stretch view colours them; unwrapping them again (UV → \
+                 picks them and the Stretch view colours them; unwrapping them again (UV → Lay out → \
                  Unwrap) or relaxing them evens it out.",
             ),
             Finding::Blurry { .. } => tr(

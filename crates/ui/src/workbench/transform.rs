@@ -86,8 +86,8 @@ impl Workbench {
             .into(),
             Tool::Slit => tr(
                 "Slit: click points over the shape to cut along them. Drag a point to \
-                 move it, Ctrl + click to remove it; Esc or Enter finishes, and clicking the \
-                 first point closes the line into a loop.",
+                 move it, Ctrl + click to remove it. Enter finishes, Esc cancels, and clicking \
+                 the first point closes the line into a loop.",
             )
             .into(),
             Tool::Bridge => tr(
@@ -108,8 +108,8 @@ impl Workbench {
             )
             .into(),
             Tool::Inset => tr(
-                "Inset: drag left or right anywhere in the viewport to shrink the \
-                 selected polygons inward. Shift for fine steps; Esc or a right click cancels.",
+                "Inset: drag towards the middle of the selected polygons, anywhere in the \
+                 viewport, to shrink them inward; away from it grows them back. Shift for fine steps; Esc or a right click cancels.",
             )
             .into(),
             Tool::Move | Tool::Rotate | Tool::Scale | Tool::All

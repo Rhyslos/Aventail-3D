@@ -176,7 +176,7 @@ impl Workbench {
     pub(crate) fn piece_settings_menu(&mut self, ui: &mut egui::Ui) {
         let s = &mut self.uv_settings;
         ui.label(tr("Method")).on_hover_text(tr(
-            "How these pieces are laid flat, whatever UV → Unwrapping says",
+            "How these pieces are laid flat, whatever UV → Settings → Unwrapping says",
         ));
         ui.radio_value(&mut s.piece_method, None, tr(APPS_OWN));
         for way in UnwrapWay::ALL {

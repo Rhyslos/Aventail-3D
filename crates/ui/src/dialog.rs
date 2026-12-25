@@ -872,15 +872,40 @@ pub(crate) fn menu_config() -> egui::containers::menu::MenuConfig {
 /// The narrowest a menu is, so shortcuts sit well apart from the names.
 pub(crate) const MENU_WIDTH: f32 = 210.0;
 
+/// How tall a menu opened from `ui` may be, in points: to the window's
+/// foot below a menu bar, or nearly the whole window for a list inside a
+/// menu (it moves up to fit) and where a bar sits too low.
+fn menu_room(ui: &Ui) -> f32 {
+    /// The menu's own frame and a little air.
+    const AIR: f32 = 24.0;
+    let screen = ui.ctx().content_rect();
+    let below = screen.bottom() - ui.min_rect().bottom() - AIR;
+    if ui.layout().is_horizontal() && below > screen.height() * 0.4 {
+        below
+    } else {
+        (screen.height() - AIR).max(100.0)
+    }
+}
+
 /// A menu on a menu bar (or a submenu): `ui.menu_button`, at least
-/// [`MENU_WIDTH`] wide.
+/// [`MENU_WIDTH`] wide. One taller than the window has room for scrolls,
+/// so its last entries can always be reached.
 pub(crate) fn menu<R>(
     ui: &mut Ui,
     title: impl Into<egui::WidgetText>,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> egui::InnerResponse<Option<R>> {
+    let room = menu_room(ui);
     ui.menu_button(title, |ui| {
         ui.set_min_width(MENU_WIDTH);
-        add(ui)
+        // (A new popup starts out 400 points tall at most otherwise.)
+        ui.set_max_height(room);
+        egui::ScrollArea::vertical()
+            .max_height(room)
+            .show(ui, |ui| {
+                ui.set_min_width(MENU_WIDTH);
+                add(ui)
+            })
+            .inner
     })
 }

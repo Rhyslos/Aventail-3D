@@ -98,9 +98,12 @@ fn the_mesh_menu_and_command_search_offer_both() {
     harness.run();
     assert_eq!(shown(&harness), 6);
     let entries = harness.state().workbench.search_entries(&harness.ctx);
-    for name in ["Quadify", "Quadify now"] {
+    for (name, place) in [
+        ("Quadify", "Mesh → Modifiers"),
+        ("Quadify now", "Mesh → Clean up"),
+    ] {
         let entry = entries.iter().find(|e| e.name == name).unwrap();
-        assert_eq!(entry.place, "Mesh", "{name}");
+        assert_eq!(entry.place, place, "{name}");
         assert!(entry.not_now.is_none(), "{name}");
     }
 }

@@ -226,7 +226,7 @@ pub(super) fn smoothing_row(
         tr(
             "How the shading breaks into crisp edges. By angle: wherever polygons meet more \
          sharply than the angle, after every change. Unticked: only the edges you mark hard \
-         (Mesh → Mark hard edges). Marking edges switches it to that.",
+         (Mesh → Shading → Mark hard edges). Marking edges switches it to that.",
         ),
     );
     ui.horizontal(|ui| {

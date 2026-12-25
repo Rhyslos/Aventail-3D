@@ -470,12 +470,12 @@ fn command_search_finds_the_kit_helpers() {
         .iter()
         .find(|e| e.name == "Size to kit grid")
         .unwrap();
-    assert_eq!(size.place, "Create");
+    assert_eq!(size.place, "Create → Modular kit");
     let corner = entries
         .iter()
         .find(|e| e.name == "Pivot to bottom corner")
         .unwrap();
-    assert_eq!(corner.place, "Tools");
+    assert_eq!(corner.place, "Tools → Pivot presets");
 }
 
 #[test]
