@@ -1032,6 +1032,10 @@ impl Workbench {
         // answer it, not the scene (nor any key press while a question is
         // open: see `questions`).
         if self.file.asking.is_none() && self.dissolve_question.is_none() {
+            // Esc and Enter are the window's while one is open (decision
+            // 0332).
+            let held =
+                crate::dialog::HeldForWindow::hold(ui.ctx(), self.window_takes_esc(ui.ctx()));
             // A window open (Settings, Keys, Export…) takes the keys too: the
             // tool menu and shape list don't open over it (decision 0126).
             let typing = ui.ctx().memory(|m| m.focused().is_some())
@@ -1072,6 +1076,7 @@ impl Workbench {
             self.select_keys(ui);
             self.transform_keys(ui);
             self.modelling_keys(ui);
+            held.give_back(ui.ctx());
         }
 
         self.own_row_of_tabs(ui);
@@ -1723,6 +1728,15 @@ impl Workbench {
     /// Whether one of the app's windows is open (Export, Check for baking,
     /// Settings, the keys, About): Esc closes it rather than selecting
     /// nothing.
+    /// Whether a window is open that Esc closes: those that hold every key
+    /// back ([`Self::window_open`]), and those one works beside (the
+    /// Material page's, and Auto-unwrap's list of steps).
+    fn window_takes_esc(&self, ctx: &egui::Context) -> bool {
+        self.window_open()
+            || self.material.window_shown(ctx)
+            || self.auto_report.as_ref().is_some_and(|r| r.open)
+    }
+
     fn window_open(&self) -> bool {
         self.update_window_shown()
             || self.exporting.open
@@ -2226,6 +2240,8 @@ mod transform_tests;
 mod trim_paint_tests;
 #[cfg(test)]
 mod vertex_paint_tests;
+#[cfg(test)]
+mod window_keys_tests;
 #[cfg(test)]
 mod workflow_tests;
 #[cfg(test)]

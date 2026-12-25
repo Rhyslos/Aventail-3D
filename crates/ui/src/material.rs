@@ -211,6 +211,9 @@ pub(crate) struct MaterialEditor {
     player_for: Option<GraphId>,
     /// Whether the Material mode was on last frame.
     pub(crate) on: bool,
+    /// The last frame a window of this page was drawn (Starter graphs, the
+    /// Library, Make your own box), for Esc.
+    pub(crate) window_frame: Option<u64>,
     /// Until when (the interface's clock) the canvas takes no clicks: a
     /// starter's window has just closed under a double-click.
     pub(crate) quiet_until: f64,
@@ -457,6 +460,20 @@ impl MaterialEditor {
         if closable && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             self.keys.push(CanvasKey::Escape);
         }
+    }
+
+    /// Whether one of this page's windows was drawn last frame: they go with
+    /// the canvas, which another tab may hide.
+    pub(crate) fn window_shown(&self, ctx: &Context) -> bool {
+        self.window_frame
+            .is_some_and(|f| f + 1 >= ctx.cumulative_frame_nr())
+    }
+
+    /// Notes that a window of this page is drawn, and gives Enter and Esc
+    /// pressed for it (decision 0332).
+    pub(crate) fn window_keys(&mut self, ctx: &Context) -> (bool, bool) {
+        self.window_frame = Some(ctx.cumulative_frame_nr());
+        crate::dialog::enter_or_escape(ctx)
     }
 
     /// The middle of the canvas as last drawn, on the canvas.

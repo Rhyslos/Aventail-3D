@@ -239,7 +239,8 @@ impl MaterialEditor {
                     });
             });
         });
-        if !open {
+        let (_, escape) = self.window_keys(ctx);
+        if !open || escape {
             self.starters_open = false;
         }
         if let Some(starter) = chosen {

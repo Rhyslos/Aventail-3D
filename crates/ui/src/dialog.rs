@@ -848,12 +848,61 @@ pub(crate) fn enter_or_escape(ctx: &egui::Context) -> (bool, bool) {
     if ctx.egui_wants_keyboard_input() || egui::Popup::is_any_open(ctx) {
         return (false, false);
     }
+    // The Enter that ended typing in a field has done its work: by now the
+    // field has let go of the keyboard, and it pressed the button too.
+    let now = ctx.cumulative_frame_nr();
+    let typed = ctx.data(|d| d.get_temp::<u64>(typed_enter_id())) == Some(now);
     ctx.input_mut(|i| {
         (
-            i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
+            !typed && i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
             i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
         )
     })
+}
+
+fn typed_enter_id() -> Id {
+    Id::new("enter typed in a field")
+}
+
+/// Esc and Enter pressed this frame while a window that takes them is open,
+/// kept from everything drawn and asked before it: Esc in Paint mode left
+/// the mode with Settings open over it.
+pub(crate) struct HeldForWindow(Vec<egui::Event>);
+
+impl HeldForWindow {
+    /// Takes them out of the input, when `open`.
+    pub(crate) fn hold(ctx: &egui::Context, open: bool) -> Self {
+        if open && ctx.egui_wants_keyboard_input() {
+            // An Enter now ends typing in a field, and is no more than that.
+            let now = ctx.cumulative_frame_nr();
+            ctx.data_mut(|d| d.insert_temp(typed_enter_id(), now));
+        }
+        let theirs = |e: &egui::Event| {
+            matches!(
+                e,
+                egui::Event::Key {
+                    key: egui::Key::Escape | egui::Key::Enter,
+                    pressed: true,
+                    ..
+                }
+            )
+        };
+        if !open || !ctx.input(|i| i.events.iter().any(theirs)) {
+            return Self(Vec::new());
+        }
+        Self(ctx.input_mut(|i| {
+            let (held, rest) = std::mem::take(&mut i.events).into_iter().partition(theirs);
+            i.events = rest;
+            held
+        }))
+    }
+
+    /// Puts them back, for the window.
+    pub(crate) fn give_back(self, ctx: &egui::Context) {
+        if !self.0.is_empty() {
+            ctx.input_mut(|i| i.events.extend(self.0));
+        }
+    }
 }
 
 /// How the app's menus look: roomier rows than egui's own, with the same
