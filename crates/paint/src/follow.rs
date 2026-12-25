@@ -16,11 +16,12 @@
 //! Texels of triangles whose UVs didn't change are left exactly as they
 //! are, so paint doesn't soften edit after edit.
 
-use crate::image::Image;
+use crate::image::{Image, TILE, TILE_BYTES};
 use crate::set::{Content, Layer, TextureSet};
-use crate::surface::{PaintSurface, barycentric};
+use crate::surface::{PaintSurface, PaintTriangle, barycentric};
 use glam::{Vec2, Vec3};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// One object's shape as the paint lies on it: its id, its surface, and
 /// which of its material slots use the texture set.
@@ -68,140 +69,297 @@ const EDGE_REACH: f32 = 0.75;
 /// objects' shapes before and after a change), or `None` when no
 /// triangle's UVs changed. Every paint layer and mask moves; fill layers
 /// and the strokes kept with layers stay as they are.
+///
+/// Worked out one tile of the texture at a time, on every core, watched
+/// ([`mesh::watch`]): `None` too once it is asked to stop.
 pub fn follow(set: &TextureSet, before: &[Shape<'_>], after: &[Shape<'_>]) -> Option<TextureSet> {
-    let size = set.size as f32;
-    let mut out = set.clone();
-    let old = images(&set.layers);
-    let mut moved = false;
-    {
-        let mut new = images_mut(&mut out.layers);
-        for shape in after {
-            let Some(was) = before.iter().find(|b| b.id == shape.id) else {
-                continue;
-            };
-            // The old triangles of each polygon, in order.
-            let mut by_face: HashMap<u32, Vec<usize>> = HashMap::new();
-            for (i, t) in was.surface.triangles().iter().enumerate() {
-                if was.slots.contains(&t.slot) {
-                    by_face.entry(t.face).or_default().push(i);
-                }
-            }
-            let mut now_by_face: HashMap<u32, Vec<usize>> = HashMap::new();
-            for (i, t) in shape.surface.triangles().iter().enumerate() {
-                if shape.slots.contains(&t.slot) {
-                    now_by_face.entry(t.face).or_default().push(i);
-                }
-            }
-            for (face, now) in &now_by_face {
-                let old_tris = by_face.get(face).filter(|o| o.len() == now.len());
-                for (k, &i) in now.iter().enumerate() {
-                    let t = &shape.surface.triangles()[i];
-                    // The same triangle of the same polygon: its corners
-                    // are the same points too. A new polygon with an old
-                    // one's number (a shape made afresh, by Subdivide say)
-                    // takes its paint from the nearest place instead.
-                    let same = old_tris
-                        .map(|o| &was.surface.triangles()[o[k]])
-                        .filter(|o| o.corners == t.corners);
-                    if same.is_some_and(|o| o.uvs == t.uvs) {
-                        continue;
-                    }
-                    moved |= move_triangle(&old, &mut new, size, t, same, was);
-                }
+    let moves = moves(set.size, before, after);
+    // Empty images stay empty: only the others are worked out.
+    let old: Vec<&Image> = images(&set.layers)
+        .into_iter()
+        .filter(|image| !image.is_empty())
+        .collect();
+    let across = crate::image::tiles_across(set.size);
+    let mut by_tile: Vec<Vec<u32>> = vec![Vec::new(); (across * across) as usize];
+    for (i, m) in moves.iter().enumerate() {
+        let tiles = |at: u32| (at / TILE).min(across - 1);
+        for y in tiles(m.lo.1)..=tiles(m.hi.1) {
+            for x in tiles(m.lo.0)..=tiles(m.hi.0) {
+                by_tile[(y * across + x) as usize].push(i as u32);
             }
         }
     }
+    // Only the tiles a moved triangle's box touches.
+    let touched: Vec<usize> = (0..by_tile.len())
+        .filter(|i| !by_tile[*i].is_empty())
+        .collect();
+    mesh::watch::expect(touched.len());
+    let tiles = mesh::watch::each(touched.len(), 2, |i| {
+        let index = touched[i];
+        move_tile(&old, set.size, index, &by_tile[index], &moves)
+    })?;
+    let mut moved = false;
+    let mut out = set.clone();
+    let mut new: Vec<&mut Image> = images_mut(&mut out.layers)
+        .into_iter()
+        .filter(|image| !image.is_empty())
+        .collect();
+    for (index, tile) in touched.into_iter().zip(tiles) {
+        moved |= tile.any;
+        for (image, pixels) in new.iter_mut().zip(tile.pixels) {
+            if let Some(pixels) = pixels {
+                image.set_tile(index, Some(Arc::new(pixels)));
+            }
+        }
+    }
+    drop(new);
     moved.then_some(out)
 }
 
-/// Fills the texels of triangle `t` in every image of `new` from where
-/// they were in `old`: from `same` (the same triangle before) point for
-/// point, or else from the nearest place on `was`. Whether any texel was
-/// filled.
-fn move_triangle(
-    old: &[&Image],
-    new: &mut [&mut Image],
-    size: f32,
-    t: &crate::surface::PaintTriangle,
-    same: Option<&crate::surface::PaintTriangle>,
-    was: &Shape<'_>,
-) -> bool {
-    let texel = t.uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
-    let lo = (texel[0].min(texel[1]).min(texel[2]) - Vec2::splat(EDGE_REACH)).max(Vec2::ZERO);
-    let hi = (texel[0].max(texel[1]).max(texel[2]) + Vec2::splat(EDGE_REACH))
-        .min(Vec2::splat(size - 1.0));
-    if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
-        return false;
-    }
-    let edges = edge_lines(&texel);
-    // Where a place in this triangle (in texels) was on the old texture
-    // (in texels, middles at whole numbers).
-    let from = |p: Vec2| -> Option<Vec2> {
-        let w = clamp_weights(barycentric(p, texel)?);
-        let uv = match same {
-            Some(o) => o.uvs[0] * w[0] + o.uvs[1] * w[1] + o.uvs[2] * w[2],
-            None => {
-                let at: Vec3 = t.points[0] * w[0] + t.points[1] * w[1] + t.points[2] * w[2];
-                let (i, v) = was.surface.closest(at, was.slots)?;
-                let o = &was.surface.triangles()[i];
-                o.uvs[0] * v[0] + o.uvs[1] * v[1] + o.uvs[2] * v[2]
-            }
+/// A triangle whose texels are taken from elsewhere on the texture.
+struct Move<'a> {
+    triangle: &'a PaintTriangle,
+    /// Its corners on the texture, in texels.
+    texel: [Vec2; 3],
+    edges: [(Vec2, Vec2); 3],
+    /// The texels it may reach: the first and last column and row.
+    lo: (u32, u32),
+    hi: (u32, u32),
+    /// The same triangle of the same polygon before, if it was there.
+    same: Option<&'a PaintTriangle>,
+    /// The shape before.
+    was: Shape<'a>,
+    /// How many samples each texel takes, each way.
+    across: usize,
+}
+
+/// Every triangle of `after` whose UVs changed since `before`, in the
+/// order they are laid on the texture (where the edges of two reach the
+/// same texel, the later one fills it).
+fn moves<'a>(size: u32, before: &[Shape<'a>], after: &[Shape<'a>]) -> Vec<Move<'a>> {
+    let mut out = Vec::new();
+    for shape in after {
+        let Some(was) = before.iter().find(|b| b.id == shape.id) else {
+            continue;
         };
-        Some(Vec2::new(uv.x * size - 0.5, (1.0 - uv.y) * size - 0.5))
-    };
-    // A polygon made smaller on the texture (packed tighter) covers more
-    // old texels with each new one: those are averaged over, a few
-    // samples across each way, rather than one picked.
-    let across = same.map_or(1, |o| {
-        let area = |uvs: &[Vec2; 3]| ((uvs[1] - uvs[0]).perp_dot(uvs[2] - uvs[0])).abs();
-        let shrink = (area(&o.uvs) / area(&t.uvs).max(1e-12)).sqrt();
-        if shrink.is_finite() {
-            (shrink.ceil() as usize).clamp(1, MAX_SAMPLES_ACROSS)
-        } else {
-            1
-        }
-    });
-    let mut any = false;
-    for y in lo.y.floor() as u32..=hi.y.ceil() as u32 {
-        for x in lo.x.floor() as u32..=hi.x.ceil() as u32 {
-            let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-            if !edges
-                .iter()
-                .all(|(on, inside)| (p - *on).dot(*inside) >= -EDGE_REACH)
-            {
+        let old = by_face(was);
+        let now = by_face(shape);
+        // Each triangle's place among its polygon's.
+        let mut seen: HashMap<u32, usize> = HashMap::new();
+        for t in shape.surface.triangles() {
+            if !shape.slots.contains(&t.slot) {
                 continue;
             }
-            let mut places = [Vec2::ZERO; MAX_SAMPLES_ACROSS * MAX_SAMPLES_ACROSS];
-            let mut count = 0;
-            let step = 1.0 / across as f32;
-            for k in 0..across * across {
-                let sub = if across == 1 {
-                    p
-                } else {
-                    Vec2::new(
-                        x as f32 + ((k % across) as f32 + 0.5) * step,
-                        y as f32 + ((k / across) as f32 + 0.5) * step,
-                    )
-                };
-                if let Some(at) = from(sub) {
-                    places[count] = at;
-                    count += 1;
-                }
-            }
-            if count == 0 {
+            let k = seen.entry(t.face).or_default();
+            let at = *k;
+            *k += 1;
+            // The same triangle of the same polygon: its corners are the
+            // same points too. A new polygon with an old one's number (a
+            // shape made afresh, by Subdivide say) takes its paint from the
+            // nearest place instead.
+            let same = old
+                .get(&t.face)
+                .filter(|o| now.get(&t.face).is_some_and(|n| n.len() == o.len()))
+                .and_then(|o| o.get(at))
+                .map(|&i| &was.surface.triangles()[i])
+                .filter(|o| o.corners == t.corners);
+            if same.is_some_and(|o| o.uvs == t.uvs) {
                 continue;
             }
-            let places = &places[..count];
-            for (old, new) in old.iter().zip(new.iter_mut()) {
-                let colour = average(places.iter().map(|at| sample(old, *at)));
-                if new.pixel(x, y) != colour {
-                    new.set_pixel(x, y, colour);
-                }
-            }
-            any = true;
+            out.extend(Move::of(size, t, same, *was));
         }
     }
-    any
+    out
+}
+
+/// `shape`'s triangles of each polygon, in order.
+fn by_face(shape: &Shape<'_>) -> HashMap<u32, Vec<usize>> {
+    let mut out: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (i, t) in shape.surface.triangles().iter().enumerate() {
+        if shape.slots.contains(&t.slot) {
+            out.entry(t.face).or_default().push(i);
+        }
+    }
+    out
+}
+
+impl<'a> Move<'a> {
+    /// `None` for a triangle that lies off the texture.
+    fn of(
+        size: u32,
+        triangle: &'a PaintTriangle,
+        same: Option<&'a PaintTriangle>,
+        was: Shape<'a>,
+    ) -> Option<Self> {
+        let size = size as f32;
+        let texel = triangle
+            .uvs
+            .map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
+        let lo = (texel[0].min(texel[1]).min(texel[2]) - Vec2::splat(EDGE_REACH)).max(Vec2::ZERO);
+        let hi = (texel[0].max(texel[1]).max(texel[2]) + Vec2::splat(EDGE_REACH))
+            .min(Vec2::splat(size - 1.0));
+        if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
+            return None;
+        }
+        // A polygon made smaller on the texture (packed tighter) covers
+        // more old texels with each new one: those are averaged over, a few
+        // samples across each way, rather than one picked.
+        let across = same.map_or(1, |o| {
+            let area = |uvs: &[Vec2; 3]| ((uvs[1] - uvs[0]).perp_dot(uvs[2] - uvs[0])).abs();
+            let shrink = (area(&o.uvs) / area(&triangle.uvs).max(1e-12)).sqrt();
+            if shrink.is_finite() {
+                (shrink.ceil() as usize).clamp(1, MAX_SAMPLES_ACROSS)
+            } else {
+                1
+            }
+        });
+        Some(Self {
+            triangle,
+            texel,
+            edges: edge_lines(&texel),
+            lo: (lo.x.floor() as u32, lo.y.floor() as u32),
+            hi: (hi.x.ceil() as u32, hi.y.ceil() as u32),
+            same,
+            was,
+            across,
+        })
+    }
+
+    /// Whether the triangle reaches the texel whose middle is `p`.
+    fn covers(&self, p: Vec2) -> bool {
+        self.edges
+            .iter()
+            .all(|(on, inside)| (p - *on).dot(*inside) >= -EDGE_REACH)
+    }
+}
+
+/// A place on the texture before, in texels (their middles at whole
+/// numbers), from `uvs` and the weights on them.
+fn place(uvs: &[Vec2; 3], w: [f32; 3], size: f32) -> Vec2 {
+    let uv = uvs[0] * w[0] + uvs[1] * w[1] + uvs[2] * w[2];
+    Vec2::new(uv.x * size - 0.5, (1.0 - uv.y) * size - 0.5)
+}
+
+/// Texels are looked up on the old shape this many each way at once.
+const BLOCK: u32 = 8;
+
+/// One tile of the texture with the triangles over it moved.
+struct Moved {
+    /// Whether any texel was filled.
+    any: bool,
+    /// Each image's pixels in the tile, where they changed.
+    pixels: Vec<Option<Vec<u8>>>,
+}
+
+/// Fills the texels of tile `index` that the triangles `which` of `moves`
+/// reach, in every image, from where they were in `old`.
+fn move_tile(old: &[&Image], size: u32, index: usize, which: &[u32], moves: &[Move<'_>]) -> Moved {
+    let mut out = Moved {
+        any: false,
+        pixels: vec![None; old.len()],
+    };
+    let across = crate::image::tiles_across(size) as usize;
+    let corner = (
+        (index % across) as u32 * TILE,
+        (index / across) as u32 * TILE,
+    );
+    let last = (
+        (corner.0 + TILE - 1).min(size - 1),
+        (corner.1 + TILE - 1).min(size - 1),
+    );
+    let mut fill = |x: u32, y: u32, places: &[Vec2]| {
+        out.any = true;
+        let at = (((y - corner.1) * TILE + (x - corner.0)) * 4) as usize;
+        for (image, pixels) in old.iter().zip(&mut out.pixels) {
+            let colour = average(places.iter().map(|at| sample(image, *at)));
+            let was = match pixels {
+                Some(pixels) => [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]],
+                None => image.pixel(x, y),
+            };
+            if was != colour {
+                pixels.get_or_insert_with(|| {
+                    image
+                        .tile(index)
+                        .map_or_else(|| vec![0; TILE_BYTES], |tile| tile.to_vec())
+                })[at..at + 4]
+                    .copy_from_slice(&colour);
+            }
+        }
+    };
+    let mut found = Vec::new();
+    let mut texels: Vec<(u32, u32)> = Vec::new();
+    let mut points: Vec<Vec3> = Vec::new();
+    for m in which.iter().map(|&i| &moves[i as usize]) {
+        let (x0, y0) = (m.lo.0.max(corner.0), m.lo.1.max(corner.1));
+        let (x1, y1) = (m.hi.0.min(last.0), m.hi.1.min(last.1));
+        let middle = |x: u32, y: u32| Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
+        if let Some(same) = m.same {
+            let mut places = [Vec2::ZERO; MAX_SAMPLES_ACROSS * MAX_SAMPLES_ACROSS];
+            let step = 1.0 / m.across as f32;
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    if !m.covers(middle(x, y)) {
+                        continue;
+                    }
+                    let mut count = 0;
+                    for k in 0..m.across * m.across {
+                        let sub = if m.across == 1 {
+                            middle(x, y)
+                        } else {
+                            Vec2::new(
+                                x as f32 + ((k % m.across) as f32 + 0.5) * step,
+                                y as f32 + ((k / m.across) as f32 + 0.5) * step,
+                            )
+                        };
+                        if let Some(w) = barycentric(sub, m.texel) {
+                            places[count] = place(&same.uvs, clamp_weights(w), size as f32);
+                            count += 1;
+                        }
+                    }
+                    if count > 0 {
+                        fill(x, y, &places[..count]);
+                    }
+                }
+            }
+            continue;
+        }
+        // The nearest place on the shape as it was, a block of texels at a
+        // time.
+        let mut by = y0;
+        while by <= y1 {
+            let mut bx = x0;
+            let bottom = (by - by % BLOCK + BLOCK - 1).min(y1);
+            while bx <= x1 {
+                let right = (bx - bx % BLOCK + BLOCK - 1).min(x1);
+                texels.clear();
+                points.clear();
+                for y in by..=bottom {
+                    for x in bx..=right {
+                        if let Some(w) = Some(middle(x, y))
+                            .filter(|p| m.covers(*p))
+                            .and_then(|p| barycentric(p, m.texel))
+                        {
+                            let (w, p) = (clamp_weights(w), &m.triangle.points);
+                            texels.push((x, y));
+                            points.push(p[0] * w[0] + p[1] * w[1] + p[2] * w[2]);
+                        }
+                    }
+                }
+                m.was
+                    .surface
+                    .closest_to_each(&points, m.was.slots, &mut found);
+                for (&(x, y), found) in texels.iter().zip(&found) {
+                    if let Some((i, v)) = found {
+                        let uvs = &m.was.surface.triangles()[*i].uvs;
+                        fill(x, y, &[place(uvs, *v, size as f32)]);
+                    }
+                }
+                bx = right + 1;
+            }
+            by = bottom + 1;
+        }
+    }
+    out
 }
 
 /// The most samples taken across a texel each way, when a polygon was
@@ -327,5 +485,7 @@ fn clamp_weights(w: [f32; 3]) -> [f32; 3] {
     w.map(|v| v / sum)
 }
 
+#[cfg(test)]
+mod same_tests;
 #[cfg(test)]
 mod tests;

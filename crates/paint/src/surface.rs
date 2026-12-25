@@ -30,6 +30,13 @@ pub struct PaintTriangle {
 /// The most cells the grid that finds triangles near a point may have.
 const MAX_CELLS: usize = 1 << 18;
 
+/// Up to this many points are looked up one by one
+/// ([`PaintSurface::closest_to_each`]).
+const ALONE: usize = 2;
+/// With more triangles than this to try for every point, the points are
+/// split in two: each half has fewer near it.
+const MANY: usize = 24;
+
 /// A shape's triangles, with a grid to find those near a point.
 #[derive(Debug, Clone, Default)]
 pub struct PaintSurface {
@@ -264,6 +271,77 @@ impl PaintSurface {
             }
             radius = (radius * 2.0).min(farthest);
         }
+    }
+
+    /// [`Self::closest`] for each of `points`, into `out`: exactly the
+    /// same answers, much sooner when the points lie near each other, as
+    /// neighbouring texels do. The triangles that can be nearest to any of
+    /// them are looked up once, instead of once a point.
+    pub fn closest_to_each(
+        &self,
+        points: &[Vec3],
+        slots: &[u32],
+        out: &mut Vec<Option<(usize, [f32; 3])>>,
+    ) {
+        out.clear();
+        self.closest_into(points, slots, out, &mut Vec::new());
+    }
+
+    fn closest_into(
+        &self,
+        points: &[Vec3],
+        slots: &[u32],
+        out: &mut Vec<Option<(usize, [f32; 3])>>,
+        near: &mut Vec<usize>,
+    ) {
+        if points.len() <= ALONE || points.iter().any(|p| !p.is_finite()) {
+            out.extend(points.iter().map(|p| self.closest(*p, slots)));
+            return;
+        }
+        let (min, max) = points.iter().fold((points[0], points[0]), |(lo, hi), p| {
+            (lo.min(*p), hi.max(*p))
+        });
+        let centre = (min + max) / 2.0;
+        let around = points
+            .iter()
+            .map(|p| p.distance(centre))
+            .fold(0.0f32, f32::max);
+        let Some((i, w)) = self.closest(centre, slots) else {
+            // No triangle of those slots at all.
+            out.extend(points.iter().map(|_| None));
+            return;
+        };
+        let t = &self.triangles[i].points;
+        let nearest = (t[0] * w[0] + t[1] * w[1] + t[2] * w[2]).distance(centre);
+        // The nearest triangle to a point `around` from the centre is no
+        // farther from the point than `nearest + around`, so no farther
+        // from the centre than this (and a little, for rounding).
+        let rounding = (max.abs().max(min.abs()).max_element() + around) * 1e-5 + 1e-5;
+        let reach = (nearest + around * 2.0) * 1.001 + rounding;
+        self.near(centre, reach, near);
+        near.retain(|&i| {
+            let t = &self.triangles[i];
+            slots.contains(&t.slot)
+                && closest_on_triangle(centre, &t.points).0.distance(centre) <= reach
+        });
+        if near.len() > MANY {
+            let (a, b) = points.split_at(points.len() / 2);
+            self.closest_into(a, slots, out, near);
+            self.closest_into(b, slots, out, near);
+            return;
+        }
+        out.extend(points.iter().map(|p| {
+            let mut best: Option<(f32, usize, [f32; 3])> = None;
+            for &i in near.iter() {
+                let (q, w) = closest_on_triangle(*p, &self.triangles[i].points);
+                let d = q.distance_squared(*p);
+                // Of two just as near, the first, as `closest` picks.
+                if best.is_none_or(|(b, _, _)| d < b) {
+                    best = Some((d, i, w));
+                }
+            }
+            best.map(|(_, i, w)| (i, w))
+        }));
     }
 
     /// The nearest triangle the ray from `origin` along `direction` (in the
