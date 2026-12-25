@@ -1143,6 +1143,20 @@ impl Scene {
         })
     }
 
+    /// Whether working object `id` out again after a change to its settings
+    /// or edits could take long enough to be noticed: a heavy shape, an
+    /// edit that took long, or one that lays UVs out by solving.
+    pub fn may_take_long(&self, id: ObjectId) -> bool {
+        let solves = |layer: &crate::Layer| {
+            let mut on = layer.entries.iter().filter(|e| e.enabled);
+            layer.enabled && on.any(|e| e.operation.solves_uvs())
+        };
+        self.cache.with(|cache| cache.may_take_long(id))
+            || self
+                .object(id)
+                .is_some_and(|o| o.stack.layers().iter().any(solves))
+    }
+
     /// The curve a curve object's sweep takes its cross-section from, when
     /// it takes another curve object's (decision 0138): that object's
     /// curve, in its own space.

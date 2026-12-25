@@ -75,6 +75,10 @@ pub(crate) struct ProjectFile {
     /// The save or export the app is doing on another thread, if any
     /// (decision 0163).
     pub(crate) busy: Option<crate::workbench::FileWork>,
+    /// Since when a file has been read, while one is.
+    pub(crate) reading_since: Option<std::time::Instant>,
+    /// Stop was pressed for the file being read.
+    pub(crate) stop_reading: bool,
     /// The name used until the project is first saved, when it isn't
     /// plain "Untitled": the second untitled tab is "Untitled 2"
     /// (decision 0266).

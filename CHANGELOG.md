@@ -24,6 +24,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **Pack** finds the same places far sooner: thousands of pieces take under a second instead of most of a minute.
   - **Dragging a layer's opacity** (or any setting of a whole layer) on a big texture shows a slightly softer picture at once, and the exact one as soon as you stop. Opening a painted project shows it the same way.
   - Undoing and redoing a slow UV edit no longer works it out again.
+  - **Light and shade, smart masks, gradients and material layers** on big textures: light and shade at 4096 pixels stopped the window for 13 seconds.
+  - **Heavy shapes' settings and edits.** Dragging a bevel's width on a heavy shape, or changing anything under an unwrap, shows the last shape that is ready while the next is worked out. Weld on many polygons, too.
+  - **A shape cut by many small cutters** moves freely while a cutter is dragged.
+  - **Opening a project and importing** a model or a picture. The window goes on meanwhile, and Stop leaves everything as it was.
+  - **The Export window and Check for baking** open at once and count while you look.
+  - **Pointing at a heavy shape in Paint mode** no longer stops the window the first time. For a moment the status bar says *Getting the shape ready to paint on…*.
+- **A crash while paint is being moved with a changed shape still leaves an emergency copy:** the project as it was just before the change. It could leave none if the project had just been saved.
 - **Quicker with much in the scene** (from the [December review](docs/reviews/2026-12-25-whole-app-review.md)); nothing works differently:
   - **Live mirrors and hidden polygons:** moving or clicking anything made every mirrored shape in the scene again. With many of them each click could take seconds.
   - **Weld on a big connected selection, and Dissolve on many points,** took up to minutes and are now done in a moment.

@@ -585,3 +585,33 @@ fn a_ray_straight_down_a_flat_shapes_rim_meets_it() {
             .is_none()
     );
 }
+
+#[test]
+fn a_blocked_ray_is_one_that_hits_something() {
+    let ball = mesh::samples::heavy_ball(3_000, 50.0);
+    let s = PaintSurface::of(&ball);
+    let rays = Rays::of(&s);
+    let points: Vec<[Vec3; 3]> = s.triangles().iter().map(|t| t.points).collect();
+    let (mut hits, mut misses) = (0, 0);
+    for i in 0..400u32 {
+        let turn = i as f32 * 2.4;
+        let origin = Vec3::new(
+            turn.cos() * 70.0,
+            turn.sin() * 70.0,
+            (i % 17) as f32 * 8.0 - 60.0,
+        );
+        let direction = (Vec3::new(0.0, 0.0, (i % 5) as f32 * 30.0 - 60.0) - origin).normalize();
+        let reach = 10.0 + i as f32 * 0.4;
+        // The nearest of all of them, one by one.
+        let plain = points
+            .iter()
+            .filter_map(|p| paint::surface::ray_triangle(origin, direction, p))
+            .filter(|d| *d <= reach)
+            .reduce(f32::min);
+        assert_eq!(rays.hit(origin, direction, reach), plain, "{i}");
+        assert_eq!(rays.blocked(origin, direction, reach), plain.is_some());
+        hits += usize::from(plain.is_some());
+        misses += usize::from(plain.is_none());
+    }
+    assert!(hits > 50 && misses > 50, "{hits} {misses}");
+}

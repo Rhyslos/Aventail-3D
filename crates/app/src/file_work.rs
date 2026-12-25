@@ -220,6 +220,8 @@ fn stopped(workbench: &mut Workbench) {
         Some(FileWork::Exporting(_)) => workbench.export_failed(why),
         Some(FileWork::ExportingToGame) => workbench.target_exported(Err(why.to_string())),
         Some(FileWork::ExportingKit) | None => workbench.kit_exported(Err(why.to_string())),
+        // Never this module's: see `reading`.
+        Some(FileWork::Opening(_) | FileWork::Importing(_)) => workbench.reading_done(),
     }
 }
 

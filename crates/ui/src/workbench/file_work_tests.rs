@@ -116,3 +116,32 @@ fn an_export_reported_ends_the_work() {
     workbench.kit_exported(Err("no folder".into()));
     assert_eq!(workbench.file_work(), None);
 }
+
+#[test]
+fn a_file_being_read_can_be_stopped_and_new_waits_for_it() {
+    let mut harness = fresh();
+    let workbench = &mut harness.state_mut().workbench;
+    workbench.saved(path("crate.avtl"));
+    workbench.file_work_started(FileWork::Importing(path("statue.obj")));
+    // Just begun, however long this machine takes over a frame.
+    let now = std::time::Instant::now();
+    workbench.file.reading_since = Some(now + std::time::Duration::from_secs(600));
+    harness.step();
+    assert!(harness.query_by_label("Importing statue.obj…").is_some());
+    assert!(harness.query_by_label("Stop").is_none(), "not at once");
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::N);
+    harness.step();
+    let workbench = &harness.state().workbench;
+    assert!(workbench.note().unwrap().contains("Try again"));
+    harness.state_mut().workbench.file.reading_since = Some(now);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    harness.step();
+    harness.get_by_label("Stop").click();
+    harness.step();
+    let workbench = &mut harness.state_mut().workbench;
+    assert!(workbench.take_reading_stopped());
+    assert_eq!(workbench.file_work(), None);
+    assert!(!workbench.take_reading_stopped(), "once");
+    harness.step();
+    assert!(harness.query_by_label("Stop").is_none());
+}

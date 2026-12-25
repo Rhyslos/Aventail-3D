@@ -111,21 +111,44 @@ impl Rays {
     /// [`Self::hit`], with which triangle (its number among those given,
     /// leaving out those that weren't numbers) was hit.
     pub fn nearest(&self, origin: Vec3, direction: Vec3, reach: f32) -> Option<(f32, usize)> {
+        self.search::<false>(origin, direction, reach)
+    }
+
+    /// Whether anything is hit within `reach`: sooner known than what is
+    /// nearest, as the first will do.
+    pub fn blocked(&self, origin: Vec3, direction: Vec3, reach: f32) -> bool {
+        self.search::<true>(origin, direction, reach).is_some()
+    }
+
+    /// The nearest hit, or with `ANY` the first one come across.
+    fn search<const ANY: bool>(
+        &self,
+        origin: Vec3,
+        direction: Vec3,
+        reach: f32,
+    ) -> Option<(f32, usize)> {
         if self.nodes.is_empty() {
             return None;
         }
         let inverse = direction.recip();
         let mut nearest: Option<(f32, usize)> = None;
-        let mut stack = vec![0usize];
-        while let Some(at) = stack.pop() {
+        // Boxes still to look in. Not a list, which would ask for memory
+        // for every ray; one box waits for each level, each level halves the
+        // triangles, and there are at most `u32::MAX`.
+        let mut waiting = [0usize; 40];
+        let mut left = 1;
+        while left > 0 {
+            left -= 1;
+            let at = waiting[left];
             let node = self.nodes[at];
             let far = nearest.map_or(reach, |(d, _)| d);
             if !box_hit(node.min, node.max, origin, inverse, far) {
                 continue;
             }
             if node.count == 0 {
-                stack.push(at + 1);
-                stack.push(node.start as usize);
+                waiting[left] = at + 1;
+                waiting[left + 1] = node.start as usize;
+                left += 2;
                 continue;
             }
             let run = node.start as usize..(node.start + node.count) as usize;
@@ -134,6 +157,9 @@ impl Rays {
                     && d <= nearest.map_or(reach, |(d, _)| d)
                 {
                     nearest = Some((d, i as usize));
+                    if ANY {
+                        return nearest;
+                    }
                 }
             }
         }
@@ -149,7 +175,7 @@ impl Rays {
         let blocked = (0..count)
             .filter(|&i| {
                 let d = hemisphere(normal, seed, i, count);
-                self.hit(from, d, reach).is_some()
+                self.blocked(from, d, reach)
             })
             .count();
         1.0 - blocked as f32 / count as f32

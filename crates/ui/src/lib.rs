@@ -10,6 +10,7 @@
 mod attributes;
 mod autosave;
 mod background;
+pub use background::Task;
 mod booleans;
 pub mod brush_bar;
 mod colour_shelf;

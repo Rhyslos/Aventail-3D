@@ -41,6 +41,8 @@ const INSIDE_A_PIECE: &str = crate::text!(
 
 /// Said when a press misses the model: the stroke starts once the drag
 /// reaches it.
+const GETTING_READY: &str =
+    crate::text!("Getting this shape ready to paint on. Try again in a moment.");
 const OFF_THE_MODEL: &str =
     crate::text!("Paint on a shape with UVs: drag onto one and the stroke starts there.");
 
@@ -74,6 +76,8 @@ pub(super) struct Brushing {
     /// The same of the real shape, for objects drawn as something less
     /// ([`Workbench::real_surface`]).
     pub(super) real_surfaces: brush_surfaces::Surfaces,
+    /// Heavy ones being made.
+    pub(super) preparing: brush_surfaces::Preparing,
     /// The drawing they were last looked through for.
     pub(super) surfaces_for: Option<u64>,
     /// The stroke under way.
@@ -1045,7 +1049,12 @@ impl Workbench {
     ) {
         self.end_stroke();
         let Some(hit) = self.brush_hit(drawing, camera, size, at) else {
-            self.note = Some(tr(OFF_THE_MODEL).to_string());
+            let why = if self.brushing.preparing.busy() {
+                GETTING_READY
+            } else {
+                OFF_THE_MODEL
+            };
+            self.note = Some(tr(why).to_string());
             return;
         };
         let slot = hit.surface.triangles()[hit.triangle].slot;
@@ -1095,6 +1104,7 @@ impl Workbench {
         if self.start_session(material, place, at, start_uv) {
             if self.note.as_deref() == Some(tr(INSIDE_A_PIECE))
                 || self.note.as_deref() == Some(tr(OFF_THE_MODEL))
+                || self.note.as_deref() == Some(tr(GETTING_READY))
             {
                 self.note = None;
             }
@@ -1126,7 +1136,12 @@ impl Workbench {
             return;
         }
         let Some((id, triangle, units_per_uv)) = self.flat_hit(drawing, pointer.uv) else {
-            self.note = Some(tr(INSIDE_A_PIECE).to_string());
+            let why = if self.brushing.preparing.busy() {
+                GETTING_READY
+            } else {
+                INSIDE_A_PIECE
+            };
+            self.note = Some(tr(why).to_string());
             return;
         };
         let material = self.material_at(id, triangle.slot);
@@ -1189,6 +1204,9 @@ impl Workbench {
             let Some(mesh) = drawn_mesh(drawing, id) else {
                 continue;
             };
+            if !self.surface_ready(id, &mesh.0, mesh.1, false) {
+                return None;
+            }
             let surface = self.brush_surface(id, &mesh);
             let Some(triangle) = paint::flat::triangle_at(&surface, uv) else {
                 continue;

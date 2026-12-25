@@ -11,6 +11,7 @@
 
 use super::Workbench;
 use super::joining::counted;
+use crate::background::Answer;
 use crate::dialog::{self, Dialog};
 use crate::palette::Mode;
 use crate::text::tr;
@@ -30,6 +31,8 @@ pub(crate) struct Baking {
     pub(crate) open: bool,
     /// The problems found, and what they were found for.
     found: Option<(Checked, Vec<Problem>)>,
+    /// The same for the window, worked out in the background.
+    shown: Answer<Checked, Vec<Problem>>,
 }
 
 /// What a check depends on besides the scene: the scene's revision, the
@@ -622,11 +625,31 @@ impl Workbench {
         if !self.baking.open {
             return;
         }
-        let problems = self.bake_problems();
+        // Checked away from the interface thread; until that is in, the last
+        // findings aren't shown, as fixing them may be done already.
+        let checked = Checked {
+            revision: self.document.revision(),
+            uv: self.uv_settings,
+        };
+        let mut asked = std::mem::take(&mut self.baking.shown);
+        let found = asked
+            .to(ctx, &checked, || {
+                let mut desk = self.desk();
+                move || desk.bake_problems()
+            })
+            .cloned();
+        let failed = asked.failed(&checked);
+        self.baking.shown = asked;
+        let checking = found.is_none();
+        let problems = found.unwrap_or_default();
         let mut done = false;
         let mut select = None;
         let mut fix = None;
-        let summary = if problems.is_empty() {
+        let summary = if failed {
+            tr("Something went wrong checking the shapes.").to_string()
+        } else if checking {
+            tr("Checking the shapes…").to_string()
+        } else if problems.is_empty() {
             tr("Nothing found that would spoil a bake.").to_string()
         } else {
             crate::trf!(
@@ -639,6 +662,12 @@ impl Workbench {
                 d.header(true, |_| {});
                 d.body(|ui| {
                 dialog::heading(ui, &summary);
+                if checking {
+                    if !failed {
+                        ui.add(egui::Spinner::new().size(16.0));
+                    }
+                    return;
+                }
                 if problems.is_empty() {
                     dialog::help(
                         ui,

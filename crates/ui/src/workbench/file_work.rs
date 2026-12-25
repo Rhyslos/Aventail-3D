@@ -21,6 +21,10 @@ pub enum FileWork {
     ExportingToGame,
     /// Exporting kit pieces, each as a file of its own.
     ExportingKit,
+    /// Reading this project, to open it.
+    Opening(PathBuf),
+    /// Reading this file, to add what is in it to the project.
+    Importing(PathBuf),
 }
 
 impl FileWork {
@@ -31,7 +35,15 @@ impl FileWork {
             Self::Exporting(path) => crate::trf!("Exporting {}…", file_name(path)),
             Self::ExportingToGame => tr("Exporting into the game project…").to_string(),
             Self::ExportingKit => tr("Exporting the kit…").to_string(),
+            Self::Opening(path) => crate::trf!("Opening {}…", file_name(path)),
+            Self::Importing(path) => crate::trf!("Importing {}…", file_name(path)),
         }
+    }
+
+    /// Whether it only reads: it can be stopped, and nothing is lost when
+    /// its tab or the window closes.
+    pub fn reads(&self) -> bool {
+        matches!(self, Self::Opening(_) | Self::Importing(_))
     }
 }
 
@@ -51,6 +63,8 @@ impl Workbench {
     /// [`Workbench::kit_exported`]).
     pub fn file_work_started(&mut self, work: FileWork) {
         self.note = Some(work.doing());
+        self.file.reading_since = work.reads().then(std::time::Instant::now);
+        self.file.stop_reading = false;
         self.file.busy = Some(work);
     }
 
@@ -62,6 +76,46 @@ impl Workbench {
     /// The work under way is over (it reported back).
     pub(super) fn file_work_done(&mut self) {
         self.file.busy = None;
+    }
+
+    /// The reading under way ([`FileWork::reads`]) is over: what it gave is
+    /// reported next.
+    pub fn reading_done(&mut self) {
+        self.file.stop_reading = false;
+        self.file_work_done();
+    }
+
+    /// Whether Stop was pressed for the reading under way, which is then
+    /// over: nothing it gives is wanted any more.
+    pub fn take_reading_stopped(&mut self) -> bool {
+        if !std::mem::take(&mut self.file.stop_reading) {
+            return false;
+        }
+        if let Some(work) = self.file.busy.take_if(|w| w.reads()) {
+            self.note = Some(crate::trf!("{} Stopped.", work.doing()));
+        }
+        true
+    }
+
+    /// Stop for a file being read, once it has taken longer than a moment.
+    pub(super) fn reading_status(&mut self, ui: &mut egui::Ui) {
+        let since = self.file.reading_since;
+        let reads = self.file.busy.as_ref().is_some_and(FileWork::reads);
+        if !reads || since.is_none_or(|s| s.elapsed() < super::long_work::SHOW_AFTER) {
+            return;
+        }
+        if ui
+            .small_button(tr("Stop"))
+            .on_hover_text(tr("Stop reading the file: everything stays as it is"))
+            .clicked()
+        {
+            self.stop_reading();
+        }
+    }
+
+    /// Stop for the file being read: the app ends it on its next frame.
+    pub fn stop_reading(&mut self) {
+        self.file.stop_reading = self.file.busy.as_ref().is_some_and(FileWork::reads);
     }
 
     /// The window will close once the work under way is done: the status
@@ -77,10 +131,11 @@ impl Workbench {
 
     /// Whether starting `next` must wait for the work under way: a new
     /// project, or opening one, while saving (the save would be reported
-    /// on the wrong project). Says so.
+    /// on the wrong project) or reading a file for this one. Says so.
     pub(super) fn waits_for_file_work(&mut self, next: &Pending) -> bool {
-        let saving = matches!(self.file.busy, Some(FileWork::Saving(_)));
-        if saving && matches!(next, Pending::New | Pending::Open(_)) {
+        let work = self.file.busy.as_ref();
+        let waits = work.is_some_and(|w| w.reads() || matches!(w, FileWork::Saving(_)));
+        if waits && matches!(next, Pending::New | Pending::Open(_)) {
             self.say_still_busy();
             return true;
         }

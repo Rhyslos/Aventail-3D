@@ -36,6 +36,7 @@ impl Workbench {
                 if self.long_work_status(ui) {
                     ui.add_space(12.0);
                 }
+                self.reading_status(ui);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     self.status_texts(ui);
                 });

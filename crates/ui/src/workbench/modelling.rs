@@ -23,6 +23,7 @@ use scene::{
     Operation, VertexId,
 };
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// Ctrl + M: Weld onto a target (decision 0051).
 pub(crate) const WELD_TARGET_KEYS: egui::KeyboardShortcut =
@@ -93,6 +94,9 @@ pub(super) struct ModellingSession {
     start: Option<Vec2>,
     /// The distance last shown, in world centimetres.
     shown: Option<f32>,
+    /// The document before the drag, for shapes that take long to work out
+    /// ([`super::reworking`]).
+    before: Option<Arc<Document>>,
 }
 
 /// How long a world step is measured on screen, in points, to see how much
@@ -265,19 +269,24 @@ impl ModellingSession {
         crate::trf!("{} {}", self.tool.name(), what)
     }
 
+    /// The edit at `distance` (world centimetres), one command an object.
+    fn commands(&self, distance: f32) -> Vec<Command> {
+        if distance.abs() < 1e-4 {
+            return Vec::new();
+        }
+        let record = |part: &Part| Command::Record {
+            id: part.id,
+            operation: self.operation(part, distance),
+        };
+        self.parts.iter().map(record).collect()
+    }
+
     /// Makes the scene show the edit at `distance` (world centimetres),
     /// instead of what was shown before.
     fn show(&self, document: &mut Document, distance: f32) -> Result<(), String> {
         document.abandon(self.key);
-        if distance.abs() < 1e-4 {
-            return Ok(());
-        }
         let label = self.label();
-        for part in &self.parts {
-            let command = Command::Record {
-                id: part.id,
-                operation: self.operation(part, distance),
-            };
+        for command in self.commands(distance) {
             document
                 .execute_labelled(command, &label, Some(self.key))
                 .map_err(|why| why.to_string())?;
@@ -426,7 +435,7 @@ impl Workbench {
                     session.shown = Some(distance);
                     let session = session.clone();
                     let text = format!("{}: {}", session.label(), self.units.format(distance));
-                    self.note = Some(match session.show(&mut self.document, distance) {
+                    self.note = Some(match self.show_modelling(&session, distance) {
                         Ok(()) => {
                             crate::trf!(
                                 "{}. Shift for fine steps; Esc or a right click cancels.",
@@ -439,8 +448,9 @@ impl Workbench {
                 }
                 ToolDragEvent::End => {
                     if let Some(session) = self.modelling_session.take() {
-                        self.finish_modelling(&session);
-                        if session.tool == Tool::Extrude {
+                        let tool = session.tool;
+                        self.end_modelling(session);
+                        if tool == Tool::Extrude {
                             // The next extrude starts straight: a turn
                             // left over would surprise. This one keeps its
                             // bend (still in Last edit).
@@ -451,6 +461,9 @@ impl Workbench {
                 }
                 ToolDragEvent::Cancel => {
                     if let Some(session) = self.modelling_session.take() {
+                        if session.before.is_some() {
+                            self.stop_rework();
+                        }
                         session.show(&mut self.document, 0.0).ok();
                         self.note = Some(tr("Cancelled: everything is back where it was.").into());
                     }
@@ -576,7 +589,7 @@ impl Workbench {
             }
             if let Some(distance) = session.shown {
                 let session = session.clone();
-                session.show(&mut self.document, distance).ok();
+                self.show_modelling(&session, distance).ok();
             }
         } else if let Some(session) = &mut self.loop_cut_session {
             session.cuts = count;
@@ -624,10 +637,25 @@ impl Workbench {
                 index,
                 operation,
             };
-            if let Err(why) = self.document.execute(command) {
+            if let Err(why) = self.run_or_rework(command, None) {
                 self.note = Some(crate::trf!("Couldn't do that: {}.", why));
             }
         }
+    }
+
+    /// Shows the edit of `session` at `distance`: at once, or, on a shape
+    /// that takes long to work out, as soon as it is.
+    fn show_modelling(&mut self, session: &ModellingSession, distance: f32) -> Result<(), String> {
+        let Some(before) = &session.before else {
+            return session.show(&mut self.document, distance);
+        };
+        self.rework(super::reworking::Asked {
+            label: session.label(),
+            key: Some(session.key),
+            commands: session.commands(distance),
+            ids: session.parts.iter().map(|p| p.id).collect(),
+            before: Some(Arc::clone(before)),
+        })
     }
 
     /// Starts a drag of the modelling tool in use, on the selected
@@ -772,6 +800,14 @@ impl Workbench {
             ));
             return None;
         };
+        let scene = self.document.scene();
+        let slow = parts.iter().any(|p| scene.may_take_long(p.id));
+        let ids: Vec<ObjectId> = parts.iter().map(|p| p.id).collect();
+        if let Some(why) = self.long_work.reworking.in_the_way(&ids, slow) {
+            self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            return None;
+        }
+        let before = slow.then(|| Arc::new(self.document.copy_for_work()));
         self.sessions += 1;
         Some(ModellingSession {
             tool,
@@ -800,6 +836,7 @@ impl Workbench {
             reach,
             start: None,
             shown: None,
+            before,
         })
     }
 
@@ -879,7 +916,7 @@ impl Workbench {
     /// After a drag: says what was done, and after extruding edges moves
     /// the edge selection to the new outer edges, so pressing on carries
     /// on from there (polygons keep their ids and stay selected anyway).
-    fn finish_modelling(&mut self, session: &ModellingSession) {
+    pub(super) fn finish_modelling(&mut self, session: &ModellingSession) {
         if session.shown.is_none_or(|d| d.abs() < 1e-4) {
             self.note = Some(crate::trf!("{}: nothing changed.", session.tool.name()));
             return;

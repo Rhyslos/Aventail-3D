@@ -5,6 +5,7 @@
 //! which reports back.
 
 use super::{Workbench, WorkbenchAction, file_name};
+use crate::background::Answer;
 use crate::text::tr;
 use egui::Ui;
 use fileio::engine::Engine;
@@ -323,17 +324,8 @@ pub(crate) struct Exporting {
     detected: Option<(String, Option<(Engine, PathBuf)>)>,
     /// The section the window shows.
     pub(crate) section: ExportSection,
-    /// What the export would hold, and what it was worked out for.
-    summary: Option<(SummaryKey, ExportSummary)>,
-    /// The painted textures going out, for the budget report (decision
-    /// 0204), for the same key.
-    textures: Option<(
-        SummaryKey,
-        (ChannelPacking, bool),
-        Vec<fileio::export::TextureReport>,
-    )>,
-    /// The print check for an STL file (decision 0298), for the same key.
-    print_check: Option<(SummaryKey, Arc<fileio::stl::check::PrintCheck>)>,
+    /// What the export would hold, worked out in the background.
+    counted: Answer<CountedFor, Counted>,
     /// An STL export whose shapes couldn't be merged into one solid
     /// (decision 0298): why, and the same export unmerged, to offer.
     pub(crate) merge_failed: Option<(String, ExportRequest)>,
@@ -356,6 +348,33 @@ struct SummaryKey {
     revision: u64,
     selection: Vec<scene::ObjectId>,
     what: ExportWhat,
+}
+
+/// What the window's numbers were worked out for: the scene and what goes
+/// out, how the realism maps are packed (and whether for glTF), and
+/// whether it is an STL file.
+type CountedFor = (SummaryKey, (ChannelPacking, bool), bool);
+
+/// What an export would hold.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Counted {
+    pub(super) summary: ExportSummary,
+    /// The painted textures that would go out (decision 0204); none in an
+    /// STL file.
+    pub(super) textures: Vec<fileio::export::TextureReport>,
+    /// The print check of an STL file (decision 0298).
+    pub(super) print: Arc<fileio::stl::check::PrintCheck>,
+}
+
+/// How far the Export window's numbers are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Counting {
+    /// Known.
+    Done,
+    /// Being worked out.
+    Now,
+    /// Something went wrong in working them out.
+    Failed,
 }
 
 /// The Export window's title.
@@ -729,65 +748,44 @@ impl Workbench {
         }
     }
 
-    /// What the export with the window's choices would hold (worked out
-    /// again only when the scene, the selection or what to export
-    /// changes).
-    fn export_summary(&mut self) -> ExportSummary {
+    /// What the export with the window's choices would hold, worked out
+    /// again only when the scene, the selection or what to export changes,
+    /// and away from the interface thread, as every shape going out has to
+    /// be ([decision 0330](../../../../docs/decisions/0330-long-work-in-the-background.md)).
+    /// With the last known while it isn't in yet ([`Counting::Now`]).
+    pub(super) fn counted(&mut self, ctx: &egui::Context) -> (Counted, Counting) {
+        let choice = self.exporting.choice;
+        let stl = choice.format == ExportFormat::Stl;
+        let how = (choice.packing, choice.format == ExportFormat::Glb);
         let key = SummaryKey {
             revision: self.document.revision(),
             selection: self.document.selection(),
-            what: self.exporting.choice.what,
+            what: choice.what,
         };
-        if let Some((known, summary)) = &self.exporting.summary
-            && *known == key
-        {
-            return *summary;
+        let key = (key, how, stl);
+        let document = &self.document;
+        let counted = self.exporting.counted.to(ctx, &key, || {
+            let document = document.copy_for_work();
+            move || count(&document, choice.what, how, stl)
+        });
+        match counted {
+            Some(counted) => (counted.clone(), Counting::Done),
+            None => {
+                let last = self.exporting.counted.last().cloned();
+                let how = if self.exporting.counted.failed(&key) {
+                    Counting::Failed
+                } else {
+                    Counting::Now
+                };
+                (last.unwrap_or_default(), how)
+            }
         }
-        let summary = fileio::export::summary(
-            &self.document,
-            &ExportOptions {
-                what: key.what,
-                ..ExportOptions::default()
-            },
-        );
-        self.exporting.summary = Some((key, summary));
-        summary
     }
 
-    /// The painted textures that would go out (decision 0204), worked out
-    /// again only when the scene or what goes out changes.
+    /// The painted textures that would go out, for tests.
+    #[cfg(test)]
     pub(super) fn export_textures(&mut self) -> Vec<fileio::export::TextureReport> {
-        let key = SummaryKey {
-            revision: self.document.revision(),
-            selection: self.document.selection(),
-            what: self.exporting.choice.what,
-        };
-        let choice = self.exporting.choice;
-        let how = (choice.packing, choice.format == ExportFormat::Glb);
-        if let Some((known, known_how, textures)) = &self.exporting.textures
-            && *known == key
-            && *known_how == how
-        {
-            return textures.clone();
-        }
-        let objects = fileio::export::prepare_for(
-            &self.document,
-            &ExportOptions {
-                what: key.what,
-                ..ExportOptions::default()
-            },
-            fileio::export::Frames::World,
-        );
-        let textures = fileio::export::textures::plan(
-            &self.document,
-            &objects,
-            TextureFormat::Png,
-            "model",
-            how.0,
-            how.1,
-        );
-        self.exporting.textures = Some((key, how, textures.clone()));
-        textures
+        self.counted(&egui::Context::default()).0.textures
     }
 
     fn run_target(&mut self, target: Option<scene::ExportTarget>) {
@@ -868,25 +866,6 @@ impl Workbench {
         self.exporting.section = ExportSection::General;
     }
 
-    /// The print check of what an STL export with the window's choices
-    /// would take (decision 0298), worked out again only when the scene,
-    /// the selection or what to export changes.
-    pub(super) fn print_check(&mut self) -> Arc<fileio::stl::check::PrintCheck> {
-        let key = SummaryKey {
-            revision: self.document.revision(),
-            selection: self.document.selection(),
-            what: self.exporting.choice.what,
-        };
-        if let Some((known, check)) = &self.exporting.print_check
-            && *known == key
-        {
-            return Arc::clone(check);
-        }
-        let check = Arc::new(fileio::stl::check::print_check(&self.document, key.what));
-        self.exporting.print_check = Some((key, Arc::clone(&check)));
-        check
-    }
-
     /// The app read `objects` from the file at `path`: they are added to
     /// the scene as plain meshes, in one undo step, and selected.
     pub fn imported(&mut self, path: &Path, import: fileio::obj::ObjImport) {
@@ -960,4 +939,39 @@ pub(crate) fn thousands(n: usize) -> String {
 /// `one` for 1, `many` otherwise.
 fn plural(n: usize, one: &'static str, many: &'static str) -> &'static str {
     if n == 1 { one } else { many }
+}
+
+/// What an export of `what` in `document` would hold.
+fn count(
+    document: &scene::Document,
+    what: ExportWhat,
+    how: (ChannelPacking, bool),
+    stl: bool,
+) -> Counted {
+    let options = ExportOptions {
+        what,
+        ..ExportOptions::default()
+    };
+    let summary = fileio::export::summary(document, &options);
+    if stl {
+        return Counted {
+            summary,
+            print: Arc::new(fileio::stl::check::print_check(document, what)),
+            ..Counted::default()
+        };
+    }
+    let objects = fileio::export::prepare_for(document, &options, fileio::export::Frames::World);
+    let textures = fileio::export::textures::plan(
+        document,
+        &objects,
+        TextureFormat::Png,
+        "model",
+        how.0,
+        how.1,
+    );
+    Counted {
+        summary,
+        textures,
+        ..Counted::default()
+    }
 }

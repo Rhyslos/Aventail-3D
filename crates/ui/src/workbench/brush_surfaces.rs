@@ -2,20 +2,90 @@
 //! first needed, kept while the shape is drawn as it was, and what is
 //! under the mouse in them. A dense shape's takes a second to make and
 //! hundreds of megabytes, so none is made for a shape the mouse isn't
-//! over, and none is kept once its shape is gone.
+//! over, and none is kept once its shape is gone. A heavy one is made away
+//! from the interface thread ([`Preparing`],
+//! [decision 0330](../../../../docs/decisions/0330-long-work-in-the-background.md)):
+//! until it is ready there is nothing under the mouse, and what is worked
+//! out from it waits.
 
 use super::Workbench;
 use super::brushing::Hit;
+use crate::background::Task;
 use crate::drawing::SceneDrawing;
 use glam::{Vec2, Vec3};
 use mesh::Mesh;
 use paint::PaintSurface;
 use scene::ObjectId;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
+use std::time::Duration;
 
 /// By object: the shape and smoothing it was made from, and the surface.
 pub(super) type Surfaces = HashMap<ObjectId, (Arc<Mesh>, mesh::Hardness, Arc<PaintSurface>)>;
+
+/// From this many polygons a surface is made on another thread: fewer take
+/// some tens of milliseconds at most.
+const HEAVY_FROM: usize = 40_000;
+
+/// Heavy surfaces being made, one at a time for each object.
+#[derive(Debug)]
+pub(super) struct Preparing {
+    under_way: HashMap<ObjectId, (Arc<Mesh>, mesh::Hardness, Task<PaintSurface>)>,
+    /// How many polygons are heavy ([`HEAVY_FROM`]). Tests of everything
+    /// else have every surface made at once.
+    pub(super) heavy_from: usize,
+    /// The drawing and revision every surface wanted was last ready for.
+    ready_for: Option<(u64, u64)>,
+}
+
+impl Default for Preparing {
+    fn default() -> Self {
+        Self {
+            under_way: HashMap::new(),
+            heavy_from: if cfg!(test) { usize::MAX } else { HEAVY_FROM },
+            ready_for: None,
+        }
+    }
+}
+
+impl Preparing {
+    /// Whether any surface is being made.
+    pub(super) fn busy(&self) -> bool {
+        !self.under_way.is_empty()
+    }
+
+    /// How far along the longest-running is known to be: how long ago it
+    /// was started.
+    pub(super) fn age(&self) -> Option<Duration> {
+        self.under_way.values().map(|(.., task)| task.age()).max()
+    }
+}
+
+/// A shape using a material, for working paint out on it away from the
+/// interface thread: its surface is made there if it isn't known yet.
+#[derive(Debug, Clone)]
+pub(super) struct PaintedShape {
+    pub(super) id: ObjectId,
+    pub(super) mesh: Arc<Mesh>,
+    pub(super) hardness: mesh::Hardness,
+    /// Its slots with that material.
+    pub(super) slots: Vec<u32>,
+    pub(super) surface: Option<Arc<PaintSurface>>,
+}
+
+impl PaintedShape {
+    /// Whether `other` is the same shape with the same slots (whatever its
+    /// smoothing, which moves no paint).
+    pub(super) fn lies_as(&self, other: &Self) -> bool {
+        self.id == other.id && Arc::ptr_eq(&self.mesh, &other.mesh) && self.slots == other.slots
+    }
+
+    /// Its surface, made now if need be.
+    pub(super) fn surface(&mut self) -> Arc<PaintSurface> {
+        let made = || Arc::new(PaintSurface::shaded(&self.mesh, self.hardness));
+        Arc::clone(self.surface.get_or_insert_with(made))
+    }
+}
 
 impl Workbench {
     /// Object `id`'s shape as the brush sees it, shaded smooth where
@@ -32,7 +102,7 @@ impl Workbench {
                 Arc::clone(surface)
             }
             _ => {
-                let surface = Arc::new(PaintSurface::shaded(mesh, *hardness));
+                let surface = self.make_surface(id, mesh, *hardness);
                 self.brushing
                     .surfaces
                     .insert(id, (Arc::clone(mesh), *hardness, Arc::clone(&surface)));
@@ -70,11 +140,210 @@ impl Workbench {
         {
             return Some(Arc::clone(surface));
         }
-        let surface = Arc::new(PaintSurface::shaded(&mesh, hardness));
+        let surface = self.make_surface(id, &mesh, hardness);
         self.brushing
             .real_surfaces
             .insert(id, (mesh, hardness, Arc::clone(&surface)));
         Some(surface)
+    }
+
+    /// The surface of `mesh`: the one being made for it, waited for, or a
+    /// new one.
+    fn make_surface(
+        &mut self,
+        id: ObjectId,
+        mesh: &Arc<Mesh>,
+        hardness: mesh::Hardness,
+    ) -> Arc<PaintSurface> {
+        let same = |(m, h, _): &(Arc<Mesh>, mesh::Hardness, Task<PaintSurface>)| {
+            Arc::ptr_eq(m, mesh) && *h == hardness
+        };
+        if self.brushing.preparing.under_way.get(&id).is_some_and(same)
+            && let Some((.., task)) = self.brushing.preparing.under_way.remove(&id)
+            && let Some(Ok(surface)) = task.finished(Duration::from_secs(600))
+        {
+            return Arc::new(surface);
+        }
+        Arc::new(PaintSurface::shaded(mesh, hardness))
+    }
+
+    /// Whether the surface of `mesh` can be had without holding the window
+    /// up; if not, it is being made from now on.
+    pub(super) fn surface_ready(
+        &mut self,
+        id: ObjectId,
+        mesh: &Arc<Mesh>,
+        hardness: mesh::Hardness,
+        real: bool,
+    ) -> bool {
+        let brushing = &mut self.brushing;
+        let kept = if real {
+            &mut brushing.real_surfaces
+        } else {
+            &mut brushing.surfaces
+        };
+        let has = |m: &Arc<Mesh>, h: &mesh::Hardness| Arc::ptr_eq(m, mesh) && *h == hardness;
+        if mesh.face_count() < brushing.preparing.heavy_from
+            || kept.get(&id).is_some_and(|(m, h, _)| has(m, h))
+        {
+            return true;
+        }
+        if let Some((m, h, task)) = brushing.preparing.under_way.get(&id) {
+            let right = has(m, h);
+            let Some(done) = task.finished(Duration::ZERO) else {
+                // One made for an earlier shape ends first, so a shape that
+                // keeps changing doesn't pile them up.
+                return false;
+            };
+            brushing.preparing.under_way.remove(&id);
+            if right {
+                // One that went wrong is no surface at all: nothing to
+                // paint on, and not tried again until the shape changes.
+                let surface = Arc::new(done.unwrap_or_default());
+                kept.insert(id, (Arc::clone(mesh), hardness, surface));
+                return true;
+            }
+        }
+        let from = Arc::clone(mesh);
+        let task = Task::start(move || PaintSurface::shaded(&from, hardness));
+        brushing
+            .preparing
+            .under_way
+            .insert(id, (Arc::clone(mesh), hardness, task));
+        false
+    }
+
+    /// Object `id`'s real shape as paint lies on it ([`Self::real_surface`])
+    /// and whether it is another than the one drawn.
+    fn real_shape(
+        &self,
+        drawing: &SceneDrawing,
+        id: ObjectId,
+    ) -> Option<(Arc<Mesh>, mesh::Hardness, bool)> {
+        let item = drawing
+            .items
+            .iter()
+            .find(|i| i.id == id && !i.outline && i.cage.is_none())?;
+        let whole = self.drawing.whole(id);
+        let mesh = whole.unwrap_or(&item.drawn);
+        (mesh.face_count() > 0).then(|| (Arc::clone(mesh), item.hardness, whole.is_some()))
+    }
+
+    /// The shown shapes using `material`, their surfaces as far as they are
+    /// known: for work away from the interface thread.
+    pub(super) fn painted_shapes(
+        &self,
+        material: &str,
+        drawing: &SceneDrawing,
+    ) -> Vec<PaintedShape> {
+        let ids = self.document.scene().walk().into_iter().map(|(id, _)| id);
+        ids.filter_map(|id| {
+            let slots = self.slots_of(id, material);
+            if slots.is_empty() {
+                return None;
+            }
+            let (mesh, hardness, real) = self.real_shape(drawing, id)?;
+            let kept = if real {
+                &self.brushing.real_surfaces
+            } else {
+                &self.brushing.surfaces
+            };
+            let surface = kept
+                .get(&id)
+                .filter(|(m, h, _)| Arc::ptr_eq(m, &mesh) && *h == hardness)
+                .map(|(.., surface)| Arc::clone(surface));
+            Some(PaintedShape {
+                id,
+                mesh,
+                hardness,
+                slots,
+                surface,
+            })
+        })
+        .collect()
+    }
+
+    /// Keeps the surfaces of `shapes` made meanwhile, as long as the shapes
+    /// are drawn so.
+    pub(super) fn keep_surfaces(&mut self, shapes: &[PaintedShape]) {
+        for shape in shapes {
+            let Some(surface) = &shape.surface else {
+                continue;
+            };
+            let real = self
+                .drawing
+                .whole(shape.id)
+                .is_some_and(|m| Arc::ptr_eq(m, &shape.mesh));
+            let kept = if real {
+                &mut self.brushing.real_surfaces
+            } else {
+                &mut self.brushing.surfaces
+            };
+            let as_it_is = (Arc::clone(&shape.mesh), shape.hardness, Arc::clone(surface));
+            kept.insert(shape.id, as_it_is);
+        }
+        // What isn't drawn goes again on the next frame.
+        self.brushing.surfaces_for = None;
+    }
+
+    /// Whether the surfaces of every shape that something is worked out
+    /// from now (baked maps' and graph fills' looks at the shape, seams,
+    /// "Why does this look wrong?") are ready; those that aren't are being
+    /// made from now on. Not while a button is held: a shape being dragged
+    /// is another every frame.
+    pub(super) fn surfaces_ready(&mut self, drawing: &SceneDrawing, button_down: bool) -> bool {
+        let now = (drawing.version, self.document.revision());
+        if self.brushing.preparing.ready_for == Some(now) {
+            return true;
+        }
+        let materials = self.materials_looked_at();
+        if materials.is_empty() {
+            return true;
+        }
+        let ids: Vec<ObjectId> = drawing.items.iter().map(|i| i.id).collect();
+        let mut ready = true;
+        for id in ids {
+            let Some((mesh, hardness, real)) = self.real_shape(drawing, id) else {
+                continue;
+            };
+            if mesh.face_count() < self.brushing.preparing.heavy_from
+                || !materials.iter().any(|m| !self.slots_of(id, m).is_empty())
+            {
+                continue;
+            }
+            if button_down {
+                return false;
+            }
+            ready &= self.surface_ready(id, &mesh, hardness, real);
+        }
+        if ready {
+            self.brushing.preparing.ready_for = Some(now);
+        }
+        ready
+    }
+
+    /// The materials whose shapes something is worked out from now.
+    fn materials_looked_at(&self) -> BTreeSet<String> {
+        fn made_from_the_shape(layers: &[paint::Layer]) -> bool {
+            layers.iter().any(|l| {
+                l.graph.is_some()
+                    || l.seam_blend.is_some()
+                    || l.children().is_some_and(|c| made_from_the_shape(c))
+            })
+        }
+        let mut out: BTreeSet<String> = self
+            .document
+            .scene()
+            .paint()
+            .sets()
+            .filter(|(_, set)| self.look_wrong.open || made_from_the_shape(&set.layers))
+            .map(|(material, _)| material.to_string())
+            .collect();
+        out.extend(self.bakes.baked.keys().cloned());
+        if self.paint_layers.bakes.asked || self.seam_tool_on() || self.seam_blend_brush_on() {
+            out.extend(self.paint_layers.material(&self.document));
+        }
+        out
     }
 
     /// The nearest shape under the mouse at `at` (points, in a view of
@@ -121,6 +390,11 @@ impl Workbench {
                 break;
             }
             let item = &drawing.items[n];
+            // A heavy one not ready yet: nothing can be painted until it is
+            // (a shape behind it isn't what the mouse is over).
+            if !self.surface_ready(item.id, &item.drawn, item.hardness, false) {
+                return None;
+            }
             let surface = self.brush_surface(item.id, &(Arc::clone(&item.drawn), item.hardness));
             let Some((t, triangle)) = surface.hit(origin, direction) else {
                 continue;
@@ -151,6 +425,11 @@ impl Workbench {
             return;
         }
         self.brushing.surfaces_for = Some(drawing.version);
+        let shown: BTreeSet<ObjectId> = drawing.items.iter().map(|i| i.id).collect();
+        self.brushing
+            .preparing
+            .under_way
+            .retain(|id, _| shown.contains(id));
         if self.brushing.surfaces.is_empty() && self.brushing.real_surfaces.is_empty() {
             return;
         }
@@ -178,6 +457,8 @@ impl Workbench {
         self.brushing.surfaces.clear();
         self.brushing.real_surfaces.clear();
         self.brushing.surfaces_for = None;
+        self.brushing.preparing.under_way.clear();
+        self.brushing.preparing.ready_for = None;
         held
     }
 }

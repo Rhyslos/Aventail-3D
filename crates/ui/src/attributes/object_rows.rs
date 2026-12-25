@@ -63,6 +63,10 @@ impl AttributesPanel {
         units: Units,
         out: &mut Vec<DocRequest>,
     ) {
+        let primitive = match &self.asked {
+            Some(Command::SetPrimitive { ids, primitive }) if ids.contains(&id) => *primitive,
+            _ => primitive,
+        };
         let mut edited = primitive;
         let mut changed = false;
         egui::Grid::new("attributes_shape")

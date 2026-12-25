@@ -147,6 +147,9 @@ pub fn print_check(document: &Document, what: ExportWhat) -> PrintCheck {
         {
             continue;
         }
+        if mesh::watch::stopped() {
+            break;
+        }
         let Some(shape) = scene.exported_shape(id) else {
             continue;
         };

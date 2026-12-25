@@ -124,6 +124,12 @@ impl Workbench {
     /// With the seam blend brush the seams are shown faintly too, to
     /// stroke along (decision 0294).
     pub(super) fn update_seam_tool(&mut self, drawing: &SceneDrawing) {
+        // The seams of a heavy shape show once it is ready.
+        if (self.seam_blend_brush_on() || self.seam_tool_on())
+            && !self.surfaces_ready(drawing, false)
+        {
+            return;
+        }
         if self.seam_blend_brush_on() {
             let material = self
                 .paint_layers

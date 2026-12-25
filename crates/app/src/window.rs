@@ -131,6 +131,8 @@ struct App {
     /// The save or export being done on another thread (decision 0163),
     /// one at a time for all tabs.
     files: FileJobs,
+    /// The projects and files being read.
+    readings: crate::reading::Readings,
     /// The tab whose save or export it is.
     files_tab: Option<TabId>,
     /// A pen tablet, read every frame (decision 0184).
@@ -434,6 +436,7 @@ impl Starting {
             title: String::new(),
             closing: false,
             files: FileJobs::default(),
+            readings: Default::default(),
             files_tab: None,
             tablet: crate::tablet::Tablet::default(),
             updating: std::mem::take(&mut self.updating),

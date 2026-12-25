@@ -93,6 +93,10 @@ pub(crate) struct AttributesPanel {
     dragging_colour: bool,
     /// A name being typed, for which object.
     name_draft: Option<(ObjectId, String)>,
+    /// The change asked for last while it is still being worked out (set by
+    /// the workbench): its settings are shown rather than the shape's, so a
+    /// drag goes on from the value it has reached.
+    pub(crate) asked: Option<Command>,
     /// The mesh check, run only when the shape changes.
     checker: MeshChecker,
     /// The tool in use (set by the workbench each frame): Extrude and

@@ -137,9 +137,10 @@ impl std::fmt::Debug for CutCache {
     }
 }
 
-/// From this many polygons (the kept shape's and its cutters' together),
-/// the interface works a cut out on another thread, showing the last
-/// result meanwhile (decision 0135, as decision 0035 for heavy shapes).
+/// From this much work ([`CutJob::work`]), the interface works a cut out on
+/// another thread, showing the last result meanwhile (decision 0135, as
+/// decision 0035 for heavy shapes): about 20 ms on the machine it was
+/// measured on.
 pub const CUT_IN_BACKGROUND_FROM: usize = 5_000;
 
 /// Whether an object's cut is ready.
@@ -179,6 +180,14 @@ impl CutJob {
     /// How many polygons go into it: the kept shape's and its cutters'.
     pub fn polygons(&self) -> usize {
         self.kept.face_count() + self.cutters.iter().map(|c| c.1.face_count()).sum::<usize>()
+    }
+
+    /// How much work it is, in polygons gone through: every cutter goes
+    /// through the whole kept shape and itself, so a light shape with many
+    /// cutters is as slow as a heavy one with a single cutter.
+    pub fn work(&self) -> usize {
+        let kept = self.kept.face_count();
+        self.cutters.iter().map(|c| kept + c.1.face_count()).sum()
     }
 
     /// Works the cut out. Slow for heavy shapes: run it away from the
@@ -437,9 +446,7 @@ impl Scene {
         };
         let result = match self.cut_state(id)? {
             CutState::Ready(result) => result,
-            CutState::Needed(job) if job.polygons() < CUT_IN_BACKGROUND_FROM => {
-                self.cut_shape(id)?
-            }
+            CutState::Needed(job) if job.work() < CUT_IN_BACKGROUND_FROM => self.cut_shape(id)?,
             CutState::Needed(_) => return None,
         };
         match result {

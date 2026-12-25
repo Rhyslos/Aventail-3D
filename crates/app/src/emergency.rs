@@ -297,6 +297,11 @@ fn write(folder: &Path, document: &Document) -> Option<PathBuf> {
     autosave::write_emergency_in(folder, &bytes).ok()
 }
 
+/// A copy of `document` as a snapshot: its scene and selection.
+fn copy_of(document: &Document) -> Document {
+    Document::from_scene(document.scene().clone(), document.selection())
+}
+
 /// Keeps the emergency snapshot up to date from the running app, frame by
 /// frame.
 #[derive(Debug)]
@@ -307,6 +312,10 @@ pub struct Snapshots {
     kept: Option<(u64, bool)>,
     /// When the last snapshot was taken.
     taken: Option<Instant>,
+    /// The document when nothing in it was unsaved last: what to rescue if
+    /// the app goes while the first change since is only half in
+    /// ([`Self::half_way`]).
+    saved: Option<Document>,
 }
 
 impl Snapshots {
@@ -316,6 +325,7 @@ impl Snapshots {
             emergency,
             kept: None,
             taken: None,
+            saved: None,
         }
     }
 
@@ -329,6 +339,20 @@ impl Snapshots {
     pub fn take_now(&mut self, document: &Document, unsaved: bool) {
         self.taken = None;
         self.update(document, unsaved, Instant::now());
+    }
+
+    /// Called instead of [`Self::update`] while a change is only half in:
+    /// a shape changed whose paint is still being moved with it (decision
+    /// 0330). A copy made now would keep the one without the other, so the
+    /// last whole state stays the one to rescue; when that is the project
+    /// as it was saved, it is kept from now on. Returns when to look again.
+    pub fn half_way(&mut self) -> Duration {
+        if let Some(saved) = self.saved.take() {
+            self.emergency.keep(Some(saved));
+        }
+        // Whatever comes next is another state than the one kept.
+        self.kept = None;
+        SNAPSHOT_EVERY
     }
 
     /// Called after every frame with the document and whether it has
@@ -345,6 +369,7 @@ impl Snapshots {
             // Saved (or nothing done yet): nothing to rescue.
             self.emergency.keep(None);
             self.kept = Some((revision, false));
+            self.saved = Some(copy_of(document));
             return None;
         }
         if let Some(taken) = self.taken {
@@ -353,9 +378,8 @@ impl Snapshots {
                 return Some(SNAPSHOT_EVERY - since);
             }
         }
-        let scene = document.scene().clone();
-        self.emergency
-            .keep(Some(Document::from_scene(scene, document.selection())));
+        self.emergency.keep(Some(copy_of(document)));
+        self.saved = None;
         self.kept = Some((revision, true));
         self.taken = Some(now);
         None

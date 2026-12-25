@@ -19,6 +19,8 @@
 5. Close the window with **Done**, the **×**, **Enter** or **Esc**.
 6. The list updates as you work. When it says *Nothing found that would spoil a bake*, export.
 
+In a big scene the window first says *Checking the shapes…*, and lists what it found a moment later.
+
 ## What it checks
 
 | Problem | Why it spoils a bake | Fix |

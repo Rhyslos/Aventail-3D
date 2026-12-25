@@ -5,9 +5,12 @@
 
 use super::UvEditor;
 use crate::attributes::channel_view::ChannelView;
+use crate::background::{Task, waits};
 use crate::paint_view::PaintedTexture;
+use paint::Image;
 use scene::Document;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// A painted texture as shown here: which one, the image last given to
 /// egui, and egui's handle.
@@ -141,22 +144,68 @@ impl UvEditor {
             }
             return Some(shown.handle.id());
         }
-        let size = image.size() as usize;
-        let whole = show.image(if step == 1 {
-            egui::ColorImage::from_rgba_unmultiplied([size, size], &image.to_rgba())
-        } else {
-            reduced(image, (0, 0, image.size(), image.size()), step)
-        });
-        let handle = ctx.load_texture("painted texture", whole, egui::TextureOptions::LINEAR);
+        // Another size than shown (a big texture's exact mix in place of its
+        // small copy, say): making the whole picture of a big one takes a
+        // while, so it is made away from the interface thread and the one
+        // shown stays meanwhile.
+        let shown = self
+            .painted
+            .as_ref()
+            .filter(|s| s.key == texture.key && s.show == show)
+            .map(|s| s.handle.id());
+        let next = Next {
+            key: texture.key,
+            show,
+            step,
+            size: image.size(),
+        };
+        if shown.is_some() && image.size() / step >= BIG_PICTURE {
+            if !matches!(&self.painted_next.0, Some((n, ..)) if *n == next) {
+                let of = image.clone();
+                let task = Task::start(move || whole(&of, show, step));
+                self.painted_next.0 = Some((next, image.clone(), task));
+            }
+            // Not waited for: the last picture will do.
+            let done = self
+                .painted_next
+                .0
+                .as_ref()
+                .and_then(|(.., task)| task.finished(waits(Duration::ZERO)));
+            let Some(done) = done else {
+                ctx.request_repaint_after(Duration::from_millis(30));
+                return shown;
+            };
+            // One that went wrong stays as it is, so it is tried again only
+            // for another picture.
+            let Ok(picture) = done else {
+                return shown;
+            };
+            let (_, of, _) = self.painted_next.0.take()?;
+            return Some(self.show_painted(ctx, next, of, picture));
+        }
+        self.painted_next.0 = None;
+        let picture = whole(image, show, step);
+        Some(self.show_painted(ctx, next, image.clone(), picture))
+    }
+
+    /// Shows `picture`, made from `image`, from now on.
+    fn show_painted(
+        &mut self,
+        ctx: &egui::Context,
+        next: Next,
+        image: Image,
+        picture: egui::ColorImage,
+    ) -> egui::TextureId {
+        let handle = ctx.load_texture("painted texture", picture, egui::TextureOptions::LINEAR);
         let id = handle.id();
         self.painted = Some(PaintedShown {
-            key: texture.key,
-            image: image.clone(),
+            key: next.key,
+            image,
             handle,
-            step,
-            show,
+            step: next.step,
+            show: next.show,
         });
-        Some(id)
+        id
     }
 
     /// The name of the material the first shown shape's first polygon
@@ -170,6 +219,40 @@ impl UvEditor {
         let list = scene.material_list(id);
         list.get(slot).or(list.first()).map(|m| m.name.clone())
     }
+}
+
+/// From this many pixels across a picture is made on another thread.
+const BIG_PICTURE: u32 = 1024;
+
+/// A picture being made: of which texture, shown how, `step` times smaller
+/// than its `size`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Next {
+    key: u64,
+    show: Show,
+    step: u32,
+    size: u32,
+}
+
+/// A picture being made, if any, with the image it is of. A copy of the
+/// editor (another tab's) starts without.
+#[derive(Debug, Default)]
+pub(super) struct NextPicture(Option<(Next, Image, Task<egui::ColorImage>)>);
+
+impl Clone for NextPicture {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+/// The whole of `image` as egui takes it.
+fn whole(image: &Image, show: Show, step: u32) -> egui::ColorImage {
+    let size = image.size();
+    show.image(if step == 1 {
+        egui::ColorImage::from_rgba_unmultiplied([size as usize; 2], &image.to_rgba())
+    } else {
+        reduced(image, (0, 0, size, size), step)
+    })
 }
 
 /// The area `x`, `y`, `w` × `h` of `image` shown `step` times smaller:

@@ -875,6 +875,7 @@ Checked: polygons facing the wrong way, edges shared by three polygons, polygons
 Checker
 Checking for unsaved work from last time…
 Checking the mesh…
+Checking the shapes…
 Checking…
 Chip size
 Chips
@@ -1117,6 +1118,7 @@ Couldn't look for a new version ({}). It tries again in a few hours.
 Couldn't make it symmetrical: the shape under the sculpt isn't symmetrical itself ({} points have no partner on the other side). Strokes still mirror in space; Make symmetrical needs a shape built symmetrically.
 Couldn't make the gradient: {}.
 Couldn't make the graph layer: {}.
+Couldn't make the paint layers: {}.
 Couldn't make the shape: {}.
 Couldn't mark the seams: {}.
 Couldn't move the paint: {}.
@@ -1150,6 +1152,7 @@ Count X
 Count Y
 Count Z
 Counted from the first change since the last copy.
+Counting what goes out… You can export without waiting for it.
 Covers what's under it
 Cracks
 Crease
@@ -1781,7 +1784,9 @@ Gear
 General
 Generate
 German (QWERTZ)
+Getting the shape ready to paint on…
 Getting the workbench ready…
+Getting this shape ready to paint on. Try again in a moment.
 Getting {} ready to sculpt…
 GitHub asked to wait a while
 GitHub's answer couldn't be read
@@ -2336,6 +2341,7 @@ Import {} onto {}
 Imported the palette {}.
 Imported {} as the paint layer {} on {}. Display → Surface → Painted shows it.
 Imported {} from {}.
+Importing {}…
 Import…
 In
 In Paint mode the paint tools (brush, eraser, projection, polygon fill, smudge, clone) float along the bottom of the viewport, and in Sculpt mode the sculpt tools. Tick this to have them in the left bar instead, so nothing floats over the view.
@@ -2777,7 +2783,7 @@ Makes soft, cloudy greys: the start of stone, ground, rust and most natural surf
 Makes the mask's soft edge harder
 Makes {}.
 Making it on the model…
-Making the paint layers from their settings…
+Making the paint layers from their settings
 Marine green
 Mark a setting to change in the game
 Mark as seams
@@ -4367,6 +4373,8 @@ Some screens with a variable refresh rate (FreeSync, G-Sync) flicker when the ap
 Some selected objects have more than {} polygons: their UVs aren't drawn.
 Something in the app went wrong making it. Please report it.
 Something in the app went wrong making this ready to draw: {}. It is shown as it was before, or not at all, until it changes. The shape itself is whole. Please report this.
+Something went wrong checking the shapes.
+Something went wrong counting what goes out. You can still export.
 Space
 Space evenly
 Space or a right-click on the canvas adds a box. Drag from a box's dot to another's to connect them; click a box to see its settings here.
@@ -4449,6 +4457,7 @@ Stop editing the level
 Stop exporting into a game project
 Stop looking at it
 Stop making this material with a graph: it shows its own colour again
+Stop reading the file: everything stays as it is
 Stop the animation where it is
 Stop the script
 Stop the script that's running
@@ -4456,8 +4465,12 @@ Stop this project's scripts running on this computer: their commands leave the S
 Stop this shape cutting: it becomes an ordinary shape
 Stop {} (Esc)
 Stop {}: everything stays as it was
+Stop {}: the shape stays as it is shown
+Stop: the layers keep what they show until a setting is changed again
 Stop: the paint stays where it is on the texture, and the change that moved its polygons stays too (Ctrl + Z takes that back)
 Stopped {}: nothing changed.
+Stopped {}: the shape stays as it is shown.
+Stopped: the paint layers keep what they show until a setting is changed again. Ctrl + Z takes the last change back.
 Stopped: the paint stays where it was on the texture. Ctrl + Z takes the change back.
 Stopping the script…
 Straight
@@ -4853,7 +4866,7 @@ The outline as you drew it.
 The outline's colour: near black reads as ink
 The outline's colour; with Limit to a palette, the palette's closest.
 The paint is kept at {} pixels across now. Undo puts it back as it was.
-The paint is still being moved: that starts by itself once it's done.
+The paint is still being worked out: that starts by itself once it's done.
 The paint moved with its polygons (one undo takes both back).
 The painted cage is cleared. Ctrl + Z takes it back.
 The painting blurred, as if squinting at it: only big shapes and colours remain, as from far away in a game
@@ -4921,6 +4934,7 @@ The shape canvas: one leaf drawn with a serrated edge and veins, linked copies t
 The shape carried along the curve: a circle for pipes and cables, a square or rectangle for bars, or another curve for rails and trims (laid flat on its plane, round its pivot)
 The shape has no points to make symmetrical.
 The shape is still being made ready to sculpt: a moment.
+The shape is still being worked out: that starts by itself once it's done.
 The shape is used as a height: white parts high, black parts low.
 The shape itself
 The shape of level {} of its object, made by hand. The viewport shows it only while it is selected (edited), in the object's place; exports write it as that level.
@@ -6048,6 +6062,7 @@ lightmap settings out of range
 line {} holds a number that isn't real
 locked
 locked piece
+looking at the shape
 loose point
 loose points
 m
@@ -6067,6 +6082,7 @@ minute
 mm
 modifier
 moss
+moving
 names are stored for an edit without anchors
 names are stored for edit {}, which isn't there
 names are stored for object {}, which isn't there
@@ -6405,6 +6421,7 @@ your own settings
 {} KB
 {} LOD{}
 {} On Linux, install the missing library with your package manager (for example libxkbcommon-x11-0 and mesa-vulkan-drivers on Ubuntu).
+{} Stopped.
 {} The app closes when it's done.
 {} Try again when it's done.
 {} across {}. Change Cuts and Position in the Attributes panel; Ctrl+Z takes it back.
@@ -6544,6 +6561,7 @@ your own settings
 {} is still being worked out from it. Wait for that, or press Stop in the status bar
 {} is still being worked out: run the script when it's done, or press Stop here.
 {} is still being worked out: wait for it, or press Stop here.
+{} is still being worked out: wait for it, or press Stop in the status bar
 {} is still used in {}. Remove the boxes of it there first (or open them up with Shift + G), then delete it.
 {} is stored with a bevel's settings, which it can't have
 {} is stored with a stretch, which it can't have

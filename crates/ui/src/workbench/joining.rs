@@ -296,6 +296,19 @@ impl Workbench {
         if self.mode == crate::palette::Mode::Points && self.join_curve_ends(true) {
             return;
         }
+        // On a heavy shape it can take seconds (decision 0330).
+        let scene = self.document.scene();
+        let mut selected = self.document.selection().into_iter();
+        if selected.any(|id| scene.may_take_long(id)) {
+            self.do_away(tr("Weld"), Self::weld_selected);
+        } else {
+            self.weld_selected();
+        }
+    }
+
+    /// [`Self::run_weld`], once it is known to be a shape's points or
+    /// polygons that weld.
+    fn weld_selected(&mut self) {
         if self.mode == crate::palette::Mode::Polygons {
             self.run_weld_polygons();
             return;

@@ -10,10 +10,11 @@ use super::{
 };
 use crate::file_work::AfterWork;
 use crate::project;
+use crate::reading::Reading;
 use crate::updates::{self, PendingInstall};
 use eframe::egui;
 use std::time::{Duration, Instant};
-use ui::{FilePurpose, TabId, Workbench, WorkbenchAction};
+use ui::{TabId, Workbench, WorkbenchAction};
 
 impl App {
     /// One frame of the running app.
@@ -77,13 +78,7 @@ impl App {
     /// Carries out `action`, asked for in the tab `tab`.
     fn carry_out(&mut self, tab: TabId, action: WorkbenchAction, ctx: &egui::Context) {
         if let WorkbenchAction::OpenInNewTab { path } = action {
-            let Some(from) = self.tabs.get_mut(tab) else {
-                return;
-            };
-            if let Some(path) = project::which_to_open(from, path, FilePurpose::OpenProjectInNewTab)
-            {
-                project::open_in_new_tab(&mut self.tabs, tab, path);
-            }
+            project::open_in(&mut self.tabs, &mut self.readings, tab, path, true);
             return;
         }
         // What a crash left goes into a tab with nothing to lose.
@@ -102,7 +97,7 @@ impl App {
                 return;
             }
             WorkbenchAction::Open { path } => {
-                project::open_in(&mut self.tabs, tab, path);
+                project::open_in(&mut self.tabs, &mut self.readings, tab, path, false);
                 return;
             }
             WorkbenchAction::DiscardBackups { folder } => {
@@ -191,6 +186,18 @@ impl App {
                     }
                 }
             }
+            WorkbenchAction::Import { path } => {
+                if let Some(path) = project::which_to_import(workbench, path) {
+                    self.readings
+                        .start(&mut self.tabs, tab, Reading::Shapes(path));
+                }
+            }
+            WorkbenchAction::ImportPaintImage { material, path } => {
+                if let Some(path) = project::which_paint_image(workbench, &material, path) {
+                    self.readings
+                        .start(&mut self.tabs, tab, Reading::Picture(path, material));
+                }
+            }
             other => file_action(workbench, other),
         }
     }
@@ -233,7 +240,10 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
-        if self.files.busy() {
+        if !ctx.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
+            self.readings.update(&mut self.tabs);
+        }
+        if self.files.busy() || self.readings.busy() {
             // Look again shortly for the work to be done.
             ctx.request_repaint_after(Duration::from_millis(50));
         }
@@ -305,10 +315,6 @@ pub(super) fn settings_of(workbench: &Workbench) -> Values {
 /// it, for `workbench`.
 fn file_action(workbench: &mut Workbench, action: WorkbenchAction) {
     match action {
-        WorkbenchAction::Import { path } => project::import(workbench, path),
-        WorkbenchAction::ImportPaintImage { material, path } => {
-            project::import_paint_image(workbench, &material, path);
-        }
         WorkbenchAction::ChooseStencil { path } => project::choose_stencil(workbench, path),
         WorkbenchAction::ChooseReference { path } => project::choose_reference(workbench, path),
         WorkbenchAction::ChoosePhoto { path } => project::choose_photo(workbench, path),

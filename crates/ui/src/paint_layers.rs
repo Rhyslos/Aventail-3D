@@ -65,10 +65,6 @@ pub(crate) struct PaintLayersPanel {
     drags: u64,
     /// Whether a slider was being dragged last frame.
     dragging: bool,
-    /// Whether "Making the paint layers…" was shown, so the layers asked
-    /// for are made the next frame (decision 0196's layers are slow on a
-    /// big texture: the note shows while the window waits).
-    pub(crate) making_announced: bool,
     /// Whether the chosen layer's mask is chosen, to paint on, rather
     /// than the layer.
     mask: bool,

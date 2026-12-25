@@ -254,7 +254,7 @@ fn the_real_shapes_surface_goes_when_nothing_is_hidden_any_more() {
     let face = mesh.faces().next().unwrap().0;
     workbench.hidden.faces.insert(ids[0], [face].into());
     workbench.hidden.revision += 1;
-    // Paint follows the whole shape at the next change.
+    // Something is worked out from the whole shape.
     let rename = |harness: &mut H, name: &str| {
         let command = Command::Rename {
             id: ids[0],
@@ -265,6 +265,9 @@ fn the_real_shapes_surface_goes_when_nothing_is_hidden_any_more() {
         harness.run();
     };
     rename(&mut harness, "Half hidden");
+    let workbench = &mut harness.state_mut().workbench;
+    let drawing = Arc::clone(&workbench.drawing.summary().drawing);
+    assert!(workbench.real_surface(&drawing, ids[0]).is_some());
     assert_eq!(real(&harness), 1);
     harness.state_mut().workbench.show_everything();
     rename(&mut harness, "Whole");

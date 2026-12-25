@@ -3,7 +3,8 @@
 //! straight into.
 
 use super::{
-    EXPORT_TITLE, ExportChoice, ExportSection, SECTIONS_NOTE, TargetRequest, plural, thousands,
+    Counting, EXPORT_TITLE, ExportChoice, ExportSection, SECTIONS_NOTE, TargetRequest, plural,
+    thousands,
 };
 use crate::dialog::{self, Badge, Dialog, Section};
 use crate::number_field::NumberField;
@@ -42,15 +43,16 @@ impl Workbench {
         );
         let mut section = self.exporting.section;
         let selected = !self.document.selection().is_empty();
-        let summary = self.export_summary();
         // An STL file (decision 0298) has no textures, but a print check.
+        // Until the numbers are in, the window says it is counting.
+        let (counted, known) = self.counted(ctx);
         let stl = choice.format == ExportFormat::Stl;
-        let textures = if stl {
-            Vec::new()
-        } else {
-            self.export_textures()
+        let print = stl.then_some(counted.print);
+        let textures = counted.textures;
+        let summary = match known {
+            Counting::Done => Ok(counted.summary),
+            how => Err(how),
         };
-        let print = stl.then(|| self.print_check());
         let merge_failed = self.exporting.merge_failed.clone();
         let mut unmerged = false;
         // Graph materials going out (decision 0262): what to know first.
@@ -65,7 +67,7 @@ impl Workbench {
         let engine = self.detected_engine();
         let into = self.target_request(None);
         let fallback = self.fallback_preset();
-        let nothing = summary.objects == 0;
+        let nothing = summary.is_ok_and(|s| s.objects == 0);
         let mut go = false;
         let mut cancel = false;
         let mut bake = false;
@@ -292,7 +294,7 @@ fn general(
     choice: &mut ExportChoice,
     selected: bool,
     (summary, collision, textures, graph_checks): (
-        ExportSummary,
+        Result<ExportSummary, Counting>,
         &str,
         &[fileio::export::TextureReport],
         &[String],
@@ -387,28 +389,47 @@ fn general(
     dialog::divider(ui);
     dialog::heading(ui, tr("What goes out"));
     ui.add_space(2.0);
+    let number = |of: fn(&ExportSummary) -> usize, one, many| match &summary {
+        Ok(summary) => (thousands(of(summary)), plural(of(summary), one, many)),
+        Err(_) => (COUNTING.to_string(), many),
+    };
     dialog::tiles(
         ui,
         &[
-            (
-                thousands(summary.objects),
-                plural(summary.objects, tr("object"), tr("objects")),
-            ),
-            (
-                thousands(summary.triangles),
-                plural(summary.triangles, tr("triangle"), tr("triangles")),
-            ),
-            (
-                thousands(summary.materials),
-                plural(summary.materials, tr("material"), tr("materials")),
-            ),
+            number(|s| s.objects, tr("object"), tr("objects")),
+            number(|s| s.triangles, tr("triangle"), tr("triangles")),
+            number(|s| s.materials, tr("material"), tr("materials")),
         ],
     );
+    if let Err(how) = summary {
+        counting(ui, how);
+    }
     ui.add_space(4.0);
     dialog::help(ui, collision);
     texture_budget(ui, choice, textures);
     graph_check(ui, choice, graph_checks);
     go_there
+}
+
+/// What a number shows while it is being counted.
+pub(super) const COUNTING: &str = "…";
+
+/// The line under the numbers while they aren't known.
+pub(super) fn counting(ui: &mut Ui, how: Counting) {
+    if how == Counting::Failed {
+        dialog::help(
+            ui,
+            tr("Something went wrong counting what goes out. You can still export."),
+        );
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.add(egui::Spinner::new().size(12.0));
+        dialog::help(
+            ui,
+            tr("Counting what goes out… You can export without waiting for it."),
+        );
+    });
 }
 
 /// What to know about the materials made by graphs going out (decision

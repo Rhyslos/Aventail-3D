@@ -30,6 +30,14 @@ Some work took seconds to minutes with the window standing still, nothing said a
 
 **A picture that takes long** (a whole big texture mixed again) isn't a job to stop: a small copy is mixed and shown at once, and the exact one once the setting has been left alone for a moment. A change of a small part of the texture (a stroke) is always mixed exactly, at once.
 
+**Settings and edits of a shape that takes long to work out** (a heavy bevel, or anything under an unwrap): the change is worked out on a copy (`ui`'s `workbench::reworking`) and lands with its shape ready. Dragging a value or a modelling tool, only the newest is worked out next: the view shows the last shape that is ready, as heavy modifiers and booleans do, and the panel the value asked for. The whole drag is one undo step. Let go, and the last value lands when it is ready, in the drag's own step, whatever was done since. A shape counts as slow from 4 000 polygons, when a layer of its edits took over 50 ms, or when an edit lays UVs out by solving. A boolean's work counts each cutter against the whole shape, so many small cutters go to the background too.
+
+**Layers made from their settings** (gradients, light and shade, smart masks, material layers) and a heavy shape's surface for painting are made there too. The layers join the step of the change that asked for them; a layer whose settings and shapes are the same isn't made again.
+
+**Reading files** (`app`'s `reading`): opening a project, importing an OBJ and a picture for a paint layer. The status bar names the file, with Stop. The project's shapes are worked out there as well, so the first frame has nothing left to do. What was read goes into the tab it was asked for in. Opening at start-up and bringing back a backup stay as they are: there is nothing else to do meanwhile.
+
+**The numbers in a window** (the Export window, the bake check) are worked out from a copy (`ui::background::Answer`): the window opens at once, says it is counting, and only the newest question is worked out.
+
 While work runs:
 
 | What the person does | What happens |
@@ -40,7 +48,8 @@ While work runs:
 | Deletes the object | Turned away, with the reason |
 | Switches tab | The work goes on and lands in its own tab, which stays awake meanwhile |
 | Closes the tab, opens another project, quits | The work ends; nothing of it is kept |
-| Saves or exports | A command: the project as it is, without it. Paint still behind its shape: the save waits, says so, and starts by itself |
+| Saves or exports | A command: the project as it is, without it. Paint or made layers still behind, or a drag's last value still being worked out: the save waits, says so, and starts by itself. While a file is read for this tab: turned away, as during another save |
+| Makes a change in a tab a project is being opened in | Kept: the project opens in a tab of its own instead |
 | A backup or emergency copy is due | The same: none is made of a shape without its paint |
 | Starts another command, or a script | Turned away, with the reason |
 | The work goes wrong | Nothing changes, the status bar says so, and it isn't tried again by itself |
@@ -52,6 +61,9 @@ Made for the project lead (decision 0028):
 - **Stop while paint follows a change** leaves the change and leaves the paint where it was on the texture; Ctrl + Z then takes the change back. (Undoing the change along with the paint would throw away modelling nobody asked to lose.)
 - **Ctrl + Z while a command is worked out** stops it, as the newest thing done.
 - **Changing the same object is turned away,** not queued.
+- **A drag on a slow shape shows the last shape that is ready,** and saving right after waits for the last value.
+- **A brush stroke on a heavy shape that isn't ready to paint on yet** does nothing and says so, instead of the window standing still until it is.
+- **A project opened over one that was changed meanwhile** opens beside it.
 - No new keys or mouse actions.
 
 ## Consequences
@@ -60,4 +72,5 @@ Made for the project lead (decision 0028):
 - Undo steps have numbers (`StepId`), kept through undo and redo.
 - A layer of edits that took over 50 ms to work out is kept when it changes (four an object), so undo and redo of an unwrap are immediate.
 - Tests of everything else wait for the work; those of what happens meanwhile hold it at a gate (`ui`'s `long_work_tests`).
-- Still on the interface thread: working recorded UV edits out again when an edit *below* them changes.
+- An emergency copy made while paint is behind its shape holds the last whole state; a crash at that moment never leaves none.
+- Still on the interface thread: one-off edits on a heavy shape other than Weld and the UV tools (each takes less than a second at 80 000 polygons), loop cuts, slits and the gizmo on a shape with an unwrap above the edit, and curves' settings.

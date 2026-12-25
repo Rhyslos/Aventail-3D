@@ -394,6 +394,8 @@ Hand-painted textures carry their own light: the parts facing the sun are lighte
 
 **Don't want lighting while you paint?** Click the layer's eye to hide it; show it again whenever you like. It's made from its settings on the shape, so it stays right as you keep modelling, and you can't paint into it: a stroke with it chosen goes on a new layer above it.
 
+**On a big texture it takes a few seconds,** as do gradients, smart masks and material layers. They're made in the background: the layer shows what it had until the new one is ready, and the right end of the status bar shows how far it is, with **Stop**. You can paint on other layers meanwhile.
+
 **Round shapes shade smoothly.** Light and shade follows the model's [smoothing](concepts.md#shading-and-normals), the same as the 3D view: a cylinder or a sphere gets a smooth turn from light to shade, not one flat band per side. Edges you've made hard (or that are sharper than the object's smoothing angle) keep a crisp change.
 
 **Why bake light into the texture?** Many stylised games use little or no real-time lighting, so the texture has to show where light falls. Real lights in the game won't move this light and shade: that's what keeps the hand-painted look the same everywhere.

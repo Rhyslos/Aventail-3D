@@ -44,61 +44,54 @@ pub fn smart_mask(sources: &[Source<'_>], mask: &SmartMask) -> Option<Image> {
             )
         });
         let texels = texels::covered(source.surface, source.slots, size);
-        let values = mesh::parallel::in_parallel(texels.len(), |range| {
-            texels[range]
-                .iter()
-                .map(|t| {
-                    let curve = edges.as_ref().map_or(0.5, |e| e.at(t.at));
-                    let outer = ((curve - 0.5) * 2.0).max(0.0);
-                    let inner = ((0.5 - curve) * 2.0).max(0.0);
-                    let size = diagonal * mask.noise_size.max(0.005);
-                    let raw = match mask.kind {
-                        SmartKind::Edges => outer,
-                        SmartKind::Cavities => inner,
-                        // Edges broken into chips: fine noise cuts gaps
-                        // into the band and scatters flecks past it.
-                        SmartKind::Wear => {
-                            let chips = noise(t.at / (size * 0.4), mask.seed.wrapping_add(101));
-                            outer * (0.4 + 1.2 * chips) + (chips - 0.75).max(0.0)
-                        }
-                        // Creases, and the lower part of the object up to
-                        // the amount, fading upward.
-                        SmartKind::Dirt => {
-                            let h = (t.at.z - lo.z) / (hi.z - lo.z).max(1e-6);
-                            let low = ramp(1.0 - h, 1.0 - mask.amount);
-                            inner.max(low * (0.6 + 0.4 * (1.0 - t.shading.z.abs())))
-                        }
-                        // Blotches from edges and creases, spread by the
-                        // amount, with streaks running down the sides.
-                        SmartKind::Rust => {
-                            let start = outer.max(inner);
-                            let blotch = noise(t.at / (size * 1.5), mask.seed.wrapping_add(202));
-                            let stretched = Vec3::new(t.at.x, t.at.y, t.at.z * 0.15) / size;
-                            let streak = noise(stretched, mask.seed.wrapping_add(303));
-                            let sides = 1.0 - t.shading.z.abs();
-                            (start + (blotch - 0.5) * mask.amount * 2.0)
-                                .max((streak - 0.55) * 2.0 * sides * mask.amount * 2.0)
-                        }
-                        // Straight up 1, sideways 0: shown above 1 − amount.
-                        SmartKind::FacingUp => ramp(t.shading.z, 1.0 - mask.amount),
-                        SmartKind::Height => {
-                            let h = (t.at.z - lo.z) / (hi.z - lo.z).max(1e-6);
-                            ramp(h, mask.amount)
-                        }
-                    };
-                    let n = noise(t.at / (diagonal * mask.noise_size.max(0.005)), mask.seed);
-                    let v = raw + (n - 0.5) * mask.noise;
-                    let w = 0.5 * mask.softness.max(0.02);
-                    let shown = smoothstep(0.5 - w, 0.5 + w, v);
-                    (t.x, t.y, shown)
-                })
-                .collect::<Vec<_>>()
-        });
-        for part in values {
-            for (x, y, v) in part {
-                let g = (v * 255.0).round() as u8;
-                image.set_pixel(x, y, [g, g, g, 255]);
-            }
+        let values = crate::each_texel(&texels, |t| {
+            let curve = edges.as_ref().map_or(0.5, |e| e.at(t.at));
+            let outer = ((curve - 0.5) * 2.0).max(0.0);
+            let inner = ((0.5 - curve) * 2.0).max(0.0);
+            let size = diagonal * mask.noise_size.max(0.005);
+            let raw = match mask.kind {
+                SmartKind::Edges => outer,
+                SmartKind::Cavities => inner,
+                // Edges broken into chips: fine noise cuts gaps
+                // into the band and scatters flecks past it.
+                SmartKind::Wear => {
+                    let chips = noise(t.at / (size * 0.4), mask.seed.wrapping_add(101));
+                    outer * (0.4 + 1.2 * chips) + (chips - 0.75).max(0.0)
+                }
+                // Creases, and the lower part of the object up to
+                // the amount, fading upward.
+                SmartKind::Dirt => {
+                    let h = (t.at.z - lo.z) / (hi.z - lo.z).max(1e-6);
+                    let low = ramp(1.0 - h, 1.0 - mask.amount);
+                    inner.max(low * (0.6 + 0.4 * (1.0 - t.shading.z.abs())))
+                }
+                // Blotches from edges and creases, spread by the
+                // amount, with streaks running down the sides.
+                SmartKind::Rust => {
+                    let start = outer.max(inner);
+                    let blotch = noise(t.at / (size * 1.5), mask.seed.wrapping_add(202));
+                    let stretched = Vec3::new(t.at.x, t.at.y, t.at.z * 0.15) / size;
+                    let streak = noise(stretched, mask.seed.wrapping_add(303));
+                    let sides = 1.0 - t.shading.z.abs();
+                    (start + (blotch - 0.5) * mask.amount * 2.0)
+                        .max((streak - 0.55) * 2.0 * sides * mask.amount * 2.0)
+                }
+                // Straight up 1, sideways 0: shown above 1 − amount.
+                SmartKind::FacingUp => ramp(t.shading.z, 1.0 - mask.amount),
+                SmartKind::Height => {
+                    let h = (t.at.z - lo.z) / (hi.z - lo.z).max(1e-6);
+                    ramp(h, mask.amount)
+                }
+            };
+            let n = noise(t.at / (diagonal * mask.noise_size.max(0.005)), mask.seed);
+            let v = raw + (n - 0.5) * mask.noise;
+            let w = 0.5 * mask.softness.max(0.02);
+            let shown = smoothstep(0.5 - w, 0.5 + w, v);
+            (t.x, t.y, shown)
+        })?;
+        for (x, y, v) in values {
+            let g = (v * 255.0).round() as u8;
+            image.set_pixel(x, y, [g, g, g, 255]);
         }
     }
     Some(image)

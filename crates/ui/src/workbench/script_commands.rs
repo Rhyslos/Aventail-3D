@@ -213,6 +213,7 @@ impl Workbench {
             if let Some(command) = self.find_command(&run.key) {
                 let replaces = if landed {
                     self.paint_goes_back(self.document.last_step());
+                    self.making.went_back = true;
                     self.document.undo();
                     Some(self.live_after(&run, true))
                 } else {
@@ -300,6 +301,7 @@ impl Workbench {
         };
         if live.landed {
             self.paint_goes_back(self.document.last_step());
+            self.making.went_back = true;
         }
         if live.landed && self.document.undo().is_none() {
             return;

@@ -260,6 +260,15 @@ impl History {
         self.trim();
     }
 
+    /// The edits of step `number`, if it can be undone.
+    pub(crate) fn edits_of(&self, number: u64) -> &[Edit] {
+        self.undo
+            .iter()
+            .rev()
+            .find(|k| k.step.number.0 == number)
+            .map_or(&[], |k| &k.step.edits)
+    }
+
     /// The edits of the last step that can be undone.
     pub(crate) fn last_edits_made(&self) -> &[Edit] {
         self.undo.back().map_or(&[], |k| &k.step.edits)

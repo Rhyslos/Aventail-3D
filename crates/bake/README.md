@@ -29,6 +29,7 @@ Maps baked from a shape itself, for the texture painter ([decision 0192](../../d
 - `material` (decision 0210): a material layer's colour, roughness and metal (`MadeMaterial`), its 2D pattern laid on from X, Y and Z by facing.
 - `smart_mask` (decision 0195): a smart mask's pixels from the shape (curvature for edges and cavities, facing, height; wear, dirt and rust from curvature, height and extra noise, [decision 0209](../../docs/decisions/0209-wear-dirt-and-rust-masks.md)), with 3D value noise and a smoothstep border; see-through off the polygons.
 - `lighting` (decision 0196): a light-and-shade layer's pixels: each texel lit by how its shading normal faces the sun, shadows by rays toward it (`Rays`), light to shade colours.
+- `each_texel`: the loop the made layers share, over the cores, saying how far it is and stopping when asked (`mesh::watch`, [decision 0330](../../docs/decisions/0330-long-work-in-the-background.md)); a stopped layer is `None`.
 - `id_colour`: a clear colour per material slot (hues a golden-ratio turn apart).
 
 Tests in `src/tests.rs`: position and normals, occlusion open on a lone cube and dark where two boxes meet, curvature on edges and grey on faces, light and edges smooth round an eight-sided cylinder, ID colours, thin against thick, rays, uncovered texels and an empty shape.

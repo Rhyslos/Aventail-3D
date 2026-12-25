@@ -14,6 +14,7 @@ pub mod guide;
 pub mod memory;
 pub mod platform;
 pub mod project;
+pub mod reading;
 pub mod settings_file;
 pub mod tablet;
 pub mod tabs;

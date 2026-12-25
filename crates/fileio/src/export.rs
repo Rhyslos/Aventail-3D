@@ -785,6 +785,8 @@ pub fn prepare_for(
                 .iter()
                 .any(|s| *s == *id || scene.is_inside(*id, *s)),
         })
+        // (A count for the Export window, stopped for a newer one.)
+        .take_while(|_| !mesh::watch::stopped())
         .filter_map(|(id, _)| exported(scene, id, Mat4::IDENTITY, options, frames))
         .collect()
 }
@@ -809,6 +811,9 @@ pub fn summary(document: &Document, options: &ExportOptions) -> ExportSummary {
                 .any(|s| *s == id || scene.is_inside(id, *s))
         {
             continue;
+        }
+        if mesh::watch::stopped() {
+            break;
         }
         let Some(shape) = scene.exported_shape(id) else {
             continue;

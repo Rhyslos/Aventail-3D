@@ -6,6 +6,7 @@
 //! (decision 0163), and the report to the workbench afterwards.
 
 use crate::branding::{APP_NAME, PROJECT_EXTENSION};
+use crate::reading::{Reading, Readings};
 use fileio::on_disk::OnDisk;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -407,7 +408,7 @@ pub fn tab_with(tabs: &ui::SceneTabs, path: &Path) -> Option<ui::TabId> {
 }
 
 /// Goes to the tab `open`, which has the project at `path` open already.
-fn go_to_its_tab(tabs: &mut ui::SceneTabs, open: ui::TabId, path: &Path) {
+pub(crate) fn go_to_its_tab(tabs: &mut ui::SceneTabs, open: ui::TabId, path: &Path) {
     tabs.switch_to(open);
     tabs.active_mut().set_note(trf!(
         "{} is open already: this is its tab.",
@@ -423,23 +424,31 @@ fn file_name(path: &Path) -> String {
     )
 }
 
-/// Opens the project at `path` (or one chosen now) in the tab `tab`, in
-/// place of what it has; or, when another tab has that project open, goes
-/// there instead, so that no two tabs save over each other.
-pub fn open_in(tabs: &mut ui::SceneTabs, tab: ui::TabId, path: Option<PathBuf>) {
+/// Reads the project at `path` (or one chosen now) into the tab `tab`, in
+/// place of what it has, or into a new tab (`new_tab`); or, when another
+/// tab has that project open, goes there instead, so that no two tabs save
+/// over each other.
+pub fn open_in(
+    tabs: &mut ui::SceneTabs,
+    readings: &mut Readings,
+    tab: ui::TabId,
+    path: Option<PathBuf>,
+    new_tab: bool,
+) {
     let Some(workbench) = tabs.get_mut(tab) else {
         return;
     };
-    let Some(path) = which_to_open(workbench, path, FilePurpose::OpenProject) else {
+    let purpose = if new_tab {
+        FilePurpose::OpenProjectInNewTab
+    } else {
+        FilePurpose::OpenProject
+    };
+    let Some(path) = which_to_open(workbench, path, purpose) else {
         return;
     };
-    match tab_with(tabs, &path).filter(|open| *open != tab) {
+    match tab_with(tabs, &path).filter(|open| new_tab || *open != tab) {
         Some(open) => go_to_its_tab(tabs, open, &path),
-        None => {
-            if let Some(workbench) = tabs.get_mut(tab) {
-                open_from(workbench, path);
-            }
-        }
+        None => readings.start(tabs, tab, Reading::Project { path, new_tab }),
     }
 }
 
@@ -578,9 +587,9 @@ pub fn export_to(workbench: &mut Workbench, request: &ui::ExportRequest, path: P
     report_exported(workbench, request, path, result);
 }
 
-/// Imports a file into the workbench's scene: `path`, or the one the user
-/// chooses.
-pub fn import(workbench: &mut Workbench, path: Option<PathBuf>) {
+/// The file to import into the workbench's scene: `path`, or the one the
+/// user chooses. `None` as for [`which_to_open`].
+pub fn which_to_import(workbench: &mut Workbench, path: Option<PathBuf>) -> Option<PathBuf> {
     let path = match path {
         Some(path) => path,
         None => {
@@ -596,23 +605,28 @@ pub fn import(workbench: &mut Workbench, path: Option<PathBuf>) {
             }
             match ask(|| dialog.pick_file()) {
                 Asked::Chosen(path) => path,
-                Asked::Closed => return,
+                Asked::Closed => return None,
                 Asked::NoWindow => {
                     workbench.file_window_missing(
                         FilePurpose::Import,
                         typed_start(folder.as_deref(), None),
                     );
-                    return;
+                    return None;
                 }
             }
         }
     };
-    import_from(workbench, &path);
+    Some(path)
 }
 
-/// Imports an image as a paint layer on the texture set of `material`
-/// (decision 0177): `path`, or the one the user chooses.
-pub fn import_paint_image(workbench: &mut Workbench, material: &str, path: Option<PathBuf>) {
+/// The image to import as a paint layer on the texture set of `material`
+/// (decision 0177): `path`, or the one the user chooses. `None` as for
+/// [`which_to_open`].
+pub fn which_paint_image(
+    workbench: &mut Workbench,
+    material: &str,
+    path: Option<PathBuf>,
+) -> Option<PathBuf> {
     let path = match path {
         Some(path) => path,
         None => {
@@ -628,7 +642,7 @@ pub fn import_paint_image(workbench: &mut Workbench, material: &str, path: Optio
             }
             match ask(|| dialog.pick_file()) {
                 Asked::Chosen(path) => path,
-                Asked::Closed => return,
+                Asked::Closed => return None,
                 Asked::NoWindow => {
                     workbench.file_window_missing(
                         FilePurpose::PaintImage {
@@ -636,15 +650,12 @@ pub fn import_paint_image(workbench: &mut Workbench, material: &str, path: Optio
                         },
                         typed_start(folder.as_deref(), None),
                     );
-                    return;
+                    return None;
                 }
             }
         }
     };
-    match fileio::image_file::open_image(&path) {
-        Ok(image) => workbench.import_paint_image(&path, material, &image),
-        Err(why) => workbench.import_failed(&path, &why),
-    }
+    Some(path)
 }
 
 /// Reads a picture for projection painting (decision 0186): `path`, or
@@ -1390,30 +1401,6 @@ pub fn load_preset(workbench: &mut Workbench, path: Option<PathBuf>) {
     }
 }
 
-/// Imports the OBJ file at `path` and reports back. Too large a file is
-/// refused before it is read.
-pub fn import_from(workbench: &mut Workbench, path: &Path) {
-    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    if size > fileio::limits::MAX_UNPACKED {
-        return workbench.import_failed(path, ui::text::tr(fileio::limits::TOO_MUCH));
-    }
-    let text = match std::fs::read(path) {
-        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
-        Err(error) => return workbench.import_failed(path, &error.to_string()),
-    };
-    match fileio::obj::read_obj(
-        &text,
-        fileio::export::FileUnits::Metres,
-        fileio::export::UpAxis::Y,
-    ) {
-        Ok(mut import) => {
-            import.colour_from_files(path.parent().unwrap_or(Path::new(".")));
-            workbench.imported(path, import)
-        }
-        Err(error) => workbench.import_failed(path, &error.to_string()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1541,7 +1528,8 @@ mod tests {
     fn add_shape(workbench: &mut Workbench, folder: &Path) {
         let model = folder.join("triangle.obj");
         fileio::project::safe_write(&model, b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n").unwrap();
-        import(workbench, Some(model));
+        let import = crate::reading::read_shapes(&model).unwrap();
+        workbench.imported(&model, import);
         assert!(workbench.has_unsaved_changes(), "{:?}", workbench.note());
     }
 
@@ -1603,7 +1591,9 @@ mod tests {
         let round = folder.join("inner").join("..").join("crate.avtl");
         for asked in [&path, &round] {
             tabs.switch_to(empty);
-            open_in(&mut tabs, empty, Some(asked.clone()));
+            let mut readings = Readings::default();
+            open_in(&mut tabs, &mut readings, empty, Some(asked.clone()), false);
+            assert!(!readings.busy(), "nothing to read");
             assert_eq!(tabs.active_id(), holds, "its tab");
             assert!(tabs.active().note().unwrap().contains("open already"));
             assert!(tabs.active().has_unsaved_changes(), "left as it was");
@@ -1617,7 +1607,9 @@ mod tests {
         assert_eq!(may_save_to(&tabs, holds, &path), Ok(()));
         assert_eq!(may_save_to(&tabs, empty, &folder.join("new.avtl")), Ok(()));
         // Opened again in its own tab, it is read again.
-        open_in(&mut tabs, holds, Some(path.clone()));
+        let mut readings = Readings::default();
+        open_in(&mut tabs, &mut readings, holds, Some(path.clone()), false);
+        readings.wait(&mut tabs);
         assert!(!tabs.active().has_unsaved_changes());
         let _ = std::fs::remove_dir_all(&folder);
     }
@@ -1676,11 +1668,15 @@ mod tests {
         assert!(folder.join("crate.mtl").exists());
         assert_eq!(with_file_extension(folder.join("crate"), "obj"), path);
 
-        let mut second = workbench();
-        import_from(&mut second, &path);
-        assert_eq!(second.document().scene().children(None).len(), 1);
-        import_from(&mut second, &folder.join("missing.obj"));
-        assert_eq!(second.document().scene().children(None).len(), 1);
+        let mut second = ui::SceneTabs::new(workbench());
+        let mut readings = Readings::default();
+        for from in [path, folder.join("missing.obj")] {
+            let tab = second.active_id();
+            readings.start(&mut second, tab, Reading::Shapes(from));
+            readings.wait(&mut second);
+            let scene = second.active().document().scene();
+            assert_eq!(scene.children(None).len(), 1);
+        }
 
         // A game project folder: every save exports there too, named after
         // the project.

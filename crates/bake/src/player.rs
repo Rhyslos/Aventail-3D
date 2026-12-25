@@ -176,7 +176,7 @@ pub fn player_view(mesh: &Mesh, view: &PlayerView) -> BTreeMap<FaceId, Seen> {
                 // the way hides it.
                 let direction = to / distance;
                 let from = middle + direction * (size * 1e-4);
-                if rays.hit(from, direction, distance).is_none() {
+                if !rays.blocked(from, direction, distance) {
                     seen += 1;
                     nearest = nearest.min(distance);
                 }

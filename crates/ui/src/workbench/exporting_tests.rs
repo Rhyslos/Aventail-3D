@@ -938,3 +938,44 @@ fn an_imported_shape_keeps_the_shading_its_file_gives() {
     let object = workbench.document().scene().object(id).unwrap();
     assert_eq!(object.hardness, mesh::Hardness::Marked);
 }
+
+#[test]
+fn the_window_opens_before_its_numbers_are_in() {
+    use crate::background::ANSWER_WAIT;
+    let mut harness = fresh();
+    ANSWER_WAIT.set(std::time::Duration::ZERO);
+    // Opened a frame at a time: with its wheel turning while it counts, the
+    // window doesn't come to rest.
+    main_menu(&harness, "File").click();
+    harness.run();
+    harness.get_by_label("Export…").click();
+    harness.step();
+    harness.step();
+    let counting = |harness: &super::modelling_tests::H| {
+        harness
+            .query_by_label_contains("Counting what goes out")
+            .is_some()
+    };
+    let start = std::time::Instant::now();
+    while counting(&harness) {
+        assert!(start.elapsed().as_secs() < 60);
+        let last = harness.get_all_by_label("Export…").last().unwrap();
+        assert!(!last.accesskit_node().is_disabled(), "it needn't wait");
+        harness.step();
+    }
+    assert!(harness.query_by_label("12").is_some());
+    // Changed: never the old scene's number beside the new one's.
+    let id = harness.state().workbench.document().scene().walk()[0].0;
+    let hide = scene::Command::SetVisible {
+        ids: vec![id],
+        visible: false,
+    };
+    harness
+        .state_mut()
+        .workbench
+        .document_mut()
+        .execute(hide)
+        .unwrap();
+    harness.step();
+    assert!(harness.query_by_label("12").is_none());
+}
