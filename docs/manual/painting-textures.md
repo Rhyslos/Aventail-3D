@@ -100,7 +100,7 @@ Along the bottom left of the view, one row holds what the view and the brush nee
 - **☰**: the view's menus (View, Cameras, Display, Options, Panel) and the navigation picker, for anything not in the buttons beside it.
 - **3D**: which camera the view looks through. It says *3D* for the ordinary perspective view, or the name of a flat one (Top, Front…). The list also has the framing commands.
 - **Lit**: how the model is drawn. It says the [paint preview](#previewing-your-painting) in use (Lit, Unlit, Toon…), or *Wireframe*. The list has Shaded and Wireframe, the previews, and [Seeing it as the player will](#seeing-it-as-the-player-will).
-- **Show**: what is drawn over the model: **Edges**, **Grid** (off as standard while painting), **Cavity**, hard edges, seams, normals, collision and triangles.
+- **Show**: what is drawn over the model: **Edges**, **Grid** (off as standard while painting), **Cavity**, **[Soft corners](viewport-display.md#soft-corners)**, hard edges, seams, normals, collision and triangles.
 
 **The tools**, right after them (above them, when the view is too narrow for one row):
 
@@ -465,7 +465,7 @@ The same texture looks different under different light, and a game may not light
 | **Roughness only**, **Metal only**, **Height only** (listed while the painted material uses the realism channels) | One [realism channel](#realism-channels) as greys (for height, mid-grey is flat, lighter raised, darker sunk). | Finding where you painted roughness, metal or bumps by mistake. |
 | **Glow only** | The glow, its colour on black. | Seeing exactly where the surface gives off light. |
 
-The button shows the preview's name while it isn't Lit (*Shaded · Unlit*, say), and the choice is remembered. [Cavity](viewport-display.md#cavity) is left off in every preview but Lit, since it would darken what they show.
+The button shows the preview's name while it isn't Lit (*Shaded · Unlit*, say), and the choice is remembered. [Cavity](viewport-display.md#cavity) and [Soft corners](viewport-display.md#soft-corners) are left off in every preview but Lit, since they would darken what they show.
 
 **Why check values and squint?** A picture reads first by its lights and darks, then by its big shapes; small details and colour come last. Painters have always squinted at their work to see it that way. If your model's parts melt together in Value check or Squint, it will look muddy in the game too, however nice the details.
 
@@ -482,12 +482,16 @@ These are the **realism channels**. To use them, tick **Realism channels** in th
 
 - **The brush and the fill tool** get **Roughness**, **Metal**, **Glow** and **Height** rows in the **Paint** tab. Each ticked one is painted with its value wherever you paint the colour, as in Substance Painter. Roughness (50%) and Metal (0%) are ticked to start with, so paint lays down paint-like, non-metal surface; untick a channel to leave it as it is under the brush. Untick **Colour** (the first row, in the **Lays down** section) to paint only the ticked channels and leave the colours alone: a glossy wet patch with Roughness alone, or rivets with Height alone. The eraser takes away every channel. Smudge, blur and the other effect brushes change only the colour.
 - **Fill layers** get the same rows: tick a channel for the layer to change it, and set its value. A *Steel* fill might be grey, Roughness 30%, Metal 100%; a *Rust* fill above it with a mask: orange-brown, Roughness 90%, Metal 0%. With the realism channels on, the tick beside a fill layer's **Colour** turns its colour off, so it changes only its channels, for example a clear coat that makes everything under it shinier.
-- **Glow strength** (under the chosen layer's settings) makes the whole material's glow brighter than its colour: 1 is as painted, up to 16. A game shows a glow above 1 brighter than white, so a screen, lamp or lava can bloom. The views show it brighter too, and a glTF export carries it (as `KHR_materials_emissive_strength`, which Godot, Unity's glTFast and Unreal Engine read).
+- **Glow strength** (under the chosen layer's settings) makes the whole material's glow brighter than its colour: 1 is as painted, up to 16. A game shows a glow above 1 brighter than white, so a screen, lamp or lava can [bloom](concepts.md#bloom). The views show it brighter too, and a glTF export carries it (as `KHR_materials_emissive_strength`, which Godot, Unity's glTFast and Unreal Engine read).
 - Each channel mixes like the colour: a layer's opacity, mask, clipping and eye count, but its blend mode doesn't (a channel is always laid on as Normal). Where no layer changes a channel, it is 80% rough, not metal and doesn't glow.
 
 **Painting bumps:** tick **Height** under the brush (75% raises; 25% sinks), and untick **Colour** and the other channels, to paint only bumps: a weld bead along a seam, a row of rivets, a crack. Heights mix like any layer, so a crack painted over a raised panel sinks into it correctly. The full range is half a centimetre, as normal maps suit small detail; model anything bigger.
 
 Choose **Paint preview → Realistic** to see the channels lit, and turn the light round to watch the shine move. **Roughness only**, **Metal only** and **Height only** show one channel as greys, and **Glow only** the glow on black.
+
+**Glow spills round what glows** in the **Realistic**, **Godot** and **Godot toon** previews (and the Material mode's preview when it shows one of them): a soft halo of its colour over whatever is beside it, as a game engine shows bright things when its bloom (Godot calls it *Glow*) is on. **Glow strength** makes it wider and brighter. It's there to judge the glow you paint; it's never written into your textures, and the game's own setting decides how much you'll see there. If the halo hides a detail, use **Lit** or **Glow only** to see the paint alone.
+
+![A dark shape with a blue ring and an orange bar that glow, in the Realistic preview: before, flat bright shapes; now, each with a soft halo of its colour.](../screenshots/2026-12-24-glow.png)
 
 **Show in the views**, at the top of the **Paint** tab, is the quick way to switch: **All** (the whole painting, in the preview you chose), **Colour** (the colours alone, with no light), and with the realism channels on **Rough**, **Metal**, **Height** and **Glow**. Picking **All** again puts back the preview you had before. The UV Editor beside the view shows the same channel. Texture painters work this way because a channel you can't see on its own is easy to get wrong: a stray patch of shine or a bump in the wrong place hides in the full view. The channels are saved with the project and go out with exports (see [Export and import](export-and-import.md)).
 

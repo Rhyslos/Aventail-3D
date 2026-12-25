@@ -208,3 +208,38 @@ fn automatic_is_off_on_a_software_driver_only() {
         assert!(GpuViewport::new(&state).software);
     }
 }
+
+#[test]
+fn soft_corners_reach_the_picture_and_leave_nothing_behind() {
+    // Decision 0316: the view's switch, on the screen's own renderer.
+    let Some(state) = window() else { return };
+    let mut tab = GpuViewport::new(&state);
+    // A ball sunk into a slab: a crease all round it.
+    let cube = mesh::PrimitiveKind::Cube.standard().mesh();
+    let ball = mesh::PrimitiveKind::Sphere.standard().mesh();
+    let scene = Arc::new(SceneDrawing {
+        version: 1,
+        items: vec![
+            item(2, cube, Vec3::new(0.0, 0.0, -80.0)),
+            item(3, ball, Vec3::new(0.0, 0.0, -30.0)),
+        ],
+        ..SceneDrawing::default()
+    });
+    let mut picture = |soft_corners: bool| {
+        let view = ViewportView {
+            soft_corners,
+            ..view(0, &scene, Smoothing::Four, 0)
+        };
+        tab.render(&view).expect("drawn");
+        let image = tab.images[0].as_ref().expect("an image");
+        let device = (&state.device, &state.queue);
+        let picture = render::read_pixels(device.0, device.1, &image.target).expect("read");
+        (picture, image.target.small_bytes())
+    };
+    let (off, none) = picture(false);
+    let (on, held) = picture(true);
+    assert!(none == 0 && held > 0);
+    let darker = off.chunks(4).zip(on.chunks(4)).filter(|(a, b)| a[1] > b[1]);
+    assert!(darker.count() > 100, "the crease is shaded");
+    assert!(picture(false) == (off, 0), "and is as it was without");
+}

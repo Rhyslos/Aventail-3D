@@ -224,6 +224,56 @@ fn the_look_and_show_lists_change_the_sculpts_look() {
     harness.run();
     assert!(!harness.state().workbench.attributes.sculpt.cavity);
     assert!(!last_view(&harness).cavity);
+    // Soft corners in the same list, the same switch as everywhere
+    // (decision 0316).
+    assert!(!last_view(&harness).soft_corners);
+    harness
+        .get_by_label(crate::viewport::chrome::SOFT_CORNERS_ENTRY)
+        .click();
+    harness.run();
+    harness.run();
+    assert!(harness.state().workbench.view_options().soft_corners);
+    assert!(last_view(&harness).soft_corners);
+}
+
+#[test]
+fn every_matcap_is_offered_and_drawn_by_its_own_picture() {
+    use crate::sculpt_tab::SculptLook;
+    let mut harness = sculpting();
+    assert_eq!(last_view(&harness).matcap, Some(0), "clay as standard");
+    let names: Vec<&str> = SculptLook::ALL.iter().map(|look| look.name()).collect();
+    assert_eq!(
+        names,
+        [
+            "Clay",
+            "Red wax",
+            "Pale stone",
+            "Studio clay",
+            "Warm skin",
+            "Lit"
+        ]
+    );
+    for (i, look) in SculptLook::ALL.into_iter().enumerate() {
+        let view = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
+        harness
+            .query_all_by_label(crate::viewport::paint_row::LOOK_LABEL)
+            .find(|n| view.contains_rect(n.rect()))
+            .expect("the Look button")
+            .click();
+        harness.run();
+        // The list is over the view; the Sculpt tab has the same names.
+        harness
+            .query_all_by_label(look.name())
+            .find(|n| view.contains_rect(n.rect()))
+            .expect("in the Look list")
+            .click();
+        harness.run();
+        harness.key_press(egui::Key::Escape);
+        harness.run();
+        assert_eq!(harness.state().workbench.attributes.sculpt.look, look);
+        let want = (look != SculptLook::Lit).then_some(i as u8);
+        assert_eq!(last_view(&harness).matcap, want, "{look:?}");
+    }
 }
 
 #[test]

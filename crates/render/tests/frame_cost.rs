@@ -53,6 +53,7 @@ struct Row {
     camera: Camera,
     grid: bool,
     cavity: bool,
+    soft: bool,
     outline: bool,
 }
 
@@ -67,6 +68,7 @@ fn rows() -> Vec<Row> {
         camera,
         grid: true,
         cavity: false,
+        soft: false,
         outline: false,
     };
     let heavy = |change: fn(&mut MeshDraw)| {
@@ -100,6 +102,12 @@ fn rows() -> Vec<Row> {
         Row {
             cavity: true,
             ..row("  with cavity", heavy(|_| {}), near)
+        },
+        // Milestone 6: against the row above, at most 15% more.
+        Row {
+            cavity: true,
+            soft: true,
+            ..row("  with cavity and soft corners", heavy(|_| {}), near)
         },
         Row {
             cavity: true,
@@ -252,6 +260,7 @@ fn setup(row: &Row, size: [u32; 2]) -> FrameSetup {
     FrameSetup {
         show_grid: row.grid,
         show_cavity: row.cavity,
+        soft_corners: row.soft,
         selection_outline: ([0.9, 0.5, 0.1], if row.outline { 3.0 } else { 0.0 }),
         // Every frame of a row is drawn whole, as when the view moves:
         // what hovering costs over kept surfaces has rows of its own.
@@ -442,6 +451,7 @@ fn frame_cost_check() {
                 camera: hover.camera,
                 grid: true,
                 cavity: false,
+                soft: false,
                 outline: false,
             };
             for (k, keep) in [true, false].into_iter().enumerate() {

@@ -129,6 +129,14 @@ pub struct FrameSetup {
     /// Whether ridges are brightened and creases darkened (cavity,
     /// [decision 0065](../../../docs/decisions/0065-cavity.md)).
     pub show_cavity: bool,
+    /// Whether surfaces are softly darkened where they meet and in deep
+    /// folds (soft corners, or ambient occlusion; decision 0316): worked
+    /// out from the depth image at half the view's size. Off as standard.
+    pub soft_corners: bool,
+    /// Whether painted glow spills softly round itself in the painted
+    /// Realistic and Godot previews, as engines show it (decision 0316).
+    /// On as standard; nothing else ever glows. Off for comparing.
+    pub glow: bool,
     /// Whether the grid and the ground's axis lines are drawn (decision
     /// 0223).
     pub show_grid: bool,
@@ -171,7 +179,7 @@ pub struct FrameSetup {
 
 impl FrameSetup {
     /// The standard switches for `frame`: view 0, faces and grid shown,
-    /// no cavity, edges one pixel wide, no selection outline, what is out
+    /// no cavity or soft corners, edges one pixel wide, no selection outline, what is out
     /// of view left out, heavy meshes drawn simplified from afar, and
     /// heavy views' surfaces kept between frames.
     pub fn new(frame: FrameParams) -> Self {
@@ -180,6 +188,8 @@ impl FrameSetup {
             view: 0,
             show_faces: true,
             show_cavity: false,
+            soft_corners: false,
+            glow: true,
             show_grid: true,
             edge_width: 1.0,
             selection_outline: ([0.0; 3], 0.0),
@@ -292,6 +302,10 @@ pub(crate) struct FrameUniforms {
     shadow_info: [f32; 4],
     /// The soft shadows on the ground: x, y, radius, strength.
     shadows: [[f32; 4]; MAX_SHADOWS],
+    /// Soft corners: x and y turn a depth into a distance from the
+    /// camera, z is a pixel's size in the world at a distance of one, w
+    /// how far they reach in pixels (0: off).
+    soft: [f32; 4],
 }
 
 /// Which way is right and up on screen, in the world, for a view: the
@@ -385,6 +399,7 @@ impl FrameUniforms {
                     [0.0; 4]
                 }
             }),
+            soft: [0.0; 4],
         }
     }
 
@@ -398,6 +413,7 @@ impl FrameUniforms {
             .with_edge_width(setup.edge_width())
             .with_fringe(strip_fringe(setup.frame.look.finish, samples))
             .with_cavity(setup.show_cavity)
+            .with_soft_corners(setup, size)
             .with_grid_shown(setup.show_grid)
     }
 
@@ -411,6 +427,18 @@ impl FrameUniforms {
     /// The same uniforms with cavity on or off.
     fn with_cavity(mut self, shown: bool) -> Self {
         self.lines[2] = if shown { 1.0 } else { 0.0 };
+        self
+    }
+
+    /// The same uniforms with soft corners on or off, for an image of
+    /// `size` pixels.
+    fn with_soft_corners(mut self, setup: &FrameSetup, size: [u32; 2]) -> Self {
+        let flat = setup.frame.flat_height.is_some();
+        self.soft = if setup.soft_corners {
+            soft_terms(setup.frame.view_projection, flat, size)
+        } else {
+            [0.0; 4]
+        };
         self
     }
 
@@ -467,6 +495,52 @@ pub(crate) fn strip_fringe(finish: bool, samples: u32) -> f32 {
 /// The furthest a strip's triangles reach past its width, in pixels.
 pub(crate) const MOST_FRINGE: f32 = 0.9;
 
+/// How far soft corners reach, as a share of the view's height: the same
+/// on screen however far away the shapes are, so a coin and a castle
+/// both get theirs, and a bigger window shows the same picture bigger.
+const SOFT_REACH: f32 = 0.08;
+/// The least and the most they reach, in pixels: a view a few pixels high
+/// still has neighbours to look at, and a huge one doesn't look all over
+/// its images for them.
+const SOFT_REACH_LIMITS: (f32, f32) = (6.0, 160.0);
+
+/// What the shader works soft corners out with, for a view of `size`
+/// pixels: `[x, y, pixel, reach]`. A depth `z` lies `y / (z - x)` from
+/// the camera, along its line of sight, in a perspective view, and
+/// `z * y` in a `flat` one; a pixel is `pixel` wide in the world at a
+/// distance of one (anywhere, in a flat view). All 0, which draws none,
+/// for a camera whose numbers aren't usable.
+fn soft_terms(view_projection: Mat4, flat: bool, size: [u32; 2]) -> [f32; 4] {
+    let row = |i: usize| {
+        let m = view_projection;
+        (
+            Vec3::new(m.x_axis[i], m.y_axis[i], m.z_axis[i]),
+            m.w_axis[i],
+        )
+    };
+    let (up, _) = row(1);
+    let (deeper, from) = row(2);
+    let (away, start) = row(3);
+    let (x, y) = if flat {
+        (0.0, 1.0 / deeper.length())
+    } else {
+        // The depth is `x + y / distance`: the matrix's third row is `x`
+        // times its fourth, and `y` more in the last column.
+        let x = deeper.dot(away) / away.length_squared();
+        (x, from - x * start)
+    };
+    let height = size[1].max(1) as f32;
+    let pixel = 2.0 / (height * up.length());
+    let (least, most) = SOFT_REACH_LIMITS;
+    let reach = (height * SOFT_REACH).clamp(least, most);
+    let usable = [x, y, pixel].iter().all(|v| v.is_finite()) && y != 0.0;
+    if usable {
+        [x, y, pixel, reach]
+    } else {
+        [0.0; 4]
+    }
+}
+
 /// How far around the focus point a flat view's grid reaches, for a view
 /// showing `height` centimetres: past the view's edges, so a flat view's
 /// grid looks endless.
@@ -507,9 +581,9 @@ mod tests {
 
     #[test]
     fn uniforms_match_the_shader_layout() {
-        // Two mat4x4<f32>, seventeen vec4<f32> and sixteen shadows, no
+        // Two mat4x4<f32>, eighteen vec4<f32> and sixteen shadows, no
         // padding.
-        assert_eq!(std::mem::size_of::<FrameUniforms>(), 656);
+        assert_eq!(std::mem::size_of::<FrameUniforms>(), 672);
         assert_eq!(std::mem::size_of::<FrameUniforms>() % 16, 0);
     }
 
@@ -714,6 +788,72 @@ mod tests {
         let u = FrameUniforms::for_setup(&setup, [640, 400], 1);
         assert_eq!((u.lines[1], u.lines[2], u.shadow_info[2]), (0.5, 1.0, 1.0));
         assert_eq!(u.view[3], 1.0);
+    }
+
+    #[test]
+    fn soft_corners_find_distances_and_sizes_again_from_the_camera() {
+        let size = [1280, 800];
+        let view = glam::Vec2::new(1280.0, 800.0);
+        let perspective =
+            tools::Camera::looking_at(Vec3::new(300.0, -400.0, 250.0), Vec3::new(10.0, 0.0, 50.0));
+        let flat = tools::Camera {
+            ortho_height: Some(300.0),
+            ..perspective
+        };
+        for camera in [perspective, flat] {
+            let is_flat = camera.ortho_height.is_some();
+            let m = camera.view_projection(view);
+            let [x, y, pixel, reach] = soft_terms(m, is_flat, size);
+            assert_eq!(reach, 800.0 * SOFT_REACH);
+            for point in [Vec3::ZERO, Vec3::new(50.0, 20.0, 90.0)] {
+                let clip = m * point.extend(1.0);
+                let z = clip.z / clip.w;
+                let found = if is_flat { z * y } else { y / (z - x) };
+                let truly = (point - camera.position).dot(camera.forward());
+                // In a flat view from its near plane, a centimetre on.
+                let near = if is_flat {
+                    tools::camera::NEAR_PLANE
+                } else {
+                    0.0
+                };
+                assert!(
+                    (found + near - truly).abs() < truly.abs() * 1e-3,
+                    "{found} {truly}"
+                );
+                // A step of a pixel's size to the side is a pixel.
+                let across = camera.forward().cross(Vec3::Z).normalize();
+                let step = pixel * if is_flat { 1.0 } else { truly };
+                let beside = m * (point + across * step).extend(1.0);
+                let moved = (beside.x / beside.w - clip.x / clip.w) * 640.0;
+                assert!((moved - 1.0).abs() < 0.01, "{moved}");
+            }
+        }
+        // The reach goes with the view's height, within limits.
+        let reach = |h: u32| soft_terms(perspective.view_projection(view), false, [1280, h])[3];
+        assert_eq!((reach(1), reach(100_000)), SOFT_REACH_LIMITS);
+        assert!(reach(1600) > reach(800));
+        // A camera that isn't one draws none.
+        for broken in [Mat4::ZERO, Mat4::NAN] {
+            assert_eq!(soft_terms(broken, false, size), [0.0; 4]);
+            assert_eq!(soft_terms(broken, true, size), [0.0; 4]);
+        }
+        // Off, as standard, nothing of it reaches the shader.
+        let params = FrameParams {
+            view_projection: perspective.view_projection(view),
+            camera_position: perspective.position,
+            focus: Vec3::ZERO,
+            sky_top: [0.0; 3],
+            sky_horizon: [0.0; 3],
+            ground: [0.0; 3],
+            fine_spacing: None,
+            flat_height: None,
+            grid_plane: GROUND_PLANE,
+            look: FrameLook::default(),
+        };
+        let mut setup = FrameSetup::new(params);
+        assert_eq!(FrameUniforms::for_setup(&setup, size, 4).soft, [0.0; 4]);
+        setup.soft_corners = true;
+        assert!(FrameUniforms::for_setup(&setup, size, 4).soft[3] > 0.0);
     }
 
     #[test]

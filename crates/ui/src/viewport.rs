@@ -882,17 +882,21 @@ impl ViewportPanel {
             };
             view.environment = self.options.environment;
             view.exposure = self.options.exposure.clamp(-MAX_EXPOSURE, MAX_EXPOSURE);
-            // Cavity's shading would change what a preview other than Lit
-            // shows (decision 0198).
-            view.cavity = !self.options.hide_cavity
-                && (view.surface != Surface::Painted || view.paint_preview == PaintPreview::Lit);
+            // Cavity's and soft corners' shading would change what a
+            // preview other than Lit shows (decision 0198).
+            let shaded =
+                view.surface != Surface::Painted || view.paint_preview == PaintPreview::Lit;
+            view.cavity = !self.options.hide_cavity && shaded;
+            view.soft_corners = self.options.soft_corners && shaded;
             view.high_contrast = self.options.high_contrast;
             view.smoothing = self.options.smoothing;
             // Sculpt mode (decision 0304): a matcap, cavity as the Sculpt
-            // tab has it, and no edges over the forms.
+            // tab has it, soft corners as everywhere, and no edges over the
+            // forms.
             if let Some((look, cavity)) = self.sculpting {
                 view.matcap = look.matcap();
                 view.cavity = cavity;
+                view.soft_corners = self.options.soft_corners && (shaded || view.matcap.is_some());
                 view.show_edges = false;
             }
             // The Paint page keeps the model clear of the selection outline
@@ -1173,7 +1177,7 @@ mod tests {
         // must do.)
         let a = a_view();
         type Change = (&'static str, fn(&mut ViewportView));
-        let changes: [Change; 31] = [
+        let changes: [Change; 32] = [
             ("another view", |v| v.slot = 1),
             ("a wider image", |v| v.size_px[0] += 1),
             ("a taller image", |v| v.size_px[1] += 1),
@@ -1206,6 +1210,7 @@ mod tests {
             ("wireframe", |v| v.shading = Shading::Wireframe),
             ("the grid hidden", |v| v.show_grid = !v.show_grid),
             ("cavity", |v| v.cavity = !v.cavity),
+            ("soft corners", |v| v.soft_corners = !v.soft_corners),
             ("the surface", |v| v.surface = Surface::Checker),
             ("a matcap", |v| v.matcap = Some(1)),
             ("the paint preview", |v| {
@@ -1276,7 +1281,7 @@ mod tests {
         };
         let (picture, none) = fields(&body("same_picture"));
         assert!(none.is_empty(), "the picture shows every field");
-        assert_eq!(picture.len(), 33, "every field of the view");
+        assert_eq!(picture.len(), 34, "every field of the view");
         let (surfaces, over) = fields(&body("same_surfaces"));
         assert_eq!(over, ["overlay", "show_edges"]);
         assert_eq!(surfaces.len() + over.len(), picture.len());
@@ -1492,6 +1497,16 @@ mod tests {
         assert_eq!(old.grid_detail, GridDetail::Metre);
         assert!(!old.four_views);
         assert_eq!(old.navigation, NavigationSettings::default());
+        // Soft corners (decision 0316): saved, and off in every file saved
+        // before them.
+        assert!(!old.soft_corners);
+        options.soft_corners = true;
+        let text = ron::to_string(&options).unwrap();
+        assert!(text.contains("soft_corners:true"), "{text}");
+        assert_eq!(ron::from_str::<ViewOptions>(&text).unwrap(), options);
+        let older = text.replace("soft_corners:true,", "");
+        assert!(!ron::from_str::<ViewOptions>(&older).unwrap().soft_corners);
+        assert!(ron::from_str::<ViewOptions>("(soft_corners: Faint)").is_err());
     }
 
     #[test]

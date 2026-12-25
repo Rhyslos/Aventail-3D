@@ -131,9 +131,9 @@ jobs:
         env:
           REQUIRE_GPU: "1"
       # Clean outlines (decision 0318), smooth lines, highlights and
-      # backdrop, and the Smoothing setting changed while tabs and previews
-      # are open (decision 0316).
-      - run: cargo test --locked -p render --test silhouette --test smoothing
+      # backdrop, soft corners and glow, and the Smoothing setting changed
+      # while tabs and previews are open (decision 0316).
+      - run: cargo test --locked -p render --test silhouette --test smoothing --test looks
         env:
           REQUIRE_GPU: "1"
       - run: cargo test --locked -p app --lib smoothing

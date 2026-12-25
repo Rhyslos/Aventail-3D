@@ -1,6 +1,6 @@
 # How shapes are drawn
 
-> Choose how the viewport draws your shapes: solid or only the edges, seen through; whether the edges show on solid shapes; and whether ridges and creases are picked out (Cavity).
+> Choose how the viewport draws your shapes: solid or only the edges, seen through; whether the edges show on solid shapes; whether ridges and creases are picked out (Cavity); and whether surfaces are shaded where they meet (Soft corners).
 
 The same model can be easier to read in different ways. Solid shading shows its form, the way it will look in a game. Seeing the edges shows how it is built: where the polygons are, whether the loops run where you want, and where a shape is too dense or too sparse. A wireframe shows every edge at once, front and back, so you can see inside and behind a shape without orbiting round it.
 
@@ -72,11 +72,23 @@ Under **Surface** in the **Display** menu, **Checker**, **Numbered checker** and
 
 It's **on as standard**. Switch it with **Display → Cavity**, in the viewport's menu line, where it sits with **Show hard edges**, **Show seams**, **Show normals**, **Show collision** and **Show triangles** and **Bake seams**: the things drawn over the surfaces. **Show seams** marks, in orange, where the surface is cut open for its UVs, while editing points, edges or polygons; the UV mode always shows them ([The UV Editor](uv-editor.md)). **Show collision** outlines, in yellow, every object's collision shape, not only the selected objects' ([Collision shapes](collision-shapes.md)). **Show triangles** draws faint lines inside every shape's polygons where the export cuts them into triangles for a game engine ([Triangles](triangulate.md)). **Bake seams** shows, before you bake a normal map, where it will show on the selected objects: **red** where a seam runs along a smoothly shaded edge (the bake shows a thin line there) and **yellow** where a hard edge has no seam (the bake smears the shading across it). The fix for both is the same: put seams on hard edges, and make edges with seams hard, or move the seam ([Seams](seams.md), [Hard and soft edges](concepts.md#shading-and-normals)). Remembered.
 
-![The viewport's Display menu: the three looks, the grid lines, then Cavity and the switches for showing hard edges and normals.](../screenshots/2026-10-14-display-menu.png)
+![The viewport's Display menu: Shaded or Wireframe and Edges, what the surfaces show, the grid lines, then Cavity, Soft corners and the other switches for what is drawn over the shapes.](../screenshots/2026-12-24-display-menu.png)
 
 ![A cube with recessed and raised panels. Left, Cavity off. Right, on: the outer edges catch a light line and the inner corners of the recesses darken.](../screenshots/2026-10-14-cavity.png)
 
 Cavity works in **Shaded**, with or without Edges. **Wireframe** has no surfaces to pick out. It's worked out from the picture on screen, so it looks the same at any distance: zoomed out, a whole crate's details read clearly; zoomed in, the lines stay thin.
+
+## Soft corners
+
+**Soft corners** shades surfaces a little where they meet and in deep folds: where a crate stands on a floor, along the foot of a wall, in an eye socket or under a chin. In a real room less light reaches such places, and our eyes use that to tell what touches what. Without it, pieces that sit together can look as if they float; with it they rest on each other, and a sculpt's forms read from further away. Other programs call it [ambient occlusion](concepts.md#ambient-occlusion). It changes only how the shape looks, never the shape or what's exported.
+
+It's **off as standard**. Tick **Display → Soft corners**, right under Cavity; on the Paint and Sculpt pages it's in the tool row's **Show** list. It's one switch for every page, and it's remembered.
+
+![A few shapes on a slab with a wall behind them. Left, Soft corners off. Right, on: a soft shade where each shape stands and where the floor meets the wall.](../screenshots/2026-12-24-soft-corners.png)
+
+**Cavity or Soft corners?** They go well together. Cavity draws a thin line right on an edge or a crease; Soft corners is a wide, soft shade around it. For flat hard-surface parts Cavity does most; for several pieces standing together, and for sculpts, Soft corners adds the depth.
+
+It shades only your shapes, not the ground's grid (Studio and Dusk lay a soft round shadow there), and it reaches as far on screen whether you look at a coin or a castle. Like Cavity it's left off in every [paint preview](painting-textures.md#previewing-your-painting) but Lit, since it would darken what they show, and Wireframe has no surfaces to shade.
 
 ## Settings
 
@@ -88,6 +100,7 @@ Cavity works in **Shaded**, with or without Edges. **Wireframe** has no surfaces
 | **Paint preview** (the bottom-left button, or **Display** menu, while the surface is Painted) | **Lit**, **Unlit**, **Toon**, **Godot**, **Godot toon**, **Value check** or **Squint**: see [Previewing your painting](painting-textures.md#previewing-your-painting). Remembered. |
 | **See it as the player will** (the bottom-left button, or **Display** menu) | Off (the standard). On: each view shows the model as small as on a player's screen, its pixels enlarged; see [Seeing it as the player will](painting-textures.md#seeing-it-as-the-player-will). Remembered. |
 | **Cavity** (**Display** menu) | On (the standard): ridges brightened and creases darkened. Off: plain shading. Remembered. |
+| **Soft corners** (**Display** menu; the **Show** list on the Paint and Sculpt pages) | Off (the standard). On: surfaces softly shaded where they meet and in deep folds. Remembered. |
 | **Shading** (the bottom-left button, or **Display** menu) | **Shaded**: solid, softly lit surfaces. **Wireframe**: only the edges, seen through the shape. Remembered. |
 | **Edges** (the bottom-left button, or **Display** menu) | Off (the standard): no lines over the surfaces; the selection is outlined. On: every edge drawn clearly in light grey over the surfaces. Ticked by the Points, Edges and Polygons modes while you use them. Remembered as you set it yourself. |
 
@@ -97,8 +110,9 @@ Cavity works in **Shaded**, with or without Edges. **Wireframe** has no surfaces
 |---|---|
 | Choose the look, or tick Edges | Click the button in the viewport's bottom-left corner, or **Display** in the viewport's menu line |
 | Cavity on or off | **Display → Cavity** |
+| Soft corners on or off | **Display → Soft corners** |
 
-There is no key for it yet, so no key is taken from future tools. Ask if you'd like one.
+There is no key for them yet, so no key is taken from future tools. Ask if you'd like one.
 
 ## Tips and common problems
 
@@ -107,6 +121,8 @@ There is no key for it yet, so no key is taken from future tools. Ask if you'd l
 - **Problem:** the view feels slow on an old laptop. **Fix:** try **Settings → Viewport → Smoothing → Off**; it lightens every frame.
 - **Tip:** Cavity shows up small mistakes: a stray edge, a polygon slightly out of line, or a crease where you expected a flat surface all catch a line.
 - **Problem:** Cavity draws lines across a smooth curve. **Why:** the curve is made of few polygons, so it really does turn at each edge. **Fix:** give the shape more sides, or switch Cavity off for that look.
+- **Tip:** to see how pieces of a scene sit together, tick **Soft corners** and look for a shape with no shade under it: it probably isn't touching the one below.
+- **Problem:** with Soft corners on the view feels slow. **Why:** it's worked out afresh for every picture. **Fix:** untick it while you work and tick it to look.
 
 - **Tip:** in a busy scene, Wireframe can get crowded. Hide what you aren't working on first ([Hide and isolate](hide-and-isolate.md)).
 - **Tip:** the Wireframe look only draws edges on screen; it doesn't change the shape or what exports. To make real bars from a shape's edges, for a frame or a cage, use the [Struts](struts.md) modifier.

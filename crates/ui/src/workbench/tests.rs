@@ -1031,7 +1031,9 @@ fn display_menu_and_the_corner_button_choose_the_shading() {
 
 #[test]
 fn cavity_is_on_and_sits_with_hard_edges_in_the_display_menu() {
-    use crate::viewport::chrome::{CAVITY_ENTRY, HARD_EDGES_ENTRY, NORMALS_ENTRY};
+    use crate::viewport::chrome::{
+        CAVITY_ENTRY, HARD_EDGES_ENTRY, NORMALS_ENTRY, SOFT_CORNERS_ENTRY,
+    };
     let mut harness = fresh();
     let on =
         |h: &egui_kittest::Harness<'static, State>| !h.state().workbench.view_options().hide_cavity;
@@ -1047,13 +1049,39 @@ fn cavity_is_on_and_sits_with_hard_edges_in_the_display_menu() {
     harness.get_by_label("Display").click();
     harness.run();
     let cavity = harness.get_by_label(CAVITY_ENTRY).rect();
+    let soft = harness.get_by_label(SOFT_CORNERS_ENTRY).rect();
     let hard = harness.get_by_label(HARD_EDGES_ENTRY).rect();
     let normals = harness.get_by_label(NORMALS_ENTRY).rect();
-    assert!(cavity.bottom() <= hard.top() + 1.0 && hard.top() - cavity.bottom() < 12.0);
+    // Soft corners (decision 0316) right beside it.
+    assert!(cavity.bottom() <= soft.top() + 1.0 && soft.top() - cavity.bottom() < 12.0);
+    assert!(soft.bottom() <= hard.top() + 1.0 && hard.top() - soft.bottom() < 12.0);
     assert!(hard.bottom() <= normals.top() + 1.0);
     harness.get_by_label(CAVITY_ENTRY).click();
     harness.run();
     assert!(!on(&harness));
+}
+
+#[test]
+fn soft_corners_are_off_as_standard_and_the_display_menu_shows_them() {
+    // Decision 0316, the project lead's answer 2.
+    use crate::viewport::chrome::SOFT_CORNERS_ENTRY;
+    let mut harness = fresh();
+    let shown = |h: &egui_kittest::Harness<'static, State>| {
+        let drawn = h.state().renderer.drawn.last().expect("a view drawn");
+        let option = h.state().workbench.view_options().soft_corners;
+        assert_eq!(drawn.soft_corners, option, "the view is drawn with it");
+        option
+    };
+    assert!(!shown(&harness), "off as standard");
+    for want in [true, false] {
+        harness.get_by_label("Display").click();
+        harness.run();
+        harness.get_by_label(SOFT_CORNERS_ENTRY).click();
+        harness.run();
+        harness.key_press(egui::Key::Escape);
+        harness.run();
+        assert_eq!(shown(&harness), want);
+    }
 }
 
 /// Clicks the view dice's `side` in the single view, holding Ctrl if

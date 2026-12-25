@@ -27,6 +27,8 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 
 <a id="cavity"></a>**Cavity** — A way of drawing a model in the viewport that brightens ridges and darkens creases and inner corners, like dust settling in the cracks and light catching the edges. It makes a shape's form read clearly without changing it. See [How shapes are drawn](viewport-display.md#cavity).
 
+<a id="ambient-occlusion"></a>**Soft corners (ambient occlusion)** — A soft shade where surfaces meet and in deep folds, because less of the light from all round reaches in there: under a crate, along the foot of a wall, in an eye socket. It tells the eye what touches what. The viewport can draw it live (**Display → Soft corners**, off as standard; see [How shapes are drawn](viewport-display.md#soft-corners)); the painter can also work it out once and keep it as a [baked map](#uvs-and-texturing), called occlusion there.
+
 **Spiral (helix)** — A curve that goes round and round while climbing along a line, like a spring, a screw thread or a spiral staircase. An extrude bent past one full turn becomes one. See [Spirals](extrude-and-inset.md#spirals-going-round-more-than-once).
 
 **Bridge** — A band of new polygons between two openings (open borders, or two polygons that are removed), like a tube between two holes. See [Connect, Bridge and Weld](connect-bridge-weld.md).
@@ -260,6 +262,8 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 **Metal (metalness)** — Whether a surface is bare metal (100%) or not (0%). Metal reflects in its own colour; other materials show their colour with a thin, colourless shine over it. One of the realism channels.
 
 **Glow (emission)** — Light a surface gives off by itself, as a colour: screens, lamps, lava. One of the realism channels.
+
+<a id="bloom"></a>**Bloom** — The soft halo round very bright things, as if their light spilled over in the eye or the camera. Game engines add it to the finished picture (Godot calls the setting *Glow*). The Realistic and Godot paint previews show it round painted glow. See [Realism channels](painting-textures.md#realism-channels).
 
 **Height (bump)** — How high a surface stands, painted in grey (50% level, lighter raised, darker sunk) for detail too small to model. One of the realism channels.
 
@@ -545,5 +549,5 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 
 <a id="voxel-remesh"></a>**Voxel remesh** — Rebuilding a shape as a brand-new, even surface by filling a grid of [voxels](#objects-and-scenes) with it and wrapping a surface round the inside ones. Pieces that overlap become one, and every polygon comes out about the voxel size. Sculptors use it to merge a block-out made of simple shapes and to even out stretched polygons. See [Remesh for sculpting](remesh-for-sculpting.md) and the [Remesh](remesh.md) modifier.
 
-<a id="matcap"></a>**Matcap** — Short for "material capture": a way of drawing a model as if it were made of one material (clay, wax, stone) lit the same way whichever way you look, so its forms read clearly while you sculpt. It changes only the view, never the model's materials. See [Sculpting](sculpting.md#settings).
+<a id="matcap"></a>**Matcap** — Short for "material capture": a way of drawing a model as if it were made of one material (clay, wax, stone) lit the same way whichever way you look, so its forms read clearly while you sculpt. The app makes its own: clay, red wax, pale stone, studio clay and warm skin. It changes only the view, never the model's materials. See [Sculpting](sculpting.md#settings).
 

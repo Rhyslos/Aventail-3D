@@ -2216,7 +2216,18 @@ fn each_matcap_shows_its_own_material_and_reads_the_forms() {
     let clay = show(&mut renderer, 0, front);
     let wax = show(&mut renderer, 1, front);
     let stone = show(&mut renderer, 2, front);
-    // Clay is warm, wax is red, stone is grey.
+    let studio = show(&mut renderer, 3, front);
+    let skin = show(&mut renderer, 4, front);
+    // Clay is warm, wax is red, stone is grey, studio clay a darker grey
+    // and skin a warmer, redder clay (decision 0316).
+    let warmth = |c: [u8; 4]| i32::from(c[0]) - i32::from(c[2]);
+    assert!(warmth(studio).abs() < 12, "studio clay {studio:?}");
+    assert!(studio[1] + 15 < stone[1], "{studio:?} against {stone:?}");
+    assert!(warmth(skin) > warmth(clay) + 15, "skin {skin:?}");
+    assert!(warmth(skin) + 40 < warmth(wax), "skin {skin:?}");
+    // A number past the last shows the last.
+    assert_eq!(show(&mut renderer, 200, front), skin);
+    assert_eq!(render::MATCAPS, 5);
     assert!(clay[0] > clay[2] + 10, "clay {clay:?}");
     assert!(wax[0] > wax[1] + 60, "wax {wax:?}");
     assert!(
@@ -2419,7 +2430,7 @@ fn each_view_keeps_its_own_placements() {
         .inner
         .set_draws(&gpu.device, &gpu.queue, 0, &[place(glam::Mat4::IDENTITY)]);
     let stats = renderer.render(&gpu.device, &gpu.queue, &target, &FrameSetup::new(frame));
-    assert_eq!(stats.uploaded_bytes, 656, "only the frame's settings");
+    assert_eq!(stats.uploaded_bytes, 672, "only the frame's settings");
     // Picking looks at the view it names, whichever was drawn last
     // (decision 0316: views may differ in what they hold).
     let size = Vec2::new(320.0, 200.0);

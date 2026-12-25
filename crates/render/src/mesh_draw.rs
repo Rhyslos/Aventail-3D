@@ -680,7 +680,7 @@ pub enum SurfaceDraw {
     VertexColours,
     /// A matcap (decision 0304): lit as a small ball of one material seen
     /// from the front, so a sculpt's forms read clearly. `look`: 0 clay,
-    /// 1 red wax, 2 pale stone.
+    /// 1 red wax, 2 pale stone, 3 studio clay, 4 warm skin (`matcaps`).
     Matcap {
         /// Which matcap.
         look: u8,
@@ -727,6 +727,12 @@ pub enum PaintPreview {
 }
 
 impl PaintPreview {
+    /// Whether painted glow spills round itself in it (decision 0316):
+    /// where the light is an engine's, Realistic and both Godot looks.
+    pub fn spreads_glow(self) -> bool {
+        matches!(self, Self::Godot | Self::GodotToon | Self::Realistic)
+    }
+
     /// Its number in the shader.
     fn index(self) -> f32 {
         match self {
@@ -771,7 +777,7 @@ impl SurfaceDraw {
             Self::VertexColours => [5.0, 0.0, 0.0, 0.0],
             Self::Matcap { look, masked } => [
                 6.0,
-                f32::from(look.min(2)),
+                f32::from(look.min(crate::matcaps::MATCAPS - 1)),
                 if masked { 1.0 } else { 0.0 },
                 0.0,
             ],

@@ -21,13 +21,15 @@ What you sculpt is kept in a **Sculpt layer** of the shape's [edit layers](edit-
 
 While you sculpt, the shape is shown as clay (a [matcap](concepts.md#matcap)) with [cavity](concepts.md#cavity) shading, and no edges, so the forms read clearly. Only the view changes: your materials and paint are untouched.
 
+![The same sculpted head in the five materials: Clay, Red wax, Pale stone, Studio clay and Warm skin.](../screenshots/2026-12-24-matcaps.png)
+
 ### The Sculpt page
 
 Sculpt mode's page is as plain as [Paint mode's](painting-textures.md): what you learn on one works on the other.
 
 - **A plain page:** the modelling toolbar, the mode column and the modifiers column step aside, highlights turn a quiet slate grey-blue whatever your accent colour, the selection isn't outlined over the shape, the view shows no names or grid, and it stays one view (a middle click doesn't split it into four). What's left is the shape and what sculpts it. To see the grid, tick **Grid** in the tool row's **Show** list; it's remembered, and it's the same switch as the Paint page's. The layout buttons at the top right and **Esc** leave the page.
 - **The brush bar**, over the top left of the view: the brush (click it for every brush, each with its picture), **Size**, **Strength** and **Spacing** as bars (drag sideways, or click to type), switches for **Symmetry** (with its axes; **L**), the **pen's pressure** and **smoothing** (**D**), and the **Falloff**, **Stroke** and **Alpha** lists. On a narrow view the bar takes two rows.
-- **The tool row**, along the bottom left of the view. First the view's controls, as on the Paint page: **☰** (the view's menus), **3D** (which camera), the look (it names the [matcap](concepts.md#matcap): **Clay**, **Red wax**, **Pale stone** or **Lit**; its list holds them) and **Show** (**Grid**, **Cavity** and the other overlays; sculpts are drawn without edges). Then the tools: **Select** (`Q`), **Move** (`W`), **Rotate** (`R`), **Scale** (`S`), and the brushes with a key: **Draw** (`1`), **Clay strips** (`2`), **Inflate** (`3`), **Crease** (`4`), **Flatten** (`5`), **Grab** (`6`), **Snake hook** (`7`) and **Mask** (`9`). The tool in use is lit.
+- **The tool row**, along the bottom left of the view. First the view's controls, as on the Paint page: **☰** (the view's menus), **3D** (which camera), the look (it names the [matcap](concepts.md#matcap): **Clay**, **Red wax**, **Pale stone**, **Studio clay**, **Warm skin** or **Lit**; its list holds them) and **Show** (**Grid**, **Cavity**, **Soft corners** and the other overlays; sculpts are drawn without edges). Then the tools: **Select** (`Q`), **Move** (`W`), **Rotate** (`R`), **Scale** (`S`), and the brushes with a key: **Draw** (`1`), **Clay strips** (`2`), **Inflate** (`3`), **Crease** (`4`), **Flatten** (`5`), **Grab** (`6`), **Snake hook** (`7`) and **Mask** (`9`). The tool in use is lit.
 - **Select** (`Q`) puts the brush down: a click selects instead of sculpting, which is how you pick another shape to sculpt from the view. Pick a brush (its key or its button) to sculpt again. With **Move**, **Rotate** or **Scale** a drag moves, turns or sizes the selected shape with the gizmo (or only its unmasked part, see [Symmetry and masks](sculpt-symmetry-and-masks.md)).
 - **Edit → Settings → Interface → Paint tools in the left bar** puts the tool buttons in the left bar instead, in Sculpt mode as in Paint mode.
 
@@ -58,8 +60,9 @@ The brush bar holds the settings you change all the time; the **Sculpt** tab hol
 | Strength | How much each dab changes the surface. 30–60% is a good start; lower for gentle shaping. |
 | Spacing | How far apart the brush's dabs are along a stroke, as a share of its radius. 10% gives smooth strokes. |
 | Falloff | How the strength fades from the middle to the rim: **Smooth** for soft forms, **Sharp** and **Spike** for creases and points, **Flat** for an even push. |
-| Look (Sculpt tab, and the tool row's look button) | **Clay**, **Red wax** (glossy, shows small detail) or **Pale stone** (matte), or **Lit**, the app's usual look with your colours. |
+| Look (Sculpt tab, and the tool row's look button) | **Clay** (the standard), **Red wax** (glossy, shows small detail), **Pale stone** (matte), **Studio clay** (a soft, quiet grey) or **Warm skin** (for faces and creatures), or **Lit**, the app's usual look with your colours. Each has a soft light along its far edge, so a form stands clear of what is behind it. |
 | Cavity (Sculpt tab's Look, and the tool row's **Show** list) | Darkens creases and lights ridges. On as standard. |
+| Soft corners (the tool row's **Show** list) | Shades deep folds softly, so sockets, folds and the space under a chin read from further away. Off as standard; the same switch as in the Model mode. See [Soft corners](viewport-display.md#soft-corners). |
 | Stroke and alpha | **Freehand**, **Line** or **Drag a stamp**, and the alpha the brush stamps or drags, with its **Angle** and **Follow the stroke** (see [Sculpt brushes](sculpt-brushes.md#strokes-alphas-and-pens)). |
 | Pen and smoothing (Sculpt tab; switches on the brush bar) | How a pen's pressure changes the size and strength, and smoothing (**D**). |
 | Remesh (Sculpt tab; the voxel size and a **Remesh** button on the brush bar) | The **Voxel size**, **Keep detail** and **Fix holes** of [Remesh for sculpting](remesh-for-sculpting.md) (**Ctrl + R**). |

@@ -1246,6 +1246,7 @@ Dark tiles with a crisp edge; the highlighted one glows
 Dark tiles; the highlighted one gets an accent bar along the edge facing the middle
 Dark to light
 Darken hollows
+Darken surfaces a little where they meet and in deep folds, so pieces sit together and a sculpt's forms read. Only how it looks: nothing about the shape changes. Other programs call it ambient occlusion.
 Darkens creases and lights ridges, so detail reads clearly
 Darkens: good for shadows and dirt (white does nothing)
 Darker
@@ -4327,6 +4328,7 @@ Snapshots
 Soft
 Soft bevels
 Soft clouds, billowy puffs, or sharp ridges.
+Soft corners
 Soft edge
 Soft round
 Soft shadows
@@ -4500,6 +4502,7 @@ Stroke cancelled.
 Stroke cancelled: the UVs are back as they were.
 Struts
 Studio
+Studio clay
 Studio lights
 Style
 Stylised wood
@@ -5278,6 +5281,7 @@ W  R  S
 W, R, S or T, then drag the gizmo
 Warm and cool
 Warm light, cool shade
+Warm skin
 Warmth
 Warning: {}
 Warnings

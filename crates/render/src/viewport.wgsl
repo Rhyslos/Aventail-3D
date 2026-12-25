@@ -54,6 +54,10 @@ struct Frame {
     shadow_info: vec4<f32>,
     // Soft shadows on the ground under objects: x, y, radius, strength.
     shadows: array<vec4<f32>, 16>,
+    // Soft corners (decision 0316): x and y turn a depth into a distance
+    // from the camera (`soft_distance`), z is a pixel's size in the world
+    // at a distance of one, w how far they reach in pixels (0: off).
+    soft: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -133,9 +137,15 @@ fn sky_fs(in: SkyOut) -> SceneOut {
 // steps, whose size in linear light is close to 1.85 times the square
 // root (within a tenth over the backdrops' range).
 fn unbanded(c: vec3<f32>, at: vec2<f32>) -> vec3<f32> {
+    return nudged(c, 0.0, at);
+}
+
+// The same for light laid on a picture about `under` bright.
+fn nudged(c: vec3<f32>, under: f32, at: vec2<f32>) -> vec3<f32> {
     let p = floor(at);
     let noise = fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715)))) - 0.5;
-    return max(c + 1.85 * sqrt(max(c, vec3<f32>(0.0))) * noise / 255.0, vec3<f32>(0.0));
+    let level = 1.85 * sqrt(max(c + vec3<f32>(under), vec3<f32>(0.0)));
+    return max(c + level * noise / 255.0, vec3<f32>(0.0));
 }
 
 fn sky_color(in: SkyOut) -> vec4<f32> {
@@ -428,6 +438,13 @@ fn strip_place(position: vec2<f32>) -> vec2<f32> {
 
 // How much of the pixel at `position` the line's width covers: the
 // overlap of the pixel, half a pixel each way of its middle, with it.
+//
+// A pixel a line or dot covers nothing of is drawn with nothing of its
+// colour, and never left out with `discard`: nothing of a colour laid
+// over a pixel leaves it as it is (and no depth is written with it), but
+// a shader that may discard has to be run before the pixel's depth can
+// be settled, which made a heavy shape's edges a fifth slower and its
+// dots up to two thirds on the software driver.
 fn strip_cover(position: vec2<f32>, line: vec4<f32>) -> f32 {
     if frame.lines.y <= 0.0 {
         return 1.0;
@@ -605,28 +622,39 @@ fn sprite_fs(in: SpriteOut) -> @location(0) vec4<f32> {
     } else {
         cover = dot_cover(in.corner, in.pixel);
     }
-    if cover <= 0.0 {
-        discard;
-    }
     return vec4<f32>(in.color.rgb, in.color.a * cover);
 }
 
 // The axes as strips one pixel wide, one instance a piece: where lines
 // fade their own sides (`frame.lines.y`), as the GPU's own lines can't.
+struct AxisStripOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) color: vec4<f32>,
+    @location(1) world: vec3<f32>,
+    // Its `Strip`'s.
+    @location(2) @interpolate(flat) line: vec4<f32>,
+};
+
 @vertex
 fn axis_strip_vs(
     @builtin(vertex_index) index: u32,
     @location(0) a: vec3<f32>,
     @location(1) color: vec4<f32>,
     @location(2) b: vec3<f32>,
-) -> EdgeOut {
+) -> AxisStripOut {
     let s = strip(axis_clip(a), axis_clip(b), index % 6u, 0.5, 0.0, 0.0, false);
-    var out: EdgeOut;
+    var out: AxisStripOut;
     out.clip = s.clip;
     out.color = color;
     out.world = select(a, b, s.at_b);
     out.line = s.line;
     return out;
+}
+
+@fragment
+fn axis_strip_fs(in: AxisStripOut) -> @location(0) vec4<f32> {
+    let cover = strip_cover(in.clip.xy, in.line);
+    return vec4<f32>(in.color.rgb, in.color.a * ground_fade(in.world) * cover);
 }
 
 // ------------------------------------------------------------- objects ---
@@ -927,10 +955,14 @@ fn mesh_depth_fs(in: FaceOut) {
     }
 }
 
+// The matcaps' pictures, one a layer (decision 0316): each a small ball of
+// one material, drawn by the app when it is first needed (matcaps.rs).
+@group(1) @binding(5) var matcap_images: texture_2d_array<f32>;
+
 // A matcap (decision 0304): the surface lit as if it were a small ball of
-// one material seen from the front, looked up by which way it faces on
-// screen, so forms read clearly whatever the view. The app's own, worked
-// out here: 0 clay, 1 red wax, 2 pale stone.
+// one material seen from the front, looked up in that ball's picture by
+// which way it faces on screen, so forms read clearly whatever the view.
+// `kind` is the picture's layer.
 fn matcap(in: FaceOut, front: bool, kind: f32) -> vec3<f32> {
     let n = select(-normalize(in.normal), normalize(in.normal), front);
     let right = frame.screen_right.xyz;
@@ -939,25 +971,19 @@ fn matcap(in: FaceOut, front: bool, kind: f32) -> vec3<f32> {
     // same everywhere in a flat one.
     let eye = select(normalize(frame.camera.xyz - in.world), normalize(cross(right, up)), frame.view.x > 0.5);
     let v = normalize(vec3<f32>(dot(n, right), dot(n, up), dot(n, eye)));
-    let key = normalize(vec3<f32>(-0.45, 0.6, 0.66));
-    let lit = dot(v, key);
-    let wrap = clamp((lit + 0.4) / 1.4, 0.0, 1.0);
-    let rim = pow(1.0 - max(v.z, 0.0), 3.0);
-    let half_way = normalize(key + vec3<f32>(0.0, 0.0, 1.0));
-    let towards = max(dot(v, half_way), 0.0);
-    var colour: vec3<f32>;
-    if kind < 0.5 {
-        let base = vec3<f32>(0.60, 0.52, 0.44);
-        colour = base * (0.22 + 0.85 * wrap) + vec3<f32>(0.10) * rim + vec3<f32>(0.08) * pow(towards, 12.0);
-    } else if kind < 1.5 {
-        let base = vec3<f32>(0.55, 0.10, 0.07);
-        colour = base * (0.28 + 0.80 * wrap) + vec3<f32>(0.45, 0.14, 0.10) * rim * 0.6 + vec3<f32>(0.35) * pow(towards, 40.0);
-    } else {
-        let base = vec3<f32>(0.68, 0.68, 0.66);
-        colour = base * (0.34 + 0.66 * max(lit, 0.0)) + vec3<f32>(0.05) * rim + vec3<f32>(0.03) * pow(towards, 8.0);
-    }
+    // Turned away from the eye (at a perspective view's edges, on a
+    // smoothly shaded outline): the picture's rim.
+    let outside = length(v.xy);
+    let on_ball = select(v.xy, v.xy / max(outside, 1e-6), v.z < 0.0);
+    let at = vec2<f32>(on_ball.x, -on_ball.y) * MATCAP_BALL + 0.5;
+    let colour = textureSampleLevel(matcap_images, grid_sampler, at, i32(kind + 0.5), 0.0).rgb;
     return colour * select(0.8, 1.0, front);
 }
+
+// The ball's radius in its picture, as a share of the picture's width
+// (`matcaps::BALL`): a little short of half, so that the rim is never
+// mixed with the picture's far side.
+const MATCAP_BALL = 0.484375;
 
 // A painted surface's realism channels (decision 0207): roughness and
 // metal 0 to 1, glow linear light.
@@ -1258,40 +1284,47 @@ fn stored_position(vertex: u32) -> vec3<f32> {
 // Only its sides fade: its ends stop where the edge does, so that edges
 // end to end share the pixels at a joint without covering any twice.
 
-struct EdgeOut {
+// A heavy shape has millions of edges, so their pixels are handed no
+// more than they need: where they are in the world and how strong the
+// edge is there (its colour is the object's), and the line, measured in
+// the image's own pixels from its top left corner.
+struct MeshEdgeOut {
     @builtin(position) clip: vec4<f32>,
-    @location(0) color: vec4<f32>,
-    @location(1) world: vec3<f32>,
-    // Its `Strip`'s.
-    @location(2) @interpolate(flat) line: vec4<f32>,
+    // The place in the world (xyz) and the edge's strength there (w).
+    @location(0) at: vec4<f32>,
+    // The direction across the line (xy), how far along that it lies
+    // (z), and half its width and half a pixel more (w).
+    @location(1) @interpolate(flat) line: vec4<f32>,
 };
 
 @vertex
 fn mesh_wide_line_vs(
     @builtin(vertex_index) index: u32,
     @builtin(instance_index) edge: u32,
-) -> EdgeOut {
+) -> MeshEdgeOut {
     let a = object_world(stored_position(edge_ends[edge * 2u]));
     let b = object_world(stored_position(edge_ends[edge * 2u + 1u]));
     let ca = frame.view_proj * vec4<f32>(a, 1.0);
     let cb = frame.view_proj * vec4<f32>(b, 1.0);
     let s = strip(ca, cb, index % 6u, frame.lines.x * 0.5, 0.0, 0.0, true);
     let world = select(a, b, s.at_b);
-    var out: EdgeOut;
+    var out: MeshEdgeOut;
     out.clip = s.clip;
-    out.color = vec4<f32>(object.edge_color.rgb, object.edge_color.a * density_fade(world, s.here));
-    out.world = world;
-    out.line = s.line;
+    out.at = vec4<f32>(world, object.edge_color.a * density_fade(world, s.here));
+    let across = vec2<f32>(s.line.x, -s.line.y);
+    let middle = max(frame.view.yz, vec2<f32>(1.0, 1.0)) * 0.5;
+    // As good as endlessly wide where strips don't fade their sides.
+    let half = select(s.line.w + 0.5, 1e9, frame.lines.y <= 0.0);
+    out.line = vec4<f32>(across, s.line.z + dot(across, middle), half);
     return out;
 }
 
 @fragment
-fn edge_fs(in: EdgeOut) -> @location(0) vec4<f32> {
-    let cover = strip_cover(in.clip.xy, in.line);
-    if cover <= 0.0 {
-        discard;
-    }
-    return vec4<f32>(in.color.rgb, in.color.a * ground_fade(in.world) * cover);
+fn mesh_edge_fs(in: MeshEdgeOut) -> @location(0) vec4<f32> {
+    // What `strip_cover` works out, for a line at least a pixel wide.
+    let aside = dot(in.clip.xy, in.line.xy) - in.line.z;
+    let cover = clamp(in.line.w - abs(aside), 0.0, 1.0);
+    return vec4<f32>(object.edge_color.rgb, in.at.w * ground_fade(in.at.xyz) * cover);
 }
 
 // Every point of an object as a small round dot: six corners per point,
@@ -1307,9 +1340,6 @@ struct PointOut {
 @fragment
 fn mesh_point_fs(in: PointOut) -> @location(0) vec4<f32> {
     let cover = dot_cover(in.corner, in.pixel);
-    if cover <= 0.0 {
-        discard;
-    }
     return vec4<f32>(in.color.rgb, in.color.a * cover);
 }
 
@@ -1361,7 +1391,17 @@ fn effects_vs(@builtin(vertex_index) index: u32) -> EffectsOut {
 @fragment
 fn effects_fs(in: EffectsOut) -> @location(0) vec4<f32> {
     let p = vec2<i32>(floor(in.clip.xy));
-    let here = textureLoad(facing_image, p, 0);
+    let effect = effects(p, textureLoad(facing_image, p, 0), 0.0);
+    if effect.a <= 0.0 {
+        discard;
+    }
+    return effect;
+}
+
+// Everything laid on pixel `p`, whose facing is `here`, as one colour and
+// how much of it: the soft corners' shade, `soft` strong, then cavity,
+// and over both the selection's outline.
+fn effects(p: vec2<i32>, here: vec4<f32>, soft: f32) -> vec4<f32> {
     // A colour and how much of it, as if drawn one over the other.
     var under = vec4<f32>(0.0);
     if frame.lines.z > 0.5 && facing_is_surface(here) {
@@ -1371,9 +1411,9 @@ fn effects_fs(in: EffectsOut) -> @location(0) vec4<f32> {
     if frame.selection.w > 0.0 {
         over = outline_cover(p, here.b);
     }
-    let cover = 1.0 - (1.0 - under.a) * (1.0 - over);
+    let cover = 1.0 - (1.0 - soft) * (1.0 - under.a) * (1.0 - over);
     if cover <= 0.0 {
-        discard;
+        return vec4<f32>(0.0);
     }
     let colour = under.rgb * under.a * (1.0 - over) + frame.selection.rgb * over;
     return vec4<f32>(colour / cover, cover);
@@ -1483,4 +1523,382 @@ fn outline_cover(p: vec2<i32>, here: f32) -> f32 {
     // The part of the pixel (half a pixel each way of its middle) that
     // lies in the band.
     return clamp(min(edge + 0.5, width) - max(edge - 0.5, 0.0), 0.0, 1.0);
+}
+
+// ------------------------------------------------------- soft corners ---
+
+// Soft corners (decision 0316; elsewhere called ambient occlusion): where
+// surfaces meet and in deep folds less of the light from all round gets
+// in, so they are shaded a little. Worked out from the depth image after
+// the surfaces are drawn, at half the view's width and height, in small
+// images of their own (soft.rs):
+//
+// 1. `soft_places_fs` takes every other pixel's depth;
+// 2. `soft_gather_fs` looks round each of those places for surfaces that
+//    rise in front of it, at ten spots, turned and moved in and out
+//    differently in each pixel of a block of 4 x 4;
+// 3. `soft_blur_fs` averages each such block, so nothing is left of its
+//    pattern, but never across the edge of a shape;
+// 4. `effects_soft_fs` lays the result on the view's own pixels, each
+//    taking it from the small image's pixels on the same surface.
+//
+// How far they reach is measured on screen, so they look the same for a
+// coin and a castle; a surface further in front than it is to the side
+// (another object, far nearer) shades nothing, so there are no dark halos
+// round outlines.
+
+// A pixel's facing is read from `facing_image`; these are beside it.
+@group(1) @binding(1) var soft_places: texture_2d<f32>;
+@group(1) @binding(2) var soft_shares: texture_2d<f32>;
+// The view's depth, with several samples a pixel or one.
+@group(1) @binding(3) var depth_image: texture_depth_multisampled_2d;
+@group(1) @binding(3) var depth_image_one: texture_depth_2d;
+
+// How many spots each place looks at, and how dark the deepest corner
+// gets (0 to 1).
+const SOFT_SPOTS = 16;
+const SOFT_STRENGTH = 5.0;
+const SOFT_DARKEST = 0.6;
+// The rounding a depth carries: a few of its image's steps near 1, where
+// nearly all of a perspective view's depths are.
+const DEPTH_STEPS = 2.5e-7;
+
+// Every other pixel's depth: the first sample's.
+@fragment
+fn soft_places_fs(in: EffectsOut) -> @location(0) vec4<f32> {
+    let p = vec2<i32>(floor(in.clip.xy)) * 2;
+    return vec4<f32>(textureLoad(depth_image, p, 0), 0.0, 0.0, 1.0);
+}
+
+@fragment
+fn soft_places_one_fs(in: EffectsOut) -> @location(0) vec4<f32> {
+    let p = vec2<i32>(floor(in.clip.xy)) * 2;
+    return vec4<f32>(textureLoad(depth_image_one, p, 0), 0.0, 0.0, 1.0);
+}
+
+// How far a depth is from the camera, along its line of sight.
+fn soft_distance(z: f32) -> f32 {
+    return select(frame.soft.y / (z - frame.soft.x), z * frame.soft.y, frame.view.x > 0.5);
+}
+
+// How fast the depth changes with the distance at depth `z`.
+fn soft_depth_slope(z: f32) -> f32 {
+    let past = z - frame.soft.x;
+    return select(abs(past * past / frame.soft.y), 1.0 / abs(frame.soft.y), frame.view.x > 0.5);
+}
+
+// A pixel's size in the world at `distance`.
+fn soft_pixel(distance: f32) -> f32 {
+    return frame.soft.z * select(distance, 1.0, frame.view.x > 0.5);
+}
+
+// The place of the small images' pixel `h`, whose depth is `z`, as the
+// camera sees it: right, up and towards it.
+fn soft_place(h: vec2<i32>, z: f32) -> vec3<f32> {
+    let away = soft_distance(z);
+    let pixel = vec2<f32>(h * 2) + 0.5 - frame.view.yz * 0.5;
+    return vec3<f32>(vec2<f32>(pixel.x, -pixel.y) * soft_pixel(away), -away);
+}
+
+// The depth of the small images' pixel `h`; 1, nothing there, off them.
+fn soft_depth(h: vec2<i32>) -> f32 {
+    let size = vec2<i32>(textureDimensions(soft_places));
+    if h.x < 0 || h.y < 0 || h.x >= size.x || h.y >= size.y {
+        return 1.0;
+    }
+    return textureLoad(soft_places, h, 0).r;
+}
+
+// How the depth changes from `h` to the next pixel along `step`, on the
+// surface `h` is on: whichever neighbour is nearer in depth is on it. A
+// flat surface's depths change evenly across the screen.
+fn soft_change(h: vec2<i32>, z: f32, step: vec2<i32>) -> f32 {
+    let after = soft_depth(h + step) - z;
+    let before = z - soft_depth(h - step);
+    return select(before, after, abs(after) < abs(before));
+}
+
+// The pixels of a block of 4 x 4 numbered 0 to 15 so that numbers near
+// each other are far apart in it (an ordered dither's pattern).
+fn spread_out(cell: vec2<u32>) -> u32 {
+    let low = cell & vec2<u32>(1u);
+    let high = cell >> vec2<u32>(1u);
+    return (((low.x ^ low.y) * 2u + low.y) * 4u) + (high.x ^ high.y) * 2u + high.y;
+}
+
+@fragment
+fn soft_gather_fs(in: EffectsOut) -> @location(0) vec4<f32> {
+    let h = vec2<i32>(floor(in.clip.xy));
+    let z = soft_depth(h);
+    let facing = textureLoad(facing_image, h * 2, 0);
+    // The backdrop, and outline shells, get none.
+    if z >= 1.0 || facing.a < 0.05 {
+        return vec4<f32>(0.0);
+    }
+    let here = soft_place(h, z);
+    let away = soft_distance(z);
+    let reach = frame.soft.w * soft_pixel(away);
+    // What rounding in the depth image comes to here, in the world.
+    let rough = DEPTH_STEPS / soft_depth_slope(z);
+    // Which way the surface faces, as the camera sees it. The facing
+    // image says how far to the right and up (averaged with nothing in a
+    // pixel only partly covered, so taken as a share of what is).
+    let across = clamp((facing.rg / facing.a) * 2.0 - 1.0, vec2<f32>(-1.0), vec2<f32>(1.0));
+    var normal = vec3<f32>(across, sqrt(max(1.0 - dot(across, across), 0.0)));
+    // And which way the depths round it say it faces.
+    let dx = soft_change(h, z, vec2<i32>(1, 0));
+    let dy = soft_change(h, z, vec2<i32>(0, 1));
+    if max(abs(dx), abs(dy)) < soft_same(z) {
+        let right = soft_place(h + vec2<i32>(1, 0), z + dx) - here;
+        let down = soft_place(h + vec2<i32>(0, 1), z + dy) - here;
+        let side = normalize(cross(down, right));
+        // Towards the edges of a perspective view, a surface seen edge-on
+        // can face a little away from the way the camera looks.
+        if side.z < 0.0 {
+            normal.z = -normal.z;
+        }
+        // Where a shape's outline runs through the pixel, the facing is an
+        // average of what is on each side of it, and no use: told by its
+        // being further off (14 degrees) than smooth shading ever is on a
+        // shape of any detail.
+        if dot(normal, side) < 0.97 * length(normal) {
+            normal = side;
+        }
+    }
+    normal = normalize(normal);
+    // Each pixel of a block of 4 x 4 starts its spiral of spots at its
+    // own angle and its own distance.
+    let cell = vec2<u32>(h) & vec2<u32>(3u);
+    let turn = f32(spread_out(cell)) / 16.0;
+    let out = f32((spread_out(cell.yx) * 5u + 3u) % 16u) / 16.0 + 1.0 / 32.0;
+    let furthest = max(frame.soft.w * 0.5, 2.0);
+    var shaded = 0.0;
+    for (var i = 0; i < SOFT_SPOTS; i = i + 1) {
+        let along = (f32(i) + out) / f32(SOFT_SPOTS);
+        let angle = (turn + f32(i) * 0.381966) * 6.2831853;
+        let spot = vec2<i32>(round(vec2<f32>(cos(angle), sin(angle)) * (1.0 + (furthest - 1.0) * along)));
+        let spot_z = soft_depth(h + spot);
+        if spot_z >= 1.0 {
+            continue;
+        }
+        let to_spot = soft_place(h + spot, spot_z) - here;
+        let far = length(to_spot);
+        // How steeply it rises over this surface. The first few degrees
+        // are left out: a smoothly shaded surface of flat pieces rises
+        // that much over itself.
+        let rise = (dot(to_spot, normal) - rough) / max(far, 1e-12) - 0.06;
+        let near = max(1.0 - (far * far) / (reach * reach), 0.0);
+        shaded += near * max(rise, 0.0);
+    }
+    let share = 1.0 - exp(-SOFT_STRENGTH * shaded / f32(SOFT_SPOTS));
+    // Where the depth image is too coarse for the reach (very far away),
+    // it fades out instead of guessing.
+    let known = 1.0 - smoothstep(0.1, 0.3, rough / reach);
+    return vec4<f32>(share * known, 0.0, 0.0, 1.0);
+}
+
+// The small image's depths that are taken to be on the same surface as
+// depth `z`: within this much of it.
+fn soft_same(z: f32) -> f32 {
+    let away = soft_distance(z);
+    return max(0.3 * frame.soft.w * soft_pixel(away) * soft_depth_slope(z), DEPTH_STEPS);
+}
+
+@fragment
+fn soft_blur_fs(in: EffectsOut) -> @location(0) vec4<f32> {
+    let h = vec2<i32>(floor(in.clip.xy));
+    let z = soft_depth(h);
+    if z >= 1.0 {
+        return vec4<f32>(0.0);
+    }
+    // Along the surface, however steep: what is off it isn't mixed in.
+    let slope = vec2<f32>(
+        soft_change(h, z, vec2<i32>(1, 0)),
+        soft_change(h, z, vec2<i32>(0, 1)),
+    );
+    let same = soft_same(z);
+    var total = 0.0;
+    var weight = 0.0;
+    for (var y = -2; y < 2; y = y + 1) {
+        for (var x = -2; x < 2; x = x + 1) {
+            let step = vec2<i32>(x, y);
+            let there = soft_depth(h + step);
+            let off = abs(there - z - dot(slope, vec2<f32>(step)));
+            let w = max(1.0 - off / same, 0.0);
+            if there < 1.0 && w > 0.0 {
+                total += textureLoad(soft_shares, h + step, 0).r * w;
+                weight += w;
+            }
+        }
+    }
+    return vec4<f32>(total / max(weight, 1e-3), 0.0, 0.0, 1.0);
+}
+
+// How much the soft corners shade a surface at pixel `p` at depth `z`:
+// from the small image's four pixels round it, those on that surface.
+fn soft_shade(p: vec2<i32>, z: f32) -> f32 {
+    if z >= 1.0 {
+        return 0.0;
+    }
+    let h = p / 2;
+    let past = vec2<f32>(p - h * 2) * 0.5;
+    let same = soft_same(z);
+    var total = 0.0;
+    var weight = 0.0;
+    for (var i = 0; i < 4; i = i + 1) {
+        let step = vec2<i32>(i & 1, i >> 1u);
+        let part = select(1.0 - past.x, past.x, step.x == 1) * select(1.0 - past.y, past.y, step.y == 1);
+        if part <= 0.0 {
+            continue;
+        }
+        let there = soft_depth(h + step);
+        if there >= 1.0 {
+            continue;
+        }
+        let w = part * (max(1.0 - abs(there - z) / same, 0.0) + 1e-3);
+        total += textureLoad(soft_shares, h + step, 0).r * w;
+        weight += w;
+    }
+    return SOFT_DARKEST * total / max(weight, 1e-6);
+}
+
+// The screen effects with soft corners: each sample of the pixel's depth
+// on its own surface, so a shape's smoothed outline mixes the shade of
+// what is on each side of it.
+@fragment
+fn effects_soft_fs(in: EffectsOut) -> @location(0) vec4<f32> {
+    let p = vec2<i32>(floor(in.clip.xy));
+    let here = textureLoad(facing_image, p, 0);
+    let first = textureLoad(depth_image, p, 0);
+    var soft = 0.0;
+    if here.a > 0.0 {
+        var depths = vec4<f32>(
+            first,
+            textureLoad(depth_image, p, 1),
+            textureLoad(depth_image, p, 2),
+            textureLoad(depth_image, p, 3),
+        );
+        soft = soft_shade(p, first);
+        let off = abs(depths - vec4<f32>(first));
+        // Usually all on one surface: worked out once.
+        if first >= 1.0 || max(max(off.y, off.z), off.w) > 0.2 * soft_same(first) {
+            soft += soft_shade(p, depths.y) + soft_shade(p, depths.z) + soft_shade(p, depths.w);
+            soft *= 0.25;
+        }
+    }
+    return effects(p, here, min(soft, here.a));
+}
+
+@fragment
+fn effects_soft_one_fs(in: EffectsOut) -> @location(0) vec4<f32> {
+    let p = vec2<i32>(floor(in.clip.xy));
+    let here = textureLoad(facing_image, p, 0);
+    let soft = soft_shade(p, textureLoad(depth_image_one, p, 0));
+    return effects(p, here, min(soft, here.a));
+}
+
+// --------------------------------------------------------------- glow ---
+
+// Painted glow spilling round itself (decision 0316; elsewhere called
+// bloom), only in the painted Realistic and Godot previews, whose light
+// is an engine's. The glow alone is drawn into a small image of its own,
+// hidden behind what is in front of it, spread by halving that image
+// again and again and adding the halves back together (glow.rs), and laid
+// over the finished surfaces and the backdrop.
+
+@group(1) @binding(0) var glow_from: texture_2d<f32>;
+@group(1) @binding(1) var glow_sampler: sampler;
+
+// The brightest a pixel's glow counts for: a glow turned far up spreads
+// further, but a few pixels of it don't flood the view.
+const GLOW_MOST = 6.0;
+// How much of each wider, softer copy is added to the one before, and how
+// much of them all is laid on the picture.
+const GLOW_WIDER = 0.8;
+const GLOW_STRENGTH = 0.22;
+
+// Only what a surface gives off, and nothing of any other surface, which
+// still hides what is behind it.
+@fragment
+fn glow_source_fs(in: FaceOut) -> @location(0) vec4<f32> {
+    let at = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
+    let alpha = textureSample(grid_image, grid_sampler, at).a;
+    let glow = textureSample(glow_image, grid_sampler, at);
+    if cut_out() && alpha < 0.5 {
+        discard;
+    }
+    let painted = object.surface.x > 3.5 && object.surface.x < 4.5;
+    // Godot (3), Godot's toon (6) and Realistic (7).
+    let preview = object.surface.w;
+    let shows = painted && ((preview > 2.5 && preview < 3.5) || (preview > 5.5 && preview < 7.5));
+    // Brought down whole, so that its colour stays.
+    let given = glow.rgb * glow.a * clamp(object.marks.y, 0.0, 1000.0);
+    let light = given * min(GLOW_MOST / max(max(given.r, max(given.g, given.b)), 1e-6), 1.0);
+    return vec4<f32>(select(vec3<f32>(0.0), light, shows), 1.0);
+}
+
+struct GlowOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) at: vec2<f32>,
+};
+
+@vertex
+fn glow_vs(@builtin(vertex_index) index: u32) -> GlowOut {
+    var corners = array<vec2<f32>, 3>(
+        vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0),
+    );
+    let xy = corners[index];
+    var out: GlowOut;
+    out.clip = vec4<f32>(xy, 0.0, 1.0);
+    out.at = vec2<f32>(xy.x * 0.5 + 0.5, 0.5 - xy.y * 0.5);
+    return out;
+}
+
+fn glow_at(at: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(glow_from, glow_sampler, at, 0.0).rgb;
+}
+
+// Half the size: the middle and four places round it, each the average of
+// four pixels.
+@fragment
+fn glow_halve_fs(in: GlowOut) -> @location(0) vec4<f32> {
+    let one = 1.0 / vec2<f32>(textureDimensions(glow_from));
+    var sum = glow_at(in.at) * 4.0;
+    sum += glow_at(in.at + one * vec2<f32>(-1.0, -1.0));
+    sum += glow_at(in.at + one * vec2<f32>(1.0, -1.0));
+    sum += glow_at(in.at + one * vec2<f32>(-1.0, 1.0));
+    sum += glow_at(in.at + one * vec2<f32>(1.0, 1.0));
+    return vec4<f32>(sum / 8.0, 1.0);
+}
+
+// The image read smoothly at a bigger size: eight places in a ring.
+fn glow_wide(at: vec2<f32>) -> vec3<f32> {
+    let one = 1.0 / vec2<f32>(textureDimensions(glow_from));
+    var sum = glow_at(at + one * vec2<f32>(-1.0, 0.0));
+    sum += glow_at(at + one * vec2<f32>(1.0, 0.0));
+    sum += glow_at(at + one * vec2<f32>(0.0, -1.0));
+    sum += glow_at(at + one * vec2<f32>(0.0, 1.0));
+    sum += glow_at(at + one * vec2<f32>(-0.5, -0.5)) * 2.0;
+    sum += glow_at(at + one * vec2<f32>(0.5, -0.5)) * 2.0;
+    sum += glow_at(at + one * vec2<f32>(-0.5, 0.5)) * 2.0;
+    sum += glow_at(at + one * vec2<f32>(0.5, 0.5)) * 2.0;
+    return sum / 12.0;
+}
+
+@fragment
+fn glow_widen_fs(in: GlowOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(glow_wide(in.at) * GLOW_WIDER, 1.0);
+}
+
+// Laid on the picture as light on light, never past white (the pipeline
+// adds it to what is left of each colour below white), through the same
+// tone mapping as the previews. Its long soft fade would show as rings on
+// a dark backdrop, so it is nudged as that is (`unbanded`).
+@fragment
+fn glow_over_fs(in: GlowOut) -> @location(0) vec4<f32> {
+    let spread = filmic(glow_wide(in.at) * GLOW_STRENGTH);
+    let most = max(max(spread.r, spread.g), spread.b);
+    // Nothing nudged where there is no glow to speak of.
+    let shows = smoothstep(0.0, 0.004, most);
+    return vec4<f32>(mix(spread, nudged(spread, 0.06, in.clip.xy), shows), 1.0);
 }

@@ -65,6 +65,9 @@ pub struct ViewportView {
     pub show_grid: bool,
     /// Whether ridges are brightened and creases darkened (Cavity).
     pub cavity: bool,
+    /// Whether surfaces are softly darkened where they meet and in deep
+    /// folds (Soft corners, decision 0316).
+    pub soft_corners: bool,
     /// What the shapes' surfaces show.
     pub surface: Surface,
     /// Sculpt mode's matcap (decision 0304), drawn on every surface in
@@ -132,6 +135,7 @@ impl ViewportView {
             show_edges,
             show_grid,
             cavity,
+            soft_corners,
             surface,
             matcap,
             paint_preview,
@@ -170,6 +174,7 @@ impl ViewportView {
             && *show_edges == other.show_edges
             && *show_grid == other.show_grid
             && *cavity == other.cavity
+            && *soft_corners == other.soft_corners
             && *surface == other.surface
             && *matcap == other.matcap
             && *paint_preview == other.paint_preview
@@ -224,6 +229,7 @@ impl ViewportView {
             show_edges: _,
             show_grid,
             cavity,
+            soft_corners,
             surface,
             matcap,
             paint_preview,
@@ -260,6 +266,7 @@ impl ViewportView {
             && *shading == other.shading
             && *show_grid == other.show_grid
             && *cavity == other.cavity
+            && *soft_corners == other.soft_corners
             && *surface == other.surface
             && *matcap == other.matcap
             && *paint_preview == other.paint_preview

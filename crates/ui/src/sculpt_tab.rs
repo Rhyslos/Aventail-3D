@@ -100,13 +100,24 @@ pub(crate) enum SculptLook {
     RedWax,
     /// Pale stone, matte.
     PaleStone,
+    /// Soft grey studio clay (decision 0316).
+    StudioClay,
+    /// Warm skin, for characters (decision 0316).
+    WarmSkin,
     /// The app's usual lit look, with the objects' colours.
     Lit,
 }
 
 impl SculptLook {
     /// Every look, in menu order.
-    pub(crate) const ALL: [Self; 4] = [Self::Clay, Self::RedWax, Self::PaleStone, Self::Lit];
+    pub(crate) const ALL: [Self; 6] = [
+        Self::Clay,
+        Self::RedWax,
+        Self::PaleStone,
+        Self::StudioClay,
+        Self::WarmSkin,
+        Self::Lit,
+    ];
 
     /// Its name.
     pub(crate) fn name(self) -> &'static str {
@@ -114,6 +125,8 @@ impl SculptLook {
             Self::Clay => tr("Clay"),
             Self::RedWax => tr("Red wax"),
             Self::PaleStone => tr("Pale stone"),
+            Self::StudioClay => tr("Studio clay"),
+            Self::WarmSkin => tr("Warm skin"),
             Self::Lit => tr("Lit"),
         }
     }
@@ -125,6 +138,8 @@ impl SculptLook {
             Self::Clay => Some(0),
             Self::RedWax => Some(1),
             Self::PaleStone => Some(2),
+            Self::StudioClay => Some(3),
+            Self::WarmSkin => Some(4),
             Self::Lit => None,
         }
     }
@@ -1101,6 +1116,9 @@ mod tests {
     #[test]
     fn every_look_but_lit_is_a_matcap() {
         let matcaps: Vec<_> = SculptLook::ALL.iter().map(|l| l.matcap()).collect();
-        assert_eq!(matcaps, vec![Some(0), Some(1), Some(2), None]);
+        assert_eq!(
+            matcaps,
+            vec![Some(0), Some(1), Some(2), Some(3), Some(4), None]
+        );
     }
 }

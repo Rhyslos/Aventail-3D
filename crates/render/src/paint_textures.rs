@@ -151,6 +151,11 @@ impl PaintTextures {
             .collect()
     }
 
+    /// Whether texture `key` holds map `map`.
+    pub(crate) fn has(&self, key: u64, map: PaintMap) -> bool {
+        self.maps.contains_key(&(key, map))
+    }
+
     /// Makes the bind groups that are missing (or all of them, with
     /// `again`, after the placements buffer was replaced) from each
     /// key's colour, surface and glow views.

@@ -565,6 +565,8 @@ fn changes() -> Vec<(&'static str, Change)> {
         ("the grid hidden", |_, w, _| w.setup.show_grid = false),
         ("the edges' width", |_, w, _| w.setup.edge_width = 3.0),
         ("cavity", |_, w, _| w.setup.show_cavity = true),
+        ("soft corners", |_, w, _| w.setup.soft_corners = true),
+        ("glow ruled out", |_, w, _| w.setup.glow = false),
         ("wireframe", |_, w, _| w.setup.show_faces = false),
         ("the selection's outline width", |_, w, _| {
             w.setup.selection_outline.1 = 5.0;
@@ -771,7 +773,7 @@ fn every_change_to_what_the_surfaces_show_draws_them_again() {
     base.draws[1] = vec![plain(1, Mat4::from_translation(Vec3::Y * 40.0))];
     base.overlay = hover(0);
     let list = changes();
-    assert!(list.len() >= 45, "each kind of change");
+    assert!(list.len() >= 47, "each kind of change");
     for (what, change) in list {
         let mut world = base.clone();
         let mut live = Live::of(&gpu, &world);

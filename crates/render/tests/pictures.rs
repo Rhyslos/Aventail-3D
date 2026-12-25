@@ -227,6 +227,10 @@ struct Scene {
     overlay: Overlay,
     show_faces: bool,
     show_cavity: bool,
+    /// Soft corners, and glow round painted glow (the viewport overhaul,
+    /// milestone 6).
+    soft_corners: bool,
+    glow: bool,
     show_grid: bool,
     edge_width: f32,
     /// The selection's outline: colour (linear) and width in pixels.
@@ -252,6 +256,8 @@ fn scene(objects: Vec<Object>) -> Scene {
         overlay: Overlay::default(),
         show_faces: true,
         show_cavity: false,
+        soft_corners: false,
+        glow: true,
         show_grid: true,
         edge_width: 1.0,
         selection: ([0.0; 3], 0.0),
@@ -707,7 +713,148 @@ fn scenes() -> Vec<(&'static str, Scene)> {
     }));
     culling_scenes(&mut list);
     smoothing_scenes(&mut list);
+    look_scenes(&mut list);
     list
+}
+
+/// The scenes for the new looks (the viewport overhaul, milestone 6): a
+/// few shapes sitting together with soft corners off and on in each of the
+/// viewport's looks, in a flat view and without smoothing; the two newer
+/// matcaps; and a painted glow in the Realistic and Godot previews, with
+/// its spill and without.
+fn look_scenes(list: &mut Vec<(&'static str, Scene)>) {
+    let group = |look, soft_corners| {
+        let slab = |at: Vec3, scale: Vec3| {
+            object(
+                cube(),
+                plain(Mat4::from_translation(at) * Mat4::from_scale(scale)),
+            )
+        };
+        Scene {
+            look,
+            soft_corners,
+            show_cavity: true,
+            camera: Camera::looking_at(Vec3::new(190.0, -330.0, 240.0), Vec3::new(5.0, 10.0, 40.0)),
+            ..scene(vec![
+                slab(Vec3::ZERO, Vec3::new(3.0, 2.2, 0.12)),
+                slab(Vec3::new(0.0, 116.0, 0.0), Vec3::new(3.0, 0.1, 1.4)),
+                slab(Vec3::new(-75.0, 30.0, 12.0), Vec3::splat(0.8)),
+                slab(Vec3::new(-68.0, 38.0, 92.0), Vec3::splat(0.4)),
+                object(
+                    ball(),
+                    plain(Mat4::from_translation(Vec3::new(30.0, 10.0, 12.0))),
+                ),
+                object(
+                    ball(),
+                    plain(
+                        Mat4::from_translation(Vec3::new(85.0, -60.0, 12.0))
+                            * Mat4::from_scale(Vec3::splat(0.4)),
+                    ),
+                ),
+            ])
+        }
+    };
+    for (off, on, look) in [
+        ("soft_classic_off", "soft_classic", CLASSIC),
+        ("soft_standard_off", "soft_standard", standard_look()),
+        ("soft_studio_off", "soft_studio", studio_look()),
+        ("soft_dusk_off", "soft_dusk", dusk_look()),
+    ] {
+        list.push((off, group(look, false)));
+        list.push((on, group(look, true)));
+    }
+    list.push((
+        "soft_no_smoothing",
+        Scene {
+            samples: 1,
+            ..group(standard_look(), true)
+        },
+    ));
+    list.push(("soft_flat_view", {
+        let seen = group(standard_look(), true);
+        Scene {
+            camera: Camera {
+                ortho_height: Some(260.0),
+                ..seen.camera
+            },
+            ..seen
+        }
+    }));
+    list.push(("more_matcaps", {
+        let matcap = |look: u8, at: Vec3| {
+            object(
+                rounded_cube(),
+                MeshDraw {
+                    surface: SurfaceDraw::Matcap {
+                        look,
+                        masked: false,
+                    },
+                    ..plain(Mat4::from_translation(at) * Mat4::from_rotation_z(0.5))
+                },
+            )
+        };
+        let mut ball_too = matcap(4, Vec3::new(205.0, -30.0, 0.0));
+        ball_too.mesh = ball();
+        Scene {
+            look: standard_look(),
+            show_cavity: true,
+            soft_corners: true,
+            camera: Camera::looking_at(Vec3::new(90.0, -380.0, 170.0), Vec3::new(90.0, 0.0, 45.0)),
+            ..scene(vec![
+                matcap(3, Vec3::new(-20.0, 0.0, 0.0)),
+                matcap(4, Vec3::new(100.0, 0.0, 0.0)),
+                ball_too,
+            ])
+        }
+    }));
+    let glowing = |preview, look, glow| Scene {
+        look,
+        glow,
+        textures: true,
+        ..scene(vec![
+            object(
+                cube(),
+                MeshDraw {
+                    surface: painted(GLOWING, preview),
+                    ..plain(Mat4::IDENTITY)
+                },
+            ),
+            object(ball(), plain(Mat4::from_translation(AT_BALL))),
+        ])
+    };
+    use render::PaintPreview::{Godot, Realistic};
+    for (name, preview, look, glow) in [
+        ("glow_realistic_off", Realistic, standard_look(), false),
+        ("glow_realistic", Realistic, standard_look(), true),
+        ("glow_godot_off", Godot, studio_look(), false),
+        ("glow_godot", Godot, studio_look(), true),
+    ] {
+        list.push((name, glowing(preview, look, glow)));
+    }
+}
+
+/// The painted texture that glows, by key.
+const GLOWING: u64 = 4;
+
+/// Its glow map: a blue ring round an orange dot.
+fn glow_map() -> Vec<u8> {
+    let mut rgba = Vec::with_capacity(64 * 64 * 4);
+    for y in 0..64_i32 {
+        for x in 0..64_i32 {
+            let from = ((x - 32).pow(2) + (y - 32).pow(2)) as f32;
+            rgba.extend_from_slice(&match from.sqrt() {
+                d if d < 7.0 => [255, 120, 30, 255],
+                d if (18.0..23.0).contains(&d) => [40, 190, 255, 255],
+                _ => [0, 0, 0, 255],
+            });
+        }
+    }
+    rgba
+}
+
+/// Its colour: plain and dark.
+fn dark_paint() -> Vec<u8> {
+    [70, 74, 84, 255].repeat(64 * 64)
 }
 
 /// The scenes for smoother lines and highlights (the viewport overhaul,
@@ -1205,6 +1352,9 @@ fn draw_finished(
             let rgba = paint_texture(key);
             renderer.set_paint_texture(&gpu.device, &gpu.queue, key, 64, &rgba);
         }
+        renderer.set_paint_texture(&gpu.device, &gpu.queue, GLOWING, 64, &dark_paint());
+        let glow = render::PaintMap::Glow;
+        renderer.set_paint_map(&gpu.device, &gpu.queue, GLOWING, glow, 64, &glow_map());
         renderer.set_grid_image(&gpu.device, &gpu.queue, 128, &checker_image());
     }
     let mut draws = Vec::new();
@@ -1256,6 +1406,8 @@ fn draw_finished(
     let setup = FrameSetup {
         show_faces: scene.show_faces,
         show_cavity: scene.show_cavity,
+        soft_corners: scene.soft_corners,
+        glow: scene.glow,
         show_grid: scene.show_grid,
         edge_width: scene.edge_width,
         selection_outline: scene.selection,
@@ -1327,6 +1479,19 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         // cavity and the selection's outline.
         "smooth_lines" | "smooth_lines_off" => (4, 13, 2_165, 3),
         "smooth_wireframe" => (2, 5, 2_131, 2),
+        // Four slabs and two balls, with cavity.
+        "soft_classic_off" => (3, 10, 1_108, 3),
+        "soft_standard_off" | "soft_studio_off" | "soft_dusk_off" => (3, 10, 2_108, 3),
+        // Soft corners: three passes of one draw each in small images.
+        "soft_classic" => (6, 13, 1_111, 6),
+        "soft_standard" | "soft_studio" | "soft_dusk" | "soft_no_smoothing" | "soft_flat_view" => {
+            (6, 13, 2_111, 6)
+        }
+        "more_matcaps" => (6, 10, 2_200, 6),
+        "glow_realistic_off" | "glow_godot_off" => (2, 5, 1_543, 2),
+        // What glows drawn alone (the cube and the ball again), nine
+        // steps spreading it, and laying it on.
+        "glow_realistic" | "glow_godot" => (13, 17, 2_093, 12),
         _ => return None,
     })
 }

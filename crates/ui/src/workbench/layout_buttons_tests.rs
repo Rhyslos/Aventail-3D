@@ -214,6 +214,7 @@ fn random_saved_options_never_panic() {
         "Buttons",
         "SmallTabs",
         "paint_tools_left",
+        "soft_corners",
         "true",
         "\"",
         "Some(",

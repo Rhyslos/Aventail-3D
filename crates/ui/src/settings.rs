@@ -135,6 +135,7 @@ pub(crate) struct LookValues<'a> {
 pub(crate) struct DisplayValues<'a> {
     /// Cavity off.
     pub(crate) hide_cavity: &'a mut bool,
+    pub(crate) soft_corners: &'a mut bool,
     /// Hard edges not marked.
     pub(crate) hide_hard_edges: &'a mut bool,
     pub(crate) show_seams: &'a mut bool,
@@ -726,6 +727,11 @@ fn viewport(ui: &mut Ui, values: &mut Values<'_>) {
     {
         *display.hide_cavity = !cavity;
     }
+    ui.checkbox(
+        display.soft_corners,
+        tr(crate::viewport::chrome::SOFT_CORNERS_ENTRY),
+    )
+    .on_hover_text(tr(crate::viewport::chrome::SOFT_CORNERS_EXPLANATION));
     let mut hard = !*display.hide_hard_edges;
     if ui
         .checkbox(&mut hard, tr(crate::viewport::chrome::HARD_EDGES_ENTRY))
