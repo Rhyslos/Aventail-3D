@@ -72,6 +72,14 @@ enum EditorDrag {
 /// (decision 0239).
 pub(crate) type OwnSelection = std::collections::BTreeMap<ObjectId, scene::ElementSelection>;
 
+/// A shape cut down to the pieces holding a selection: the whole shape and
+/// the selection it was made from, and what is left of it.
+type Isolated = (
+    Arc<scene::Mesh>,
+    scene::ElementSelection,
+    Option<Arc<UvShape>>,
+);
+
 /// The UV Editor's view and state.
 #[derive(Debug, Clone)]
 pub(crate) struct UvEditor {
@@ -165,14 +173,7 @@ pub(crate) struct UvEditor {
     /// Whether only the pieces holding the selection are shown, and
     /// those shapes as last worked out (decision 0239).
     isolate: bool,
-    isolated: HashMap<
-        ObjectId,
-        (
-            Arc<scene::Mesh>,
-            scene::ElementSelection,
-            Option<Arc<UvShape>>,
-        ),
-    >,
+    isolated: HashMap<ObjectId, Isolated>,
     /// The editor's own selection, while it doesn't follow the
     /// viewport's, and a count that goes up as it changes.
     own: Option<OwnSelection>,
