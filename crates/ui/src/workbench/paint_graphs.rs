@@ -367,7 +367,7 @@ impl Workbench {
         }
         std::thread::spawn(move || {
             #[cfg(test)]
-            assert!(!fault, "a fault made for a test");
+            assert!(!fault);
             let bake = match kept {
                 Some(bake) => Some((bake_key, bake)),
                 None => {

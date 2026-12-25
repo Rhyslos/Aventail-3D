@@ -468,7 +468,7 @@ impl Workbench {
         }
         std::thread::spawn(move || {
             #[cfg(test)]
-            assert!(!fault, "a fault made for a test");
+            assert!(!fault);
             let made = make(&set, below, (&others, &theirs), &shapes, &chosen, width);
             let _ = to.send(made);
         });

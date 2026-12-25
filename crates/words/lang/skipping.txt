@@ -16,7 +16,6 @@ matgraph/src/own/making.rs 1
 matgraph/src/stamp.rs 1
 mesh/src/uv_sets.rs 1
 script/src/describe.rs 1
-script/src/keeping.rs 1
 script/src/pieces.rs 2
 ui/src/attributes/brush_rows.rs 7
 ui/src/attributes/colour_picker.rs 1
@@ -47,6 +46,4 @@ ui/src/sculpt_tab.rs 2
 ui/src/workbench/baker.rs 1
 ui/src/workbench/graph_giving.rs 1
 ui/src/workbench/paint_bakes.rs 1
-ui/src/workbench/paint_graphs.rs 1
-ui/src/workbench/seam_blending.rs 1
 uv/src/seams.rs 1

@@ -110,7 +110,7 @@ impl Keeping {
     /// does when the script itself uses more.
     fn check(&self) -> mlua::Result<()> {
         if self.used() > self.most {
-            return Err(mlua::Error::MemoryError("not enough memory".into()));
+            return Err(mlua::Error::MemoryError(r"not enough memory".into()));
         }
         Ok(())
     }
