@@ -30,6 +30,8 @@ pub(crate) struct Lent {
     pub(crate) document: RefCell<Document>,
     /// What the run has changed, in order, to land on the real document.
     pub(crate) changes: RefCell<Vec<Change>>,
+    /// How much of the app's memory that and the shapes grown take.
+    pub(crate) keeping: crate::keeping::Keeping,
     /// Points and polygons built so far ([`crate::changes::MAX_BUILT`]).
     pub(crate) built: Cell<usize>,
     /// Set once the scene refused a change: the run lands nothing.
@@ -149,7 +151,7 @@ fn shape_call(
     let scene = document.scene();
     let id = args.shape(0)?;
     let object = scene.object(id).ok_or_else(|| args.gone())?;
-    let final_shape = || scene.evaluated(id).map(|e| e.mesh);
+    let final_shape = || lent.keeping.shape(&document, id);
     let value: LuaValue = match call.name {
         "name" => object.name.clone().into_lua(lua)?,
         "position" => vector(object.transform.position),
@@ -175,13 +177,13 @@ fn shape_call(
             array(lua, list)?
         }
         "shown" => object.visible.into_lua(lua)?,
-        "pointCount" => final_shape()
+        "pointCount" => final_shape()?
             .map_or(0, |m| m.vertex_count())
             .into_lua(lua)?,
-        "polygonCount" => final_shape().map_or(0, |m| m.face_count()).into_lua(lua)?,
+        "polygonCount" => final_shape()?.map_or(0, |m| m.face_count()).into_lua(lua)?,
         "points" => {
             let (from, count) = chunk(args)?;
-            match final_shape() {
+            match final_shape()? {
                 Some(mesh) => points(lua, &mesh, from, count)?,
                 None => array(lua, Vec::new())?,
             }
@@ -189,13 +191,13 @@ fn shape_call(
         "polygons" => {
             let (from, count) = chunk(args)?;
             let materials = scene.material_list(id);
-            match final_shape() {
+            match final_shape()? {
                 Some(mesh) => polygons(lua, &mesh, from, count, &materials)?,
                 None => array(lua, Vec::new())?,
             }
         }
         "hardEdges" => {
-            let edges: Vec<EdgeKey> = final_shape().map_or_else(Vec::new, |m| {
+            let edges: Vec<EdgeKey> = final_shape()?.map_or_else(Vec::new, |m| {
                 let mut found: Vec<EdgeKey> = m.hard_edges().collect();
                 found.sort_unstable();
                 found
@@ -203,7 +205,7 @@ fn shape_call(
             edge_array(lua, &edges)?
         }
         "seams" => {
-            let edges = final_shape().map_or_else(Vec::new, |m| mesh::uvs::seams(&m));
+            let edges = final_shape()?.map_or_else(Vec::new, |m| mesh::uvs::seams(&m));
             edge_array(lua, &edges)?
         }
         "materials" => {

@@ -38,6 +38,7 @@ pub mod describe;
 mod examples;
 mod files;
 mod header;
+mod keeping;
 pub mod library;
 mod moments;
 mod natives;

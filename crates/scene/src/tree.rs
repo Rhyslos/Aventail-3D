@@ -9,6 +9,11 @@ use mesh::Bounds;
 use std::collections::BTreeMap;
 use words::{text, tr, trf};
 
+/// The longest name an object or an edit layer may be given, in
+/// characters. Longer ones, which only a script or a slip of the hand
+/// makes, would fill the undo history and the panels.
+pub const MAX_NAME: usize = 256;
+
 /// Something that went wrong changing the scene, in plain words.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SceneError {
@@ -18,6 +23,8 @@ pub enum SceneError {
     NestedInItself,
     /// Names can't be empty.
     EmptyName,
+    /// A name longer than [`MAX_NAME`] characters was given.
+    LongName,
     /// Nothing to undo or redo, or the history no longer matches the scene.
     History(&'static str),
     /// Settings for one kind of primitive were given to something else.
@@ -71,6 +78,9 @@ impl std::fmt::Display for SceneError {
                 "an object can't go inside itself or one of its children",
             )),
             Self::EmptyName => f.write_str(tr("a name can't be empty")),
+            Self::LongName => {
+                f.write_str(&trf!("a name can be at most {} characters long", MAX_NAME))
+            }
             // Its reasons are marked with `text!` where they're made.
             Self::History(why) => f.write_str(tr(why)),
             Self::WrongKind(kind) => f.write_str(&trf!(

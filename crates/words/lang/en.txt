@@ -4977,7 +4977,7 @@ There's no folder there.
 There's no folder to download new versions into.
 There's no room under the lowest row: make it shorter first
 These are warnings: the file is still written if you export now.
-These edits would have made the shape larger than {} million polygons, more than the app can work with safely, so they were left out. Undo them, or use fewer rows or a smaller selection.
+These edits would have made the shape larger than {} million polygons, or than there is memory free for, so they were left out. Undo them, or use fewer rows or a smaller selection.
 These pieces get much more or much less texture than the rest of the object, so they look sharper or blurrier. Fix scales them to the object's usual texel density (UV → Match texel density does this for a selection).
 These pieces lie exactly on identical ones (two copies of a shape, say) and share their pixels, so one bakes over the other. Fix packs them apart (UV → Pack). To share pixels on purpose, switch on UV → Packing → Stack identical pieces.
 These pieces lie exactly on identical ones and share their pixels, to save room (UV → Packing → Stack identical pieces is on). That is right for identical parts, but shadow bakes (ambient occlusion) see only one of them. To bake them apart, switch that off and Pack.
@@ -5647,6 +5647,7 @@ a modifier can't be used: {}
 a modifier can't change into another kind
 a modifier reads a shape that isn't there, is the shape itself, or already uses it
 a modifier that reads other shapes names none
+a name can be at most {} characters long
 a name can't be empty
 a name in the path is longer than {} letters
 a new paint layer

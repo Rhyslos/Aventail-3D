@@ -560,7 +560,7 @@ pub(super) fn edits_section(ui: &mut Ui, doc: &Document, id: ObjectId, stack: &S
         ui.label(RichText::new(text).color(theme::WARNING))
             .on_hover_text(crate::trf!(
                 "These edits would have made the shape larger than {} million polygons, \
-                 more than the app can work with safely, so they were left out. Undo \
+                 or than there is memory free for, so they were left out. Undo \
                  them, or use fewer rows or a smaller selection.",
                 scene::MAX_SHAPE_POLYGONS / 1_000_000
             ));

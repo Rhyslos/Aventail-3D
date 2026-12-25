@@ -256,8 +256,10 @@ fn read_commands(
     let sandbox = Sandbox::new(limits, Arc::new(AtomicBool::new(false)), names)
         .map_err(|e| Problem::whole(&file.name, e.to_string()))?;
     let mut empty = Snapshot::default();
+    let document = copy_of(&mut empty);
     let lent = Rc::new(Lent {
-        document: RefCell::new(copy_of(&mut empty)),
+        keeping: crate::keeping::Keeping::new(&document, limits.memory),
+        document: RefCell::new(document),
         snapshot: empty,
         changes: RefCell::new(Vec::new()),
         built: Cell::new(0),

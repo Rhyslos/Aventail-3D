@@ -170,6 +170,13 @@ fn apply(lent: &Lent, args: &Args<'_>, change: Change) -> mlua::Result<()> {
             refused.why
         )));
     }
+    let counted = lent.keeping.count(&change, &lent.document.borrow());
+    if counted.is_err() {
+        // Too much to keep: nothing it did is.
+        lent.spoilt.set(true);
+        lent.changes.take();
+        return counted;
+    }
     lent.changes.borrow_mut().push(change);
     Ok(())
 }
@@ -260,7 +267,7 @@ fn shape_change(call: &'static Call, args: &Args<'_>, lent: &Lent) -> mlua::Resu
 fn edit(call: &Call, args: &Args<'_>, lent: &Lent, id: ObjectId) -> mlua::Result<Vec<Change>> {
     let document = lent.document.borrow();
     let scene = document.scene();
-    let Some(mesh) = scene.evaluated(id).map(|e| e.mesh) else {
+    let Some(mesh) = lent.keeping.shape(&document, id)? else {
         return Err(mlua::Error::runtime(trf!(
             "{} couldn't be done: {}.",
             args.written(),
@@ -433,7 +440,7 @@ fn select_elements(call: &Call, args: &Args<'_>, lent: &Lent) -> mlua::Result<()
         if !scene.contains(id) {
             return Err(args.gone());
         }
-        let mesh = scene.evaluated(id).map(|e| e.mesh).unwrap_or_default();
+        let mesh = lent.keeping.shape(&document, id)?.unwrap_or_default();
         (mesh, document.elements(id).cloned().unwrap_or_default())
     };
     match call.name {
