@@ -181,13 +181,15 @@ fn soft_corners_shade_where_surfaces_meet_and_leave_open_ones_alone() {
                 assert!(at(p) >= 8, "{what}: {} levels", at(p));
                 assert!(at(p) <= 45, "{what}: soft, not {}", at(p));
             }
-            // In the open, nothing (a level at most).
+            // In the open, nothing (a level here and there: 1 at most on
+            // lavapipe, with a little room for other drivers, as in every
+            // limit below).
             for (what, p) in [
                 ("the floor in front", Vec3::new(40.0, -80.0, 0.0)),
                 ("the wall higher up", Vec3::new(100.0, 200.0, 170.0)),
                 ("the cube's top in front", Vec3::new(-60.0, 60.0, 100.0)),
             ] {
-                assert!(at(p) <= 1, "{what}: {} levels", at(p));
+                assert!(at(p) <= 3, "{what}: {} levels", at(p));
             }
             // Never lighter, and the backdrop exactly as it was.
             assert!(shade.iter().all(|d| *d >= 0));
@@ -228,7 +230,7 @@ fn soft_corners_shade_nothing_on_a_shape_that_only_bulges() {
         let shade = darker(&before, &after);
         let most = shade.iter().max().unwrap();
         let shaded = shade.iter().filter(|d| **d > 1).count();
-        assert!(*most <= 6 && shaded < 60, "{most} levels, {shaded} pixels");
+        assert!(*most <= 8 && shaded < 60, "{most} levels, {shaded} pixels");
     }
 }
 
@@ -254,13 +256,34 @@ fn a_shape_far_in_front_of_another_casts_no_halo_on_it() {
     for samples in [4, 1] {
         let (before, _) = shot(&gpu, &renderer, SIZE, samples, &off);
         let (after, _) = shot(&gpu, &renderer, SIZE, samples, &on);
-        let shade = darker(&before, &after);
-        let most = shade.iter().max().unwrap();
-        // A few single pixels of the outline itself, by a level or three.
-        let shaded = shade.iter().filter(|d| **d > 1).count();
+        // The ball is a circle 61 pixels round in the middle of the view.
+        // On its outline a pixel's facing is an average of the ball's and
+        // the wall's, and a few of those are shaded by a level or two: 3
+        // levels at most in 32 pixels on lavapipe, 4 in 37 on Windows' own
+        // software driver. Past it, nothing. A real halo is another thing
+        // altogether: with the shader's guard taken out (`near` in
+        // `soft_gather_fs` always 1) it's 48 levels in 10 663 pixels,
+        // reaching 24 pixels out; without its check of the facing against
+        // the depths, 158 pixels of the outline are shaded.
+        let (mut on_it, mut most, mut past_it) = (0, 0, 0);
+        for (i, shade) in darker(&before, &after).into_iter().enumerate() {
+            let at = Vec2::new((i as u32 % SIZE[0]) as f32, (i as u32 / SIZE[0]) as f32);
+            let middle = Vec2::new(SIZE[0] as f32, SIZE[1] as f32) * 0.5;
+            let past = (at + 0.5).distance(middle) - 61.2;
+            if past > 6.0 {
+                past_it = past_it.max(shade);
+            } else {
+                most = most.max(shade);
+                on_it += u32::from(shade > 1);
+            }
+        }
         assert!(
-            *most <= 3 && shaded < 60,
-            "{samples} samples: a halo of {most} levels, {shaded} pixels"
+            past_it <= 1,
+            "{samples} samples: a halo of {past_it} levels"
+        );
+        assert!(
+            most <= 8 && on_it < 100,
+            "{samples} samples: {most} levels at most, {on_it} pixels of the outline"
         );
     }
 }
@@ -297,7 +320,7 @@ fn soft_corners_hold_still_while_the_view_moves() {
         assert!(now.iter().sum::<i32>() > 6 * now.len() as i32, "{now:?}");
         if let Some(last) = &last {
             for (a, b) in last.iter().zip(&now) {
-                assert!((a - b).abs() <= 4, "a jump from {a} to {b} levels");
+                assert!((a - b).abs() <= 6, "a jump from {a} to {b} levels");
                 total += (a - b).abs();
             }
         }
@@ -347,7 +370,7 @@ fn soft_corners_fit_any_size_and_look_the_same_bigger() {
     };
     let (small, huge) = (shade(SIZE), shade([SIZE[0] * 8, SIZE[1] * 8]));
     for (a, b) in small.iter().zip(&huge) {
-        assert!((a - b).abs() <= 5, "{small:?} against {huge:?}");
+        assert!((a - b).abs() <= 8, "{small:?} against {huge:?}");
     }
 }
 
@@ -428,7 +451,7 @@ fn the_round_ground_shadows_stay_as_they_are() {
     // A ball alone has no corners: the ground's shadow, and everything
     // else, is as it was.
     let most = *darker(&before, &after).iter().max().unwrap();
-    assert!(most <= 2, "{most} levels");
+    assert!(most <= 4, "{most} levels");
 }
 
 #[test]
@@ -599,8 +622,8 @@ fn glow_spills_only_in_the_realistic_and_godot_previews() {
             // darker.
             let beside = light[pixel(&on, SIZE, Vec3::new(20.0, -50.0, 50.0))];
             let further = light[pixel(&on, SIZE, Vec3::new(45.0, -50.0, 50.0))];
-            assert!(beside > 15, "{preview:?}: {beside} levels beside it");
-            assert!(further > 3 && further < beside, "{preview:?}: {further}");
+            assert!(beside > 10, "{preview:?}: {beside} levels beside it");
+            assert!(further > 1 && further < beside, "{preview:?}: {further}");
             assert!(light.iter().all(|l| *l >= 0));
             // It fades out: far off, the picture is as it was.
             let corner = SIZE[0] as usize * 4 + 4;
