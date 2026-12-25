@@ -10,7 +10,7 @@
 //! ([decision 0330](../../../docs/decisions/0330-long-work-in-the-background.md)).
 
 use crate::background::Task;
-use paint::{Channel, Composite, Image, PaintStore, TextureSet};
+use paint::{Channel, Composite, Image, MixWork, PaintStore, TextureSet};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -71,7 +71,7 @@ impl ChannelMixes {
 
     /// About how much there is to mix to bring it up to `set`
     /// ([`Composite::work_to`]).
-    fn work_to(&self, set: &TextureSet) -> usize {
+    fn work_to(&self, set: &TextureSet) -> MixWork {
         [
             (Channel::Roughness, &self.roughness),
             (Channel::Metal, &self.metal),
@@ -80,7 +80,7 @@ impl ChannelMixes {
         ]
         .into_iter()
         .map(|(channel, mix)| mix.work_to(&paint::channel::channel_view(set, channel)))
-        .sum()
+        .fold(MixWork::default(), both)
     }
 
     /// Brought up to date with `set`, as long as `go_on` says so: only the
@@ -189,13 +189,21 @@ impl Mix {
     }
 
     /// About how much there is to mix to bring it up to `set`.
-    fn work_to(&self, set: &TextureSet) -> usize {
+    fn work_to(&self, set: &TextureSet) -> MixWork {
         let channels = match &self.channels {
-            _ if !uses_realism(set) => 0,
+            _ if !uses_realism(set) => MixWork::default(),
             Some(mixes) => mixes.work_to(set),
-            None => ChannelMixes::empty(set.size).map_or(0, |mixes| mixes.work_to(set)),
+            None => ChannelMixes::empty(set.size).map_or_else(Default::default, |m| m.work_to(set)),
         };
-        self.colour.work_to(set) + channels
+        both(self.colour.work_to(set), channels)
+    }
+
+    /// Whether bringing it up to `set` is quick enough to do before the
+    /// frame is drawn: no more than `at_once` layers to lay on, or, as for
+    /// a stroke, only here and there on the texture.
+    fn is_quick(&self, set: &TextureSet, at_once: usize) -> bool {
+        let work = self.work_to(set);
+        work.layers <= at_once || work.tiles * 8 <= self.colour.image().tile_count()
     }
 
     /// Brought up to date with `set`, as long as `go_on` says so.
@@ -232,6 +240,15 @@ impl Mix {
     }
 }
 
+/// The work of two mixes together: the tiles of the one with more, and
+/// the layers of both.
+fn both(a: MixWork, b: MixWork) -> MixWork {
+    MixWork {
+        tiles: a.tiles.max(b.tiles),
+        layers: a.layers + b.layers,
+    }
+}
+
 /// What a mix looks like.
 #[derive(Debug, Clone)]
 struct Picture {
@@ -258,10 +275,9 @@ struct Shown {
     guided: Option<(u64, Image, Image)>,
 }
 
-/// Up to about this much is mixed before the frame is drawn (layers times
-/// tiles, [`Composite::work_to`]): some 40 ms on a slow computer, and what
-/// a stroke takes is far less.
-const AT_ONCE: usize = 1_500;
+/// Up to this many layers are laid on, all tiles together, before the
+/// frame is drawn ([`Composite::work_to`]): some 40 ms on a slow computer.
+const AT_ONCE: usize = 350;
 
 /// How long a set must be left alone before its whole texture is mixed:
 /// while a slider moves, only the small copy is.
@@ -317,7 +333,7 @@ impl Shown {
         if new && let Some((_, task)) = &self.away {
             // For another set now: it stops after a few tiles.
             task.watch().stop();
-            self.take_back(Duration::from_millis(40));
+            self.take_back(Duration::from_millis(20));
         }
         if self.away.is_none() {
             let mut whole = match self.whole.take().or_else(|| Mix::empty(set.size)) {
@@ -325,7 +341,7 @@ impl Shown {
                 None => return,
             };
             // (One too small for a small copy is quick enough as it is.)
-            if small::times_smaller(set.size).is_none() || whole.work_to(set) <= at_once {
+            if small::times_smaller(set.size).is_none() || whole.is_quick(set, at_once) {
                 whole.update_while(set, &|| true);
                 self.whole = Some(whole);
                 self.behind = None;
@@ -735,7 +751,7 @@ mod tests {
     #[test]
     fn a_guide_lies_over_the_small_copy_too() {
         let mut composites = Composites {
-            at_once: 1,
+            at_once: 0,
             ..Composites::default()
         };
         let mut store = PaintStore::default();

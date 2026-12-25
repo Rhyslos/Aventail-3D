@@ -738,6 +738,13 @@ impl Workbench {
 
     /// Fixes `problem`, as one undo step.
     pub(crate) fn fix_problem(&mut self, problem: &Problem) {
+        let label = crate::trf!("Fix {}", problem.kind.text());
+        let ids = self.bake_shapes().into_iter().chain([problem.id]).collect();
+        let problem = problem.clone();
+        self.do_away_on(ids, label, move |w| w.fix_problem_here(&problem));
+    }
+
+    fn fix_problem_here(&mut self, problem: &Problem) {
         let Some(fix) = problem.kind.fix() else {
             return;
         };

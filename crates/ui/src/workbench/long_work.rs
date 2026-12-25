@@ -158,6 +158,17 @@ impl Workbench {
         name: impl Into<String>,
         run: impl FnOnce(&mut Workbench) + Send + 'static,
     ) {
+        let selected = self.document.selection().into_iter().collect();
+        self.do_away_on(selected, name, run);
+    }
+
+    /// [`Self::do_away`] for a command that works on the objects `ids`.
+    pub(super) fn do_away_on(
+        &mut self,
+        ids: BTreeSet<ObjectId>,
+        name: impl Into<String>,
+        run: impl FnOnce(&mut Workbench) + Send + 'static,
+    ) {
         let name = name.into();
         if let Some(work) = &self.long_work.command {
             self.note = Some(crate::trf!(
@@ -173,7 +184,6 @@ impl Workbench {
             ));
             return;
         }
-        let ids: BTreeSet<ObjectId> = self.document.selection().into_iter().collect();
         let mut desk = self.desk();
         let targets: Vec<ObjectId> = ids.iter().copied().collect();
         let first = self.long_work.first.clone();

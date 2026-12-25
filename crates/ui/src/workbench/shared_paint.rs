@@ -116,9 +116,18 @@ impl Workbench {
     /// Packs the UVs of every shape in `shared` side by side on their
     /// shared texture, as one undo step; their paint moves with them.
     fn pack_shared(&mut self, shared: &SharedPaint) {
-        let scene = self.document.scene();
-        let shapes: Vec<(ObjectId, Arc<scene::Mesh>)> = std::iter::once(shared.owner)
+        let ids: Vec<ObjectId> = std::iter::once(shared.owner)
             .chain(shared.others.iter().map(|(id, _)| *id))
+            .collect();
+        let shapes = ids.iter().copied().collect();
+        self.do_away_on(shapes, tr("Pack"), move |w| w.pack_shared_here(&ids));
+    }
+
+    fn pack_shared_here(&mut self, ids: &[ObjectId]) {
+        let scene = self.document.scene();
+        let shapes: Vec<(ObjectId, Arc<scene::Mesh>)> = ids
+            .iter()
+            .copied()
             .filter_map(|id| Some((id, scene.evaluated(id)?.mesh)))
             .collect();
         // All on one texture: by material, never one texture per object.

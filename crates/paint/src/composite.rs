@@ -252,23 +252,30 @@ impl Composite {
         changed
     }
 
-    /// About how much there is to mix to bring it up to `set`: how many
-    /// layers in how many tiles.
-    pub fn work_to(&self, set: &TextureSet) -> usize {
-        let layers_from = |index: usize, first: usize| {
-            set.layers[first.min(set.layers.len())..]
-                .iter()
-                .map(|l| layers_shown(l, index))
-                .sum::<usize>()
+    /// About how much there is to mix to bring it up to `set`.
+    pub fn work_to(&self, set: &TextureSet) -> MixWork {
+        let shown = |index: usize, from: usize| -> usize {
+            let from = from.min(set.layers.len());
+            let layers = &set.layers[from..];
+            layers.iter().map(|l| layers_shown(l, index)).sum()
+        };
+        let mut work = MixWork::default();
+        let mut add = |index: usize, from: usize| {
+            work.tiles += 1;
+            work.layers += shown(index, from);
         };
         if set.size != self.image.size() || self.inputs.len() != self.image.tile_count() {
             let across = crate::image::tiles_across(set.size) as usize;
-            return (0..across * across).map(|i| layers_from(i, 0)).sum();
+            (0..across * across).for_each(|index| add(index, 0));
+            return work;
         }
-        self.changes(set)
-            .into_iter()
-            .map(|(index, first)| layers_from(index, first))
-            .sum()
+        for (index, first) in self.changes(set) {
+            // From the first layer that changed, when what is under it was
+            // kept from last time.
+            let kept = matches!(&self.under[index], Some((kept, _)) if *kept <= first);
+            add(index, if kept { first } else { 0 });
+        }
+        work
     }
 
     /// Made ready for `set`'s size: afresh if it has another.
@@ -304,6 +311,16 @@ impl Composite {
             })
             .collect()
     }
+}
+
+/// How much there is to mix ([`Composite::work_to`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MixWork {
+    /// How many tiles change.
+    pub tiles: usize,
+    /// How many layers are laid on in them, all together: what the time
+    /// goes with.
+    pub layers: usize,
 }
 
 /// How many layers show something in tile `index` of `layer`: itself, or
@@ -365,7 +382,7 @@ impl Work {
 
 /// How many tiles are mixed before asking whether to go on
 /// ([`Composite::update_while`]): some milliseconds' worth.
-const TILES_AT_A_TIME: usize = 64;
+const TILES_AT_A_TIME: usize = 32;
 
 /// Fewer tiles than this are mixed on one thread: starting threads costs
 /// more than it saves.
@@ -903,10 +920,11 @@ mod tests {
         let mut set = busy_set();
         let mut composite = Composite::empty(1024).unwrap();
         let everything = composite.work_to(&set);
-        assert!(everything >= 256 * 6, "{everything}");
+        assert_eq!(everything.tiles, 256);
+        assert!(everything.layers >= 256 * 6, "{everything:?}");
         // A few tiles at a time, the layers changed in between.
         let mut rounds = 0;
-        while composite.work_to(&set) > 0 {
+        while composite.work_to(&set).tiles > 0 {
             let asked = std::cell::Cell::new(0);
             let changed = composite.update_while(&set, &|| asked.replace(asked.get() + 1) == 0);
             assert!(changed.len() <= TILES_AT_A_TIME && !changed.is_empty());
@@ -933,7 +951,7 @@ mod tests {
         set.layers[empty].opacity = 0.2;
         set.layers[empty].visible = false;
         set.layers[empty].blend = Blend::Multiply;
-        assert_eq!(composite.work_to(&set), 0);
+        assert_eq!(composite.work_to(&set), MixWork::default());
         assert!(composite.update(&set).is_empty());
         // Clipping others to it matters, and so does painting on it.
         let mut tint = Layer::fill("Tint", [255, 0, 0, 255]);

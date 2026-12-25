@@ -149,6 +149,15 @@ impl Workbench {
         } else {
             tr(SEAM_LOOP_LABEL)
         };
+        self.do_away(name, move |w| w.seam_loops_here(ring));
+    }
+
+    fn seam_loops_here(&mut self, ring: bool) {
+        let name = if ring {
+            tr(SEAM_RING_LABEL)
+        } else {
+            tr(SEAM_LOOP_LABEL)
+        };
         if self.mode != Mode::Edges {
             self.note = Some(crate::trf!(
                 "{}: press 2 for the Edges mode and select an edge on the loop or ring first.",
@@ -193,6 +202,10 @@ impl Workbench {
     /// Mirror seams: copies each selected object's seams across its X
     /// axis.
     pub(crate) fn run_mirror_seams(&mut self) {
+        self.do_away(tr(MIRROR_SEAMS_LABEL), Self::mirror_seams_here);
+    }
+
+    fn mirror_seams_here(&mut self) {
         if self.document.selection().is_empty() {
             self.note = Some(crate::trf!(
                 "{}: select the objects first.",
