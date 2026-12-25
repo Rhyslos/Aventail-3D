@@ -6,15 +6,15 @@
 //! there is careful: the folder must already exist (nothing is created),
 //! the file names are the project's own name with the format's extension,
 //! and a file already there is only replaced if this app wrote it (its
-//! first line, or a glTF's `generator`, names the app). Anything else is
-//! left alone and the export says why.
+//! first line, a glTF's `generator`, or a mark inside a picture names the
+//! app). Anything else is left alone and the export says why.
 
 use crate::export::{
     ExportError, ExportFiles, ExportFormat, ExportOptions, ExportPreset, ExportSummary,
     export_bytes,
 };
 use scene::Document;
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 use words::{text, tr, trf};
 
@@ -93,7 +93,8 @@ pub enum TargetError {
     /// The folder isn't there (moved, renamed, or on a drive not plugged
     /// in).
     NoFolder(PathBuf),
-    /// A file of that name is there, and this app didn't write it.
+    /// A file of that name is there, and this app didn't write it (or it
+    /// is a picture from before the app marked its own).
     NotOurs(PathBuf),
     /// The export itself failed.
     Export(ExportError),
@@ -104,6 +105,12 @@ impl std::fmt::Display for TargetError {
         match self {
             Self::NoFolder(path) => f.write_str(&trf!(
                 "the game project folder {} isn't there; choose it again in the Export window",
+                path.display()
+            )),
+            Self::NotOurs(path) if is_picture(path) => f.write_str(&trf!(
+                "{} is already there and nothing in it says this app wrote it, so it was left \
+                 alone; if an older version of the app exported it, delete it and export again, \
+                 otherwise rename it, or the project",
                 path.display()
             )),
             Self::NotOurs(path) => f.write_str(&trf!(
@@ -123,8 +130,9 @@ const LOOK_AT: u64 = 1 << 20;
 
 /// Whether the file at `path` may be replaced by an export from the app
 /// called `app_name`: it isn't there, or the app wrote it (an OBJ or MTL
-/// file's first line, a Godot shader's `//` first line, or a glTF's
-/// `asset.generator`, or an STL file's header, starts with the name).
+/// file's first line, a Godot shader's `//` first line, a glTF's
+/// `asset.generator`, an STL file's header, or the mark in a PNG or TGA
+/// picture ([`crate::picture_mark`]), starts with the name).
 pub fn may_replace(path: &Path, app_name: &str) -> bool {
     let Ok(meta) = std::fs::symlink_metadata(path) else {
         return true;
@@ -136,11 +144,14 @@ pub fn may_replace(path: &Path, app_name: &str) -> bool {
         return false;
     };
     let mut head = Vec::new();
-    if file.take(LOOK_AT).read_to_end(&mut head).is_err() {
+    if (&file).take(LOOK_AT).read_to_end(&mut head).is_err() {
         return false;
     }
     if head.starts_with(b"glTF") {
-        return glb_generator(&head).is_some_and(|g| g.starts_with(app_name));
+        return glb_generator(file).is_some_and(|g| g.starts_with(app_name));
+    }
+    if is_picture(path) {
+        return crate::picture_mark::read(&head).is_some_and(|m| m.starts_with(app_name));
     }
     // A binary STL's header (decision 0298), after "binary " for a name
     // starting "solid".
@@ -162,14 +173,35 @@ pub fn may_replace(path: &Path, app_name: &str) -> bool {
         .is_some_and(|rest| rest.trim_start().starts_with(app_name))
 }
 
-/// The `asset.generator` of a binary glTF file's start, if it has one.
-fn glb_generator(bytes: &[u8]) -> Option<String> {
-    let length = u32::from_le_bytes(bytes.get(12..16)?.try_into().ok()?) as usize;
-    if bytes.get(16..20)? != b"JSON" {
+/// Whether `path` is named as a picture of a kind the app exports.
+fn is_picture(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("tga"))
+}
+
+/// The `asset.generator` of a binary glTF file, if it has one. The file's
+/// JSON part is read as far as it goes (a scene of thousands of objects has
+/// megabytes of it, and `asset` stands after its lists), keeping nothing
+/// but the name.
+fn glb_generator(mut file: std::fs::File) -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct Document {
+        asset: Asset,
+    }
+    #[derive(serde::Deserialize)]
+    struct Asset {
+        generator: String,
+    }
+    file.rewind().ok()?;
+    let mut start = [0u8; 20];
+    file.read_exact(&mut start).ok()?;
+    let length = u32::from_le_bytes(start[12..16].try_into().ok()?);
+    if &start[16..20] != b"JSON" {
         return None;
     }
-    let json: serde_json::Value = serde_json::from_slice(bytes.get(20..20 + length)?).ok()?;
-    Some(json.get("asset")?.get("generator")?.as_str()?.to_string())
+    let json = std::io::BufReader::new(file).take(u64::from(length));
+    let document: Document = serde_json::from_reader(json).ok()?;
+    Some(document.asset.generator)
 }
 
 /// Exports `document` into `folder` as `name` (the project's name) with
@@ -304,6 +336,7 @@ pub fn export_kit(
             &stem,
             format == ExportFormat::Glb,
             &options,
+            generator,
         );
         let result = crate::export::write_files_with(
             &objects, format, &options, generator, &file_name, &textures,
@@ -320,6 +353,7 @@ pub fn export_kit(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::export::TextureFormat;
     use scene::{Command, ObjectKind, PrimitiveKind};
 
     /// A new, empty folder for one test.
@@ -501,6 +535,81 @@ mod tests {
         std::fs::write(&stl, b"Test App").unwrap();
         assert!(!may_replace(&stl, "Test App"), "too short to be ours");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A scene of thousands of objects has megabytes of lists before the
+    /// name of the app in its file: the review's second export of one was
+    /// refused (S9).
+    #[test]
+    fn a_big_gltf_is_known_for_the_apps_own() {
+        let dir = folder("big");
+        let doc = cube();
+        let options = ExportFormat::Glb.options(&ExportOptions::default());
+        let one = &crate::export::prepare(&doc, &options)[0];
+        let many = vec![one.clone(); 4000];
+        let path = dir.join("town.glb");
+        let bytes = crate::gltf::write_glb(&many, "Test App 1.0", true);
+        let json = u32::from_le_bytes(bytes[12..16].try_into().unwrap());
+        assert!(u64::from(json) > LOOK_AT, "{json}");
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(may_replace(&path, "Test App"));
+        assert!(!may_replace(&path, "Other App"));
+        // Cut short, or no JSON at all: not known, never a crash.
+        for end in [0, 3, 12, 19, 20, 4000, json as usize] {
+            std::fs::write(&path, &bytes[..end]).unwrap();
+            assert!(!may_replace(&path, "Test App"), "{end}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The same for the pictures beside an OBJ, or beside a glTF.
+    #[test]
+    fn painted_pieces_go_out_a_second_time() {
+        let mut doc = cube();
+        let mut set = paint::TextureSet::new(64).unwrap();
+        set.realism = true;
+        set.layers.push(paint::Layer::fill("Red", [255, 0, 0, 255]));
+        doc.execute(Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(set),
+        })
+        .unwrap();
+        let pieces = doc.scene().children(None).to_vec();
+        for (format, textures, picture) in [
+            (ExportFormat::Obj, TextureFormat::Png, "Cube_Default.png"),
+            (ExportFormat::Obj, TextureFormat::Tga, "Cube_Default.tga"),
+            (
+                ExportFormat::Glb,
+                TextureFormat::Png,
+                "Cube_Default_ORM.png",
+            ),
+        ] {
+            let dir = folder("painted");
+            let options = ExportOptions {
+                textures,
+                packing: crate::export::ChannelPacking::Orm,
+                ..ExportOptions::default()
+            };
+            let export = |generator: &str| {
+                let all = export_kit(&dir, &doc, &pieces, format, &options, generator, "Test App");
+                all.unwrap().pop().unwrap().1
+            };
+            export("Test App 1.0").unwrap();
+            let path = dir.join(picture);
+            assert!(crate::image_file::read_image(&std::fs::read(&path).unwrap()).is_ok());
+            export("Test App 1.1").unwrap();
+            // Changed in another program, or somebody else's: left alone,
+            // and nothing else is written either.
+            let theirs = crate::export::textures::encode(&[9; 16 * 16 * 4], 16, textures);
+            std::fs::write(&path, theirs.unwrap()).unwrap();
+            let before = std::fs::read(&path).unwrap();
+            let refused = export("Test App 1.2");
+            assert!(matches!(&refused, Err(TargetError::NotOurs(p)) if *p == path));
+            let why = refused.unwrap_err().to_string();
+            assert!(why.contains("delete it and export again"), "{why}");
+            assert_eq!(std::fs::read(&path).unwrap(), before);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 
     #[test]

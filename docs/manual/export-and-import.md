@@ -136,7 +136,7 @@ How it works:
 It is careful with your game project:
 
 - It **never creates folders**. If the folder has gone (moved, renamed, a drive unplugged), the status bar says so, and the save still happens.
-- It **only replaces files it wrote itself.** If a file of that name is already there and another program made it, it is left alone and the status bar says why. Rename one of them.
+- It **only replaces files it wrote itself.** If a file of that name is already there and another program made it, it is left alone and the status bar says why. Rename one of them. A picture you have changed in another program counts as that program's: it is never overwritten. Pictures exported by a version from before this rule was mended (26 December 2026) can't be told apart either: delete them once, and export again.
 - Backup copies (autosave) don't export.
 
 ### Import

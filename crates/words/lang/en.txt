@@ -6465,6 +6465,7 @@ your own settings
 {} is a name Windows keeps for itself
 {} is a name Windows keeps for itself: choose another.
 {} is allowed what it asked for.
+{} is already there and nothing in it says this app wrote it, so it was left alone; if an older version of the app exported it, delete it and export again, otherwise rename it, or the project
 {} is already there and wasn't written by this app, so it was left alone; rename it, or the project
 {} is bypassed, so it only passes on what is plugged into it, and it takes nothing that could go out of its {} output ({}): it makes that itself. Switch it back on, or connect a box before it instead.
 {} is bypassed, so it only passes on what is plugged into it, and nothing that could go out of its {} output is plugged in. Plug one in, or switch {} back on.

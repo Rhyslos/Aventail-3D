@@ -407,7 +407,8 @@ pub fn plan(
 /// The textures of `objects`' painted materials in `document`, in
 /// `format` (for glTF, PNG whatever is asked), packed, padded round their
 /// UV pieces and with green the way `options` says (those `objects` were
-/// made with).
+/// made with). The pictures that become files of their own are marked with
+/// `generator`, so the next export knows them for the app's.
 pub fn make(
     document: &Document,
     objects: &[ExportedObject],
@@ -415,6 +416,7 @@ pub fn make(
     stem: &str,
     glb: bool,
     options: &super::ExportOptions,
+    generator: &str,
 ) -> Vec<ExportTexture> {
     let materials = file_materials(objects);
     plan(document, objects, format, stem, options.packing, glb)
@@ -448,7 +450,10 @@ pub fn make(
                 size,
                 options.padding.min(MAX_PADDING),
             );
-            let bytes = encode(&rgba, size, report.format)?;
+            let mut bytes = encode(&rgba, size, report.format)?;
+            if !report.inside {
+                bytes = crate::picture_mark::marked(bytes, generator);
+            }
             report.file_bytes = bytes.len();
             Some(ExportTexture {
                 material: report.material.clone(),

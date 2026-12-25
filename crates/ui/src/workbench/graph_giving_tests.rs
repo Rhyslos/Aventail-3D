@@ -367,6 +367,7 @@ fn the_export_window_says_when_a_graph_material_is_still_being_made() {
             padding: 8,
             ..Default::default()
         },
+        "App",
     );
     let maps: Vec<_> = textures.iter().map(|t| t.map).collect();
     use fileio::export::TextureMap::*;

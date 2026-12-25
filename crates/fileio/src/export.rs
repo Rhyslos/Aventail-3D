@@ -475,6 +475,7 @@ pub fn export_bytes(
         stem,
         format == ExportFormat::Glb,
         options,
+        generator,
     );
     let mut files = write_files_with(&objects, format, options, generator, file_name, &textures)?;
     // For Godot, a ready-made outline shader beside the file too.
