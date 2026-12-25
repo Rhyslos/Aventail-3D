@@ -73,6 +73,9 @@ pub(super) struct Brushing {
     /// Each object's shape as the brush sees it, made again when the
     /// shape changes.
     surfaces: HashMap<ObjectId, (Arc<Mesh>, mesh::Hardness, Arc<PaintSurface>)>,
+    /// The same of the real shape, for objects drawn as something less
+    /// ([`Workbench::real_surface`]).
+    real_surfaces: HashMap<ObjectId, (Arc<Mesh>, mesh::Hardness, Arc<PaintSurface>)>,
     /// The stroke under way.
     session: Option<BrushSession>,
     /// The vertex colour stroke under way (decision 0205).
@@ -1018,6 +1021,42 @@ impl Workbench {
                 surface
             }
         }
+    }
+
+    /// Object `id`'s real shape as paint lies on it, if it is shown and
+    /// has polygons: as [`Self::brush_surface`], but polygons hidden from
+    /// view count, and a level of detail previewed doesn't. What is worked
+    /// out from a shape and kept in the project goes by this, never by
+    /// what happens to be in view.
+    pub(super) fn real_surface(
+        &mut self,
+        drawing: &SceneDrawing,
+        id: ObjectId,
+    ) -> Option<Arc<PaintSurface>> {
+        let item = drawing
+            .items
+            .iter()
+            .find(|i| i.id == id && !i.outline && i.cage.is_none())?;
+        let hardness = item.hardness;
+        let Some(mesh) = self.drawing.whole(id).cloned() else {
+            self.brushing.real_surfaces.remove(&id);
+            return (item.drawn.face_count() > 0)
+                .then(|| self.brush_surface(id, &(Arc::clone(&item.drawn), hardness)));
+        };
+        if mesh.face_count() == 0 {
+            return None;
+        }
+        if let Some((from, with, surface)) = self.brushing.real_surfaces.get(&id)
+            && Arc::ptr_eq(from, &mesh)
+            && *with == hardness
+        {
+            return Some(Arc::clone(surface));
+        }
+        let surface = Arc::new(PaintSurface::shaded(&mesh, hardness));
+        self.brushing
+            .real_surfaces
+            .insert(id, (mesh, hardness, Arc::clone(&surface)));
+        Some(surface)
     }
 
     /// The nearest shape under the mouse at `at` (points, in a view of

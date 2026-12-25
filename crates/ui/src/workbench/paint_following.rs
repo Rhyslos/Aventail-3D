@@ -10,6 +10,13 @@
 //! added to the change's step. While a mouse button is held (a drag
 //! under way), it waits for the drag to end.
 //!
+//! The shapes are the real ones, not what is drawn: polygons hidden from
+//! view are there all the same, and a level of detail is only looked at.
+//! Following what was drawn wiped the paint of hidden polygons once they
+//! came back (the December 2026 review). While a shape isn't known yet (a
+//! heavy modifier being worked out), its paint waits, and follows the
+//! change once it is.
+//!
 //! The same goes for the project's texture size ([decision 0191](../../../../docs/decisions/0191-texture-size-without-blur.md)):
 //! after it changes, each set is made that size (`paint::resize`).
 
@@ -25,6 +32,8 @@ struct Seen {
     set: Arc<TextureSet>,
     key: u64,
     shapes: Vec<(u64, Arc<PaintSurface>, Vec<u32>)>,
+    /// A change was made whose shape isn't known yet.
+    waiting: bool,
 }
 
 /// The paint-following state.
@@ -35,6 +44,9 @@ pub(super) struct Following {
     /// The document's revision and changes made when last looked at.
     revision: Option<u64>,
     changes: u64,
+    /// The drawing last looked at, while some shape in it isn't known yet:
+    /// looked at again when the drawing changes.
+    unsettled: Option<u64>,
     /// Per material, the last time paint moved: the layout it moved from,
     /// the set before and the set after. A change back to that layout
     /// while the set is still the one after (Subdivide turned off again,
@@ -50,9 +62,14 @@ impl Workbench {
     /// (the views show it from the next frame).
     pub(super) fn follow_paint(&mut self, drawing: &SceneDrawing, button_down: bool) -> bool {
         let revision = self.document.revision();
-        if self.following.revision == Some(revision) || button_down {
+        let settled = self
+            .following
+            .unsettled
+            .is_none_or(|version| version == drawing.version);
+        if (self.following.revision == Some(revision) && settled) || button_down {
             return false;
         }
+        self.following.unsettled = None;
         let mut moved_any = false;
         let fresh_change = self.following.revision.is_some()
             && self.document.changes_made() != self.following.changes;
@@ -77,18 +94,32 @@ impl Workbench {
             .map(|(id, _)| id)
             .collect();
         for (material, set) in sets {
-            let mut shapes = Vec::new();
-            for &id in &ids {
-                let slots = self.slots_of(id, &material);
-                if slots.is_empty() {
-                    continue;
+            let users: Vec<(scene::ObjectId, Vec<u32>)> = ids
+                .iter()
+                .map(|&id| (id, self.slots_of(id, &material)))
+                .filter(|(_, slots)| !slots.is_empty())
+                .collect();
+            if users.iter().any(|(id, _)| !self.drawing.is_settled(*id)) {
+                // Painted meanwhile, on the shape as last known.
+                if let Some(seen) = self.following.seen.get_mut(&material) {
+                    seen.set = set;
+                    seen.waiting |= fresh_change;
                 }
-                let Some(mesh) = super::brushing::drawn_mesh(drawing, id) else {
-                    continue;
-                };
-                let surface = self.brush_surface(id, &mesh);
-                shapes.push((id.get(), surface, slots));
+                self.following.unsettled = Some(drawing.version);
+                continue;
             }
+            let mut shapes = Vec::new();
+            for (id, slots) in users {
+                if let Some(surface) = self.real_surface(drawing, id) {
+                    shapes.push((id.get(), surface, slots));
+                }
+            }
+            let fresh_change = fresh_change
+                || self
+                    .following
+                    .seen
+                    .get(&material)
+                    .is_some_and(|s| s.waiting);
             let key = paint::follow::layout_key(&view(&shapes));
             let mut now = Arc::clone(&set);
             let back = self
@@ -168,6 +199,7 @@ impl Workbench {
                     set: now,
                     key,
                     shapes,
+                    waiting: false,
                 },
             );
         }

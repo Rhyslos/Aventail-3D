@@ -2017,6 +2017,8 @@ mod questions;
 #[cfg(test)]
 mod questions_tests;
 #[cfg(test)]
+mod real_shape_tests;
+#[cfg(test)]
 mod review_fix_tests;
 #[cfg(test)]
 mod review_tests;
