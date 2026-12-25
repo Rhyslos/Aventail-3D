@@ -145,7 +145,7 @@ fn busy_set(size: u32) -> TextureSet {
             for x in 0..size {
                 let n = (x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663) ^ salt)
                     .wrapping_mul(2_654_435_761);
-                if n % 7 != 0 {
+                if !n.is_multiple_of(7) {
                     image.set_pixel(x, y, n.to_le_bytes());
                 }
             }

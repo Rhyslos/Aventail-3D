@@ -24,11 +24,7 @@ fn bench(harness: &mut H) -> &mut Workbench {
 /// Work started from now on waits at the gate returned until it is opened
 /// (set), and the window doesn't wait for it.
 fn at_the_gate(harness: &mut H) -> Arc<AtomicBool> {
-    let gate = Arc::new(AtomicBool::new(false));
-    let work = &mut bench(harness).long_work;
-    work.first.gate = Some(Arc::clone(&gate));
-    work.patience = Duration::ZERO;
-    gate
+    bench(harness).gate_long_work()
 }
 
 /// Draws frames until `done`.

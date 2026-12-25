@@ -24,6 +24,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 #[cfg(test)]
+mod long_work_tests;
+#[cfg(test)]
 mod paste_tests;
 mod quitting;
 mod sleep;

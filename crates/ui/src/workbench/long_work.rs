@@ -415,6 +415,22 @@ impl Workbench {
         self.long_work.paint_is_behind()
     }
 
+    /// Has work started from now on wait at the gate returned until it is
+    /// opened (set), the window going on meanwhile, for tests.
+    #[cfg(test)]
+    pub(crate) fn gate_long_work(&mut self) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+        let gate = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.long_work.first.gate = Some(std::sync::Arc::clone(&gate));
+        self.long_work.patience = Duration::ZERO;
+        gate
+    }
+
+    /// Whether long work is under way (for tests).
+    #[cfg(test)]
+    pub(crate) fn working_long(&self) -> bool {
+        self.long_work.busy()
+    }
+
     /// Ends all long work, keeping nothing of it (another project takes
     /// this one's place).
     pub(super) fn forget_long_work(&mut self) {

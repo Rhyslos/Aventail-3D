@@ -623,6 +623,8 @@ When paint moves, the status bar says so: *The paint moved with its polygons (on
 
 **Re-packing and re-unwrapping** work the same way: the painted model looks the same afterwards. When packing makes pieces smaller on the texture, each new pixel is the average of the old pixels it now stands for, so fine paint (thin lines, small dots) stays visible as a softer version of itself rather than breaking up. When pieces get bigger, the paint is smoothly enlarged: it can't gain detail that wasn't painted.
 
+**On a big texture or a dense shape** this can take a few seconds. It's done in the background: the right end of the status bar shows how far it is, and you see the paint in its old place until it's done. You can go on working meanwhile, except on that shape and its paint. **Stop** leaves the paint where it was on the texture and keeps your change to the shape; Ctrl + Z then takes the change back too. If you save meanwhile, the save waits for the paint and then starts by itself.
+
 Things to know:
 - Polygons hidden from view (**Shift + H**) and a level of detail you're only previewing make no difference: the paint goes by the whole, real shape.
 - After a change to a shape with a heavy modifier or boolean, the paint moves a moment later, once the shape has been worked out.
@@ -666,6 +668,8 @@ Painted textures follow the project's texture size: change it in **UV → Textur
 
 The app keeps every brush stroke and polygon fill you make, so it can **paint them again at the new size**: a layer painted only with the brush (paint and eraser) and the polygon fill comes out crisp at any size. That makes a good way of working: block in colours on a small texture, then raise the size and add detail.
 
+A painting of many strokes takes a while to paint again. That happens in the background, with its progress and a **Stop** in the status bar.
+
 Anything the kept strokes can't make again is resized as a picture instead: smaller, each pixel is the average of those it replaces; bigger, the paint is smoothly enlarged and softens a little. That happens to:
 - layers with an imported picture;
 - layers whose paint moved with its polygons after modelling;
@@ -681,7 +685,7 @@ Painting stays smooth on big textures: a 4K texture (4096 × 4096 pixels) with 2
 
 A few things still take a moment on very big textures:
 
-- **The first time a texture set is shown**, every layer is mixed into the picture you see: a second or two for 4K with 20 layers. After that only the parts that change are mixed again.
+- **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it), every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
 - **A brush as big as the whole object** on a 4K texture reaches millions of pixels at once, so the first dab of such a stroke can take a fraction of a second. Smaller brushes start at once.
 
 **Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Undo memory**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.

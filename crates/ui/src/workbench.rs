@@ -32,6 +32,8 @@ use selection::SelectRequest;
 pub const DOUBLE_CLICK_SECONDS: f64 = 0.5;
 pub(crate) use selection::VISIBLE_ONLY_HELP;
 use std::path::PathBuf;
+#[cfg(test)]
+pub(crate) use unwrapping::UvTool;
 pub(crate) use unwrapping::{
     UNFOLD_ACROSS_HELP, UNFOLD_ACROSS_LABEL, UNFOLD_UP_HELP, UNFOLD_UP_LABEL,
 };

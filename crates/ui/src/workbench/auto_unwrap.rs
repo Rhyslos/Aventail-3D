@@ -614,6 +614,15 @@ impl Workbench {
 
     /// Switches a step's edits on or off, as one undo step.
     pub(crate) fn switch_auto_step(&mut self, done: &StepDone, on: bool) {
+        // The steps after it are worked out again, which can take long.
+        let ids = done.edits.iter().map(|(id, _)| *id).collect();
+        let done = done.clone();
+        self.do_away_on(ids, tr(AUTO_UNWRAP_LABEL), move |w| {
+            w.switch_step_here(&done, on);
+        });
+    }
+
+    fn switch_step_here(&mut self, done: &StepDone, on: bool) {
         let commands: Vec<Command> = done
             .edits
             .iter()
