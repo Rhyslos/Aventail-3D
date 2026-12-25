@@ -25,6 +25,8 @@ struct Input {
     opacity: u32,
     blend: Blend,
     clipped: bool,
+    /// Only for clipped layers to show through ([`Layer::stencil`]).
+    stencil: bool,
 }
 
 /// Where a layer's pixels in one tile come from.
@@ -56,6 +58,7 @@ impl Input {
             opacity: layer.opacity.to_bits(),
             blend: layer.blend,
             clipped: layer.clipped,
+            stencil: layer.stencil,
         }
     }
 
@@ -90,12 +93,16 @@ impl Input {
             && self.opacity == layer.opacity.to_bits()
             && self.blend == layer.blend
             && self.clipped == layer.clipped
+            && self.stencil == layer.stencil
     }
 
-    /// Whether it adds nothing to a mix: hidden, see-through or with no
-    /// pixels here.
+    /// Whether it adds nothing to a mix: hidden, see-through, with no
+    /// pixels here or only there to clip others.
     fn adds_nothing(&self) -> bool {
-        !self.visible || self.opacity() <= 0.0 || matches!(self.source, Source::Tile(None))
+        !self.visible
+            || self.stencil
+            || self.opacity() <= 0.0
+            || matches!(self.source, Source::Tile(None))
     }
 
     fn opacity(&self) -> f32 {
@@ -367,6 +374,7 @@ fn mix(inputs: &[Input]) -> Option<Tile> {
         && only.visible
         && only.mask.is_none()
         && !only.clipped
+        && !only.stencil
         && only.blend == Blend::Normal
         && only.opacity() >= 1.0
         && let Source::Tile(tile) = &only.source
@@ -421,7 +429,7 @@ impl MixState {
             if !input.clipped {
                 self.base = if shows { input.pixels() } else { None };
                 self.base_opacity = input.opacity();
-                if let Some(pixels) = &self.base {
+                if let Some(pixels) = self.base.as_ref().filter(|_| !input.stencil) {
                     for (dst, src) in self.out.chunks_exact_mut(4).zip(pixels.chunks_exact(4)) {
                         over(dst, src, self.base_opacity, input.blend);
                     }

@@ -163,6 +163,12 @@ pub struct Layer {
     /// The realism channels it changes (decision 0207): roughness, metal
     /// and glow, painted or one value each.
     pub channels: crate::channel::Channels,
+    /// Whether it is there only for the layers clipped to it to show
+    /// through, adding nothing itself: how
+    /// [`crate::channel::channel_view`] keeps a clipped layer clipped in a
+    /// channel the layer under it doesn't change. Never on in a project's
+    /// own layers, and not saved.
+    pub stencil: bool,
 }
 
 impl Layer {
@@ -199,6 +205,7 @@ impl Layer {
             graph: None,
             seam_blend: None,
             channels: crate::channel::Channels::default(),
+            stencil: false,
         }
     }
 

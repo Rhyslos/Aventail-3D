@@ -216,6 +216,7 @@ fn re_unwrapping_and_packing_keep_the_paint_where_it_was_on_the_cube() {
     );
     // Packed into half the space.
     record(&mut harness, |faces| Operation::PackUvs {
+        anchors: None,
         islands: vec![(faces, glam::Affine2::from_scale(glam::Vec2::splat(0.5)))],
     });
     let after = colour_at(&harness, spot);

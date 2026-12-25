@@ -126,8 +126,8 @@ pub(crate) struct PaintLayersPanel {
 
 /// One layer's place and what the toolbar's buttons depend on: what it
 /// holds (paint, fill or group), whether it is clipped, whether it has
-/// a mask.
-type LayoutEntry = (LayerPath, u8, bool, bool);
+/// a mask, whether it is shown.
+type LayoutEntry = (LayerPath, u8, bool, bool, bool);
 
 /// What the panel's parts (the list, the buttons under it and the
 /// chosen layer's settings) are drawn from this frame.
@@ -152,7 +152,13 @@ fn layout_of(set: &TextureSet) -> Vec<LayoutEntry> {
                 paint::Content::Fill(_) => 1,
                 paint::Content::Group(_) => 2,
             };
-            Some((path, kind, layer.clipped, layer.mask.is_some()))
+            Some((
+                path,
+                kind,
+                layer.clipped,
+                layer.mask.is_some(),
+                layer.visible,
+            ))
         })
         .collect()
 }
@@ -814,19 +820,19 @@ impl PaintLayersPanel {
                            hint: &'static str,
                            label: &'static str,
                            op: Op,
-                           quick: Option<bool>| {
-                // Whether it can be done: `quick` if given (Merge down's
-                // try would mix two whole layers every frame, decision
-                // 0188), else tried on a copy.
+                           quick: Option<(bool, &'static str)>| {
+                // Whether it can be done: `quick` if given, with why not
+                // (Merge down's try would mix two whole layers every
+                // frame, decision 0188), else tried on a copy.
                 let enabled = match known.as_ref().and_then(|k| k.get(enabled_now.len())) {
                     Some(enabled) => *enabled,
-                    None => quick.unwrap_or_else(|| op(&mut set.clone(), path).is_some()),
+                    None => quick.map_or_else(|| op(&mut set.clone(), path).is_some(), |q| q.0),
                 };
                 enabled_now.push(enabled);
                 let response = ui
                     .add_enabled(enabled, egui::Button::new(tr(text)))
                     .on_hover_text(tr(hint))
-                    .on_disabled_hover_text(tr(hint));
+                    .on_disabled_hover_text(tr(quick.map_or(hint, |q| q.1)));
                 if response.clicked() {
                     let mut set = set.clone();
                     let choose = op(&mut set, path);
@@ -877,7 +883,14 @@ impl PaintLayersPanel {
                 ),
                 crate::text!("Merge paint layers"),
                 |s, p| s.merge_down(p),
-                Some(set.can_merge_down(path)),
+                Some((
+                    set.can_merge_down(path),
+                    crate::text!(
+                        "Merging would change what you see, or there is no layer to merge into. \
+                         The layer under it must be a single layer (not a group), shown and not \
+                         clipped, and no layer may be clipped to this one"
+                    ),
+                )),
             );
             if layer.children().is_some() {
                 run(
