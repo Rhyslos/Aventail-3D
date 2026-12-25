@@ -1551,6 +1551,7 @@ Every time you save the project, the model is also exported into your game proje
 Every word typed must be in a card's name or tags
 Everything else is already hidden.
 Everything shown
+Everything was saved.
 Everywhere
 Exact
 Example scripts
@@ -3104,6 +3105,7 @@ Normal maps
 Normal maps green down (DirectX, for Unreal)
 Normals
 Norwegian
+Not all of your unsaved work could be kept. The next start offers back what was, and the backup copies made while you worked.
 Not allowed yet: you're asked when it runs.
 Not baked yet: Bake maps works them out from the shape.
 Not in this project
@@ -4781,6 +4783,9 @@ The graph already looks as {} says.
 The graph's own boxes don't fit this project.
 The graph's real-world size, on Material out, says how many centimetres the texture covers.
 The graph's result: the material plugged in here is what the graph makes. Real-world size says how many centimetres one repeat of the texture covers, so the material is laid on at the right size.
+The graphics card keeps stopping, so {} had to close. Restarting the computer or updating the graphics driver usually helps.
+The graphics card refused something, so a view may look wrong. Your project isn't harmed. Please report this: {}
+The graphics card stopped answering (its driver was updated or restarted, perhaps), so the window was opened again. Nothing is lost.
 The greys are used as a colour.
 The grid's step, as a part of the square: 0.1 is ten across
 The health check looks at the whole material: go back out of your own box (Tab) to see it.
@@ -5544,6 +5549,7 @@ Your script library isn't available on this computer.
 Your script library's folder ({}) couldn't be made ({}).
 Your scripts
 Your scripts' commands show here.
+Your unsaved work was kept, and the next start offers it back.
 Your unsaved work was saved as an emergency copy ({}). The next start offers it back.
 Z
 Z (up and down)

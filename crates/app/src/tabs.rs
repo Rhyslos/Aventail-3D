@@ -64,6 +64,29 @@ impl AllTabParts {
         }
     }
 
+    /// Every tab draws on `gpu` from now on: another window's, opened in
+    /// place of one whose graphics card was lost. All there was on the old
+    /// one went with it, and is uploaded again as it is drawn.
+    pub fn draw_on(&mut self, gpu: Option<eframe::egui_wgpu::RenderState>) {
+        self.gpu = gpu;
+        for parts in self.parts.values_mut() {
+            parts.renderer = renderer_for(self.gpu.as_ref());
+        }
+    }
+
+    /// Writes every tab's unsaved work, as it is this moment, as an
+    /// emergency copy for the next start to offer back, waiting at most
+    /// `wait`. Returns the files written.
+    pub fn rescue(&mut self, tabs: &mut SceneTabs, wait: Duration) -> Vec<PathBuf> {
+        for (id, workbench) in tabs.iter_mut() {
+            if let Some(parts) = self.parts.get_mut(&id) {
+                let unsaved = workbench.has_unsaved_changes();
+                parts.snapshots.take_now(workbench.document(), unsaved);
+            }
+        }
+        self.emergency.write_all_now(wait)
+    }
+
     /// The tab `id`'s parts, if it has them.
     pub fn get_mut(&mut self, id: TabId) -> Option<&mut TabParts> {
         self.parts.get_mut(&id)

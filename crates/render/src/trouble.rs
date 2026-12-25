@@ -15,6 +15,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// notices it.
 #[derive(Debug, Default)]
 pub struct Trouble {
+    /// The device listened to (none in tests of this alone).
+    device: Option<wgpu::Device>,
     lost: AtomicBool,
     /// The first thing refused since it was last asked about: those after
     /// it mostly follow from it.
@@ -25,7 +27,10 @@ impl Trouble {
     /// Listens to `device` from now on, in place of wgpu's standard
     /// answers. Call once a device.
     pub fn listen(device: &wgpu::Device) -> Arc<Self> {
-        let trouble = Arc::new(Self::default());
+        let trouble = Arc::new(Self {
+            device: Some(device.clone()),
+            ..Self::default()
+        });
         let heard = Arc::clone(&trouble);
         device.on_uncaptured_error(Arc::new(move |error: wgpu::Error| {
             heard.refuse(error.to_string());
@@ -36,8 +41,12 @@ impl Trouble {
     }
 
     /// Whether the card was lost: nothing drawn on this device shows any
-    /// more, and everything must be made again on a new one.
+    /// more, and everything must be made again on a new one. Asks the
+    /// device whether there is news, without waiting for it.
     pub fn lost(&self) -> bool {
+        if let Some(device) = &self.device {
+            let _ = device.poll(wgpu::PollType::Poll);
+        }
         self.lost.load(Ordering::SeqCst)
     }
 

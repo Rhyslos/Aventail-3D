@@ -312,6 +312,20 @@ impl std::ops::DerefMut for OwnTextures {
 }
 
 impl MaterialEditor {
+    /// Lets go of every picture on the page that [`Self::pictures`] and
+    /// the preview don't hold; they are made again when next shown.
+    pub(crate) fn forget_pictures(&mut self) {
+        self.own_textures.clear();
+        self.starter_textures = starters::StarterTextures::default();
+        self.stamp_textures = stamp_rows::StampTextures::default();
+        if let Some(shape) = &mut self.shape {
+            shape.textures = shape_canvas::paint::Textures::default();
+        }
+        if let Some(paint) = &mut self.paint {
+            paint.forget_pictures();
+        }
+    }
+
     /// The graph shown, as it is in `document`: the project's graph, or
     /// the graph inside the own box opened.
     pub(crate) fn current<'d>(&self, document: &'d Document) -> Option<&'d Arc<Graph>> {

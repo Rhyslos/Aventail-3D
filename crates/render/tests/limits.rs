@@ -374,7 +374,6 @@ fn a_lost_card_never_ends_the_program() {
     assert!(!trouble.lost());
     assert_eq!(trouble.take_refused(), None, "nothing wrong so far");
     gpu.device.destroy();
-    let _ = gpu.device.poll(wgpu::PollType::Poll);
     assert!(trouble.lost());
 
     renderer.render(&gpu.device, &gpu.queue, &target, &setup());

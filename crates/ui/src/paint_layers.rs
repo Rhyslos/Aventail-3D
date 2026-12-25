@@ -217,6 +217,11 @@ impl PaintLayersPanel {
         self.mask = mask;
     }
 
+    /// Lets go of the list's pictures; they are made again when next shown.
+    pub(crate) fn forget_pictures(&mut self) {
+        self.thumbs = thumbs::Thumbs::default();
+    }
+
     /// How many layer and mask pictures the list keeps (for tests).
     #[cfg(test)]
     pub(crate) fn pictures(&self) -> usize {

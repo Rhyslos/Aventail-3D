@@ -3,7 +3,7 @@
 # screenshot, checks the 3D viewport background, creates a cube with the
 # command palette's cube button and checks it is drawn, switches to
 # Polygons mode with a click, orbits the view with Alt + drag, zooms with the
-# wheel, frames everything with H, steps the grid through its levels, quits with File > Quit, and checks that the panel layout and view options were
+# wheel, frames everything with H, steps the grid through its levels, loses the graphics card twice, quits with File > Quit, and checks that the panel layout and view options were
 # saved.
 #
 # Usage (needs Xvfb, xdotool, ImageMagick and a Vulkan driver such as Mesa's
@@ -32,6 +32,9 @@ TEST_HOME="$(mktemp -d)"
 export HOME="$TEST_HOME"
 export XDG_CONFIG_HOME="$TEST_HOME/.config"
 export XDG_DATA_HOME="$TEST_HOME/.local/share"
+
+# A build made for testing loses its graphics card when told to (step 5d).
+export LOSE_GRAPHICS_FILE="$TEST_HOME/lose-graphics"
 
 "$BIN" >"$OUT/app.log" 2>&1 </dev/null &
 PID=$!
@@ -203,6 +206,28 @@ import -window root "$OUT/cube-undone.png"
 UNDO_CHANGE="$(changed_pixels "$OUT/cube-deleted.png" "$OUT/cube-undone.png")"
 echo "Pixels changed by undoing (Ctrl+Z): $UNDO_CHANGE"
 [ "$UNDO_CHANGE" -gt 20000 ] || fail "Ctrl+Z did not bring the cube back"
+
+# 5d. The graphics card is lost (a driver reset), between two frames and
+#     then in the middle of drawing one: the window opens again each time
+#     with the cube still in it, and undo still works (step 6's question
+#     about unsaved changes needs it too).
+for WHEN in "" "-late"; do
+    touch "$LOSE_GRAPHICS_FILE$WHEN"
+    xdotool mousemove 1200 840
+    sleep 1
+    xdotool mousemove 1300 860
+    sleep 7
+    [ ! -e "$LOSE_GRAPHICS_FILE$WHEN" ] || fail "the graphics card wasn't lost (is this a release build?)"
+    kill -0 "$PID" 2>/dev/null || fail "the app ended when its graphics card was lost"
+    WINDOW_ID="$(xdotool search --name "$TITLE" 2>/dev/null | head -1)" || true
+    [ -n "$WINDOW_ID" ] || fail "no window after the graphics card was lost"
+    xdotool windowfocus --sync "$WINDOW_ID" 2>/dev/null || true
+    sleep 1
+    import -window root "$OUT/card-lost$WHEN.png"
+    LOST_CHANGE="$(changed_pixels "$OUT/cube-undone.png" "$OUT/card-lost$WHEN.png")"
+    echo "Pixels changed by losing the graphics card: $LOST_CHANGE"
+    [ "$LOST_CHANGE" -lt 30000 ] || fail "the window looks different after the graphics card was lost"
+done
 
 # File > Quit with the mouse (there is no key for it, on purpose). QUIT_Y is
 # the middle of the Quit entry with the standard font.

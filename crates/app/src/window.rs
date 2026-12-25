@@ -12,15 +12,22 @@ use crate::settings_file::{self, ListRule, Rules, SettingsFile, Values, items_of
 use crate::tabs::{AllTabParts, TabParts};
 use crate::updates;
 use eframe::egui;
+use render::Trouble;
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use ui::{AppInfo, DockState, Panel, SceneTabs, TabId, ViewOptions, ViewportRenderer, Workbench};
 use words::{tr, trf};
 
+#[path = "window_lost.rs"]
+mod lost;
 #[path = "window_running.rs"]
 mod running;
 #[path = "window_updating.rs"]
 mod updating;
+use lost::Losses;
 use updating::{SplashUpdate, Updating};
 
 /// Key under which the panel layout is remembered between sessions.
@@ -142,6 +149,12 @@ struct App {
     /// Whether the computer is low on memory, so tabs sleep at once
     /// (decision 0267).
     memory: crate::memory::MemoryWatch,
+    /// What goes wrong on the window's graphics card (`None`: it has
+    /// none).
+    trouble: Option<Arc<Trouble>>,
+    /// Whether the card's refusing something has been said: once is
+    /// enough, as a refusal mostly comes with every frame.
+    refusal_said: bool,
 }
 
 /// The shortest time the splash screen shows, so a quick start doesn't
@@ -296,6 +309,8 @@ struct Starting {
     renderer: Option<Box<dyn ViewportRenderer>>,
     /// The window's GPU, for the renderers of tabs opened later.
     gpu: Option<eframe::egui_wgpu::RenderState>,
+    /// What goes wrong on it.
+    trouble: Option<Arc<Trouble>>,
     workbench: Option<Workbench>,
     backups: Option<Backups>,
     /// What earlier runs left behind.
@@ -407,6 +422,8 @@ impl Starting {
             settings,
             recent_written,
             memory: crate::memory::MemoryWatch::default(),
+            trouble: self.trouble.take(),
+            refusal_said: false,
             parts: AllTabParts::new(
                 (tabs.active_id(), first),
                 self.gpu.take(),
@@ -427,17 +444,27 @@ impl Starting {
 /// The app window's contents: the splash screen while starting, then the
 /// app.
 enum Shell {
-    Starting(Box<Starting>),
-    Running(Box<App>),
+    Starting(Box<Starting>, Slot),
+    /// The app itself is in the slot, except while it draws a frame.
+    Running(Slot),
 }
+
+/// Where the running app is kept between frames: outside the window, so
+/// that it outlives it when the graphics card is lost ([`lost`]). Empty
+/// while the app draws, so an app that crashed halfway through a frame is
+/// never gone on with.
+type Slot = Rc<RefCell<Option<Box<App>>>>;
 
 impl eframe::App for Shell {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        let Self::Starting(starting) = self else {
-            if let Self::Running(app) = self {
+        let (starting, slot) = match self {
+            Self::Starting(starting, slot) => (starting, slot),
+            Self::Running(slot) => {
+                let Some(mut app) = slot.take() else { return };
                 app.frame(ui, frame);
+                slot.replace(Some(app));
+                return;
             }
-            return;
         };
         // The step named on screen last frame is done now, while it shows.
         if starting.shown && starting.next < starting.steps.len() {
@@ -447,7 +474,9 @@ impl eframe::App for Shell {
             starting.shown = false;
         }
         if let Some(app) = starting.finished() {
-            *self = Self::Running(Box::new(app));
+            let slot = Rc::clone(slot);
+            slot.replace(Some(Box::new(app)));
+            *self = Self::Running(slot);
             ui.ctx().request_repaint();
             return;
         }
@@ -496,15 +525,24 @@ impl eframe::App for Shell {
 
     fn save(&mut self, _storage: &mut dyn eframe::Storage) {
         // Nothing has changed while starting: the settings stay as they were.
-        if let Self::Running(app) = self {
+        if let Self::Running(slot) = self
+            && let Some(app) = slot.borrow_mut().as_mut()
+        {
             app.save();
         }
     }
 
     fn on_exit(&mut self) {
         match self {
-            Self::Running(app) => app.on_exit(),
-            Self::Starting(starting) => {
+            Self::Running(slot) => {
+                // The card was lost: another window goes on with the app.
+                if let Some(app) = slot.borrow_mut().as_mut()
+                    && !app.wants_another_window()
+                {
+                    app.on_exit();
+                }
+            }
+            Self::Starting(starting, _) => {
                 starting.emergency.forget();
                 if let Some(backups) = starting.backups.as_mut() {
                     backups.end();
@@ -515,15 +553,62 @@ impl eframe::App for Shell {
 }
 
 /// Opens the app window and runs until it is closed, with the project at
-/// `open` open, if given.
+/// `open` open, if given. A window whose graphics card is lost is opened
+/// again, with everything as it was ([`lost`]).
 ///
-/// Returns a plain-language reason if the window could not be opened (for
-/// example, no graphics driver that supports Vulkan, DirectX 12 or Metal).
+/// Returns what to tell the person if the window could not be opened (for
+/// example, no graphics driver that supports Vulkan, DirectX 12 or Metal),
+/// or had to close.
 pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
-    let title = format!("{} {}", info.name, info.version);
+    // From here on, a crash saves the work as an emergency copy (once
+    // backups have started and there is something unsaved).
+    let emergency = Emergency::new();
+    emergency.install();
+
+    let slot = Slot::default();
+    let mut losses = Losses::default();
+    let mut outcome = {
+        let (info, slot) = (info.clone(), Rc::clone(&slot));
+        open_window(&info.clone(), move |cc| {
+            start(cc, info, open, emergency, slot)
+        })
+    };
+    // Each turn of this is a window whose card was lost.
+    while let Some(mut app) = slot.take() {
+        if !app.wants_another_window() {
+            break;
+        }
+        match losses.another(Instant::now()) {
+            Some(pause) => std::thread::sleep(pause),
+            None => return Err(app.give_up()),
+        }
+        slot.replace(Some(app));
+        let again = Rc::clone(&slot);
+        outcome = open_window(&info, move |cc| {
+            if let Some(app) = again.borrow_mut().as_mut() {
+                app.go_on(cc);
+            }
+            Shell::Running(again)
+        });
+    }
+    // An update agreed to (Restart now or Later) installs now that the
+    // window has closed (decision 0169). If it can't start, there is no
+    // window left to say so; the next start finds the downloaded build
+    // whole and offers it again.
+    if let Some(pending) = updates::take_pending() {
+        let _ = pending.run();
+    }
+    outcome.map_err(|why| trf!("{} could not open its window: {}", branding::APP_NAME, why))
+}
+
+/// Opens a window with what `make` makes in it, and runs until it closes.
+fn open_window(
+    info: &AppInfo,
+    make: impl FnOnce(&eframe::CreationContext<'_>) -> Shell,
+) -> Result<(), String> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(title)
+            .with_title(format!("{} {}", info.name, info.version))
             .with_app_id(branding::APP_ID)
             .with_inner_size(FIRST_SIZE)
             .with_min_inner_size(MIN_SIZE)
@@ -532,12 +617,6 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
         wgpu_options: crate::gpu::wanted(),
         ..Default::default()
     };
-
-    // From here on, a crash saves the work as an emergency copy (once
-    // backups have started and there is something unsaved).
-    let emergency = Emergency::new();
-    emergency.install();
-
     // Some windowing libraries stop with a panic instead of an error when a
     // system library is missing (for example libxkbcommon-x11 on Linux).
     // Catch that and turn it into an explanation, so the app never just
@@ -551,50 +630,55 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
             options,
             Box::new(move |cc| {
                 ui::theme::apply(&cc.egui_ctx);
-                let opened = eframe::storage_dir(branding::APP_ID)
-                    .map(|folder| settings_file::open(&folder))
-                    .unwrap_or_default();
-                let had_settings = opened.values.is_some();
-                // Before the settings had a file of their own, eframe kept
-                // them.
-                let remembered = match &opened.values {
-                    Some(values) => Remembered::read(Some(values)),
-                    None => Remembered::read(cc.storage),
-                };
-                let accent = remembered.accent;
-                Ok(Box::new(Shell::Starting(Box::new(Starting {
-                    info,
-                    had_settings,
-                    settings_note: opened.note,
-                    remembered: Some(remembered),
-                    accent,
-                    steps: steps(open),
-                    next: 0,
-                    shown: false,
-                    began: Instant::now(),
-                    renderer: None,
-                    gpu: None,
-                    workbench: None,
-                    backups: None,
-                    leftovers: Leftovers::default(),
-                    first_emergency: emergency.child(),
-                    emergency,
-                    updating: Updating::default(),
-                }))))
+                Ok(Box::new(make(cc)))
             }),
         )
     }));
-    // An update agreed to (Restart now or Later) installs now that the
-    // window has closed (decision 0169). If it can't start, there is no
-    // window left to say so; the next start finds the downloaded build
-    // whole and offers it again.
-    if let Some(pending) = updates::take_pending() {
-        let _ = pending.run();
-    }
     match outcome {
         Ok(result) => result.map_err(|err| err.to_string()),
         Err(payload) => Err(explain_panic(payload.as_ref())),
     }
+}
+
+/// The app starting up in its first window.
+fn start(
+    cc: &eframe::CreationContext<'_>,
+    info: AppInfo,
+    open: Option<PathBuf>,
+    emergency: Emergency,
+    slot: Slot,
+) -> Shell {
+    let opened = eframe::storage_dir(branding::APP_ID)
+        .map(|folder| settings_file::open(&folder))
+        .unwrap_or_default();
+    let had_settings = opened.values.is_some();
+    // Before the settings had a file of their own, eframe kept them.
+    let remembered = match &opened.values {
+        Some(values) => Remembered::read(Some(values)),
+        None => Remembered::read(cc.storage),
+    };
+    let accent = remembered.accent;
+    let starting = Starting {
+        info,
+        had_settings,
+        settings_note: opened.note,
+        remembered: Some(remembered),
+        accent,
+        steps: steps(open),
+        next: 0,
+        shown: false,
+        began: Instant::now(),
+        renderer: None,
+        gpu: None,
+        trouble: lost::listen(cc),
+        workbench: None,
+        backups: None,
+        leftovers: Leftovers::default(),
+        first_emergency: emergency.child(),
+        emergency,
+        updating: Updating::default(),
+    };
+    Shell::Starting(Box::new(starting), slot)
 }
 
 /// The app's logo for the window's title bar and taskbar button

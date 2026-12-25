@@ -80,6 +80,23 @@ impl Workbench {
         self.asleep = false;
     }
 
+    /// Lets go of every picture handed to egui, and of what sleeping does,
+    /// because the window they were made for is gone (its graphics card
+    /// was lost, and another window opens). Each is made again when next
+    /// shown; nothing the person made or chose is touched.
+    pub(crate) fn forget_pictures(&mut self) {
+        // Told apart from sleeping by not resting: the next frame draws.
+        let asleep = self.asleep;
+        self.sleep();
+        self.asleep = asleep;
+        self.brushing.forget_pictures();
+        self.bakes.forget_pictures();
+        self.brush_bar.forget_pictures();
+        self.paint_layers.forget_pictures();
+        self.uv_editor.forget_pictures();
+        self.material.forget_pictures();
+    }
+
     /// Whether the workbench is asleep.
     pub(crate) fn is_asleep(&self) -> bool {
         self.asleep

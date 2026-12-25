@@ -59,6 +59,8 @@ mod sculpt_page;
 mod sculpt_remeshing;
 mod sculpting;
 pub(crate) use script_commands::{ScriptView, shown_kind};
+#[cfg(test)]
+mod new_window_tests;
 mod sharing;
 mod sleeping;
 #[cfg(test)]

@@ -171,16 +171,11 @@ impl Emergency {
     /// it went. Never panics.
     fn on_panic(&self) {
         for path in self.write_all_now(HOOK_WAIT) {
-            // Ignored if the error output is gone: nothing more to do.
-            let _ = writeln!(
-                std::io::stderr(),
-                "{}",
-                trf!(
-                    "Your unsaved work was saved as an emergency copy ({}). The next start \
-                     offers it back.",
-                    path.display()
-                )
-            );
+            say(&trf!(
+                "Your unsaved work was saved as an emergency copy ({}). The next start \
+                 offers it back.",
+                path.display()
+            ));
         }
     }
 
@@ -257,6 +252,12 @@ impl Emergency {
     }
 }
 
+/// Writes a line to the error output, if there is any: ignored if it is
+/// gone, as there is nothing more to do.
+pub(crate) fn say(line: &str) {
+    let _ = writeln!(std::io::stderr(), "{line}");
+}
+
 /// Writes `document` as the emergency copy in `folder`.
 fn write(folder: &Path, document: &Document) -> Option<PathBuf> {
     let bytes = fileio::project::to_bytes(document).ok()?;
@@ -288,6 +289,13 @@ impl Snapshots {
     /// The shared state, for setting the folder.
     pub fn emergency(&self) -> &Emergency {
         &self.emergency
+    }
+
+    /// Takes a snapshot of the document as it is, however short ago the
+    /// last one was: the app is about to write it and end.
+    pub fn take_now(&mut self, document: &Document, unsaved: bool) {
+        self.taken = None;
+        self.update(document, unsaved, Instant::now());
     }
 
     /// Called after every frame with the document and whether it has

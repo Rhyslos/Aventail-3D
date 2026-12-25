@@ -10,7 +10,6 @@
 use app::cli::{self, Command};
 use std::io::Write;
 use std::process::ExitCode;
-use words::trf;
 
 /// Writes text to standard output or standard error; `false` if it failed.
 fn say(text: &str, to_error: bool) -> bool {
@@ -45,12 +44,7 @@ fn main() -> ExitCode {
         Ok(Command::Help) => exit_with(say(&cli::usage(&program), false)),
         Ok(Command::Run { open }) => match app::window::run(app::app_info(), open) {
             Ok(()) => ExitCode::SUCCESS,
-            Err(reason) => {
-                let text = trf!(
-                    "{} could not open its window: {}",
-                    app::branding::APP_NAME,
-                    reason
-                );
+            Err(text) => {
                 // Started from a terminal, it reads there; on Windows,
                 // started from the Start menu, there is no terminal, so a
                 // message box says it.

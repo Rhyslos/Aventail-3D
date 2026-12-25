@@ -242,6 +242,11 @@ const SEARCH_MOST: f32 = 160.0;
 const SEARCH_LEAST: f32 = 60.0;
 
 impl BrushBar {
+    /// Lets go of the cards' pictures; they are made again when next shown.
+    pub(crate) fn forget_pictures(&mut self) {
+        self.previews.clear();
+    }
+
     /// Draws the bar; choosing a brush changes `settings`. Changes to the
     /// person's own brushes are returned.
     pub(crate) fn show(

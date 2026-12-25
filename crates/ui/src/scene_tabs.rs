@@ -317,6 +317,15 @@ impl SceneTabs {
         }
     }
 
+    /// The window is gone and another opens in its place (the graphics
+    /// card was lost): every tab makes its pictures again. A drag that was
+    /// under way in the old window ends where it was.
+    pub fn move_to_a_new_window(&mut self) {
+        for tab in &mut self.tabs {
+            tab.workbench.forget_pictures();
+        }
+    }
+
     /// The window's close button was pressed. Returns `true` if it may
     /// close now; with unsaved changes in any tab it asks first and
     /// returns `false` (a [`WorkbenchAction::Quit`] follows if the person

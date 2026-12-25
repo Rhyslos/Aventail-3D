@@ -273,6 +273,14 @@ pub(crate) fn shown_objects(doc: &Document) -> Vec<ObjectId> {
 }
 
 impl UvEditor {
+    /// Lets go of the pictures behind the UVs; they are made again when
+    /// next shown.
+    pub(crate) fn forget_pictures(&mut self) {
+        self.grid = None;
+        self.picture = None;
+        self.painted = None;
+    }
+
     /// Every UV edge of the objects shown here, once each, in the
     /// texture's units: the layout export (decision 0244).
     pub(crate) fn layout_lines(&mut self, doc: &Document) -> Vec<[Vec2; 2]> {
