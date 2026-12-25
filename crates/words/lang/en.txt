@@ -4465,9 +4465,11 @@ Stop this project's scripts running on this computer: their commands leave the S
 Stop this shape cutting: it becomes an ordinary shape
 Stop {} (Esc)
 Stop {}: everything stays as it was
+Stop {}: the shape stays as it is shown
 Stop: the layers keep what they show until a setting is changed again
 Stop: the paint stays where it is on the texture, and the change that moved its polygons stays too (Ctrl + Z takes that back)
 Stopped {}: nothing changed.
+Stopped {}: the shape stays as it is shown.
 Stopped: the paint layers keep what they show until a setting is changed again. Ctrl + Z takes the last change back.
 Stopped: the paint stays where it was on the texture. Ctrl + Z takes the change back.
 Stopping the script…
@@ -4932,6 +4934,7 @@ The shape canvas: one leaf drawn with a serrated edge and veins, linked copies t
 The shape carried along the curve: a circle for pipes and cables, a square or rectangle for bars, or another curve for rails and trims (laid flat on its plane, round its pivot)
 The shape has no points to make symmetrical.
 The shape is still being made ready to sculpt: a moment.
+The shape is still being worked out: that starts by itself once it's done.
 The shape is used as a height: white parts high, black parts low.
 The shape itself
 The shape of level {} of its object, made by hand. The viewport shows it only while it is selected (edited), in the object's place; exports write it as that level.
@@ -6558,6 +6561,7 @@ your own settings
 {} is still being worked out from it. Wait for that, or press Stop in the status bar
 {} is still being worked out: run the script when it's done, or press Stop here.
 {} is still being worked out: wait for it, or press Stop here.
+{} is still being worked out: wait for it, or press Stop in the status bar
 {} is still used in {}. Remove the boxes of it there first (or open them up with Shift + G), then delete it.
 {} is stored with a bevel's settings, which it can't have
 {} is stored with a stretch, which it can't have
