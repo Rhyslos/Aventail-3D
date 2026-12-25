@@ -11,6 +11,7 @@
 //! | Limit | Value | Why |
 //! |---|---|---|
 //! | Unpacked body | [`MAX_UNPACKED`] | A tiny compressed file can unpack to gigabytes (a "zip bomb") |
+//! | Painted tiles | [`MAX_UNPACKED`], and 128 times what they take in the file | Paint is large and packs well, so its limit grows with the file ([decision 0319](../../../docs/decisions/0319-painted-tiles-packed-one-by-one.md)) |
 //! | Memory for the file's contents | [`MAX_MEMORY`] | Lists can claim more items than the file holds bytes for |
 //! | Objects | [`MAX_OBJECTS`] | |
 //! | Recorded edits, in all | [`MAX_EDITS`] | Each edit is replayed when the shape is worked out |
@@ -40,8 +41,11 @@ pub const MAX_UNPACKED: u64 = 512 << 20;
 pub const MAX_MEMORY: usize = 2 << 30;
 /// The most objects a project may hold.
 pub const MAX_OBJECTS: usize = 100_000;
-/// The most recorded edits a project may hold, in all its objects.
-pub const MAX_EDITS: usize = 100_000;
+/// The most recorded edits a project may hold, in all its objects: far
+/// more than anyone records by hand, and than several of the largest
+/// script runs (100 000 changes each) leave behind. It was 100 000, which
+/// one such run passes, and the project then couldn't be saved.
+pub const MAX_EDITS: usize = 1_000_000;
 /// The most polygons a project's shapes may have before their edits, in
 /// all, estimated from primitives' settings and counted for plain meshes.
 pub const MAX_POLYGONS: usize = 30_000_000;

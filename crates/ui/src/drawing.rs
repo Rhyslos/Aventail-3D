@@ -371,6 +371,13 @@ pub(crate) struct DrawingCache {
     /// make it, without its booleans, live mirror, modifiers or level
     /// shown, while Sculpt mode is on.
     pub(crate) sculpting: Option<ObjectId>,
+    /// The real shape of each object drawn as something less: with
+    /// polygons hidden, or as a level of detail previewed.
+    whole: std::collections::HashMap<ObjectId, Arc<Mesh>>,
+    /// The objects whose real shape isn't known yet: a heavy cut or
+    /// modifier is being worked out, or they are being sculpted without
+    /// them.
+    unsettled: std::collections::BTreeSet<ObjectId>,
 }
 
 impl DrawingCache {
@@ -388,6 +395,24 @@ impl DrawingCache {
         self.stacking.clear();
         self.last_lod.clear();
         self.lodding.clear();
+        self.whole.clear();
+        self.unsettled.clear();
+    }
+
+    /// Object `id`'s real shape, where the drawing shows something less:
+    /// hidden polygons are only out of sight, and a level of detail
+    /// previewed is only looked at. What belongs to the shape (paint
+    /// following it, maps made from it) goes by this. `None` when what is
+    /// drawn is the real shape.
+    pub(crate) fn whole(&self, id: ObjectId) -> Option<&Arc<Mesh>> {
+        self.whole.get(&id)
+    }
+
+    /// Whether object `id`'s real shape is known: not while heavy work on
+    /// it is under way (its last shape is drawn meanwhile), nor while it
+    /// is sculpted without its booleans, mirror and modifiers.
+    pub(crate) fn is_settled(&self, id: ObjectId) -> bool {
+        !self.unsettled.contains(&id)
     }
 
     /// The tab is going to sleep ([decision 0267](../../../docs/decisions/0267-sleeping-tabs.md)):
@@ -493,6 +518,8 @@ impl DrawingCache {
         // edited), in its object's place (decision 0165).
         let editing_levels = levels_being_edited(document);
         let mut items = Vec::new();
+        self.whole.clear();
+        self.unsettled.clear();
         for (id, _) in scene.walk() {
             if !scene.is_shown(id) || editing_levels.hides(scene, id, document.is_selected(id)) {
                 continue;
@@ -552,7 +579,11 @@ impl DrawingCache {
             let shown = hidden.shown(id, &shape.mesh);
             // Cut by its booleans, if they work (decision 0135).
             let cut = self.cut_of(scene, id);
+            let mut whole = None;
             let drawn = if self.sculpting == Some(id) {
+                if !Arc::ptr_eq(&shown, &shape.mesh) {
+                    whole = Some(Arc::clone(&shape.mesh));
+                }
                 // Sculpted as its edits make it (decision 0304).
                 Arc::clone(&shown)
             } else if scene.has_modifiers_for(id, scene::Purpose::Viewport) {
@@ -562,6 +593,9 @@ impl DrawingCache {
                 let input = scene.mirrored_shape(id, whole);
                 self.modified(scene, id, input)
             } else {
+                if cut.is_none() && !Arc::ptr_eq(&shown, &shape.mesh) {
+                    whole = Some(scene.mirrored_shape(id, Arc::clone(&shape.mesh)));
+                }
                 let cut = cut.unwrap_or_else(|| Arc::clone(&shown));
                 scene
                     .with_mirror(id, &cut)
@@ -571,8 +605,23 @@ impl DrawingCache {
             let drawn = if self.sculpting == Some(id) {
                 drawn
             } else {
-                self.previewed(scene, id, drawn, document.is_selected(id))
+                let real = Arc::clone(&drawn);
+                let drawn = self.previewed(scene, id, drawn, document.is_selected(id));
+                if whole.is_none() && !Arc::ptr_eq(&drawn, &real) {
+                    whole = Some(real);
+                }
+                drawn
             };
+            if let Some(whole) = whole {
+                self.whole.insert(id, whole);
+            }
+            let left_out = self.sculpting == Some(id)
+                && (scene.object(id).is_some_and(|o| o.mirror.is_some())
+                    || scene.cut_state(id).is_some()
+                    || scene.has_modifiers_for(id, scene::Purpose::Viewport));
+            if left_out || self.cutting.contains_key(&id) || self.stacking.contains_key(&id) {
+                self.unsettled.insert(id);
+            }
             let selected = document.is_selected(id);
             if let Some(cage) = cage {
                 // Its points to edit in the Points mode, else nothing to

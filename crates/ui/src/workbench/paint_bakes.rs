@@ -164,7 +164,8 @@ impl Workbench {
         key
     }
 
-    /// The shown shapes using `material`: their ids, surfaces and slots.
+    /// The shown shapes using `material`: their ids, surfaces (the real
+    /// shapes', polygons hidden from view and all) and slots.
     pub(super) fn material_shapes(
         &mut self,
         material: &str,
@@ -183,10 +184,10 @@ impl Workbench {
             if slots.is_empty() {
                 continue;
             }
-            let Some(mesh) = super::brushing::drawn_mesh(drawing, id) else {
+            let Some(surface) = self.real_surface(drawing, id) else {
                 continue;
             };
-            shapes.push((id.get(), self.brush_surface(id, &mesh), slots));
+            shapes.push((id.get(), surface, slots));
         }
         shapes
     }

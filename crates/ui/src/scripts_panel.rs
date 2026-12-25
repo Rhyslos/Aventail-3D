@@ -195,14 +195,17 @@ impl ScriptsPanel {
         all
     }
 
+    /// Whether one of the scripts' questions waits for an answer (a key
+    /// for a command, reaching files, installing a script).
+    pub(crate) fn asking(&self) -> bool {
+        self.asking_key.is_some() || self.asking_access.is_some() || self.installing.is_some()
+    }
+
     /// Whether one of the scripts' windows is open (the script manager,
     /// a command being given a key, a script asking to reach something
     /// or being installed): keys go to it.
     pub(crate) fn window_open(&self) -> bool {
-        self.manager.open
-            || self.asking_key.is_some()
-            || self.asking_access.is_some()
-            || self.installing.is_some()
+        self.manager.open || self.asking()
     }
 
     /// Starts showing `run` of the script `name`; `console` when it's a

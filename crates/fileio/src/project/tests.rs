@@ -3518,7 +3518,7 @@ fn write_the_sample() {
         let name = format!("tests/data/sample-v{FORMAT_VERSION}.avtl");
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let doc = super::v114_tests::rich_document_v114();
+        let doc = super::v115_tests::rich_document_v115();
         std::fs::write(path, to_bytes(&doc).unwrap()).unwrap();
     }
 }
@@ -3680,27 +3680,7 @@ fn too_many_objects_edits_or_polygons_are_refused_with_the_limit() {
         "{text}"
     );
 
-    let mut model = v1::ProjectV1::from_document(&Document::new());
-    let cube = v1::KindV1::Primitive(v1::PrimitiveV1::Cube {
-        size: [100.0; 3],
-        segments: [1; 3],
-    });
-    let mut object = plain_object(0, cube);
-    let mut layer = v1::LayerFile {
-        name: "Edits".into(),
-        enabled: true,
-        operations: Vec::new().into(),
-    };
-    for _ in 0..=MAX_EDITS {
-        layer.operations.push(v1::OperationV1::MovePoints {
-            points: vec![0].into(),
-            offset: [0.0, 0.0, 1.0],
-        });
-    }
-    object.layers.push(layer);
-    model.objects.push(object);
-    model.next_id = 1;
-    let text = refused(&packed_file_of(&model)).to_string();
+    let text = refused(&a_cube_with_edits(MAX_EDITS + 1)).to_string();
     assert!(text.contains("edits"), "{text}");
 
     // Many of the densest cubes: estimated from their settings, refused
@@ -3719,6 +3699,37 @@ fn too_many_objects_edits_or_polygons_are_refused_with_the_limit() {
     let text = refused(&packed_file_of(&model)).to_string();
     assert!(text.contains("polygons"), "{text}");
     assert!(start.elapsed().as_secs() < 2, "refused at once");
+}
+
+/// A version 1 file holding a cube with `count` recorded moves.
+fn a_cube_with_edits(count: usize) -> Vec<u8> {
+    let cube = v1::KindV1::Primitive(v1::PrimitiveV1::Cube {
+        size: [100.0; 3],
+        segments: [1; 3],
+    });
+    let mut object = plain_object(0, cube);
+    let one = v1::OperationV1::MovePoints {
+        points: vec![0].into(),
+        offset: [0.0, 0.0, 1.0],
+    };
+    object.layers.push(v1::LayerFile {
+        name: "Edits".into(),
+        enabled: true,
+        operations: vec![one; count].into(),
+    });
+    let mut model = v1::ProjectV1::from_document(&Document::new());
+    model.objects.push(object);
+    model.next_id = 1;
+    packed_file_of(&model)
+}
+
+#[test]
+fn a_project_with_more_edits_than_one_script_run_leaves_can_be_saved() {
+    // The December 2026 review: past 100,000 edits a project couldn't be
+    // saved at all.
+    let doc = from_bytes(&a_cube_with_edits(100_001)).unwrap();
+    let back = from_bytes(&to_bytes(&doc).unwrap()).unwrap();
+    assert_eq!(edit_counts(&back), 100_001);
 }
 
 #[test]

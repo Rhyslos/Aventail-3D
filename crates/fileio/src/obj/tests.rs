@@ -132,6 +132,46 @@ fn bad_files_are_refused_in_plain_words() {
 }
 
 #[test]
+fn a_point_impossibly_far_away_leaves_its_polygons_out() {
+    // The December 2026 review: 1e37 metres became infinite in
+    // centimetres, and the project then couldn't be saved.
+    let text = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1e37 0 0\nv 0 0 1e11\n\
+                f 1 2 3\nf 1 4 3\nf 1 2 5\n";
+    let back = read(text);
+    assert_eq!(back.objects[0].mesh.face_count(), 1);
+    assert_eq!(back.skipped_polygons, 2);
+    let mut doc = Document::new();
+    let mesh = std::sync::Arc::new(back.objects[0].mesh.clone());
+    doc.execute(Command::Create(ObjectKind::Mesh(mesh)))
+        .unwrap();
+    assert!(crate::project::to_bytes(&doc).is_ok(), "it can be saved");
+    // Nothing left: said plainly, not "it holds no polygons".
+    let error = read_obj(
+        "v 1e37 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+        FileUnits::Metres,
+        UpAxis::Y,
+    )
+    .unwrap_err();
+    assert_eq!(error, ObjError::Unusable);
+    assert!(error.to_string().contains("impossibly far away"));
+}
+
+#[test]
+fn a_normal_that_is_not_a_number_does_not_refuse_the_file() {
+    // Some programs write these for polygons with no area.
+    for bad in ["nan nan nan", "-nan(ind) 0 1", "0 0 0", "1e39 0 0"] {
+        let text = format!(
+            "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvn {bad}\nvn 0 0 1\n\
+             f 1//1 2//1 3//1\nf 1//2 3//2 4//2\n"
+        );
+        let back = read(&text);
+        assert_eq!(back.objects[0].mesh.face_count(), 2, "{bad}");
+        // No normal says nothing about the edge being hard.
+        assert_eq!(back.objects[0].mesh.hard_edge_count(), 0, "{bad}");
+    }
+}
+
+#[test]
 fn hard_edges_follow_the_files_normals() {
     // Two quads folded at a right angle along their shared edge.
     let fold = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 1 0 -1\nv 1 1 -1\n";
@@ -159,14 +199,36 @@ fn random_text_never_crashes() {
         seed
     };
     let words = [
-        "v", "vt", "vn", "f", "o", "g", "1", "-1", "2/3", "1//2", "0.5", "x", "#", "\n", "nan",
-        "1e40", "/",
+        "v",
+        "vt",
+        "vn",
+        "f",
+        "o",
+        "g",
+        "1",
+        "-1",
+        "2/3",
+        "1//2",
+        "0.5",
+        "x",
+        "#",
+        "\n",
+        "nan",
+        "1e40",
+        "/",
+        "1e37",
+        "-1e36",
+        "\nf 1 2 3\n",
+        "\nv 1 0 0\nv 0 1 0",
     ];
     for _ in 0..300 {
         let text: String = (0..60)
             .map(|_| format!("{} ", words[(next() % words.len() as u64) as usize]))
             .collect();
-        let _ = read_obj(&text, FileUnits::Metres, UpAxis::Y);
+        // What is read can always be saved: every point is real.
+        for object in read_obj(&text, FileUnits::Metres, UpAxis::Y).map_or(vec![], |i| i.objects) {
+            assert!(object.mesh.vertices().all(|(_, p)| p.is_finite()));
+        }
     }
 }
 

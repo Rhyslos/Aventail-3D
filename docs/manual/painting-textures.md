@@ -617,6 +617,8 @@ When paint moves, the status bar says so: *The paint moved with its polygons (on
 **Re-packing and re-unwrapping** work the same way: the painted model looks the same afterwards. When packing makes pieces smaller on the texture, each new pixel is the average of the old pixels it now stands for, so fine paint (thin lines, small dots) stays visible as a softer version of itself rather than breaking up. When pieces get bigger, the paint is smoothly enlarged: it can't gain detail that wasn't painted.
 
 Things to know:
+- Polygons hidden from view (**Shift + H**) and a level of detail you're only previewing make no difference: the paint goes by the whole, real shape.
+- After a change to a shape with a heavy modifier or boolean, the paint moves a moment later, once the shape has been worked out.
 - Paint that moves is read from its old place, so it can soften slightly where a polygon was stretched. Paint on polygons whose UVs didn't change is left exactly as it was.
 - A modifier that rebuilds the polygons, such as subdivision, makes new polygons when it's switched on, so the paint is carried over by nearest point. Switching it off again before you paint gives the paint back exactly as it was, at once. If you painted in between, the paint is carried back by nearest point, which softens it slightly and can take a while on a dense shape: paint with modifiers in the state you'll keep.
 

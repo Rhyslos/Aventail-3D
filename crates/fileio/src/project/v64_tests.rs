@@ -112,7 +112,7 @@ fn a_tile_of_the_wrong_size_doesnt_open() {
     let good = v43::ProjectV43::from_document(&rich_document_v64());
     let mut model = good.clone();
     if let Some(p) = model.paint.as_mut() {
-        p.sets[0].layers[0].tiles[0].pixels.0.truncate(100);
+        p.sets[0].layers[0].tiles[0].pixels = v64::TilePixels::Held(vec![0; 100].into());
     }
     let bytes = v43::encode(&model).unwrap();
     assert!(ciborium::from_reader::<v43::ProjectV43, _>(&bytes[..]).is_err());

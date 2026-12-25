@@ -480,6 +480,7 @@ Another number gives another pattern of the same look. It is mixed with the grap
 Another number gives another spread, and other turns and sizes. The same number always gives the same result.
 Another number gives other bumps of the same kind. The same number always gives the same bumps.
 Another number gives other teeth of the same kind
+Another window of the app changed the same settings ({}): this window's are kept.
 Any program: pick the kind of file and how it's set up below.
 Anywhere
 Anywhere (shortest cuts)
@@ -1123,6 +1124,7 @@ Couldn't resize the paint: {}.
 Couldn't restore the backup copy: {}.
 Couldn't restore “{}”.
 Couldn't save a backup copy: {}.
+Couldn't save the app's settings, brushes and library ({}). They are kept while the app is open; it tries again.
 Couldn't save the box file {}: {}.
 Couldn't save the pack {}: {}.
 Couldn't save the preset {}: {}.
@@ -3765,6 +3767,8 @@ Restore
 Restore standard
 Restore the UVs of
 Restore the snapshot “{}”
+Restored your work from {} as a project of its own, because {} is open in another tab with changes. Save it to keep it.
+Restored your work from {}, but it couldn't be backed up again ({}). Save it now: until you do, the old backup copy is kept.
 Restored your work from {}. Save it to keep it.
 Restored “{}”. Ctrl + Z takes it back.
 Reverse curve
@@ -4684,6 +4688,8 @@ The app closed without saving your work on {}. Backup copies were kept:
 The app keeps no more recipes: delete one first.
 The app's
 The app's own folder, so your project folders stay tidy. Copies are deleted when the app closes normally.
+The app's settings file was damaged and there was no good copy, so the settings are the standard ones. The damaged file is kept: {}.
+The app's settings file was damaged, so the copy kept from the time before is used: your brushes, own boxes and library are as they were then.
 The average
 The average of the picture under it (smoother, keeps thin lines as a blend), or the picture at its middle (crisper, but thin lines may vanish or double).
 The axis the copies turn round
@@ -5689,6 +5695,7 @@ a wire's reroute dots are damaged
 about {} million polygons
 about {} polygons
 about {} thousand polygons
+accent colour
 alpha card
 an Edge (with a and b)
 an Image box's picture is damaged: {}
@@ -5782,6 +5789,7 @@ as the project opened
 as the project was saved
 as there is already a set called {}
 as there is no set called {}
+backup copies
 bend segments
 besides colour
 binary
@@ -6030,6 +6038,7 @@ no two points are closer together than the Distance: raise it to weld points fur
 no version has been published yet
 none
 none of its chosen points are left: choose them again, or use all points
+none of its polygons can be used: their points are missing or impossibly far away
 none of the polygons it was limited to are on the shape any more: choose them again, or use the whole surface
 none yet
 none yet: they appear here as you paint
@@ -6112,6 +6121,7 @@ roughness
 s were
 scale
 sci-fi
+scripts
 sculpt
 seam
 segments
@@ -6272,6 +6282,7 @@ too many palettes or colours, or too long a palette name
 too many polygons to draw
 too many recipes, a recipe without a name or with too long a one, two with the same name, or too much in one
 too many scripts, a script without a good file name or with too much in it, or two with the same name
+tool menu
 top
 top left
 top right
@@ -6289,6 +6300,8 @@ two of its own boxes share an id
 two variations share an id, or one's id is out of range
 two wires go into one plug
 typing and closing windows
+undo memory
+units
 unlocked
 value
 value {}
@@ -6333,6 +6346,7 @@ your own settings
 {} ({})
 {} 1 {}
 {} Close its tab once it's done.
+{} Its backup copies are kept.
 {} KB
 {} LOD{}
 {} On Linux, install the missing library with your package manager (for example libxkbcommon-x11-0 and mesa-vulkan-drivers on Ubuntu).

@@ -133,7 +133,8 @@ fn a_change_brings_paint_with_it_in_one_step() {
     doc.redo().unwrap();
     assert!(doc.scene().paint().set("Wood").is_some());
     assert_eq!(doc.changes_made(), made, "undo and redo aren't changes");
-    // With nothing to join, a step of its own.
+    // With nothing to join (a project just opened), no step: the person
+    // did nothing to take back.
     let mut empty = Document::new();
     empty
         .execute_with_last(Command::SetTextureSet {
@@ -141,7 +142,111 @@ fn a_change_brings_paint_with_it_in_one_step() {
             set: Some(set_with_pixel(64, [9, 9, 9, 255])),
         })
         .unwrap();
-    assert_eq!(empty.undo_steps(), 1);
+    assert!(empty.scene().paint().set("Wood").is_some());
+    assert_eq!(empty.undo_steps(), 0);
+}
+
+/// Sets "Wood" to a set whose first pixel is `shade`, as `how` says.
+fn wood(shade: u8) -> Command {
+    Command::SetTextureSet {
+        material: "Wood".into(),
+        set: Some(set_with_pixel(64, [shade, 0, 0, 255])),
+    }
+}
+
+/// The shade of "Wood"'s first pixel; 0 with no such set.
+fn shade(doc: &Document) -> u8 {
+    let set = doc.scene().paint().set("Wood");
+    set.map_or(0, |s| s.layers[0].image().unwrap().pixel(0, 0)[0])
+}
+
+#[test]
+fn a_result_landing_after_an_undo_leaves_redo_whole() {
+    // The December 2026 review: the redo list was recorded on the paint
+    // from before the result, so Redo did nothing, for good.
+    let mut doc = Document::new();
+    for s in [1, 2, 3, 4] {
+        doc.execute(wood(s)).unwrap();
+    }
+    doc.undo().unwrap();
+    doc.undo().unwrap();
+    doc.execute_with_last(wood(20)).unwrap();
+    assert_eq!((doc.undo_steps(), doc.redo_steps()), (2, 2));
+    // Forwards, with another result in between, and all the way back.
+    assert!(doc.redo().is_some());
+    assert_eq!(shade(&doc), 3);
+    doc.execute_with_last(wood(30)).unwrap();
+    assert!(doc.redo().is_some());
+    assert_eq!(shade(&doc), 4);
+    for expected in [30, 20, 1, 0] {
+        assert!(doc.undo().is_some());
+        assert_eq!(shade(&doc), expected);
+    }
+    // And forwards again.
+    for expected in [1, 20, 30, 4] {
+        assert!(doc.redo().is_some());
+        assert_eq!(shade(&doc), expected);
+    }
+    assert_eq!(doc.history_memory(), doc.history().measured());
+}
+
+#[test]
+fn a_result_landing_with_everything_undone_keeps_the_redo_list() {
+    let mut doc = Document::new().with_paint({
+        let mut paint = paint::PaintStore::default();
+        paint.put(
+            "Wood",
+            Some(std::sync::Arc::new(set_with_pixel(64, [1, 0, 0, 255]))),
+        );
+        paint
+    });
+    doc.execute(wood(2)).unwrap();
+    doc.undo().unwrap();
+    doc.execute_with_last(wood(10)).unwrap();
+    assert_eq!((doc.undo_steps(), doc.redo_steps()), (0, 1));
+    assert!(doc.redo().is_some());
+    assert_eq!(shade(&doc), 2);
+    assert!(doc.undo().is_some());
+    assert_eq!(shade(&doc), 10);
+    // New work forgets the redo list, as ever.
+    doc.execute(wood(5)).unwrap();
+    assert_eq!((doc.undo_steps(), doc.redo_steps()), (1, 0));
+    assert!(doc.undo().is_some());
+    assert_eq!(shade(&doc), 10);
+}
+
+#[test]
+fn undo_and_redo_stay_exact_whatever_lands_in_between() {
+    // Random strokes, results, undos and redos: every undo is taken back
+    // exactly by a redo, and neither ever refuses.
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut random = |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let mut doc = Document::new();
+    doc.execute(wood(1)).unwrap();
+    for _ in 0..2000 {
+        let s = 1 + random(250) as u8;
+        match random(6) {
+            0 => doc.execute(wood(s)).unwrap(),
+            1 | 2 if doc.scene().paint().set("Wood").is_some() => {
+                doc.execute_with_last(wood(s)).unwrap();
+            }
+            3 if doc.undo_steps() > 0 => {
+                let before = shade(&doc);
+                assert!(doc.undo().is_some());
+                assert!(doc.redo().is_some());
+                assert_eq!(shade(&doc), before);
+            }
+            4 => assert_eq!(doc.undo_steps() > 0, doc.undo().is_some()),
+            5 => assert_eq!(doc.redo_steps() > 0, doc.redo().is_some()),
+            _ => {}
+        }
+        assert_eq!(doc.history_memory(), doc.history().measured());
+    }
 }
 
 #[test]

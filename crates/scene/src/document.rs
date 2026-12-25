@@ -383,14 +383,16 @@ impl Document {
         Ok(())
     }
 
-    /// Carries out `command` as part of the last step (so one undo takes
-    /// both back), or as a step of its own when there is none: for what a
-    /// change brings with it, worked out after it (paint following the
-    /// model, decision 0189). Doesn't count as a new change
-    /// ([`Self::changes_made`]). On failure nothing changes.
+    /// Carries out `command` as part of the last step, so one undo takes
+    /// both back: for what a change brings with it, worked out after it
+    /// (paint following the model, decision 0189, and made layers'
+    /// pixels). Doesn't count as a new change ([`Self::changes_made`]):
+    /// what can be redone stays, and [`Self::redo`] takes such a result in
+    /// its stride. With nothing to undo (a project just opened, or
+    /// everything undone) there is no step to join and none is made: the
+    /// person did nothing to take back. On failure nothing changes.
     pub fn execute_with_last(&mut self, command: Command) -> Result<(), SceneError> {
         self.check_not_held()?;
-        let label = command.describe(&self.scene);
         let applied = command::apply(&mut self.scene, &command)?;
         if let Some(select) = applied.select {
             self.put_selection(select);
@@ -400,15 +402,7 @@ impl Document {
             return Ok(());
         }
         self.revision += 1;
-        if let Err(edits) = self.history.add_to_last_or_return(applied.edits) {
-            self.history.record(Step {
-                label,
-                edits,
-                selections: Vec::new(),
-                objects: None,
-                merge_key: None,
-            });
-        }
+        self.history.add_to_last(applied.edits);
         Ok(())
     }
 
@@ -485,13 +479,18 @@ impl Document {
 
     /// Does the last undone step again. Returns what was redone, or `None`
     /// if there was nothing to redo.
+    ///
+    /// Made layers' pixels may have landed since the step was undone
+    /// ([`Self::execute_with_last`]): the step then starts from the paint
+    /// as it is now, so undoing it again gives that back.
     pub fn redo(&mut self) -> Option<String> {
         if self.held {
             return None;
         }
-        let step = self.history.take_redo()?;
-        for (done, edit) in step.edits.iter().enumerate() {
-            if self.scene.apply(edit).is_err() {
+        let mut step = self.history.take_redo()?;
+        for done in 0..step.edits.len() {
+            self.scene.start_from_now(&mut step.edits[done]);
+            if self.scene.apply(&step.edits[done]).is_err() {
                 for edit in step.edits.iter().take(done).rev() {
                     let _ = self.scene.apply(&edit.inverse());
                 }

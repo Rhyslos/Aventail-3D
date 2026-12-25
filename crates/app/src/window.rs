@@ -3,11 +3,12 @@
 //! window shows a splash screen and does one step of starting up between
 //! frames, saying which ([decision 0079](../../../docs/decisions/0079-splash-screen.md)).
 
-use crate::backups::{self, Backups};
+use crate::backups::{self, Backups, Leftovers};
 use crate::branding;
 use crate::emergency::{Emergency, Snapshots};
 use crate::file_work::FileJobs;
 use crate::project;
+use crate::settings_file::{self, ListRule, Rules, SettingsFile, Values, items_of};
 use crate::tabs::{AllTabParts, TabParts};
 use crate::updates;
 use eframe::egui;
@@ -65,6 +66,45 @@ const EXPORT_KEY: &str = "export_settings";
 /// What's set up for scripts: limits, the palette, keys, scripts turned
 /// off and settings as last used (decision 0305).
 const SCRIPTS_KEY: &str = "scripts";
+/// What the settings file does when two windows share it
+/// ([`crate::settings_file`]).
+const SETTINGS_RULES: Rules = Rules {
+    lists: &[
+        ListRule {
+            key: BRUSHES_KEY,
+            items: items_of::<ui::brush_bar::BrushPreset>,
+            newest_first: false,
+        },
+        ListRule {
+            key: OWN_BOXES_KEY,
+            items: items_of::<String>,
+            newest_first: false,
+        },
+        ListRule {
+            key: LIBRARY_GRAPHS_KEY,
+            items: items_of::<String>,
+            newest_first: false,
+        },
+        ListRule {
+            key: RECIPES_KEY,
+            items: items_of::<ui::AppRecipe>,
+            newest_first: false,
+        },
+        ListRule {
+            key: RECENT_KEY,
+            items: items_of::<PathBuf>,
+            newest_first: true,
+        },
+    ],
+    told: &[
+        (SCRIPTS_KEY, words::text!("scripts")),
+        (AUTOSAVE_KEY, words::text!("backup copies")),
+        (UNDO_MEMORY_KEY, words::text!("undo memory")),
+        (UNITS_KEY, words::text!("units")),
+        (TOOL_MENU_KEY, words::text!("tool menu")),
+        (ACCENT_KEY, words::text!("accent colour")),
+    ],
+};
 /// Window size on first launch, in logical pixels.
 const FIRST_SIZE: [f32; 2] = [1440.0, 900.0];
 /// The smallest the window may get while staying usable.
@@ -91,6 +131,9 @@ struct App {
     /// Updates (decision 0169): looking for a newer build, and the one
     /// downloaded, if any.
     updating: Updating,
+    /// The settings file, which this window shares with any other
+    /// (`None`: the system has no folder for it).
+    settings: Option<SettingsFile>,
     /// The recent projects last written to the settings file: a change
     /// is written at once, so Open recent keeps a project even if the app
     /// is then killed (the settings are otherwise written every 30
@@ -237,6 +280,10 @@ pub(crate) fn steps(open: Option<PathBuf>) -> Vec<Step> {
 /// The app while it starts: what is done so far.
 struct Starting {
     info: AppInfo,
+    /// Whether there was a settings file to read.
+    had_settings: bool,
+    /// What to say about the settings file, if it was damaged.
+    settings_note: Option<String>,
     remembered: Option<Remembered>,
     accent: ui::theme::Accent,
     steps: Vec<Step>,
@@ -251,6 +298,8 @@ struct Starting {
     gpu: Option<eframe::egui_wgpu::RenderState>,
     workbench: Option<Workbench>,
     backups: Option<Backups>,
+    /// What earlier runs left behind.
+    leftovers: Leftovers,
     /// Shared with the panic hook (see [`crate::emergency`]).
     emergency: Emergency,
     /// The first tab's emergency copy, a child of `emergency`.
@@ -301,7 +350,9 @@ impl Starting {
             }
             Step::Backups => {
                 if let Some(workbench) = self.workbench.as_mut() {
-                    let backups = Backups::start(backups::folder().as_deref(), workbench);
+                    let folder = backups::folder();
+                    self.leftovers = Leftovers::find(folder.as_deref(), workbench);
+                    let backups = Backups::start_session(folder.as_deref(), workbench);
                     // A crash from now on saves an emergency copy here.
                     self.first_emergency
                         .set_folder(backups.folder().map(std::path::Path::to_path_buf));
@@ -339,19 +390,28 @@ impl Starting {
         }
         let workbench = self.workbench.take()?;
         let recent_written = workbench.recent_projects().to_vec();
-        let tabs = SceneTabs::new(workbench);
+        let mut tabs = SceneTabs::new(workbench);
+        let settings = eframe::storage_dir(branding::APP_ID).map(|folder| {
+            let ours = running::settings_of(tabs.active());
+            SettingsFile::start(&folder, ours, !self.had_settings, SETTINGS_RULES)
+        });
+        if let Some(note) = self.settings_note.take() {
+            tabs.active_mut().set_note(note);
+        }
         let first = TabParts {
             renderer: self.renderer.take()?,
             backups: self.backups.take()?,
             snapshots: Snapshots::new(self.first_emergency.clone()),
         };
         Some(App {
+            settings,
             recent_written,
             memory: crate::memory::MemoryWatch::default(),
             parts: AllTabParts::new(
                 (tabs.active_id(), first),
                 self.gpu.take(),
                 self.emergency.clone(),
+                (backups::folder(), std::mem::take(&mut self.leftovers)),
             ),
             tabs,
             title: String::new(),
@@ -434,10 +494,10 @@ impl eframe::App for Shell {
         ui.ctx().request_repaint();
     }
 
-    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+    fn save(&mut self, _storage: &mut dyn eframe::Storage) {
         // Nothing has changed while starting: the settings stay as they were.
         if let Self::Running(app) = self {
-            app.save(storage);
+            app.save();
         }
     }
 
@@ -490,10 +550,21 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
             options,
             Box::new(move |cc| {
                 ui::theme::apply(&cc.egui_ctx);
-                let remembered = Remembered::read(cc.storage);
+                let opened = eframe::storage_dir(branding::APP_ID)
+                    .map(|folder| settings_file::open(&folder))
+                    .unwrap_or_default();
+                let had_settings = opened.values.is_some();
+                // Before the settings had a file of their own, eframe kept
+                // them.
+                let remembered = match &opened.values {
+                    Some(values) => Remembered::read(Some(values)),
+                    None => Remembered::read(cc.storage),
+                };
                 let accent = remembered.accent;
                 Ok(Box::new(Shell::Starting(Box::new(Starting {
                     info,
+                    had_settings,
+                    settings_note: opened.note,
                     remembered: Some(remembered),
                     accent,
                     steps: steps(open),
@@ -504,6 +575,7 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
                     gpu: None,
                     workbench: None,
                     backups: None,
+                    leftovers: Leftovers::default(),
                     first_emergency: emergency.child(),
                     emergency,
                     updating: Updating::default(),
@@ -577,6 +649,30 @@ mod tests {
         assert_eq!(opening[3], Step::Backups);
         // The update check is last: the splash screen waits for it.
         assert_eq!(opening[4], Step::Updates);
+    }
+
+    #[test]
+    fn the_settings_saved_are_the_settings_read() {
+        let _one = crate::one_at_a_time();
+        let bench = Workbench::new(crate::app_info(), None)
+            .with_recent_projects(vec!["/work/crate.avtl".into()])
+            .with_used_colours(vec![[1, 2, 3]])
+            .with_accent(ui::theme::Accent::Slate);
+        let values = running::settings_of(&bench);
+        assert_eq!(values.0.len(), 20, "every key is one of its own");
+        let read = Remembered::read(Some(&values));
+        assert_eq!(read.recent, bench.recent_projects());
+        assert_eq!(read.used_colours, [[1, 2, 3]]);
+        assert_eq!(read.accent, bench.accent());
+        assert!(read.layout.is_some() && read.sculpt_layout.is_some());
+        // The lists two windows share can be read item by item.
+        for list in SETTINGS_RULES.lists {
+            let value = &values.0[list.key];
+            assert!((list.items)(value).is_some(), "{}: {value}", list.key);
+        }
+        for (key, _) in SETTINGS_RULES.told {
+            assert!(values.0.contains_key(*key), "{key}");
+        }
     }
 
     #[test]

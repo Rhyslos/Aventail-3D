@@ -1503,6 +1503,25 @@ impl Scene {
         ObjectId(self.next_id)
     }
 
+    /// Makes `edit`, about to be done again, start from the paint as it is
+    /// now, if it changes a material's painted layers. What made layers'
+    /// pixels are worked out from can be older than what is painted: they
+    /// land when they are ready, in between an undo and its redo too
+    /// ([`crate::Document::execute_with_last`]). The edit holds the whole
+    /// texture set it leaves behind, so where it starts from matters only
+    /// for undoing it again.
+    pub(crate) fn start_from_now(&self, edit: &mut Edit) {
+        if let Edit::SetTextureSet {
+            material,
+            before: before @ Some(_),
+            ..
+        } = edit
+            && let Some(now) = self.paint.set(material)
+        {
+            *before = Some(std::sync::Arc::clone(now));
+        }
+    }
+
     /// Applies one edit. Fails, changing nothing, if the edit doesn't fit
     /// the scene (which would be a bug in the code that made it).
     pub(crate) fn apply(&mut self, edit: &Edit) -> Result<(), SceneError> {

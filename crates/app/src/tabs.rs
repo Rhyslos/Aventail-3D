@@ -4,14 +4,14 @@
 //! emergency copy. Made when a tab opens and let go when it closes, so a
 //! closed tab's GPU memory and backup folder go with it.
 
-use crate::backups::Backups;
+use crate::backups::{Backups, Leftovers};
 use crate::emergency::{Emergency, Snapshots};
 use crate::gpu::GpuViewport;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use ui::{NoRenderer, SceneTabs, TabId, ViewportRenderer, Workbench};
-use words::tr;
+use words::{tr, trf};
 
 /// One tab's share of the app.
 pub struct TabParts {
@@ -30,6 +30,10 @@ pub struct AllTabParts {
     gpu: Option<eframe::egui_wgpu::RenderState>,
     /// The emergency copy the panic hook holds; each tab's is its child.
     emergency: Emergency,
+    /// Where tabs' backup sessions go; `None` for nowhere.
+    folder: Option<PathBuf>,
+    /// What earlier runs left behind.
+    leftovers: Leftovers,
 }
 
 /// A renderer on the window's GPU, or one that says there is none.
@@ -43,16 +47,20 @@ pub fn renderer_for(gpu: Option<&eframe::egui_wgpu::RenderState>) -> Box<dyn Vie
 }
 
 impl AllTabParts {
-    /// Starts with the first tab's `first` parts.
+    /// Starts with the first tab's `first` parts, and what earlier runs
+    /// `left` in the backup `folder`.
     pub fn new(
         first: (TabId, TabParts),
         gpu: Option<eframe::egui_wgpu::RenderState>,
         emergency: Emergency,
+        (folder, leftovers): (Option<PathBuf>, Leftovers),
     ) -> Self {
         Self {
             parts: HashMap::from([first]),
             gpu,
             emergency,
+            folder,
+            leftovers,
         }
     }
 
@@ -72,7 +80,7 @@ impl AllTabParts {
                 gone.backups.end();
             }
         }
-        let folder = crate::backups::folder();
+        let folder = self.folder.clone();
         for (id, workbench) in tabs.iter_mut() {
             if !self.parts.contains_key(&id) {
                 let parts = self.make(folder.as_deref(), workbench);
@@ -88,6 +96,72 @@ impl AllTabParts {
             .get_mut(&id)
             .map(|parts| parts.renderer.sleep())
             .unwrap_or_default()
+    }
+
+    /// Restores `copy` from the leftover backups in `folder`, asked for
+    /// in the tab `from`: the work comes back as unsaved in a tab where it
+    /// replaces nothing ([`SceneTabs::recovered`]), and is that tab's
+    /// newest backup straight away. Only then is the leftover deleted; if
+    /// it couldn't be backed up again, it stays for the next start.
+    pub fn restore(
+        &mut self,
+        tabs: &mut SceneTabs,
+        from: TabId,
+        folder: &Path,
+        copy: &Path,
+        project: Option<PathBuf>,
+    ) {
+        let (document, when) = match self.leftovers.read(folder, copy) {
+            Ok(read) => read,
+            Err(why) => {
+                tabs.get_or_active_mut(Some(from)).recovery_failed(&why);
+                return;
+            }
+        };
+        let tab = tabs.recovered(document, project, &when);
+        // A tab made for it gets its own backup session now.
+        self.follow(tabs);
+        let (Some(parts), Some(workbench)) = (self.parts.get_mut(&tab), tabs.get_mut(tab)) else {
+            return;
+        };
+        let keep = workbench.autosave_settings().clamped().copies as usize;
+        let project = workbench.project_path().map(Path::to_path_buf);
+        match parts.backups.keep_restored(copy, project.as_deref(), keep) {
+            Ok(()) => self.leftovers.discard(folder),
+            Err(why) => workbench.set_note(trf!(
+                "Restored your work from {}, but it couldn't be backed up again ({}). Save it \
+                 now: until you do, the old backup copy is kept.",
+                when,
+                why
+            )),
+        }
+    }
+
+    /// Opens the project at `path` as it was last saved, in place of the
+    /// leftover backups in `folder`, asked for in the tab `from`. The
+    /// backups are deleted only once it has opened: if it can't be opened
+    /// (moved, or on a drive that isn't there), they are the only copy, and
+    /// the question is asked again.
+    pub fn open_as_saved(
+        &mut self,
+        tabs: &mut SceneTabs,
+        from: TabId,
+        folder: &Path,
+        path: PathBuf,
+    ) {
+        if crate::project::open_in_new_tab(tabs, from, path) {
+            self.leftovers.discard(folder);
+            return;
+        }
+        let workbench = tabs.get_or_active_mut(Some(from));
+        let note = workbench.note().unwrap_or_default().to_string();
+        workbench.set_note(trf!("{} Its backup copies are kept.", note));
+        self.leftovers.offer_again(folder, workbench);
+    }
+
+    /// Throws away the leftover backups in `folder`, as the person asked.
+    pub fn discard_leftover(&mut self, folder: &Path) {
+        self.leftovers.discard(folder);
     }
 
     /// A new tab's parts.
@@ -130,3 +204,7 @@ impl AllTabParts {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tabs_tests.rs"]
+mod tests;

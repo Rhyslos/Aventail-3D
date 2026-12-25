@@ -74,6 +74,13 @@ Every setting has its home here. Menus that hold settings too (the viewport's **
 - **Problem:** undo stops before you got back to where you wanted. **Why:** the oldest steps were forgotten to stay within the undo memory (the status bar said so when it started). **Fix:** raise **Undo memory**, if your computer has the memory to spare.
 - **Problem:** a setting seems to have changed by itself. **Why:** the quick switches (the Attributes panel's Units menu, the navigation button, the grid button) change the same settings. **Fix:** this is intended; set it back from either place.
 
+- **Problem:** at the start, the status bar says "The app's settings file was damaged, so the copy kept from the time before is used". **Why:** the file with your settings, brushes, own boxes, library graphs and recipes couldn't be read, for example after a disk fault. The app keeps a copy of the one before, and used that. **Fix:** look through your brushes and library: only what you changed last may be missing. The damaged file is kept beside it (see below).
+- **Problem:** "Another window of the app changed the same settings". **Why:** you have the app open twice. Brushes, own boxes, library graphs, recipes and recent projects from both windows are kept; for any other setting changed in both, the last window to change it wins. **Fix:** set it once more in the window you keep. A window shows what the other added after its next start.
+
+## Where your settings are kept
+
+In one file, `settings.json`, in the app's own folder (on Windows `%APPDATA%\\aventail\\data`): every setting on this page, the panel layouts, and what you made for every project: your brushes, own boxes, library graphs and unwrap recipes. To move them to another computer, close the app there and copy the file. Beside it, `settings.json.bak` is the one before, and `settings.json.damaged` one that couldn't be read, if that ever happened. Only the window's size and place are kept apart, in `app.ron`.
+
 ## Related
 
 - [Interface tour](interface-tour.md): where everything is.

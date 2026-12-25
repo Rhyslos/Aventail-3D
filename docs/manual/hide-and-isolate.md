@@ -42,6 +42,7 @@ None.
 - **Tip:** to work inside a box, select its top polygon in the Polygons mode and press **Shift + H**.
 - **Problem:** an object is missing after opening a project. **Why:** hidden objects stay hidden when saved. **Fix:** press **Alt + H** in the Model mode, or click its closed eye in the Objects panel.
 - **Problem:** a tool says nothing is selected after hiding. **Why:** hiding unselects what it hides. **Fix:** select what you can still see.
+- **Painted polygons keep their paint** while they're hidden, and it follows them if you change their UVs meanwhile. Layers made from the shape (graph fills, gradients) cover them too, and so does an export.
 - **Problem:** polygons came back after reopening the app. **Why:** hidden polygons are only a view setting and aren't saved.
 
 ## Related
