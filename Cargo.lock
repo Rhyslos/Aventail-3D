@@ -215,6 +215,7 @@ dependencies = [
  "rfd",
  "scene",
  "script",
+ "serde",
  "serde_json",
  "sys-locale",
  "tools",

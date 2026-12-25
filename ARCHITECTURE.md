@@ -38,7 +38,7 @@ Slow work (large unwraps, booleans, modifiers, saves and exports) runs on backgr
 1. **Command line** (`app`): `--version` and `--help` print and exit; anything unknown is explained, with exit code 2; `--` ends the options, so a file name may start with `-`.
 2. **Window** (`app` with eframe): open the window, named and identified through `branding.rs`, apply the theme (`ui::theme`; see [decision 0009](docs/decisions/0009-theme.md)), and restore the panel layout saved last time. See [decision 0008](docs/decisions/0008-window-and-panels.md).
 3. **Each frame** (`ui`): the scene tabs (`ui::SceneTabs`) hand the frame to the tab in use's workbench, which draws the menu bar (with the tabs), the command palette, the mode palette, the status bar and the docked panels, and returns any actions (such as Quit) for the app to carry out.
-4. **Closing**: eframe saves the window size and the panel layout (`app.ron`, in a per-user folder named after `APP_ID`).
+4. **Closing**: eframe saves the window size and place (`app.ron`, in a per-user folder named after `APP_ID`), and the app its settings, panel layouts and the person's libraries (`settings.json` beside it, [decision 0320](docs/decisions/0320-the-settings-file.md)).
 
 ## Window and panels
 
@@ -221,8 +221,8 @@ Phase 12 ([decision 0256](docs/decisions/0256-material-graph-plan.md), the plan 
 | OBJ | Yes | Yes |
 | glTF / GLB | Yes | Yes |
 | FBX | No | Late, optional |
-| Settings file | Yes | Yes |
-| `app.ron` (window size and panel layout; written by eframe) | Yes | Yes |
+| `settings.json` (settings, panel layouts, brushes, own boxes, library graphs, recipes; written safely by `app::settings_file`, [decision 0320](docs/decisions/0320-the-settings-file.md)) | Yes | Yes |
+| `app.ron` (window size and place; written by eframe) | Yes | Yes |
 | Backup copies (`autosave/session-*/copy-N.avtl`, ordinary projects, in the app's own data folder; `emergency.txt` names one saved as the app crashed) | Yes | Yes |
 
 A project is read layer by layer, oldest model first: older layers hold curves and lattice cages as empty groups, which later layers give back, so the whole scene is checked once at the end (`Document::check_opened`). Opening can leave out a modifier that reads an object of the wrong kind, with a note shown in the status bar (`fileio::project::open_noting`, [decision 0162](docs/decisions/0162-kind-changes-and-wrong-sources.md)); a save never writes bytes that would open with a note.

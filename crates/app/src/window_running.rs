@@ -6,7 +6,7 @@ use super::{
     ACCENT_KEY, AUTOSAVE_KEY, App, BRUSHES_KEY, EXPORT_KEY, LAYOUT_KEY, LIBRARY_GRAPHS_KEY,
     MATERIAL_LAYOUT_KEY, OWN_BOXES_KEY, PAINT_LAYOUT_KEY, RECENT_KEY, RECIPES_KEY, SCRIPTS_KEY,
     SCULPT_LAYOUT_KEY, TOOL_MENU_KEY, UNDO_MEMORY_KEY, UNITS_KEY, USED_COLOURS_KEY, UV_LAYOUT_KEY,
-    UV_SETTINGS_KEY, VIEW_KEY,
+    UV_SETTINGS_KEY, VIEW_KEY, Values,
 };
 use crate::file_work::AfterWork;
 use crate::project;
@@ -52,7 +52,7 @@ impl App {
         self.parts.follow(&mut self.tabs);
         self.sleep_tabs(&ctx);
         self.background_work(&ctx);
-        self.remember_recent(frame);
+        self.remember_recent();
         let title = self.tabs.title();
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
@@ -213,41 +213,26 @@ impl App {
 
     /// Writes the recent projects at once when they change, so Open recent
     /// keeps a project even if the app is then killed.
-    fn remember_recent(&mut self, frame: &mut eframe::Frame) {
+    fn remember_recent(&mut self) {
         let recent = self.tabs.active().recent_projects();
         if recent != self.recent_written.as_slice()
-            && let Some(storage) = frame.storage_mut()
+            && let Some(settings) = self.settings.as_mut()
         {
             self.recent_written = recent.to_vec();
-            eframe::set_value(storage, RECENT_KEY, &self.recent_written);
-            storage.flush();
+            if let Some(note) = settings.save_one(RECENT_KEY, &self.recent_written) {
+                self.tabs.active_mut().set_note(note);
+            }
         }
     }
 
     /// Saves the settings (shared by every tab) and the panel layouts, as
-    /// the tab in use has them.
-    pub(super) fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        let workbench = self.tabs.active();
-        eframe::set_value(storage, LAYOUT_KEY, workbench.layout());
-        eframe::set_value(storage, UV_LAYOUT_KEY, workbench.uv_layout());
-        eframe::set_value(storage, PAINT_LAYOUT_KEY, workbench.paint_layout());
-        eframe::set_value(storage, MATERIAL_LAYOUT_KEY, workbench.material_layout());
-        eframe::set_value(storage, SCULPT_LAYOUT_KEY, workbench.sculpt_layout());
-        eframe::set_value(storage, BRUSHES_KEY, &workbench.saved_brushes());
-        eframe::set_value(storage, OWN_BOXES_KEY, &workbench.own_library());
-        eframe::set_value(storage, LIBRARY_GRAPHS_KEY, &workbench.graph_library());
-        eframe::set_value(storage, RECIPES_KEY, &workbench.saved_recipes());
-        eframe::set_value(storage, USED_COLOURS_KEY, &workbench.used_colours());
-        eframe::set_value(storage, VIEW_KEY, &workbench.view_options());
-        eframe::set_value(storage, ACCENT_KEY, &workbench.accent());
-        eframe::set_value(storage, UNITS_KEY, &workbench.new_project_units());
-        eframe::set_value(storage, UNDO_MEMORY_KEY, &workbench.undo_memory());
-        eframe::set_value(storage, RECENT_KEY, &workbench.recent_projects());
-        eframe::set_value(storage, AUTOSAVE_KEY, &workbench.autosave_settings());
-        eframe::set_value(storage, TOOL_MENU_KEY, &workbench.tool_menu_settings());
-        eframe::set_value(storage, UV_SETTINGS_KEY, &workbench.uv_settings());
-        eframe::set_value(storage, EXPORT_KEY, &workbench.export_settings());
-        eframe::set_value(storage, SCRIPTS_KEY, &workbench.script_settings());
+    /// the tab in use has them, in the app's own file: eframe's, which it
+    /// writes in place, keeps only the window's size and place.
+    pub(super) fn save(&mut self) {
+        let now = settings_of(self.tabs.active());
+        if let Some(note) = self.settings.as_mut().and_then(|s| s.save(now)) {
+            self.tabs.active_mut().set_note(note);
+        }
     }
 
     /// A normal close: no tab's backup copies are needed any more.
@@ -256,7 +241,36 @@ impl App {
         let workbench = self.tabs.get_or_active_mut(self.files_tab);
         self.files.finish(workbench);
         self.parts.end();
+        // The settings being written are finished too.
+        self.settings = None;
     }
+}
+
+/// The settings to remember, as `workbench` (the tab in use) has them.
+pub(super) fn settings_of(workbench: &Workbench) -> Values {
+    let mut out = Values::default();
+    let storage = &mut out;
+    eframe::set_value(storage, LAYOUT_KEY, workbench.layout());
+    eframe::set_value(storage, UV_LAYOUT_KEY, workbench.uv_layout());
+    eframe::set_value(storage, PAINT_LAYOUT_KEY, workbench.paint_layout());
+    eframe::set_value(storage, MATERIAL_LAYOUT_KEY, workbench.material_layout());
+    eframe::set_value(storage, SCULPT_LAYOUT_KEY, workbench.sculpt_layout());
+    eframe::set_value(storage, BRUSHES_KEY, &workbench.saved_brushes());
+    eframe::set_value(storage, OWN_BOXES_KEY, &workbench.own_library());
+    eframe::set_value(storage, LIBRARY_GRAPHS_KEY, &workbench.graph_library());
+    eframe::set_value(storage, RECIPES_KEY, &workbench.saved_recipes());
+    eframe::set_value(storage, USED_COLOURS_KEY, &workbench.used_colours());
+    eframe::set_value(storage, VIEW_KEY, &workbench.view_options());
+    eframe::set_value(storage, ACCENT_KEY, &workbench.accent());
+    eframe::set_value(storage, UNITS_KEY, &workbench.new_project_units());
+    eframe::set_value(storage, UNDO_MEMORY_KEY, &workbench.undo_memory());
+    eframe::set_value(storage, RECENT_KEY, &workbench.recent_projects());
+    eframe::set_value(storage, AUTOSAVE_KEY, &workbench.autosave_settings());
+    eframe::set_value(storage, TOOL_MENU_KEY, &workbench.tool_menu_settings());
+    eframe::set_value(storage, UV_SETTINGS_KEY, &workbench.uv_settings());
+    eframe::set_value(storage, EXPORT_KEY, &workbench.export_settings());
+    eframe::set_value(storage, SCRIPTS_KEY, &workbench.script_settings());
+    out
 }
 
 /// Carries out an action that only asks for a file and reads or writes
