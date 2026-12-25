@@ -10,6 +10,7 @@ use crate::paint_view::PaintedTexture;
 use paint::Image;
 use scene::Document;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// A painted texture as shown here: which one, the image last given to
 /// egui, and egui's handle.
@@ -171,7 +172,7 @@ impl UvEditor {
                 .as_ref()
                 .and_then(|(.., task)| task.finished(waits(Duration::ZERO)));
             let Some(done) = done else {
-                ctx.request_repaint_after(std::time::Duration::from_millis(30));
+                ctx.request_repaint_after(Duration::from_millis(30));
                 return shown;
             };
             // One that went wrong stays as it is, so it is tried again only
