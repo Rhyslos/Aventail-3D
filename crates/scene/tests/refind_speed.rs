@@ -129,3 +129,57 @@ fn changing_an_early_edit_under_many_later_ones() {
         );
     }
 }
+
+/// A vertex colour stroke sends every corner painted so far on each frame.
+#[test]
+#[ignore = "a timing, run by hand in release"]
+fn painting_vertex_colours() {
+    println!("| Polygons | Painted | A frame of the stroke |");
+    println!("|---|---|---|");
+    for (sides, share) in [(64, 1), (360, 20), (360, 1), (1000, 100), (1000, 1)] {
+        let mut doc = Document::new();
+        doc.execute(Command::Create(ObjectKind::Primitive(Primitive::Sphere(
+            mesh::primitives::SphereParams {
+                radius: 100.0,
+                sides,
+                rings: sides / 2,
+            },
+        ))))
+        .unwrap();
+        let id = doc.selection()[0];
+        let base = doc.scene().evaluated(id).unwrap().mesh;
+        let painted = base.face_count() / share;
+        let paint = |shade: u8| Operation::PaintColours {
+            anchors: None,
+            corners: base
+                .faces()
+                .take(painted)
+                .flat_map(|(f, list)| list.iter().map(move |p| (f, *p, [shade, 0, 0, 255])))
+                .collect(),
+        };
+        let key = 1u64 << 57;
+        let mut send = |command| {
+            doc.execute_labelled(command, "Paint", Some(key)).unwrap();
+            let _ = doc.scene().evaluated(id);
+        };
+        send(Command::Record {
+            id,
+            operation: paint(1),
+        });
+        let mut frames: Vec<f64> = (2..9)
+            .map(|shade| {
+                let operation = paint(shade);
+                let start = Instant::now();
+                send(Command::ReplaceOperation {
+                    id,
+                    layer: 0,
+                    index: 0,
+                    operation,
+                });
+                start.elapsed().as_secs_f64() * 1000.0
+            })
+            .collect();
+        frames.sort_by(f64::total_cmp);
+        println!("| {} | {painted} | {:.1} ms |", base.face_count(), frames[3]);
+    }
+}
