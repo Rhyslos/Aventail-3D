@@ -139,7 +139,7 @@ fn gave_up(unsaved: usize, rescued: usize) -> String {
              and the backup copies made while you worked.",
         )
     };
-    format!("{why} {work}")
+    [why.as_str(), work].join(" ")
 }
 
 /// For the window test, in builds made for testing only: loses the card

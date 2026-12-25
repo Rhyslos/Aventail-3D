@@ -6252,6 +6252,7 @@ the project's units have changed
 the project's unwrap recipes have changed
 the reference image is too large or has no pixels
 the reference image's pixels are damaged
+the result would have about {} polygons, and there is only memory free for about {}: lower its counts, or start from a simpler shape
 the result would have more than {} polygons
 the result would have too many polygons
 the result would have {} polygons, and the most is {}: a simpler shape

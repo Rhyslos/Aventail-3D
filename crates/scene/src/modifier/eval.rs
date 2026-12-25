@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 mod estimate;
 mod lost_uv_sets;
 mod problems;
+mod size;
 mod sources;
 
 use estimate::Estimate;
@@ -306,7 +307,21 @@ impl StackJob {
                 sources: planned.sources.clone(),
                 pivot: planned.pivot,
             };
-            let result = planned.kind.apply(&input, &context).and_then(|mut mesh| {
+            // Refused before it starts when there isn't the memory for what
+            // it would make: running out would end the program.
+            let making = planned
+                .kind
+                .polygons_made(&input, self.purpose, &planned.sources, true);
+            let room = crate::room::hold(making).map_err(|most| {
+                words::trf!(
+                    "the result would have about {} polygons, and there is only memory free for \
+                     about {}: lower its counts, or start from a simpler shape",
+                    making,
+                    most
+                )
+            });
+            let made = room.and_then(|_held| planned.kind.apply(&input, &context));
+            let result = made.and_then(|mut mesh| {
                 if !planned.kind.carries_custom_normals() {
                     mesh::custom_normals::forget_custom_normals(&mut mesh);
                 }

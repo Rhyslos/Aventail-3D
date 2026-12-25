@@ -564,6 +564,8 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
     // backups have started and there is something unsaved).
     let emergency = Emergency::new();
     emergency.install();
+    // Modifiers ask before they make more than there is memory for.
+    scene::tell_free_memory(|| crate::platform::memory().map(|(free, _)| free));
 
     let slot = Slot::default();
     let mut losses = Losses::default();

@@ -32,6 +32,7 @@ pub mod object;
 pub mod project_script;
 pub mod recipe;
 mod results_copy;
+mod room;
 pub mod scatter;
 mod sculpting;
 pub mod snapshot;
@@ -108,6 +109,7 @@ pub use project_script::{
     MAX_PROJECT_SCRIPT_BYTES, MAX_PROJECT_SCRIPT_NAME, MAX_PROJECT_SCRIPTS, ProjectScript,
 };
 pub use recipe::{MAX_RECIPE_NAME, MAX_RECIPE_SETTINGS, MAX_RECIPES, UnwrapRecipe};
+pub use room::tell_free_memory;
 pub use scatter::{MAX_SCATTER_SHAPES, ScatterSettings};
 pub use sculpting::{Joined, SculptTarget};
 pub use snapshot::{MAX_SNAPSHOT_NAME, MAX_SNAPSHOTS, UvSnapshot};
