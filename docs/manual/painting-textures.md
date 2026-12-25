@@ -2,7 +2,7 @@
 
 > Each material gets its own **texture set**: layers of paint laid on the shape through its UVs, shown on the model and in the UV Editor.
 
-This is the start of the app's texture painter (Phase 11): you can paint on the model and in the UV Editor with a round brush in **Paint mode**, build up layers (paint, fill, groups, blend modes, clipping) in the **Paint layers** panel, and bring in pictures painted elsewhere. More brushes, masks and colour tools follow.
+In **Paint mode** you paint on the model and in the UV Editor with brushes of many kinds, build up layers (paint, fills, groups, masks, blend modes, clipping) in the **Paint layers** panel, and bring in pictures painted elsewhere.
 
 ## When to use it
 
@@ -690,7 +690,7 @@ A few things still take a moment on very big textures:
 - **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it), every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
 - **A brush as big as the whole object** on a 4K texture reaches millions of pixels at once, so the first dab of such a stroke can take a fraction of a second. Smaller brushes start at once.
 
-**Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Undo memory**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
+**Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Settings… → Undo**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
 
 ## Settings
 

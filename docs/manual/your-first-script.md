@@ -6,7 +6,7 @@
 
 Read this page when you've never written a [script](concepts.md#script), or not for a while. By the end you'll have a script of your own in your [library](concepts.md#script-library) that does in one keypress what would take a dozen clicks with the Bevel tool, and you'll know how to find and fix a mistake. Nothing here needs any programming you don't already have: you'll copy lines and change numbers.
 
-Why a script for this? Bevelling every hard edge by hand means selecting them (Select → Hard edges), picking Bevel and typing the width, shape by shape. A script does it for every selected shape at once, the same way every time, and it's one step to undo if you don't like it.
+Why a script for this? Bevelling every hard edge by hand means selecting them (Select → Select hard edges), picking Bevel and typing the width, shape by shape. A script does it for every selected shape at once, the same way every time, and it's one step to undo if you don't like it.
 
 ## How to use it
 

@@ -63,7 +63,7 @@ If you only closed the system's window quickly, the path window opens too: just 
 
 **Undo starts fresh** when you open a project: the undo history isn't saved in the file (yet). Saving doesn't clear it, so you can still undo after saving.
 
-You can also open a project by giving it to the app when it starts (for example, from a terminal: `aventail crate.avtl`). Once the app has an installer, double-clicking a project file will do the same.
+You can also open a project by giving it to the app when it starts (for example, from a terminal: `aventail crate.avtl`). Once the app is [installed](installing-and-updating.md), double-clicking a project file does the same.
 
 ## Settings
 
@@ -93,7 +93,7 @@ On macOS, use `Cmd` instead of `Ctrl`.
 - **Problem:** "Couldn't open … the file is damaged". **Why:** the file was cut short or changed by something else (an interrupted copy, a sync tool). **Fix:** open the backup: rename `name.avtl.bak` so it ends in `.avtl`, and open that.
 - **Problem:** "Couldn't open … it holds more than the app can open" (or too many objects, edits or polygons). **Why:** the app sets limits on what a project may ask of your computer, so a damaged file, or one made to cause trouble, can't freeze it or use up its memory. The limits are far above anything you can make in the app: up to 100,000 objects, a million recorded edits, and about 30 million polygons in all. **Fix:** if it's your own project, open the backup (`name.avtl.bak`). If someone sent it, ask them to send it again; the copy may have been damaged on the way.
 - **Problem:** the app crashed, or the power went, before you saved. **Fix:** start the app again: it offers the backup copies it saved in the background ([Backup copies and crash recovery](autosave.md)).
-- **Problem:** "Couldn't open … it isn't a project file". **Why:** the file isn't one of this app's projects. **Fix:** to bring in a model from elsewhere, use import (from Phase 5).
+- **Problem:** "Couldn't open … it isn't a project file". **Why:** the file isn't one of this app's projects. **Fix:** to bring in a model from elsewhere, use **File → Import…** ([Export and import](export-and-import.md)).
 - **Problem:** a project in Open recent is gone from the list. **Why:** it couldn't be found when you tried to open it (moved, renamed or deleted). **Fix:** use **File → Open…** to find it where it is now.
 
 ## Related

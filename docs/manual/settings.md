@@ -18,7 +18,7 @@ A few of these settings also have a quick switch where you use them while workin
 Every setting has its home here. Menus that hold settings too (the viewport's **Display** and **Options** menus) end with **All settings…**, which opens this window.
 
 1. Open **Edit → Settings…** on the main menu bar, or press **Ctrl + ,** (Ctrl and the comma key).
-2. Pick a section on the left: **Interface**, **Viewport**, **Undo** or **Autosave**.
+2. Pick a section on the left: **Interface**, **Viewport**, **Undo**, **Autosave** or **Scripts**.
 3. Click a choice. It takes effect at once: there is nothing to confirm.
 4. Close the window with **Done**, the **×** in its corner, **Enter** or **Esc**, or press **Ctrl + ,** again.
 

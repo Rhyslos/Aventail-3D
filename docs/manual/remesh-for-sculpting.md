@@ -46,7 +46,7 @@ What happens to the shape: its edit layers (the [Sculpt layer](concepts.md#sculp
 | Stop a remesh under way | `Esc` (or **Cancel**) |
 | Take it back | `Ctrl + Z` |
 
-Ctrl + R works only in Sculpt mode. The key is the plan's recommended choice, still to be reviewed.
+Ctrl + R works only in Sculpt mode.
 
 ## Tips and common problems
 

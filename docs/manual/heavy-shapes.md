@@ -12,7 +12,7 @@ Game assets are usually light: a prop has a few thousand to a few hundred thousa
 
 The app is built to cope with that: one shape of 2–3 million polygons stays usable. Heavy work happens in the background, so the window never freezes while it's going on. It's a safety net rather than the everyday case. Most of what you build stays far lighter, and should, for a game.
 
-Bringing in models from other programs (import) arrives with export in Phase 5. Until then you can try a heavy shape with the test shape below.
+A detailed model from another program ([Export and import](export-and-import.md)) is often one; you can also try the test shape below.
 
 ## How to use it
 

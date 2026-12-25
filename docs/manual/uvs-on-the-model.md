@@ -16,7 +16,7 @@ You change the same [UVs](concepts.md#uvs-and-texturing) as in the [UV Editor](e
 
 ## How to use it
 
-1. Turn on **Display → Checker** in the viewport so you can see the texture move ([Checker and Stretch views](checker-and-stretch.md)).
+1. Turn on **Display → Surface → Checker** in the viewport so you can see the texture move ([Checker and Stretch views](checker-and-stretch.md)).
 2. Switch to the **UV mode** (click **UV Edit** on the right of the menu bar, or choose the UV mode on the left).
 3. Press **W** (move), **R** (rotate), **S** (scale) or **T** (all three, which moves).
 4. Drag anywhere in the viewport, starting on the piece you want. If that piece isn't selected, the press selects it first. All the selected pieces change together:
