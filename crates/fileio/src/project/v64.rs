@@ -364,5 +364,6 @@ pub(crate) fn layer_from(layer: LayerV64, size: u32, depth: usize) -> Result<Lay
             .map(super::v111::seam_blend_from)
             .transpose()?,
         channels,
+        stencil: false,
     })
 }

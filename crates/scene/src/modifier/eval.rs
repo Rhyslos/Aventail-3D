@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 mod estimate;
+mod lost_uv_sets;
 mod problems;
 mod sources;
 

@@ -98,6 +98,77 @@ fn the_fill_tool_fills_a_polygons_corners() {
     assert!(painted.iter().all(|c| *c == [255, 0, 0, 255]));
 }
 
+/// On a shape a modifier draws with other polygons, the fill colours the
+/// polygon that lies where the click was (review finding C20).
+#[test]
+fn the_fill_tool_finds_the_polygon_under_a_modifier() {
+    use scene::{Command, ModifierKind, SubdivideOptions};
+    let kinds = [
+        ModifierKind::Subdivide(SubdivideOptions::default()),
+        ModifierKind::Subdivide(SubdivideOptions {
+            levels: 3,
+            ..SubdivideOptions::default()
+        }),
+        ModifierKind::Triangulate(Default::default()),
+        ModifierKind::WeldByDistance(Default::default()),
+    ];
+    for kind in kinds {
+        for facing in [Vec3::NEG_Y, Vec3::X, Vec3::Z] {
+            let mut harness = painting_vertices();
+            let id = harness.state().workbench.document().scene().walk()[0].0;
+            harness
+                .state_mut()
+                .workbench
+                .document_mut()
+                .execute(Command::AddModifier {
+                    ids: vec![id],
+                    kind: kind.clone(),
+                })
+                .unwrap();
+            harness.state_mut().workbench.attributes.brush.tool = PaintTool::Fill;
+            harness.state_mut().workbench.attributes.brush.fill_by = paint::FillBy::Polygon;
+            harness.run();
+            // On the shape as drawn: the polygon that faces that way best.
+            let doc = harness.state().workbench.document();
+            let drawn = doc.scene().shown_shape(id).unwrap();
+            let (_, corners) = drawn
+                .faces()
+                .max_by(|a, b| {
+                    let facing = |f| drawn.face_normal(f).dot(facing);
+                    facing(a.0).total_cmp(&facing(b.0))
+                })
+                .unwrap();
+            let middle = corners
+                .iter()
+                .map(|p| drawn.position(*p).unwrap())
+                .sum::<Vec3>()
+                / corners.len() as f32;
+            let click = doc.scene().world_matrix(id).transform_point3(middle);
+            let at = on_screen(&harness, click);
+            stroke(
+                &mut harness,
+                at,
+                at,
+                Modifiers::NONE,
+                PointerButton::Primary,
+            );
+            let doc = harness.state().workbench.document();
+            let mesh = doc.scene().evaluated(id).unwrap().mesh;
+            let red: Vec<Vec3> = mesh
+                .faces()
+                .filter(|(f, list)| {
+                    list.iter().all(|p| {
+                        mesh::colours::colour_at(&mesh, *f, *p) == Some([255, 0, 0, 255])
+                    })
+                })
+                .map(|(f, _)| mesh.face_normal(f))
+                .collect();
+            assert_eq!(red.len(), 1, "{kind:?} {facing}");
+            assert!(red[0].dot(facing) > 0.99, "{kind:?}: {} for {facing}", red[0]);
+        }
+    }
+}
+
 #[test]
 fn a_painted_texture_turns_into_vertex_colours() {
     let mut harness = painting_vertices();
