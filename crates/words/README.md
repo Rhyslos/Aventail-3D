@@ -8,6 +8,8 @@ The app's words through one language layer: English as the key, other languages 
 
 Every text a person reads goes through here, wherever it is made: the interface (`ui`), the undo labels, messages and reasons made in `scene`, `mesh` and `fileio`, the app's own dialogs and start-up text (`app`), and the navigation and UV texts of `tools` and `uv`. The English text stays in the code where it's used; a language package maps each English text to its translation, and missing translations fall back to English. See decisions [0132](../../docs/decisions/0132-one-language-layer.md) and [0134](../../docs/decisions/0134-shared-language-crate.md).
 
+`use_brackets` tells it what the person's keyboard prints on the two keys right of P (the brush size keys): a text written with `[` and `]` is then read with those, such as Å and ¨.
+
 - `tr("Delete objects")` for plain text.
 - `trf!("{} polygons selected", count)` in place of `format!`: the template is translated, then the values are put in. Takes `{}`, `{:.N}` (a number with N decimals) and `{{` `}}` (braces) only; anything else (`{:?}`, widths, signs, named values) is formatted first and passed as a value.
 - `text!("Delete objects")` for text kept in a constant, shown later with `tr(CONSTANT)`.

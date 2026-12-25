@@ -18,6 +18,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Shapes stay where they are when you group, ungroup or drag them between groups** (from the [December review](docs/reviews/2026-12-25-whole-app-review.md); [decision 0331](docs/decisions/0331-regrouped-shapes-stay-where-they-are.md)). They used to jump when the group had been moved, turned or scaled. Out of a group that is both stretched and turned, a shape is put as near as its numbers can say, and the status bar tells you.
+- **Delete, Esc and Enter act on what you are doing** (from the same review; [decision 0332](docs/decisions/0332-delete-esc-and-enter-act-on-what-you-are-doing.md)):
+  - **Delete on the Material, Paint and Sculpt pages** takes the chosen box or layer, wherever the mouse is, and never the model.
+  - **Esc while typing a number** puts the old number back and does nothing else. It kept the half-typed number and deselected the shape.
+  - **Esc closes every window** and **Enter presses its main button**: Bake maps, Starter graphs, the Library and others took only one or neither, and Esc could leave the page behind them. Letting a script reach files, and restarting for an update, still want a click.
+  - **After a tool's drag** the status bar says what Esc does now.
+  - **Double-clicking a starter graph** opens one copy, not two.
+- **Command search finds everything in the menus** (from the same review), such as *Checker* or *Why does this look wrong?*, and whole lists, which open as a small window. Every menu the app or the manual sends you to exists where it says.
+- **Small windows** (from the same review). At 1280 × 720, or 1440 × 900 at 150%: long menus such as **Display** are shorter and scroll, the menus, project tabs and layout buttons no longer cover each other, the Material page's bar folds and its preview is big enough to see, every window fits, the quad menu's lists don't cover each other, the UV Editor's warning isn't under the brush bar, and narrow panels show whole fields.
+- **The brush size keys are named as your keyboard prints them** (Å and ¨ on a Norwegian one), and work on a German one.
+- **Smaller annoyances** (from the same review): a very quick click paints a dab or fills instead of being lost; painting a shape without UVs, or sculpting a plain cube, says what to do; Slit's hint says what Esc really does; undo calls a fill a fill; leaving a page with Esc goes back to the layout you came from; Edit layers no longer says every layer is off when the Sculpt layer is on; after a crash the question says which project it is about; a new script is ready to type in; the modifiers column shows when there is more below, and its buttons say why they can't be used.
 - **Long work no longer stops the window** (from the [December review](docs/reviews/2026-12-25-whole-app-review.md); [decision 0330](docs/decisions/0330-long-work-in-the-background.md)). It shows what it is doing, how far it is and a **Stop** on the right of the status bar, and you can go on working on everything else:
   - **Changing the shape of something painted.** Moving the paint with it could freeze the window for seconds to minutes. It is done in the background now, and ten to twenty times sooner. **Changing the texture size** of a painted project, too.
   - **Unwrap, Suggest seams, Lightmap UVs, Auto-unwrap** and recipes, on heavy shapes.

@@ -16,7 +16,7 @@ The same model can be easier to read in different ways. Solid shading shows its 
 2. Pick **Shaded** or **Wireframe**.
 3. Tick **Edges**, under them, to draw every edge over the solid surfaces in light grey; untick it for clean surfaces. (In Wireframe it's greyed out: the edges are all there is.)
 
-The same choices are at the top of the viewport's **Display** menu. They apply to every view (all four, when four are showing) and are remembered next time.
+The same choices are at the top of the viewport's **Display** menu (in a low window, turn the wheel over a menu to reach the rest of it). They apply to every view (all four, when four are showing) and are remembered next time.
 
 ### Edges tick themselves while you edit
 
@@ -64,7 +64,7 @@ It only changes how the app shows your model, never the model or what's exported
 
 ## Checker and Stretch
 
-Under **Surface** in the **Display** menu, **Checker**, **Numbered checker** and **Stretch** show how your UVs lie on the shapes instead of their colours. See [Checker and Stretch views](checker-and-stretch.md). **Painted** shows each material's painted texture: see [Painting textures](painting-textures.md).
+Under **Display → Surface**, a list of its own in the viewport's menu, **Checker**, **Numbered checker** and **Stretch** show how your UVs lie on the shapes instead of their colours. See [Checker and Stretch views](checker-and-stretch.md). **Painted** shows each material's painted texture: see [Painting textures](painting-textures.md).
 
 ## Cavity
 
@@ -94,10 +94,10 @@ It shades only your shapes, not the ground's grid (Studio and Dusk lay a soft ro
 
 | Setting | What it does |
 |---|---|
-| **Surface** (**Display** menu) | **Colours** (standard), **Painted** (see [Painting textures](painting-textures.md)), **Vertex colours** (see [Vertex colours](painting-textures.md#vertex-colours)), **Checker**, **Numbered checker** or **Stretch**: see [Checker and Stretch views](checker-and-stretch.md). Remembered. |
+| **Surface** (**Display → Surface**) | **Colours** (standard), **Painted** (see [Painting textures](painting-textures.md)), **Vertex colours** (see [Vertex colours](painting-textures.md#vertex-colours)), **Checker**, **Numbered checker** or **Stretch**: see [Checker and Stretch views](checker-and-stretch.md). Remembered. |
 | **Show collision** (**Display** menu) | Off (the standard): only the selected objects' [collision shapes](collision-shapes.md) are outlined. On: every object's. Remembered. |
 | **Show triangles** (**Display** menu) | Off (the standard). On: faint lines inside every shown shape's polygons, where the export cuts them into triangles. See [Triangles](triangulate.md). Remembered. |
-| **Paint preview** (the bottom-left button, or **Display** menu, while the surface is Painted) | **Lit**, **Unlit**, **Toon**, **Godot**, **Godot toon**, **Value check** or **Squint**: see [Previewing your painting](painting-textures.md#previewing-your-painting). Remembered. |
+| **Paint preview** (the bottom-left button, or **Display → Paint preview**, while the surface is Painted) | **Lit**, **Unlit**, **Toon**, **Godot**, **Godot toon**, **Value check** or **Squint**: see [Previewing your painting](painting-textures.md#previewing-your-painting). Remembered. |
 | **See it as the player will** (the bottom-left button, or **Display** menu) | Off (the standard). On: each view shows the model as small as on a player's screen, its pixels enlarged; see [Seeing it as the player will](painting-textures.md#seeing-it-as-the-player-will). Remembered. |
 | **Cavity** (**Display** menu) | On (the standard): ridges brightened and creases darkened. Off: plain shading. Remembered. |
 | **Soft corners** (**Display** menu; the **Show** list on the Paint and Sculpt pages) | Off (the standard). On: surfaces softly shaded where they meet and in deep folds. Remembered. |

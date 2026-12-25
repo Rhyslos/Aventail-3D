@@ -87,8 +87,9 @@ The texture size is the project's (UV Editor → **Texture** menu). Each map's p
 |---|---|
 | The baker | File → **Bake…** |
 | Paint the cage out / in | Drag / **Ctrl** + drag (with **Paint the cage** on) |
-| Brush size | **[** and **]** |
+| Brush size | **[** and **]** (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Stop painting the cage | **Esc** |
+| In the Bake window: **Bake into a folder…** / close the window | **Enter** / **Esc** |
 
 No key to open it; ask if you'd like one.
 

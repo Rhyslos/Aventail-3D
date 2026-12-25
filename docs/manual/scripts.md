@@ -286,7 +286,7 @@ Open or put away the Scripts panel with **Window → Scripts**, **Scripts → Sc
 
 On the left: your **[script library](concepts.md#script-library)**, a folder of your own that's the same in every project.
 
-- **+** makes a new script: type its name, choose **LustScript** or **Lua**, and click **Make it** (or press Enter). It starts with a header and a few lines that say the name of every selected shape, and opens in the editor. A name a file can't have (with `/`, `:` or `?` in it, say) or one already used is refused, saying why.
+- **+** makes a new script: type its name, choose **LustScript** or **Lua**, and click **Make it** (or press Enter). It starts with a header and a few lines that say the name of every selected shape, and opens in the editor with the keyboard ready at its end, so you can start typing. A name a file can't have (with `/`, `:` or `?` in it, say) or one already used is refused, saying why.
 - **Double-click** a script to edit it.
 - **Right-click** a script for **Edit**, **Run**, **Open in your own editor**, and **Show the folder** (your library's folder, in your computer's file browser).
 

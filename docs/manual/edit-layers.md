@@ -36,7 +36,7 @@ The panel lists the selected object's layers with the top one first, as they sta
 | **Rename** | Give the layer a name that says what's in it ("Panel lines"). Names can't be empty. |
 | **Move up / Move down** | Change when the layer's edits are made, after or before the layer next to it. Edits find the points they were made on by place, so most still land where they were; an edit that can't find all of them says so in the Attributes panel. |
 | **Merge down** | Put this layer's edits at the end of the layer below, making the two one layer (3ds Max calls this *collapse*). Both layers must be on. The shape doesn't change. |
-| **Delete layer** | Remove the layer and every edit in it. |
+| **Delete layer** | Remove the layer and every edit in it. On the Sculpt page the `Delete` key does it too, for the chosen layer. |
 | **Add layer** | At the top of the panel: an empty layer on top of the selected object. |
 
 ## Shortcuts

@@ -73,7 +73,7 @@ Every window the app opens (Export, Settings, Check for baking, About, and the q
 - **The title bar** names the window. Anything that decides the rest sits beside the name: Export's **Made for**. The **×** on the right closes it.
 - **A side list** on the left, in windows with more than one part (Export, Settings). Click a section to show it. A word on the right of a section tells you its state, such as **on** or **off**. Sections only appear once there is something in them.
 - **Settings in rows**: the name on the left, the control on the right, under small headings. Two to four choices sit side by side in one box (*Metres | Centimetres*): click the one you want. Longer lists open from a box with a small arrow. A setting with a small lock is fixed by another choice (an export preset); the window says where to change it.
-- **The footer** at the bottom: the main button on the right, filled in the accent colour (**Export…**, **Done**, **Save**), with **Cancel** beside it. **Enter** presses the main button and **Esc** cancels, unless you are typing in a box.
+- **The footer** at the bottom: the main button on the right, filled in the accent colour (**Export…**, **Done**, **Save**), with **Cancel** beside it. **Enter** presses the main button and **Esc** closes the window; neither does anything to the page behind it. While you are typing in a field, Enter ends the typing first. Two questions want a click instead of Enter, because a slip there would matter: letting a script reach files, and restarting for an update.
 
 A question (such as *Save changes?*) dims the rest of the app until you answer it, so nothing changes behind it.
 
@@ -93,7 +93,7 @@ A **layout** is a whole arrangement of the window kept for one kind of work, so 
 | **Paint** | a brush | The viewport and the UV Editor side by side with the Paint layers, in Paint mode ([Painting textures](painting-textures.md)). |
 | **Material** | boxes joined by wires | The material graph's canvas with its preview, in the Material mode ([Material graphs](material-graphs.md)). |
 
-The pictures are the same as the mode buttons on the left palette, because each layout goes with a mode. The layout in use is filled with the [accent colour](#accent-colour); point at a button to see what it's for. Click one to switch: the window changes arrangement and the mode follows. Each layout remembers your own changes to it.
+The pictures are the same as the mode buttons on the left palette, because each layout goes with a mode. In a narrow window the buttons show only their pictures; point at one for its name. The layout in use is filled with the [accent colour](#accent-colour); point at a button to see what it's for. Click one to switch: the window changes arrangement and the mode follows. Each layout remembers your own changes to it.
 
 **Prefer the slimmer look?** **Edit → Settings… → Interface → Layouts** offers **Small tabs** instead: the layouts' names in small text, the one in use underlined, and a menu bar a few pixels shorter. They work the same way. **Buttons with pictures** is the standard. See [Settings](settings.md).
 

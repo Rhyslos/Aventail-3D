@@ -39,7 +39,7 @@ If several objects are selected and you drag one of them, they all move, keeping
 
 **Join and split.** **E → Join objects** makes the selected shapes one; **Mesh → Shape and object → Split off** moves selected polygons into an object of their own. See [Split off and join](split-and-join.md). Join objects on curves alone joins them end to end into one curve ([Curves](curves.md#joining-curves-and-closing-them)).
 
-**Delete.** Press **Delete** or **Backspace** (or use **Edit → Delete objects**) to delete the selected objects, together with everything inside them. (With a modifier clicked, these keys remove the modifier instead.) In the Points, Edges and Polygons modes, these keys delete or dissolve the selected elements instead: see [Clean-up](clean-up.md).
+**Delete.** Press **Delete** or **Backspace** (or use **Edit → Delete objects**) to delete the selected objects, together with everything inside them. (With a modifier clicked, these keys remove the modifier instead.) In the Points, Edges and Polygons modes, these keys delete or dissolve the selected elements instead: see [Clean-up](clean-up.md). On the Material, Paint and Sculpt pages they take the chosen box or layer, never the object; **Edit → Delete objects** works everywhere.
 
 **Right-click** a row for the same commands in one menu. (Right-clicking a row that isn't selected selects it first.) For shapes, the menu also has **Copy settings** and **Paste … settings**: copy one shape's settings (size, segments and so on), then right-click another shape of the same kind, or a selection of them, and paste to make them match. See [The Attributes panel](attributes.md).
 

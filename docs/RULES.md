@@ -49,11 +49,13 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 - Automatic tools show all their settings and give the same result for the same model and settings, never a random one ([0110](decisions/0110-controllable-automation.md)).
 - Commands are listed once in `ui::commands`; menus, the tool menu, the palette, keys and command search read from that list ([0037](decisions/0037-tool-menu-and-command-list.md)).
 - Every number field is a `NumberField` or `NumberSlider` (`ui::number_field`), so typed numbers read alike everywhere; a test fails on any other ([0321](decisions/0321-one-reader-for-typed-numbers.md)).
+- A new window takes Enter and Esc through `dialog::enter_or_escape`, is named in `Workbench::window_takes_esc` and gets its line in `window_keys_tests.rs` ([0332](decisions/0332-delete-esc-and-enter-act-on-what-you-are-doing.md)).
+- A command that changes an object's group keeps the object where it is, through `move_staying` ([0331](decisions/0331-regrouped-shapes-stay-where-they-are.md)).
 - Drags follow the pull: measured from what they change; "right for more" only as a fallback (CR 16, [0039](decisions/0039-drags-follow-the-pull.md)).
 - A new kind of drag is named in `Workbench::drag_under_way`, so no key can tangle it ([0328](decisions/0328-keys-while-dragging.md)).
 - Z is up everywhere; only `fileio` converts on export ([0012](decisions/0012-z-up-axes.md)).
 - One development file format (CBOR) until the first public release: new settings get a standard value instead of a new version; older files still open. This replaces DESIGN.md §8's "every change bumps the version" for now ([0126](decisions/0126-rework-and-first-use.md)). A feature an older app would drop without a word on saving gets a new version instead (booleans: version 40, [0135](decisions/0135-live-booleans.md); curves: version 41, [0138](decisions/0138-curves-sweep-lathe.md); extended in place with point handle kinds before its release, [0139](decisions/0139-spline-editing.md); improved bevels: version 42, [0141](decisions/0141-improved-bevel.md); the modifier stack: version 43, and one more for each new kind of modifier, [0142](decisions/0142-modifier-stack-and-remesh.md); collision in parts: version 52, [0151](decisions/0151-collision-hulls.md); the project's kit grid: version 61, [0160](decisions/0160-kit-helpers.md); modifier ids and the Levels panel's levels: version 63, [0165](decisions/0165-levels-panel.md)).
-- No "arrives later" placeholders on screen, and menu paths in tooltips must exist; `ui/src/text_checks.rs` tests both ([0126](decisions/0126-rework-and-first-use.md)).
+- No "arrives later" placeholders on screen, and menu paths in tooltips must exist; `ui/src/text_checks.rs` and `workbench/menu_walk_tests.rs` (every "A → B" in the app and the manual, against the real menus) test both ([0126](decisions/0126-rework-and-first-use.md)).
 - Exported files hold no usernames or local paths; no telemetry ([ARCHITECTURE.md](../ARCHITECTURE.md#security)).
 
 ## Tests
@@ -102,7 +104,7 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 - Ctrl adds to the selection and Shift removes, as standard; fixed (DESIGN.md §10, Phase 9).
 - A tool with a count gets Ctrl + wheel while in use: add it to `Tool::has_wheel_count` and `Workbench::wheel_count`, and list it on its manual page ([0048](decisions/0048-ctrl-wheel-changes-a-tools-count.md)).
 - Viewport navigation keeps its own schemes ([0015](decisions/0015-navigation-schemes.md)).
-- A new command can be found: in command search and on a manual page (the [pull request template](../.github/pull_request_template.md)'s newcomer check).
+- A new command can be found: in command search (a test walks every menu and looks for each entry) and on a manual page (the [pull request template](../.github/pull_request_template.md)'s newcomer check).
 
 ## Builds and CI
 

@@ -105,7 +105,7 @@ A comment frame is a coloured box with a title, for grouping boxes ("Stones", "M
 
 Starting from an empty canvas is hard: a brick wall can be built a hundred ways. The **starter graphs** are ready-made materials to open, look at and change. Each is laid out left to right in **comment frames**, one per step, in the order experts work (make the pattern, shape it, add detail, colour it, finish it). Each frame has a **note** under its title saying, in plain words, what that step does and why. Read them left to right, click boxes to see their settings, and click a box's picture to [look through it](#looking-through-a-box) at what that step adds.
 
-**Open one.** Click **Starter graphs** above the canvas (or **Start from a starter graph** on an empty canvas): a window shows each one with its picture and what it teaches. Click one. Or click its card on the shelf under the canvas, in its **Starter graphs** tab (the shelf shows **Your own boxes** instead once you have some; click the tabs to switch). A **copy** goes into your project, named after it ("Bricks", then "Bricks 2"…), and the canvas shows it from its first step, close enough to read the notes. It is yours: change anything, nothing else changes. One **Ctrl + Z** takes it out again.
+**Open one.** Click **Starter graphs** above the canvas (or **Start from a starter graph** on an empty canvas): a window shows each one with its picture and what it teaches. Click one (a double-click opens one copy too, not two). Or click its card on the shelf under the canvas, in its **Starter graphs** tab (the shelf shows **Your own boxes** instead once you have some; click the tabs to switch). A **copy** goes into your project, named after it ("Bricks", then "Bricks 2"…), and the canvas shows it from its first step, close enough to read the notes. It is yours: change anything, nothing else changes. One **Ctrl + Z** takes it out again.
 
 Each starter also has a few settings already **shown in the painter** (the number of bricks, the colours, how much moss…), so it works as a [graph fill](painting-textures.md#graph-fills) straight away, and a **real-world size** on Material out, so it lies on a model at a sensible scale. They are made to look right in the **hand-painted** look first (the light and shade are in the colour), and in **Realistic** too.
 
@@ -512,7 +512,7 @@ These work with the mouse over the canvas.
 | Pan / zoom | Middle drag / the wheel |
 | Frame the selected boxes (or everything) | `Z` |
 | Comment frame round the selected boxes | `C` |
-| Remove the selected boxes | `Delete` |
+| Remove the selected boxes (wherever the mouse is) | `Delete` |
 | Remove the selected boxes but keep the wire through them | `Backspace` |
 | Copy / paste the selected boxes (with the wires between them) | `Ctrl + C` / `Ctrl + V` |
 | Linked copy of your own boxes | `Alt + C` / `Alt + V` (the app's own boxes are pasted as plain copies) |
@@ -555,7 +555,7 @@ On the [painting view](#painting-inside-a-graph), the texture painter's own cont
 | Paint | Left drag |
 | A straight line from where the last stroke ended | `Shift` + click |
 | Brush size and hardness / flow | `Ctrl` + right drag (sideways size, up and down hardness) / `Ctrl` + left drag (sideways flow) |
-| Brush size smaller / bigger | `[` / `]` |
+| Brush size smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Paint brush / eraser / smudge / blur / bucket (fills the whole painting) | `1` / `2` / `5` / `7` / `8` |
 | Pick the colour under the pointer | `P` |
 | Mirror painting (left and right across the texture's middle) on or off | `L` |
@@ -566,9 +566,11 @@ On the [painting view](#painting-inside-a-graph), the texture painter's own cont
 
 ## Tips and common problems
 
+- **Problem:** I pressed Delete and only a note came up. **Why:** no box was selected. On this page Delete never deletes the 3D object, which you may not even see. **Fix:** click a box first; to delete the object, use **Edit → Delete objects** or go back to the Model mode.
+- **Tip:** in a narrow window the bar above the canvas keeps its less used buttons (Rename, Delete graph) in the **···** list, and in a low one the preview shows its picture first, with its settings under it.
 - **Problem:** Bring in a picture says the file can't be read. **Why:** the app reads PNG, JPEG, TGA and BMP; other kinds (HEIC from some phones, WebP, RAW) or a damaged file can't be read, and the note says which. **Fix:** save it as a JPEG or PNG in any photo app and bring that in.
 - **Problem:** the material made from a photo still shows a lighter and a darker side. **Why:** Even out light only takes out patches bigger than its **Light patch size**. **Fix:** lower **Light patch size**, or take the photo in even light.
-- **Problem:** Space opened the command search, not the box search. **Why:** the mouse wasn't over the canvas. **Fix:** point at the canvas first. Away from the canvas, Space and Delete keep their usual jobs.
+- **Problem:** Space opened the command search, not the box search. **Why:** the mouse wasn't over the canvas. **Fix:** point at the canvas first. Away from the canvas, Space keeps its usual job. (Delete takes the selected boxes wherever the mouse is on this page, and never the model.)
 - **Problem:** a box shows "…" instead of a picture. **Why:** its picture is still being worked out; the bar above the canvas says "Working out the pictures…". A big graph can take a moment, and the window keeps working meanwhile.
 - **Problem:** a box I dropped jumped to the right. **Why:** it was left of a box that feeds it, and wires always run left to right. Move the box that feeds it further left instead.
 - **Tip:** the preview's **Seam check** marks where the copies meet and says whether the joins show. Every box in the app is made to tile, so a join that shows means something is off.

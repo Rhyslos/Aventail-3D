@@ -80,7 +80,7 @@ The **Shelf** under the view has two tabs: **Brushes** and **Alphas** (the butto
 | Clay strips, Inflate, Crease, Flatten, Grab, Snake hook | `2`, `3`, `4`, `5`, `6`, `7` |
 | Every brush, in a ring at the mouse | `E` |
 | The select arrow: clicks select instead of sculpting | `Q` |
-| Brush smaller / bigger | `[` / `]` |
+| Brush smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Smoothing on or off | `D` |
 | Remesh for sculpting | `Ctrl + R` |
 | Brush size (sideways) and strength (up and down) | `Ctrl` + right drag |

@@ -132,7 +132,7 @@ If you'd rather keep the view clear, **Edit → Settings → Interface → Paint
 | Straight line from the last stroke | `Shift` + click |
 | Smoothing on and off | `D` |
 | Mirror painting on and off | `L` |
-| Brush smaller / bigger | `[` / `]` |
+| Brush smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Size (sideways) and hardness (up and down) | `Ctrl` + right drag |
 | Flow (sideways) | `Ctrl` + left drag |
 | Leave Paint mode | `Esc` |
@@ -282,7 +282,7 @@ Under the list are the three buttons you use most, **+ Paint**, **+ Fill** and *
 | **Duplicate** (in ···) | A copy of the chosen layer just above it. |
 | **Merge down** (in ···) | Mixes the chosen layer into the one under it, as you see them, into one paint layer. The result can't be split again (Ctrl + Z can undo it). It's greyed out where one layer couldn't look the same: when the layer under it is hidden, clipped or a group, or a layer clipped above them would change. |
 | **Group** / **Ungroup** (in ···) | Puts the chosen layer in a new group, or takes a group's layers out and removes the group. |
-| **Delete** (in ···) | Removes the chosen layer. |
+| **Delete** (in ···, or the `Delete` key) | Removes the chosen layer; with its mask chosen, the mask first. A material keeps at least one paint layer. The key never deletes the model on this page. |
 
 **Blend modes** decide how a layer's colour mixes with what's under it ([Blend mode](concepts.md#blend-mode)): **Normal** covers it; **Multiply** darkens (good for shadows and dirt: white does nothing); **Screen** lightens (highlights and glow: black does nothing); **Overlay** adds contrast; **Add** and **Subtract** add or take away colour; **Colour** tints, keeping the shading under it; **Hue** changes only the hue. Where nothing is under a layer, its own colour shows, whatever the mode.
 
