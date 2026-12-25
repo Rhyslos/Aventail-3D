@@ -313,6 +313,12 @@ impl Workbench {
         self.live.project_opened();
         self.autosaver.restart();
         self.drawing.forget();
+        // Nor are the shapes the brush, the picker and the UV Editor kept.
+        self.forget_surfaces();
+        self.components.forget_shapes();
+        self.uv_editor.sleep();
+        // Paint follows the new project's own changes.
+        self.following = Default::default();
         self.components.forget_collision();
         self.hidden.faces.clear();
         self.hidden.revision += 1;

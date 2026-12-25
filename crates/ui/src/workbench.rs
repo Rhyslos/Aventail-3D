@@ -1253,6 +1253,7 @@ impl Workbench {
             self.brushing.picking_for_swatch = false;
             self.attributes.picking = false;
         }
+        self.let_go_of_surfaces(&summary.drawing);
         self.update_paint_mode(&summary.drawing);
         self.update_sculpt_brush();
         self.viewport.set_plain_page(self.plain_page());
@@ -1727,6 +1728,9 @@ mod box_painting;
 mod box_painting_tests;
 #[cfg(test)]
 mod brush_bar_tests;
+mod brush_surfaces;
+#[cfg(test)]
+mod brush_surfaces_tests;
 mod brushing;
 #[cfg(test)]
 mod brushing_tests;
@@ -2097,11 +2101,11 @@ mod autosave_tests;
 #[cfg(test)]
 mod following_tests;
 #[cfg(test)]
+mod gathering_tests;
+#[cfg(test)]
 mod gradient_tests;
 #[cfg(test)]
 mod heavy_check;
-#[cfg(test)]
-mod gathering_tests;
 #[cfg(test)]
 mod heavy_paint_check;
 #[cfg(test)]

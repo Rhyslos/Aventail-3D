@@ -240,6 +240,15 @@ impl ComponentTracker {
         self.collision.forget();
     }
 
+    /// Lets go of every shape's index (the tab sleeps, or another project
+    /// takes its place); they are made again when next needed.
+    pub(crate) fn forget_shapes(&mut self) {
+        self.scene = None;
+        self.picks.clear();
+        self.building.clear();
+        self.given_up.clear();
+    }
+
     /// Whether a tool that finds its own elements under the mouse is in
     /// use (see `quiet`).
     pub(crate) fn set_quiet(&mut self, quiet: bool) {
