@@ -28,7 +28,14 @@ fn wraps(doc: &Document) -> Vec<(ObjectId, Vec<Modifier>)> {
                         ModifierKind::BendAlongCurve(_) | ModifierKind::Shrinkwrap(_)
                     )
                 })
+                // (Where its elements are came with version 116.)
                 .cloned()
+                .map(|mut m| {
+                    if let ModifierKind::Shrinkwrap(w) = &mut m.kind {
+                        w.anchors = None;
+                    }
+                    m
+                })
                 .collect();
             (*id, list)
         })

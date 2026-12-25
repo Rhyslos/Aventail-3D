@@ -91,8 +91,8 @@ fn with_inside(scene: &Scene, id: ObjectId, out: &mut Vec<ObjectId>) {
 }
 
 /// `object`, an instance of `source`, as a copy of `source`'s shape: its
-/// own name, place, materials and settings, the original's shape, edits,
-/// booleans, modifiers and mirror.
+/// own name, place and settings, the original's shape, edits, booleans,
+/// modifiers and mirror, and the look it showed (materials, smoothing).
 fn standalone(object: &Object, source: &Object) -> Object {
     Object {
         kind: source.kind.clone(),
@@ -101,6 +101,7 @@ fn standalone(object: &Object, source: &Object) -> Object {
         modifiers: source.modifiers.clone(),
         mirror: source.mirror,
         hardness: source.hardness,
+        materials: source.materials.clone(),
         ..object.clone()
     }
 }

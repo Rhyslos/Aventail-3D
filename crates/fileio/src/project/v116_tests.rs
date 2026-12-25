@@ -370,3 +370,34 @@ fn version_115_files_open_with_the_places_they_have() {
     }
     assert!(anchored > 10);
 }
+
+/// Found by the December 2026 review's random run ("a mirror is stored for
+/// an object without a shape"): a curve with a live mirror couldn't be
+/// saved, as the part of the file with mirrors is read before curves are
+/// given back.
+#[test]
+fn a_curve_with_a_live_mirror_is_saved_and_opened() {
+    let mut doc = Document::new();
+    let shape = scene::CurveShape::Ready(mesh::curve::ready::ReadyCurve::Circle { radius: 20.0 });
+    let curve = scene::CurveObject::line(shape);
+    doc.execute(Command::Create(ObjectKind::Curve(curve)))
+        .unwrap();
+    let id = doc.selection()[0];
+    let mirror = scene::LiveMirror::on_object_x();
+    let set = |ids, mirror| Command::SetMirror { ids, mirror };
+    doc.execute(set(vec![id], Some(mirror))).unwrap();
+    let back = from_bytes(&to_bytes(&doc).unwrap()).unwrap();
+    assert_eq!(back.scene().object(id).unwrap().mirror, Some(mirror));
+    // A group still can't have one: the file is damaged.
+    let mut bad = Document::new();
+    bad.execute(Command::Create(ObjectKind::Group)).unwrap();
+    let group = bad.selection()[0];
+    bad.execute(set(vec![group], Some(mirror))).unwrap();
+    assert_eq!(bad.scene().object(group).unwrap().mirror, None);
+    let mut model = model(&doc);
+    let curves = &mut model.project.curves;
+    assert_eq!(curves.len(), 1);
+    curves.clear();
+    let opened = model.into_document().unwrap();
+    assert!(opened.check_opened().is_err());
+}

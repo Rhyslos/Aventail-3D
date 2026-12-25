@@ -47,8 +47,12 @@ fn cages(doc: &Document) -> Vec<Operation> {
         };
         for layer in object.stack.layers() {
             for entry in &layer.entries {
-                if matches!(entry.operation, Operation::SetCagePush { .. }) {
-                    out.push(entry.operation.clone());
+                if let Operation::SetCagePush { points, .. } = &entry.operation {
+                    // (Where its points are came with version 116.)
+                    out.push(Operation::SetCagePush {
+                        points: points.clone(),
+                        anchors: None,
+                    });
                 }
             }
         }

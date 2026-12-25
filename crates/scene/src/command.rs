@@ -1107,6 +1107,7 @@ impl Run<'_> {
         }
         // From the old placement's space into the new one's.
         let shift = new.inverse() * before.matrix();
+        self.keep_look_through(id, shift)?;
         if matches!(object.kind, ObjectKind::Curve(_)) {
             // A curve's points take the change (decision 0138).
             self.transform_curve(id, shift * object.offset.matrix())?;
@@ -1156,6 +1157,106 @@ impl Run<'_> {
                     after: t,
                 })?;
             }
+        }
+        Ok(())
+    }
+
+    /// Before `id`'s placement is applied, its pivot's space changing by
+    /// `shift`: its live mirror and modifiers given the same change, and its
+    /// instances the opposite one, so nothing looks different. Refused
+    /// where one of them can't (decision 0325).
+    fn keep_look_through(&mut self, id: ObjectId, shift: glam::Mat4) -> Result<(), SceneError> {
+        use crate::applying;
+        let object = self.scene.object(id).ok_or(SceneError::UnknownObject(id))?;
+        if !object.kind.has_shape() {
+            return Ok(());
+        }
+        let matrix = shift * object.offset.matrix();
+        if matrix.abs_diff_eq(glam::Mat4::IDENTITY, 1e-6) {
+            return Ok(());
+        }
+        let own = object.mirror.filter(|m| m.on_object);
+        let mirror = match own {
+            Some(m) => Some(m.through(shift).ok_or_else(applying::mirror_refusal)?),
+            None => None,
+        };
+        if let Some(after) = mirror
+            && after != object.mirror.unwrap_or(after)
+        {
+            self.edit(Edit::SetMirror {
+                id,
+                before: own,
+                after: Some(after),
+            })?;
+        }
+        let object = self.scene.object(id).ok_or(SceneError::UnknownObject(id))?;
+        // The pivot is the origin of its own space, before and after.
+        let pivot = object.offset.matrix().inverse().w_axis.truncate();
+        let change = applying::ShapeChange::new(matrix, pivot, glam::Vec3::ZERO);
+        let through = |kind: &crate::ModifierKind, on: bool| match kind.through(&change) {
+            Some(kind) => Ok(kind),
+            // One that is off changes nothing now.
+            None if !on => Ok(kind.clone()),
+            None => Err(applying::modifier_refusal(kind)),
+        };
+        let before = object.modifiers.clone();
+        let after = before
+            .iter()
+            .map(|m| {
+                Ok(crate::Modifier {
+                    kind: through(&m.kind, m.on)?,
+                    ..m.clone()
+                })
+            })
+            .collect::<Result<Vec<_>, SceneError>>()?;
+        let lods = object.lods.clone();
+        let mut levels = lods.clone();
+        for level in &mut levels.levels {
+            for change in &mut level.overrides {
+                if let Some(kind) = &change.settings {
+                    change.settings = Some(through(kind, lods.on)?);
+                }
+            }
+        }
+        if after != before {
+            self.replace_modifiers(id, before, after)?;
+        }
+        if levels != lods {
+            self.edit(Edit::SetLods {
+                id,
+                before: Box::new(lods),
+                after: Box::new(levels),
+            })?;
+        }
+        // An instance shows this shape, placed by its own offset.
+        let instances: Vec<ObjectId> = self
+            .scene
+            .walk()
+            .into_iter()
+            .map(|(i, _)| i)
+            .filter(|i| {
+                let kind = self.scene.object(*i).map(|o| &o.kind);
+                matches!(kind, Some(ObjectKind::Instance(source)) if *source == id)
+            })
+            .collect();
+        for instance in instances {
+            let object = self
+                .scene
+                .object(instance)
+                .ok_or(SceneError::UnknownObject(instance))?;
+            let before = object.offset;
+            let wanted = before.matrix() * matrix.inverse();
+            let after = Transform::from_matrix(wanted)
+                .filter(|t| {
+                    let far = 1e-4 * (1.0 + wanted.w_axis.truncate().length());
+                    t.matrix().abs_diff_eq(wanted, far)
+                })
+                .ok_or_else(applying::instance_refusal)?;
+            self.edit(Edit::SetOffset {
+                id: instance,
+                before,
+                after,
+            })?;
         }
         Ok(())
     }
@@ -1935,6 +2036,12 @@ impl Run<'_> {
                 piece.transform = object.transform;
                 piece.offset = object.offset;
                 piece.visible = object.visible;
+                // It looks as it did (its paint goes by its materials'
+                // names); what is about the shape as a whole (collision,
+                // levels of detail, modifiers) stays with the original.
+                piece.materials = object.materials.clone();
+                piece.hardness = object.hardness;
+                piece.outline = object.outline;
                 let place = self.place_of(*id)?;
                 self.command(&Command::Record {
                     id: *id,
@@ -2034,6 +2141,7 @@ impl Run<'_> {
                     .scene
                     .joined_shape(target, others)
                     .ok_or(SceneError::UnknownObject(target))?;
+                self.take_look_of_original(target)?;
                 if let Some(merged) = merged {
                     let before = self
                         .scene
@@ -2132,6 +2240,7 @@ impl Run<'_> {
                         self.edit(Edit::RemoveLayer { id, index, layer })?;
                     }
                     let baked = cut.is_some();
+                    self.take_look_of_original(id)?;
                     self.edit(Edit::SetKind {
                         id,
                         before,
@@ -2140,6 +2249,7 @@ impl Run<'_> {
                     if baked {
                         self.end_booleans(id)?;
                     }
+                    self.anchor_modifiers_again(id)?;
                 }
                 Ok(None)
             }
@@ -2240,6 +2350,7 @@ impl Run<'_> {
         let Some(result) = self.scene.final_result(id, crate::Purpose::Export) else {
             return Ok(None);
         };
+        self.take_look_of_original(id)?;
         let object = self.scene.object(id).ok_or(SceneError::UnknownObject(id))?;
         let before = object.kind.clone();
         let mirror = object.mirror;
@@ -2293,17 +2404,7 @@ impl Run<'_> {
                 .ok_or(SceneError::UnknownObject(*id))?;
             let before = object.kind.clone();
             let mirror = object.mirror;
-            let own_materials = object.materials.clone();
-            // An instance shows its original's materials; its own copy
-            // keeps them (decision 0074).
-            let source_materials = match &before {
-                ObjectKind::Instance(source) => self
-                    .scene
-                    .object(*source)
-                    .map(|o| o.materials.clone())
-                    .unwrap_or_default(),
-                _ => own_materials.clone(),
-            };
+            self.take_look_of_original(*id)?;
             self.edit(Edit::SetKind {
                 id: *id,
                 before,
@@ -2316,13 +2417,36 @@ impl Run<'_> {
                     after: None,
                 })?;
             }
-            if own_materials != source_materials {
-                self.edit(Edit::SetMaterials {
-                    id: *id,
-                    before: own_materials,
-                    after: source_materials,
-                })?;
-            }
+        }
+        Ok(())
+    }
+
+    /// Gives instance `id`, about to become a shape of its own, what it
+    /// shows of its original's: its materials (decision 0074) and its
+    /// smoothing (decision 0126). Nothing for any other object.
+    fn take_look_of_original(&mut self, id: ObjectId) -> Result<(), SceneError> {
+        let object = self.scene.object(id).ok_or(SceneError::UnknownObject(id))?;
+        let ObjectKind::Instance(source) = object.kind else {
+            return Ok(());
+        };
+        let Some(source) = self.scene.object(source) else {
+            return Ok(());
+        };
+        let materials = (object.materials.clone(), source.materials.clone());
+        let hardness = (object.hardness, source.hardness);
+        if materials.0 != materials.1 {
+            self.edit(Edit::SetMaterials {
+                id,
+                before: materials.0,
+                after: materials.1,
+            })?;
+        }
+        if hardness.0 != hardness.1 {
+            self.edit(Edit::SetHardness {
+                id,
+                before: hardness.0,
+                after: hardness.1,
+            })?;
         }
         Ok(())
     }

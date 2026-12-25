@@ -20,7 +20,14 @@ fn scatters(doc: &Document) -> Vec<(ObjectId, Vec<Modifier>)> {
                 .modifiers(*id)
                 .iter()
                 .filter(|m| matches!(m.kind, ModifierKind::Scatter(_)))
+                // (Where its elements are came with version 116.)
                 .cloned()
+                .map(|mut m| {
+                    if let ModifierKind::Scatter(s) = &mut m.kind {
+                        s.anchors = None;
+                    }
+                    m
+                })
                 .collect();
             (*id, list)
         })

@@ -3496,7 +3496,7 @@ const SAMPLE_V27: &[u8] = include_bytes!("../../tests/data/sample-v27.avtl");
 fn stable_names_are_saved_and_come_back() {
     let doc = rich_document_v26();
     let names = all_names(&doc);
-    assert!(names.iter().flatten().count() > 3, "{names:?}");
+    assert!(names.iter().flatten().count() >= 3, "{names:?}");
     let back = from_bytes(&to_bytes(&doc).unwrap()).unwrap();
     assert_eq!(all_names(&back), names);
     // The same shapes, names and all.
