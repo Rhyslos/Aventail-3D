@@ -6,12 +6,20 @@
 //! A texture keeps a copy of its pixels (and its smaller copies) in the
 //! computer's memory, so a brush stroke uploads only the area it changed
 //! and the smaller copies of just that area.
+//!
+//! What it is given is the finished picture, nothing in it see-through: the
+//! paint laid over the material's own colour
+//! ([decision 0334](../../../docs/decisions/0334-paint-has-one-colour-everywhere.md)).
+//! The alpha says how much each pixel counts: a smaller copy's pixel is
+//! the average of those a UV piece covers, and one no piece covers takes
+//! the colours beside it, so nothing round a piece ever shows on it (for an
+//! alpha card, the alpha is how solid it is, which comes to the same).
 
 use std::collections::HashMap;
 
 /// Which of a texture set's maps a texture is (decision 0207): its
-/// colour, its surface (roughness in red, metal in green, alpha 255
-/// where known, linear), or its glow (sRGB).
+/// colour, its surface (roughness in red, metal in green, height in
+/// blue, linear), or its glow (sRGB).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PaintMap {
     /// The mixed colour.
@@ -321,27 +329,9 @@ impl PaintTexture {
             (x1, y1) = (x1.div_ceil(2).min(side), y1.div_ceil(2).min(side));
             let (before, rest) = self.levels.split_at_mut(level);
             let (source, target) = (&before[level - 1], &mut rest[0]);
-            for ty in y0..y1 {
-                for tx in x0..x1 {
-                    let mut sum = [0u32; 4];
-                    let mut n = 0;
-                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        let (sx, sy) = (tx * 2 + dx, ty * 2 + dy);
-                        if sx < from_side && sy < from_side {
-                            let at = ((sy * from_side + sx) * 4) as usize;
-                            for (total, value) in sum.iter_mut().zip(&source[at..at + 4]) {
-                                *total += u32::from(*value);
-                            }
-                            n += 1;
-                        }
-                    }
-                    let at = ((ty * side + tx) * 4) as usize;
-                    for (value, total) in target[at..at + 4].iter_mut().zip(sum) {
-                        *value = (total / n.max(1)) as u8;
-                    }
-                }
+            for [x0, y0, x1, y1] in halve_area(source, from_side, target, [x0, y0, x1, y1]) {
+                self.write(queue, level as u32, x0, y0, x1 - x0, y1 - y0);
             }
-            self.write(queue, level as u32, x0, y0, x1 - x0, y1 - y0);
         }
     }
 }
@@ -357,34 +347,122 @@ fn levels_to_skip(size: u32, most: u32) -> u32 {
     skip
 }
 
-/// Each 2 × 2 block of an image `side` pixels square averaged into one
-/// pixel, as the GPU sizes smaller copies (half, rounded down; an odd last
-/// row or column folded into the block before it is left out).
+/// Each 2 × 2 block of an image `side` pixels square made into one pixel,
+/// as the GPU sizes smaller copies (half, rounded down; an odd last row or
+/// column folded into the block before it is left out).
 fn halved(rgba: &[u8], side: u32) -> Vec<u8> {
     let half = (side / 2).max(1);
     let mut out = vec![0u8; (half * half * 4) as usize];
-    for y in 0..half {
-        for x in 0..half {
-            let mut sum = [0u32; 4];
-            let mut n = 0;
+    let all = [0, 0, half, half];
+    halve(rgba, side, &mut out, all);
+    spread(&mut out, half, all);
+    out
+}
+
+/// Works out the pixels of `target` from `x0`, `y0` up to `x1`, `y1`, half
+/// the size of `source` (`side` pixels across): each the average of the
+/// four it stands for, by how much each counts (its alpha), or of all four
+/// alike where none does.
+fn halve(source: &[u8], side: u32, target: &mut [u8], [x0, y0, x1, y1]: [u32; 4]) {
+    let half = (side / 2).max(1);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let (mut counted, mut plain, mut alpha, mut n) = ([0u32; 3], [0u32; 3], 0, 0);
             for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                 let (sx, sy) = (x * 2 + dx, y * 2 + dy);
-                if sx < side && sy < side {
-                    let at = ((sy * side + sx) * 4) as usize;
-                    let pixel = rgba.get(at..at + 4).unwrap_or(&[0; 4]);
-                    for (total, value) in sum.iter_mut().zip(pixel) {
-                        *total += u32::from(*value);
-                    }
-                    n += 1;
+                if sx >= side || sy >= side {
+                    continue;
                 }
+                let at = ((sy * side + sx) * 4) as usize;
+                let Some(&[r, g, b, a]) = source.get(at..at + 4) else {
+                    continue;
+                };
+                let a = u32::from(a);
+                for (c, value) in [r, g, b].map(u32::from).into_iter().enumerate() {
+                    counted[c] += value * a;
+                    plain[c] += value;
+                }
+                alpha += a;
+                n += 1;
             }
+            let n = n.max(1);
+            let [r, g, b] = match alpha {
+                0 => plain.map(|v| (v + n / 2) / n),
+                _ => counted.map(|v| (v + alpha / 2) / alpha),
+            };
             let at = ((y * half + x) * 4) as usize;
-            for (value, total) in out[at..at + 4].iter_mut().zip(sum) {
-                *value = (total / n.max(1)) as u8;
+            // Rounded up: a pixel counts however little of it is covered.
+            let pixel = [r as u8, g as u8, b as u8, alpha.div_ceil(n) as u8];
+            if let Some(to) = target.get_mut(at..at + 4) {
+                to.copy_from_slice(&pixel);
             }
         }
     }
-    out
+}
+
+/// Gives each pixel of a smaller copy (`side` across) between `x0`, `y0`
+/// and `x1`, `y1` that nothing covers the average of the covered ones
+/// beside it, the copy going on past its edges from the other side.
+fn spread(level: &mut [u8], side: u32, [x0, y0, x1, y1]: [u32; 4]) {
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let at = ((y * side + x) * 4) as usize;
+            if level[at + 3] != 0 {
+                continue;
+            }
+            let (mut sum, mut n) = ([0u32; 3], 0);
+            for dy in [side - 1, 0, 1] {
+                for dx in [side - 1, 0, 1] {
+                    let from = (((y + dy) % side * side + (x + dx) % side) * 4) as usize;
+                    if level[from + 3] != 0 {
+                        for (sum, value) in sum.iter_mut().zip(&level[from..from + 3]) {
+                            *sum += u32::from(*value);
+                        }
+                        n += 1;
+                    }
+                }
+            }
+            for (to, sum) in level[at..at + 3].iter_mut().zip(sum) {
+                *to = u32::checked_div(sum, n).map_or(*to, |v| v as u8);
+            }
+        }
+    }
+}
+
+/// Works out an area of a smaller copy ([`halve`]) and the pixels just
+/// round it, whose colours may come from it ([`spread`]), and gives the
+/// areas to write: more than one where it lies at an edge, since the copy
+/// goes on from its other side.
+fn halve_area(
+    source: &[u8],
+    side: u32,
+    target: &mut [u8],
+    [x0, y0, x1, y1]: [u32; 4],
+) -> Vec<[u32; 4]> {
+    let half = (side / 2).max(1);
+    let spans = |from: u32, to: u32| -> Vec<(u32, u32)> {
+        let mut out = vec![(from.saturating_sub(1), (to + 1).min(half))];
+        if from == 0 && to + 1 < half {
+            out.push((half - 1, half));
+        }
+        if to == half && from > 1 {
+            out.push((0, 1));
+        }
+        out
+    };
+    let mut areas = Vec::new();
+    for (y0, y1) in spans(y0, y1) {
+        for (x0, x1) in spans(x0, x1) {
+            areas.push([x0, y0, x1, y1]);
+        }
+    }
+    for area in &areas {
+        halve(source, side, target, *area);
+    }
+    for area in &areas {
+        spread(target, half, *area);
+    }
+    areas
 }
 
 #[cfg(test)]
@@ -403,12 +481,92 @@ mod tests {
     }
 
     #[test]
-    fn halving_averages_blocks_and_keeps_odd_edges() {
-        let rgba = [
-            0, 0, 0, 0, 100, 100, 100, 100, 200, 200, 200, 200, 0, 0, 0, 0,
-        ];
-        assert_eq!(halved(&rgba, 2), vec![75, 75, 75, 75]);
-        let three = vec![30u8; 3 * 3 * 4];
-        assert_eq!(halved(&three, 3), vec![30u8; 4]);
+    fn halving_averages_blocks_by_how_much_each_pixel_counts() {
+        // One covered pixel in four: its colour, not a quarter of it.
+        let rgba = [200, 100, 0, 255, 9, 9, 9, 0, 9, 9, 9, 0, 9, 9, 9, 0];
+        assert_eq!(halved(&rgba, 2), vec![200, 100, 0, 64]);
+        // Two that count alike, and one that counts little.
+        let rgba = [100, 0, 0, 255, 200, 0, 0, 255, 255, 0, 0, 1, 0, 0, 0, 0];
+        assert_eq!(halved(&rgba, 2), vec![150, 0, 0, 128]);
+        // Nothing covered: all alike.
+        let rgba = [10, 0, 0, 0, 20, 0, 0, 0, 30, 0, 0, 0, 40, 0, 0, 0];
+        assert_eq!(halved(&rgba, 2), vec![25, 0, 0, 0]);
+        // An odd size leaves its last row and column out.
+        let three = [30, 40, 50, 255].repeat(9);
+        assert_eq!(halved(&three, 3), vec![30, 40, 50, 255]);
+    }
+
+    #[test]
+    fn colours_dont_darken_from_copy_to_copy() {
+        // Rounded down each time, a light noise lost some levels on the way
+        // to its smallest copies.
+        let mut level: Vec<u8> = (0..256 * 256)
+            .flat_map(|i: u32| {
+                let v = 200 + (i.wrapping_mul(2_654_435_761) >> 30) as u8;
+                [v, v, v, 255]
+            })
+            .collect();
+        let mut side = 256;
+        while side > 1 {
+            level = halved(&level, side);
+            side /= 2;
+        }
+        assert!((201..=202).contains(&level[0]), "{level:?}");
+    }
+
+    #[test]
+    fn pixels_no_piece_covers_take_the_colours_beside_them() {
+        // One covered block in the corner of 8 × 8: in the copy of 4 × 4
+        // the pixels round it, across the edges too, are its colour.
+        let mut rgba = [0u8, 0, 0, 0].repeat(64);
+        for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let at = (y * 8 + x) * 4;
+            rgba[at..at + 4].copy_from_slice(&[250, 120, 60, 255]);
+        }
+        let small = halved(&rgba, 8);
+        let at = |x: usize, y: usize| &small[(y * 4 + x) * 4..(y * 4 + x) * 4 + 4];
+        assert_eq!(at(0, 0), [250, 120, 60, 255]);
+        for (x, y) in [(1, 0), (1, 1), (3, 0), (0, 3), (3, 3)] {
+            assert_eq!(at(x, y), [250, 120, 60, 0], "{x} {y}");
+        }
+        assert_eq!(at(2, 2), [0; 4]);
+    }
+
+    #[test]
+    fn a_changed_area_is_made_smaller_as_the_whole_would_be() {
+        let side = 32u32;
+        let mut seed = 9u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        };
+        let mut rgba: Vec<u8> = (0..side * side)
+            .flat_map(|_| [next(), next(), next(), if next() > 200 { 255 } else { 0 }])
+            .collect();
+        let mut small = halved(&rgba, side);
+        for area in [
+            [0, 0, 6, 4],
+            [26, 28, 32, 32],
+            [10, 0, 14, 32],
+            [7, 9, 8, 10],
+        ] {
+            let [x0, y0, x1, y1] = area;
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let at = ((y * side + x) * 4) as usize;
+                    rgba[at..at + 4].copy_from_slice(&[next(), 7, next(), (x % 2 * 255) as u8]);
+                }
+            }
+            let before = small.clone();
+            let halves = [x0 / 2, y0 / 2, x1.div_ceil(2), y1.div_ceil(2)];
+            let areas = halve_area(&rgba, side, &mut small, halves);
+            assert_eq!(small, halved(&rgba, side), "{area:?}");
+            // Everything that changed is written.
+            for (i, (a, b)) in before.chunks(4).zip(small.chunks(4)).enumerate() {
+                let (x, y) = (i as u32 % 16, i as u32 / 16);
+                let inside = |a: &[u32; 4]| x >= a[0] && y >= a[1] && x < a[2] && y < a[3];
+                assert!(a == b || areas.iter().any(inside), "{x} {y} of {area:?}");
+            }
+        }
     }
 }

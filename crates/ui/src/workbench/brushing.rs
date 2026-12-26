@@ -12,6 +12,7 @@
 //! every shown object that uses it.
 
 mod on_the_model;
+mod picking;
 
 pub(super) use on_the_model::view_of;
 use on_the_model::{model_dabs, pressure_along, surface_dabs};
@@ -879,85 +880,6 @@ impl Workbench {
             "{} is laid over the views: paint to project it onto the model.",
             name
         ));
-    }
-
-    /// Takes the colour shown on the shape under `at` (points, in a view
-    /// of `size` seen through `camera`) as the brush's. Whether there was
-    /// one.
-    fn pick_on_model(
-        &mut self,
-        drawing: &SceneDrawing,
-        camera: &tools::Camera,
-        size: Vec2,
-        at: Vec2,
-    ) -> bool {
-        let Some(hit) = self.brush_hit(drawing, camera, size, at) else {
-            return false;
-        };
-        let triangle = hit.surface.triangles()[hit.triangle];
-        let local = hit.model.inverse().transform_point3(hit.world);
-        let uv = uv_at(&triangle, local);
-        self.take_colour(hit.id, triangle.slot, uv)
-    }
-
-    /// Takes the colour shown at `uv` in the UV Editor as the brush's.
-    fn pick_flat(&mut self, drawing: &SceneDrawing, uv: Vec2) -> bool {
-        let Some((id, triangle, _)) = self.flat_hit(drawing, uv) else {
-            return false;
-        };
-        self.take_colour(id, triangle.slot, uv)
-    }
-
-    /// Takes the colour object `id`'s material in `slot` shows at `uv`:
-    /// its painted layers mixed over its own colour, averaged over 3 × 3
-    /// texels (decision 0183).
-    fn take_colour(&mut self, id: ObjectId, slot: u32, uv: Vec2) -> bool {
-        let material = self.material_at(id, slot);
-        let scene = self.document.scene();
-        let list = scene.material_list(id);
-        let base = list
-            .get(slot as usize)
-            .or(list.first())
-            .map_or([0.5; 3], |m| m.color)
-            .map(|c| (c.clamp(0.0, 1.0) * 255.0).round());
-        let mut sum = [0.0f32; 3];
-        let mut count = 0.0;
-        if let Some(set) = scene.paint().set(&material) {
-            let size = set.size as f32;
-            let x = (uv.x * size).floor() as i64;
-            let y = ((1.0 - uv.y) * size).floor() as i64;
-            for dy in -1..=1 {
-                for dx in -1..=1 {
-                    let (px, py) = (x + dx, y + dy);
-                    if px < 0 || py < 0 || px >= set.size as i64 || py >= set.size as i64 {
-                        continue;
-                    }
-                    let p = paint::composite::pixel_at(set, px as u32, py as u32);
-                    let a = p[3] as f32 / 255.0;
-                    for c in 0..3 {
-                        sum[c] += p[c] as f32 * a + base[c] * (1.0 - a);
-                    }
-                    count += 1.0;
-                }
-            }
-        }
-        let colour: [u8; 3] = if count > 0.0 {
-            sum.map(|v| (v / count).round().clamp(0.0, 255.0) as u8)
-        } else {
-            base.map(|v| v as u8)
-        };
-        if std::mem::take(&mut self.brushing.picking_for_swatch) {
-            // For the layer's swatch whose Pick was clicked.
-            self.brushing.picked_for_swatch = Some(colour);
-        } else {
-            self.attributes.brush.brush.color = [colour[0], colour[1], colour[2], 255];
-        }
-        self.note = Some(crate::trf!(
-            "Picked {} from {}.",
-            paint::palette::hex(colour),
-            material
-        ));
-        true
     }
 
     /// Carries out what the colour picker asked of the project's palettes

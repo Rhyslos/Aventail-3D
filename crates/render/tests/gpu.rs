@@ -1256,14 +1256,12 @@ fn painted_surfaces_show_each_slots_texture_over_its_colour() {
     renderer.update_paint_texture(&gpu.queue, 7, 0, 0, 64, 64, &green);
     let shown = render(&gpu, &renderer, &target, camera, NO_GRID).at(a);
     assert!(shown[1] > shown[0] + 60, "green: {shown:?}");
-    // See-through paint leaves the colour under it.
-    let clear = vec![0u8; 64 * 64 * 4];
-    renderer.update_paint_texture(&gpu.queue, 7, 0, 0, 64, 64, &clear);
-    let shown = render(&gpu, &renderer, &target, camera, NO_GRID).at(a);
-    assert!(
-        (shown[0] as i32 - bare[0] as i32).abs() < 10,
-        "{shown:?} {bare:?}"
-    );
+    // The picture is a finished one (decision 0334): its alpha only says
+    // what counts in the smaller copies.
+    let counts_for_nothing: Vec<u8> = (0..64 * 64).flat_map(|_| [30u8, 220, 40, 0]).collect();
+    renderer.update_paint_texture(&gpu.queue, 7, 0, 0, 64, 64, &counts_for_nothing);
+    let same = render(&gpu, &renderer, &target, camera, NO_GRID).at(a);
+    assert_eq!(same, shown);
     // Areas that don't fit are ignored, and keys forgotten.
     renderer.update_paint_texture(&gpu.queue, 7, 60, 60, 10, 10, &green[..400]);
     assert_eq!(renderer.paint_texture_keys(), vec![7]);
@@ -1275,6 +1273,79 @@ fn painted_surfaces_show_each_slots_texture_over_its_colour() {
     renderer.set_draws(&gpu.device, &gpu.queue, &many);
     let shown = render(&gpu, &renderer, &target, camera, NO_GRID).at(a);
     assert!(shown[0] > shown[1] + 60, "red again: {shown:?}");
+}
+
+#[test]
+fn nothing_round_the_uv_pieces_shows_from_near_or_far() {
+    // The painter's review (R3, B20, B21): the empty texels round the UV
+    // pieces showed along every seam, and more from further away, up to
+    // 117 levels off on 28% of the cube's pixels.
+    let Some(gpu) = gpu() else { return };
+    let (mut renderer, target) = setup(&gpu, [640, 400]);
+    with_object_cube(&gpu, &mut renderer);
+    let cube = mesh::PrimitiveKind::Cube.standard().mesh();
+    let uvs = mesh::uvs::Uvs::of(&cube).unwrap();
+    let (starts, _) = cube.face_layout();
+    for size in [512u32, 2048] {
+        let mut cover = paint::Coverage::new(size);
+        for (face, list) in cube.faces() {
+            let start = starts[face.get() as usize] as usize;
+            mesh::face_triangles(&cube, list, |t| cover.add(t.map(|i| uvs.at(start + i))));
+        }
+        // Orange on every piece and nothing round them, over blue; and
+        // orange everywhere.
+        let mut image = paint::Image::new(size).unwrap();
+        for y in 0..size {
+            for x in 0..size {
+                if cover.at(i64::from(x), i64::from(y)) {
+                    image.set_pixel(x, y, [230, 110, 20, 255]);
+                }
+            }
+        }
+        let paint = paint::laid::Paint::Colour(&image, [0.1, 0.2, 0.9]);
+        let laid = paint::Laid::of(paint, Some(&std::sync::Arc::new(cover))).unwrap();
+        let pieces = laid.image().to_rgba();
+        let all = [230u8, 110, 20, 255].repeat((size * size) as usize);
+        for preview in [
+            render::PaintPreview::Unlit,
+            render::PaintPreview::Lit,
+            render::PaintPreview::Squint,
+        ] {
+            let mut textures = [0u64; render::PALETTE_SIZE];
+            textures[0] = 7;
+            let draw = render::MeshDraw {
+                edges: false,
+                surface: render::SurfaceDraw::Painted {
+                    textures,
+                    preview,
+                    light: 0.0,
+                    bump: 0.0,
+                    glow: 1.0,
+                    environment: 0,
+                    exposure: 0.0,
+                    cut_out: false,
+                },
+                ..place(glam::Mat4::IDENTITY)
+            };
+            for away in [150.0f32, 250.0, 600.0, 1500.0, 6000.0] {
+                let eye = Vec3::new(0.6, -0.7, 0.4) * away + Vec3::Z * 50.0;
+                let camera = Camera::looking_at(eye, Vec3::Z * 50.0);
+                let mut shot = |rgba: &[u8]| {
+                    renderer.set_paint_texture(&gpu.device, &gpu.queue, 7, size, rgba);
+                    renderer.set_draws(&gpu.device, &gpu.queue, &[draw]);
+                    render(&gpu, &renderer, &target, camera, NO_GRID)
+                };
+                let (a, b) = (shot(&pieces), shot(&all));
+                let worst = (0..640 * 400u32)
+                    .map(|i| {
+                        let (p, q) = (a.pixel(i % 640, i / 640), b.pixel(i % 640, i / 640));
+                        (0..3).map(|c| p[c].abs_diff(q[c])).max().unwrap()
+                    })
+                    .max();
+                assert_eq!(worst, Some(0), "{preview:?}, {size} texels, from {away} cm");
+            }
+        }
+    }
 }
 
 #[test]

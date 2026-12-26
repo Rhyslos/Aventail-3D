@@ -3173,6 +3173,7 @@ dependencies = [
  "glam",
  "image",
  "mesh",
+ "paint",
  "pollster 1.0.1",
  "sculpt",
  "tools",

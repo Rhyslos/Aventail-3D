@@ -713,8 +713,9 @@ fn hue_turned(c: vec3<f32>, turn: f32) -> vec3<f32> {
 // smaller copies for far away).
 @group(1) @binding(1) var grid_image: texture_2d<f32>;
 @group(1) @binding(2) var grid_sampler: sampler;
-// A painted surface's roughness (red) and metal (green), linear, with
-// alpha 1 where the texture set has them, and its glow (decision 0207).
+// A painted surface's roughness (red), metal (green) and height (blue),
+// linear, and its glow (decision 0207); a single pixel for a texture set
+// without them.
 @group(1) @binding(3) var surface_image: texture_2d<f32>;
 @group(1) @binding(4) var glow_image: texture_2d<f32>;
 
@@ -795,15 +796,20 @@ fn surface_color(in: FaceOut) -> vec4<f32> {
         return vec4<f32>(mix(in.color.rgb, srgb_to_linear(v.rgb), v.a), in.color.a);
     }
     if mode > 3.5 {
-        // Painted (decision 0177): this material slot's texture, over its
-        // colour where the paint lets it through.
+        // Painted (decision 0177): this material slot's texture, already
+        // laid over the material's own colour (decision 0334), or that
+        // colour alone where the slot has no paint.
+        if textureDimensions(grid_image).x < 2u {
+            return in.color;
+        }
         // Squinting reads a smaller copy: about 16 times blurrier.
         let blur = select(1.0, 16.0, abs(object.surface.w - 5.0) < 0.5);
         let flip = vec2<f32>(1.0, -1.0) * blur;
         let at = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
         let c = textureSampleGrad(grid_image, grid_sampler, at, dux * flip, duy * flip);
         // An alpha card (decision 0276) hands its alpha on, to be cut out.
-        return vec4<f32>(mix(in.color.rgb, c.rgb, c.a), select(in.color.a, c.a, cut_out()));
+        // (Any other's only says what counts in its smaller copies.)
+        return vec4<f32>(c.rgb, select(in.color.a, c.a, cut_out()));
     }
     if mode > 2.5 {
         // The image's first row is the top of the square (V = 1).
@@ -896,11 +902,12 @@ fn mesh_face_fs(in: FaceOut, @builtin(front_facing) front: bool) -> SceneOut {
         let at = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
         let s = textureSample(surface_image, grid_sampler, at);
         let g = textureSample(glow_image, grid_sampler, at);
-        let realism = Realism(mix(0.8, s.r, s.a), s.g * s.a, g.rgb * g.a * object.marks.y, mix(0.5, s.b, s.a));
+        let known = textureDimensions(surface_image).x > 1u;
+        let h = select(0.5, s.b, known);
+        let realism = Realism(select(0.8, s.r, known), select(0.0, s.g, known), g.rgb * object.marks.y, h);
         // The height channel's bumps (decision 0211): the surface turned
         // by how fast the height changes across the pixel (bump mapping
         // from screen-space changes, needing no tangents).
-        let h = mix(0.5, s.b, s.a);
         let dhx = dpdx(h) * object.surface.z;
         let dhy = dpdy(h) * object.surface.z;
         if object.surface.z > 0.0 {

@@ -156,12 +156,13 @@ pub(crate) fn laid(value: &Value, repeats: f32, size: u32, crisp: bool) -> Optio
     }
     let realism = material.map(|_| RealismMaps {
         surface,
-        // Nothing glows: an empty (see-through) image.
+        // Nothing glows: an empty (black) image.
         glow: paint::Image::new(size).unwrap_or_else(|| colour.clone()),
     });
     Some(PaintedTexture {
         key: preview_key(),
         material: String::new(),
+        colour: [1.0; 3],
         image: colour,
         realism,
     })

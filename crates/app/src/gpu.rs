@@ -408,6 +408,24 @@ fn mesh_draws_showing(
         .collect()
 }
 
+/// The tiles of `now` that aren't the very same as `before`'s (an image of
+/// its size).
+fn changed_tiles(before: &paint::Image, now: &paint::Image) -> Vec<usize> {
+    let same = |(a, b): (&Option<paint::Tile>, &Option<paint::Tile>)| match (a, b) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    before
+        .tiles()
+        .iter()
+        .zip(now.tiles())
+        .enumerate()
+        .filter(|(_, pair)| !same(*pair))
+        .map(|(index, _)| index)
+        .collect()
+}
+
 /// The `width` × `height` pixels of a tile (rows of [`paint::TILE`]
 /// pixels), transparent for a tile nobody painted.
 fn tile_pixels(tile: Option<&Vec<u8>>, width: u32, height: u32) -> Vec<u8> {
@@ -707,21 +725,17 @@ impl GpuViewport {
         for ((key, map), image) in wanted {
             let queue = &self.state.queue;
             let mut changed = true;
-            match self.painted.get(&(key, map)) {
-                Some(last) if last.size() == image.size() => {
-                    changed = false;
-                    for (index, (old, new)) in last.tiles().iter().zip(image.tiles()).enumerate() {
-                        let same = match (old, new) {
-                            (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
-                            (None, None) => true,
-                            _ => false,
-                        };
-                        if same {
-                            continue;
-                        }
-                        changed = true;
+            let last = self.painted.get(&(key, map));
+            match last
+                .filter(|last| last.size() == image.size())
+                .map(|last| changed_tiles(last, image))
+            {
+                // (Most of it: quicker as a whole.)
+                Some(tiles) if tiles.len() * 2 <= image.tile_count() => {
+                    changed = !tiles.is_empty();
+                    for index in tiles {
                         let (x, y, width, height) = image.tile_area(index);
-                        let pixels = tile_pixels(new.as_deref(), width, height);
+                        let pixels = tile_pixels(image.tile(index).map(|t| &**t), width, height);
                         self.renderer
                             .update_paint_map(queue, key, map, x, y, width, height, &pixels);
                     }

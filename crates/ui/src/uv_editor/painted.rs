@@ -1,7 +1,8 @@
 //! The painted texture behind the UVs ([decision 0177](../../../../docs/decisions/0177-texture-painter-plan.md)):
 //! while the viewport shows the Painted surface, the editor shows the
-//! texture set of the material its first shape's first polygon uses,
-//! updated tile by tile as it changes.
+//! texture set of the material its first shape's first polygon uses, over
+//! the material's own colour as the export writes it, updated tile by tile
+//! as it changes.
 
 use super::UvEditor;
 use crate::attributes::channel_view::ChannelView;
@@ -47,28 +48,22 @@ impl Show {
         }
     }
 
-    /// One pixel (sRGBA, straight alpha) as shown.
-    fn pixel(self, p: [u8; 4]) -> [u8; 4] {
+    /// A pixel (whose alpha only says whether a UV piece is there) as
+    /// shown.
+    fn pixel(self, p: [u8; 4]) -> egui::Color32 {
         match self {
-            Self::Colour => p,
-            Self::Grey(c) => [p[c], p[c], p[c], 255],
-            Self::Glow => {
-                let a = u16::from(p[3]);
-                let k = |v: u8| ((u16::from(v) * a + 127) / 255) as u8;
-                [k(p[0]), k(p[1]), k(p[2]), 255]
-            }
+            Self::Colour | Self::Glow => egui::Color32::from_rgb(p[0], p[1], p[2]),
+            Self::Grey(c) => egui::Color32::from_gray(p[c]),
         }
     }
 
-    fn image(self, mut image: egui::ColorImage) -> egui::ColorImage {
-        if self != Self::Colour {
-            for p in &mut image.pixels {
-                let [r, g, b, a] = p.to_srgba_unmultiplied();
-                let [r, g, b, a] = self.pixel([r, g, b, a]);
-                *p = egui::Color32::from_rgba_unmultiplied(r, g, b, a);
-            }
-        }
-        image
+    /// `rgba` (`size` pixels) as shown.
+    fn image(self, size: [usize; 2], rgba: &[u8]) -> egui::ColorImage {
+        let pixels = rgba
+            .chunks_exact(4)
+            .map(|p| self.pixel([p[0], p[1], p[2], p[3]]))
+            .collect();
+        egui::ColorImage::new(size, pixels)
     }
 }
 
@@ -87,6 +82,12 @@ impl UvEditor {
         self.painted.is_some()
     }
 
+    /// The picture behind the UVs, as last given to egui.
+    #[cfg(test)]
+    pub(crate) fn painted_picture(&self) -> Option<&Image> {
+        self.painted.as_ref().map(|p| &p.image)
+    }
+
     /// The texture set's image to show behind the UVs, from `textures`,
     /// sent to egui (only the tiles that changed since last time).
     pub(super) fn painted_texture(
@@ -96,8 +97,12 @@ impl UvEditor {
         textures: &[PaintedTexture],
         view: ChannelView,
     ) -> Option<egui::TextureId> {
-        let material = self.shown_material(doc)?;
-        let texture = textures.iter().find(|t| t.material == material)?;
+        let (material, colour) = self.shown_material(doc)?;
+        let mut of_it = textures.iter().filter(|t| t.material == material);
+        let texture = of_it
+            .clone()
+            .find(|t| t.colour == colour)
+            .or_else(|| of_it.next())?;
         let show = Show::of(view, texture.realism.is_some());
         let image = match (show, &texture.realism) {
             (Show::Grey(_), Some(maps)) => &maps.surface,
@@ -126,11 +131,11 @@ impl UvEditor {
                 if !same {
                     changed = true;
                     let (x, y, w, h) = image.tile_area(index);
-                    let pixels = show.image(if step == 1 {
-                        tile_image(new.as_deref(), w, h)
+                    let pixels = if step == 1 {
+                        tile_image(show, new.as_deref(), w, h)
                     } else {
-                        reduced(image, (x, y, w, h), step)
-                    });
+                        reduced(show, image, (x, y, w, h), step)
+                    };
                     shown.handle.set_partial(
                         [(x / step) as usize, (y / step) as usize],
                         pixels,
@@ -208,16 +213,18 @@ impl UvEditor {
         id
     }
 
-    /// The name of the material the first shown shape's first polygon
-    /// uses.
-    fn shown_material(&self, doc: &Document) -> Option<String> {
+    /// The name and colour of the material the first shown shape's first
+    /// polygon uses.
+    fn shown_material(&self, doc: &Document) -> Option<(String, [f32; 3])> {
         let scene = doc.scene();
         let id = *super::shown_objects(doc).first()?;
         let shape = scene.evaluated(id)?;
         let face = shape.mesh.faces().next()?.0;
         let slot = mesh::material::slot_of(&shape.mesh, face) as usize;
         let list = scene.material_list(id);
-        list.get(slot).or(list.first()).map(|m| m.name.clone())
+        list.get(slot)
+            .or(list.first())
+            .map(|m| (m.name.clone(), m.color))
     }
 }
 
@@ -248,16 +255,18 @@ impl Clone for NextPicture {
 /// The whole of `image` as egui takes it.
 fn whole(image: &Image, show: Show, step: u32) -> egui::ColorImage {
     let size = image.size();
-    show.image(if step == 1 {
-        egui::ColorImage::from_rgba_unmultiplied([size as usize; 2], &image.to_rgba())
+    if step == 1 {
+        show.image([size as usize; 2], &image.to_rgba())
     } else {
-        reduced(image, (0, 0, size, size), step)
-    })
+        reduced(show, image, (0, 0, size, size), step)
+    }
 }
 
 /// The area `x`, `y`, `w` × `h` of `image` shown `step` times smaller:
-/// each texel shown the average of `step` × `step` (by coverage).
+/// each texel shown the average of the `step` × `step` it stands for, or
+/// of those a UV piece covers.
 fn reduced(
+    show: Show,
     image: &paint::Image,
     (x, y, w, h): (u32, u32, u32, u32),
     step: u32,
@@ -266,8 +275,8 @@ fn reduced(
     let mut rgba = Vec::with_capacity((cw * ch * 4) as usize);
     for sy in 0..ch {
         for sx in 0..cw {
-            let mut sum = [0u32; 4];
-            let mut count = 0;
+            // Of the texels covered, and of all.
+            let mut sums = [[0u32; 4]; 2];
             for dy in 0..step {
                 for dx in 0..step {
                     let (px, py) = (x + sx * step + dx, y + sy * step + dy);
@@ -275,29 +284,25 @@ fn reduced(
                         continue;
                     }
                     let p = image.pixel(px, py);
-                    let a = u32::from(p[3]);
-                    for c in 0..3 {
-                        sum[c] += u32::from(p[c]) * a;
+                    for sum in &mut sums[usize::from(p[3] == 0)..] {
+                        for c in 0..3 {
+                            sum[c] += u32::from(p[c]);
+                        }
+                        sum[3] += 1;
                     }
-                    sum[3] += a;
-                    count += 1;
                 }
             }
-            let a = sum[3].max(1);
-            rgba.extend_from_slice(&[
-                (sum[0] / a) as u8,
-                (sum[1] / a) as u8,
-                (sum[2] / a) as u8,
-                (sum[3] / count.max(1)) as u8,
-            ]);
+            let [r, g, b, n] = if sums[0][3] > 0 { sums[0] } else { sums[1] };
+            let n = n.max(1);
+            rgba.extend_from_slice(&[(r / n) as u8, (g / n) as u8, (b / n) as u8, 255]);
         }
     }
-    egui::ColorImage::from_rgba_unmultiplied([cw as usize, ch as usize], &rgba)
+    show.image([cw as usize, ch as usize], &rgba)
 }
 
 /// A tile's `w` × `h` pixels (rows of [`paint::TILE`] pixels) as an egui
-/// image, transparent for a tile nobody painted.
-fn tile_image(tile: Option<&Vec<u8>>, w: u32, h: u32) -> egui::ColorImage {
+/// image.
+fn tile_image(show: Show, tile: Option<&Vec<u8>>, w: u32, h: u32) -> egui::ColorImage {
     let mut rgba = vec![0u8; (w * h * 4) as usize];
     if let Some(tile) = tile {
         for row in 0..h as usize {
@@ -306,7 +311,7 @@ fn tile_image(tile: Option<&Vec<u8>>, w: u32, h: u32) -> egui::ColorImage {
             rgba[to..to + w as usize * 4].copy_from_slice(&tile[from..from + w as usize * 4]);
         }
     }
-    egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba)
+    show.image([w as usize, h as usize], &rgba)
 }
 
 #[cfg(test)]
@@ -320,12 +325,25 @@ mod tests {
         // Without realism channels there is only colour to show.
         assert_eq!(Show::of(ChannelView::Metal, false), Show::Colour);
         assert_eq!(Show::of(ChannelView::All, true), Show::Colour);
-        assert_eq!(
-            Show::Grey(1).pixel([10, 200, 30, 255]),
-            [200, 200, 200, 255]
-        );
-        assert_eq!(Show::Glow.pixel([255, 128, 0, 0]), [0, 0, 0, 255]);
-        assert_eq!(Show::Glow.pixel([255, 128, 0, 255]), [255, 128, 0, 255]);
-        assert_eq!(Show::Colour.pixel([1, 2, 3, 4]), [1, 2, 3, 4]);
+        let rgb = egui::Color32::from_rgb;
+        assert_eq!(Show::Grey(1).pixel([10, 200, 30, 255]), rgb(200, 200, 200));
+        // Whether a UV piece is there or not, nothing is see-through.
+        assert_eq!(Show::Glow.pixel([255, 128, 0, 0]), rgb(255, 128, 0));
+        assert_eq!(Show::Colour.pixel([1, 2, 3, 0]), rgb(1, 2, 3));
+    }
+
+    #[test]
+    fn a_picture_shown_smaller_averages_what_the_pieces_cover() {
+        let mut image = Image::new(64).unwrap();
+        image.set_pixel(0, 0, [100, 0, 0, 255]);
+        image.set_pixel(1, 0, [200, 0, 0, 255]);
+        image.set_pixel(0, 1, [9, 9, 9, 0]);
+        for (x, y) in [(2, 0), (3, 0), (2, 1), (3, 1)] {
+            image.set_pixel(x, y, [40, 40, 40, 0]);
+        }
+        let small = reduced(Show::Colour, &image, (0, 0, 64, 64), 2);
+        assert_eq!(small.size, [32, 32]);
+        assert_eq!(small.pixels[0], egui::Color32::from_rgb(150, 0, 0));
+        assert_eq!(small.pixels[1], egui::Color32::from_rgb(40, 40, 40));
     }
 }

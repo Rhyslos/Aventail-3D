@@ -1,0 +1,92 @@
+//! Picking the colour shown under the mouse (decision 0183).
+
+use super::super::Workbench;
+use super::uv_at;
+use crate::drawing::SceneDrawing;
+use glam::Vec2;
+use paint::laid::{base_of, over_colour};
+use scene::ObjectId;
+
+impl Workbench {
+    /// Takes the colour shown on the shape under `at` (points, in a view
+    /// of `size` seen through `camera`) as the brush's. Whether there was
+    /// one.
+    pub(super) fn pick_on_model(
+        &mut self,
+        drawing: &SceneDrawing,
+        camera: &tools::Camera,
+        size: Vec2,
+        at: Vec2,
+    ) -> bool {
+        let Some(hit) = self.brush_hit(drawing, camera, size, at) else {
+            return false;
+        };
+        let triangle = hit.surface.triangles()[hit.triangle];
+        let local = hit.model.inverse().transform_point3(hit.world);
+        let uv = uv_at(&triangle, local);
+        self.take_colour(hit.id, triangle.slot, uv)
+    }
+
+    /// Takes the colour shown at `uv` in the UV Editor as the brush's.
+    pub(super) fn pick_flat(&mut self, drawing: &SceneDrawing, uv: Vec2) -> bool {
+        let Some((id, triangle, _)) = self.flat_hit(drawing, uv) else {
+            return false;
+        };
+        self.take_colour(id, triangle.slot, uv)
+    }
+
+    /// Takes the colour object `id`'s material in `slot` shows at `uv`:
+    /// its painted layers over its own colour, as the views and the export
+    /// lay them (decision 0334), averaged over 3 × 3 texels (decision
+    /// 0183), leaving out those round the UV piece, which no surface shows.
+    fn take_colour(&mut self, id: ObjectId, slot: u32, uv: Vec2) -> bool {
+        let material = self.material_at(id, slot);
+        let scene = self.document.scene();
+        let list = scene.material_list(id);
+        let own = list
+            .get(slot as usize)
+            .or(list.first())
+            .map_or([0.5; 3], |m| m.color);
+        let base = base_of(own);
+        let mut sum = [0u32; 3];
+        let mut count = 0;
+        if let Some(set) = scene.paint().set(&material)
+            && uv.is_finite()
+        {
+            let size = i64::from(set.size);
+            // The texture repeats past the square.
+            let place = |v: f32| (v.rem_euclid(1.0) * set.size as f32) as i64;
+            let (x, y) = (place(uv.x), place(1.0 - uv.y));
+            let cover = self.drawing.cover(&material);
+            for (dx, dy) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))) {
+                let shows = cover.is_none_or(|c| c.at(x + dx, y + dy));
+                if !shows && (dx, dy) != (0, 0) {
+                    continue;
+                }
+                let at = |v: i64| v.rem_euclid(size) as u32;
+                let mixed = paint::composite::pixel_at(set, at(x + dx), at(y + dy));
+                for (sum, c) in sum.iter_mut().zip(over_colour(mixed, base)) {
+                    *sum += u32::from(c);
+                }
+                count += 1;
+            }
+        }
+        let colour: [u8; 3] = if count > 0 {
+            sum.map(|v| ((v + count / 2) / count) as u8)
+        } else {
+            over_colour([0; 4], base)
+        };
+        if std::mem::take(&mut self.brushing.picking_for_swatch) {
+            // For the layer's swatch whose Pick was clicked.
+            self.brushing.picked_for_swatch = Some(colour);
+        } else {
+            self.attributes.brush.brush.color = [colour[0], colour[1], colour[2], 255];
+        }
+        self.note = Some(crate::trf!(
+            "Picked {} from {}.",
+            paint::palette::hex(colour),
+            material
+        ));
+        true
+    }
+}

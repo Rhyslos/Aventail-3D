@@ -4,7 +4,7 @@
 //! pixels across. Each small picture is kept, and only the tiles that
 //! changed are looked at again, so a dragged setting costs only the mix.
 
-use paint::{ChannelPart, Content, Image, Layer, TILE, TextureSet};
+use paint::{ChannelPart, Content, Coverage, Image, Layer, TILE, TextureSet};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -25,6 +25,8 @@ struct Kept {
 #[derive(Debug, Default)]
 pub(super) struct SmallCopies {
     kept: HashMap<String, Kept>,
+    /// What the shapes cover, and the same as small.
+    cover: Option<(Arc<Coverage>, Arc<Coverage>)>,
 }
 
 /// How many times smaller the copy of a set `size` pixels across is, or
@@ -97,6 +99,25 @@ impl SmallCopies {
                 Some(out)
             })
             .collect()
+    }
+
+    /// `cover` made `times` smaller, once.
+    pub(super) fn cover(
+        &mut self,
+        cover: Option<&Arc<Coverage>>,
+        times: u32,
+    ) -> Option<Arc<Coverage>> {
+        let cover = cover?;
+        let size = cover.size() / times;
+        if let Some((of, small)) = &self.cover
+            && Arc::ptr_eq(of, cover)
+            && small.size() == size
+        {
+            return Some(Arc::clone(small));
+        }
+        let small = Arc::new(cover.smaller(times));
+        self.cover = Some((Arc::clone(cover), Arc::clone(&small)));
+        Some(small)
     }
 
     /// `image` made `times` smaller, only the parts that changed since the

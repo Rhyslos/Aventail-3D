@@ -2241,6 +2241,8 @@ mod transform_tests;
 #[cfg(test)]
 mod trim_paint_tests;
 #[cfg(test)]
+mod true_colour_tests;
+#[cfg(test)]
 mod vertex_paint_tests;
 #[cfg(test)]
 mod window_keys_tests;

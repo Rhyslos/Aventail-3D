@@ -17,6 +17,8 @@ A game engine gives each material its own textures. The app does the same: every
 
 A texture set's **layers** are mixed bottom first, like layers in a paint program: a layer higher up covers the ones under it where it's painted, and lets them show through where it isn't. Where no layer is painted, the material's own colour shows.
 
+**A colour is the same everywhere.** What you see on the model is the texture the export writes: the same sum mixes your paint with the material's colour on the model, in the UV Editor, when you pick a colour and in the exported file. (The previews with light, such as Lit and Realistic, shade it as a game would; **Unlit** shows it bare.) So judge a soft shadow or a glaze on the model, and it's the one you'll get.
+
 A new texture set is made at the project's texture size (UV → Texture, see [Texture size and texel density](texture-and-density.md)), 2048 pixels as standard.
 
 ### Each model gets its own texture
@@ -148,7 +150,7 @@ The same brush works in the **UV Editor**, flat on the texture. While you paint,
 1. In Paint mode, open the **UV Edit** layout (top right), so the 3D view and the UV Editor sit side by side, and select the object.
 2. **Press the left button inside a UV piece and drag** (or start outside one: the stroke begins where the brush enters a piece). The paint shows in the UV Editor and on the model as you go.
 
-The brush only paints **inside the pieces** of the material under it when you press (and a hair outside their edges, so they're fully covered). The empty space between pieces stays empty, so nothing bleeds into neighbouring pieces when the texture is made smaller for a game. Every shown object with that material is painted, as they share one texture.
+The brush only paints **inside the pieces** of the material under it when you press (and a hair outside their edges, so they're fully covered). The empty space between pieces stays empty: it shows the material's colour, as in the exported texture, with a hair of each piece's paint spread round its edge so that nothing shows along the seams. Every shown object with that material is painted, as they share one texture.
 
 All the brush's settings and keys work the same, with two differences:
 
@@ -601,7 +603,7 @@ A stroke is one undo step. The colours go out in glTF files (as the mesh's verte
 **Seeing it in the game as you paint:** with a game project folder chosen (File → Export → Game project), tick **Update the game live**: each pause in your painting sends the model into the game project, and Godot shows it a moment later. See [Export into a game project](export-and-import.md#export-into-a-game-project).
 
 
-Your painting goes out with the model when you export (**File → Export**, or every save into a game project folder): inside a glTF file for Godot, Unity, Unreal Engine and Solis, or beside an OBJ file. Choose PNG or TGA and the padding in the Export window; see [Export and import](export-and-import.md#settings). The exported texture looks like the **Unlit** [preview](#previewing-your-painting): your layers mixed over the material's colour.
+Your painting goes out with the model when you export (**File → Export**, or every save into a game project folder): inside a glTF file for Godot, Unity, Unreal Engine and Solis, or beside an OBJ file. Choose PNG or TGA and the padding in the Export window; see [Export and import](export-and-import.md#settings). The exported texture is the one the **Unlit** [preview](#previewing-your-painting) shows, pixel by pixel: your layers mixed over the material's colour. Only the empty space round the pieces is filled further (the padding).
 
 ## Bringing in a picture
 
@@ -689,7 +691,7 @@ Painting stays smooth on big textures: a 4K texture (4096 × 4096 pixels) with 2
 
 A few things still take a moment on very big textures:
 
-- **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it), every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
+- **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it) or the material's own colour, every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
 - **A brush as big as the whole object** on a 4K texture reaches millions of pixels at once, so the first dab of such a stroke can take a fraction of a second. Smaller brushes start at once.
 
 **Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Settings… → Undo**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
@@ -712,7 +714,7 @@ A few things still take a moment on very big textures:
 | **Why does this look wrong?** (Paint layers panel, command search) | Lists seams that show, stretched pixels, too few pixels and flat lighting, with Show and fixes. |
 | **Trim row: Stay in the row** (the Paint tab, while there are trim rows) | Keeps each stroke inside the trim row it starts in; see [Painting a trim sheet](trim-sheets.md#painting-a-trim-sheet). |
 | **See it as the player will** (shading button or Display menu) | Shows the model as small as on a player's screen, at the **Distance**, **Screen** and **View angle** you set. Remembered. |
-| **Display → Surface → Painted** | Shows each material's painted texture on the model, over the material's colour. The UV Editor shows the texture of the first selected shape's material behind the UVs. |
+| **Display → Surface → Painted** | Shows each material's painted texture on the model, over the material's colour, as it is exported. The UV Editor shows the texture of the first selected shape's material behind the UVs. |
 
 ## Shortcuts
 
