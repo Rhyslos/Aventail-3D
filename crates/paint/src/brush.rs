@@ -241,7 +241,12 @@ impl Brush {
 
     /// The distance between dabs, in points.
     pub fn step(&self) -> f32 {
-        (self.spacing.clamp(0.01, 4.0) * self.radius * 2.0).max(0.5)
+        let spacing = match self.kind {
+            // Any further apart, what it drags along shows as ripples.
+            BrushKind::Smudge => self.spacing.clamp(0.01, 0.04),
+            _ => self.spacing.clamp(0.01, 4.0),
+        };
+        (spacing * self.radius * 2.0).max(0.5)
     }
 
     /// The same brush with its numbers kept in range.

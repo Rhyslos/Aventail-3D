@@ -32,7 +32,9 @@ pub(crate) fn at(at: Vec3, width: f32) -> f32 {
     if !p.is_finite() {
         return 0.5;
     }
-    smooth_noise(p) * 0.75 + smooth_noise(p * 2.3 + 17.0) * 0.25
+    let height = smooth_noise(p) * 0.7 + smooth_noise(p * 2.3 + 17.0) * 0.3;
+    // (Smooth noise keeps to the middle: drawn out to use the whole range.)
+    ((height - 0.5) * 1.7 + 0.5).clamp(0.0, 1.0)
 }
 
 /// The place on a texture that repeats which [`at`] can read without a
@@ -85,7 +87,7 @@ mod tests {
             assert_eq!(here, at(p, 2.0));
             assert_eq!(here, at(p * Vec3::new(-1.0, 1.0, 1.0), 2.0));
             // Close by, it is about as high.
-            assert!((here - at(p + Vec3::splat(0.001), 2.0)).abs() < 0.02);
+            assert!((here - at(p + Vec3::splat(0.001), 2.0)).abs() < 0.03);
         }
         assert_eq!(at(Vec3::splat(f32::NAN), 2.0), 0.5);
         assert!(at(Vec3::splat(1e30), 1e-30).is_finite());
@@ -110,8 +112,8 @@ mod tests {
         let there = |u: f32, v: f32| at(on_repeating(u, v), 1.0 / 32.0);
         for i in 0..50 {
             let v = i as f32 / 50.0;
-            assert!((there(0.0001, v) - there(0.9999, v)).abs() < 0.02, "{v}");
-            assert!((there(v, 0.0001) - there(v, 0.9999)).abs() < 0.02, "{v}");
+            assert!((there(0.0001, v) - there(0.9999, v)).abs() < 0.03, "{v}");
+            assert!((there(v, 0.0001) - there(v, 0.9999)).abs() < 0.03, "{v}");
         }
     }
 }

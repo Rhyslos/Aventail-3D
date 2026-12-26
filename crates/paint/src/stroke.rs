@@ -1339,6 +1339,7 @@ fn visit<C>(
     let clip = world.map(|p| target.view.view_projection * p.extend(1.0));
     let size = target.view.size;
     let through = ready.job.brush.paints_through();
+    let fine = ready.job.laying.is_fine();
     let ways = piece.lay.map_or(&[][..], |lay| {
         let (from, count) = (lay.ways.0 as usize, lay.ways.1 as usize);
         ready.ways.get(from..from + count).unwrap_or_default()
@@ -1368,7 +1369,15 @@ fn visit<C>(
             let (v, w) = (weights_v.dot(at3), weights_w.dot(at3));
             let mut weights = [1.0 - v - w, v, w];
             if weights.iter().any(|k| *k < 0.0) {
-                weights = clamp_weights(weights);
+                // Just outside the triangle: its flat goes on there, or a
+                // thin line would thicken wherever it crosses an edge. Not
+                // on one drawn out so far that this leads off the shape.
+                let held = clamp_weights(weights);
+                let off = |k: usize| world[k] * (weights[k] - held[k]);
+                let by = (off(0) + off(1) + off(2)).length();
+                if !fine || by.is_nan() || by > piece.texel_size * 1.5 {
+                    weights = held;
+                }
             }
             // Laid along the surface, how far a texel is is quickest to
             // tell, and most of those tried are too far.

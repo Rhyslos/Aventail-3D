@@ -273,7 +273,7 @@ impl Tip {
                     // Bristles skip where the grain lies low, a brush on its
                     // side more often.
                     let dry = 0.22 * hash(which, 29) - 0.11;
-                    out *= above(0.4 + dry + 0.12 * leans);
+                    out *= above(0.3 + dry + 0.2 * leans);
                 }
                 out
             }
