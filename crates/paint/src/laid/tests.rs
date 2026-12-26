@@ -146,6 +146,24 @@ fn unpainted_tiles_are_shared_and_show_the_material() {
 }
 
 #[test]
+fn a_tile_painted_all_over_is_the_mixs_own() {
+    // Nothing to work out and nothing more to keep: a filled texture is
+    // laid for free.
+    let mut image = Image::new(256).unwrap();
+    for index in 0..image.tile_count() {
+        image.set_tile(index, Some(Arc::new([9, 80, 200, 255].repeat(64 * 64))));
+    }
+    image.set_pixel(0, 0, [9, 80, 200, 254]);
+    let base = Base::of([0.7, 0.7, 0.7]);
+    let laid = Laid::of(Paint::Colour(&image, &base), None).unwrap();
+    let shared = |i: usize| Arc::ptr_eq(laid.image().tile(i).unwrap(), image.tile(i).unwrap());
+    assert!((1..image.tile_count()).all(shared));
+    assert!(!shared(0), "a hair see-through");
+    assert_eq!(laid.memory_size(), crate::image::TILE_BYTES);
+    assert_eq!(laid.image().pixel(0, 0)[3], 255);
+}
+
+#[test]
 fn half_covered_paint_is_mixed_as_the_layers_mix() {
     // The painter's review (R2): 20 over 187 at a quarter, a half and
     // three quarters came out 165, 138 and 101 in the view.

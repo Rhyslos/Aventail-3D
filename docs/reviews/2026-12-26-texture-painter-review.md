@@ -8,7 +8,7 @@ Times are from a slow two-core machine without a graphics card. **Nobody has tri
 
 ## The findings
 
-"Round" is the pull request of [the overhaul](../plans/painter-overhaul.md) that takes it. Round 5, versions of the unwrap with its paint, and the stencils of round 9 were asked for by the project lead the same day, beside the findings.
+"Round" is the pull request of [the overhaul](../plans/painter-overhaul.md) that takes it. Round 5, Unwrap History (versions of the unwrap with its paint), and the stencils of round 9 were asked for by the project lead the same day, beside the findings.
 
 ### Brush feel
 
@@ -101,7 +101,7 @@ Times are from a slow two-core machine without a graphics card. **Nobody has tri
 ## Not covered
 
 - A real graphics card, Windows, a pen and its driver.
-- Exports opened in Godot (round 2 opens one).
+- Exports opened in Godot (still to do; see round 2 below).
 - Baked maps, and the Realistic, Godot and Toon previews compared pixel by pixel.
 - Projection, clone and seam blend strokes in the random sessions; vertex colours.
 - Painting on instances, mirrored, unevenly scaled, grouped and hidden objects; painting while a bake or a save runs; two materials with one name; pictures of odd sizes; painting in files from older versions.
@@ -110,4 +110,4 @@ Times are from a slow two-core machine without a graphics card. **Nobody has tri
 ## Progress
 
 - **1. Paint lands evenly on the model:** done (pull request 382): B1, B2, B7, B13, B14, B16 and B23 ([decision 0333](../decisions/0333-even-strokes.md)).
-- **2. True colours, and no lost paint:** built: R1 to R7, R10, R13, R15, R18 and B19 to B22, and B26 with them, as the UV Editor shows the exported texture now ([0334](../decisions/0334-paint-has-one-colour-everywhere.md), [0335](../decisions/0335-paint-is-never-lost.md), [0336](../decisions/0336-what-stands-in-front-blocks-the-brush.md)). Every one proved real: each has a test that failed before its cure.
+- **2. True colours, and no lost paint:** built: R1 to R7, R10, R13, R15, R18 and B19 to B22, and B26 with them, as the UV Editor shows the exported texture now ([0334](../decisions/0334-paint-has-one-colour-everywhere.md), [0335](../decisions/0335-paint-is-never-lost.md), [0336](../decisions/0336-what-stands-in-front-blocks-the-brush.md)). Every one proved real: each has a test that failed before its cure. Godot wasn't on the machine this time, so the exported file was compared with the views texel by texel and in the app's own renderer, not in Godot.

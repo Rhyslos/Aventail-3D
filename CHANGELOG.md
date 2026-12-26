@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **What you see is what you export** (the texture painter's overhaul, milestone 2; [decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)). Paint has one colour everywhere: on the model, in the previews, in the UV Editor, when you pick a colour and in the exported file.
   - **Soft paint straight on the bare material looks a little darker in the views than it did** (light paint a little lighter): soft brush edges, low flow and see-through layers with no fill under them. That is how it was always exported, so your files and exports are the same.
-  - **The UV Editor shows the texture as it is exported**, over the material's own colour. Dark paint used to vanish on its dark grey.
+  - **The UV Editor shows the texture as it is exported**, over the material's own colour. Dark paint used to vanish on its dark grey. The pieces' outlines have a dark rim over a painted texture, so they show on light paint too.
 - **Other objects in front block the brush** ([decision 0336](docs/decisions/0336-what-stands-in-front-blocks-the-brush.md)), so painting a table leaves the part behind a cup alone. Hide the object, or tick **Paint through**, to paint behind it.
 - **Renaming a painted material keeps its paint** ([decision 0335](docs/decisions/0335-paint-is-never-lost.md)); the model used to turn bare. If other objects still have the old name, the renamed one gets a copy. If the new name is painted already, the app asks which painting to show, and throws neither away.
 
@@ -35,7 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **No more false lines on painted models** ([decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)): a dark line round paint, and the material's colour along every UV seam, worse from further away. They were only in the views, never in the exported texture.
+- **No more false lines on painted models** ([decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)): a dark line round paint, and the material's colour along every UV seam, worse from further away. They were only in the views: the exported texture is clean.
 - **Painting while a layer is being made no longer wipes that layer** ([decision 0335](docs/decisions/0335-paint-is-never-lost.md)). A gradient, light and shade, smart mask or material layer that finished during a stroke went blank for good.
 - **Changing the texture size never changes your painting.** It could put paint on parts you had never painted, or wipe small details you had moved.
 - **Blur, Blend and Smudge no longer open the seams.** They made paint see-through along the edges of UV pieces, and brought in colours from the piece next door.

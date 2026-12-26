@@ -32,6 +32,8 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 - **Soft paint over the bare material looks a little darker (or lighter, for light paint) in the views than it did.** It is what the export always wrote. Paint over a fill or another opaque layer, and paint at full strength, looks the same as before.
 - What the views show is the exported texture texel by texel; a test compares them, with soft paint, clipped layers, realism channels and repeating UVs.
 - The finished pictures take memory of their own: up to 64 MB for a colour map of 4096 pixels painted all over; parts with nothing painted take none.
+- In a game a line can still show faintly along a seam from very far away (a one-metre cube seen from 15 m at 1024 pixels), where the export's padding of 8 pixels runs out. The views don't show that; more padding in the Export window cures it.
+- The UV Editor's pale outlines get a dark rim over a painted texture: they couldn't be seen on light paint, or on the standard material.
 - A guide shown over the paint is part of the finished picture, and never of an export.
 
 ## What it costs

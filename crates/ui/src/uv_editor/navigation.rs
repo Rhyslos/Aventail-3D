@@ -70,6 +70,7 @@ impl UvEditor {
             centre: self.centre,
             zoom: self.zoom,
             painting: self.plain,
+            on_paint: self.on_paint,
         }
     }
 

@@ -16,7 +16,7 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 - **R7.** UVs outside the square show the texture repeated, and take paint in the 3D view. Moved into the square, they came out bare.
 - **R15.** The UV Editor couldn't paint such a piece, and didn't say so.
 
-It matters twice over for what is planned: versions of the unwrap that keep the paint on its pieces ([the overhaul's round 5](../plans/painter-overhaul.md)) build on paint that follows without loss.
+It matters twice over for what is planned: Unwrap History, whose versions keep the paint on its pieces ([the overhaul's round 5](../plans/painter-overhaul.md)) build on paint that follows without loss.
 
 ## Decision
 

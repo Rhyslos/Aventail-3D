@@ -39,6 +39,7 @@ His words: "If it's not added, I also want stencils, the option to save a painte
   - a version kept by itself each time the unwrap changes in a big way (unwrap, pack, layout tools), beside those taken by hand;
   - a version holds the painting as it looked then as well as the unwrap;
   - two versions side by side, with what changed marked, "so you can see how the unwrap changes what's painted and where it is".
+- **The name is Unwrap History**, not snapshots (his words, 26 December: "I wanna rework how the snapshots work, because the menus are confusing and also I like Unwrap History instead of snapshots"). A panel replaces the Snapshots menu: a list of versions, newest first, each with a small picture, a plain name ("Before Pack"), when, and whether it was made by itself or kept by him; choosing one shows it beside the unwrap now, side by side or on top, moved pieces outlined, a clicked piece lit in both; **Go back to this**, **Keep this one**. No Update button. A sketch was shown to him on 26 December: his answer decides before round 5 builds it.
 - **The paint stays with its pieces.** "When you move tiles, the model isn't affected... better than destroying the painted model because you had to re-unwrap and reorganize." This exists (decisions 0189 and 0190); round 5 proves it holds for every way of changing the unwrap, says plainly when something couldn't be kept or a bake needs doing again, and mends what doesn't.
 - Saving a painted material for other models or as a tiling surface isn't wanted now: the saved material he meant is the version.
 
