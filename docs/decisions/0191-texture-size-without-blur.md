@@ -1,6 +1,6 @@
 # 0191. Change texture size without blur
 
-- **Status:** Accepted
+- **Status:** Accepted; since [0335](0335-paint-is-never-lost.md) decided texel by texel instead of a layer at a time
 - **Date:** 2026-10-28
 
 ## Problem

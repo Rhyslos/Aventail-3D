@@ -39,7 +39,7 @@ Times are from a slow two-core machine without a graphics card. **Nobody has tri
 | B24 | Paint always shows one picture after the cursor. | Medium | 3 |
 | B15 | Pen tilt is read and never used. | Low | 3 |
 | B25 | Taking up a brush from the shelf turns the pen's pressure back on, and a kept brush forgets its pressure curve. | Low | 3 |
-| B26 | Dark paint can't be seen in the UV Editor, which shows paint over its own dark grey instead of the material's colour. | Low | 3 |
+| B26 | Dark paint can't be seen in the UV Editor, which shows paint over its own dark grey instead of the material's colour. | Low | 2 |
 
 ### Missing or hidden
 
@@ -110,3 +110,4 @@ Times are from a slow two-core machine without a graphics card. **Nobody has tri
 ## Progress
 
 - **1. Paint lands evenly on the model:** done (pull request 382): B1, B2, B7, B13, B14, B16 and B23 ([decision 0333](../decisions/0333-even-strokes.md)).
+- **2. True colours, and no lost paint:** built: R1 to R7, R10, R13, R15, R18 and B19 to B22, and B26 with them, as the UV Editor shows the exported texture now ([0334](../decisions/0334-paint-has-one-colour-everywhere.md), [0335](../decisions/0335-paint-is-never-lost.md), [0336](../decisions/0336-what-stands-in-front-blocks-the-brush.md)). Every one proved real: each has a test that failed before its cure.

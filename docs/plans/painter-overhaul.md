@@ -9,7 +9,7 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | # | Round | Holds |
 |---|---|---|
 | 1 | Paint lands evenly on the model | Done, pull request 382: B1, B2, B7, B13, B14, B16, B23; decision 0333 |
-| 2 | True colours, and no lost paint | R1 to R7, R10, R13, R15, B19 to B22 |
+| 2 | True colours, and no lost paint | Built: R1 to R7, R10, R13, R15, R18, B19 to B22, B26; decisions 0334 to 0336 |
 | 3 | Strokes that follow the hand, mouse and pen | B3 to B6, B8 to B12, the other B findings; R8, R9, R11, R12, R14 and what is left of R; the heavy painting check's one missed limit |
 | 4 | Layers, and hidden things made easy to find | M1, M8, M11 to M20 |
 | 5 | Versions of the unwrap and its paint | See below |

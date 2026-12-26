@@ -18,7 +18,7 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 
 ## Decision
 
-- **The layers' own sum everywhere** (`paint::laid::over_colour`, sRGB): in every view and preview, the UV Editor, colour picking, *From the texture* for vertex colours, and the export. Nobody's exported colours change.
+- **The layers' own sum everywhere** (`paint::laid::Base`, sRGB): in every view and preview, the UV Editor, colour picking, *From the texture* for vertex colours, and the export. Nobody's exported colours change.
 - **`paint::Laid`** keeps the finished picture tile by tile: the mix (with a guide over it, if one is shown) over the material's colour, with two rings of texels round each UV piece taking its colours, worked out as the export's padding is. The realism channels too: roughness, metal and height over their standard values, and the glow as the light it gives.
 - **What the pieces cover** (`paint::Coverage`, one bit a texel) is worked out from the UVs of the shapes shown, once, and away from the interface thread for heavy ones. It is the export's own rule, now in one place.
 - **Its alpha says what counts**, not what is see-through: a smaller copy's pixel is the average of the covered texels it stands for, and one that covers nothing takes the colours beside it. So nothing round a piece shows from any distance, even where the export's padding would have run out. For an alpha card in the Material mode, the alpha is how solid it is, and the same rule keeps its edges clean.
@@ -36,4 +36,17 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 
 ## What it costs
 
-To be filled in with the round's measurements.
+On the two-core test machine without a graphics card (release build, five strokes each, ranges). A frame while painting, in the middle of a stroke and the slowest, before and now:
+
+| Texture | Layers | Brush | Middle frame: before | now | Slowest frame: before | now |
+|---|---|---|---|---|---|---|
+| 2048 | 1 | 12 points | 2.4 to 2.7 ms | 2.5 to 2.9 ms | 3.6 to 5.2 ms | 3.4 to 4.4 ms |
+| 2048 | 1 | 60 points | 2.7 to 3.1 ms | 3.3 to 4.0 ms | 16 to 31 ms | 13 to 21 ms |
+| 2048 | 10 | 12 points | 3.7 to 4.7 ms | 4.2 to 5.7 ms | 6 to 13 ms | 6 to 16 ms |
+| 2048 | 10 | 60 points | 6.7 to 10.3 ms | 8.0 to 10.1 ms | 15 to 17 ms | 16 to 24 ms |
+| 4096 | 1 | 12 points | 5.4 to 6.0 ms | 6.2 to 7.2 ms | 8 to 11 ms | 10 to 11 ms |
+| 4096 | 1 | 60 points | 8.8 to 9.6 ms | 12.4 to 14.2 ms | 53 to 60 ms | 52 to 73 ms |
+| 4096 | 10 | 12 points | 10.2 to 13.4 ms | 12.0 to 15.0 ms | 16 to 26 ms | 20 to 29 ms |
+| 4096 | 10 | 60 points | 23 to 38 ms | 25 to 44 ms | 49 to 57 ms | 62 to 72 ms |
+
+Laying a tile over the material's colour takes about 6 µs, which a stroke now pays for each tile it touches: most where nothing had to be mixed before (one layer, a brush of 60 points on 4096: some 4 ms a frame more). Handing a whole picture with its smaller copies to the card went from 33 to 39 ms to 24 to 29 ms at 2048, and from about 142 to about 104 ms at 4096; a single tile takes as long as before, within what the machine varies by (0.05 to 0.12 ms).

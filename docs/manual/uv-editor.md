@@ -37,7 +37,7 @@ A shape's [UVs](concepts.md#uvs-and-texturing) say where each part of its surfac
    With the mouse over the editor, **H** fits the texture square and **Z** fits the selection.
 5. To change what you've selected, press **W**, **R**, **S** or **T** for the gizmo, or **E** over the editor for the UV tools. See [Editing UVs by hand](editing-uvs.md), or drag on the model itself: [Editing UVs on the model](uvs-on-the-model.md).
 
-The bottom right shows the project's texture size and the [texel density](texture-and-density.md) of what's selected; the **Texture** menu changes them. Zoomed right in, the texture's pixels show as a fine grid.
+A painted texture shows here as it is exported, over the material's own colour. The bottom right shows the project's texture size and the [texel density](texture-and-density.md) of what's selected; the **Texture** menu changes them. Zoomed right in, the texture's pixels show as a fine grid.
 
 **The editor's menu line** starts with a **UV** button: it holds the whole UV menu, the same as **UV** on the main menu bar (seams, turn and flip, lay out, pieces, texture, trim sheet, Check for baking and the settings), so every UV command is right above the square. Then come **Texture**, **Trim**, **Snap**, **Pivot**, **Exact**, **Snapshots** and **View**.
 

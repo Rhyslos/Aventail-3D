@@ -65,6 +65,7 @@ The project lead asked for a review and overhaul of the painter: how the brushes
 | # | Milestone | Decision | File format |
 |---|---|---|---|
 | 1 | Even strokes: paint laid along the surface | [0333](../decisions/0333-even-strokes.md) | 117 |
+| 2 | True colours, and no lost paint | [0334](../decisions/0334-paint-has-one-colour-everywhere.md), [0335](../decisions/0335-paint-is-never-lost.md), [0336](../decisions/0336-what-stands-in-front-blocks-the-brush.md) | 117, unchanged |
 
 **Choices to review** (made by Claude; each is easy to change):
 
@@ -75,6 +76,12 @@ The project lead asked for a review and overhaul of the painter: how the brushes
 5. **Bristle and Dry brush wait three points of movement** before their first dab, so it lies the right way. A tap paints when the button is let go.
 6. **The rim paints with the brush's middle off the shape**, and a press there starts the stroke at once.
 7. **The ring replaces the circle on the model** for Wrap, Planar and UV.
+8. **The views change to match the export**, not the other way round: soft paint straight on the bare material looks a little darker than it did (light paint a little lighter), as it always was in the exported file.
+9. **A new name that is painted already: ask**, with *Keep its own paint* as the main answer. Sharing keeps its own paint under the old name.
+10. **A texture's new size goes texel by texel**: what the strokes don't give exactly is resized as a picture, a little softer but right.
+11. **Other objects block the brush**, unless Paint through is ticked, they are hidden, or shapes show as wires.
+12. **The UV Editor shows the texture as exported**, over the material's colour. (Planned for round 3 as B26; it came with the colours.)
+13. **The export's padding goes on across the texture's edges**, as engines read it: only where a piece touches a side of the texture does the file change, and only outside the pieces.
 
 ## Choices already made (2026-10-28)
 

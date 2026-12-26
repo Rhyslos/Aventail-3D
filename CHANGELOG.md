@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **What you see is what you export** (the texture painter's overhaul, milestone 2; [decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)). Paint has one colour everywhere: on the model, in the previews, in the UV Editor, when you pick a colour and in the exported file.
+  - **Soft paint straight on the bare material looks a little darker in the views than it did** (light paint a little lighter): soft brush edges, low flow and see-through layers with no fill under them. That is how it was always exported, so your files and exports are the same.
+  - **The UV Editor shows the texture as it is exported**, over the material's own colour. Dark paint used to vanish on its dark grey.
+- **Other objects in front block the brush** ([decision 0336](docs/decisions/0336-what-stands-in-front-blocks-the-brush.md)), so painting a table leaves the part behind a cup alone. Hide the object, or tick **Paint through**, to paint behind it.
+- **Renaming a painted material keeps its paint** ([decision 0335](docs/decisions/0335-paint-is-never-lost.md)); the model used to turn bare. If other objects still have the old name, the renamed one gets a copy. If the new name is painted already, the app asks which painting to show, and throws neither away.
+
 - **Paint lands evenly from every angle** (the texture painter's overhaul, milestone 1; [decision 0333](docs/decisions/0333-even-strokes.md)). A round dab is round on the model, and a stroke keeps its width and its smooth edge, whether you look straight on or almost edge-on.
   - **Wrap is now the standard Alignment.** It lays the brush on the surface instead of throwing it from the camera. **Camera**, **Planar** and **UV** are still there, and a brush you kept with an alignment keeps it.
   - **Strokes are even along the surface:** no beads on a side turned away, no pile-up, and they carry on over edges, round curves and across the gap to the next part. Paint bends evenly round an edge, and no longer comes through a thin plate or jumps from one finger to the next.
@@ -29,10 +35,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **No more false lines on painted models** ([decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)): a dark line round paint, and the material's colour along every UV seam, worse from further away. They were only in the views, never in the exported texture.
+- **Painting while a layer is being made no longer wipes that layer** ([decision 0335](docs/decisions/0335-paint-is-never-lost.md)). A gradient, light and shade, smart mask or material layer that finished during a stroke went blank for good.
+- **Changing the texture size never changes your painting.** It could put paint on parts you had never painted, or wipe small details you had moved.
+- **Blur, Blend and Smudge no longer open the seams.** They made paint see-through along the edges of UV pieces, and brought in colours from the piece next door.
+- **UVs outside the texture's square keep their paint** when you move or pack them, and can be painted in the UV Editor.
+- **Clicking the gaps between the buttons under the view** no longer paints a dab on the model behind them.
+- **The undo memory limit counts roughness, metal, glow and height paint too.** Strokes with all four took three times what was counted.
+- **Exported textures are padded across their own edges**, so a UV piece that touches one side of the texture shows no line there in a game.
 - **Paint no longer goes through onto parts hidden behind others** ([decision 0333](docs/decisions/0333-even-strokes.md)). From a few metres away, or in a flat view such as Front, a stroke on a strap also painted the body behind it.
 - **Mirror painting with Spatter and Dry brush** gives both sides the same specks and gaps from the brush.
 - **Planar dabs beside a bevel** lie flat on the face you painted. They came out weak and lopsided.
-- **Bristle, Dry brush and Spatter strokes stay crisp when the texture size changes.** They were enlarged as a picture.
+- **Bristle and Dry brush strokes stay crisp when the texture size changes.** They were enlarged as a picture.
 - **Moving the brush over a dense shape** takes far less work: finding what is under it no longer tries every polygon.
 - **Shapes stay where they are when you group, ungroup or drag them between groups** (from the [December review](docs/reviews/2026-12-25-whole-app-review.md); [decision 0331](docs/decisions/0331-regrouped-shapes-stay-where-they-are.md)). They used to jump when the group had been moved, turned or scaled. Out of a group that is both stretched and turned, a shape is put as near as its numbers can say, and the status bar tells you.
 - **Delete, Esc and Enter act on what you are doing** (from the same review; [decision 0332](docs/decisions/0332-delete-esc-and-enter-act-on-what-you-are-doing.md)):
