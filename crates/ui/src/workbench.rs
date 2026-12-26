@@ -1845,6 +1845,8 @@ mod hardness;
 mod hardness_tests;
 #[cfg(test)]
 mod image_material_tests;
+#[cfg(test)]
+mod in_front_tests;
 mod intents;
 #[cfg(test)]
 mod intents_tests;

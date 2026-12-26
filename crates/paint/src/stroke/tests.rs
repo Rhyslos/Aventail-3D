@@ -845,3 +845,64 @@ fn blurring_along_a_seam_leaves_the_pieces_whole_and_apart() {
     let edge = canvas.image().pixel(98, 120);
     assert!((200..255).contains(&edge[3]), "{edge:?}");
 }
+
+#[test]
+fn what_stands_in_front_hides_what_is_behind_it_and_nothing_else() {
+    let view = front_view();
+    let surface = cube();
+    let small = mesh::Primitive::Cube(mesh::CubeParams {
+        size: Vec3::splat(20.0),
+        ..Default::default()
+    })
+    .mesh();
+    let at = |place: Vec3| Mat4::from_translation(place);
+    let seen = |others: &[(&mesh::Mesh, Mat4)], x: f32| {
+        let map = DepthMap::among(&surface, Mat4::IDENTITY, &view, others);
+        let spot = Vec3::new(x, -50.0, 50.0);
+        map.visible(view.screen(spot).unwrap().0, view.distance(spot))
+    };
+    assert!(seen(&[], 0.0));
+    let front = (&small, at(Vec3::new(0.0, -120.0, 40.0)));
+    assert!(!seen(&[front], 0.0) && seen(&[front], 30.0));
+    // Behind it, inside it, to its side, behind the camera, or placed out
+    // of all sense: in nobody's way.
+    for place in [
+        Vec3::new(0.0, 200.0, 40.0),
+        Vec3::new(0.0, 0.0, 40.0),
+        Vec3::new(160.0, -120.0, 40.0),
+        Vec3::new(0.0, -900.0, 40.0),
+        Vec3::splat(f32::NAN),
+        Vec3::splat(1e30),
+    ] {
+        assert!(seen(&[(&small, at(place))], 0.0), "{place}");
+    }
+    // Reaching from in front of the shape to behind the camera.
+    let long = Mat4::from_translation(Vec3::new(0.0, -300.0, 40.0))
+        * Mat4::from_scale(Vec3::new(1.0, 20.0, 1.0));
+    assert!(seen(&[(&small, long)], 40.0));
+}
+
+/// How long it takes to see heavy shapes standing in front: `cargo test -p
+/// paint --release depth_speed -- --ignored --nocapture`.
+#[test]
+#[ignore = "a timing"]
+fn depth_speed() {
+    let view = front_view();
+    let surface = cube();
+    for n in [100u32, 400, 800] {
+        let ball = mesh::Primitive::Sphere(mesh::SphereParams {
+            radius: 40.0,
+            sides: 2 * n,
+            rings: n,
+        })
+        .mesh();
+        let place = Mat4::from_translation(Vec3::new(0.0, -120.0, 0.0));
+        for _ in 0..3 {
+            let start = std::time::Instant::now();
+            let map = DepthMap::among(&surface, Mat4::IDENTITY, &view, &[(&ball, place)]);
+            let took = start.elapsed().as_secs_f64() * 1e3;
+            assert!(!map.visible(Vec2::splat(200.0), 350.0));
+            println!("{} polygons in front: {took:.1} ms", ball.face_count());
+        }
+    }
+}

@@ -9,7 +9,7 @@
 //! out from it waits.
 
 use super::Workbench;
-use super::brushing::Hit;
+use super::brushing::{Hit, is_solid};
 use crate::background::Task;
 use crate::drawing::SceneDrawing;
 use glam::{Vec2, Vec3};
@@ -85,6 +85,24 @@ impl PaintedShape {
         let made = || Arc::new(PaintSurface::shaded(&self.mesh, self.hardness));
         Arc::clone(self.surface.get_or_insert_with(made))
     }
+}
+
+/// How far along a ray (in the shape's own space) `mesh` is first met, by
+/// looking at every polygon: for a shape there is no other reason to make a
+/// [`PaintSurface`] of.
+fn struck(mesh: &Mesh, origin: Vec3, direction: Vec3) -> Option<f32> {
+    let mut nearest: Option<f32> = None;
+    for (_, list) in mesh.faces() {
+        mesh::face_triangles(mesh, list, |t| {
+            let corners = t.map(|i| mesh.position(list[i]).unwrap_or(Vec3::NAN));
+            if let Some(t) = paint::surface::ray_triangle(origin, direction, &corners)
+                && nearest.is_none_or(|n| t < n)
+            {
+                nearest = Some(t);
+            }
+        });
+    }
+    nearest
 }
 
 impl Workbench {
@@ -347,7 +365,9 @@ impl Workbench {
     }
 
     /// The nearest shape under the mouse at `at` (points, in a view of
-    /// `size` seen through `camera`), with UVs to paint through.
+    /// `size` seen through `camera`), if it has UVs to paint through: one
+    /// without them is in the way of what is behind it all the same
+    /// (decision 0336).
     pub(super) fn brush_hit(
         &mut self,
         drawing: &SceneDrawing,
@@ -360,16 +380,9 @@ impl Workbench {
         // hit: making a heavy shape's surface takes a while and a lot of
         // memory.
         let mut near: Vec<(f32, usize, Vec3, Vec3)> = Vec::new();
+        let with_uvs = |n: usize| mesh::uvs::has_uvs(&drawing.items[n].drawn);
         for (n, item) in drawing.items.iter().enumerate() {
-            if item.outline || item.cage.is_some() || item.drawn.face_count() == 0 {
-                continue;
-            }
-            // Without UVs there is nothing to paint through.
-            let Some(bounds) = item
-                .drawn
-                .bounds()
-                .filter(|_| mesh::uvs::has_uvs(&item.drawn))
-            else {
+            let Some(bounds) = item.drawn.bounds().filter(|_| is_solid(item)) else {
                 continue;
             };
             let inverse = item.transform.inverse();
@@ -381,15 +394,29 @@ impl Workbench {
             let entry = bounds.entry_along(origin, direction);
             near.extend(entry.map(|t| (t, n, origin, direction)));
         }
+        // One without UVs matters only in front of one with them.
+        if !near.iter().any(|(_, n, ..)| with_uvs(*n)) {
+            return None;
+        }
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
         // The nearest hit; of two just as near, the one drawn first.
-        let mut best: Option<(f32, usize, Hit)> = None;
+        let mut best: Option<(f32, usize, Option<Hit>)> = None;
         for (entry, n, origin, direction) in near {
             // The ray's direction has length 1, so this is a distance.
             if best.as_ref().is_some_and(|(d, ..)| entry > d * 1.001) {
                 break;
             }
             let item = &drawing.items[n];
+            if !with_uvs(n) {
+                if let Some(t) = struck(&item.drawn, origin, direction) {
+                    let world = item.transform.transform_point3(origin + direction * t);
+                    let distance = world.distance(ray.origin);
+                    if best.as_ref().is_none_or(|(d, ..)| distance < *d) {
+                        best = Some((distance, n, None));
+                    }
+                }
+                continue;
+            }
             // A heavy one not ready yet: nothing can be painted until it is
             // (a shape behind it isn't what the mouse is over).
             if !self.surface_ready(item.id, &item.drawn, item.hardness, false) {
@@ -412,10 +439,10 @@ impl Workbench {
                     surface,
                     model: item.transform,
                 };
-                best = Some((distance, n, hit));
+                best = Some((distance, n, Some(hit)));
             }
         }
-        best.map(|(.., hit)| hit)
+        best.and_then(|(.., hit)| hit)
     }
 
     /// The name of the nearest shape without UVs at the screen point `at`

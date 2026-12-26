@@ -14,9 +14,11 @@
 mod on_the_model;
 mod own_layer;
 mod picking;
+mod seeing;
 
 pub(super) use on_the_model::view_of;
 use on_the_model::{model_dabs, pressure_along, surface_dabs};
+pub(super) use seeing::is_solid;
 
 use super::mirroring::{self, ModelMirror};
 use super::{LayoutChoice, Workbench, brush_surfaces};
@@ -104,6 +106,9 @@ pub(super) struct Brushing {
     /// The UV pieces the last blur, blend or smudge painted on, and the
     /// shapes they are of ([`Self::pieces_of`]).
     pub(super) pieces: Option<KeptPieces>,
+    /// What the camera saw at the last stroke's start, for the next one
+    /// from the same place.
+    seen: Option<seeing::Seen>,
     /// The vertex colour stroke under way (decision 0205).
     pub(super) vertex: Option<super::vertex_painting::VertexSession>,
     /// Strokes made so far, for their undo merge keys.
@@ -200,6 +205,7 @@ impl Brushing {
     /// next needed.
     pub(super) fn forget_pictures(&mut self) {
         self.stencil_texture = None;
+        self.seen = None;
     }
 
     /// Whether a stroke is under way.
@@ -296,7 +302,8 @@ enum StrokePlace {
         surface: Arc<PaintSurface>,
         model: Mat4,
         view: View,
-        depth: DepthMap,
+        /// What the camera sees, the other objects too (decision 0336).
+        depth: Arc<DepthMap>,
         camera: tools::Camera,
         size: Vec2,
         /// The other side, when mirror painting (decision 0187).
@@ -1017,7 +1024,7 @@ impl Workbench {
         let material = self.own_for(hit.id, &material);
         let slots = self.slots_of(hit.id, &material);
         let view = view_of(camera, size);
-        let depth = DepthMap::of(&hit.surface, hit.model, &view);
+        let depth = self.depth_seen(drawing, &hit, &view);
         let mirror = self.mirroring().then(|| {
             let axis = self.attributes.brush.mirror_axis;
             ModelMirror::new(axis, &hit.surface, hit.model, &view)
