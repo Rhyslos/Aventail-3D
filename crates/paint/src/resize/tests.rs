@@ -29,6 +29,7 @@ fn stroke(kind: BrushKind, dabs: Vec<DabRecord>, fills: Vec<FillRecord>) -> Arc<
         fills,
         tip: crate::tip::Tip::Round,
         alignment: Default::default(),
+        laying: Default::default(),
     })
 }
 
@@ -98,6 +99,8 @@ fn a_3d_dab_is_painted_again_where_it_was() {
         toward: Vec3::NEG_Y,
         radius: 10.0,
         strength: 1.0,
+        way: Vec3::ZERO,
+        mirrored: false,
     };
     let strokes = vec![stroke(BrushKind::Paint, vec![dab], Vec::new())];
     let small = repaint(&strokes, 128, &shape(&s)).unwrap();

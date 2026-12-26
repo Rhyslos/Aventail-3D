@@ -15,6 +15,7 @@ pub mod gradient;
 pub mod graph_fill;
 pub mod image;
 pub mod lighting;
+mod links;
 pub mod material_fill;
 pub mod palette;
 pub mod resize;
@@ -27,9 +28,11 @@ pub mod stack;
 pub mod stroke;
 pub mod surface;
 pub mod tip;
+pub mod trail;
+pub(crate) mod wrap;
 
 pub use blend::Blend;
-pub use brush::{Alignment, Brush, BrushKind};
+pub use brush::{Alignment, Brush, BrushKind, Laying};
 pub use channel::{Channel, ChannelPart, Channels};
 pub use composite::{Composite, MixWork};
 pub use fill::FillBy;
@@ -48,7 +51,8 @@ pub use set::{
 pub use smart::{SmartKind, SmartMask};
 pub use stack::LayerPath;
 pub use stroke::{
-    Dab, DabJob, DepthMap, Source, Stencil, StrokeCanvas, Target, View, paint_dab, paint_dabs,
+    Dab, DabJob, DepthMap, ReadyDabs, Source, Stencil, StrokeCanvas, Target, View, paint_dab,
+    paint_dabs,
 };
 pub use surface::PaintSurface;
 pub use tip::Tip;

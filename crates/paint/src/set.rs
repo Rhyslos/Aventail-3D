@@ -52,6 +52,14 @@ pub struct DabRecord {
     /// How strongly it covered, 0 to 1 (the pen's pressure on the flow,
     /// decision 0184; 1 with a mouse).
     pub strength: f32,
+    /// Which way the stroke went there, along the surface (unit length;
+    /// for a flat dab across and down the texture), for tips that follow
+    /// it. Zero when it isn't known: a dab before any movement, and in
+    /// strokes from before decision 0333.
+    pub way: glam::Vec3,
+    /// Whether it is mirror painting's other side, its tip turned the
+    /// mirrored way.
+    pub mirrored: bool,
 }
 
 impl DabRecord {
@@ -63,6 +71,17 @@ impl DabRecord {
             toward: glam::Vec3::ZERO,
             radius,
             strength,
+            way: glam::Vec3::ZERO,
+            mirrored: false,
+        }
+    }
+
+    /// The same flat dab with its tip turned to `angle`, in radians (as
+    /// [`crate::flat::paint_flat_dab_turned`] takes it).
+    pub fn turned(self, angle: f32) -> Self {
+        Self {
+            way: glam::Vec2::from_angle(angle).extend(0.0),
+            ..self
         }
     }
 
@@ -104,6 +123,8 @@ pub struct StrokeRecord {
     pub tip: crate::tip::Tip,
     /// How its dabs were laid on the surface (decision 0217).
     pub alignment: crate::brush::Alignment,
+    /// Which way of working that out it was painted with (decision 0333).
+    pub laying: crate::brush::Laying,
 }
 
 impl StrokeRecord {
@@ -117,6 +138,7 @@ impl StrokeRecord {
                     && d.radius.is_finite()
                     && d.radius >= 0.0
                     && (0.0..=1.0).contains(&d.strength)
+                    && d.way.is_finite()
             })
     }
 }
@@ -553,7 +575,7 @@ mod tests {
             at: glam::Vec3::ONE,
             toward: glam::Vec3::Z,
             radius: 0.1,
-            strength: 1.0,
+            ..dab
         };
         assert_eq!(on_model.flat_uv(), None);
     }

@@ -92,6 +92,7 @@ fn dab_at(view: &View, world: Vec3, radius: f32) -> Dab {
     Dab {
         strength: 1.0,
         angle: 0.0,
+        way: Vec3::ZERO,
         seed: 0,
         screen,
         world,
@@ -601,6 +602,7 @@ fn dab_sized(view: &View, world: Vec3, world_radius: f32) -> Dab {
     Dab {
         strength: 1.0,
         angle: 0.0,
+        way: Vec3::ZERO,
         seed: 0,
         screen,
         world,

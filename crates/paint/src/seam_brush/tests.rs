@@ -81,6 +81,7 @@ fn dab(view: &View, world: Vec3, world_radius: f32) -> Dab {
         world_radius,
         strength: 1.0,
         angle: 0.0,
+        way: Vec3::ZERO,
         seed: 0,
     }
 }
@@ -118,6 +119,7 @@ fn stroked(
         let d = dab(&view, at, world_radius);
         brush.radius = d.radius;
         let job = DabJob {
+            laying: Default::default(),
             target: Target {
                 surface,
                 slots: &[0],
@@ -359,6 +361,7 @@ fn seam_brush_speed() {
                     ..Brush::default()
                 };
                 let job = DabJob {
+                    laying: Default::default(),
                     target: Target {
                         surface: &surface,
                         slots: &[0],
@@ -417,6 +420,7 @@ fn a_seam_blend_stroke_resizes_its_layer_as_a_picture() {
     let mut set = TextureSet::new(SIZE).unwrap();
     let mut layer = Layer::paint("Paint", halves());
     layer.strokes.push(Arc::new(StrokeRecord {
+        laying: Default::default(),
         kind: BrushKind::SeamBlend,
         color: [0; 4],
         hardness: 0.5,

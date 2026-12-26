@@ -9,7 +9,7 @@
 //! comes out as the layer is now (nothing imported, moved, merged or
 //! blurred since) are they trusted at the new size.
 
-use crate::brush::{Brush, BrushKind};
+use crate::brush::{Brush, BrushKind, Laying};
 use crate::follow::Shape;
 use crate::image::Image;
 use crate::set::{Content, DabRecord, Layer, StrokeRecord, TextureSet};
@@ -145,7 +145,7 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
             crate::fill::fill_triangles(&mut canvas, shape.surface, &area, &full);
         }
         for (seed, dab) in stroke.dabs.iter().enumerate() {
-            repaint_dab(&mut canvas, shape, brush, dab, seed as u32);
+            repaint_dab(&mut canvas, shape, (brush, stroke.laying), dab, seed as u32);
         }
         image = canvas.image().clone();
     }
@@ -156,7 +156,7 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
 fn repaint_dab(
     canvas: &mut StrokeCanvas,
     shape: &Shape<'_>,
-    brush: Brush,
+    (brush, laying): (Brush, Laying),
     dab: &DabRecord,
     seed: u32,
 ) {
@@ -171,13 +171,13 @@ fn repaint_dab(
             shape.slots,
             &brush,
             (centre, radius, dab.strength),
-            (0.0, seed),
+            (dab.way.truncate().to_angle(), seed),
         );
         return;
     }
     // Seen straight on from the way the camera was, one point a unit.
     let reach = (dab.radius * 4.0).max(1.0);
-    let view = flat_view(dab.at, dab.toward, reach);
+    let view = flat_view(dab.at, dab.toward, reach, dab.mirrored);
     let Some((screen, _)) = view.screen(dab.at) else {
         return;
     };
@@ -201,15 +201,18 @@ fn repaint_dab(
             world_radius: dab.radius,
             strength: dab.strength,
             angle: 0.0,
+            way: dab.way,
             seed,
         },
+        laying,
     };
     crate::stroke::paint_dabs(canvas, &[job]);
 }
 
 /// An orthographic view looking at `at` from along `toward`, one screen
-/// point a unit, `reach` units each way.
-fn flat_view(at: Vec3, toward: Vec3, reach: f32) -> View {
+/// point a unit, `reach` units each way; seen the mirrored way round for
+/// mirror painting's other side.
+fn flat_view(at: Vec3, toward: Vec3, reach: f32, mirrored: bool) -> View {
     let toward = toward.normalize_or_zero();
     let up = if toward.z.abs() < 0.9 {
         Vec3::Z
@@ -220,6 +223,7 @@ fn flat_view(at: Vec3, toward: Vec3, reach: f32) -> View {
     // Across and up on screen, and depth from the eye, each a row.
     let right = up.cross(toward).normalize_or_zero();
     let upward = toward.cross(right);
+    let right = if mirrored { -right } else { right };
     let row = |axis: Vec3, scale: f32, from: f32| (axis * scale).extend(from * scale);
     let view_projection = Mat4::from_cols(
         row(right, 1.0 / reach, -at.dot(right)),

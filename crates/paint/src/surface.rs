@@ -4,6 +4,7 @@
 //! Built from the shape as drawn, in its own space, with the same cut into
 //! triangles as drawing, picking and export ([`mesh::face_triangles`]).
 
+use crate::links::Links;
 use glam::{Vec2, Vec3};
 use mesh::Mesh;
 
@@ -30,6 +31,10 @@ pub struct PaintTriangle {
 /// The most cells the grid that finds triangles near a point may have.
 const MAX_CELLS: usize = 1 << 18;
 
+/// How far past its own box a triangle is still listed in the grid's
+/// cells, in cells.
+const CELL_SLACK: f32 = 1e-3;
+
 /// Up to this many points are looked up one by one
 /// ([`PaintSurface::closest_to_each`]).
 const ALONE: usize = 2;
@@ -52,6 +57,8 @@ pub struct PaintSurface {
     cells: [usize; 3],
     /// For each cell, its triangles' numbers.
     grid: Vec<Vec<u32>>,
+    /// Which triangles touch, worked out when first asked for.
+    links: std::sync::OnceLock<Links>,
 }
 
 impl PaintSurface {
@@ -150,6 +157,20 @@ impl PaintSurface {
                 .iter()
                 .map(|cell| size_of_val(cell.as_slice()))
                 .sum::<usize>()
+            + self.links.get().map_or(0, Links::memory_size)
+    }
+
+    /// Which of its triangles touch.
+    pub(crate) fn links(&self) -> &Links {
+        self.links.get_or_init(|| Links::of(&self.triangles))
+    }
+
+    /// Works out now what the first dab laid along the surface needs, so
+    /// that dab isn't held up: for a surface made away from the interface
+    /// thread.
+    pub fn made_ready(self) -> Self {
+        self.links();
+        self
     }
 
     fn build_grid(&mut self) {
@@ -177,8 +198,11 @@ impl PaintSurface {
             if !finite(t) {
                 continue;
             }
-            let lo = t.points[0].min(t.points[1]).min(t.points[2]);
-            let hi = t.points[0].max(t.points[1]).max(t.points[2]);
+            // A little wide, so a ray along a cell's side or a hair past a
+            // triangle's edge still finds it.
+            let slack = Vec3::splat(cell * CELL_SLACK);
+            let lo = t.points[0].min(t.points[1]).min(t.points[2]) - slack;
+            let hi = t.points[0].max(t.points[1]).max(t.points[2]) + slack;
             let (a, b) = (self.cell_of(lo), self.cell_of(hi));
             for z in a[2]..=b[2] {
                 for y in a[1]..=b[1] {
@@ -345,17 +369,83 @@ impl PaintSurface {
     }
 
     /// The nearest triangle the ray from `origin` along `direction` (in the
-    /// shape's own space) hits: how far along, and which triangle.
+    /// shape's own space) hits: how far along (in `direction`s), and which
+    /// triangle. Goes through the grid's cells the ray passes, so a dense
+    /// shape takes no longer than a light one.
     pub fn hit(&self, origin: Vec3, direction: Vec3) -> Option<(f32, usize)> {
-        let mut best: Option<(f32, usize)> = None;
-        for (i, t) in self.triangles.iter().enumerate() {
-            if let Some(d) = ray_triangle(origin, direction, &t.points)
-                && best.is_none_or(|(b, _)| d < b)
-            {
-                best = Some((d, i));
+        let slack = self.cell * CELL_SLACK;
+        let span = Vec3::new(
+            self.cells[0] as f32,
+            self.cells[1] as f32,
+            self.cells[2] as f32,
+        ) * self.cell;
+        let (mut enter, mut leave) = (0.0f32, f32::INFINITY);
+        if self.grid.is_empty() || !origin.is_finite() || !direction.is_finite() {
+            return None;
+        }
+        for k in 0..3 {
+            let (lo, hi) = (self.min[k] - slack, self.min[k] + span[k] + slack);
+            if direction[k] == 0.0 {
+                if origin[k] < lo || origin[k] > hi {
+                    return None;
+                }
+                continue;
+            }
+            let (a, b) = (
+                (lo - origin[k]) / direction[k],
+                (hi - origin[k]) / direction[k],
+            );
+            enter = enter.max(a.min(b));
+            leave = leave.min(a.max(b));
+        }
+        if enter > leave || direction == Vec3::ZERO {
+            return None;
+        }
+        let mut cell = self.cell_of(origin + direction * enter);
+        // How far along the ray each axis next crosses into another cell,
+        // and how far apart those crossings are.
+        let (mut next, mut apart) = ([f32::INFINITY; 3], [f32::INFINITY; 3]);
+        for k in 0..3 {
+            if direction[k] != 0.0 {
+                let edge = cell[k] + usize::from(direction[k] > 0.0);
+                next[k] = (self.min[k] + edge as f32 * self.cell - origin[k]) / direction[k];
+                apart[k] = self.cell / direction[k].abs();
             }
         }
-        best
+        let mut best: Option<(f32, usize)> = None;
+        loop {
+            for &i in &self.grid[self.index(cell[0], cell[1], cell[2])] {
+                let i = i as usize;
+                // Of two just as near, the first.
+                if let Some(d) = ray_triangle(origin, direction, &self.triangles[i].points)
+                    && best.is_none_or(|(b, at)| d < b || (d == b && i < at))
+                {
+                    best = Some((d, i));
+                }
+            }
+            let k = if next[0] <= next[1] && next[0] <= next[2] {
+                0
+            } else if next[1] <= next[2] {
+                1
+            } else {
+                2
+            };
+            // Nothing in the cells further on is nearer than this.
+            if best.is_some_and(|(d, _)| d <= next[k]) || !next[k].is_finite() {
+                return best;
+            }
+            if direction[k] > 0.0 {
+                cell[k] += 1;
+            } else if cell[k] > 0 {
+                cell[k] -= 1;
+            } else {
+                return best;
+            }
+            if cell[k] >= self.cells[k] {
+                return best;
+            }
+            next[k] += apart[k];
+        }
     }
 }
 
@@ -564,6 +654,54 @@ mod tests {
                 .hit(Vec3::new(0.0, -500.0, 500.0), Vec3::Y)
                 .is_none()
         );
+    }
+
+    /// What [`PaintSurface::hit`] must find, trying every triangle.
+    fn hit_of_all(surface: &PaintSurface, origin: Vec3, direction: Vec3) -> Option<(f32, usize)> {
+        let mut best: Option<(f32, usize)> = None;
+        for (i, t) in surface.triangles().iter().enumerate() {
+            if let Some(d) = ray_triangle(origin, direction, &t.points)
+                && best.is_none_or(|(b, _)| d < b)
+            {
+                best = Some((d, i));
+            }
+        }
+        best
+    }
+
+    #[test]
+    fn the_grid_finds_what_trying_every_triangle_finds() {
+        let mut seed = 7u32;
+        let mut number = move || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0
+        };
+        for kind in PrimitiveKind::ALL {
+            let surface = PaintSurface::of(&kind.standard().mesh());
+            for n in 0..400 {
+                let from = Vec3::new(number(), number(), number()) * 300.0;
+                let to = Vec3::new(number(), number(), number()) * 60.0 + Vec3::Z * 50.0;
+                let mut way = to - from;
+                // Some straight along the axes, and some from inside.
+                if n % 4 == 0 {
+                    way = Vec3::from_array([[0.0, 0.0, -1.0], [1.0, 0.0, 0.0]][n / 4 % 2]);
+                }
+                let from = if n % 3 == 0 { to } else { from };
+                assert_eq!(
+                    surface.hit(from, way),
+                    hit_of_all(&surface, from, way),
+                    "{kind:?}: from {from} along {way}"
+                );
+            }
+            // Broken rays find nothing.
+            for (from, way) in [
+                (Vec3::NAN, Vec3::X),
+                (Vec3::ZERO, Vec3::NAN),
+                (Vec3::ZERO, Vec3::ZERO),
+            ] {
+                assert_eq!(surface.hit(from, way), None);
+            }
+        }
     }
 
     #[test]
