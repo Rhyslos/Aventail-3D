@@ -1928,6 +1928,8 @@ mod menu_walk_tests;
 #[cfg(test)]
 mod mirror_tests;
 mod mirroring;
+#[cfg(test)]
+mod over_the_view_tests;
 mod pack_values;
 #[cfg(test)]
 mod pack_values_tests;
