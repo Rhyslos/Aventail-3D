@@ -19,23 +19,51 @@ use std::sync::Arc;
 /// the one after it where the surface turns away.
 pub const RINGS: usize = 2;
 
-/// What `mixed` (sRGB, straight alpha) shows laid over `base` (sRGB, 0 to
-/// 255): the layers' own sum, so a material's colour under the paint looks
-/// as a fill layer of that colour would.
-#[inline]
-pub fn over_colour(mixed: [u8; 4], base: [f32; 3]) -> [u8; 3] {
-    let a = f32::from(mixed[3]) / 255.0;
-    let mut out = [0; 3];
-    for c in 0..3 {
-        // (Never negative: adding a half and cutting off rounds it.)
-        out[c] = (base[c] * (1.0 - a) + f32::from(mixed[c]) * a + 0.5) as u8;
-    }
-    out
+/// A material's own colour, for paint to be laid over: the layers' own sum
+/// (sRGB, straight alpha), so the colour looks under the paint as a fill
+/// layer of it would. The parts that go by the paint's alpha are worked
+/// out once, as whole numbers of 2⁻²³ of a level.
+#[derive(Clone)]
+pub struct Base {
+    colour: [f32; 3],
+    /// By alpha: what shows through of the colour, with a half to round
+    /// by, and the paint's share.
+    by_alpha: Vec<([u32; 3], u32)>,
 }
 
-/// A material's colour (0 to 1) as [`over_colour`] takes it.
-pub fn base_of(colour: [f32; 3]) -> [f32; 3] {
-    colour.map(|c| c.clamp(0.0, 1.0) * 255.0)
+impl Base {
+    /// `colour`, sRGB from 0 to 1.
+    pub fn of(colour: [f32; 3]) -> Self {
+        let one = f64::from(1u32 << 23);
+        let base = colour.map(|c| f64::from(c.clamp(0.0, 1.0)) * 255.0);
+        let by_alpha = (0..=255u32)
+            .map(|a| {
+                let share = f64::from(a) / 255.0;
+                // (A hair over a half, so that a half still rounds up.)
+                let half = 0.5 + 256.0 / one;
+                let under = base.map(|c| ((c * (1.0 - share) + half) * one) as u32);
+                (under, (share * one).round() as u32)
+            })
+            .collect();
+        Self { colour, by_alpha }
+    }
+
+    /// What `mixed` paint shows over it.
+    #[inline]
+    pub fn under(&self, mixed: [u8; 4]) -> [u8; 3] {
+        let [r, g, b, a] = mixed;
+        let Some((under, share)) = self.by_alpha.get(usize::from(a)) else {
+            return [r, g, b];
+        };
+        let sum = |c: u8, under: u32| ((under + u32::from(c) * share) >> 23) as u8;
+        [sum(r, under[0]), sum(g, under[1]), sum(b, under[2])]
+    }
+}
+
+impl std::fmt::Debug for Base {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Base").field(&self.colour).finish()
+    }
 }
 
 /// The light a mixed glow gives off: its colour by how much of it there is.
@@ -49,8 +77,8 @@ pub fn lit(mixed: [u8; 4]) -> [u8; 3] {
 /// What a [`Laid`] picture is made of.
 #[derive(Debug, Clone, Copy)]
 pub enum Paint<'a> {
-    /// The mixed colour over the material's own (sRGB, 0 to 1).
-    Colour(&'a Image, [f32; 3]),
+    /// The mixed colour over the material's own.
+    Colour(&'a Image, &'a Base),
     /// Roughness, metal and height, each over its standard value, in red,
     /// green and blue.
     Surface(&'a Image, &'a Image, &'a Image),
@@ -74,7 +102,7 @@ impl<'a> Paint<'a> {
     /// this is.
     fn made_as(self) -> (u8, [u32; 3]) {
         match self {
-            Self::Colour(_, base) => (0, base.map(f32::to_bits)),
+            Self::Colour(_, base) => (0, base.colour.map(f32::to_bits)),
             Self::Surface(..) => (1, [0; 3]),
             Self::Glow(_) => (2, [0; 3]),
         }
@@ -83,7 +111,7 @@ impl<'a> Paint<'a> {
     /// What a texel shows, given what its images hold there.
     fn shows(self, [a, b, c]: [[u8; 4]; 3]) -> [u8; 3] {
         match self {
-            Self::Colour(_, base) => over_colour(a, base_of(base)),
+            Self::Colour(_, base) => base.under(a),
             Self::Surface(..) => [
                 over_standard(Channel::Roughness, a)[0],
                 over_standard(Channel::Metal, b)[0],
@@ -117,9 +145,8 @@ impl<'a> Paint<'a> {
         if let Self::Colour(mix, base) = self
             && let Some(tile) = mix.tile(index)
         {
-            let base = base_of(base);
             for (out, p) in out.chunks_exact_mut(4).zip(tile.chunks_exact(4)) {
-                let [r, g, b] = over_colour([p[0], p[1], p[2], p[3]], base);
+                let [r, g, b] = base.under([p[0], p[1], p[2], p[3]]);
                 out.copy_from_slice(&[r, g, b, 255]);
             }
             return;
@@ -308,7 +335,8 @@ impl Laid {
             for (dx, dy) in AROUND {
                 let beside = (x + dx).rem_euclid(across) + (y + dy).rem_euclid(across) * across;
                 let beside = beside as usize;
-                if !same_cover || takes_from(cover, beside, (-dx, -dy)) {
+                let gives = || holds(cover, index, (dx, dy), true);
+                if !same_cover || (holds(cover, beside, (-dx, -dy), false) && gives()) {
                     self.behind.insert(beside);
                 }
             }
@@ -334,9 +362,9 @@ const AROUND: [(i64, i64); 8] = [
     (1, -1),
 ];
 
-/// Whether tile `index` has uncovered texels close enough to the tile
-/// `towards` it to take its colours.
-fn takes_from(cover: &Coverage, index: usize, towards: (i64, i64)) -> bool {
+/// Whether tile `index` has covered (or uncovered) texels close enough to
+/// the tile `towards` it for colours to spread from the one to the other.
+fn holds(cover: &Coverage, index: usize, towards: (i64, i64), covered: bool) -> bool {
     let tile = TILE as usize;
     let columns = match towards.0 {
         -1 => (1u64 << RINGS) - 1,
@@ -350,7 +378,11 @@ fn takes_from(cover: &Coverage, index: usize, towards: (i64, i64)) -> bool {
     };
     // A texture whose last tiles are cut off reads on past them.
     let cut = !cover.size().is_multiple_of(TILE);
-    cut || rows.any(|y| !cover.row(index, y) & columns != 0)
+    let bits = |y: usize| {
+        let row = cover.row(index, y);
+        if covered { row } else { !row }
+    };
+    cut || rows.any(|y| bits(y) & columns != 0)
 }
 
 /// A tile laid, and for one covered all over, or not at all with nothing

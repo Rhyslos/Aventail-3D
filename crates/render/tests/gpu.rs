@@ -1302,7 +1302,8 @@ fn nothing_round_the_uv_pieces_shows_from_near_or_far() {
                 }
             }
         }
-        let paint = paint::laid::Paint::Colour(&image, [0.1, 0.2, 0.9]);
+        let base = paint::laid::Base::of([0.1, 0.2, 0.9]);
+        let paint = paint::laid::Paint::Colour(&image, &base);
         let laid = paint::Laid::of(paint, Some(&std::sync::Arc::new(cover))).unwrap();
         let pieces = laid.image().to_rgba();
         let all = [230u8, 110, 20, 255].repeat((size * size) as usize);

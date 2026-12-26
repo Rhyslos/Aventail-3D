@@ -1,5 +1,5 @@
 use super::*;
-use paint::laid::{Laid, Paint};
+use paint::laid::{Base, Laid, Paint};
 use paint::{Composite, Layer};
 
 impl Composites {
@@ -15,7 +15,8 @@ const BARE: [u8; 4] = [187, 187, 189, 255];
 /// `set` mixed and laid over the standard material's colour afresh.
 fn exact(set: &TextureSet) -> Image {
     let mix = Composite::of(set).unwrap();
-    let paint = Paint::Colour(mix.image(), scene::Material::standard().color);
+    let base = Base::of(scene::Material::standard().color);
+    let paint = Paint::Colour(mix.image(), &base);
     Laid::of(paint, None).unwrap().image().clone()
 }
 

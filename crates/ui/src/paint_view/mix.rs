@@ -4,7 +4,7 @@
 //! ([decision 0334](../../../../docs/decisions/0334-paint-has-one-colour-everywhere.md)).
 
 use super::{Guide, RealismMaps, guide_tile, same_tile, uses_realism};
-use paint::laid::{Laid, Paint};
+use paint::laid::{Base, Laid, Paint};
 use paint::{Channel, Composite, Coverage, Image, MixWork, TextureSet};
 use std::sync::Arc;
 
@@ -79,7 +79,8 @@ impl Mix {
         let tiles = set.size.div_ceil(paint::TILE).pow(2) as usize;
         let made = if new_guide { tiles } else { work.tiles };
         for (i, colour) in wanted.colours.iter().enumerate() {
-            let paint = Paint::Colour(self.colour.image(), *colour);
+            let base = Base::of(*colour);
+            let paint = Paint::Colour(self.colour.image(), &base);
             let laid = self.laid.get(i).map_or(tiles, |laid| {
                 laid.work_to(paint, wanted.cover.as_ref(), made)
             });
@@ -129,7 +130,7 @@ impl Mix {
             .as_ref()
             .map_or(self.colour.image(), |g| &g.image);
         for (laid, colour) in self.laid.iter_mut().zip(&wanted.colours) {
-            laid.update_while(Paint::Colour(mixed, *colour), cover, go_on);
+            laid.update_while(Paint::Colour(mixed, &Base::of(*colour)), cover, go_on);
         }
         if !uses_realism(set) {
             self.channels = None;

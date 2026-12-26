@@ -365,39 +365,53 @@ fn halved(rgba: &[u8], side: u32) -> Vec<u8> {
 /// alike where none does.
 fn halve(source: &[u8], side: u32, target: &mut [u8], [x0, y0, x1, y1]: [u32; 4]) {
     let half = (side / 2).max(1);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let (mut counted, mut plain, mut alpha, mut n) = ([0u32; 3], [0u32; 3], 0, 0);
-            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                let (sx, sy) = (x * 2 + dx, y * 2 + dy);
-                if sx >= side || sy >= side {
-                    continue;
-                }
-                let at = ((sy * side + sx) * 4) as usize;
-                let Some(&[r, g, b, a]) = source.get(at..at + 4) else {
-                    continue;
-                };
-                let a = u32::from(a);
-                for (c, value) in [r, g, b].map(u32::from).into_iter().enumerate() {
-                    counted[c] += value * a;
-                    plain[c] += value;
-                }
-                alpha += a;
-                n += 1;
-            }
-            let n = n.max(1);
-            let [r, g, b] = match alpha {
-                0 => plain.map(|v| (v + n / 2) / n),
-                _ => counted.map(|v| (v + alpha / 2) / alpha),
-            };
-            let at = ((y * half + x) * 4) as usize;
-            // Rounded up: a pixel counts however little of it is covered.
-            let pixel = [r as u8, g as u8, b as u8, alpha.div_ceil(n) as u8];
-            if let Some(to) = target.get_mut(at..at + 4) {
-                to.copy_from_slice(&pixel);
-            }
+    if side == 1 {
+        return target.copy_from_slice(source);
+    }
+    let (from, to) = (side as usize * 4, half as usize * 4);
+    let (left, right) = (x0 as usize, x1 as usize);
+    for y in y0 as usize..y1 as usize {
+        let row = |y: usize| source.get(y * from + left * 8..y * from + right * 8);
+        let (Some(above), Some(below)) = (row(y * 2), row(y * 2 + 1)) else {
+            return;
+        };
+        let Some(out) = target.get_mut(y * to + left * 4..y * to + right * 4) else {
+            return;
+        };
+        for ((out, a), b) in out
+            .chunks_exact_mut(4)
+            .zip(above.chunks_exact(8))
+            .zip(below.chunks_exact(8))
+        {
+            out.copy_from_slice(&together([
+                [a[0], a[1], a[2], a[3]],
+                [a[4], a[5], a[6], a[7]],
+                [b[0], b[1], b[2], b[3]],
+                [b[4], b[5], b[6], b[7]],
+            ]));
         }
     }
+}
+
+/// Four pixels made into one.
+#[inline]
+fn together(four: [[u8; 4]; 4]) -> [u8; 4] {
+    let alpha: u32 = four.iter().map(|p| u32::from(p[3])).sum();
+    let mut out = [0; 4];
+    if alpha == 0 || alpha == 4 * 255 {
+        for (c, out) in out.iter_mut().take(3).enumerate() {
+            let sum: u32 = four.iter().map(|p| u32::from(p[c])).sum();
+            *out = ((sum + 2) / 4) as u8;
+        }
+    } else {
+        for (c, out) in out.iter_mut().take(3).enumerate() {
+            let sum: u32 = four.iter().map(|p| u32::from(p[c]) * u32::from(p[3])).sum();
+            *out = ((sum + alpha / 2) / alpha) as u8;
+        }
+    }
+    // Rounded up: a pixel counts however little of it is covered.
+    out[3] = alpha.div_ceil(4) as u8;
+    out
 }
 
 /// Gives each pixel of a smaller copy (`side` across) between `x0`, `y0`

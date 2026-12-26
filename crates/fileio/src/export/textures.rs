@@ -545,13 +545,13 @@ fn mixed_height(set: &paint::TextureSet) -> Option<paint::Image> {
 }
 
 /// `image`'s pixels laid over `colour` (sRGB 0 to 1): opaque, as the
-/// views show the material ([`paint::laid::over_colour`]).
+/// views show the material ([`paint::laid::Base`]).
 pub(crate) fn flatten(image: &paint::Image, colour: [f32; 3]) -> Vec<u8> {
-    let base = paint::laid::base_of(colour);
+    let base = paint::laid::Base::of(colour);
     let mut out = image.to_rgba();
     for pixel in out.chunks_exact_mut(4) {
         let mixed = [pixel[0], pixel[1], pixel[2], pixel[3]];
-        let [r, g, b] = paint::laid::over_colour(mixed, base);
+        let [r, g, b] = base.under(mixed);
         pixel.copy_from_slice(&[r, g, b, 255]);
     }
     out

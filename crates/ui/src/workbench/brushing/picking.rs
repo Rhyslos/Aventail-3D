@@ -4,7 +4,7 @@ use super::super::Workbench;
 use super::uv_at;
 use crate::drawing::SceneDrawing;
 use glam::Vec2;
-use paint::laid::{base_of, over_colour};
+use paint::laid::Base;
 use scene::ObjectId;
 
 impl Workbench {
@@ -47,7 +47,7 @@ impl Workbench {
             .get(slot as usize)
             .or(list.first())
             .map_or([0.5; 3], |m| m.color);
-        let base = base_of(own);
+        let base = Base::of(own);
         let mut sum = [0u32; 3];
         let mut count = 0;
         if let Some(set) = scene.paint().set(&material)
@@ -65,7 +65,7 @@ impl Workbench {
                 }
                 let at = |v: i64| v.rem_euclid(size) as u32;
                 let mixed = paint::composite::pixel_at(set, at(x + dx), at(y + dy));
-                for (sum, c) in sum.iter_mut().zip(over_colour(mixed, base)) {
+                for (sum, c) in sum.iter_mut().zip(base.under(mixed)) {
                     *sum += u32::from(c);
                 }
                 count += 1;
@@ -74,7 +74,7 @@ impl Workbench {
         let colour: [u8; 3] = if count > 0 {
             sum.map(|v| ((v + count / 2) / count) as u8)
         } else {
-            over_colour([0; 4], base)
+            base.under([0; 4])
         };
         if std::mem::take(&mut self.brushing.picking_for_swatch) {
             // For the layer's swatch whose Pick was clicked.

@@ -12,6 +12,7 @@
 //! every shown object that uses it.
 
 mod on_the_model;
+mod own_layer;
 mod picking;
 
 pub(super) use on_the_model::view_of;
@@ -64,6 +65,11 @@ const SEAM_BRUSH_ON_THE_MODEL: &str = crate::text!(
     "The seam blend brush works on the model, where each dab reaches both sides of a seam: \
      stroke along a seam in the 3D view."
 );
+
+/// Said when the layer a stroke paints on goes away under it, or the
+/// texture's size changes (a script, say).
+const LAYER_GONE: &str =
+    crate::text!("The stroke stopped: the layer it was painting on has changed or is gone.");
 
 /// How far a stroke goes, in points, before a tip that follows it knows
 /// which way it lies.
@@ -194,8 +200,8 @@ enum LastEnd {
 #[derive(Debug)]
 struct BrushSession {
     material: String,
-    layer: paint::LayerPath,
-    set: TextureSet,
+    /// The layer it paints on.
+    own: own_layer::OwnLayer,
     canvas: StrokeCanvas,
     /// Where it is painted: on the model in a 3D view, or flat in the UV
     /// Editor.
@@ -223,13 +229,9 @@ struct BrushSession {
     key: u64,
     /// The stroke as painted so far, kept with the layer (decision 0179).
     record: paint::StrokeRecord,
-    /// The layer's strokes before this one.
-    strokes_before: Vec<Arc<paint::StrokeRecord>>,
     /// Whether anything has been painted yet (the record is kept with the
     /// layer when the stroke ends, only then).
     painted: bool,
-    /// Whether it paints the layer's mask (decision 0182).
-    on_mask: bool,
     /// Paint or erase: the brush's, or erasing with a pen's eraser end
     /// (decision 0184).
     kind: BrushKind,
@@ -931,18 +933,14 @@ impl Workbench {
         if !session.painted {
             return Some(session);
         }
-        let record = Arc::new(session.record.clone());
-        if let Some(layer) = session.set.layer_mut(&session.layer) {
-            let mut strokes = session.strokes_before.clone();
-            strokes.push(record);
-            match (&mut layer.mask, session.on_mask) {
-                (Some(mask), true) => mask.strokes = strokes,
-                _ => layer.strokes = strokes,
-            }
-        }
+        let now = self.document.scene().paint().set(&session.material);
+        let Some(set) = session.painted_into(now, true) else {
+            // The layer went away meanwhile, and what was painted with it.
+            return Some(session);
+        };
         let command = scene::Command::SetTextureSet {
             material: session.material.clone(),
-            set: Some(session.set.clone()),
+            set: Some(set),
         };
         if let Err(why) =
             self.document
@@ -1233,6 +1231,7 @@ impl Workbench {
         let paintable = |l: &Layer| on_mask || (l.image().is_some() && !l.is_made());
         let erases = self.pen().is_some_and(|p| p.eraser)
             || self.attributes.brush.brush.kind == BrushKind::Erase;
+        let mut new = None;
         let layer =
             match target.filter(|p| set.layer(p).is_some_and(paintable)) {
                 Some(path) => path,
@@ -1248,7 +1247,9 @@ impl Workbench {
                 }
                 None => {
                     let above = self.paint_layers.active(&material, &set);
-                    match set.add_paint_layer(tr("Paint"), above.as_deref()) {
+                    let path = set.add_paint_layer(tr("Paint"), above.as_deref());
+                    new = Some(above);
+                    match path {
                         Some(path) => path,
                         None => return false,
                     }
@@ -1259,13 +1260,14 @@ impl Workbench {
         let Some(chosen) = set.layer(&layer) else {
             return false;
         };
-        let (image, strokes_before) = match (&chosen.mask, on_mask) {
-            (Some(mask), true) => (mask.image.clone(), mask.strokes.clone()),
+        let image = match (&chosen.mask, on_mask) {
+            (Some(mask), true) => mask.image.clone(),
             _ => match chosen.image() {
-                Some(image) => (image.clone(), chosen.strokes.clone()),
+                Some(image) => image.clone(),
                 None => return false,
             },
         };
+        let own = own_layer::OwnLayer::at(layer, on_mask, image.clone(), new);
         let mut brush = self.attributes.brush.brush;
         let pen_erases = self.pen().is_some_and(|p| p.eraser);
         // The realism channels painted with the colour (decision 0207):
@@ -1369,8 +1371,7 @@ impl Workbench {
         self.brushing.strokes += 1;
         self.brushing.session = Some(BrushSession {
             material,
-            layer,
-            set,
+            own,
             canvas,
             place,
             last: at,
@@ -1381,9 +1382,7 @@ impl Workbench {
             scale: self.brushing.last_scale.unwrap_or((1.0, None)),
             key: STROKE_KEYS | self.brushing.strokes,
             record,
-            strokes_before,
             painted: false,
-            on_mask,
             filled: Default::default(),
             kind: brush.kind,
             pressure: pen.map(|p| p.pressure),
@@ -1553,30 +1552,16 @@ impl Workbench {
                 self.note = None;
             }
         }
-        if let Some(layer) = session.set.layer_mut(&session.layer) {
-            // The stroke's record joins the layer's when the stroke ends
-            // (`end_stroke`): copying the record, which grows with every
-            // dab, on every move made long strokes slower and slower (a
-            // review found it).
-            match (&mut layer.mask, session.on_mask) {
-                (Some(mask), true) => {
-                    mask.image = session.canvas.image().clone();
-                }
-                _ => {
-                    if let Some(image) = layer.image_mut() {
-                        *image = session.canvas.image().clone();
-                    }
-                    for (channel, canvas, _) in &session.channels {
-                        *layer.channels.get_mut(*channel) =
-                            Some(paint::ChannelPart::Paint(canvas.image().clone()));
-                    }
-                }
-            }
-        }
         let label = session_label(session);
+        let now = self.document.scene().paint().set(&session.material);
+        let Some(set) = session.painted_into(now, false) else {
+            self.note = Some(tr(LAYER_GONE).to_string());
+            self.brushing.session = None;
+            return;
+        };
         let command = scene::Command::SetTextureSet {
             material: session.material.clone(),
-            set: Some(session.set.clone()),
+            set: Some(set),
         };
         let key = session.key;
         if let Err(why) = self.document.execute_labelled(command, label, Some(key)) {

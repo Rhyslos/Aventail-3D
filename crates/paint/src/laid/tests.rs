@@ -83,7 +83,7 @@ fn paint_is_laid_on_and_its_edges_spread_as_by_hand() {
         let images = [0; 3].map(|_| noisy(&mut rng, 256));
         let cover = pieces(&mut rng, 256);
         for paint in [
-            Paint::Colour(&images[0], [0.735, 0.2, 0.0]),
+            Paint::Colour(&images[0], &Base::of([0.735, 0.2, 0.0])),
             Paint::Surface(&images[0], &images[1], &images[2]),
             Paint::Glow(&images[0]),
         ] {
@@ -101,7 +101,7 @@ fn a_change_lays_only_what_it_reaches_and_ends_the_same() {
     let mut rng = Rng(11);
     let mut image = noisy(&mut rng, 512);
     let mut cover = pieces(&mut rng, 512);
-    let base = [0.5, 0.6, 0.7];
+    let base = &Base::of([0.5, 0.6, 0.7]);
     let mut laid = Laid::of(Paint::Colour(&image, base), Some(&cover)).unwrap();
     for round in 0..30 {
         let before = laid.image().clone();
@@ -133,12 +133,13 @@ fn a_change_lays_only_what_it_reaches_and_ends_the_same() {
 #[test]
 fn unpainted_tiles_are_shared_and_show_the_material() {
     let image = Image::new(1024).unwrap();
-    let laid = Laid::of(Paint::Colour(&image, [1.0, 0.0, 0.5]), None).unwrap();
+    let laid = Laid::of(Paint::Colour(&image, &Base::of([1.0, 0.0, 0.5])), None).unwrap();
     assert_eq!(laid.image().pixel(700, 3), [255, 0, 128, 255]);
     assert_eq!(laid.memory_size(), 0, "one tile for all");
     // Another base colour: every tile again.
     let mut laid = laid;
-    let paint = Paint::Colour(&image, [0.0; 3]);
+    let base = Base::of([0.0; 3]);
+    let paint = Paint::Colour(&image, &base);
     assert_eq!(laid.work_to(paint, None, 0), 256);
     laid.update_while(paint, None, &|| true);
     assert_eq!(laid.image().pixel(700, 3), [0, 0, 0, 255]);
@@ -148,9 +149,9 @@ fn unpainted_tiles_are_shared_and_show_the_material() {
 fn half_covered_paint_is_mixed_as_the_layers_mix() {
     // The painter's review (R2): 20 over 187 at a quarter, a half and
     // three quarters came out 165, 138 and 101 in the view.
-    let base = [187.0; 3];
+    let base = Base::of([187.0 / 255.0; 3]);
     for (alpha, shown) in [(64, 145), (128, 103), (191, 62), (0, 187), (255, 20)] {
-        assert_eq!(over_colour([20, 20, 20, alpha], base), [shown; 3]);
+        assert_eq!(base.under([20, 20, 20, alpha]), [shown; 3]);
         // As a fill layer of the material's colour under it would look.
         let mut set = crate::TextureSet::new(64).unwrap();
         set.layers = vec![
@@ -160,6 +161,27 @@ fn half_covered_paint_is_mixed_as_the_layers_mix() {
         let mixed = crate::composite::pixel_at(&set, 1, 1);
         assert!(mixed[0].abs_diff(shown) <= 1, "{mixed:?} for {shown}");
     }
+}
+
+#[test]
+fn the_sum_is_the_one_the_export_always_wrote() {
+    // In decimals, as it was: never more than a hair's rounding apart.
+    let mut apart = 0;
+    for colour in [[0.735, 0.735, 0.74], [1.0, 0.0, 0.5], [0.123, 0.456, 0.789]] {
+        let base = Base::of(colour);
+        for a in 0..=255u8 {
+            for p in 0..=255u8 {
+                let shown = base.under([p, p, p, a]);
+                for c in 0..3 {
+                    let k = f32::from(a) / 255.0;
+                    let was = (colour[c] * 255.0 * (1.0 - k) + f32::from(p) * k).round() as u8;
+                    assert!(shown[c].abs_diff(was) <= 1);
+                    apart += usize::from(shown[c] != was);
+                }
+            }
+        }
+    }
+    assert!(apart < 200, "{apart} of 589,824 differ");
 }
 
 #[test]
@@ -173,7 +195,8 @@ fn textures_of_odd_sizes_are_laid_within_their_edges() {
         Vec2::new(0.9, 0.9),
     ]);
     let cover = Arc::new(cover);
-    let paint = Paint::Colour(&image, [0.5; 3]);
+    let base = Base::of([0.5; 3]);
+    let paint = Paint::Colour(&image, &base);
     let laid = Laid::of(paint, Some(&cover)).unwrap();
     assert!(laid.image().to_rgba() == by_hand(paint, &cover));
     // Nothing is written past the texture's edge.
@@ -190,7 +213,7 @@ fn laid_speed() {
     for size in [2048, 4096] {
         let mut image = noisy(&mut rng, size);
         let cover = pieces(&mut rng, size);
-        let base = [0.7; 3];
+        let base = &Base::of([0.7; 3]);
         let time = |what: &str, work: &mut dyn FnMut()| {
             let start = std::time::Instant::now();
             work();
@@ -203,6 +226,28 @@ fn laid_speed() {
         let mut laid = Laid::empty(size).unwrap();
         time("all", &mut || {
             laid.update_while(Paint::Colour(&image, base), Some(&cover), &|| true);
+        });
+        time("one tile's colours, 1000 times", &mut || {
+            let (base, mut out) = (Base::of([0.7; 3]), vec![0; TILE_BYTES]);
+            for _ in 0..1000 {
+                Paint::Colour(&image, &base).fill(std::hint::black_box(0), &mut out);
+            }
+        });
+        time("one tile laid, 1000 times", &mut || {
+            let base = Base::of([0.7; 3]);
+            for _ in 0..1000 {
+                std::hint::black_box(lay_tile(Paint::Colour(&image, &base), None, 0));
+            }
+        });
+        time("one tile laid by an edge, 1000 times", &mut || {
+            let base = Base::of([0.7; 3]);
+            let index = (0..cover.size() as usize)
+                .find(|i| (0..64).any(|y| ![0, u64::MAX].contains(&cover.row(*i, y))))
+                .unwrap();
+            for _ in 0..1000 {
+                let paint = Paint::Colour(&image, &base);
+                std::hint::black_box(lay_tile(paint, Some(&cover), index));
+            }
         });
         for y in 0..200 {
             for x in 0..200 {
