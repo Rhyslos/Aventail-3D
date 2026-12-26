@@ -20,6 +20,7 @@ pub mod lighting;
 mod links;
 pub mod material_fill;
 pub mod palette;
+mod reading;
 pub mod resize;
 pub mod seam_blend;
 pub mod seam_brush;

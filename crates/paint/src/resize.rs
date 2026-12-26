@@ -4,110 +4,270 @@
 //! is resized as a picture (averaged when smaller, smoothly enlarged when
 //! bigger).
 //!
-//! Whether a layer can be painted again is found out by doing it: its
-//! strokes are painted again at the old size first, and only if that
-//! comes out as the layer is now (nothing imported, moved, merged or
-//! blurred since) are they trusted at the new size.
+//! Where a layer can be painted again is found out by doing it: its
+//! strokes are painted again at the old size first, and only where that
+//! comes out as the layer is now (nothing hid the paint, nothing was
+//! moved, merged or blurred since) are they trusted at the new size. The
+//! rest of the layer is resized as a picture, texel by texel, so a resize
+//! never shows what wasn't there ([decision 0335](../../../docs/decisions/0335-paint-is-never-lost.md)).
 
 use crate::brush::{Brush, BrushKind, Laying};
+use crate::coverage::Coverage;
 use crate::follow::Shape;
-use crate::image::Image;
+use crate::image::{Image, TILE, TILE_BYTES};
+use crate::reading::{Place, average, covered_by, sample};
 use crate::set::{Content, DabRecord, Layer, StrokeRecord, TextureSet};
 use crate::stroke::{Dab, DabJob, StrokeCanvas, Target, View};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
 
 /// `set` at `size` pixels across, painted on `shapes` (the objects using
-/// its material): each paint layer and mask painted again from its
-/// strokes where that gives what it shows now, otherwise resized as a
-/// picture. `None` for a size out of range.
+/// its material): each paint layer and mask painted again from its strokes
+/// where that gives what it shows now, and resized as a picture elsewhere.
+/// `None` for a size out of range.
 pub fn resized(set: &TextureSet, size: u32, shapes: &[Shape<'_>]) -> Option<TextureSet> {
     // Each part named: a new one can't be left behind (the glow's
     // brightness was, until the December 2026 review).
     let TextureSet {
-        size: _,
+        size: was,
         layers,
         realism,
         glow_strength,
     } = set;
     let empty = TextureSet::new(size)?;
+    let to = To {
+        size: empty.size,
+        shapes,
+        cover: covered_by(shapes, *was),
+    };
     Some(TextureSet {
         size: empty.size,
         layers: layers
             .iter()
-            .map(|layer| resize_layer(layer, size, shapes))
+            .map(|layer| to.layer(layer))
             .collect::<Option<Vec<_>>>()?,
         realism: *realism,
         glow_strength: *glow_strength,
     })
 }
 
-fn resize_layer(layer: &Layer, size: u32, shapes: &[Shape<'_>]) -> Option<Layer> {
-    let mut out = layer.clone();
-    match &layer.content {
-        Content::Paint(image) => {
-            out.content = Content::Paint(resize_image(image, &layer.strokes, size, shapes)?);
-        }
-        Content::Group(children) => {
-            out.content = Content::Group(
-                children
-                    .iter()
-                    .map(|c| resize_layer(c, size, shapes))
-                    .collect::<Option<Vec<_>>>()?,
-            );
-        }
-        Content::Fill(_) => {}
-    }
-    if let (Some(mask), Some(was)) = (&mut out.mask, &layer.mask) {
-        mask.image = resize_image(&was.image, &was.strokes, size, shapes)?;
-    }
-    // Realism channels are resized as pictures (decision 0207).
-    for image in out.channels.images_mut() {
-        if image.size() != size {
-            *image = resample(image, size)?;
-        }
-    }
-    Some(out)
+/// What a set is resized to, and what it lies on.
+struct To<'a> {
+    size: u32,
+    shapes: &'a [Shape<'a>],
+    /// What the shapes' pieces cover, at the old size.
+    cover: Option<Coverage>,
 }
 
-/// `image` at `size`: painted again from `strokes` if they make it,
-/// else resized as a picture.
-fn resize_image(
-    image: &Image,
-    strokes: &[Arc<StrokeRecord>],
-    size: u32,
-    shapes: &[Shape<'_>],
-) -> Option<Image> {
-    if image.size() == size {
-        return Some(image.clone());
+impl To<'_> {
+    fn layer(&self, layer: &Layer) -> Option<Layer> {
+        let mut out = layer.clone();
+        match &layer.content {
+            Content::Paint(image) => {
+                out.content = Content::Paint(self.image(image, &layer.strokes)?);
+            }
+            Content::Group(children) => {
+                let children = children.iter().map(|c| self.layer(c));
+                out.content = Content::Group(children.collect::<Option<Vec<_>>>()?);
+            }
+            Content::Fill(_) => {}
+        }
+        if let (Some(mask), Some(was)) = (&mut out.mask, &layer.mask) {
+            mask.image = self.image(&was.image, &was.strokes)?;
+        }
+        // Realism channels are resized as pictures (decision 0207).
+        for image in out.channels.images_mut() {
+            if image.size() != self.size {
+                *image = self.image(image, &[])?;
+            }
+        }
+        Some(out)
     }
-    if let Some(again) = repaint_if_same(image, strokes, size, shapes) {
-        return Some(again);
+
+    /// `image` at the new size: painted again from `strokes` where they
+    /// make what it shows, else as a picture.
+    fn image(&self, image: &Image, strokes: &[Arc<StrokeRecord>]) -> Option<Image> {
+        if image.size() == self.size {
+            return Some(image.clone());
+        }
+        let cover = self.cover.as_ref().filter(|c| c.size() == image.size());
+        let again = self.painted_again(image, strokes);
+        let mut out = Image::new(self.size)?;
+        let ratio = image.size() as f32 / self.size as f32;
+        for index in 0..out.tile_count() {
+            let (x0, y0, w, h) = out.tile_area(index);
+            let old = |v: u32| v as f32 * ratio;
+            // The old texels a part of the new image stands for.
+            let area = |x: u32, y: u32, w: u32, h: u32| {
+                let first = [old(x), old(y)].map(|v| v.floor() as u32);
+                let end = [old(x + w), old(y + h)].map(|v| v.ceil() as u32);
+                [first[0], first[1], end[0], end[1]]
+            };
+            let wrong = |area: [u32; 4]| again.as_ref().is_none_or(|(_, w)| w.any(area));
+            let whole = area(x0, y0, w, h);
+            if !wrong(whole) {
+                let crisp = again.as_ref().and_then(|(crisp, _)| crisp.tile(index));
+                out.set_tile(index, crisp.cloned());
+                continue;
+            }
+            // (Reading smoothly reaches a texel further.)
+            let bare = is_empty_around(image, whole);
+            let mut tile = vec![0; TILE_BYTES];
+            for y in 0..h {
+                for x in 0..w {
+                    let (px, py) = (x0 + x, y0 + y);
+                    let pixel = match &again {
+                        Some((crisp, wrong)) if !wrong.any(area(px, py, 1, 1)) => {
+                            crisp.pixel(px, py)
+                        }
+                        _ if bare => continue,
+                        _ => resampled(image, cover, ratio, (px, py)),
+                    };
+                    let at = ((y * TILE + x) * 4) as usize;
+                    tile[at..at + 4].copy_from_slice(&pixel);
+                }
+            }
+            let painted = tile.iter().skip(3).step_by(4).any(|a| *a != 0);
+            out.set_tile(index, painted.then(|| Arc::new(tile)));
+        }
+        Some(out)
     }
-    resample(image, size)
+
+    /// `strokes` painted again at the new size, and where painting them
+    /// again at the image's own size doesn't give the image.
+    fn painted_again(
+        &self,
+        image: &Image,
+        strokes: &[Arc<StrokeRecord>],
+    ) -> Option<(Image, Wrong)> {
+        // Dabs are in one object's own space: with several objects sharing
+        // the material, which one is unknown.
+        let [shape] = self.shapes else {
+            return None;
+        };
+        if strokes.is_empty() || image.is_empty() {
+            return None;
+        }
+        let wrong = Wrong::of(&repaint(strokes, image.size(), shape)?, image)?;
+        Some((repaint(strokes, self.size, shape)?, wrong))
+    }
 }
 
-/// `strokes` painted again at `size`, if painting them again at the
-/// image's own size gives the image.
-fn repaint_if_same(
-    image: &Image,
-    strokes: &[Arc<StrokeRecord>],
+/// Whether nothing is painted in or beside the texels from column
+/// `area[0]` and row `area[1]` up to `area[2]` and `area[3]`.
+fn is_empty_around(image: &Image, [x0, y0, x1, y1]: [u32; 4]) -> bool {
+    let across = image.tiles_across();
+    let tiles = |from: u32, to: u32| from.saturating_sub(1) / TILE..=(to / TILE).min(across - 1);
+    tiles(y0, y1).all(|y| tiles(x0, x1).all(|x| image.tile((y * across + x) as usize).is_none()))
+}
+
+/// How far apart a texel painted again may be from what is there: what
+/// rounding twice gives.
+const SAME: i32 = 4;
+
+/// How far round a texel that came out wrong the strokes aren't trusted
+/// either: what is painted between the texels there isn't known.
+const ROUND_IT: u32 = 2;
+
+/// The texels where strokes painted again aren't what is there, and those
+/// close to them: a bit each, row by row.
+struct Wrong {
     size: u32,
-    shapes: &[Shape<'_>],
-) -> Option<Image> {
-    // Dabs are in one object's own space: with several objects sharing
-    // the material, which one is unknown.
-    let [shape] = shapes else {
-        return None;
-    };
-    if strokes.is_empty() || image.is_empty() {
-        return None;
+    across: usize,
+    words: Vec<u64>,
+}
+
+impl Wrong {
+    /// Where `again` isn't `there`; `None` when that is all of the paint.
+    fn of(again: &Image, there: &Image) -> Option<Self> {
+        let size = there.size();
+        let across = there.tiles_across() as usize;
+        let mut words = vec![0u64; across * size as usize];
+        let mut right = false;
+        let empty = [0u8; TILE_BYTES];
+        for (index, (a, b)) in again.tiles().iter().zip(there.tiles()).enumerate() {
+            if a.is_none() && b.is_none() {
+                continue;
+            }
+            let (column, row) = (index % across, index / across * TILE as usize);
+            let a = a.as_deref().map_or(&empty[..], |v| &v[..]);
+            let b = b.as_deref().map_or(&empty[..], |v| &v[..]);
+            let rows = a.chunks_exact(TILE as usize * 4);
+            for (y, (a, b)) in rows.zip(b.chunks_exact(TILE as usize * 4)).enumerate() {
+                let Some(word) = words.get_mut((row + y) * across + column) else {
+                    break;
+                };
+                for (x, (p, q)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+                    if differ(p, q) {
+                        *word |= 1 << x;
+                    } else {
+                        right |= q[3] > 0;
+                    }
+                }
+            }
+        }
+        right.then(|| {
+            let mut wrong = Self {
+                size,
+                across,
+                words,
+            };
+            (0..ROUND_IT).for_each(|_| wrong.grow());
+            wrong
+        })
     }
-    let again = repaint(strokes, image.size(), shape)?;
-    if !alike(&again, image) {
-        return None;
+
+    /// Takes in the texels beside those already wrong.
+    fn grow(&mut self) {
+        let across = self.across;
+        let mut wide = self.words.clone();
+        for (row, out) in self
+            .words
+            .chunks_exact(across)
+            .zip(wide.chunks_exact_mut(across))
+        {
+            for x in 0..across {
+                let left = if x > 0 { row[x - 1] >> 63 } else { 0 };
+                let right = row.get(x + 1).map_or(0, |r| r << 63);
+                out[x] = row[x] | row[x] << 1 | row[x] >> 1 | left | right;
+            }
+        }
+        for y in 0..self.size as usize {
+            for x in 0..across {
+                let above = y.checked_sub(1).map_or(0, |y| wide[y * across + x]);
+                let below = wide.get((y + 1) * across + x).copied().unwrap_or(0);
+                self.words[y * across + x] = wide[y * across + x] | above | below;
+            }
+        }
     }
-    repaint(strokes, size, shape)
+
+    /// Whether any texel from `x0`, `y0` up to `x1`, `y1` is wrong.
+    fn any(&self, [x0, y0, x1, y1]: [u32; 4]) -> bool {
+        let (x1, y1) = (x1.min(self.size), y1.min(self.size));
+        if x0 >= x1 {
+            return false;
+        }
+        (y0..y1).any(|y| {
+            (x0 / TILE..=(x1 - 1) / TILE).any(|tile| {
+                let left = tile * TILE;
+                let from = x0.max(left) - left;
+                let to = (x1 - 1 - left).min(TILE - 1);
+                let bits = (u64::MAX << from) & (u64::MAX >> (TILE - 1 - to));
+                self.words[y as usize * self.across + tile as usize] & bits != 0
+            })
+        })
+    }
+}
+
+/// Whether two texels show something else: by their paint, and by the
+/// colours as far as there is paint.
+fn differ(p: &[u8], q: &[u8]) -> bool {
+    let (a, b) = (i32::from(p[3]), i32::from(q[3]));
+    if p == q || (a == 0 && b == 0) {
+        return false;
+    }
+    let laid = |c: u8, a: i32| i32::from(c) * a / 255;
+    (a - b).abs() > SAME || (0..3).any(|c| (laid(p[c], a) - laid(q[c], b)).abs() > SAME)
 }
 
 /// `strokes` painted on an empty image `size` pixels across, on `shape`;
@@ -241,87 +401,26 @@ fn flat_view(at: Vec3, toward: Vec3, reach: f32, mirrored: bool) -> View {
     }
 }
 
-/// Whether two images of one size show the same, give or take what
-/// painting again from kept numbers changes: nearly every texel within a
-/// few levels.
-fn alike(a: &Image, b: &Image) -> bool {
-    if a.size() != b.size() {
-        return false;
-    }
-    let (mut painted, mut off) = (0usize, 0usize);
-    for (ta, tb) in a.tiles().iter().zip(b.tiles()) {
-        match (ta, tb) {
-            (None, None) => continue,
-            (Some(x), Some(y)) if Arc::ptr_eq(x, y) => continue,
-            _ => {}
-        }
-        let empty = [0u8; crate::TILE_BYTES];
-        let x = ta.as_deref().map_or(&empty[..], |v| &v[..]);
-        let y = tb.as_deref().map_or(&empty[..], |v| &v[..]);
-        for (p, q) in x.chunks_exact(4).zip(y.chunks_exact(4)) {
-            if p[3] == 0 && q[3] == 0 {
-                continue;
-            }
-            painted += 1;
-            let far = (0..4).any(|c| p[c].abs_diff(q[c]) > 24);
-            off += usize::from(far);
-        }
-    }
-    off * 100 <= painted
-}
-
-/// `image` resized to `size` as a picture: each new texel the average of
-/// the old ones it covers when smaller, read smoothly when bigger
-/// (weighted by coverage either way).
-pub fn resample(image: &Image, size: u32) -> Option<Image> {
-    let mut out = Image::new(size)?;
-    let ratio = image.size() as f32 / size as f32;
+/// Texel `at` of `image` resized as a picture, its texels `ratio` times
+/// as many across as the new ones': the average of the old ones it covers
+/// when that is more than one, read smoothly when less; only those the UV
+/// pieces `cover`, so that their edges stay whole.
+fn resampled(image: &Image, cover: Option<&Coverage>, ratio: f32, at: (u32, u32)) -> [u8; 4] {
     let across = (ratio.ceil() as u32).clamp(1, 16);
-    for index in 0..image.tile_count() {
-        // Only where the old image is painted.
-        if image.tiles()[index].is_none() {
-            continue;
-        }
-        let (x0, y0, w, h) = image.tile_area(index);
-        let lo = (
-            (x0 as f32 / ratio).floor() as u32,
-            (y0 as f32 / ratio).floor() as u32,
-        );
-        let hi = (
-            (((x0 + w) as f32 / ratio).ceil() as u32).min(size),
-            (((y0 + h) as f32 / ratio).ceil() as u32).min(size),
-        );
-        for y in lo.1..hi.1 {
-            for x in lo.0..hi.0 {
-                let mut sum = [0.0f32; 4];
-                let n = across * across;
-                for k in 0..n {
-                    let sx = (x as f32 + ((k % across) as f32 + 0.5) / across as f32) * ratio - 0.5;
-                    let sy = (y as f32 + ((k / across) as f32 + 0.5) / across as f32) * ratio - 0.5;
-                    let p = crate::follow::sample(image, Vec2::new(sx, sy));
-                    let a = p[3] as f32 / 255.0;
-                    for c in 0..3 {
-                        sum[c] += p[c] as f32 * a;
-                    }
-                    sum[3] += a;
-                }
-                if sum[3] <= 1e-6 {
-                    continue;
-                }
-                out.set_pixel(
-                    x,
-                    y,
-                    [
-                        (sum[0] / sum[3]).round().clamp(0.0, 255.0) as u8,
-                        (sum[1] / sum[3]).round().clamp(0.0, 255.0) as u8,
-                        (sum[2] / sum[3]).round().clamp(0.0, 255.0) as u8,
-                        (sum[3] / n as f32 * 255.0).round().clamp(0.0, 255.0) as u8,
-                    ],
-                );
-            }
-        }
+    let place = |k: u32| {
+        let step = |v: u32, k: u32| (v as f32 + (k as f32 + 0.5) / across as f32) * ratio - 0.5;
+        let at = Vec2::new(step(at.0, k % across), step(at.1, k / across));
+        Place::inside(at, image.size())
+    };
+    let places = (0..across * across).map(place);
+    let counts =
+        |p: &Place| cover.is_none_or(|c| c.at(p.at.x.round() as i64, p.at.y.round() as i64));
+    let mut counted = places.clone().filter(counts).peekable();
+    if counted.peek().is_some() {
+        average(counted.map(|p| sample(image, &p, cover)))
+    } else {
+        average(places.map(|p| sample(image, &p, cover)))
     }
-    Some(out)
 }
 
 #[cfg(test)]

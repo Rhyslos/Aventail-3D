@@ -243,3 +243,81 @@ fn a_new_polygon_with_an_old_ones_number_takes_the_nearest_paint() {
         "it lies where polygon 8 was: blue, not polygon 7's red"
     );
 }
+
+/// The surface as one shape with every polygon painted.
+fn all(surface: &PaintSurface) -> Shape<'_> {
+    Shape {
+        id: 1,
+        surface,
+        slots: &[0],
+    }
+}
+
+/// A set whose paint covers what `surface` does and no more, red.
+fn filled(surface: &PaintSurface, size: u32) -> TextureSet {
+    let mut set = TextureSet::new(size).unwrap();
+    let mut canvas = crate::StrokeCanvas::new(Image::new(size).unwrap());
+    let every: Vec<usize> = (0..surface.triangles().len()).collect();
+    let red = crate::Brush {
+        color: RED,
+        hardness: 1.0,
+        flow: 1.0,
+        ..crate::Brush::default()
+    };
+    crate::fill::fill_triangles(&mut canvas, surface, &every, &red);
+    let image = canvas.image().clone();
+    set.layers.push(Layer::paint("Paint", image));
+    set
+}
+
+/// How many texels `surface` covers, and how many of them aren't red.
+fn faded(set: &TextureSet, surface: &PaintSurface) -> (usize, usize) {
+    let cover = covered_by(&[all(surface)], set.size).unwrap();
+    let image = set.layers[0].image().unwrap();
+    let side = set.size;
+    let texels = (0..side * side).map(|i| (i % side, i / side));
+    let covered: Vec<_> = texels
+        .filter(|(x, y)| cover.at(i64::from(*x), i64::from(*y)))
+        .collect();
+    let off = covered.iter().filter(|(x, y)| image.pixel(*x, *y) != RED);
+    (covered.len(), off.count())
+}
+
+#[test]
+fn uvs_brought_into_the_square_and_back_out_keep_their_paint() {
+    // The painter's review (R7): paint laid where the texture repeats was
+    // empty once its piece was moved into the square.
+    for away in [
+        Vec2::new(1.0, 0.0),
+        Vec2::new(-3.0, 2.0),
+        Vec2::new(0.7, 0.8),
+    ] {
+        let outside = surface(&[square(7, 0.0, A + away, 0.3)]);
+        let inside = surface(&[square(7, 0.0, B, 0.3)]);
+        let set = filled(&outside, 128);
+        assert_eq!(faded(&set, &outside).1, 0);
+        let moved = follow(&set, &[all(&outside)], &[all(&inside)]).unwrap();
+        let (covered, off) = faded(&moved, &inside);
+        assert!(covered > 1400 && off == 0, "{away}: {off} of {covered}");
+        // Out again, onto a clean texture but for what moves.
+        let back = follow(&moved, &[all(&inside)], &[all(&outside)]).unwrap();
+        assert_eq!(faded(&back, &outside).1, 0, "{away}");
+    }
+}
+
+#[test]
+fn paint_moved_again_and_again_stays_whole_at_the_edges() {
+    // Each move read the empty texels round the piece too, so its edges
+    // grew more see-through every time and the seams opened.
+    let mut at = Vec2::new(0.1, 0.1);
+    let mut now = surface(&[square(7, 0.0, at, 0.3)]);
+    let mut set = filled(&now, 128);
+    for step in 0..12 {
+        at += Vec2::new(0.0231, 0.0178);
+        let next = surface(&[square(7, 0.0, at, 0.3)]);
+        set = follow(&set, &[all(&now)], &[all(&next)]).unwrap();
+        now = next;
+        let (covered, off) = faded(&set, &now);
+        assert_eq!(off, 0, "step {step}: {off} of {covered}");
+    }
+}
