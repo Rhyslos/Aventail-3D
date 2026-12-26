@@ -1,17 +1,20 @@
 //! Tests for Smudge, Blur and Blend (decision 0337).
 
 use super::*;
+use crate::Laying;
 use crate::flat::{FlatDab, paint_flat_dab, paint_wrapped_dab};
 use crate::stroke::tests::{cube, front_view};
 use crate::stroke::{Dab, DabJob, Target, paint_dabs};
 use crate::surface::{PaintSurface, PaintTriangle};
-use crate::Laying;
 use glam::{Mat4, Vec3};
 
 /// A square filling the texture, 100 units wide.
 fn square() -> PaintSurface {
     let p = |x: f32, z: f32| Vec3::new(x * 100.0, 0.0, z * 100.0);
-    let corners = [[(0., 0.), (1., 0.), (1., 1.)], [(0., 0.), (1., 1.), (0., 1.)]];
+    let corners = [
+        [(0., 0.), (1., 0.), (1., 1.)],
+        [(0., 0.), (1., 1.), (0., 1.)],
+    ];
     PaintSurface::from_triangles(
         corners
             .map(|c| PaintTriangle {
@@ -89,7 +92,13 @@ fn smudge_drags_what_lies_there_over_what_comes_next() {
 /// The review's own picture (B3): a stroke over stripes left a plain bar.
 #[test]
 fn smudge_keeps_stripes_that_run_along_it() {
-    let striped = |_: f32, y: f32| if (y * 40.0) as u32 % 2 == 0 { RED } else { BLUE };
+    let striped = |_: f32, y: f32| {
+        if ((y * 40.0) as u32).is_multiple_of(2) {
+            RED
+        } else {
+            BLUE
+        }
+    };
     let before = painted(512, striped);
     let line = [Vec2::new(0.3, 0.5), Vec2::new(0.7, 0.5)];
     let mut out = before.clone();
@@ -126,15 +135,19 @@ fn spread(image: &Image) -> f32 {
 fn blur_and_blend_go_with_the_brush_and_not_with_the_texture() {
     let line = [Vec2::new(0.5, 0.2), Vec2::new(0.5, 0.8)];
     for kind in [BrushKind::Blur, BrushKind::Blend] {
-        let at = |size: u32, radius: f32| {
-            spread(&stroke(halves(size), kind, 1.0, radius, line))
-        };
+        let at = |size: u32, radius: f32| spread(&stroke(halves(size), kind, 1.0, radius, line));
         let (small, large) = (at(512, 0.1), at(2048, 0.1));
         assert!(small > 0.012, "{kind:?}: {small}");
-        assert!((small - large).abs() < small * 0.15, "{kind:?}: {small} {large}");
+        assert!(
+            (small - large).abs() < small * 0.15,
+            "{kind:?}: {small} {large}"
+        );
         // A brush twice as big softens twice as far.
         let wide = at(1024, 0.2);
-        assert!((1.6..2.4).contains(&(wide / large)), "{kind:?}: {large} {wide}");
+        assert!(
+            (1.6..2.4).contains(&(wide / large)),
+            "{kind:?}: {large} {wide}"
+        );
     }
 }
 
@@ -144,7 +157,11 @@ fn blur_and_blend_go_with_the_brush_and_not_with_the_texture() {
 fn blend_leaves_no_pattern_of_its_own() {
     // Lines and squares finer than the brush reads.
     let fine = |x: f32, y: f32| {
-        if ((x * 512.0) as u32 + (y * 512.0) as u32 / 2) % 3 == 0 { RED } else { BLUE }
+        if ((x * 512.0) as u32 + (y * 512.0) as u32 / 2).is_multiple_of(3) {
+            RED
+        } else {
+            BLUE
+        }
     };
     let mut image = painted(512, fine);
     let line = [Vec2::new(0.3, 0.5), Vec2::new(0.7, 0.5)];
@@ -189,7 +206,10 @@ fn they_work_across_seams_on_the_model() {
     let map = PieceMap::of([(&surface, &[0u32][..])], 256);
     let mut start = Image::new(256).unwrap();
     let side = |normal: Vec3| {
-        let t = surface.triangles().iter().find(|t| t.normal.dot(normal) > 0.9);
+        let t = surface
+            .triangles()
+            .iter()
+            .find(|t| t.normal.dot(normal) > 0.9);
         let uv = t.map(|t| (t.uvs[0] + t.uvs[1] + t.uvs[2]) / 3.0).unwrap();
         map.at((uv.x * 256.0) as u32, ((1.0 - uv.y) * 256.0) as u32)
     };

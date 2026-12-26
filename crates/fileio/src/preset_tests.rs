@@ -97,6 +97,8 @@ fn brushes_round_trip() {
         flow_pressure: None,
         kind: 0,
         alignment: Some(2),
+        size_curve: Some(2),
+        flow_curve: None,
     };
     let preset = Preset::Brushes(vec![brush.clone(), brush]);
     assert_eq!(

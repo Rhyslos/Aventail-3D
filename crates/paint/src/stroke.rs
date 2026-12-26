@@ -675,10 +675,8 @@ impl Band<'_> {
                 let colour = match (self.source, screen) {
                     (Source::Stencil(stencil), Some((at, wide))) => stencil.at_screen(at, wide),
                     (Source::Stencil(stencil), None) => {
-                        let at = Vec2::new(
-                            (x as f32 + 0.5) / size_f,
-                            1.0 - (y as f32 + 0.5) / size_f,
-                        );
+                        let at =
+                            Vec2::new((x as f32 + 0.5) / size_f, 1.0 - (y as f32 + 0.5) / size_f);
                         stencil.at_uv(at, 1.0 / size_f)
                     }
                     _ => [0; 4],
@@ -951,7 +949,14 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> (Vec<Piece>, f32) {
         };
         near.iter().map(of).fold(0.0f32, f32::max)
     };
-    let far = reach_of(job, if job.laying.is_fine() { widest(&near) } else { 0.0 });
+    let far = reach_of(
+        job,
+        if job.laying.is_fine() {
+            widest(&near)
+        } else {
+            0.0
+        },
+    );
     let further = far / dab.world_radius.max(1e-9);
     if further > 1.05 {
         near.clear();

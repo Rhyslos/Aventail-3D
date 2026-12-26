@@ -78,6 +78,13 @@ pub struct BrushRecipe {
     /// before alignments (the brush then keeps the way in use).
     #[serde(default)]
     pub alignment: Option<u8>,
+    /// How size and flow grow with the pressure, by number (decision
+    /// 0337): 0 soft, 1 even, 2 firm; none in files from before.
+    #[serde(default)]
+    pub size_curve: Option<u8>,
+    /// The same for the flow.
+    #[serde(default)]
+    pub flow_curve: Option<u8>,
 }
 
 /// The file as stored.

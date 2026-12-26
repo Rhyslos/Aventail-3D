@@ -14,7 +14,11 @@ fn across_the_front(size: u32, brush: Brush, radius: f32, line: [(f32, f32); 2])
     let place = |(x, z): (f32, f32)| facing * 50.0 + side * x + Vec3::Z * z;
     let (a, b) = (place(line[0]), place(line[1]));
     let count = (a.distance(b) / (radius * 0.16).max(0.05)).ceil() as u32;
-    let points = view.screen(a + Vec3::Z).unwrap().0.distance(view.screen(a).unwrap().0);
+    let points = view
+        .screen(a + Vec3::Z)
+        .unwrap()
+        .0
+        .distance(view.screen(a).unwrap().0);
     let brush = Brush {
         radius: radius * points,
         ..brush
@@ -58,14 +62,24 @@ fn across_the_front(size: u32, brush: Brush, radius: f32, line: [(f32, f32); 2])
 fn thickness(image: &Image) -> Vec<f32> {
     let n = image.size();
     let along = |by_column: bool| -> Vec<f32> {
-        let of = |i: u32, j: u32| if by_column { image.pixel(i, j) } else { image.pixel(j, i) };
+        let of = |i: u32, j: u32| {
+            if by_column {
+                image.pixel(i, j)
+            } else {
+                image.pixel(j, i)
+            }
+        };
         (0..n)
             .map(|i| (0..n).map(|j| f32::from(of(i, j)[3]) / 255.0).sum())
             .filter(|sum: &f32| *sum > 0.0)
             .collect()
     };
     let (columns, rows) = (along(true), along(false));
-    if columns.len() > rows.len() { columns } else { rows }
+    if columns.len() > rows.len() {
+        columns
+    } else {
+        rows
+    }
 }
 
 #[test]
@@ -84,7 +98,10 @@ fn a_line_thinner_than_a_texel_has_no_gaps_and_no_lumps() {
         let mean = middle.iter().sum::<f32>() / middle.len() as f32;
         assert!(middle.len() > 60);
         for sum in middle {
-            assert!((sum - mean).abs() < mean * 0.25 + 0.02, "{radius}: {sum} of {mean}");
+            assert!(
+                (sum - mean).abs() < mean * 0.25 + 0.02,
+                "{radius}: {sum} of {mean}"
+            );
         }
     }
 }
@@ -96,7 +113,12 @@ fn a_thinner_brush_lays_less() {
         ..Brush::default()
     };
     let much = |radius| {
-        let sums = thickness(&across_the_front(512, hard, radius, [(-35.0, 41.0), (35.0, 55.0)]));
+        let sums = thickness(&across_the_front(
+            512,
+            hard,
+            radius,
+            [(-35.0, 41.0), (35.0, 55.0)],
+        ));
         sums.iter().sum::<f32>() / sums.len() as f32
     };
     let (thin, twice) = (much(0.1), much(0.2));
@@ -122,7 +144,9 @@ fn weak_paint_gets_to_its_colour() {
                 canvas.set_laying(Laying::Fine, stroke);
                 (0..256).for_each(|i| canvas.cover(i % 16, i / 16, 1.0, &brush));
                 image = canvas.image().clone();
-                let red: u32 = (0..256).map(|i| u32::from(image.pixel(i % 16, i / 16)[0])).sum();
+                let red: u32 = (0..256)
+                    .map(|i| u32::from(image.pixel(i % 16, i / 16)[0]))
+                    .sum();
                 mean.push(red as f32 / 256.0);
             }
             for i in 0..256 {
@@ -187,16 +211,34 @@ fn grain_is_the_same_on_every_size_of_texture() {
             grain: crate::grain::width(9.0, 0.3),
             ..Brush::default()
         };
-        let at = |size| broken(&across_the_front(size, brush, 9.0, [(-30.0, 45.0), (30.0, 60.0)]));
+        let at = |size| {
+            broken(&across_the_front(
+                size,
+                brush,
+                9.0,
+                [(-30.0, 45.0), (30.0, 60.0)],
+            ))
+        };
         let (small, large) = (at(1024), at(4096));
-        assert!((small.0 / large.0 - 1.0).abs() < 0.3, "{tip:?}: {small:?} {large:?}");
-        assert!((small.1 / large.1 - 1.0).abs() < 0.1, "{tip:?}: {small:?} {large:?}");
+        assert!(
+            (small.0 / large.0 - 1.0).abs() < 0.3,
+            "{tip:?}: {small:?} {large:?}"
+        );
+        assert!(
+            (small.1 / large.1 - 1.0).abs() < 0.1,
+            "{tip:?}: {small:?} {large:?}"
+        );
         // Broken more than a round brush's.
         let round = Brush {
             tip: Tip::Round,
             ..brush
         };
-        let whole = broken(&across_the_front(1024, round, 9.0, [(-30.0, 45.0), (30.0, 60.0)]));
+        let whole = broken(&across_the_front(
+            1024,
+            round,
+            9.0,
+            [(-30.0, 45.0), (30.0, 60.0)],
+        ));
         assert!(small.0 > whole.0 * 1.5, "{tip:?}: {small:?} {whole:?}");
     }
 }
@@ -238,5 +280,8 @@ fn a_leaning_pen_presses_the_bristles_on_its_side() {
         }
     }
     // The others take no notice.
-    assert_eq!(lays(Tip::Spatter, Vec2::Y, 3.0), lays(Tip::Spatter, Vec2::ZERO, 3.0));
+    assert_eq!(
+        lays(Tip::Spatter, Vec2::Y, 3.0),
+        lays(Tip::Spatter, Vec2::ZERO, 3.0)
+    );
 }

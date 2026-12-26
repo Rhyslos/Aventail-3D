@@ -35,14 +35,21 @@ impl Texels for Ready<'_> {
         let found = &mut found;
         for piece in &self.pieces {
             let rows = (rows.clone(), stride);
-            visit(found, rows, piece, self, |_, _, _| false, |found, t| {
-                found(Under {
-                    x: t.x,
-                    y: t.y,
-                    place: t.offset / t.radius.max(1e-9),
-                    share: t.share,
-                });
-            });
+            visit(
+                found,
+                rows,
+                piece,
+                self,
+                |_, _, _| false,
+                |found, t| {
+                    found(Under {
+                        x: t.x,
+                        y: t.y,
+                        place: t.offset / t.radius.max(1e-9),
+                        share: t.share,
+                    });
+                },
+            );
         }
     }
 
@@ -94,8 +101,7 @@ pub(super) fn ready<'a>(job: &'a DabJob<'a>, size: f32, unfolder: &mut Unfolder)
     let inverse = job.target.model.inverse();
     let shrunk = inverse.transform_vector3(glam::Vec3::ONE).length() / 3f32.sqrt();
     if job.laying.is_along() && brush.alignment == Alignment::Wrap && !brush.through {
-        let (pieces, ways, reach) =
-            along::pieces_along(job, size, unfolder).unwrap_or_default();
+        let (pieces, ways, reach) = along::pieces_along(job, size, unfolder).unwrap_or_default();
         return Ready {
             job,
             pieces,

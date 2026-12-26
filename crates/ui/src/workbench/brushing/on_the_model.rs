@@ -234,6 +234,22 @@ fn under(
     })
 }
 
+/// Which way the screen's right lies on the surface at `place`, seen at
+/// `spot`, facing `normal`.
+fn across_the_screen(
+    (camera, size): (&tools::Camera, Vec2),
+    spot: Vec2,
+    place: Vec3,
+    normal: Vec3,
+) -> Vec3 {
+    let ray = camera.ray_through(spot + Vec2::X, size);
+    let forward = camera.forward();
+    let deep = ray.direction.dot(forward).max(1e-6);
+    let beside = ray.origin + ray.direction * ((place - ray.origin).dot(forward) / deep);
+    let by = beside - place;
+    (by - normal * by.dot(normal)).normalize_or_zero()
+}
+
 /// Which way `triangle` faces in the world, placed by `model`.
 fn facing(triangle: &paint::surface::PaintTriangle, model: &Mat4) -> Vec3 {
     let turned = glam::Mat3::from_mat4(*model).inverse().transpose();
@@ -361,11 +377,19 @@ pub(super) fn surface_dabs(
             let pressure = pressure_along(pressure.0, pressure.1, s.along);
             let view = (camera, *size);
             let found = at_place(shape, view, texture, s.screen, s.world, s.triangle);
+            // Before it has gone anywhere, a tip that has a way lies across
+            // the screen; kept, so it is painted again the same.
+            let way = if s.way == Vec3::ZERO && settings.brush.tip.needs_a_way() {
+                let normal = facing(&surface.triangles()[s.triangle], model);
+                across_the_screen(view, s.screen, s.world, normal)
+            } else {
+                s.way
+            };
             Laid {
                 spot: s.screen,
                 found,
                 pressure,
-                way: s.way,
+                way,
                 angle,
                 lean,
             }
@@ -448,11 +472,7 @@ pub(super) struct Laid {
 }
 
 /// Paints a dab at each of `spots`.
-pub(super) fn paint_spots(
-    session: &mut BrushSession,
-    settings: &BrushSettings,
-    spots: &[Laid],
-) {
+pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, spots: &[Laid]) {
     let StrokePlace::Model {
         slots,
         surface,

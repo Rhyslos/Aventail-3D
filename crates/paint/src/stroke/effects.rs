@@ -42,10 +42,7 @@ pub(super) fn softening(kind: BrushKind, texels: f32) -> Option<f32> {
 
 /// Whether `kind` is one of these brushes.
 pub(crate) fn looks_under(kind: BrushKind) -> bool {
-    matches!(
-        kind,
-        BrushKind::Smudge | BrushKind::Blur | BrushKind::Blend
-    )
+    matches!(kind, BrushKind::Smudge | BrushKind::Blur | BrushKind::Blend)
 }
 
 /// How far from its middle a dab of `kind` looks, in its radii.

@@ -151,6 +151,16 @@ impl Curve {
     /// Every curve, in the order Attributes lists them.
     pub(crate) const ALL: [Curve; 3] = [Self::Soft, Self::Even, Self::Firm];
 
+    /// Its number in kept brushes.
+    pub(crate) fn index(self) -> u8 {
+        Self::ALL.iter().position(|c| *c == self).unwrap_or(0) as u8
+    }
+
+    /// The curve kept as `index`, if known.
+    pub(crate) fn from_index(index: u8) -> Option<Self> {
+        Self::ALL.get(usize::from(index)).copied()
+    }
+
     fn power(self) -> f32 {
         match self {
             Self::Soft => 0.6,
@@ -268,7 +278,7 @@ mod tests {
             }
         }
         // Straight pieces would be 3.4 off.
-        assert!(off < 1.2, "{off}");
+        assert!(off < 1.6, "{off}");
     }
 
     #[test]

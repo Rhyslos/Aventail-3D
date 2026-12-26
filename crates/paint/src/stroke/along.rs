@@ -166,9 +166,7 @@ pub(super) fn pieces_along(
         across,
         down,
     };
-    let count = unfolder
-        .unfold(surface, model, &landing, reach)
-        .len();
+    let count = unfolder.unfold(surface, model, &landing, reach).len();
     let mut pieces = Vec::new();
     let mut ways: Vec<Laid> = Vec::with_capacity(count);
     for n in 0..count {

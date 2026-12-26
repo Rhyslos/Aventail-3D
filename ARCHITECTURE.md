@@ -119,6 +119,8 @@ In the Points, Edges and Polygons modes, the element under the mouse is found on
 
 **One colour everywhere** ([decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)). What the views, the previews, the UV Editor, colour picking and the export show of a painted material comes from one sum, `paint::laid`: the layers' mix laid over the material's colour, the edges of the UV pieces spread outwards. The renderer gets that finished picture and mixes nothing itself. A new place that shows paint uses it too.
 
+**The brush comes before the views** ([decision 0337](docs/decisions/0337-strokes-follow-the-hand.md)). In a frame, `Workbench::paint_before_the_views` reads the brush in the views as they were last drawn, lays its paint and only then works out what the views show, so paint is seen in the picture the pointer moved in. The app hands over every state the tablet kept (`set_tablet_readings`), and `viewport::brush::hand` turns the frame's presses, moves and releases into a stroke's events, each with the pen's state there. A new view that takes the brush offers the same early reading.
+
 Hidden polygons ([decision 0055](docs/decisions/0055-basics.md)) are a view setting kept by the workbench: the drawing cache gives each item a `shown` mesh without them, which is what the renderer draws and the pick index searches, while the whole `mesh` stays for the tools.
 
 **What is kept from frame to frame** (from the December 2026 review; each is worked out again only when what it is made from changes, and a test says so for each of those things). Whether something is the same is asked by pointer (`Arc::ptr_eq`), so it must *be* the same shape, not a fresh equal one:

@@ -1842,6 +1842,8 @@ mod game_bevel_tests;
 mod graph_giving;
 #[cfg(test)]
 mod graph_giving_tests;
+#[cfg(test)]
+mod hand_tests;
 mod hardness;
 #[cfg(test)]
 mod hardness_tests;

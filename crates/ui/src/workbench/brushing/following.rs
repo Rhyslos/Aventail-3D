@@ -4,8 +4,8 @@
 
 use super::on_the_model::{Laid, model_dabs, paint_spots, surface_dabs};
 use super::{
-    A_WAY, LAYER_GONE, NO_SEAM_UNDER_BRUSH, StrokePlace, Workbench, fill_at,
-    flat_dabs, session_label,
+    A_WAY, LAYER_GONE, NO_SEAM_UNDER_BRUSH, StrokePlace, Workbench, fill_at, flat_dabs,
+    session_label,
 };
 use crate::PenState;
 use crate::attributes::PaintTool;

@@ -227,7 +227,12 @@ impl Brush {
     /// smoothed over a texel `texel` across ([`Self::falloff`] is what
     /// strokes from before decision 0337 have).
     pub fn cover(&self, distance: f32, radius: f32, texel: f32) -> f32 {
-        edge(distance, self.hardness.clamp(0.0, 1.0) * radius, radius, texel)
+        edge(
+            distance,
+            self.hardness.clamp(0.0, 1.0) * radius,
+            radius,
+            texel,
+        )
     }
 
     /// Whether it paints texels hidden from the camera or facing away:
@@ -311,7 +316,10 @@ mod tests {
                 let across: f32 = (-4..=4)
                     .map(|i| hard.cover((i as f32 + shift).abs(), radius, 1.0))
                     .sum();
-                assert!((across - radius * 2.0).abs() < 0.12, "{radius} {shift}: {across}");
+                assert!(
+                    (across - radius * 2.0).abs() < 0.12,
+                    "{radius} {shift}: {across}"
+                );
             }
         }
         // A soft edge many texels wide is as it always was.

@@ -136,7 +136,10 @@ impl Stencil {
     pub fn at_uv(&self, uv: Vec2, wide: f32) -> [u8; 4] {
         let (width, height) = self.size();
         let size = Vec2::new(width as f32, height as f32);
-        self.read(Vec2::new(uv.x, 1.0 - uv.y) * size, size.max_element() * wide)
+        self.read(
+            Vec2::new(uv.x, 1.0 - uv.y) * size,
+            size.max_element() * wide,
+        )
     }
 
     /// Its colour at pixel `p`, over `wide` pixels: between the pixels, of
@@ -185,7 +188,10 @@ mod tests {
         let mut picture = checks(4);
         picture.scale = 10.0;
         // The middle of a pixel is that pixel.
-        assert_eq!(picture.at_screen(Vec2::new(5.0, 5.0), 1.0), [250, 0, 0, 255]);
+        assert_eq!(
+            picture.at_screen(Vec2::new(5.0, 5.0), 1.0),
+            [250, 0, 0, 255]
+        );
         // Between two: half and half.
         let [r, _, b, a] = picture.at_screen(Vec2::new(0.0, 5.0), 1.0);
         assert!(r.abs_diff(125) <= 1 && b.abs_diff(125) <= 1 && a == 255);

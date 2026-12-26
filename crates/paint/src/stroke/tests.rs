@@ -449,7 +449,6 @@ mod effects {
         canvas.cover(7, 5, 1.0, &projection);
         assert_eq!(canvas.image().pixel(7, 5), [9, 9, 9, 255]);
     }
-
 }
 
 /// How long dabs take on a 4K texture (not part of the normal run:

@@ -61,10 +61,10 @@ mod wintab {
     // decision 0026).
     #![allow(unsafe_code)]
 
+    use super::Told;
     use libloading::Library;
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use std::ffi::c_void;
-    use super::Told;
     use ui::PenState;
     use wintab_lite::{AXIS, CXO, DVC, LOGCONTEXT, Packet, WTI, WTPKT};
 

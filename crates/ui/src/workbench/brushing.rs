@@ -451,8 +451,7 @@ impl Workbench {
                 let (width, height) = stencil.size();
                 Some(crate::viewport::StencilOverlay {
                     texture: texture.0.id(),
-                    size: Vec2::new(width as f32, height as f32)
-                        * settings.scale.max(0.01),
+                    size: Vec2::new(width as f32, height as f32) * settings.scale.max(0.01),
                     offset: Vec2::from(settings.offset),
                     opacity: settings.shown,
                 })
@@ -765,6 +764,7 @@ impl Workbench {
         // All of a frame's dabs are laid together, and given to the
         // document once.
         self.give_stroke();
+        self.send_vertex_stroke();
     }
 
     /// How many texels across the texture of the material being painted
@@ -1534,7 +1534,6 @@ impl Workbench {
         });
         true
     }
-
 }
 
 /// Paints `spots` (places on the texture times the zoom) flat on the

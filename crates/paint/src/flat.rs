@@ -80,13 +80,7 @@ struct OnPieces<'a> {
 }
 
 impl<'a> OnPieces<'a> {
-    fn of(
-        surface: &PaintSurface,
-        slots: &[u32],
-        dab: &'a FlatDab,
-        reach: f32,
-        size: u32,
-    ) -> Self {
+    fn of(surface: &PaintSurface, slots: &[u32], dab: &'a FlatDab, reach: f32, size: u32) -> Self {
         let side = size as f32;
         let mut parts = Vec::new();
         let far = Vec2::splat(reach);
@@ -477,7 +471,13 @@ mod tests {
             ..Brush::default()
         };
         let centre = Vec2::new(uv.x * 512.0, (1.0 - uv.y) * 512.0);
-        paint_flat_dab(&mut canvas, &surface, &[0], &brush, &FlatDab::at(centre, 5.0));
+        paint_flat_dab(
+            &mut canvas,
+            &surface,
+            &[0],
+            &brush,
+            &FlatDab::at(centre, 5.0),
+        );
         let image = canvas.image();
         let count = (0..512u32)
             .flat_map(|y| (0..512u32).map(move |x| (x, y)))
@@ -529,10 +529,16 @@ mod tests {
         };
         let alpha = |strength: f32| {
             let mut canvas = StrokeCanvas::new(Image::new(256).unwrap());
-            paint_flat_dab(&mut canvas, &surface, &[0], &brush, &FlatDab {
-                strength,
-                ..FlatDab::at(centre, 4.0)
-            });
+            paint_flat_dab(
+                &mut canvas,
+                &surface,
+                &[0],
+                &brush,
+                &FlatDab {
+                    strength,
+                    ..FlatDab::at(centre, 4.0)
+                },
+            );
             canvas.image().pixel(centre.x as u32, centre.y as u32)[3]
         };
         assert!(alpha(0.25) < alpha(1.0));
@@ -609,7 +615,13 @@ mod tests {
             let mut canvas = StrokeCanvas::new(Image::new(256).unwrap());
             let centre = Vec2::new(uv.x * 256.0, (1.0 - uv.y) * 256.0);
             let brush = Brush::default();
-            paint_flat_dab(&mut canvas, surface, &[0], &brush, &FlatDab::at(centre, 40.0));
+            paint_flat_dab(
+                &mut canvas,
+                surface,
+                &[0],
+                &brush,
+                &FlatDab::at(centre, 40.0),
+            );
             canvas.image().clone()
         };
         let there = dab(&inside, uv);
