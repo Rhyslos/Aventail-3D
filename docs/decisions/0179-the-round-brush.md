@@ -32,3 +32,7 @@ The texture painter's second milestone ([0177](0177-texture-painter-plan.md)): p
 ## Amended 2026-10-30, brush handling
 
 A press off the model (or outside every UV piece in the UV Editor) no longer wastes the drag: the stroke begins where the brush first reaches the model or a piece, as in other painting programs. The note about missing the model now says so.
+
+## Amended 2026-12-26, even strokes
+
+Where dabs land, how they are spaced, what counts as hidden and the brush's cursor are now as [0333](0333-even-strokes.md) says. Strokes from before are painted again as this record describes.

@@ -224,7 +224,9 @@ impl DepthMap {
                 let Some(w) = barycentric(p, pts) else {
                     continue;
                 };
-                if w.iter().any(|v| *v < -0.01) {
+                // Only a hair past its edges, so none slips between two: more,
+                // and a big triangle hides a strip of the one beside it.
+                if w.iter().any(|v| *v < -1e-4) {
                     continue;
                 }
                 // On screen, one over the distance changes evenly across a

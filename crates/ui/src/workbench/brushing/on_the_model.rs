@@ -189,7 +189,7 @@ fn under(
     (spot, rim): (Vec2, f32),
     seen: bool,
 ) -> Option<Under> {
-    let mut cast = |spot: Vec2| {
+    let cast = |spot: Vec2| {
         let ray = camera.ray_through(spot, size);
         let origin = inverse.transform_point3(ray.origin);
         let direction = inverse.transform_vector3(ray.direction);

@@ -1,6 +1,6 @@
 # 0217. Brush alignment and size space
 
-- **Status:** Accepted
+- **Status:** Accepted; the standard and how Wrap is measured replaced by [0333](0333-even-strokes.md)
 - **Date:** 2026-10-29
 
 ## Problem

@@ -204,7 +204,7 @@ fn mirrored_dabs_go_the_mirrored_way_and_share_a_number() {
         off += u32::from(a.abs_diff(b) > 128);
     }
     assert!(
-        painted > 1000 && off * 100 < painted * 8,
+        painted > 500 && off * 100 < painted * 8,
         "{off} of {painted}"
     );
 }

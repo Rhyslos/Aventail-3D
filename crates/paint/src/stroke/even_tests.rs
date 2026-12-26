@@ -568,6 +568,45 @@ fn a_dab_beside_an_edge_paints_the_other_side_as_far_as_it_reaches() {
 }
 
 #[test]
+fn a_stroke_over_an_edge_leaves_no_line_along_it() {
+    let surface = cube();
+    let (from, to) = (Vec3::new(20.0, -50.0, 50.0), Vec3::new(50.0, -10.0, 50.0));
+    for degrees in [18.0, 45.0, 72.0] {
+        let view = seen_from(Vec3::new(50.0, -50.0, 50.0), degrees);
+        let painter = Painter::new(&surface, view, brush(Alignment::Wrap), Size::Object(5.0));
+        let image = painter.stroke(from, to);
+        // Every texel of either side, right up to the edge and the one
+        // past it, half the stroke's width up and down.
+        let size = image.size() as f32;
+        for t in surface.triangles() {
+            for n in 0..400 {
+                let z = 47.0 + 6.0 * (n % 20) as f32 / 20.0;
+                let off = (n / 20) as f32 * 0.1;
+                for p in [
+                    Vec3::new(50.0 - off, -50.0, z),
+                    Vec3::new(50.0, -50.0 + off, z),
+                ] {
+                    let Some((w, gap)) = on_triangle(&t.points, p) else {
+                        continue;
+                    };
+                    if gap > 1e-3 || w.iter().any(|v| *v < -1e-4) {
+                        continue;
+                    }
+                    let uv = t.uvs[0] * w[0] + t.uvs[1] * w[1] + t.uvs[2] * w[2];
+                    let (x, y) = ((uv.x * size) as u32, ((1.0 - uv.y) * size) as u32);
+                    let alpha = image.pixel(x.min(1023), y.min(1023))[3];
+                    assert_eq!(
+                        alpha, 255,
+                        "from {degrees}, at {p}, texel {x} {y}, faces {}",
+                        t.normal
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn old_strokes_are_laid_as_they_were() {
     // Straight through space, and fading on a side turned far away.
     let surface = cube();
