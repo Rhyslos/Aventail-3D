@@ -60,7 +60,7 @@ Milestone 8 is two pull requests: the brush bar and tips, then the effect brushe
 
 ## The overhaul (from 2026-12-26)
 
-The project lead asked for a review and overhaul of the painter: how the brushes feel, missing tools, speed and reliability, with the page's layout kept and polished. Milestones built so far:
+The project lead asked for a review and overhaul of the painter: how the brushes feel, missing tools, speed and reliability, with the page's layout kept and polished. The rounds, and what the project lead chose, are in [painter-overhaul.md](painter-overhaul.md); the findings in [the review](../reviews/2026-12-26-texture-painter-review.md). Rounds built so far:
 
 | # | Milestone | Decision | File format |
 |---|---|---|---|
