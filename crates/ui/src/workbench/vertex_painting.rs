@@ -196,7 +196,7 @@ impl Workbench {
                 let material = list.get(slot).or(list.first());
                 let name =
                     material.map_or_else(|| scene::Material::standard().name, |m| m.name.clone());
-                let base = material.map_or([0.8; 3], |m| m.color);
+                let base = paint::laid::Base::of(material.map_or([0.8; 3], |m| m.color));
                 let image = mixed.entry(name.clone()).or_insert_with(|| {
                     let set = scene.paint().set(&name)?;
                     Some(paint::Composite::of(set)?.image().clone())
@@ -205,12 +205,8 @@ impl Workbench {
                 for (i, point) in points.iter().enumerate() {
                     let uv = uvs.at(start + i);
                     let p = image.as_ref().map_or([0; 4], |img| sample(img, uv));
-                    let a = f32::from(p[3]) / 255.0;
-                    let mut c = [255u8; 4];
-                    for k in 0..3 {
-                        let v = base[k] * 255.0 * (1.0 - a) + f32::from(p[k]) * a;
-                        c[k] = v.round().clamp(0.0, 255.0) as u8;
-                    }
+                    let [r, g, b] = base.under(p);
+                    let c = [r, g, b, 255];
                     corners.push((face, *point, c));
                 }
             }

@@ -55,7 +55,7 @@ An [instance](copies-and-instances.md) uses its original's materials; change the
 | Setting | What it does |
 |---|---|
 | **Colour swatch** | The colour the material is shown in, and the colour it is exported with. Click to pick. |
-| **Name** | What Substance Painter and the engine call it. In an OBJ file, spaces become underscores (*Rusty metal* goes out as *Rusty_metal*). |
+| **Name** | What Substance Painter and the engine call it. A painted material [keeps its paint](painting-textures.md#renaming-a-painted-material) when you rename it. In an OBJ file, spaces become underscores (*Rusty metal* goes out as *Rusty_metal*). |
 | **Polygon count** | How many of the object's polygons use it. (Not counted on shapes of over 50,000 polygons.) |
 | **Assign** | Gives the selected polygons this material. Needs the Polygons mode and some selected polygons. |
 | **Image…** | Imports a picture as a paint layer on the material's texture set, shown with Display → Surface → Painted. See [Painting textures](painting-textures.md). |

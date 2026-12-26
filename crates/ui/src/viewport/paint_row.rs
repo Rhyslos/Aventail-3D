@@ -119,7 +119,9 @@ pub(super) fn show(ui: &mut Ui, body: Rect, panel: &mut ViewportPanel) -> Rect {
         ),
         vec2(width, BUTTON + 2.0 * PAD),
     );
-    let response = ui.allocate_rect(group, Sense::hover());
+    // Its ground takes presses, so that none between its buttons reaches
+    // the view under it.
+    let response = ui.allocate_rect(group, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(VIEW_CONTROLS_LABEL)));
     group_frame(ui.painter(), group);
     // ☰: the view's menus.

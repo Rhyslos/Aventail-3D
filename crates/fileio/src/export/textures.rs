@@ -522,9 +522,8 @@ pub(crate) fn map_pixels(
                 TextureMap::Metallic => [m, m, m, 255],
                 TextureMap::Emissive => {
                     let g = glow.as_ref().map_or([0; 4], |g| g.pixel(x, y));
-                    let a = u32::from(g[3]);
-                    let lit = |c: u8| ((u32::from(c) * a + 127) / 255) as u8;
-                    [lit(g[0]), lit(g[1]), lit(g[2]), 255]
+                    let [r, g, b] = paint::laid::lit(g);
+                    [r, g, b, 255]
                 }
                 // Nothing occludes painted textures yet (decision 0208).
                 TextureMap::Occlusion => [255, 255, 255, 255],
@@ -546,21 +545,14 @@ fn mixed_height(set: &paint::TextureSet) -> Option<paint::Image> {
 }
 
 /// `image`'s pixels laid over `colour` (sRGB 0 to 1): opaque, as the
-/// viewport shows the material.
+/// views show the material ([`paint::laid::Base`]).
 pub(crate) fn flatten(image: &paint::Image, colour: [f32; 3]) -> Vec<u8> {
-    let size = image.size();
-    let base = colour.map(|c| c.clamp(0.0, 1.0) * 255.0);
-    let mut out = Vec::with_capacity((size * size * 4) as usize);
-    for y in 0..size {
-        for x in 0..size {
-            let p = image.pixel(x, y);
-            let a = f32::from(p[3]) / 255.0;
-            for c in 0..3 {
-                let v = base[c] * (1.0 - a) + f32::from(p[c]) * a;
-                out.push(v.round().clamp(0.0, 255.0) as u8);
-            }
-            out.push(255);
-        }
+    let base = paint::laid::Base::of(colour);
+    let mut out = image.to_rgba();
+    for pixel in out.chunks_exact_mut(4) {
+        let mixed = [pixel[0], pixel[1], pixel[2], pixel[3]];
+        let [r, g, b] = base.under(mixed);
+        pixel.copy_from_slice(&[r, g, b, 255]);
     }
     out
 }
@@ -610,9 +602,11 @@ pub(crate) fn normal_map(
     }
     if let Some(on) = on {
         on.each_triangle(size, |texel, slopes| {
-            covered_texels(size, texel, |x, y| {
-                let i = ((y * size + x) * 4) as usize;
-                out[i..i + 4].copy_from_slice(&pixel(slopes * rise(x, y)));
+            paint::coverage::covered_rows(size, texel, |y, row| {
+                for x in row {
+                    let i = ((y * size + x) * 4) as usize;
+                    out[i..i + 4].copy_from_slice(&pixel(slopes * rise(x, y)));
+                }
             });
         });
     }
@@ -725,57 +719,20 @@ fn material_triangles(
 /// Which texels of a `size`-pixel texture `objects`' polygons of
 /// `material` cover (where the texture repeats, too).
 pub(crate) fn coverage(objects: &[ExportedObject], material: &str, size: u32) -> Vec<bool> {
-    let side = size as f32;
-    let mut covered = vec![false; (size * size) as usize];
+    let mut cover = paint::Coverage::new(size);
     for object in objects {
-        material_triangles(object, material, |_, _, uvs| {
-            let whole = uvs.map(|uv| Vec2::new(uv.x * side, (1.0 - uv.y) * side));
-            for shift in paint::surface::tile_shifts(&whole, side) {
-                covered_texels(size, whole.map(|p| p + shift), |x, y| {
-                    covered[(y * size + x) as usize] = true;
-                });
-            }
-        });
+        material_triangles(object, material, |_, _, uvs| cover.add(uvs));
     }
-    covered
-}
-
-/// Hands the texels whose middles `t` (texel space) covers, and those
-/// along its edges, to `visit`.
-fn covered_texels(size: u32, t: [Vec2; 3], mut visit: impl FnMut(u32, u32)) {
-    let side = size as f32;
-    let lo = (t[0].min(t[1]).min(t[2]) - Vec2::splat(0.5)).max(Vec2::ZERO);
-    let hi = (t[0].max(t[1]).max(t[2]) + Vec2::splat(0.5)).min(Vec2::splat(side - 1.0));
-    if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
-        return;
-    }
-    let area = (t[1] - t[0]).perp_dot(t[2] - t[0]);
-    if area.abs() < 1e-9 {
-        return;
-    }
-    let sign = area.signum();
-    let edges = [(0, 1), (1, 2), (2, 0)].map(|(a, b)| {
-        let e = t[b] - t[a];
-        (t[a], Vec2::new(-e.y, e.x).normalize_or_zero() * sign)
-    });
-    for y in lo.y.floor() as u32..=hi.y.ceil() as u32 {
-        for x in lo.x.floor() as u32..=hi.x.ceil() as u32 {
-            if x >= size || y >= size {
-                continue;
-            }
-            let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-            if edges
-                .iter()
-                .all(|(on, inside)| (p - *on).dot(*inside) >= -0.71)
-            {
-                visit(x, y);
-            }
-        }
-    }
+    let side = i64::from(size);
+    (0..side * side)
+        .map(|i| cover.at(i % side, i / side))
+        .collect()
 }
 
 /// Spreads covered texels' colours `padding` texels outward, ring by
 /// ring: each uncovered texel next to covered ones takes their average.
+/// The texture repeats, so a piece at one edge spreads in from the other
+/// side too: engines smooth across there.
 pub(crate) fn pad(rgba: &mut [u8], covered: &mut [bool], size: u32, padding: u32) {
     let s = size as i64;
     for _ in 0..padding {
@@ -797,10 +754,7 @@ pub(crate) fn pad(rgba: &mut [u8], covered: &mut [bool], size: u32, padding: u32
                     (-1, 1),
                     (1, -1),
                 ] {
-                    let (nx, ny) = (x + dx, y + dy);
-                    if nx < 0 || ny < 0 || nx >= s || ny >= s {
-                        continue;
-                    }
+                    let (nx, ny) = ((x + dx).rem_euclid(s), (y + dy).rem_euclid(s));
                     let i = (ny * s + nx) as usize;
                     if covered[i] {
                         for c in 0..3 {
@@ -856,6 +810,13 @@ mod tests {
         assert_eq!(rgba[(3 * 8 + 5) * 4], 255, "two texels out");
         assert!(!covered[3 * 8 + 6], "not three");
         assert_eq!(rgba[(3 * 8 + 6) * 4], 0);
+        // From an edge, on from the other side.
+        let (mut rgba, mut covered) = (vec![0u8; 8 * 8 * 4], vec![false; 64]);
+        covered[0] = true;
+        rgba[0] = 255;
+        pad(&mut rgba, &mut covered, size, 1);
+        assert!(covered[7] && covered[63] && covered[9] && !covered[6]);
+        assert_eq!(rgba[63 * 4], 255);
     }
 
     /// A slope on a leaning, stretched triangle is the one its raised

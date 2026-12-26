@@ -6,7 +6,7 @@
 
 use crate::brush::Brush;
 use crate::stroke::StrokeCanvas;
-use crate::surface::{PaintSurface, barycentric};
+use crate::surface::{PaintSurface, barycentric, tile_shifts};
 use glam::Vec2;
 
 /// How far outside a piece's edge (in texels) a texel is still painted.
@@ -47,46 +47,71 @@ pub fn paint_flat_dab_turned(
         return;
     }
     let size = canvas.image().size() as f32;
-    let reach = Vec2::splat(radius + 1.0);
     for t in surface.triangles() {
         if !slots.contains(&t.slot) {
             continue;
         }
-        let texel = t.uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
-        let lo = (texel[0].min(texel[1]).min(texel[2]) - Vec2::splat(EDGE_REACH))
-            .max(centre - reach)
-            .max(Vec2::ZERO);
-        let hi = (texel[0].max(texel[1]).max(texel[2]) + Vec2::splat(EDGE_REACH))
-            .min(centre + reach)
-            .min(Vec2::splat(size - 1.0));
-        if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
+        let whole = t.uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
+        // (Quick: most triangles are nowhere near.)
+        let lo = whole[0].min(whole[1]).min(whole[2]) - Vec2::splat(EDGE_REACH);
+        let hi = whole[0].max(whole[1]).max(whole[2]) + Vec2::splat(EDGE_REACH);
+        let reach = Vec2::splat(radius + 1.0);
+        if !(lo.cmple(centre + reach).all() && hi.cmpge(centre - reach).all()) {
             continue;
         }
-        let area = (texel[1] - texel[0]).perp_dot(texel[2] - texel[0]);
-        if area.abs() < 1e-9 {
-            continue;
+        // Past the square the texture repeats: the triangle and the dab
+        // on it are moved back onto it together (decision 0202).
+        for shift in tile_shifts(&whole, size) {
+            let texel = whole.map(|p| p + shift);
+            let dab = (centre + shift, radius, strength);
+            paint_on_triangle(canvas, texel, brush, dab, (angle, seed));
         }
-        let sign = area.signum();
-        let edges = [(0, 1), (1, 2), (2, 0)].map(|(a, b)| {
-            let e = texel[b] - texel[a];
-            (texel[a], Vec2::new(-e.y, e.x).normalize_or_zero() * sign)
-        });
-        for y in lo.y.floor() as u32..=hi.y.ceil() as u32 {
-            for x in lo.x.floor() as u32..=hi.x.ceil() as u32 {
-                let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-                if !edges
-                    .iter()
-                    .all(|(on, inside)| (p - *on).dot(*inside) >= -EDGE_REACH)
-                {
-                    continue;
-                }
-                let offset = p - centre;
-                let round = brush.falloff(offset.length(), radius);
-                let weight = brush.tip.weight(offset, radius, angle, seed, (x, y), round)
-                    * strength.clamp(0.0, 1.0);
-                if weight > 0.0 {
-                    canvas.cover(x, y, weight, brush);
-                }
+    }
+}
+
+/// The part of a flat dab on the triangle with its corners at `texel`.
+fn paint_on_triangle(
+    canvas: &mut StrokeCanvas,
+    texel: [Vec2; 3],
+    brush: &Brush,
+    (centre, radius, strength): (Vec2, f32, f32),
+    (angle, seed): (f32, u32),
+) {
+    let size = canvas.image().size() as f32;
+    let reach = Vec2::splat(radius + 1.0);
+    let lo = (texel[0].min(texel[1]).min(texel[2]) - Vec2::splat(EDGE_REACH))
+        .max(centre - reach)
+        .max(Vec2::ZERO);
+    let hi = (texel[0].max(texel[1]).max(texel[2]) + Vec2::splat(EDGE_REACH))
+        .min(centre + reach)
+        .min(Vec2::splat(size - 1.0));
+    if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
+        return;
+    }
+    let area = (texel[1] - texel[0]).perp_dot(texel[2] - texel[0]);
+    if area.abs() < 1e-9 {
+        return;
+    }
+    let sign = area.signum();
+    let edges = [(0, 1), (1, 2), (2, 0)].map(|(a, b)| {
+        let e = texel[b] - texel[a];
+        (texel[a], Vec2::new(-e.y, e.x).normalize_or_zero() * sign)
+    });
+    for y in lo.y.floor() as u32..=hi.y.ceil() as u32 {
+        for x in lo.x.floor() as u32..=hi.x.ceil() as u32 {
+            let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
+            if !edges
+                .iter()
+                .all(|(on, inside)| (p - *on).dot(*inside) >= -EDGE_REACH)
+            {
+                continue;
+            }
+            let offset = p - centre;
+            let round = brush.falloff(offset.length(), radius);
+            let weight = brush.tip.weight(offset, radius, angle, seed, (x, y), round)
+                * strength.clamp(0.0, 1.0);
+            if weight > 0.0 {
+                canvas.cover(x, y, weight, brush);
             }
         }
     }
@@ -160,6 +185,28 @@ pub fn triangle_at(surface: &PaintSurface, uv: Vec2) -> Option<usize> {
         .triangles()
         .iter()
         .position(|t| barycentric(uv, t.uvs).is_some_and(|w| w.iter().all(|v| *v >= -1e-4)))
+}
+
+/// The triangle whose paint shows at `uv`: the one there ([`triangle_at`]),
+/// or one past the square whose texture repeats there, and how far off it
+/// lies, in whole squares.
+pub fn triangle_shown_at(surface: &PaintSurface, uv: Vec2) -> Option<(usize, Vec2)> {
+    if let Some(i) = triangle_at(surface, uv) {
+        return Some((i, Vec2::ZERO));
+    }
+    let in_the_square = uv.cmpge(Vec2::ZERO).all() && uv.cmple(Vec2::ONE).all();
+    if !in_the_square {
+        return None;
+    }
+    surface.triangles().iter().enumerate().find_map(|(i, t)| {
+        // (Whole squares, so up or down makes no difference.)
+        tile_shifts(&t.uvs, 1.0).into_iter().find_map(|shift| {
+            let there = uv - shift;
+            barycentric(there, t.uvs)
+                .is_some_and(|w| w.iter().all(|v| *v >= -1e-4))
+                .then_some((i, -shift))
+        })
+    })
 }
 
 /// The material slot of the piece under `uv` on `surface`, if any.
@@ -327,5 +374,42 @@ mod tests {
         // Nothing for a dab of no size, or nowhere.
         assert!(wrapped(64, Vec2::splat(5.0), 0.0).is_empty());
         assert!(wrapped(64, Vec2::splat(f32::NAN), 5.0).is_empty());
+    }
+
+    #[test]
+    fn pieces_past_the_square_are_painted_where_they_lie_and_where_they_show() {
+        // The painter's review (R15): a stroke started there and painted
+        // nothing; where its paint shows, there was nothing to start on.
+        let mut triangles = PaintSurface::of(&PrimitiveKind::Cube.standard().mesh())
+            .triangles()
+            .to_vec();
+        let away = Vec2::new(2.0, -1.0);
+        for t in &mut triangles {
+            t.uvs = t.uvs.map(|uv| uv + away);
+        }
+        let outside = PaintSurface::from_triangles(triangles);
+        let inside = PaintSurface::of(&PrimitiveKind::Cube.standard().mesh());
+        let t = inside.triangles()[0];
+        let uv = (t.uvs[0] + t.uvs[1] + t.uvs[2]) / 3.0;
+        let dab = |surface: &PaintSurface, uv: Vec2| {
+            let mut canvas = StrokeCanvas::new(Image::new(256).unwrap());
+            let centre = Vec2::new(uv.x * 256.0, (1.0 - uv.y) * 256.0);
+            let brush = Brush::default();
+            paint_flat_dab(&mut canvas, surface, &[0], &brush, (centre, 40.0, 1.0));
+            canvas.image().clone()
+        };
+        let there = dab(&inside, uv);
+        assert!(there.painted_tiles() > 0);
+        assert!(dab(&outside, uv + away) == there, "on the piece");
+        assert_eq!(dab(&outside, uv).painted_tiles(), 0);
+        // Where it shows: found, with how far off the piece lies.
+        assert_eq!(triangle_at(&outside, uv), None);
+        assert_eq!(triangle_shown_at(&outside, uv), Some((0, away)));
+        assert_eq!(
+            triangle_shown_at(&outside, uv + away),
+            Some((0, Vec2::ZERO))
+        );
+        assert_eq!(triangle_shown_at(&outside, uv - away), None);
+        assert_eq!(triangle_shown_at(&inside, uv), Some((0, Vec2::ZERO)));
     }
 }

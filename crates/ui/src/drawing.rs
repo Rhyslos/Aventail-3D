@@ -367,6 +367,8 @@ pub(crate) struct DrawingCache {
     last_lod: std::collections::HashMap<ObjectId, Arc<Mesh>>,
     /// Each texture set's layers mixed (decision 0177).
     composites: crate::paint_view::Composites,
+    /// Which texels each painted material's shapes cover.
+    covers: crate::paint_view::covers::Covers,
     /// The object being sculpted (decision 0304): drawn as its edits
     /// make it, without its booleans, live mirror, modifiers or level
     /// shown, while Sculpt mode is on.
@@ -411,6 +413,11 @@ impl DrawingCache {
         self.whole.get(&id)
     }
 
+    /// The texels of `material`'s texture its shapes cover, once known.
+    pub(crate) fn cover(&self, material: &str) -> Option<&Arc<paint::Coverage>> {
+        self.covers.kept(material)
+    }
+
     /// Whether object `id`'s real shape is known: not while heavy work on
     /// it is under way (its last shape is drawn meanwhile), nor while it
     /// is sculpted without its booleans, mirror and modifiers.
@@ -432,7 +439,10 @@ impl DrawingCache {
             .chain(self.last_lod.values())
             .map(|m| m.memory_size() as u64)
             .sum::<u64>();
-        let held = meshes + self.composites.memory_size() + self.without_hidden.memory_size();
+        let held = meshes
+            + self.composites.memory_size()
+            + self.covers.memory_size()
+            + self.without_hidden.memory_size();
         self.forget();
         // The version keeps counting up, as for a new document.
         let version = self.summary.drawing.version;
@@ -444,6 +454,7 @@ impl DrawingCache {
             ..SceneSummary::default()
         };
         self.composites = crate::paint_view::Composites::default();
+        self.covers = crate::paint_view::covers::Covers::default();
         held
     }
 
@@ -467,6 +478,7 @@ impl DrawingCache {
             && self.stacking.is_empty()
             && self.lodding.is_empty()
             && self.composites.is_empty()
+            && self.covers.is_empty()
     }
 
     /// The summary of `document`, with the selected objects' `editing`
@@ -501,7 +513,8 @@ impl DrawingCache {
         let cuts = self.collect_cuts(document.scene());
         let lods = self.collect_lods(document.scene());
         let mixes = self.composites.collect();
-        if self.collect_stacks(document.scene()) || cuts || lods || mixes {
+        let covers = self.covers.collect();
+        if self.collect_stacks(document.scene()) || cuts || lods || mixes || covers {
             self.built_for = None;
         }
         let key = (
@@ -522,6 +535,7 @@ impl DrawingCache {
         // edited), in its object's place (decision 0165).
         let editing_levels = levels_being_edited(document);
         let mut items = Vec::new();
+        let mut painted = painted::Painted::default();
         self.whole.clear();
         self.unsettled.clear();
         for (id, _) in scene.walk() {
@@ -562,15 +576,7 @@ impl DrawingCache {
             let textures = if paint.is_empty() {
                 Vec::new()
             } else {
-                scene
-                    .material_list(id)
-                    .iter()
-                    .map(|m| {
-                        paint
-                            .set(&m.name)
-                            .map_or(0, |_| crate::paint_view::texture_key(&m.name))
-                    })
-                    .collect()
+                painted.textures(paint, &scene.material_list(id))
             };
             let glow = scene
                 .material_list(id)
@@ -614,6 +620,10 @@ impl DrawingCache {
                 }
                 drawn
             };
+            if !textures.is_empty() {
+                // Polygons out of sight keep their place on the texture.
+                painted.lies_on(&scene.material_list(id), whole.as_ref().unwrap_or(&drawn));
+            }
             if let Some(whole) = whole {
                 self.whole.insert(id, whole);
             }
@@ -732,6 +742,7 @@ impl DrawingCache {
             }
         }
         let version = self.summary.drawing.version + 1;
+        let on = painted.on_shapes(scene.paint(), &mut self.covers);
         let (all, selected) = SceneSummary::framing(scene, &items, &key.1);
         self.summary = SceneSummary {
             drawing: Arc::new(SceneDrawing {
@@ -741,7 +752,7 @@ impl DrawingCache {
                 points: editing == Some(ElementKind::Points),
                 mirrors,
                 texture_size: scene.texture().size,
-                textures: self.composites.update(scene.paint(), guides),
+                textures: self.composites.update(scene.paint(), guides, &on),
             }),
             all,
             selected,
@@ -792,6 +803,7 @@ impl DrawingCache {
             || !self.stacking.is_empty()
             || !self.lodding.is_empty()
             || self.composites.busy()
+            || self.covers.busy()
     }
 
     /// Hands every finished cut to the scene; whether any was.
@@ -843,6 +855,7 @@ mod bounds;
 mod hiding;
 mod levels;
 mod lod;
+mod painted;
 mod stack;
 
 #[cfg(test)]

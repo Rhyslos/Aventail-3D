@@ -161,3 +161,64 @@ fn a_brush_measured_on_the_surface_is_the_same_size_in_the_uv_editor() {
         "{painted} against {expected}"
     );
 }
+
+#[test]
+fn a_piece_past_the_square_is_painted_on_it_and_where_its_paint_shows() {
+    // The painter's review (R15): the stroke started and painted nothing,
+    // and nothing said so.
+    let mut harness = painting_in_the_editor();
+    let (inside, _) = inside_and_outside(&harness);
+    let doc = harness.state_mut().workbench.document_mut();
+    let cube = doc.scene().walk()[0].0;
+    let mesh = doc.scene().evaluated(cube).unwrap().mesh;
+    doc.execute(scene::Command::Record {
+        id: cube,
+        operation: scene::Operation::TransformUvs {
+            faces: mesh.faces().map(|(f, _)| f).collect(),
+            points: Vec::new(),
+            transform: glam::Affine2::from_translation(Vec2::X),
+            anchors: None,
+        },
+    })
+    .unwrap();
+    harness.run();
+    let texel = |harness: &H| {
+        let doc = harness.state().workbench.document();
+        let set = doc.scene().paint().set("Default")?;
+        let size = set.size as f32;
+        let at = Vec2::new(inside.x, 1.0 - inside.y) * size;
+        let image = set.layers.last()?.image()?;
+        Some(image.pixel(at.x as u32, at.y as u32)[3])
+    };
+    for place in [inside, inside + Vec2::X] {
+        // Both squares in view.
+        let editor = &mut harness.state_mut().workbench.uv_editor;
+        editor.look_at(Vec2::new(1.0, 0.5), 120.0);
+        harness.run();
+        let from = on_editor(&harness, place);
+        let to = from + egui::vec2(6.0, 0.0);
+        stroke(
+            &mut harness,
+            from,
+            to,
+            Modifiers::NONE,
+            PointerButton::Primary,
+        );
+        assert_eq!(texel(&harness), Some(255), "{place}");
+        harness
+            .state_mut()
+            .workbench
+            .carry_out(vec![crate::objects::DocRequest::Undo]);
+        harness.run();
+        assert_ne!(texel(&harness), Some(255));
+    }
+    // Picked where it shows, too.
+    harness.state_mut().workbench.attributes.brush.brush.color = [1, 2, 3, 255];
+    let at = on_editor(&harness, inside);
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run();
+    harness.key_press(egui::Key::P);
+    harness.run();
+    let picked = harness.state().workbench.attributes.brush.brush.color;
+    assert_eq!(picked, [187, 187, 189, 255]);
+}

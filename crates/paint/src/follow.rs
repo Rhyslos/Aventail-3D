@@ -16,9 +16,11 @@
 //! Texels of triangles whose UVs didn't change are left exactly as they
 //! are, so paint doesn't soften edit after edit.
 
+use crate::coverage::Coverage;
 use crate::image::{Image, TILE, TILE_BYTES};
+use crate::reading::{Place, average, covered_by, sample};
 use crate::set::{Content, Layer, TextureSet};
-use crate::surface::{PaintSurface, PaintTriangle, barycentric};
+use crate::surface::{PaintSurface, PaintTriangle, barycentric, tile_shifts};
 use glam::{Vec2, Vec3};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -74,6 +76,11 @@ const EDGE_REACH: f32 = 0.75;
 /// ([`mesh::watch`]): `None` too once it is asked to stop.
 pub fn follow(set: &TextureSet, before: &[Shape<'_>], after: &[Shape<'_>]) -> Option<TextureSet> {
     let moves = moves(set.size, before, after);
+    if moves.is_empty() {
+        return None;
+    }
+    // Read only where the pieces lay.
+    let cover = covered_by(before, set.size);
     // Empty images stay empty: only the others are worked out.
     let old: Vec<&Image> = images(&set.layers)
         .into_iter()
@@ -96,7 +103,13 @@ pub fn follow(set: &TextureSet, before: &[Shape<'_>], after: &[Shape<'_>]) -> Op
     mesh::watch::expect(touched.len());
     let tiles = mesh::watch::each(touched.len(), 2, |i| {
         let index = touched[i];
-        move_tile(&old, set.size, index, &by_tile[index], &moves)
+        move_tile(
+            (&old, cover.as_ref()),
+            set.size,
+            index,
+            &by_tile[index],
+            &moves,
+        )
     })?;
     let mut moved = false;
     let mut out = set.clone();
@@ -166,7 +179,13 @@ fn moves<'a>(size: u32, before: &[Shape<'a>], after: &[Shape<'a>]) -> Vec<Move<'
             if same.is_some_and(|o| o.uvs == t.uvs) {
                 continue;
             }
-            out.extend(Move::of(size, t, same, *was));
+            // Where the texture repeats, each part of it on its own square.
+            let side = size as f32;
+            let texel = t.uvs.map(|uv| Vec2::new(uv.x * side, (1.0 - uv.y) * side));
+            for shift in tile_shifts(&texel, side) {
+                let texel = texel.map(|p| p + shift);
+                out.extend(Move::of(size, t, texel, same, *was));
+            }
         }
     }
     out
@@ -184,17 +203,16 @@ fn by_face(shape: &Shape<'_>) -> HashMap<u32, Vec<usize>> {
 }
 
 impl<'a> Move<'a> {
-    /// `None` for a triangle that lies off the texture.
+    /// `triangle` with its corners at `texel`; `None` when that lies off
+    /// the texture.
     fn of(
         size: u32,
         triangle: &'a PaintTriangle,
+        texel: [Vec2; 3],
         same: Option<&'a PaintTriangle>,
         was: Shape<'a>,
     ) -> Option<Self> {
         let size = size as f32;
-        let texel = triangle
-            .uvs
-            .map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
         let lo = (texel[0].min(texel[1]).min(texel[2]) - Vec2::splat(EDGE_REACH)).max(Vec2::ZERO);
         let hi = (texel[0].max(texel[1]).max(texel[2]) + Vec2::splat(EDGE_REACH))
             .min(Vec2::splat(size - 1.0));
@@ -233,13 +251,6 @@ impl<'a> Move<'a> {
     }
 }
 
-/// A place on the texture before, in texels (their middles at whole
-/// numbers), from `uvs` and the weights on them.
-fn place(uvs: &[Vec2; 3], w: [f32; 3], size: f32) -> Vec2 {
-    let uv = uvs[0] * w[0] + uvs[1] * w[1] + uvs[2] * w[2];
-    Vec2::new(uv.x * size - 0.5, (1.0 - uv.y) * size - 0.5)
-}
-
 /// Texels are looked up on the old shape this many each way at once.
 const BLOCK: u32 = 8;
 
@@ -252,8 +263,15 @@ struct Moved {
 }
 
 /// Fills the texels of tile `index` that the triangles `which` of `moves`
-/// reach, in every image, from where they were in `old`.
-fn move_tile(old: &[&Image], size: u32, index: usize, which: &[u32], moves: &[Move<'_>]) -> Moved {
+/// reach, in every image, from where they were in `old` (of which the pieces
+/// covered `cover`).
+fn move_tile(
+    (old, cover): (&[&Image], Option<&Coverage>),
+    size: u32,
+    index: usize,
+    which: &[u32],
+    moves: &[Move<'_>],
+) -> Moved {
     let mut out = Moved {
         any: false,
         pixels: vec![None; old.len()],
@@ -267,11 +285,11 @@ fn move_tile(old: &[&Image], size: u32, index: usize, which: &[u32], moves: &[Mo
         (corner.0 + TILE - 1).min(size - 1),
         (corner.1 + TILE - 1).min(size - 1),
     );
-    let mut fill = |x: u32, y: u32, places: &[Vec2]| {
+    let mut fill = |x: u32, y: u32, places: &[Place]| {
         out.any = true;
         let at = (((y - corner.1) * TILE + (x - corner.0)) * 4) as usize;
         for (image, pixels) in old.iter().zip(&mut out.pixels) {
-            let colour = average(places.iter().map(|at| sample(image, *at)));
+            let colour = average(places.iter().map(|at| sample(image, at, cover)));
             let was = match pixels {
                 Some(pixels) => [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]],
                 None => image.pixel(x, y),
@@ -294,7 +312,8 @@ fn move_tile(old: &[&Image], size: u32, index: usize, which: &[u32], moves: &[Mo
         let (x1, y1) = (m.hi.0.min(last.0), m.hi.1.min(last.1));
         let middle = |x: u32, y: u32| Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
         if let Some(same) = m.same {
-            let mut places = [Vec2::ZERO; MAX_SAMPLES_ACROSS * MAX_SAMPLES_ACROSS];
+            let nowhere = Place::inside(Vec2::ZERO, size);
+            let mut places = [nowhere; MAX_SAMPLES_ACROSS * MAX_SAMPLES_ACROSS];
             let step = 1.0 / m.across as f32;
             for y in y0..=y1 {
                 for x in x0..=x1 {
@@ -312,7 +331,7 @@ fn move_tile(old: &[&Image], size: u32, index: usize, which: &[u32], moves: &[Mo
                             )
                         };
                         if let Some(w) = barycentric(sub, m.texel) {
-                            places[count] = place(&same.uvs, clamp_weights(w), size as f32);
+                            places[count] = Place::on(&same.uvs, clamp_weights(w), size as f32);
                             count += 1;
                         }
                     }
@@ -351,7 +370,7 @@ fn move_tile(old: &[&Image], size: u32, index: usize, which: &[u32], moves: &[Mo
                 for (&(x, y), found) in texels.iter().zip(&found) {
                     if let Some((i, v)) = found {
                         let uvs = &m.was.surface.triangles()[*i].uvs;
-                        fill(x, y, &[place(uvs, *v, size as f32)]);
+                        fill(x, y, &[Place::on(uvs, *v, size as f32)]);
                     }
                 }
                 bx = right + 1;
@@ -365,64 +384,6 @@ fn move_tile(old: &[&Image], size: u32, index: usize, which: &[u32], moves: &[Mo
 /// The most samples taken across a texel each way, when a polygon was
 /// made smaller on the texture.
 const MAX_SAMPLES_ACROSS: usize = 4;
-
-/// The average of `colours`, weighted by their coverage.
-fn average(colours: impl Iterator<Item = [u8; 4]>) -> [u8; 4] {
-    let mut sum = [0.0f32; 4];
-    let mut count = 0.0f32;
-    for c in colours {
-        let a = c[3] as f32 / 255.0;
-        for k in 0..3 {
-            sum[k] += c[k] as f32 * a;
-        }
-        sum[3] += a;
-        count += 1.0;
-    }
-    if sum[3] <= 1e-6 || count <= 0.0 {
-        return [0; 4];
-    }
-    [
-        (sum[0] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[1] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[2] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[3] / count * 255.0).round().clamp(0.0, 255.0) as u8,
-    ]
-}
-
-/// `image` at texel place `at` (texel middles at whole numbers), mixed
-/// from the four texels around it with their coverage, so empty texels
-/// don't darken the edge of paint.
-pub(crate) fn sample(image: &Image, at: Vec2) -> [u8; 4] {
-    let max = image.size() as f32 - 1.0;
-    let at = at.clamp(Vec2::ZERO, Vec2::splat(max));
-    let (x0, y0) = (at.x.floor(), at.y.floor());
-    let (fx, fy) = (at.x - x0, at.y - y0);
-    let (x0, y0) = (x0 as u32, y0 as u32);
-    let (x1, y1) = ((x0 + 1).min(max as u32), (y0 + 1).min(max as u32));
-    let mut sum = [0.0f32; 4];
-    for (x, y, k) in [
-        (x0, y0, (1.0 - fx) * (1.0 - fy)),
-        (x1, y0, fx * (1.0 - fy)),
-        (x0, y1, (1.0 - fx) * fy),
-        (x1, y1, fx * fy),
-    ] {
-        let p = image.pixel(x, y);
-        let a = p[3] as f32 / 255.0 * k;
-        for c in 0..3 {
-            sum[c] += p[c] as f32 * a;
-        }
-        sum[3] += a;
-    }
-    if sum[3] <= 1e-6 {
-        return [0; 4];
-    }
-    [
-        (sum[0] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[1] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[2] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[3] * 255.0).round().clamp(0.0, 255.0) as u8,
-    ]
-}
 
 /// Every paint layer's and mask's image in `layers`, groups included, in
 /// a set order.

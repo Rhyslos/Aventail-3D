@@ -13,9 +13,11 @@ A texture lands where your [UVs](concepts.md#uvs-and-texturing) put it, so unwra
 
 ## How texture sets work
 
-A game engine gives each material its own textures. The app does the same: every [material](materials.md) can have a **texture set**, its textures and their layers. It goes by the material's **name**: materials with the same name on different objects are one material in an export, so they share one texture set.
+A game engine gives each material its own textures. The app does the same: every [material](materials.md) can have a **texture set**, its textures and their layers. It goes by the material's **name**: materials with the same name on different objects are one material in an export, so they share one texture set. Give a painted material another name and its paint comes along (see [Renaming a painted material](#renaming-a-painted-material)).
 
 A texture set's **layers** are mixed bottom first, like layers in a paint program: a layer higher up covers the ones under it where it's painted, and lets them show through where it isn't. Where no layer is painted, the material's own colour shows.
+
+**A colour is the same everywhere.** What you see on the model is the texture the export writes: the same sum mixes your paint with the material's colour on the model, in the UV Editor, when you pick a colour and in the exported file. (The previews with light, such as Lit and Realistic, shade it as a game would; **Unlit** shows it bare.) So judge a soft shadow or a glaze on the model, and it's the one you'll get.
 
 A new texture set is made at the project's texture size (UV → Texture, see [Texture size and texel density](texture-and-density.md)), 2048 pixels as standard.
 
@@ -49,6 +51,8 @@ Either is one step to undo. Shapes that are meant to share a spot, such as [inst
 **Why your paint keeps its shape from any angle:** the brush is laid on the surface itself, like a wet stamp pressed onto it, rather than thrown at it from where you're looking. A round dab is round on the model, and a stroke is as wide and as smooth, whether you look at that side straight on or almost edge-on. So you needn't turn the model square to you before every stroke. Over an edge or round a curve the paint bends with the surface. (That is the brush's **Alignment**, *Wrap*; see [The brush](#the-brush) for the others.)
 
 **Why your paint doesn't leak or show seams:** the app paints each spot of the texture where it sits on the shape. So paint carries across a UV seam onto the matching piece, even when the two pieces lie far apart on the texture, and the join doesn't show. It goes only where the surface leads: not through a thin wall to its other side, and not from one finger to the next. Parts hidden behind others, or facing away, are left alone, however far away the camera is, so a stroke on the front doesn't come through on the back. (Tick **Paint through** to paint those too.)
+
+**Other objects in front are in the way too,** as they would be for a real brush: paint a table with a cup standing on it, and the part behind the cup stays bare. To paint there, turn the view, hide the cup (its eye in the **Objects** panel), or tick **Paint through**. Nothing is blocked while the views show shapes as wires only.
 
 ### The brush bar
 
@@ -89,7 +93,7 @@ In a narrow panel the tab rearranges itself rather than cutting anything off: a 
 | **Flow** | How much paint one stroke lays on. Within one stroke paint doesn't pile up where the brush passes twice; stroke again to build it up, as in Photoshop or Krita. |
 | **Hardness** | How much of the brush paints at full strength: 100% has a crisp edge, 0% fades from the middle. |
 | **Spacing** | The gap between the brush's dabs along a stroke, as a share of its width. Small gaps make smooth lines. The width is the brush's size where it lands, and the gap is measured along the surface (with *Camera*, across the screen), so a stroke is as smooth on a side turned away as straight on. |
-| **Paint through** | Paints parts hidden behind others and facing away too, as far as the brush's size reaches through the shape. |
+| **Paint through** | Paints parts hidden behind others and facing away too, as far as the brush's size reaches through the shape. It paints through other objects standing in front as well. |
 
 Under the settings, the panel says what you're painting on: the material and the layer.
 
@@ -148,7 +152,9 @@ The same brush works in the **UV Editor**, flat on the texture. While you paint,
 1. In Paint mode, open the **UV Edit** layout (top right), so the 3D view and the UV Editor sit side by side, and select the object.
 2. **Press the left button inside a UV piece and drag** (or start outside one: the stroke begins where the brush enters a piece). The paint shows in the UV Editor and on the model as you go.
 
-The brush only paints **inside the pieces** of the material under it when you press (and a hair outside their edges, so they're fully covered). The empty space between pieces stays empty, so nothing bleeds into neighbouring pieces when the texture is made smaller for a game. Every shown object with that material is painted, as they share one texture.
+The brush only paints **inside the pieces** of the material under it when you press (and a hair outside their edges, so they're fully covered). The empty space between pieces stays empty: it shows the material's colour, as in the exported texture, with a hair of each piece's paint spread round its edge so that nothing shows along the seams. Every shown object with that material is painted, as they share one texture.
+
+Pieces lying **outside the texture's square** can be painted where they lie. The texture repeats out there, so the paint also shows on whatever lies at the same place in the square.
 
 All the brush's settings and keys work the same, with two differences:
 
@@ -183,10 +189,12 @@ These brushes change what's already painted instead of laying on a colour. They'
 | Brush | What it does |
 |---|---|
 | **Smudge** | Drags paint along the stroke, like a finger through wet paint: it picks up the colour where you start and carries it, mixing in what it passes. |
-| **Blend** | Runs the colours under it together, for soft transitions between painted areas. |
-| **Blur** | Softens what's under it a little each pass. |
+| **Blend** | Runs the colours under it together, for soft transitions between painted areas. Works on one UV piece at a time. |
+| **Blur** | Softens what's under it a little each pass. Works on one UV piece at a time. |
 | **Hue shift** | Turns the hue of what's under it round the colour wheel, by the **Hue shift** angle in the **Paint** tab: warm a shadow, cool a highlight, vary a colour without repainting it. |
 | **Seam blend** | Evens out the two sides of a UV seam as you stroke along it, and does nothing away from seams. See [The seam blend brush](#the-seam-blend-brush). |
+
+**At a seam,** Smudge, Blend and Blur read only the UV piece they are on: the piece next to it on the texture is usually another part of the model, and its colours don't belong there. The paint keeps its full strength right up to the piece's edge, so the seam stays closed. To run the two sides of a seam together, use **Seam blend** or [Blend the seams](#blending-seams).
 
 ## Projection and clone
 
@@ -601,7 +609,7 @@ A stroke is one undo step. The colours go out in glTF files (as the mesh's verte
 **Seeing it in the game as you paint:** with a game project folder chosen (File → Export → Game project), tick **Update the game live**: each pause in your painting sends the model into the game project, and Godot shows it a moment later. See [Export into a game project](export-and-import.md#export-into-a-game-project).
 
 
-Your painting goes out with the model when you export (**File → Export**, or every save into a game project folder): inside a glTF file for Godot, Unity, Unreal Engine and Solis, or beside an OBJ file. Choose PNG or TGA and the padding in the Export window; see [Export and import](export-and-import.md#settings). The exported texture looks like the **Unlit** [preview](#previewing-your-painting): your layers mixed over the material's colour.
+Your painting goes out with the model when you export (**File → Export**, or every save into a game project folder): inside a glTF file for Godot, Unity, Unreal Engine and Solis, or beside an OBJ file. Choose PNG or TGA and the padding in the Export window; see [Export and import](export-and-import.md#settings). The exported texture is the one the **Unlit** [preview](#previewing-your-painting) shows, pixel by pixel: your layers mixed over the material's colour. Only the empty space round the pieces is filled further (the padding).
 
 ## Bringing in a picture
 
@@ -666,6 +674,16 @@ Both are one step to undo.
 
 When you change the shape (so its polygons move on the texture) or the texture size, the section says the maps are **out of date**: click **Bake maps** again. The maps aren't saved with the project; bake them again after opening it.
 
+## Renaming a painted material
+
+Rename a material in **Attributes → Materials** as often as you like: its paint comes along, in the same undo step, and the status bar says so.
+
+- **Other objects still have the old name:** they keep the paint, and the renamed material gets a copy of it. From then on each has a texture of its own. That is how you stop two objects sharing one.
+- **The new name is painted already:** the app asks, because materials of one name share one painting, as they do in a game.
+  - **Keep its own paint** (or `Enter`) gives the material the nearest free name, such as *Wood 2*, and it looks as it did.
+  - **Share that paint** gives it the name you typed, and it shows the painting that is there. Its own is kept under the old name: type that name again and it's back.
+  - **Cancel** (or `Esc`) leaves the name as it was.
+
 ## Changing the texture size
 
 Painted textures follow the project's texture size: change it in **UV → Texture** and every texture set is made the new size, in the same undo step.
@@ -674,10 +692,10 @@ The app keeps every brush stroke and polygon fill you make, so it can **paint th
 
 A painting of many strokes takes a while to paint again. That happens in the background, with its progress and a **Stop** in the status bar.
 
-Anything the kept strokes can't make again is resized as a picture instead: smaller, each pixel is the average of those it replaces; bigger, the paint is smoothly enlarged and softens a little. That happens to:
-- layers with an imported picture;
-- layers whose paint moved with its polygons after modelling;
-- merged layers;
+**Your painting stays what it was.** The app checks spot by spot that painting the strokes again gives what the layer shows now. Where it doesn't, that spot is resized as a picture instead: smaller, each pixel is the average of those it replaces; bigger, the paint is smoothly enlarged and softens a little. So a new size never puts paint where you had none, and never takes a detail away. Resized as a picture are:
+- the parts of a layer painted with **Alignment: Camera** or a spatter tip that don't come out the same again, and spots something stood in front of;
+- paint that moved with its polygons after modelling;
+- layers with an imported picture, and merged layers;
 - layers with blur, blend, smudge, hue shift, projection, clone or seam blend strokes;
 - every layer when several objects share the material, as the app doesn't know which object each stroke was painted on.
 
@@ -689,7 +707,7 @@ Painting stays smooth on big textures: a 4K texture (4096 × 4096 pixels) with 2
 
 A few things still take a moment on very big textures:
 
-- **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it), every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
+- **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it) or the material's own colour, every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
 - **A brush as big as the whole object** on a 4K texture reaches millions of pixels at once, so the first dab of such a stroke can take a fraction of a second. Smaller brushes start at once.
 
 **Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Settings… → Undo**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
@@ -712,7 +730,7 @@ A few things still take a moment on very big textures:
 | **Why does this look wrong?** (Paint layers panel, command search) | Lists seams that show, stretched pixels, too few pixels and flat lighting, with Show and fixes. |
 | **Trim row: Stay in the row** (the Paint tab, while there are trim rows) | Keeps each stroke inside the trim row it starts in; see [Painting a trim sheet](trim-sheets.md#painting-a-trim-sheet). |
 | **See it as the player will** (shading button or Display menu) | Shows the model as small as on a player's screen, at the **Distance**, **Screen** and **View angle** you set. Remembered. |
-| **Display → Surface → Painted** | Shows each material's painted texture on the model, over the material's colour. The UV Editor shows the texture of the first selected shape's material behind the UVs. |
+| **Display → Surface → Painted** | Shows each material's painted texture on the model, over the material's colour, as it is exported. The UV Editor shows the texture of the first selected shape's material behind the UVs. |
 
 ## Shortcuts
 
@@ -738,7 +756,9 @@ A few things still take a moment on very big textures:
 - **Problem:** the seam blend brush changes nothing, and the status bar says *No seam under the brush*. **Why:** it only works along UV seams, and the brush isn't over one; or the paint is on another layer than the one chosen. **Fix:** stroke along one of the faint seam lines, with the layer holding the paint chosen in the Paint layers panel.
 - **Problem:** clicking says *No seam under the mouse*. **Why:** the click wasn't on one of the faint seam lines (or the shape has no seams on that material). **Fix:** click right on a line; zoom in for short seams. In the UV Editor, click on a piece's edge where one of the faint lines runs, not inside the piece.
 - **Problem:** the UV Editor shows no seam lines while Blend seams is in use. **Why:** it shows the selected objects only, and nothing using the material in the Paint layers panel is selected. **Fix:** select the object, for example by clicking it in the **Objects** panel.
-- **Problem:** two objects show the same texture. **Why:** their materials have the same name, so they share one texture set (as they would in the game). **Fix:** rename one of the materials.
+- **Problem:** two objects show the same texture. **Why:** their materials have the same name, so they share one texture set (as they would in the game). **Fix:** rename one of the materials: it gets a copy of the paint, and what you paint from then on is its own.
+- **Problem:** a part stays bare under the brush. **Why:** another object stands in front of it, perhaps a thin or see-through one. **Fix:** hide that object, turn the view, or tick **Paint through**.
+- **Problem:** soft shadows look a little darker than in an older version of the app. **Why:** the views used to mix soft paint with the material's colour another way than the export did. Now they show what is exported. Your files and exports haven't changed. **Fix:** if it's too dark, it was too dark in the game as well: lower the layer's opacity a little.
 - **Problem:** the picture is blurry. **Why:** it's smaller than the texture size, or the texture size is small for how close you look. **Fix:** use a bigger picture, or raise the texture size.
 
 ## Related

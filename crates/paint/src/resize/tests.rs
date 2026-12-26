@@ -41,6 +41,13 @@ fn painted_layer(strokes: Vec<Arc<StrokeRecord>>, size: u32, s: &PaintSurface) -
     layer
 }
 
+/// `image` resized as a picture, lying on nothing.
+fn resample(image: &Image, size: u32) -> Option<Image> {
+    let mut set = TextureSet::new(image.size())?;
+    set.layers = vec![Layer::paint("Picture", image.clone())];
+    resized(&set, size, &[])?.layers[0].image().cloned()
+}
+
 /// How many texels along a row through texel row `y` change sharply
 /// (by more than half) from the one before: a crisp edge has one.
 fn hard_steps(image: &Image, y: u32) -> (usize, usize) {
@@ -221,4 +228,182 @@ fn a_new_size_changes_nothing_but_the_size() {
     // And back again: the very same set.
     assert_eq!(resized(&bigger, 64, &[]).unwrap(), set);
     assert!(resized(&set, 7, &[]).is_none());
+}
+
+/// A big square body lying flat, and a small square on another height, each
+/// on its own place of the texture.
+fn body_and_handle(handle: Vec2) -> PaintSurface {
+    let square = |face: u32, at: Vec3, side: f32, uv: Vec2, room: f32| {
+        let corner = |x: f32, y: f32| at + Vec3::new(x * side, y * side, 0.0);
+        let place = |x: f32, y: f32| uv + Vec2::new(x, y) * room;
+        [
+            [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)],
+            [(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
+        ]
+        .map(|t| crate::surface::PaintTriangle {
+            points: t.map(|(x, y)| corner(x, y)),
+            uvs: t.map(|(x, y)| place(x, y)),
+            normal: Vec3::Z,
+            slot: 0,
+            face,
+            corners: t.map(|(x, y)| face * 4 + (x + y * 2.0) as u32),
+        })
+    };
+    let body = square(0, Vec3::new(-50.0, -50.0, 0.0), 100.0, Vec2::ZERO, 0.8);
+    let handle = square(1, Vec3::new(-6.0, -6.0, 4.0), 12.0, handle, 0.1);
+    PaintSurface::from_triangles([body, handle].concat())
+}
+
+/// How many texels of the body's part of the texture are red.
+fn red_on_the_body(image: &Image) -> usize {
+    let n = image.size() * 8 / 10;
+    let texels = (0..n * n).map(|i| (i % n, image.size() - 1 - i / n));
+    let red = |(x, y): &(u32, u32)| {
+        let p = image.pixel(*x, *y);
+        p[0] > 230 && p[1] < 60
+    };
+    texels.filter(red).count()
+}
+
+#[test]
+fn a_new_size_paints_nothing_on_parts_that_were_hidden() {
+    // The painter's review (R4): a dab on the handle in front of a body
+    // filled grey put 18,472 red texels on the body, hidden behind it.
+    let surface = body_and_handle(Vec2::splat(0.85));
+    let shape = shape(&surface);
+    let grey = Arc::new(StrokeRecord {
+        color: [200, 200, 200, 255],
+        ..(*stroke(
+            BrushKind::Paint,
+            vec![],
+            vec![FillRecord {
+                face: 0,
+                by: FillBy::Material,
+            }],
+        ))
+        .clone()
+    });
+    let dab = DabRecord {
+        at: Vec3::new(0.0, 0.0, 4.0),
+        toward: Vec3::Z,
+        radius: 5.0,
+        strength: 1.0,
+        way: Vec3::X,
+        mirrored: false,
+    };
+    // Through both, as Camera's dabs go; the body was hidden.
+    let red = StrokeRecord {
+        color: [255, 0, 0, 255],
+        alignment: crate::Alignment::Camera,
+        ..(*stroke(BrushKind::Paint, vec![dab], vec![])).clone()
+    };
+    let strokes = vec![Arc::clone(&grey), Arc::new(red)];
+    let both = repaint(&strokes, 1024, &shape).unwrap();
+    assert!(red_on_the_body(&both) > 1000, "the strokes alone reach it");
+    let mut image = both;
+    let filled = repaint(&[grey], 1024, &shape).unwrap();
+    for i in 0..820u32 * 820 {
+        let (x, y) = (i % 820, 1023 - i / 820);
+        image.set_pixel(x, y, filled.pixel(x, y));
+    }
+    let mut set = TextureSet::new(1024).unwrap();
+    set.layers = vec![Layer::paint("Paint", image)];
+    set.layers[0].strokes = strokes;
+    for size in [2048, 512] {
+        let out = resized(&set, size, &[shape]).unwrap();
+        let image = out.layers[0].image().unwrap();
+        assert_eq!(red_on_the_body(image), 0, "at {size}");
+        // The handle's dab is there, and crisp when bigger.
+        let middle = (size as f32 * 0.9) as u32;
+        assert_eq!(image.pixel(middle, size - middle), [255, 0, 0, 255]);
+        if size == 2048 {
+            let (sharp, soft) = hard_steps_red(image, size - middle);
+            assert_eq!((sharp, soft), (2, 0), "painted again");
+        }
+    }
+}
+
+/// [`hard_steps`] between grey and red.
+fn hard_steps_red(image: &Image, y: u32) -> (usize, usize) {
+    let (mut sharp, mut soft) = (0, 0);
+    let from = image.size() * 855 / 1000;
+    for x in from..image.size() * 945 / 1000 {
+        let d = image.pixel(x - 1, y)[1].abs_diff(image.pixel(x, y)[1]);
+        sharp += usize::from(d > 100);
+        soft += usize::from((10..=100).contains(&d));
+    }
+    (sharp, soft)
+}
+
+#[test]
+fn a_new_size_keeps_the_smallest_detail_the_strokes_dont_explain() {
+    // Painted on the texture, then moved with its piece: the strokes put it
+    // where it was. It was lost, being under 1% of the paint.
+    let surface = body_and_handle(Vec2::splat(0.85));
+    let strokes = vec![stroke(
+        BrushKind::Paint,
+        vec![],
+        vec![FillRecord {
+            face: 0,
+            by: FillBy::Material,
+        }],
+    )];
+    let mut layer = painted_layer(strokes, 1024, &surface);
+    let detail = [20, 240, 30, 255];
+    for i in 0..9 {
+        layer
+            .image_mut()
+            .unwrap()
+            .set_pixel(300 + i % 3, 700 + i / 3, detail);
+    }
+    let mut set = TextureSet::new(1024).unwrap();
+    set.layers = vec![layer];
+    let bigger = resized(&set, 2048, &[shape(&surface)]).unwrap();
+    let image = bigger.layers[0].image().unwrap();
+    assert_eq!(image.pixel(603, 1403), detail);
+    assert_eq!(image.pixel(640, 1403), [200, 30, 30, 255]);
+    let smaller = resized(&set, 512, &[shape(&surface)]).unwrap();
+    assert_ne!(
+        smaller.layers[0].image().unwrap().pixel(150, 350),
+        [200, 30, 30, 255]
+    );
+}
+
+#[test]
+fn pieces_resized_as_a_picture_stay_whole_at_their_edges() {
+    // The empty texels round a piece were averaged in, so its edges came
+    // out see-through and the seams opened.
+    let surface = body_and_handle(Vec2::new(0.8503, 0.8507));
+    let mut layer = painted_layer(
+        vec![stroke(
+            BrushKind::Paint,
+            vec![],
+            vec![FillRecord {
+                face: 0,
+                by: FillBy::Material,
+            }],
+        )],
+        512,
+        &surface,
+    );
+    layer.strokes.clear();
+    let mut set = TextureSet::new(512).unwrap();
+    set.layers = vec![layer];
+    for size in [128, 256, 1024, 2048] {
+        let out = resized(&set, size, &[shape(&surface)]).unwrap();
+        let image = out.layers[0].image().unwrap();
+        for t in surface.triangles() {
+            // Every texel whose middle lies on a piece.
+            let texel = t.uvs.map(|uv| Vec2::new(uv.x, 1.0 - uv.y) * size as f32);
+            for i in 0..size * size {
+                let p = Vec2::new((i % size) as f32 + 0.5, (i / size) as f32 + 0.5);
+                let inside = crate::surface::barycentric(p, texel)
+                    .is_some_and(|w| w.iter().all(|w| *w >= 0.0));
+                if inside {
+                    let shown = image.pixel(i % size, i / size);
+                    assert_eq!(shown, [200, 30, 30, 255], "{p} at {size}");
+                }
+            }
+        }
+    }
 }

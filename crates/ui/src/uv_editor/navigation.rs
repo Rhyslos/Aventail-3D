@@ -70,6 +70,7 @@ impl UvEditor {
             centre: self.centre,
             zoom: self.zoom,
             painting: self.plain,
+            on_paint: self.on_paint,
         }
     }
 
@@ -91,6 +92,13 @@ impl UvEditor {
         let room = (rect.width().min(rect.height()) * 0.85).max(10.0);
         self.zoom = (room / size.x.max(size.y)).clamp(MIN_ZOOM, MAX_ZOOM);
         self.centre = (min + max) / 2.0;
+    }
+
+    /// Looks at `centre` with `zoom` points a texture width, for tests.
+    #[cfg(test)]
+    pub(crate) fn look_at(&mut self, centre: Vec2, zoom: f32) {
+        self.centre = centre;
+        self.zoom = zoom;
     }
 
     pub(super) fn frame_from_request(

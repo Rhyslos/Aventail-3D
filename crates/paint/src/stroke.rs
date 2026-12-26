@@ -155,6 +155,18 @@ const DEPTH_WIDTH: f32 = 1024.0;
 impl DepthMap {
     /// The depth of `surface` placed by `model`, seen through `view`.
     pub fn of(surface: &PaintSurface, model: Mat4, view: &View) -> Self {
+        Self::among(surface, model, view, &[])
+    }
+
+    /// The depth of `surface` placed by `model`, seen through `view`, with
+    /// `others` standing round it: what they hide of it is left alone too
+    /// ([decision 0336](../../../docs/decisions/0336-what-stands-in-front-blocks-the-brush.md)).
+    pub fn among(
+        surface: &PaintSurface,
+        model: Mat4,
+        view: &View,
+        others: &[(&mesh::Mesh, Mat4)],
+    ) -> Self {
         let scale = (DEPTH_WIDTH / view.size.x.max(1.0)).min(1.0);
         let width = ((view.size.x * scale).ceil() as usize).clamp(1, 4096);
         let height = ((view.size.y * scale).ceil() as usize).clamp(1, 4096);
@@ -167,22 +179,90 @@ impl DepthMap {
             spot: spot_size(view, width as f32),
             flat: view.flat,
         };
+        // Where the shape shows, and how far away it reaches.
+        let whole = Vec2::new(width as f32 - 1.0, height as f32 - 1.0);
+        let mut shows = (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY));
+        let mut deepest = f32::NEG_INFINITY;
         for t in surface.triangles() {
-            let mut corners = [(Vec2::ZERO, 0.0f32); 3];
-            let mut seen = true;
-            for (k, p) in t.points.iter().enumerate() {
-                let world = model.transform_point3(*p);
-                match view.screen(world) {
-                    Some((s, _)) => corners[k] = (s * scale, view.distance(world)),
-                    None => seen = false,
-                }
+            let Some(corners) = map.corners(view, t.points.map(|p| model.transform_point3(p)))
+            else {
+                continue;
+            };
+            for (at, distance) in corners {
+                shows = (shows.0.min(at), shows.1.max(at));
+                deepest = deepest.max(distance);
             }
-            if seen {
-                map.fill(corners);
+            map.fill(corners, (Vec2::ZERO, whole));
+        }
+        let shows = ((shows.0 - 2.0).max(Vec2::ZERO), (shows.1 + 2.0).min(whole));
+        if shows.0.cmple(shows.1).all() {
+            for (mesh, model) in others {
+                map.stand(mesh, *model, view, shows, deepest);
             }
         }
         map.farthest = window_max(&map.depth, width, height);
         map
+    }
+
+    /// A triangle's corners on the map with their distances; `None` when
+    /// one is behind the camera.
+    fn corners(&self, view: &View, world: [Vec3; 3]) -> Option<[(Vec2, f32); 3]> {
+        let mut out = [(Vec2::ZERO, 0.0f32); 3];
+        for (out, p) in out.iter_mut().zip(world) {
+            let (at, _) = view.screen(p)?;
+            *out = (at * self.scale, view.distance(p));
+        }
+        Some(out)
+    }
+
+    /// Stands `mesh`, placed by `model`, on the map too: only the part of
+    /// it from spot `shows.0` to `shows.1`, and only if any of it is nearer
+    /// than `deepest`.
+    fn stand(
+        &mut self,
+        mesh: &mesh::Mesh,
+        model: Mat4,
+        view: &View,
+        shows: (Vec2, Vec2),
+        deepest: f32,
+    ) {
+        let Some(bounds) = mesh.bounds() else {
+            return;
+        };
+        let box_corners = bounds.corners().map(|p| model.transform_point3(p));
+        if box_corners.iter().all(|p| view.distance(*p) > deepest) {
+            return;
+        }
+        // Off to one side of where the shape shows. (Reaching behind the
+        // camera, it could be anywhere.)
+        let on_map = box_corners.map(|p| view.screen(p).map(|(at, _)| at * self.scale));
+        if on_map.iter().all(Option::is_some) {
+            let mut around = (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY));
+            for at in on_map.into_iter().flatten() {
+                around = (around.0.min(at), around.1.max(at));
+            }
+            if around.0.cmpgt(shows.1).any() || around.1.cmplt(shows.0).any() {
+                return;
+            }
+        }
+        // Each point is worked out once: shapes share them between polygons.
+        let mut points: Vec<Option<(Vec2, f32)>> = Vec::new();
+        for (v, p) in mesh.vertices() {
+            let at = v.get() as usize;
+            points.resize(points.len().max(at + 1), None);
+            let world = model.transform_point3(p);
+            points[at] = view
+                .screen(world)
+                .map(|(spot, _)| (spot * self.scale, view.distance(world)));
+        }
+        let point = |v: mesh::VertexId| points.get(v.get() as usize).copied().flatten();
+        for (_, list) in mesh.faces() {
+            mesh::face_triangles(mesh, list, |t| {
+                if let [Some(a), Some(b), Some(c)] = t.map(|i| point(list[i])) {
+                    self.fill([a, b, c], shows);
+                }
+            });
+        }
     }
 
     /// The farthest depth of spot (`x`, `y`) and its neighbours on the
@@ -205,13 +285,11 @@ impl DepthMap {
         farthest
     }
 
-    fn fill(&mut self, corners: [(Vec2, f32); 3]) {
+    /// Puts a triangle on the map, where that lies `within` two spots.
+    fn fill(&mut self, corners: [(Vec2, f32); 3], within: (Vec2, Vec2)) {
         let pts = [corners[0].0, corners[1].0, corners[2].0];
-        let lo = pts[0].min(pts[1]).min(pts[2]).max(Vec2::ZERO);
-        let hi = pts[0]
-            .max(pts[1])
-            .max(pts[2])
-            .min(Vec2::new(self.width as f32 - 1.0, self.height as f32 - 1.0));
+        let lo = pts[0].min(pts[1]).min(pts[2]).max(within.0);
+        let hi = pts[0].max(pts[1]).max(pts[2]).min(within.1);
         if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
             return;
         }
@@ -352,6 +430,9 @@ pub struct StrokeCanvas {
     /// What the seam blend brush pulls texels near seams towards
     /// (decision 0294).
     seams: Option<crate::seam_brush::SeamPulls>,
+    /// The UV pieces its texels lie on, for brushes that mix a texel with
+    /// those round it.
+    pieces: Option<std::sync::Arc<crate::PieceMap>>,
 }
 
 impl StrokeCanvas {
@@ -365,7 +446,16 @@ impl StrokeCanvas {
             carried: [0; 4],
             keep: 0..u32::MAX,
             seams: None,
+            pieces: None,
         }
+    }
+
+    /// Tells a stroke that mixes texels with those round them (blur, blend
+    /// and smudge) which UV piece each lies on: only those of the same
+    /// piece are taken in ([decision 0335](../../../docs/decisions/0335-paint-is-never-lost.md)).
+    /// A map of another size is ignored.
+    pub fn set_pieces(&mut self, pieces: std::sync::Arc<crate::PieceMap>) {
+        self.pieces = Some(pieces).filter(|p| p.size() == self.base.size());
     }
 
     /// Gives a seam blend stroke the shape it paints, with its seams
@@ -409,7 +499,12 @@ impl StrokeCanvas {
     /// The average of the stroke's image so far over the texels within
     /// `radius` of (`x`, `y`), alpha-weighted: what a smudge picks up.
     pub fn average(&self, x: f32, y: f32, radius: f32) -> [u8; 4] {
-        average(&self.out, x, y, radius.clamp(1.0, 24.0))
+        average(
+            &self.out,
+            self.pieces.as_deref(),
+            (x, y),
+            radius.clamp(1.0, 24.0),
+        )
     }
 
     /// The image with the stroke so far.
@@ -455,6 +550,7 @@ impl StrokeCanvas {
             rows: rows.start * crate::TILE..rows.end * crate::TILE,
             keep: self.keep.clone(),
             seams: self.seams.as_ref(),
+            pieces: self.pieces.as_deref(),
         }
     }
 
@@ -486,6 +582,7 @@ impl StrokeCanvas {
                 rows: pair[0] * crate::TILE..pair[1] * crate::TILE,
                 keep: self.keep.clone(),
                 seams: self.seams.as_ref(),
+                pieces: self.pieces.as_deref(),
             });
         }
         out
@@ -510,6 +607,7 @@ struct Band<'a> {
     /// The texel rows the stroke may change.
     keep: std::ops::Range<u32>,
     seams: Option<&'a crate::seam_brush::SeamPulls>,
+    pieces: Option<&'a crate::PieceMap>,
 }
 
 impl Band<'_> {
@@ -572,12 +670,12 @@ impl Band<'_> {
             BrushKind::Smudge => mix(base, self.carried, amount),
             BrushKind::Blur => mix(
                 base,
-                average(self.base, x as f32, y as f32, BLUR_REACH),
+                average(self.base, self.pieces, (x as f32, y as f32), BLUR_REACH),
                 amount,
             ),
             BrushKind::Blend => mix(
                 base,
-                average(self.base, x as f32, y as f32, BLEND_REACH),
+                average(self.base, self.pieces, (x as f32, y as f32), BLEND_REACH),
                 amount,
             ),
             BrushKind::HueShift => {
@@ -644,12 +742,23 @@ const BLUR_REACH: f32 = 4.0;
 const BLEND_REACH: f32 = 9.0;
 
 /// The alpha-weighted average of `image` over texels within `radius` of
-/// (`x`, `y`), sampled about seven times across whatever the radius.
-fn average(image: &Image, x: f32, y: f32, radius: f32) -> [u8; 4] {
+/// (`x`, `y`), sampled about seven times across whatever the radius: with
+/// `pieces`, only those of the UV piece that lies there.
+fn average(
+    image: &Image,
+    pieces: Option<&crate::PieceMap>,
+    (x, y): (f32, f32),
+    radius: f32,
+) -> [u8; 4] {
     let size = image.size() as i64;
     let step = ((radius / 3.0).floor() as i64).max(1);
     let r = radius.ceil() as i64;
     let (cx, cy) = (x.floor() as i64, y.floor() as i64);
+    let piece = |x: i64, y: i64| match (u32::try_from(x), u32::try_from(y)) {
+        (Ok(x), Ok(y)) => pieces.map_or(0, |p| p.at(x, y)),
+        _ => 0,
+    };
+    let here = piece(cx, cy);
     let mut sum = [0.0f32; 4];
     let mut count = 0.0f32;
     let mut dy = -r;
@@ -662,6 +771,7 @@ fn average(image: &Image, x: f32, y: f32, radius: f32) -> [u8; 4] {
                 && py >= 0
                 && px < size
                 && py < size
+                && (here == 0 || piece(px, py) == here)
             {
                 let p = image.pixel(px as u32, py as u32);
                 let a = p[3] as f32 / 255.0;
