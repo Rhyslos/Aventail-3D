@@ -470,6 +470,16 @@ fn a_stroke_leaves_the_uv_editors_drawing_as_it_is() {
         let editor = &harness.state().workbench.uv_editor;
         editor.lines_drawn(id).expect("the UV Editor is shown")
     };
+    // The first paint of all puts a picture behind the lines, which then
+    // get a dark rim: drawn afresh that once.
+    let at = on_screen(&harness, Vec3::new(0.0, -50.0, 80.0));
+    stroke(
+        &mut harness,
+        at,
+        at,
+        Modifiers::NONE,
+        PointerButton::Primary,
+    );
     let before = lines(&harness);
     let revision = harness.state().workbench.document().revision();
     let (from, to) = (
