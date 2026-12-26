@@ -278,7 +278,7 @@ fn another_colour_or_other_pieces_lay_the_paint_again() {
     let before = settle(&mut composites, &grey);
     // Paint half see-through over the material's colour: a drag of that
     // colour shows small at once, and exactly soon after.
-    assert_eq!(before[0].image.pixel(5, 5), [63, 63, 164, 255]);
+    assert_eq!(before[0].image.pixel(5, 5), [64, 64, 164, 255]);
     let red = lies(&[[1.0, 0.0, 0.0]], None);
     let shown = composites.update(&store, &guides, &red);
     assert_eq!((shown[0].image.size(), shown[0].key), (512, before[0].key));
@@ -293,7 +293,7 @@ fn another_colour_or_other_pieces_lay_the_paint_again() {
     assert_eq!(shown.len(), 2);
     assert_ne!(shown[0].key, shown[1].key);
     assert_eq!(shown[1].colour, [0.5; 3]);
-    assert_eq!(shown[1].image.pixel(5, 5), [63, 63, 164, 255]);
+    assert_eq!(shown[1].image.pixel(5, 5), [64, 64, 164, 255]);
     // Pieces that cover some of it: the rest doesn't count.
     let mut cover = Coverage::new(2048);
     cover.add([glam::Vec2::ZERO, glam::Vec2::X, glam::Vec2::Y]);

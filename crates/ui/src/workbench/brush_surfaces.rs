@@ -479,6 +479,15 @@ impl Workbench {
         self.brushing
             .surfaces
             .retain(|id, (mesh, ..)| drawn.get(id).is_some_and(|now| Arc::ptr_eq(mesh, now)));
+        // The UV pieces last blurred or smudged go with their shape.
+        let kept = &self.brushing.surfaces;
+        let is_kept =
+            |shape: &Arc<PaintSurface>| kept.values().any(|(.., s)| Arc::ptr_eq(s, shape));
+        if let Some((of, _)) = &self.brushing.pieces
+            && !of.iter().all(|(shape, _)| is_kept(shape))
+        {
+            self.brushing.pieces = None;
+        }
         let real = &self.drawing;
         self.brushing.real_surfaces.retain(|id, (mesh, ..)| {
             drawn.contains_key(id) && real.whole(*id).is_some_and(|now| Arc::ptr_eq(mesh, now))
@@ -497,6 +506,7 @@ impl Workbench {
             .sum();
         self.brushing.surfaces.clear();
         self.brushing.real_surfaces.clear();
+        self.brushing.pieces = None;
         self.brushing.surfaces_for = None;
         self.brushing.preparing.under_way.clear();
         self.brushing.preparing.ready_for = None;

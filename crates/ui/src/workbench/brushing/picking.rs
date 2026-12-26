@@ -29,7 +29,7 @@ impl Workbench {
 
     /// Takes the colour shown at `uv` in the UV Editor as the brush's.
     pub(super) fn pick_flat(&mut self, drawing: &SceneDrawing, uv: Vec2) -> bool {
-        let Some((id, triangle, _)) = self.flat_hit(drawing, uv) else {
+        let Some((id, triangle, ..)) = self.flat_hit(drawing, uv) else {
             return false;
         };
         self.take_colour(id, triangle.slot, uv)

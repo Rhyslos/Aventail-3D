@@ -777,3 +777,71 @@ fn every_alignment_paints_the_same_middle() {
         .collect();
     assert!(counts.iter().all(|c| *c > 50), "{counts:?}");
 }
+
+#[test]
+fn blurring_along_a_seam_leaves_the_pieces_whole_and_apart() {
+    // The painter's review (R5, R18): the empty texels beside a piece were
+    // taken in as see-through paint, so its edge fell from 255 to 151, 132
+    // and 119 in three passes and the seam opened; Blend took in the colour
+    // of the piece 8 texels away.
+    let square = |face: u32, x0: f32, x1: f32| {
+        let corner = |(x, y): (f32, f32)| Vec2::new(x / 256.0, y / 256.0);
+        let t = [
+            [(x0, 10.0), (x1, 10.0), (x1, 200.0)],
+            [(x0, 10.0), (x1, 200.0), (x0, 200.0)],
+        ];
+        t.map(|t| crate::surface::PaintTriangle {
+            points: t.map(|(x, y)| Vec3::new(x, y, 0.0)),
+            uvs: t.map(corner),
+            normal: Vec3::Z,
+            slot: 0,
+            face,
+            corners: t.map(|(x, y)| face * 4 + u32::from(x > x0) + 2 * u32::from(y > 10.0)),
+        })
+    };
+    let surface =
+        PaintSurface::from_triangles([square(0, 20.0, 100.0), square(1, 108.0, 200.0)].concat());
+    let map = std::sync::Arc::new(crate::PieceMap::of([(&surface, &[0u32][..])], 256));
+    let (red, blue) = ([200, 40, 40, 255], [20, 40, 220, 255]);
+    let mut start = Image::new(256).unwrap();
+    for i in 0..256 * 256 {
+        let (x, y) = (i % 256, i / 256);
+        match map.at(x, y) {
+            0 => {}
+            piece if piece == map.at(60, 100) => start.set_pixel(x, y, red),
+            _ => start.set_pixel(x, y, blue),
+        }
+    }
+    for kind in [BrushKind::Blur, BrushKind::Blend, BrushKind::Smudge] {
+        let brush = Brush {
+            kind,
+            flow: 1.0,
+            hardness: 1.0,
+            ..Brush::default()
+        };
+        let mut image = start.clone();
+        for _ in 0..5 {
+            let mut canvas = StrokeCanvas::new(image);
+            canvas.set_pieces(std::sync::Arc::clone(&map));
+            let picked = canvas.average(99.5, 120.0, 3.0);
+            canvas.set_carried(picked);
+            for i in 0..40 * 20u32 {
+                canvas.cover(85 + i % 15, 100 + i / 15, 1.0, &brush);
+            }
+            image = canvas.image().clone();
+        }
+        assert!(image == start, "{kind:?}: one colour stays as it is");
+    }
+    // What is see-through on the piece itself still blurs into the rest.
+    start.set_pixel(97, 120, [0; 4]);
+    let mut canvas = StrokeCanvas::new(start);
+    canvas.set_pieces(map);
+    let blur = Brush {
+        kind: BrushKind::Blur,
+        flow: 1.0,
+        ..Brush::default()
+    };
+    canvas.cover(98, 120, 1.0, &blur);
+    let edge = canvas.image().pixel(98, 120);
+    assert!((200..255).contains(&edge[3]), "{edge:?}");
+}

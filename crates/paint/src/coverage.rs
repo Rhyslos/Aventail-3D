@@ -138,7 +138,18 @@ impl Coverage {
 /// Hands the texels a triangle covers (`t`, its corners in texels) to
 /// `visit`, a row and its columns at a time: those whose middles it holds
 /// and those its edges run through.
-pub fn covered_rows(size: u32, t: [Vec2; 3], mut visit: impl FnMut(u32, RangeInclusive<u32>)) {
+pub fn covered_rows(size: u32, t: [Vec2; 3], visit: impl FnMut(u32, RangeInclusive<u32>)) {
+    rows_within(size, t, EDGE, visit);
+}
+
+/// [`covered_rows`], for texels whose middles lie up to `reach` texels (no
+/// more than one) outside the triangle's edges.
+pub(crate) fn rows_within(
+    size: u32,
+    t: [Vec2; 3],
+    reach: f32,
+    mut visit: impl FnMut(u32, RangeInclusive<u32>),
+) {
     let side = size as f32;
     let lo = (t[0].min(t[1]).min(t[2]) - Vec2::splat(0.5)).max(Vec2::ZERO);
     let hi = (t[0].max(t[1]).max(t[2]) + Vec2::splat(0.5)).min(Vec2::splat(side));
@@ -160,13 +171,13 @@ pub fn covered_rows(size: u32, t: [Vec2; 3], mut visit: impl FnMut(u32, RangeInc
             let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
             edges
                 .iter()
-                .all(|(on, inside)| (p - *on).dot(*inside) >= -EDGE)
+                .all(|(on, inside)| (p - *on).dot(*inside) >= -reach)
         };
         // Where each edge cuts the row leaves one stretch of it; its two
         // ends are then settled texel by texel.
         let (mut from, mut to) = (first as f32, last as f32);
         for (on, inside) in &edges {
-            let past = -EDGE - (y as f32 + 0.5 - on.y) * inside.y;
+            let past = -reach - (y as f32 + 0.5 - on.y) * inside.y;
             if inside.x > 1e-3 {
                 from = from.max(on.x + past / inside.x - 0.5);
             } else if inside.x < -1e-3 {

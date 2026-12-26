@@ -93,6 +93,13 @@ impl UvEditor {
         self.centre = (min + max) / 2.0;
     }
 
+    /// Looks at `centre` with `zoom` points a texture width, for tests.
+    #[cfg(test)]
+    pub(crate) fn look_at(&mut self, centre: Vec2, zoom: f32) {
+        self.centre = centre;
+        self.zoom = zoom;
+    }
+
     pub(super) fn frame_from_request(
         &mut self,
         rect: Rect,

@@ -84,6 +84,9 @@ const SMUDGE_PICKUP: f32 = 0.3;
 /// How much [ and ] change the brush's size.
 pub(super) const SIZE_STEP: f32 = 1.15;
 
+/// Shapes with their slots, and the UV pieces of them.
+pub(super) type KeptPieces = (Vec<(Arc<PaintSurface>, Vec<u32>)>, Arc<paint::PieceMap>);
+
 /// The paint brush's state on the workbench.
 #[derive(Debug, Default)]
 pub(super) struct Brushing {
@@ -98,6 +101,9 @@ pub(super) struct Brushing {
     pub(super) surfaces_for: Option<u64>,
     /// The stroke under way.
     session: Option<BrushSession>,
+    /// The UV pieces the last blur, blend or smudge painted on, and the
+    /// shapes they are of ([`Self::pieces_of`]).
+    pub(super) pieces: Option<KeptPieces>,
     /// The vertex colour stroke under way (decision 0205).
     pub(super) vertex: Option<super::vertex_painting::VertexSession>,
     /// Strokes made so far, for their undo merge keys.
@@ -159,6 +165,31 @@ pub(super) struct Brushing {
 }
 
 impl Brushing {
+    /// The UV pieces the brush paints on at `place`, on a texture `size`
+    /// texels across: those of the last stroke when they are the same.
+    fn pieces_of(&mut self, place: &StrokePlace, size: u32) -> Arc<paint::PieceMap> {
+        let on: Vec<(Arc<PaintSurface>, Vec<u32>)> = match place {
+            StrokePlace::Model { surface, slots, .. } => {
+                vec![(Arc::clone(surface), slots.clone())]
+            }
+            StrokePlace::Flat { targets, .. } => targets.clone(),
+        };
+        if let Some((of, map)) = &self.pieces
+            && map.size() == size
+            && of.len() == on.len()
+            && of
+                .iter()
+                .zip(&on)
+                .all(|(a, b)| Arc::ptr_eq(&a.0, &b.0) && a.1 == b.1)
+        {
+            return Arc::clone(map);
+        }
+        let shapes = on.iter().map(|(s, slots)| (&**s, slots.as_slice()));
+        let map = Arc::new(paint::PieceMap::of(shapes, size));
+        self.pieces = Some((on, Arc::clone(&map)));
+        map
+    }
+
     /// The projection brush's picture, as shown over the views, if one
     /// is chosen (for the shelf's Stencils tab, decision 0229).
     pub(super) fn stencil_picture(&self) -> Option<egui::TextureId> {
@@ -284,6 +315,9 @@ enum StrokePlace {
         /// Whether each dab is painted again flipped left and right
         /// (mirror painting, decision 0187).
         mirror: bool,
+        /// How far from the mouse, in whole squares, the pieces it paints
+        /// lie: past the square, their paint shows on it too.
+        away: Vec2,
     },
 }
 
@@ -449,7 +483,7 @@ impl Workbench {
         // would paint when the mouse is there instead.
         let mut flat_radius = settings.brush.radius;
         if let Some(pointer) = self.uv_editor.brush_hover()
-            && let Some((id, triangle, units_per_uv)) = self.flat_hit(drawing, pointer.uv)
+            && let Some((id, triangle, units_per_uv, _)) = self.flat_hit(drawing, pointer.uv)
         {
             let units_per_point = units_per_uv / pointer.zoom.max(1e-6);
             flat_radius = settings.flat_radius(pointer.zoom, units_per_uv, self.texture_size())
@@ -1049,7 +1083,7 @@ impl Workbench {
             self.note = Some(tr(SEAM_BRUSH_ON_THE_MODEL).to_string());
             return;
         }
-        let Some((id, triangle, units_per_uv)) = self.flat_hit(drawing, pointer.uv) else {
+        let Some((id, triangle, units_per_uv, away)) = self.flat_hit(drawing, pointer.uv) else {
             let why = if self.brushing.preparing.busy() {
                 GETTING_READY
             } else {
@@ -1073,12 +1107,13 @@ impl Workbench {
         }
         let zoom = pointer.zoom.max(1e-6);
         let at = pointer.uv * zoom;
-        let start_uv = pointer.uv;
+        let start_uv = pointer.uv + away;
         let place = StrokePlace::Flat {
             targets,
             zoom,
             units_per_uv,
             mirror: self.mirroring(),
+            away,
         };
         if self.start_session(material, place, at, start_uv) {
             if self.note.as_deref() == Some(tr(INSIDE_A_PIECE)) {
@@ -1106,14 +1141,15 @@ impl Workbench {
             .collect()
     }
 
-    /// The shown object with a UV piece at `uv` in the UV Editor: its id,
-    /// the triangle there and how many scene units a texture width covers
-    /// there.
+    /// The shown object whose paint shows at `uv` in the UV Editor: its id,
+    /// the triangle there, how many scene units a texture width covers
+    /// there, and how many whole squares away the triangle lies, for one
+    /// past the square.
     pub(super) fn flat_hit(
         &mut self,
         drawing: &SceneDrawing,
         uv: Vec2,
-    ) -> Option<(ObjectId, paint::surface::PaintTriangle, f32)> {
+    ) -> Option<(ObjectId, paint::surface::PaintTriangle, f32, Vec2)> {
         for id in crate::uv_editor::shown_objects(&self.document) {
             let Some(mesh) = drawn_mesh(drawing, id) else {
                 continue;
@@ -1122,7 +1158,7 @@ impl Workbench {
                 return None;
             }
             let surface = self.brush_surface(id, &mesh);
-            let Some(triangle) = paint::flat::triangle_at(&surface, uv) else {
+            let Some((triangle, away)) = paint::flat::triangle_shown_at(&surface, uv) else {
                 continue;
             };
             let model = drawn_transform(drawing, id);
@@ -1135,7 +1171,7 @@ impl Workbench {
             } else {
                 1.0
             };
-            return Some((id, t, units_per_uv));
+            return Some((id, t, units_per_uv, away));
         }
         None
     }
@@ -1299,8 +1335,16 @@ impl Workbench {
             }
         }
         let mut canvas = StrokeCanvas::new(image);
+        if matches!(
+            brush.kind,
+            BrushKind::Smudge | BrushKind::Blur | BrushKind::Blend
+        ) {
+            canvas.set_pieces(self.brushing.pieces_of(&place, set.size));
+        }
         let size = canvas.image().size() as f32;
-        let texel = Vec2::new(start_uv.x * size, (1.0 - start_uv.y) * size);
+        // (On the texture, wherever its piece lies.)
+        let on_it = |uv: Vec2| Vec2::new(uv.x.rem_euclid(1.0), (1.0 - uv.y).rem_euclid(1.0)) * size;
+        let texel = on_it(start_uv);
         // Kept to the trim row it starts in (decision 0202).
         canvas.keep_to_rows(self.trim_row_at(start_uv, size));
         // Where the effect brushes take colours from (decision 0186).
@@ -1335,8 +1379,7 @@ impl Workbench {
                     return false;
                 };
                 let offset = *self.brushing.clone_offset.get_or_insert_with(|| {
-                    let from = Vec2::new(source.x * size, (1.0 - source.y) * size);
-                    let d = from - texel;
+                    let d = on_it(source) - texel;
                     (d.x.round() as i32, d.y.round() as i32)
                 });
                 canvas.set_source(paint::Source::Offset(offset.0, offset.1));
@@ -1583,6 +1626,7 @@ fn flat_dabs(
         zoom,
         units_per_uv,
         mirror,
+        away,
     } = &session.place
     else {
         return false;
@@ -1593,7 +1637,7 @@ fn flat_dabs(
     let mut brush = settings.brush;
     brush.kind = session.kind;
     for &(spot, pressure) in spots {
-        let uv = spot / *zoom;
+        let uv = spot / *zoom + *away;
         let centre = Vec2::new(uv.x * size, (1.0 - uv.y) * size);
         if session.kind == BrushKind::Smudge {
             pick_up(&mut session.canvas, uv);
@@ -1608,7 +1652,7 @@ fn flat_dabs(
         let mut sides = vec![(uv, centre, angle)];
         if *mirror {
             let flipped = mirroring::flipped_uv(uv);
-            let centre = Vec2::new(size - centre.x, centre.y);
+            let centre = Vec2::new(flipped.x * size, centre.y);
             sides.push((flipped, centre, std::f32::consts::PI - angle));
         }
         // Both sides have one number, so tips that scatter match.
@@ -1689,9 +1733,10 @@ fn fill_at(session: &mut BrushSession, settings: &BrushSettings, at: Vec2) -> bo
             targets,
             zoom,
             mirror,
+            away,
             ..
         } => {
-            let uv = at / *zoom;
+            let uv = at / *zoom + *away;
             let mut uvs = vec![uv];
             if *mirror {
                 uvs.push(mirroring::flipped_uv(uv));
@@ -1754,7 +1799,8 @@ pub(super) fn drawn_transform(drawing: &SceneDrawing, id: ObjectId) -> Mat4 {
 /// the next dabs (decision 0186).
 pub(super) fn pick_up(canvas: &mut StrokeCanvas, uv: Vec2) {
     let size = canvas.image().size() as f32;
-    let under = canvas.average(uv.x * size, (1.0 - uv.y) * size, SMUDGE_REACH);
+    let at = Vec2::new(uv.x.rem_euclid(1.0), (1.0 - uv.y).rem_euclid(1.0)) * size;
+    let under = canvas.average(at.x, at.y, SMUDGE_REACH);
     let carried = canvas.carried();
     let mut out = [0u8; 4];
     for c in 0..4 {
