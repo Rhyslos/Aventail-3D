@@ -8,7 +8,7 @@ use super::UvEditor;
 use crate::attributes::channel_view::ChannelView;
 use crate::background::{Task, waits};
 use crate::paint_view::PaintedTexture;
-use paint::Image;
+use paint::{Image, TILE};
 use scene::Document;
 use std::sync::Arc;
 use std::time::Duration;
@@ -273,25 +273,45 @@ fn reduced(
 ) -> egui::ColorImage {
     let (cw, ch) = (w.div_ceil(step), h.div_ceil(step));
     let mut rgba = Vec::with_capacity((cw * ch * 4) as usize);
+    let across = image.tiles_across();
+    // For each texel shown in a row: of the texels covered, and of all.
+    let mut sums = vec![[[0u32; 4]; 2]; cw as usize];
     for sy in 0..ch {
-        for sx in 0..cw {
-            // Of the texels covered, and of all.
-            let mut sums = [[0u32; 4]; 2];
-            for dy in 0..step {
-                for dx in 0..step {
-                    let (px, py) = (x + sx * step + dx, y + sy * step + dy);
-                    if px >= x + w || py >= y + h {
+        sums.fill([[0; 4]; 2]);
+        for py in (y + sy * step)..(y + (sy + 1) * step).min(y + h) {
+            // A tile's stretch of the row at a time: this runs over a
+            // stroke's tiles every frame.
+            let mut px = x;
+            while px < x + w {
+                let end = ((px / TILE + 1) * TILE).min(x + w);
+                let tile = image.tile((py / TILE * across + px / TILE) as usize);
+                let from = ((py % TILE * TILE + px % TILE) * 4) as usize;
+                let row = tile.and_then(|t| t.get(from..from + ((end - px) * 4) as usize));
+                let into = &mut sums[((px - x) / step) as usize..];
+                for (n, sums) in into
+                    .iter_mut()
+                    .take((end - px).div_ceil(step) as usize)
+                    .enumerate()
+                {
+                    let Some(row) = row else {
+                        sums[1][3] += step.min(end - px - n as u32 * step);
                         continue;
-                    }
-                    let p = image.pixel(px, py);
-                    for sum in &mut sums[usize::from(p[3] == 0)..] {
-                        for c in 0..3 {
-                            sum[c] += u32::from(p[c]);
+                    };
+                    let at = n * step as usize * 4;
+                    let part = &row[at..(at + step as usize * 4).min(row.len())];
+                    for p in part.chunks_exact(4) {
+                        for sum in &mut sums[usize::from(p[3] == 0)..] {
+                            for c in 0..3 {
+                                sum[c] += u32::from(p[c]);
+                            }
+                            sum[3] += 1;
                         }
-                        sum[3] += 1;
                     }
                 }
+                px = end;
             }
+        }
+        for sums in &sums {
             let [r, g, b, n] = if sums[0][3] > 0 { sums[0] } else { sums[1] };
             let n = n.max(1);
             rgba.extend_from_slice(&[(r / n) as u8, (g / n) as u8, (b / n) as u8, 255]);
@@ -345,5 +365,43 @@ mod tests {
         assert_eq!(small.size, [32, 32]);
         assert_eq!(small.pixels[0], egui::Color32::from_rgb(150, 0, 0));
         assert_eq!(small.pixels[1], egui::Color32::from_rgb(40, 40, 40));
+    }
+
+    #[test]
+    fn a_smaller_picture_is_the_same_whole_or_tile_by_tile() {
+        // Of a size that ends inside its last tiles, one tile bare.
+        let mut image = Image::new(200).unwrap();
+        for i in 0..200u32 * 200 {
+            let (x, y) = (i % 200, i / 200);
+            if x / 64 != 1 || y / 64 != 1 {
+                let k = i.wrapping_mul(2_654_435_761) >> 8;
+                let p = [k as u8, (k >> 8) as u8, (k >> 4) as u8, (k % 3 * 100) as u8];
+                image.set_pixel(x, y, p);
+            }
+        }
+        for step in [2, 4, 32] {
+            let whole = whole(&image, Show::Colour, step);
+            for index in 0..image.tile_count() {
+                let (x, y, w, h) = image.tile_area(index);
+                let part = reduced(Show::Colour, &image, (x, y, w, h), step);
+                for (i, p) in part.pixels.iter().enumerate() {
+                    let (px, py) = (i % part.size[0], i / part.size[0]);
+                    let at = (y / step) as usize + py;
+                    let at = at * whole.size[0] + (x / step) as usize + px;
+                    assert_eq!(whole.pixels[at], *p);
+                }
+            }
+            // And as adding up one texel at a time gives it.
+            let (mut covered, mut all) = ([0u32; 2], [0u32; 2]);
+            for (x, y) in (0..step).flat_map(|y| (0..step).map(move |x| (x, y))) {
+                let p = image.pixel(66 - 66 % step + x, y);
+                all = [all[0] + u32::from(p[0]), all[1] + 1];
+                if p[3] > 0 {
+                    covered = [covered[0] + u32::from(p[0]), covered[1] + 1];
+                }
+            }
+            let [sum, n] = if covered[1] > 0 { covered } else { all };
+            assert_eq!(whole.pixels[(66 / step) as usize].r(), (sum / n) as u8);
+        }
     }
 }
