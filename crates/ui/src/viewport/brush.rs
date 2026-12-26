@@ -10,9 +10,12 @@
 //! keeps its own buttons (Alt + drag, right and middle drag in the
 //! schemes that use them).
 
+mod hand;
+
 use crate::components::ViewPointer;
+use crate::pen::PenState;
 use crate::theme;
-use egui::{Color32, PointerButton, Pos2, Rect, Response, Stroke, Ui};
+use egui::{Color32, PointerButton, Pos2, Rect, Response, Stroke, Ui, Vec2};
 
 /// Something the brush did in a view, for the workbench: `P` is where
 /// the mouse was (in a 3D view, the view and the mouse in it; in the UV
@@ -24,8 +27,12 @@ pub(crate) enum BrushEvent<P = ViewPointer> {
     /// Shift + press: a straight line from where the last stroke ended
     /// to `pointer`, which then carries on as a stroke (decision 0184).
     Line(P),
-    /// The stroke went on to `pointer`.
+    /// The stroke went on to `pointer`; to where it was, when a pen
+    /// standing still pressed harder.
     Move(P),
+    /// The pen that strokes, as it is at the events that follow until the
+    /// stroke ends. A stroke before which none is told of is a mouse's.
+    Pen(Option<PenState>),
     /// The stroke ended.
     End,
     /// Ctrl + drag changed the brush: its size by a factor, its hardness
@@ -75,6 +82,11 @@ pub(crate) struct BrushCapture {
     /// A Ctrl + drag is changing the brush: with which button, and where
     /// the mouse was last.
     adjusting: Option<(PointerButton, Pos2)>,
+    /// What strokes.
+    hand: hand::Hand,
+    /// How far from the pointer the brush is, in points, while smoothing
+    /// pulls it along behind.
+    pulled: Vec2,
     /// Where an adjustment began, to draw the brush there.
     adjust_origin: Option<Pos2>,
     /// Whether a Ctrl + left drag strokes (Sculpt mode inverts the brush
@@ -86,6 +98,28 @@ impl BrushCapture {
     /// Lets a Ctrl + left drag stroke (Sculpt mode) or change the flow.
     pub(crate) fn set_ctrl_strokes(&mut self, on: bool) {
         self.ctrl_strokes = on;
+    }
+
+    /// Draws the brush `pulled` points from the pointer, on the string
+    /// smoothing pulls it by.
+    pub(crate) fn set_pulled(&mut self, pulled: Vec2) {
+        self.pulled = pulled;
+    }
+
+    /// Where the brush is with the pointer at `at`, and the string between
+    /// the two drawn.
+    pub(crate) fn on_its_string(&self, ui: &Ui, rect: Rect, at: Pos2) -> Pos2 {
+        let brush = at + self.pulled;
+        if self.pulled.length() > 1.0 {
+            let painter = ui.painter_at(rect);
+            for (width, colour) in [
+                (3.0, Color32::from_black_alpha(90)),
+                (1.0, Color32::from_white_alpha(200)),
+            ] {
+                painter.line_segment([at, brush], Stroke::new(width, colour));
+            }
+        }
+        brush
     }
 
     /// Whether a stroke is under way.
@@ -115,8 +149,6 @@ impl BrushCapture {
         pointer_at: impl Fn(Pos2) -> P,
         out: &mut Vec<BrushEvent<P>>,
     ) {
-        let (ctrl, alt, shift) =
-            ui.input(|i| (i.modifiers.command, i.modifiers.alt, i.modifiers.shift));
         // Ctrl + drag: change the brush.
         let by_left = !response.drag_started_by(PointerButton::Secondary);
         if Self::wants(ui, response)
@@ -162,70 +194,8 @@ impl BrushCapture {
             }
             return;
         }
-        // A left press paints at once; holding it paints on. The presses
-        // and releases are read one by one, in their order: when the app is
-        // slow, a press and its release (a click, a pen's tap), or a
-        // release and the next press, come in one frame, and the button
-        // then looks never or always held. A quick click painted nothing,
-        // and two strokes were joined into one (reviews found both).
-        let clicks: Vec<(bool, Pos2)> = ui.input(|i| {
-            i.events
-                .iter()
-                .filter_map(|e| match e {
-                    egui::Event::PointerButton {
-                        pos,
-                        button: PointerButton::Primary,
-                        pressed,
-                        ..
-                    } => Some((*pressed, *pos)),
-                    _ => None,
-                })
-                .collect()
-        });
-        // Only a press made over this view counts: a press over a panel and
-        // the move into the view can come in one frame, and that press
-        // mustn't paint where the mouse ended up. Nor one on anything drawn
-        // over the view (the painter's review found a click on the look row
-        // left a dab on the model behind it).
-        let pressed_here =
-            |at: Pos2| response.interact_rect.contains(at) && !is_covered(ui.ctx(), response, at);
-        // Where the stroke's last event was, to go on from there.
-        let mut reached = None;
-        for (pressed, at) in clicks {
-            if pressed {
-                if !self.painting && (!ctrl || self.ctrl_strokes) && !alt && pressed_here(at) {
-                    self.painting = true;
-                    reached = Some(at);
-                    out.push(if shift {
-                        BrushEvent::Line(pointer_at(at))
-                    } else {
-                        BrushEvent::Begin(pointer_at(at))
-                    });
-                }
-            } else if self.painting {
-                if reached != Some(at) {
-                    out.push(BrushEvent::Move(pointer_at(at)));
-                }
-                self.painting = false;
-                out.push(BrushEvent::End);
-            }
-        }
-        if self.painting {
-            let moved = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
-            if let Some(now) = ui.input(|i| i.pointer.latest_pos())
-                && match reached {
-                    Some(at) => now != at,
-                    None => moved,
-                }
-            {
-                out.push(BrushEvent::Move(pointer_at(now)));
-            }
-            // The button let go without a word (the window lost it).
-            if !ui.input(|i| i.pointer.primary_down()) {
-                self.painting = false;
-                out.push(BrushEvent::End);
-            }
-        }
+        // A left press paints at once; holding it paints on.
+        self.strokes(ui, response, &pointer_at, out);
     }
 
     /// Draws the brush's circle of `radius` points under the mouse (or
@@ -247,6 +217,10 @@ impl BrushCapture {
         if !rect.contains(at) {
             return;
         }
+        let at = match self.adjust_origin {
+            None => self.on_its_string(ui, rect, at),
+            Some(_) => at,
+        };
         let painter = ui.painter_at(rect);
         let light = Color32::from_white_alpha(220);
         if radius <= 0.0 {

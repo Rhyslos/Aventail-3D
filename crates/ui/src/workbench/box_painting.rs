@@ -21,7 +21,7 @@
 //! use instead.
 
 use super::Workbench;
-use super::brushing::{pick_up, stroke_label};
+use super::brushing::{Follow, stroke_label};
 use crate::attributes::PaintTool;
 use crate::material::paint_canvas::PaintPointer;
 use crate::text::tr;
@@ -42,8 +42,13 @@ pub(crate) struct BoxStroke {
     /// The mouse's last place: on the texture times the zoom (points).
     last: Vec2,
     since: Option<f32>,
-    /// Where the lazy brush is, on its string (decision 0184).
-    lazy: Vec2,
+    /// Where the pointer is, and the brush on its string behind it
+    /// (decision 0184).
+    follow: Follow,
+    /// How wide the grain is that its tip catches on, in texture widths,
+    /// and the stroke's own number (decision 0337).
+    grain: f32,
+    seed: u32,
     /// Which way the stroke goes, in radians.
     angle: f32,
     /// The pen's pressure at `last` (none for a mouse).
@@ -106,7 +111,7 @@ impl Workbench {
         self.attributes.painting = true;
         self.attributes.brush_bar_shown = true;
         self.attributes.realism = false;
-        self.attributes.pen = self.pen();
+        self.attributes.pen = self.pen_near();
         let size = self
             .material
             .painting_image(&self.document)
@@ -217,9 +222,12 @@ impl Workbench {
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_box_stroke(p),
                 BrushEvent::End => {
+                    self.catch_up_box_stroke();
                     self.end_box_stroke();
                     self.brushing.picked_press = false;
+                    self.brushing.hand = None;
                 }
+                BrushEvent::Pen(pen) => self.brushing.hand = pen,
                 BrushEvent::Adjust {
                     size,
                     hardness,
@@ -281,24 +289,25 @@ impl Workbench {
         let mut canvas = StrokeCanvas::new(image);
         let zoom = p.zoom.max(1e-6);
         let start = from.unwrap_or(p.at);
-        if kind == BrushKind::Smudge {
-            let size = canvas.image().size() as f32;
-            let at = wrapped(start);
-            let picked = canvas.average(at.x * size, at.y * size, 3.0);
-            canvas.set_carried(picked);
-        }
         self.note_colour_used();
         self.attributes.colour.before = {
             let [r, g, b, _] = settings.brush.color;
             [r, g, b]
         };
+        let size = canvas.image().size();
+        let grain = paint::grain::width(self.painted_radius(zoom, size), 1.0 / size as f32);
+        self.brushing.strokes += 1;
+        let seed = self.brushing.strokes as u32;
+        canvas.set_laying(paint::Laying::Fine, seed);
         self.brushing.box_stroke = Some(BoxStroke {
+            grain,
+            seed,
             node,
             canvas,
             kind,
             last: start * zoom,
             since: None,
-            lazy: start * zoom,
+            follow: Follow::begin(start * zoom, self.pen().map(|p| p.pressure)),
             angle: 0.0,
             pressure: self.pen().map(|p| p.pressure),
             zoom,
@@ -327,8 +336,7 @@ impl Workbench {
         paint::flat::paint_wrapped_dab(
             &mut stroke.canvas,
             &brush,
-            (Vec2::splat(size / 2.0), size * 2.0, 1.0),
-            (0.0, 0),
+            &paint::flat::FlatDab::at(Vec2::splat(size / 2.0), size * 2.0),
         );
         stroke.painted = true;
     }
@@ -340,26 +348,52 @@ impl Workbench {
         if settings.tool == PaintTool::Fill {
             return;
         }
-        let reach = if settings.smoothing_on {
-            settings.smoothing.clamp(0.0, 1.0) * crate::pen::SMOOTHING_REACH
-        } else {
-            0.0
-        };
+        let (reach, pressure) = (self.string(), self.pen().map(|p| p.pressure));
         let Some(stroke) = self.brushing.box_stroke.as_mut() else {
             return;
         };
-        if crate::pen::follow(&mut stroke.lazy, p.at * stroke.zoom, reach) {
-            let to = stroke.lazy;
-            self.box_stroke_to(to);
+        let to = p.at * stroke.zoom;
+        // Standing still and pressed harder: once more there.
+        if stroke.follow.pointer == to {
+            if pressure > stroke.pressure {
+                stroke.since = None;
+                stroke.pressure = pressure;
+                let at = stroke.last;
+                self.box_stroke_on(at, pressure);
+            }
+            return;
         }
+        for (at, pressure) in stroke.follow.on(to, pressure, reach) {
+            self.box_stroke_on(at, pressure);
+        }
+    }
+
+    /// Carries the stroke on to the pointer when it ends, which smoothing's
+    /// string left it short of.
+    fn catch_up_box_stroke(&mut self) {
+        if self.attributes.brush.tool != PaintTool::Fill
+            && let Some(stroke) = self.brushing.box_stroke.as_mut()
+            && let Some((at, pressure)) = stroke.follow.catch_up()
+        {
+            self.box_stroke_on(at, pressure);
+        }
+    }
+
+    /// Carries the stroke straight on to `at`, the pen pressed as it is.
+    fn box_stroke_to(&mut self, at: Vec2) {
+        let pressure = self.pen().map(|p| p.pressure);
+        if let Some(stroke) = self.brushing.box_stroke.as_mut() {
+            stroke.follow = Follow::begin(at, pressure);
+        }
+        self.box_stroke_on(at, pressure);
     }
 
     /// Dabs from the stroke's last place to `at` (points: the place on
     /// the texture times the zoom), each wrapping round the edges.
-    fn box_stroke_to(&mut self, at: Vec2) {
+    fn box_stroke_on(&mut self, at: Vec2, pressure: Option<f32>) {
         let settings = self.attributes.brush;
         let colour = self.attributes.stroke_colour();
-        let pressure = self.pen().map(|p| p.pressure);
+        let pen = self.pen();
         let Some((zoom, size)) = self
             .brushing
             .box_stroke
@@ -376,6 +410,8 @@ impl Workbench {
         brush.kind = stroke.kind;
         brush.color = colour;
         brush.radius = radius * zoom;
+        brush.grain = stroke.grain;
+        brush.seed = stroke.seed;
         let step = brush.step();
         let from = stroke.last;
         let spots = paint::stroke::dabs_along(from, at, step, &mut stroke.since);
@@ -396,10 +432,6 @@ impl Workbench {
                 (_, b) => b,
             };
             let place = spot / zoom;
-            if stroke.kind == BrushKind::Smudge {
-                let w = wrapped(place);
-                pick_up(&mut stroke.canvas, Vec2::new(w.x, 1.0 - w.y));
-            }
             let r = radius * n * settings.size_pressure.share(p);
             let strength = settings.flow_pressure.share(p);
             let mut sides = vec![(place * n, stroke.angle)];
@@ -407,15 +439,20 @@ impl Workbench {
                 let flipped = Vec2::new(n - place.x * n, place.y * n);
                 sides.push((flipped, std::f32::consts::PI - stroke.angle));
             }
-            for (centre, angle) in sides {
-                paint::flat::paint_wrapped_dab(
-                    &mut stroke.canvas,
-                    &brush,
-                    (centre, r, strength),
-                    (angle, stroke.dabs),
-                );
-                stroke.dabs += 1;
+            // (Both sides have one number, so tips that scatter match.)
+            for (n, (centre, angle)) in sides.into_iter().enumerate() {
+                let dab = paint::flat::FlatDab {
+                    centre,
+                    radius: r,
+                    strength,
+                    angle,
+                    seed: stroke.dabs,
+                    lean: pen.map_or(Vec2::ZERO, |pen| pen.lean(stroke.angle)),
+                    mirrored: n > 0,
+                };
+                paint::flat::paint_wrapped_dab(&mut stroke.canvas, &brush, &dab);
             }
+            stroke.dabs += 1;
             stroke.painted = true;
         }
         stroke.last = at;
@@ -448,9 +485,4 @@ impl Workbench {
             self.note = Some(why.reason);
         }
     }
-}
-
-/// `at` brought onto the middle texture (0 to 1 each way).
-fn wrapped(at: Vec2) -> Vec2 {
-    Vec2::new(at.x.rem_euclid(1.0), at.y.rem_euclid(1.0))
 }

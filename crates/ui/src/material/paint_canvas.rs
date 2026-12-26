@@ -105,10 +105,40 @@ pub(crate) struct PaintCanvas {
     /// Where the whole view and its painting area were drawn.
     pub(crate) rect: Option<Rect>,
     pub(crate) area: Option<Rect>,
+    /// The painting area as last drawn, for the brush to be read before it
+    /// is drawn again, and whether it was this frame (decision 0337).
+    body: Option<(egui::Id, Rect)>,
+    read_early: bool,
     textures: PaintTextures,
 }
 
 impl PaintCanvas {
+    /// Turns the mouse over the painting, drawn in `area`, into the brush's
+    /// events.
+    fn read_brush(&mut self, ui: &Ui, response: &egui::Response, area: Rect) {
+        let (view, zoom) = (self.view, self.view.scale(area));
+        self.zoom = zoom;
+        let to_place = move |at: Pos2| PaintPointer {
+            at: view.on_canvas(area, at),
+            zoom,
+        };
+        self.hover = response.hover_pos().map(to_place);
+        let mut events = std::mem::take(&mut self.events);
+        self.capture.capture(ui, response, to_place, &mut events);
+        self.events = events;
+    }
+
+    /// Reads the brush before the painting is drawn again, so that what it
+    /// paints shows at once.
+    pub(crate) fn read_brush_early(&mut self, ui: &Ui) {
+        if let Some((id, area)) = self.body.take()
+            && let Some(response) = ui.ctx().read_response(id)
+        {
+            self.read_brush(ui, &response, area);
+            self.read_early = true;
+        }
+    }
+
     /// Lets go of its pictures; they are made again when next shown.
     pub(crate) fn forget_pictures(&mut self) {
         self.textures = PaintTextures::default();
@@ -129,6 +159,8 @@ impl PaintCanvas {
             zoom: 1.0,
             rect: None,
             area: None,
+            body: None,
+            read_early: false,
             textures: PaintTextures::default(),
         }
     }
@@ -345,23 +377,24 @@ impl MaterialEditor {
                 p.view.wheel(area, at, scroll);
             }
         }
-        let (view, zoom) = (p.view, p.view.scale(area));
-        p.zoom = zoom;
-        let to_place = move |at: Pos2| PaintPointer {
-            at: view.on_canvas(area, at),
-            zoom,
-        };
-        p.hover = response.hover_pos().map(to_place);
-        let mut events = std::mem::take(&mut p.events);
-        p.capture.capture(ui, &response, to_place, &mut events);
-        p.events = events;
+        p.body = Some((response.id, area));
+        if std::mem::take(&mut p.read_early) {
+            let (view, zoom) = (p.view, p.view.scale(area));
+            p.zoom = zoom;
+            p.hover = response.hover_pos().map(|at| PaintPointer {
+                at: view.on_canvas(area, at),
+                zoom,
+            });
+        } else {
+            p.read_brush(ui, &response, area);
+        }
         // The picture: the copies round the middle one, the plain colour
         // (or the underlay) under the paint.
         let painter = ui.painter_at(area);
         painter.rect_filled(area, 0.0, super::canvas::BACKGROUND);
         let square = Rect::from_two_pos(
-            view.on_screen(area, Vec2::ZERO),
-            view.on_screen(area, Vec2::ONE),
+            p.view.on_screen(area, Vec2::ZERO),
+            p.view.on_screen(area, Vec2::ONE),
         );
         let side = square.width();
         let base = kind.standard().map(|v| (v * 255.0).round() as u8);

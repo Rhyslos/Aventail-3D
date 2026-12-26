@@ -1265,6 +1265,8 @@ impl Workbench {
         }
 
         self.note_curve_modes();
+        // What the brush did shows in this frame's views (decision 0337).
+        self.paint_before_the_views(ui);
         let editing = components::kind_for(self.mode);
         self.prepare_sculpt(ui.ctx());
         self.drawing

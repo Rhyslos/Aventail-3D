@@ -131,7 +131,7 @@ fn a_pen_through_touch_gives_its_pressure() {
     });
     harness.run();
     assert_eq!(
-        harness.state().workbench.pen().map(|p| p.pressure),
+        harness.state().workbench.pen_near().map(|p| p.pressure),
         Some(0.3)
     );
     harness.event(egui::Event::Touch {
@@ -142,7 +142,7 @@ fn a_pen_through_touch_gives_its_pressure() {
         force: None,
     });
     harness.run();
-    assert!(harness.state().workbench.pen().is_none());
+    assert!(harness.state().workbench.pen_near().is_none());
 }
 
 #[test]

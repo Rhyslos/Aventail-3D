@@ -250,6 +250,11 @@ pub struct ViewportPanel {
     seam_lines: Option<SeamLines>,
     /// Brush events this frame, for the workbench.
     brush_events: Vec<BrushEvent>,
+    /// Each view as last drawn, by slot, for the brush to be read before
+    /// the views are drawn again (decision 0337).
+    bodies: Vec<(usize, egui::Id, egui::Rect)>,
+    /// Whether it was, this frame.
+    brushed_early: bool,
 }
 
 impl Default for ViewportPanel {
@@ -300,6 +305,8 @@ impl Default for ViewportPanel {
             voxel_grid: None,
             seam_lines: None,
             brush_events: Vec::new(),
+            bodies: Vec::new(),
+            brushed_early: false,
         }
     }
 }
@@ -732,6 +739,50 @@ impl ViewportPanel {
 
     /// The brush events since last asked.
     pub(crate) fn take_brush_events(&mut self) -> Vec<BrushEvent> {
+        self.brushed_early = false;
+        self.take_brush_events_so_far()
+    }
+
+    /// Reads the brush in the views as they were last drawn, before they
+    /// are drawn again: what it paints then shows in this frame's picture,
+    /// and not in the next one's ([decision 0337](../../../docs/decisions/0337-strokes-follow-the-hand.md)).
+    pub(crate) fn read_brush_early(&mut self, ui: &Ui) {
+        if self.paint_brush.is_none() || self.bodies.is_empty() {
+            return;
+        }
+        for (slot, id, rect) in self.bodies.clone() {
+            if let Some(response) = ui.ctx().read_response(id) {
+                self.capture_brush(ui, slot, &response, rect);
+            }
+        }
+        self.brushed_early = true;
+    }
+
+    /// Turns the mouse over view `slot`, drawn in `rect`, into the brush's
+    /// events.
+    fn capture_brush(&mut self, ui: &Ui, slot: usize, response: &egui::Response, rect: egui::Rect) {
+        let camera = *self.views[slot].camera();
+        if self.views[slot].navigating() && !self.brush.adjusting() {
+            return;
+        }
+        let size = Vec2::new(rect.width(), rect.height());
+        let pointer_at = |p: egui::Pos2| ViewPointer {
+            camera,
+            size,
+            at: Vec2::new(p.x - rect.min.x, p.y - rect.min.y),
+        };
+        self.brush
+            .capture(ui, response, pointer_at, &mut self.brush_events);
+    }
+
+    /// Draws the brush this far from the pointer, in points: smoothing
+    /// pulls it along behind.
+    pub(crate) fn set_brush_pulled(&mut self, pulled: Vec2) {
+        self.brush.set_pulled(egui::vec2(pulled.x, pulled.y));
+    }
+
+    /// The brush's events read so far this frame.
+    pub(crate) fn take_brush_events_so_far(&mut self) -> Vec<BrushEvent> {
         std::mem::take(&mut self.brush_events)
     }
 
@@ -809,6 +860,7 @@ impl ViewportPanel {
         let ppp = pixels_per_point(ui);
         let mut hovered = None;
         let mut toggle_layout = false;
+        self.bodies.clear();
         for (slot, rect) in shown.iter().copied() {
             let response = ui.interact(
                 rect,
@@ -852,18 +904,9 @@ impl ViewportPanel {
                     Some(scene),
                 );
             }
-            if self.paint_brush.is_some() {
-                let camera = *self.views[slot].camera();
-                if !self.views[slot].navigating() || self.brush.adjusting() {
-                    let size = Vec2::new(rect.width(), rect.height());
-                    let pointer_at = |p: egui::Pos2| ViewPointer {
-                        camera,
-                        size,
-                        at: Vec2::new(p.x - rect.min.x, p.y - rect.min.y),
-                    };
-                    self.brush
-                        .capture(ui, &response, pointer_at, &mut self.brush_events);
-                }
+            self.bodies.push((slot, response.id, rect));
+            if self.paint_brush.is_some() && !self.brushed_early {
+                self.capture_brush(ui, slot, &response, rect);
             }
             let tool_busy = self.views[slot].capture_tool_drag(
                 ui,
@@ -1035,6 +1078,7 @@ impl ViewportPanel {
                     if ring.beside {
                         self.brush.paint(ui, rect, at, radius, hardness);
                     }
+                    let now = self.brush.on_its_string(ui, rect, now);
                     brush::paint_ring(ui, rect, self.views[slot].camera(), ring, now);
                     // Worked out where the mouse was last frame: once more
                     // where it rests.

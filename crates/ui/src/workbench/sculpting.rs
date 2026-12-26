@@ -225,7 +225,7 @@ impl Workbench {
         if let Some(live) = &mut self.sculpting.live {
             live.live.set_symmetry(symmetry);
         }
-        self.attributes.sculpt.pen = self.pen().map(|p| p.pressure);
+        self.attributes.sculpt.pen = self.pen_near().map(|p| p.pressure);
         if self.attributes.sculpt.own_alphas.is_none() {
             self.read_alpha_library();
         }
@@ -449,15 +449,29 @@ impl Workbench {
     /// Carries out the brush's events from the views in Sculpt mode.
     pub(super) fn carry_out_sculpt_brush(&mut self, _drawing: &SceneDrawing) {
         for event in self.viewport.take_brush_events() {
+            if let BrushEvent::Pen(pen) = event {
+                self.brushing.hand = pen;
+                continue;
+            }
+            let ends = event == BrushEvent::End;
+            self.carry_out_sculpt_event(event);
+            if ends {
+                self.brushing.hand = None;
+            }
+        }
+    }
+
+    fn carry_out_sculpt_event(&mut self, event: BrushEvent) {
+        {
             // The box and lasso masks (decision 0310).
             if self.masking_outline() || self.sculpting.outline.is_some() {
                 match event {
                     BrushEvent::Begin(p) | BrushEvent::Line(p) => self.begin_mask_outline(&p),
                     BrushEvent::Move(p) => self.continue_mask_outline(p.at),
                     BrushEvent::End => self.end_mask_outline(),
-                    BrushEvent::Adjust { .. } => {}
+                    BrushEvent::Adjust { .. } | BrushEvent::Pen(_) => {}
                 }
-                continue;
+                return;
             }
             match event {
                 BrushEvent::Begin(p) => self.begin_sculpt_stroke(&p, false),
@@ -468,6 +482,7 @@ impl Workbench {
                     self.attributes.sculpt.scale_size(size);
                     self.attributes.sculpt.add_strength(hardness);
                 }
+                BrushEvent::Pen(_) => {}
             }
         }
     }

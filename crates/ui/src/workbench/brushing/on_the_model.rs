@@ -4,7 +4,7 @@
 //! when mirroring; and the brush's ring where the paint will land.
 
 use super::super::{Workbench, mirroring};
-use super::{BrushSession, Hit, StrokePlace, pick_up, uv_at};
+use super::{BrushSession, Hit, StrokePlace};
 use crate::attributes::{BrushSettings, PaintTool};
 use crate::drawing::SceneDrawing;
 use glam::{Mat4, Vec2, Vec3};
@@ -94,8 +94,10 @@ impl Workbench {
                     angle: 0.0,
                     way: Vec3::ZERO,
                     seed: 0,
+                    lean: Vec2::ZERO,
+                    mirrored: false,
                 },
-                laying: paint::Laying::Along,
+                laying: paint::Laying::Fine,
             };
             paint::Outline::of(&job, size, all)
         };
@@ -163,7 +165,7 @@ pub(super) fn pressure_along(before: Option<f32>, now: Option<f32>, t: f32) -> O
 }
 
 /// What a stroke on the model would paint under a spot of the screen.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 struct Under {
     /// The ray through the spot, in the shape's own space.
     origin: Vec3,
@@ -352,20 +354,31 @@ pub(super) fn surface_dabs(
     };
     session.trail = trail;
     session.scale = last;
-    let spots: Vec<(Vec2, Under, Option<f32>, Vec3)> = spots
+    let (angle, lean) = (session.angle, session.lean);
+    let spots: Vec<Laid> = spots
         .into_iter()
         .map(|s| {
             let pressure = pressure_along(pressure.0, pressure.1, s.along);
             let view = (camera, *size);
             let found = at_place(shape, view, texture, s.screen, s.world, s.triangle);
-            (s.screen, found, pressure, s.way)
+            Laid {
+                spot: s.screen,
+                found,
+                pressure,
+                way: s.way,
+                angle,
+                lean,
+            }
         })
         .collect();
-    paint_spots(session, settings, &spots)
+    let any = !spots.is_empty();
+    session.waiting.extend(spots);
+    any
 }
 
-/// Paints `spots` (screen points in the stroke's view) on the model, as
-/// seen from the camera. Whether any dab landed.
+/// Finds the dabs at `spots` (screen points in the stroke's view) on the
+/// model, as seen from the camera, to lay with the frame's others. Whether
+/// there are any.
 pub(super) fn model_dabs(
     session: &mut BrushSession,
     settings: &BrushSettings,
@@ -387,6 +400,8 @@ pub(super) fn model_dabs(
     let texture = session.canvas.image().size() as f32;
     let shape = (&**surface, model, &inverse);
     let mut last = session.scale;
+    let (angle, lean) = (session.angle, session.lean);
+    let mut step = session.step;
     let spots: Vec<_> = spots
         .iter()
         .filter_map(|(spot, pressure)| {
@@ -395,21 +410,49 @@ pub(super) fn model_dabs(
             let found = under(shape, (camera, *size), texture, (*spot, rim), true)
                 .filter(|found| in_sight(*found, depth, view, settings))?;
             last = (found.per_point, found.texels);
-            Some((*spot, found, *pressure, Vec3::ZERO))
+            let mut brush = settings.brush;
+            brush.kind = session.kind;
+            brush.radius = settings.screen_radius(found.per_point, found.texels)
+                * settings.size_pressure.share(*pressure);
+            step = Some(brush.step());
+            Some(Laid {
+                spot: *spot,
+                found,
+                pressure: *pressure,
+                way: Vec3::ZERO,
+                angle,
+                lean,
+            })
         })
         .collect();
     session.scale = last;
-    paint_spots(session, settings, &spots)
+    session.step = step;
+    let any = !spots.is_empty();
+    session.waiting.extend(spots);
+    any
 }
 
-/// Paints a dab at each of `spots`: its place on screen, what lies there,
-/// the pen's pressure, and which way the stroke goes there along the surface.
-/// Whether any dab landed.
-fn paint_spots(
+/// A dab found on the model, to lay with the others of its frame.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Laid {
+    /// Its place on screen, and what lies there.
+    spot: Vec2,
+    found: Under,
+    /// The pen's pressure.
+    pressure: Option<f32>,
+    /// Which way the stroke goes there, along the surface and on screen.
+    way: Vec3,
+    angle: f32,
+    /// How the pen leans, along that way and across it.
+    lean: Vec2,
+}
+
+/// Paints a dab at each of `spots`.
+pub(super) fn paint_spots(
     session: &mut BrushSession,
     settings: &BrushSettings,
-    spots: &[(Vec2, Under, Option<f32>, Vec3)],
-) -> bool {
+    spots: &[Laid],
+) {
     let StrokePlace::Model {
         slots,
         surface,
@@ -420,7 +463,7 @@ fn paint_spots(
         ..
     } = &session.place
     else {
-        return false;
+        return;
     };
     let inverse = model.inverse();
     let scale = model
@@ -431,26 +474,26 @@ fn paint_spots(
         .max(1e-6);
     let mut brush = settings.brush;
     brush.kind = session.kind;
-    let mut painted = false;
-    // The frame's dabs, painted together after (decision 0188); smudge
-    // paints each at once, as it picks up what the last one laid.
-    let together = session.kind != BrushKind::Smudge;
+    // The frame's dabs, painted together after (decision 0188).
     let mut jobs = Vec::new();
     session.seam_under = false;
-    for &(spot, found, pressure, way) in spots {
+    for laid in spots {
+        let Laid {
+            spot,
+            found,
+            pressure,
+            ..
+        } = *laid;
+        // What a smudge carries keeps its way up, whichever way it goes.
+        let way = match session.kind {
+            BrushKind::Smudge => Vec3::ZERO,
+            _ => laid.way,
+        };
         let per_point = found.per_point;
-        if session.kind == BrushKind::Smudge {
-            // Off the shape's edge, what lies at the edge.
-            let triangle = &surface.triangles()[found.triangle];
-            let (on, _) = paint::surface::closest_on_triangle(found.local, &triangle.points);
-            let uv = uv_at(triangle, on);
-            pick_up(&mut session.canvas, uv);
-        }
         let radius = settings.screen_radius(per_point, found.texels)
             * settings.size_pressure.share(pressure);
         let strength = settings.flow_pressure.share(pressure);
         brush.radius = radius;
-        session.step = Some(brush.step());
         // The dab, then its reflection on the other side (decision 0187):
         // the reflected ray, seen by the reflected view on the same spot.
         let mut sides = vec![(found.local, view, &**depth, way, false)];
@@ -501,17 +544,15 @@ fn paint_spots(
                     radius,
                     world_radius: radius * per_point,
                     strength,
-                    angle: session.angle,
+                    angle: laid.angle,
                     way,
                     seed,
+                    lean: laid.lean,
+                    mirrored,
                 },
-                laying: paint::Laying::Along,
+                laying: paint::Laying::Fine,
             };
-            if together {
-                jobs.push(job);
-            } else {
-                paint_all(&mut session.canvas, &mut session.channels, &[job]);
-            }
+            jobs.push(job);
             session.record.dabs.push(paint::DabRecord {
                 at: local,
                 toward: inverse
@@ -521,10 +562,9 @@ fn paint_spots(
                 strength,
                 way: inverse.transform_vector3(way).normalize_or_zero(),
                 mirrored,
+                lean: laid.lean,
             });
         }
-        painted = true;
     }
     paint_all(&mut session.canvas, &mut session.channels, &jobs);
-    painted
 }

@@ -3,12 +3,22 @@
 //! Windows, read for the pen's pressure, tilt and eraser end.
 //!
 //! The app polls the tablet's packet queue once a frame (winit doesn't
-//! pass Wintab's window messages on), and hands the latest pen state to
-//! the workbench. When `Wintab32.dll` isn't there (no tablet driver), or
+//! pass Wintab's window messages on), and hands the workbench every state
+//! the pen was in since the last frame, each to go with its own place
+//! ([decision 0337](../../../docs/decisions/0337-strokes-follow-the-hand.md)). When `Wintab32.dll` isn't there (no tablet driver), or
 //! on other systems, there is no tablet: pens then reach the app through
 //! the system as touch with force, which the workbench reads itself.
 
 use ui::PenState;
+
+/// What the tablet told since it was last asked.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Told {
+    /// The pen's states since then, oldest first.
+    pub readings: Vec<PenState>,
+    /// Its state now, if it is near the tablet.
+    pub now: Option<PenState>,
+}
 
 /// The tablet, once opened.
 #[derive(Default)]
@@ -21,22 +31,25 @@ pub struct Tablet {
 }
 
 impl Tablet {
-    /// The pen's state now, if a tablet pen is near the tablet. Opens the
-    /// tablet for the window of `frame` the first time.
-    pub fn poll(&mut self, frame: &eframe::Frame) -> Option<PenState> {
+    /// What the tablet told of its pen since last time. Opens the tablet
+    /// for the window of `frame` the first time.
+    pub fn poll(&mut self, frame: &eframe::Frame) -> Told {
         #[cfg(windows)]
         {
             if !self.tried {
                 self.tried = true;
                 self.context = wintab::window_of(frame).and_then(wintab::Context::open);
             }
-            self.context.as_mut()?.poll()
+            self.context
+                .as_mut()
+                .map(wintab::Context::poll)
+                .unwrap_or_default()
         }
         #[cfg(not(windows))]
         {
             let _ = frame;
             self.tried = true;
-            None
+            Told::default()
         }
     }
 }
@@ -51,6 +64,7 @@ mod wintab {
     use libloading::Library;
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use std::ffi::c_void;
+    use super::Told;
     use ui::PenState;
     use wintab_lite::{AXIS, CXO, DVC, LOGCONTEXT, Packet, WTI, WTPKT};
 
@@ -66,8 +80,16 @@ mod wintab {
     type DataGetFn =
         unsafe extern "system" fn(*mut c_void, u32, u32, i32, *mut c_void, *mut i32) -> i32;
 
-    /// The most packets read in one frame.
+    type QueueSizeFn = unsafe extern "system" fn(*mut c_void, i32) -> i32;
+
+    /// The most packets read at once, and how often in one frame.
     const PACKETS: usize = 64;
+    const TIMES: usize = 8;
+
+    /// How many packets the tablet keeps for us, the most it will grant:
+    /// its standard few run over in a slow frame, and the pen's lift with
+    /// them.
+    const KEPT: [i32; 4] = [256, 128, 64, 32];
 
     /// The window's handle, for opening the tablet.
     pub(super) fn window_of(frame: &eframe::Frame) -> Option<*mut c_void> {
@@ -133,6 +155,9 @@ mod wintab {
                 if handle.is_null() {
                     return None;
                 }
+                if let Ok(keep) = library.get::<QueueSizeFn>(b"WTQueueSizeSet\0") {
+                    let _ = KEPT.iter().any(|n| keep(handle, *n) != 0);
+                }
                 Some(Self {
                     _library: library,
                     close,
@@ -145,14 +170,44 @@ mod wintab {
             }
         }
 
-        /// The pen's latest state, reading the packets since last time.
-        pub(super) fn poll(&mut self) -> Option<PenState> {
+        /// The pen's states in the packets since last time, and the latest.
+        pub(super) fn poll(&mut self) -> Told {
+            let mut readings = Vec::new();
+            for _ in 0..TIMES {
+                let packets = self.packets();
+                for packet in &packets {
+                    let status = packet.pkStatus.bits();
+                    self.latest = (status & OUT_OF_RANGE == 0).then(|| self.state(packet));
+                    readings.extend(self.latest);
+                }
+                if packets.len() < PACKETS {
+                    break;
+                }
+            }
+            Told {
+                readings,
+                now: self.latest,
+            }
+        }
+
+        /// The pen's state in `packet`.
+        fn state(&self, packet: &Packet) -> PenState {
+            let orientation = packet.pkOrientation;
+            PenState {
+                pressure: (packet.pkNormalPressure as f32 / self.most_pressure).clamp(0.0, 1.0),
+                tilt: tilt(orientation.orAzimuth, orientation.orAltitude),
+                eraser: packet.pkStatus.bits() & INVERTED != 0,
+            }
+        }
+
+        /// The next packets waiting, at most [`PACKETS`], oldest first.
+        fn packets(&mut self) -> Vec<Packet> {
             let (mut oldest, mut newest) = (0u32, 0u32);
             // SAFETY: the context is open; the buffer holds `PACKETS`
             // packets and Wintab is told so.
-            let packets = unsafe {
+            unsafe {
                 if (self.queue)(self.handle, &mut oldest, &mut newest) == 0 {
-                    return self.latest;
+                    return Vec::new();
                 }
                 let mut buffer: Vec<Packet> = (0..PACKETS).map(|_| Packet::default()).collect();
                 let mut got = 0i32;
@@ -166,20 +221,7 @@ mod wintab {
                 );
                 buffer.truncate(got.clamp(0, PACKETS as i32) as usize);
                 buffer
-            };
-            if let Some(last) = packets.last() {
-                let status = last.pkStatus.bits();
-                self.latest = (status & OUT_OF_RANGE == 0).then(|| {
-                    let orientation = last.pkOrientation;
-                    PenState {
-                        pressure: (last.pkNormalPressure as f32 / self.most_pressure)
-                            .clamp(0.0, 1.0),
-                        tilt: tilt(orientation.orAzimuth, orientation.orAltitude),
-                        eraser: status & INVERTED != 0,
-                    }
-                });
             }
-            self.latest
         }
     }
 

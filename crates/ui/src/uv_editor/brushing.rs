@@ -28,6 +28,10 @@ pub(super) struct UvBrush {
     pub(super) events: Vec<BrushEvent<UvPointer>>,
     /// The place on the texture under the mouse, last frame.
     pub(super) hover: Option<Vec2>,
+    /// The editor as last drawn, for the brush to be read before it is
+    /// drawn again, and whether it was this frame (decision 0337).
+    pub(super) body: Option<(egui::Id, Rect)>,
+    pub(super) read_early: bool,
 }
 
 impl UvEditor {
@@ -42,7 +46,33 @@ impl UvEditor {
 
     /// The brush's events since last asked.
     pub(crate) fn take_brush_events(&mut self) -> Vec<BrushEvent<UvPointer>> {
+        self.brush.read_early = false;
+        self.take_brush_events_so_far()
+    }
+
+    /// The brush's events read so far this frame.
+    pub(crate) fn take_brush_events_so_far(&mut self) -> Vec<BrushEvent<UvPointer>> {
         std::mem::take(&mut self.brush.events)
+    }
+
+    /// Reads the brush in the editor as it was last drawn, before it is
+    /// drawn again, so that what it paints shows at once.
+    pub(crate) fn read_brush_early(&mut self, ui: &Ui) {
+        let Some((id, rect)) = self.brush.body.take() else {
+            return;
+        };
+        if let Some(response) = ui.ctx().read_response(id) {
+            self.use_brush(ui, &response, rect);
+            self.brush.read_early = true;
+        }
+    }
+
+    /// Draws the brush this far from the pointer, in points: smoothing
+    /// pulls it along behind.
+    pub(crate) fn set_brush_pulled(&mut self, pulled: Vec2) {
+        self.brush
+            .capture
+            .set_pulled(egui::vec2(pulled.x, pulled.y));
     }
 
     /// The place on the texture under the mouse while painting, if the
@@ -76,7 +106,8 @@ impl UvEditor {
             )
         };
         self.brush.hover = response.hover_pos().map(to_uv);
-        if self.drag.is_none() || self.brush.capture.adjusting() {
+        self.brush.body = Some((response.id, rect));
+        if (self.drag.is_none() || self.brush.capture.adjusting()) && !self.brush.read_early {
             self.brush.capture.capture(
                 ui,
                 response,
