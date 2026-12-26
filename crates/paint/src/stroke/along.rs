@@ -3,7 +3,7 @@
 //! surface round the dab is laid out flat ([`crate::wrap`]), and each
 //! texel's distance from the middle measured on it.
 
-use super::{Dab, DabJob, EDGE_REACH, Piece, Target, edge_lines};
+use super::{DabJob, EDGE_REACH, Piece, Target, edge_lines};
 use crate::surface::{closest_on_triangle, tile_shifts};
 use crate::wrap::{Laid, Landing, Unfolder, facing_of, land};
 use glam::{Mat2, Mat3, Vec2, Vec3};
@@ -145,7 +145,7 @@ pub(super) fn pieces_along(
     job: &DabJob<'_>,
     size: f32,
     unfolder: &mut Unfolder,
-) -> Option<(Vec<Piece>, Vec<Laid>)> {
+) -> Option<(Vec<Piece>, Vec<Laid>, f32)> {
     let (target, dab) = (&job.target, &job.dab);
     let (surface, model) = (target.surface, target.model);
     let toward = target.view.toward_camera(dab.world);
@@ -155,6 +155,9 @@ pub(super) fn pieces_along(
             .points
             .map(|p| model.transform_point3(p))
     };
+    // How far the dab reaches goes by how wide the texels are there.
+    let uvs = surface.triangles()[triangle].uvs.map(|uv| uv * size);
+    let reach = super::reach_of(job, super::texel_size(&world_of(triangle), &uvs));
     let normal = facing_of(&world_of(triangle), model);
     let (across, down) = axes(job, normal)?;
     let landing = Landing {
@@ -164,7 +167,7 @@ pub(super) fn pieces_along(
         down,
     };
     let count = unfolder
-        .unfold(surface, model, &landing, dab.world_radius)
+        .unfold(surface, model, &landing, reach)
         .len();
     let mut pieces = Vec::new();
     let mut ways: Vec<Laid> = Vec::with_capacity(count);
@@ -194,7 +197,7 @@ pub(super) fn pieces_along(
         let whole = uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
         for shift in tile_shifts(&whole, size) {
             let texel = whole.map(|p| p + shift);
-            let Some((lo, hi)) = texels_reached(list, &texel, dab) else {
+            let Some((lo, hi)) = texels_reached(list, &texel, reach) else {
                 continue;
             };
             let lo = lo.max(Vec2::ZERO);
@@ -206,6 +209,7 @@ pub(super) fn pieces_along(
                 world,
                 normal,
                 texel,
+                texel_size: super::texel_size(&world, &texel),
                 edges: edge_lines(&texel),
                 columns: (lo.x.floor() as u32, hi.x.ceil() as u32),
                 rows: (lo.y.floor() as u32, hi.y.ceil() as u32),
@@ -216,12 +220,12 @@ pub(super) fn pieces_along(
             });
         }
     }
-    Some((pieces, ways))
+    Some((pieces, ways, reach))
 }
 
-/// The box of texels a dab reaches on a triangle at `texel`, laid out in
+/// The box of texels a dab reaching `reach` covers on a triangle at `texel`, laid out in
 /// each of `ways`.
-fn texels_reached(ways: &[Laid], texel: &[Vec2; 3], dab: &Dab) -> Option<(Vec2, Vec2)> {
+fn texels_reached(ways: &[Laid], texel: &[Vec2; 3], reach: f32) -> Option<(Vec2, Vec2)> {
     let least = texel[0].min(texel[1]).min(texel[2]) - Vec2::splat(EDGE_REACH);
     let most = texel[0].max(texel[1]).max(texel[2]) + Vec2::splat(EDGE_REACH);
     let mut found: Option<(Vec2, Vec2)> = None;
@@ -234,9 +238,9 @@ fn texels_reached(ways: &[Laid], texel: &[Vec2; 3], dab: &Dab) -> Option<(Vec2, 
         // The dab's circle, as it falls on the texture: an ellipse.
         let into = Mat2::from_cols(texel[1] - texel[0], texel[2] - texel[0]) * lies.inverse();
         let middle = texel[0] - into * a;
-        let reach = Vec2::new(into.row(0).length(), into.row(1).length()) * dab.world_radius
+        let far = Vec2::new(into.row(0).length(), into.row(1).length()) * reach
             + Vec2::splat(EDGE_REACH + 1.0);
-        let (lo, hi) = (least.max(middle - reach), most.min(middle + reach));
+        let (lo, hi) = (least.max(middle - far), most.min(middle + far));
         if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
             continue;
         }

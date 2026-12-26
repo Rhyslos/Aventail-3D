@@ -17,6 +17,7 @@ pub mod graph_fill;
 pub mod image;
 pub mod laid;
 pub mod lighting;
+pub mod grain;
 mod links;
 pub mod material_fill;
 pub mod palette;

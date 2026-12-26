@@ -115,6 +115,8 @@ impl<'a> Painter<'a> {
             angle: 0.0,
             way: spot.way,
             seed,
+            lean: Vec2::ZERO,
+            mirrored: false,
         }
     }
 
@@ -469,12 +471,15 @@ fn a_stroke_painted_again_is_the_stroke() {
                         strength: 1.0,
                         way: s.way,
                         mirrored: false,
+                        lean: Vec2::ZERO,
                     })
                     .collect(),
                 fills: Vec::new(),
                 tip,
                 alignment,
                 laying: Laying::Along,
+                grain: 0.0,
+                seed: 0,
             };
             let again = crate::resize::repaint(&[Arc::new(record)], 1024, &shape).unwrap();
             let off = differs(&painter.paint(&spots), &again);

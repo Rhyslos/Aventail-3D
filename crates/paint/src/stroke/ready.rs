@@ -1,11 +1,12 @@
 //! Dabs worked out once and painted on several images: the colour's and
 //! the realism channels' ([decision 0333](../../../../docs/decisions/0333-even-strokes.md)).
 
+use super::effects::{self, EffectDab, Texels, Under};
 use super::{
     Band, DabJob, Frame, Piece, StrokeCanvas, TEXELS_A_THREAD, along, frame_of, paint_piece,
-    pieces_of,
+    pieces_of, visit,
 };
-use crate::brush::{Alignment, Laying};
+use crate::brush::Alignment;
 use crate::wrap::{Laid, Unfolder};
 
 /// Fewer triangles than this under a frame's dabs aren't worth starting
@@ -21,6 +22,53 @@ pub(super) struct Ready<'a> {
     pub(super) frame: Frame,
     /// Which way the stroke goes in the frame, in radians.
     pub(super) angle: f32,
+    /// How far the dab reaches from its middle, in the world.
+    pub(super) reach: f32,
+    /// From the world into the shape's own space, and how much smaller
+    /// things are there.
+    pub(super) inverse: glam::Mat4,
+    pub(super) shrunk: f32,
+}
+
+impl Texels for Ready<'_> {
+    fn each(&self, rows: std::ops::Range<u32>, stride: u32, mut found: &mut dyn FnMut(Under)) {
+        let found = &mut found;
+        for piece in &self.pieces {
+            let rows = (rows.clone(), stride);
+            visit(found, rows, piece, self, |_, _, _| false, |found, t| {
+                found(Under {
+                    x: t.x,
+                    y: t.y,
+                    place: t.offset / t.radius.max(1e-9),
+                    share: t.share,
+                });
+            });
+        }
+    }
+
+    fn extent(&self) -> Option<((u32, u32), u64)> {
+        let first = self.pieces.iter().map(|p| p.rows.0).min()?;
+        let last = self.pieces.iter().map(|p| p.rows.1).max()?;
+        Some(((first, last), self.pieces.iter().map(texels_in).sum()))
+    }
+}
+
+/// About how many texels a dab goes over on `piece`.
+fn texels_in(p: &Piece) -> u64 {
+    u64::from(p.columns.1 - p.columns.0 + 1) * u64::from(p.rows.1 - p.rows.0 + 1)
+}
+
+impl Ready<'_> {
+    /// Its radius in texels, on average over what it reaches.
+    fn texels(&self) -> f32 {
+        let (mut sum, mut count) = (0.0f64, 0.0f64);
+        for p in &self.pieces {
+            let much = texels_in(p) as f64;
+            sum += f64::from(p.texel_size) * much;
+            count += much;
+        }
+        self.job.dab.world_radius / ((sum / count.max(1.0)) as f32).max(1e-9)
+    }
 }
 
 /// Dabs worked out for textures of one size, to paint on one or more.
@@ -43,8 +91,11 @@ pub(super) fn ready<'a>(job: &'a DabJob<'a>, size: f32, unfolder: &mut Unfolder)
     let brush = &job.brush;
     // Painting through reaches what lies behind too, which the surface
     // doesn't lead to: measured straight through space.
-    if job.laying == Laying::Along && brush.alignment == Alignment::Wrap && !brush.through {
-        let (pieces, ways) = along::pieces_along(job, size, unfolder).unwrap_or_default();
+    let inverse = job.target.model.inverse();
+    let shrunk = inverse.transform_vector3(glam::Vec3::ONE).length() / 3f32.sqrt();
+    if job.laying.is_along() && brush.alignment == Alignment::Wrap && !brush.through {
+        let (pieces, ways, reach) =
+            along::pieces_along(job, size, unfolder).unwrap_or_default();
         return Ready {
             job,
             pieces,
@@ -56,9 +107,12 @@ pub(super) fn ready<'a>(job: &'a DabJob<'a>, size: f32, unfolder: &mut Unfolder)
             } else {
                 0.0
             },
+            reach,
+            inverse,
+            shrunk,
         };
     }
-    let pieces = pieces_of(job, size);
+    let (pieces, reach) = pieces_of(job, size);
     let (frame, angle) = frame_of(job, &pieces);
     Ready {
         job,
@@ -66,6 +120,9 @@ pub(super) fn ready<'a>(job: &'a DabJob<'a>, size: f32, unfolder: &mut Unfolder)
         ways: Vec::new(),
         frame,
         angle,
+        reach,
+        inverse,
+        shrunk,
     }
 }
 
@@ -126,14 +183,31 @@ impl<'a> ReadyDabs<'a> {
         if canvas.image().size() != self.size {
             return;
         }
+        // Those that look at all that lies under them go one by one: each
+        // takes up what the last one laid.
+        let mut plain = true;
+        for ready in &self.dabs {
+            let (brush, dab) = (&ready.job.brush, &ready.job.dab);
+            if effects::looks_under(brush.kind) {
+                plain = false;
+                let effect = EffectDab {
+                    texels: ready.texels(),
+                    strength: dab.strength,
+                    mirrored: dab.mirrored,
+                    by_piece: matches!(ready.frame, Frame::Uv { .. }),
+                };
+                effects::lay(canvas, brush, &effect, ready, self.cores);
+            }
+        }
+        if !plain {
+            return;
+        }
         let all = || self.dabs.iter().flat_map(|d| &d.pieces);
         let Some(first_row) = all().map(|p| p.rows.0).min() else {
             return;
         };
         let last_row = all().map(|p| p.rows.1).max().unwrap_or(first_row);
-        let texels: u64 = all()
-            .map(|p| u64::from(p.columns.1 - p.columns.0 + 1) * u64::from(p.rows.1 - p.rows.0 + 1))
-            .sum();
+        let texels: u64 = all().map(texels_in).sum();
         let tile_rows = canvas.image().tiles_across();
         let (top, bottom) = (first_row / crate::TILE, last_row / crate::TILE + 1);
         let threads = self

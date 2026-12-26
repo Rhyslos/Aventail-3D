@@ -171,7 +171,7 @@ pub fn preview(tip: Tip, hardness: f32, width: u32, height: u32) -> Vec<u8> {
 }
 
 /// A steady pseudo-random number, 0 to 1, from two whole numbers.
-fn hash(a: u32, b: u32) -> f32 {
+pub(crate) fn hash(a: u32, b: u32) -> f32 {
     let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
     h ^= h >> 15;
     h = h.wrapping_mul(0x2C1B_3C6D);
@@ -181,7 +181,124 @@ fn hash(a: u32, b: u32) -> f32 {
     (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// The texture's grain at a texel, 0 to 1: a little smooth noise, the
+/// How bristles lie in brushes from decision 0337 on.
+const BRISTLES: f32 = 9.0;
+
+/// How far a pen may lean before its bristles take notice, and where they
+/// lean fully (0 upright, 1 flat): a pen held to write leans about a third
+/// of the way over, and paints as an upright one.
+const LEANS: (f32, f32) = (0.4, 0.75);
+
+/// A dab as its tip lays it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TipDab {
+    /// Its radius, in the units of a texel's offset.
+    pub(crate) radius: f32,
+    /// Which way the stroke goes, as a sine and a cosine.
+    pub(crate) turn: (f32, f32),
+    /// Its number in the stroke, and the stroke's own.
+    pub(crate) seed: u32,
+    pub(crate) stroke: u32,
+    /// How the pen leans, along the stroke and across it.
+    pub(crate) lean: Vec2,
+    /// Whether across lies the other way round (mirror painting's other
+    /// side, flat on the texture).
+    pub(crate) flipped: bool,
+}
+
+/// A texel as a tip sees it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TipTexel {
+    /// How far it lies from the dab's middle.
+    pub(crate) offset: Vec2,
+    /// How wide it is, in the same units.
+    pub(crate) size: f32,
+    /// How much the plain round brush covers it.
+    pub(crate) round: f32,
+    /// How much of the grain's width it is.
+    pub(crate) of_grain: f32,
+}
+
+impl Tip {
+    /// Whether it catches on the grain.
+    pub fn has_grain(self) -> bool {
+        matches!(self, Self::Chalk | Self::DryBrush)
+    }
+
+    /// How much of a texel the tip lays, 0 to 1, for strokes from decision
+    /// 0337 on: `grain` is how high the shape's grain stands there.
+    pub(crate) fn lays(self, dab: &TipDab, texel: &TipTexel, grain: impl Fn() -> f32) -> f32 {
+        let round = texel.round;
+        if self == Self::Round || (round <= 0.0 && self != Self::Spatter) {
+            return round;
+        }
+        // Where the grain stands higher than `least`, softly over a texel.
+        let above = |least: f32| {
+            let soft = (texel.of_grain * 0.5).clamp(0.04, 0.5);
+            let t = ((grain() - least) / soft * 0.5 + 0.5).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        match self {
+            Self::Round => round,
+            // Solid in the middle, breaking up toward the edge.
+            Self::Chalk => round.max(0.35 * (round * 8.0).min(1.0)) * above(0.75 * (1.0 - round)),
+            Self::Bristle | Self::DryBrush => {
+                let (sin, cos) = dab.turn;
+                let mut across = (-texel.offset.x * sin + texel.offset.y * cos) / dab.radius;
+                if dab.flipped {
+                    across = -across;
+                }
+                let place = (across * 0.5 + 0.5) * BRISTLES;
+                let which = (place.floor().max(0.0) as u32).wrapping_add(dab.stroke << 5);
+                // Each bristle a soft line somewhere in its share, with its
+                // own width and strength.
+                let middle = 0.35 + 0.3 * hash(which, 3);
+                let wide = middle.min(1.0 - middle) * (0.8 + 0.4 * hash(which, 7)).min(1.0);
+                let within = (place - place.floor() - middle) / wide;
+                let line = (1.0 - within * within).max(0.0);
+                // Too fine for the texels: an even tone.
+                let texels = dab.radius * 2.0 / BRISTLES / texel.size.max(1e-9);
+                let line = 0.5 + (line - 0.5) * ((texels - 1.0) * 0.5).clamp(0.0, 1.0);
+                let mut out = round * line * (0.55 + 0.45 * hash(which, 17));
+                // A leaning pen presses the bristles on the side it leans to
+                // and lifts the others.
+                let lean = dab.lean.length();
+                let leans = ((lean - LEANS.0) / (LEANS.1 - LEANS.0)).clamp(0.0, 1.0);
+                if leans > 0.0 {
+                    let to_side = dab.lean.y / lean;
+                    let away = (0.5 - 0.5 * across * to_side.signum()).clamp(0.0, 1.0);
+                    out *= 1.0 - leans * to_side.abs() * away * (2.0 - away);
+                }
+                if self == Self::DryBrush {
+                    // Bristles skip where the grain lies low, a brush on its
+                    // side more often.
+                    let dry = 0.22 * hash(which, 29) - 0.11;
+                    out *= above(0.4 + dry + 0.12 * leans);
+                }
+                out
+            }
+            Self::Spatter => {
+                let seed = dab.seed ^ dab.stroke.wrapping_mul(0x9E37);
+                (0..10u32)
+                    .map(|i| {
+                        let a = hash(seed, i * 2) * std::f32::consts::TAU;
+                        let r = hash(seed, i * 2 + 1).sqrt() * dab.radius * 0.85;
+                        let speck = dab.radius * (0.08 + 0.1 * hash(seed ^ 0x55, i));
+                        let mut at = Vec2::new(a.cos(), a.sin()) * r;
+                        if dab.flipped {
+                            at.x = -at.x;
+                        }
+                        let distance = texel.offset.distance(at);
+                        crate::brush::edge(distance, speck * 0.6, speck, texel.size)
+                    })
+                    .fold(0.0, f32::max)
+            }
+        }
+    }
+}
+
+/// The texture's grain at a texel, 0 to 1, for strokes from before decision
+/// 0337: a little smooth noise, the
 /// same wherever and whenever it is painted.
 fn grain(x: u32, y: u32) -> f32 {
     let cell = |cx: u32, cy: u32| hash(cx, cy.wrapping_mul(7919));

@@ -114,9 +114,25 @@ pub enum Laying {
     /// away: strokes from before December 2026.
     Straight,
     /// Distances along the surface, at full strength wherever it can be
-    /// seen; tips follow the stroke on the surface.
-    #[default]
+    /// seen; tips follow the stroke on the surface (decision 0333).
     Along,
+    /// The same, with edges smoothed to the texel, grain that belongs to
+    /// the shape, bristles of the stroke's own, and weak paint that gets
+    /// to its colour ([decision 0337](../../../docs/decisions/0337-strokes-follow-the-hand.md)).
+    #[default]
+    Fine,
+}
+
+impl Laying {
+    /// Whether distances are measured along the surface.
+    pub fn is_along(self) -> bool {
+        self != Self::Straight
+    }
+
+    /// Whether it lands as decision 0337 has it.
+    pub fn is_fine(self) -> bool {
+        self == Self::Fine
+    }
 }
 
 /// A brush's settings.
@@ -145,6 +161,12 @@ pub struct Brush {
     pub hue_shift: f32,
     /// How its dabs are laid on the surface (decision 0217).
     pub alignment: Alignment,
+    /// How wide the grain is that chalk and dry brush catch on, in the
+    /// shape's own units ([`crate::grain::width`], fixed for a stroke as
+    /// it begins).
+    pub grain: f32,
+    /// The stroke's own number: its bristles, and how it rounds colours.
+    pub seed: u32,
 }
 
 impl Default for Brush {
@@ -160,8 +182,29 @@ impl Default for Brush {
             tip: crate::tip::Tip::Round,
             hue_shift: 0.08,
             alignment: Alignment::default(),
+            grain: 1.0,
+            seed: 0,
         }
     }
+}
+
+/// How much of a texel lies within an edge falling from full, `hard` from
+/// the middle, to none at `radius`, the texel being `distance` from the
+/// middle and `texel` across (in the same units). The edge is never
+/// narrower than a texel, so a hard one shows no steps, and a brush thinner
+/// than a texel lays less rather than missing some.
+pub(crate) fn edge(distance: f32, hard: f32, radius: f32, texel: f32) -> f32 {
+    if radius <= 0.0 || distance >= radius + texel * 0.5 {
+        return 0.0;
+    }
+    let ramp = radius - hard;
+    let texel = texel.max(1e-9);
+    let middle = (hard + radius) * 0.5;
+    let x = ((middle - distance) / ramp.max(texel) + 0.5).clamp(0.0, 1.0);
+    let smooth = x * x * (3.0 - 2.0 * x);
+    // A narrow edge falls evenly, as a texel's covered part does.
+    let wide = (ramp / texel - 1.0).clamp(0.0, 1.0);
+    (x + (smooth - x) * wide).min(2.0 * middle / texel)
 }
 
 impl Brush {
@@ -178,6 +221,13 @@ impl Brush {
         let t = (distance - hard) / (radius - hard).max(1e-6);
         let s = 1.0 - t;
         s * s * (3.0 - 2.0 * s)
+    }
+
+    /// The strength at `distance` from the middle of a brush of `radius`,
+    /// smoothed over a texel `texel` across ([`Self::falloff`] is what
+    /// strokes from before decision 0337 have).
+    pub fn cover(&self, distance: f32, radius: f32, texel: f32) -> f32 {
+        edge(distance, self.hardness.clamp(0.0, 1.0) * radius, radius, texel)
     }
 
     /// Whether it paints texels hidden from the camera or facing away:
@@ -238,6 +288,38 @@ mod tests {
             ..Brush::default()
         };
         assert_eq!(brush.falloff(9.99, 10.0), 1.0);
+    }
+
+    #[test]
+    fn an_edge_is_smoothed_over_a_texel() {
+        let hard = Brush {
+            hardness: 1.0,
+            ..Brush::default()
+        };
+        // Half way down where the brush ends, over one texel.
+        assert_eq!(hard.cover(9.4, 10.0, 1.0), 1.0);
+        assert!((hard.cover(10.0, 10.0, 1.0) - 0.5).abs() < 1e-4);
+        assert_eq!(hard.cover(10.6, 10.0, 1.0), 0.0);
+        // Thinner than a texel: as much paint as fits, however it lies.
+        for radius in [0.05f32, 0.1, 0.25, 0.4, 0.5, 0.7] {
+            for shift in [0.0f32, 0.2, 0.5] {
+                let across: f32 = (-4..=4)
+                    .map(|i| hard.cover((i as f32 + shift).abs(), radius, 1.0))
+                    .sum();
+                assert!((across - radius * 2.0).abs() < 0.12, "{radius} {shift}: {across}");
+            }
+        }
+        // A soft edge many texels wide is as it always was.
+        let soft = Brush {
+            hardness: 0.3,
+            ..Brush::default()
+        };
+        for i in 0..40 {
+            let d = i as f32 * 0.5;
+            assert!((soft.cover(d, 20.0, 1.0) - soft.falloff(d, 20.0)).abs() < 1e-5);
+        }
+        assert_eq!(hard.cover(1.0, 0.0, 1.0), 0.0);
+        assert!(hard.cover(0.0, 5.0, 0.0) >= 1.0);
     }
 
     #[test]

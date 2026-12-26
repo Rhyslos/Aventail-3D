@@ -15,14 +15,18 @@
 use crate::brush::{Alignment, Brush, BrushKind, Laying};
 use crate::image::Image;
 use crate::surface::{PaintSurface, barycentric};
-use glam::{Mat4, Vec2, Vec3};
+use crate::tip::{TipDab, TipTexel};
+use glam::{Mat4, Vec2, Vec3, Vec4};
 use std::collections::BTreeSet;
 
 mod along;
+pub(crate) mod effects;
 mod outline;
+mod picture;
 mod ready;
 
 pub use outline::Outline;
+pub use picture::Stencil;
 use ready::Ready;
 pub use ready::ReadyDabs;
 
@@ -349,55 +353,6 @@ impl DepthMap {
     }
 }
 
-/// A picture laid over the view for projection painting (decision 0186):
-/// its pixels and where it lies on screen.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Stencil {
-    /// Its width in pixels.
-    pub width: u32,
-    /// Its height in pixels.
-    pub height: u32,
-    /// Its pixels, RGBA (sRGB, straight alpha), row 0 at the top.
-    pub rgba: std::sync::Arc<Vec<u8>>,
-    /// Where its middle lies on screen, in points from the view's top left.
-    pub centre: Vec2,
-    /// How many screen points one of its pixels covers.
-    pub scale: f32,
-}
-
-impl Stencil {
-    /// Its pixel at screen point `at`; transparent outside it.
-    pub fn at_screen(&self, at: Vec2) -> [u8; 4] {
-        if self.scale.is_nan() || self.scale <= 0.0 {
-            return [0; 4];
-        }
-        let p = (at - self.centre) / self.scale
-            + Vec2::new(self.width as f32, self.height as f32) * 0.5;
-        self.pixel(p.x, p.y)
-    }
-
-    /// Its pixel at `uv` when it is stretched over the texture square
-    /// (painting flat in the UV Editor); `u` and `v` from 0 to 1, v up.
-    pub fn at_uv(&self, uv: Vec2) -> [u8; 4] {
-        self.pixel(uv.x * self.width as f32, (1.0 - uv.y) * self.height as f32)
-    }
-
-    fn pixel(&self, x: f32, y: f32) -> [u8; 4] {
-        if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
-            return [0; 4];
-        }
-        let (x, y) = (x as u32, y as u32);
-        if x >= self.width || y >= self.height {
-            return [0; 4];
-        }
-        let i = ((y * self.width + x) * 4) as usize;
-        match self.rgba.get(i..i + 4) {
-            Some(p) => [p[0], p[1], p[2], p[3]],
-            None => [0; 4],
-        }
-    }
-}
-
 /// Where effect brushes take their colours from (decision 0186), set for a
 /// stroke.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -422,8 +377,15 @@ pub struct StrokeCanvas {
     coverage: Vec<Option<Box<[f32]>>>,
     /// Where effect brushes take colours from.
     source: Source,
-    /// The colour a smudge carries, picked up as it goes.
-    carried: [u8; 4],
+    /// What a smudge carries, picked up as it goes.
+    carried: effects::Carried,
+    /// How many dabs brushes that look under them have laid.
+    dabs: u32,
+    /// Which way its stroke lands, for how it rounds colours and how dabs
+    /// flat on the texture are laid.
+    laying: Laying,
+    /// The stroke's own number ([`Brush::seed`]).
+    seed: u32,
     /// The texel rows the stroke may change: all, or one trim row's
     /// (decision 0202).
     keep: std::ops::Range<u32>,
@@ -443,11 +405,30 @@ impl StrokeCanvas {
             coverage: vec![None; image.tile_count()],
             base: image,
             source: Source::Own,
-            carried: [0; 4],
+            carried: Default::default(),
+            dabs: 0,
+            laying: Laying::default(),
+            seed: 0,
             keep: 0..u32::MAX,
             seams: None,
             pieces: None,
         }
+    }
+
+    /// Which way its stroke lands, and the stroke's own number.
+    pub fn set_laying(&mut self, laying: Laying, seed: u32) {
+        self.laying = laying;
+        self.seed = seed;
+    }
+
+    /// Which way its stroke lands.
+    pub(crate) fn laying(&self) -> Laying {
+        self.laying
+    }
+
+    /// Whether the stroke has changed any texel.
+    pub fn has_changed(&self) -> bool {
+        self.coverage.iter().any(Option::is_some)
     }
 
     /// Tells a stroke that mixes texels with those round them (blur, blend
@@ -486,27 +467,6 @@ impl StrokeCanvas {
         self.source = source;
     }
 
-    /// The colour a smudge carries now.
-    pub fn carried(&self) -> [u8; 4] {
-        self.carried
-    }
-
-    /// Sets the colour a smudge carries.
-    pub fn set_carried(&mut self, colour: [u8; 4]) {
-        self.carried = colour;
-    }
-
-    /// The average of the stroke's image so far over the texels within
-    /// `radius` of (`x`, `y`), alpha-weighted: what a smudge picks up.
-    pub fn average(&self, x: f32, y: f32, radius: f32) -> [u8; 4] {
-        average(
-            &self.out,
-            self.pieces.as_deref(),
-            (x, y),
-            radius.clamp(1.0, 24.0),
-        )
-    }
-
     /// The image with the stroke so far.
     pub fn image(&self) -> &Image {
         &self.out
@@ -527,7 +487,15 @@ impl StrokeCanvas {
 
     /// [`cover`](Self::cover) for a texel seen at `screen` (for
     /// projection; `None` when painting flat).
-    pub fn cover_at(&mut self, x: u32, y: u32, weight: f32, brush: &Brush, screen: Option<Vec2>) {
+    /// At `screen`: where it is, and how many screen points across.
+    pub fn cover_at(
+        &mut self,
+        x: u32,
+        y: u32,
+        weight: f32,
+        brush: &Brush,
+        screen: Option<(Vec2, f32)>,
+    ) {
         let rows = self.out.tiles_across();
         self.band(0..rows).cover_at(x, y, weight, brush, screen);
     }
@@ -544,13 +512,12 @@ impl StrokeCanvas {
             coverage: &mut self.coverage[first..end],
             base: &self.base,
             source: &self.source,
-            carried: self.carried,
+            rounding: self.laying.is_fine().then_some(self.seed),
             size,
             across: across as u32,
             rows: rows.start * crate::TILE..rows.end * crate::TILE,
             keep: self.keep.clone(),
             seams: self.seams.as_ref(),
-            pieces: self.pieces.as_deref(),
         }
     }
 
@@ -576,13 +543,12 @@ impl StrokeCanvas {
                 coverage: c,
                 base: &self.base,
                 source: &self.source,
-                carried: self.carried,
+                rounding: self.laying.is_fine().then_some(self.seed),
                 size,
                 across: across as u32,
                 rows: pair[0] * crate::TILE..pair[1] * crate::TILE,
                 keep: self.keep.clone(),
                 seams: self.seams.as_ref(),
-                pieces: self.pieces.as_deref(),
             });
         }
         out
@@ -597,7 +563,9 @@ struct Band<'a> {
     coverage: &'a mut [Option<Box<[f32]>>],
     base: &'a Image,
     source: &'a Source,
-    carried: [u8; 4],
+    /// The stroke's number, when weak paint gets to its colour (decision
+    /// 0337).
+    rounding: Option<u32>,
     /// The image's size, in pixels.
     size: u32,
     /// Tiles in a row.
@@ -607,7 +575,6 @@ struct Band<'a> {
     /// The texel rows the stroke may change.
     keep: std::ops::Range<u32>,
     seams: Option<&'a crate::seam_brush::SeamPulls>,
-    pieces: Option<&'a crate::PieceMap>,
 }
 
 impl Band<'_> {
@@ -623,25 +590,55 @@ impl Band<'_> {
             .map_or(0.0, |c| c[at])
     }
 
+    /// Which of the band's tiles holds texel (`x`, `y`), and where in it;
+    /// `None` for one the stroke may not change here.
+    fn place(&self, (x, y): (u32, u32)) -> Option<(usize, usize)> {
+        if x >= self.size || !self.rows.contains(&y) || !self.keep.contains(&y) {
+            return None;
+        }
+        let tile = (((y / crate::TILE) * self.across + x / crate::TILE) as usize)
+            .checked_sub(self.first)
+            .filter(|t| *t < self.tiles.len())?;
+        Some((
+            tile,
+            ((y % crate::TILE) * crate::TILE + x % crate::TILE) as usize,
+        ))
+    }
+
+    /// How much each texel of `tile` is covered.
+    fn cover_of(&mut self, tile: usize) -> &mut [f32] {
+        self.coverage[tile]
+            .get_or_insert_with(|| vec![0.0; (crate::TILE * crate::TILE) as usize].into())
+    }
+
+    fn set(&mut self, tile: usize, at: usize, pixel: [u8; 4]) {
+        let pixels =
+            self.tiles[tile].get_or_insert_with(|| std::sync::Arc::new(vec![0; crate::TILE_BYTES]));
+        std::sync::Arc::make_mut(pixels)[at * 4..at * 4 + 4].copy_from_slice(&pixel);
+    }
+
+    /// A number for a texel and the stroke, for [`settle`].
+    fn noise(&self, (x, y): (u32, u32)) -> u32 {
+        noise(x, y, self.rounding.unwrap_or(0))
+    }
+
     /// [`StrokeCanvas::cover_at`] within the band (texels outside it are
     /// left alone).
-    fn cover_at(&mut self, x: u32, y: u32, weight: f32, brush: &Brush, screen: Option<Vec2>) {
+    fn cover_at(
+        &mut self,
+        x: u32,
+        y: u32,
+        weight: f32,
+        brush: &Brush,
+        screen: Option<(Vec2, f32)>,
+    ) {
         let size = self.size;
-        if x >= size
-            || y >= size
-            || weight <= 0.0
-            || !self.rows.contains(&y)
-            || !self.keep.contains(&y)
-        {
+        if weight <= 0.0 {
             return;
         }
-        let Some(tile) = (((y / crate::TILE) * self.across + x / crate::TILE) as usize)
-            .checked_sub(self.first)
-            .filter(|t| *t < self.tiles.len())
-        else {
+        let Some((tile, at)) = self.place((x, y)) else {
             return;
         };
-        let at = ((y % crate::TILE) * crate::TILE + x % crate::TILE) as usize;
         // Away from every seam the seam blend brush does nothing, and
         // leaves the texel uncovered for a dab that reaches a seam later.
         let pull = match brush.kind {
@@ -651,8 +648,7 @@ impl Band<'_> {
             },
             _ => None,
         };
-        let cover = self.coverage[tile]
-            .get_or_insert_with(|| vec![0.0; (crate::TILE * crate::TILE) as usize].into());
+        let cover = self.cover_of(tile);
         let w = weight.min(1.0);
         if w <= cover[at] {
             return;
@@ -664,20 +660,11 @@ impl Band<'_> {
         let pixel = match brush.kind {
             BrushKind::Paint => over(base, brush.color, amount),
             BrushKind::Erase => {
-                let a = base[3] as f32 * (1.0 - amount);
-                [base[0], base[1], base[2], a.round() as u8]
+                let [r, g, b, a] = base.map(f32::from);
+                [r, g, b, a * (1.0 - amount)]
             }
-            BrushKind::Smudge => mix(base, self.carried, amount),
-            BrushKind::Blur => mix(
-                base,
-                average(self.base, self.pieces, (x as f32, y as f32), BLUR_REACH),
-                amount,
-            ),
-            BrushKind::Blend => mix(
-                base,
-                average(self.base, self.pieces, (x as f32, y as f32), BLEND_REACH),
-                amount,
-            ),
+            // These look at all that lies under a dab ([`effects`]).
+            BrushKind::Smudge | BrushKind::Blur | BrushKind::Blend => return,
             BrushKind::HueShift => {
                 let [r, g, b, a] = base;
                 let [h, s, v] = crate::palette::to_hsv([r, g, b]);
@@ -686,11 +673,14 @@ impl Band<'_> {
             }
             BrushKind::Projection => {
                 let colour = match (self.source, screen) {
-                    (Source::Stencil(stencil), Some(at)) => stencil.at_screen(at),
-                    (Source::Stencil(stencil), None) => stencil.at_uv(Vec2::new(
-                        (x as f32 + 0.5) / size_f,
-                        1.0 - (y as f32 + 0.5) / size_f,
-                    )),
+                    (Source::Stencil(stencil), Some((at, wide))) => stencil.at_screen(at, wide),
+                    (Source::Stencil(stencil), None) => {
+                        let at = Vec2::new(
+                            (x as f32 + 0.5) / size_f,
+                            1.0 - (y as f32 + 0.5) / size_f,
+                        );
+                        stencil.at_uv(at, 1.0 / size_f)
+                    }
                     _ => [0; 4],
                 };
                 over(base, colour, amount)
@@ -710,106 +700,97 @@ impl Band<'_> {
                 None => return,
             },
         };
-        let pixels =
-            self.tiles[tile].get_or_insert_with(|| std::sync::Arc::new(vec![0; crate::TILE_BYTES]));
-        let offset = at * 4;
-        std::sync::Arc::make_mut(pixels)[offset..offset + 4].copy_from_slice(&pixel);
+        let pixel = match self.rounding {
+            Some(_) => settle(base, pixel, self.noise((x, y))),
+            None => pixel.map(|v| v.round().clamp(0.0, 255.0) as u8),
+        };
+        self.set(tile, at, pixel);
     }
+}
+
+/// A steady number for texel (`x`, `y`) and a stroke.
+fn noise(x: u32, y: u32, stroke: u32) -> u32 {
+    let mut h = x.wrapping_mul(0x9E37_79B1)
+        ^ y.wrapping_mul(0x85EB_CA77)
+        ^ stroke.wrapping_mul(0xC2B2_AE3D);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 13;
+    h = h.wrapping_mul(0x297A_2D39);
+    h ^ h >> 16
+}
+
+/// `to` in whole levels, from `base`. A change too weak for a whole level
+/// would be rounded away however often it is laid, and weak paint would
+/// stop short of its colour: so it moves some of the texels by one, as
+/// many as make up the change on average, others each stroke (`noise`).
+fn settle(base: [u8; 4], to: [f32; 4], noise: u32) -> [u8; 4] {
+    let mut out = [0; 4];
+    for (c, out) in out.iter_mut().enumerate() {
+        let to = to[c].clamp(0.0, 255.0);
+        *out = to.round() as u8;
+        let by = to - f32::from(base[c]);
+        if *out == base[c] && by.abs() > 1e-3 {
+            // Another number for each channel: grey stays grey on average.
+            let chance = (noise.rotate_left(c as u32 * 8) >> 16) as f32 / 65_536.0;
+            if chance < by.abs() {
+                *out = if by > 0.0 { base[c] + 1 } else { base[c] - 1 };
+            }
+        }
+    }
+    out
+}
+
+/// A colour multiplied by its coverage, 0 to 1.
+fn premultiplied(p: [u8; 4]) -> Vec4 {
+    let a = f32::from(p[3]) / 255.0;
+    Vec4::new(
+        f32::from(p[0]) * a,
+        f32::from(p[1]) * a,
+        f32::from(p[2]) * a,
+        a,
+    )
+}
+
+/// [`premultiplied`] undone.
+fn straight(p: Vec4) -> [f32; 4] {
+    if p.w <= 1e-6 {
+        return [0.0; 4];
+    }
+    [p.x / p.w, p.y / p.w, p.z / p.w, p.w * 255.0]
 }
 
 /// `base` moved toward `target` by `amount`, colour and coverage alike
 /// (mixed premultiplied, so empty texels don't bring their colour).
-fn mix(base: [u8; 4], target: [u8; 4], amount: f32) -> [u8; 4] {
+fn mix(base: [u8; 4], target: [u8; 4], amount: f32) -> [f32; 4] {
     let t = amount.clamp(0.0, 1.0);
     let (ba, ta) = (base[3] as f32 / 255.0, target[3] as f32 / 255.0);
     let a = ba + (ta - ba) * t;
     if a <= 0.0 {
-        return [0; 4];
+        return [0.0; 4];
     }
-    let mut out = [0u8; 4];
+    let mut out = [0.0; 4];
     for c in 0..3 {
         let p = base[c] as f32 * ba + (target[c] as f32 * ta - base[c] as f32 * ba) * t;
-        out[c] = (p / a).round().clamp(0.0, 255.0) as u8;
+        out[c] = p / a;
     }
-    out[3] = (a * 255.0).round().clamp(0.0, 255.0) as u8;
+    out[3] = a * 255.0;
     out
 }
 
-/// How far round blur averages, in texels, each pass.
-const BLUR_REACH: f32 = 4.0;
-
-/// How far round blend averages, in texels.
-const BLEND_REACH: f32 = 9.0;
-
-/// The alpha-weighted average of `image` over texels within `radius` of
-/// (`x`, `y`), sampled about seven times across whatever the radius: with
-/// `pieces`, only those of the UV piece that lies there.
-fn average(
-    image: &Image,
-    pieces: Option<&crate::PieceMap>,
-    (x, y): (f32, f32),
-    radius: f32,
-) -> [u8; 4] {
-    let size = image.size() as i64;
-    let step = ((radius / 3.0).floor() as i64).max(1);
-    let r = radius.ceil() as i64;
-    let (cx, cy) = (x.floor() as i64, y.floor() as i64);
-    let piece = |x: i64, y: i64| match (u32::try_from(x), u32::try_from(y)) {
-        (Ok(x), Ok(y)) => pieces.map_or(0, |p| p.at(x, y)),
-        _ => 0,
-    };
-    let here = piece(cx, cy);
-    let mut sum = [0.0f32; 4];
-    let mut count = 0.0f32;
-    let mut dy = -r;
-    while dy <= r {
-        let mut dx = -r;
-        while dx <= r {
-            let (px, py) = (cx + dx, cy + dy);
-            if (dx * dx + dy * dy) as f32 <= radius * radius
-                && px >= 0
-                && py >= 0
-                && px < size
-                && py < size
-                && (here == 0 || piece(px, py) == here)
-            {
-                let p = image.pixel(px as u32, py as u32);
-                let a = p[3] as f32 / 255.0;
-                for c in 0..3 {
-                    sum[c] += p[c] as f32 * a;
-                }
-                sum[3] += a;
-                count += 1.0;
-            }
-            dx += step;
-        }
-        dy += step;
-    }
-    if count <= 0.0 || sum[3] <= 0.0 {
-        return [0; 4];
-    }
-    [
-        (sum[0] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[1] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[2] / sum[3]).round().clamp(0.0, 255.0) as u8,
-        (sum[3] / count * 255.0).round().clamp(0.0, 255.0) as u8,
-    ]
-}
-
 /// `color` laid over `base` by `amount` (straight alpha).
-fn over(base: [u8; 4], color: [u8; 4], amount: f32) -> [u8; 4] {
+fn over(base: [u8; 4], color: [u8; 4], amount: f32) -> [f32; 4] {
     let sa = color[3] as f32 / 255.0 * amount.clamp(0.0, 1.0);
     let da = base[3] as f32 / 255.0;
     let out_a = sa + da * (1.0 - sa);
     if out_a <= 0.0 {
-        return [0; 4];
+        return [0.0; 4];
     }
-    let mut out = [0u8; 4];
+    let mut out = [0.0; 4];
     for c in 0..3 {
-        let v = (color[c] as f32 * sa + base[c] as f32 * da * (1.0 - sa)) / out_a;
-        out[c] = v.round().clamp(0.0, 255.0) as u8;
+        out[c] = (color[c] as f32 * sa + base[c] as f32 * da * (1.0 - sa)) / out_a;
     }
-    out[3] = (out_a * 255.0).round() as u8;
+    out[3] = out_a * 255.0;
     out
 }
 
@@ -837,6 +818,11 @@ pub struct Dab {
     pub way: Vec3,
     /// Its number in the stroke, for tips that scatter.
     pub seed: u32,
+    /// How the pen leans, along the stroke and across it (0 upright, 1
+    /// flat), for tips of bristles.
+    pub lean: Vec2,
+    /// Whether it is mirror painting's other side.
+    pub mirrored: bool,
 }
 
 /// What a dab paints on: the shape's surface, which of its material slots
@@ -875,6 +861,8 @@ struct Piece {
     /// The first and last texel column and row.
     columns: (u32, u32),
     rows: (u32, u32),
+    /// How wide a texel is on it, in the world.
+    texel_size: f32,
     /// How it lies along the surface, for a dab measured there.
     lay: Option<along::Lay>,
     /// How it fades where it turns from the camera.
@@ -903,7 +891,7 @@ pub fn paint_dab(canvas: &mut StrokeCanvas, target: &Target<'_>, brush: &Brush, 
             target: *target,
             brush: *brush,
             dab: *dab,
-            laying: Laying::Along,
+            laying: Laying::default(),
         }],
     );
 }
@@ -929,17 +917,17 @@ fn paint_dab_on(
         target: *target,
         brush: *brush,
         dab: *dab,
-        laying: Laying::Along,
+        laying: Laying::default(),
     };
     paint_dabs_on(canvas, &[job], cores);
 }
 
 /// The triangles a dab reaches, ready to paint, on a texture `size`
 /// texels across.
-fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
+fn pieces_of(job: &DabJob<'_>, size: f32) -> (Vec<Piece>, f32) {
     let (target, dab) = (&job.target, &job.dab);
     let Some(inverse) = Some(target.model.inverse()).filter(|m| m.is_finite()) else {
-        return Vec::new();
+        return (Vec::new(), 0.0);
     };
     let scale = target
         .model
@@ -954,6 +942,21 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
     target
         .surface
         .near(centre, dab.world_radius / scale * 1.05, &mut near);
+    // How far it reaches goes by how wide the texels are there.
+    let widest = |near: &[usize]| {
+        let of = |i: &usize| {
+            let t = &target.surface.triangles()[*i];
+            let world = t.points.map(|p| target.model.transform_point3(p));
+            texel_size(&world, &t.uvs.map(|uv| uv * size))
+        };
+        near.iter().map(of).fold(0.0f32, f32::max)
+    };
+    let far = reach_of(job, if job.laying.is_fine() { widest(&near) } else { 0.0 });
+    let further = far / dab.world_radius.max(1e-9);
+    if further > 1.05 {
+        near.clear();
+        target.surface.near(centre, far / scale * 1.05, &mut near);
+    }
     // A dab seen from the camera stretches on a surface turned away, up to
     // where turned surfaces stop taking paint (a fifth facing): where the
     // surface under it turns away, it may reach that much further
@@ -976,7 +979,7 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
         near.clear();
         target
             .surface
-            .near(centre, dab.world_radius * stretch / scale * 1.05, &mut near);
+            .near(centre, far * stretch / scale * 1.05, &mut near);
     }
     let mut pieces = Vec::new();
     for i in near {
@@ -1022,7 +1025,7 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
             } else {
                 1.0
             };
-            let (lo, hi) = match reach(&world, &texel, dab, stretched) {
+            let (lo, hi) = match reach(&world, &texel, dab, stretched * further) {
                 Some((a, b)) => (lo.max(a), hi.min(b)),
                 None => (lo, hi),
             };
@@ -1038,12 +1041,13 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
                 edges: edge_lines(&texel),
                 columns: (lo.x.floor() as u32, hi.x.ceil() as u32),
                 rows: (lo.y.floor() as u32, hi.y.ceil() as u32),
+                texel_size: texel_size(&world, &texel),
                 lay: None,
                 fade: fade.unwrap_or(along::Fade::None),
             });
         }
     }
-    pieces
+    (pieces, far)
 }
 
 /// How a dab's shape is laid on the surface, worked out once a dab
@@ -1075,7 +1079,7 @@ enum Frame {
 fn frame_of(job: &DabJob<'_>, pieces: &[Piece]) -> (Frame, f32) {
     let dab = &job.dab;
     // Tips follow the stroke on the surface (decision 0333).
-    let follows = job.laying == Laying::Along && dab.way != Vec3::ZERO;
+    let follows = job.laying.is_along() && dab.way != Vec3::ZERO;
     let seen = (Frame::Camera, dab.angle);
     match job.brush.alignment {
         Alignment::Camera => seen,
@@ -1131,7 +1135,7 @@ fn surface_frame(job: &DabJob<'_>, pieces: &[Piece], wrap: bool) -> Option<Frame
     let near = (dab.world_radius * 0.5).max(1e-4);
     let mut sum = Vec3::ZERO;
     let mut nearest: Option<(f32, Vec3)> = None;
-    if job.laying == Laying::Along {
+    if job.laying.is_along() {
         let normal = along::facing(job, pieces)?;
         let (across, down) = along::axes(job, normal)?;
         return Some(Frame::Surface {
@@ -1284,16 +1288,41 @@ fn paint_dabs_on(canvas: &mut StrokeCanvas, jobs: &[DabJob<'_>], cores: usize) {
     ReadyDabs::on(jobs, canvas.image().size(), cores).paint(canvas, None);
 }
 
-/// Paints the part of `piece` within `band`. The weights, world place
-/// and screen place of each texel are worked out along the rows from
-/// sums made once per piece (they change evenly across a triangle), and
-/// each row only goes over the texels inside the triangle (decision
-/// 0188).
-fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Brush) {
+/// A texel of a piece a dab reaches.
+struct Reached {
+    x: u32,
+    y: u32,
+    /// How far it lies from the dab's middle, in its frame, and the dab's
+    /// radius there.
+    offset: Vec2,
+    radius: f32,
+    /// How wide it is, in the same units.
+    size: f32,
+    /// How much of the dab it can take: less where the surface turns away.
+    share: f32,
+    /// Its place in the world, and on screen.
+    at: Vec3,
+    screen: Vec2,
+}
+
+/// Goes over the texels of `piece` in the rows `rows` that `ready`'s dab
+/// reaches and the camera sees, every `stride`th both ways, leaving out
+/// those `skip` says so of; both get `on` to work with. The weights, world place and screen place of
+/// each are worked out along the rows from sums made once per piece (they
+/// change evenly across a triangle), and each row only goes over the
+/// texels inside the triangle (decision 0188).
+fn visit<C>(
+    on: &mut C,
+    (rows, stride): (std::ops::Range<u32>, u32),
+    piece: &Piece,
+    ready: &Ready<'_>,
+    skip: impl Fn(&C, u32, u32) -> bool,
+    mut each: impl FnMut(&mut C, &Reached),
+) {
     let (target, dab, frame) = (&ready.job.target, &ready.job.dab, &ready.frame);
-    let first = piece.rows.0.max(band.rows.start);
-    let last = piece.rows.1.min(band.rows.end.saturating_sub(1));
-    if band.rows.is_empty() || first > last {
+    let first = piece.rows.0.max(rows.start);
+    let last = piece.rows.1.min(rows.end.saturating_sub(1));
+    if rows.is_empty() || first > last {
         return;
     }
     let world = &piece.world;
@@ -1309,22 +1338,30 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
     // Each corner in clip space: a texel's is the same weighted sum.
     let clip = world.map(|p| target.view.view_projection * p.extend(1.0));
     let size = target.view.size;
-    // The most this dab can cover a texel: where the stroke has covered
-    // it that much already, there's nothing to work out.
-    let most = dab.strength.clamp(0.0, 1.0);
-    let through = brush.paints_through();
+    let through = ready.job.brush.paints_through();
     let ways = piece.lay.map_or(&[][..], |lay| {
         let (from, count) = (lay.ways.0 as usize, lay.ways.1 as usize);
         ready.ways.get(from..from + count).unwrap_or_default()
     });
+    // How wide a texel is, in the frame's units.
+    let texel_size = match frame {
+        Frame::Camera => piece.texel_size * dab.radius / dab.world_radius.max(1e-9),
+        Frame::Uv { .. } => 1.0,
+        _ => piece.texel_size,
+    };
+    // With a stride, the middle texel of each block.
+    let taken = |v: u32| stride <= 1 || v % stride == stride / 2;
     for y in first..=last {
         let py = y as f32 + 0.5;
+        if !taken(y) {
+            continue;
+        }
         let Some((from, to)) = row_span(&piece.edges, py, piece.columns) else {
             continue;
         };
         for x in from..=to {
             let p = Vec2::new(x as f32 + 0.5, py);
-            if !within(&piece.edges, p) || band.covered(x, y) >= most {
+            if !taken(x) || !within(&piece.edges, p) || skip(on, x, y) {
                 continue;
             }
             let at3 = glam::Vec3::new(p.x, p.y, 1.0);
@@ -1338,7 +1375,7 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
             let mut along = None;
             if piece.lay.is_some() {
                 let offset = offset_along(ways, weights);
-                if offset.length_squared() >= dab.world_radius * dab.world_radius {
+                if offset.length_squared() >= ready.reach * ready.reach {
                     continue;
                 }
                 along = Some(offset);
@@ -1377,13 +1414,9 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
                 Some(offset) => (offset, dab.world_radius, 1.0),
                 None => offset_in(frame, p, (at, piece.normal), screen, dab),
             };
-            let round = brush.falloff(offset.length(), radius);
-            let weight = brush
-                .tip
-                .weight(offset, radius, ready.angle, dab.seed, (x, y), round)
-                * kept
-                * seen;
-            if weight <= 0.0 {
+            // Out of the dab's reach, before the camera is asked.
+            let reach = radius * ready.reach / dab.world_radius.max(1e-9);
+            if kept <= 0.0 || offset.length_squared() >= reach * reach {
                 continue;
             }
             if !through
@@ -1392,9 +1425,100 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
             {
                 continue;
             }
-            band.cover_at(x, y, weight * most, brush, Some(screen));
+            let reached = Reached {
+                x,
+                y,
+                offset,
+                radius,
+                size: texel_size,
+                share: kept * seen,
+                at,
+                screen,
+            };
+            each(on, &reached);
         }
     }
+}
+
+/// Paints the part of `piece` within `band`.
+fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Brush) {
+    let dab = &ready.job.dab;
+    // The most this dab can cover a texel: where the stroke has covered
+    // it that much already, there's nothing to work out.
+    let most = dab.strength.clamp(0.0, 1.0);
+    let fine = ready.job.laying.is_fine();
+    let rows = (band.rows.clone(), 1);
+    let skip = |band: &Band<'_>, x: u32, y: u32| band.covered(x, y) >= most;
+    // How many screen points a world unit is where the dab lies.
+    let points = dab.radius / dab.world_radius.max(1e-9);
+    let grains = fine && brush.tip.has_grain();
+    let tip = TipDab {
+        radius: dab.world_radius,
+        turn: ready.angle.sin_cos(),
+        seed: dab.seed,
+        stroke: brush.seed,
+        lean: dab.lean,
+        flipped: false,
+    };
+    // How much of the grain's width a texel is.
+    let of_grain = if grains {
+        piece.texel_size * ready.shrunk / brush.grain.max(1e-9)
+    } else {
+        0.0
+    };
+    visit(band, rows, piece, ready, skip, |band, t| {
+        let place = (t.x, t.y);
+        let weight = if fine {
+            let round = brush.cover(t.offset.length(), t.radius, t.size);
+            let tip = TipDab {
+                radius: t.radius,
+                ..tip
+            };
+            let texel = TipTexel {
+                offset: t.offset,
+                size: t.size,
+                round,
+                of_grain,
+            };
+            let grain = || crate::grain::at(ready.inverse.transform_point3(t.at), brush.grain);
+            brush.tip.lays(&tip, &texel, grain)
+        } else {
+            let round = brush.falloff(t.offset.length(), t.radius);
+            (brush.tip).weight(t.offset, t.radius, ready.angle, dab.seed, place, round)
+        };
+        let weight = weight * t.share;
+        if weight > 0.0 {
+            let screen = (t.screen, piece.texel_size * points);
+            band.cover_at(t.x, t.y, weight * most, brush, Some(screen));
+        }
+    });
+}
+
+/// How wide a texel is on a triangle at `world`, whose corners lie at
+/// `texel` on the texture: on average across and down.
+pub(crate) fn texel_size(world: &[Vec3; 3], texel: &[Vec2; 3]) -> f32 {
+    let (e1, e2) = (world[1] - world[0], world[2] - world[0]);
+    let (v0, v1) = (texel[1] - texel[0], texel[2] - texel[0]);
+    let den = v0.perp_dot(v1);
+    if den.abs() < 1e-14 {
+        return 0.0;
+    }
+    let across = (e1 * v1.y - e2 * v0.y) / den;
+    let down = (e2 * v0.x - e1 * v1.x) / den;
+    let size = (across.length() + down.length()) * 0.5;
+    if size.is_finite() { size } else { 0.0 }
+}
+
+/// How far from its middle `job`'s dab reaches, in the world, on texels
+/// `texel` across: a brush whose edge is smoothed over a texel reaches half
+/// a texel further, and one that softens looks at what lies round it.
+fn reach_of(job: &DabJob<'_>, texel: f32) -> f32 {
+    let radius = job.dab.world_radius;
+    if !job.laying.is_fine() || radius <= 0.0 {
+        return radius;
+    }
+    let looks = effects::looks_to(job.brush.kind, radius / texel.max(1e-9));
+    radius * looks.min(4.0) + texel * 0.5
 }
 
 /// The columns of row `py` (a texel middle's height) that can be within

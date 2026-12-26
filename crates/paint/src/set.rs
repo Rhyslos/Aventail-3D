@@ -60,6 +60,9 @@ pub struct DabRecord {
     /// Whether it is mirror painting's other side, its tip turned the
     /// mirrored way.
     pub mirrored: bool,
+    /// How the pen leant, along the stroke and across it (0 upright, 1
+    /// flat), for tips of bristles (decision 0337).
+    pub lean: glam::Vec2,
 }
 
 impl DabRecord {
@@ -73,11 +76,12 @@ impl DabRecord {
             strength,
             way: glam::Vec3::ZERO,
             mirrored: false,
+            lean: glam::Vec2::ZERO,
         }
     }
 
     /// The same flat dab with its tip turned to `angle`, in radians (as
-    /// [`crate::flat::paint_flat_dab_turned`] takes it).
+    /// [`crate::flat::FlatDab`] has it).
     pub fn turned(self, angle: f32) -> Self {
         Self {
             way: glam::Vec2::from_angle(angle).extend(0.0),
@@ -125,6 +129,12 @@ pub struct StrokeRecord {
     pub alignment: crate::brush::Alignment,
     /// Which way of working that out it was painted with (decision 0333).
     pub laying: crate::brush::Laying,
+    /// How wide the grain was that its tip caught on, in the shape's own
+    /// units ([`crate::grain::width`], decision 0337); 0 for a tip that
+    /// has none, and for strokes from before.
+    pub grain: f32,
+    /// The stroke's own number ([`crate::Brush::seed`], decision 0337).
+    pub seed: u32,
 }
 
 impl StrokeRecord {
@@ -144,6 +154,8 @@ impl StrokeRecord {
     pub fn is_valid(&self) -> bool {
         (0.0..=1.0).contains(&self.hardness)
             && (0.0..=1.0).contains(&self.flow)
+            && self.grain.is_finite()
+            && self.grain >= 0.0
             && self.dabs.iter().all(|d| {
                 d.at.is_finite()
                     && d.toward.is_finite()
@@ -151,6 +163,8 @@ impl StrokeRecord {
                     && d.radius >= 0.0
                     && (0.0..=1.0).contains(&d.strength)
                     && d.way.is_finite()
+                    && d.lean.is_finite()
+                    && d.lean.length() <= 1.001
             })
     }
 }
