@@ -14,9 +14,12 @@ mod curves;
 mod graphs;
 mod lattices;
 mod levels;
+mod materials;
 mod modifiers;
 mod pasting;
 mod sculpting;
+
+pub use materials::MaterialRename;
 
 /// A change to the scene. Every change goes through one, so it can be
 /// undone and redone.
@@ -384,6 +387,20 @@ pub enum Command {
         /// Its materials.
         materials: Vec<crate::Material>,
     },
+    /// Gives an object's material another name (decision 0335), its paint
+    /// coming along: moved, or copied when something else still has the old
+    /// name. Where the new name is painted already, the material shows
+    /// that paint and its own stays under the old name
+    /// ([`Scene::material_rename`](crate::Scene::material_rename) tells
+    /// beforehand). An empty name is refused.
+    RenameMaterial {
+        /// The object.
+        id: ObjectId,
+        /// Which of its materials.
+        slot: usize,
+        /// Its new name.
+        name: String,
+    },
     /// Bakes each shape's base and recorded edits into a plain mesh, which
     /// becomes its new base (its settings are gone; its edits are part of
     /// the mesh). Groups, and meshes with nothing recorded, are left alone.
@@ -657,6 +674,7 @@ impl Command {
             Self::SetUnits(units) => trf!("Change units to {}", units.name()),
             Self::SetKitGrid(grid) => grid.describe(&scene.kit_grid()),
             Self::SetMaterials { .. } => tr("Change materials").to_string(),
+            Self::RenameMaterial { .. } => tr("Rename a material").to_string(),
             Self::ApplyTransforms { parts, .. } => trf!("Apply {}", parts.name()),
             Self::AddLayer(_) => tr("Add edit layer").to_string(),
             Self::Sculpt { .. } => tr("Sculpt").to_string(),
@@ -1702,6 +1720,10 @@ impl Run<'_> {
                         after,
                     })?;
                 }
+                Ok(None)
+            }
+            Command::RenameMaterial { id, slot, name } => {
+                self.rename_material(*id, *slot, name)?;
                 Ok(None)
             }
             Command::ApplyTransforms { ids, parts } => {

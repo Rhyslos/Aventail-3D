@@ -686,6 +686,9 @@ pub struct Workbench {
     pub(crate) live: live_preview::LivePreview,
     /// The question asked before dissolving across a sharp corner.
     dissolve_question: Option<cleaning::DissolveQuestion>,
+    /// A painted material given a name that is painted already, waiting
+    /// for an answer (decision 0335).
+    material_name_taken: Option<material_renaming::TakenName>,
     /// Whether the tabs' own question is open over this one.
     tabs_asking: bool,
     /// The change the gizmo drag last showed, so an unchanged frame does
@@ -851,6 +854,7 @@ impl Workbench {
             shared_look: shared_paint::SharedLook::default(),
             live: live_preview::LivePreview::default(),
             dissolve_question: None,
+            material_name_taken: None,
             tabs_asking: false,
             gizmo_shown: None,
             coordinates_session: None,
@@ -1683,6 +1687,7 @@ impl Workbench {
         }
         held_keys.give_back(ui.ctx());
         self.dissolve_question_window(ui.ctx());
+        self.material_name_window(ui.ctx());
         self.sculpt_question_window(ui.ctx());
         self.remesh_windows(ui.ctx());
         self.update_window(ui.ctx(), &mut actions);
@@ -1896,6 +1901,9 @@ mod material_player_tests;
 mod material_preview_options_tests;
 #[cfg(test)]
 mod material_preview_tests;
+mod material_renaming;
+#[cfg(test)]
+mod material_renaming_tests;
 #[cfg(test)]
 mod material_shape_tests;
 #[cfg(test)]

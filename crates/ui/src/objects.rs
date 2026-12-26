@@ -57,6 +57,9 @@ pub(crate) enum DocRequest {
     /// Carry out a command, merged into the previous step if that had the
     /// same key (one drag of a value is one undo step).
     RunMerging(Command, u64),
+    /// Give the object's material in this slot this name, its paint coming
+    /// along (decision 0335).
+    RenameMaterial(ObjectId, usize, String),
     /// Take back the last step.
     Undo,
     /// Do the last undone step again.

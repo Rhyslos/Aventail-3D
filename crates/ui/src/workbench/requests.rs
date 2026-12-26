@@ -239,6 +239,7 @@ impl Workbench {
                         Err(why) => Some(crate::trf!("Couldn't {}: {}.", what.to_lowercase(), why)),
                     }
                 }
+                DocRequest::RenameMaterial(id, slot, name) => self.rename_material(id, slot, &name),
                 DocRequest::Undo | DocRequest::Redo if self.document.is_held() => Some(
                     crate::trf!("Can't undo or redo now: {}.", scene::SceneError::Held),
                 ),
