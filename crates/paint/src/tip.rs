@@ -266,7 +266,7 @@ impl Tip {
                 let leans = ((lean - LEANS.0) / (LEANS.1 - LEANS.0)).clamp(0.0, 1.0);
                 if leans > 0.0 {
                     let to_side = dab.lean.y / lean;
-                    let away = (0.5 - 0.5 * across * to_side.signum()).clamp(0.0, 1.0);
+                    let away = (-across * to_side.signum()).clamp(0.0, 1.0);
                     out *= 1.0 - leans * to_side.abs() * away * (2.0 - away);
                 }
                 if self == Self::DryBrush {

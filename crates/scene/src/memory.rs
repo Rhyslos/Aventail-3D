@@ -759,6 +759,8 @@ mod tests {
                 tip: paint::Tip::Round,
                 alignment: Default::default(),
                 laying: Default::default(),
+                grain: 0.0,
+                seed: 0,
             }));
         let stroke = paint_edit(&before, &stroked) - unchanged;
         assert!(stroke >= 100 * size_of::<paint::DabRecord>(), "{stroke}");

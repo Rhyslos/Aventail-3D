@@ -20,6 +20,7 @@ pub(super) fn rich_document_v117() -> Document {
         strength: 0.5,
         way: glam::Vec3::new(if mirrored { -0.6 } else { 0.6 }, 0.0, 0.8),
         mirrored,
+        lean: glam::Vec2::ZERO,
     };
     set.layers[0].strokes.push(Arc::new(StrokeRecord {
         dabs: vec![dab(10.0, false), dab(-10.0, true)],
@@ -103,7 +104,7 @@ fn damaged_ways_are_refused() {
         bad.into_document()
     };
     assert!(changed(|_| {}).is_ok());
-    assert!(changed(|s| s.laying = 2).is_err());
+    assert!(changed(|s| s.laying = 9).is_err());
     assert!(changed(|s| s.ways = s.ways.iter().take(1).copied().collect()).is_err());
     assert!(changed(|s| s.ways[0].0[1] = f32::NAN).is_err());
 }
