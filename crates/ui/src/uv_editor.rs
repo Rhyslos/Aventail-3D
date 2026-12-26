@@ -127,6 +127,8 @@ pub(crate) struct UvEditor {
     picture: Option<((usize, u32), GridTexture)>,
     /// The painted texture shown behind the UVs (decision 0177).
     painted: Option<painted::PaintedShown>,
+    /// Whether that is what lies behind the UVs now.
+    on_paint: bool,
     /// The next one, while it is being made.
     painted_next: painted::NextPicture,
     /// The layout snapshot drawn faintly under the UVs, by name
@@ -212,6 +214,7 @@ impl Default for UvEditor {
             picture: None,
             player_texels: false,
             painted: None,
+            on_paint: false,
             painted_next: Default::default(),
             compare: None,
             note: None,
@@ -705,6 +708,7 @@ impl UvEditor {
                 ),
             },
         };
+        self.on_paint = cx.painted.is_some() && image.is_some();
         self.paint_square(&painter, rect, doc.scene().texture().size, image, dim);
         self.paint_trim(&painter, rect, doc.scene().trim());
         self.paint_compared(&painter, rect, doc);

@@ -177,6 +177,15 @@ struct Under {
     /// world unit.
     per_point: f32,
     texels: Option<f32>,
+    /// Its spot on screen, and whether it lies beside the shape there.
+    spot: Vec2,
+    beside: bool,
+}
+
+/// Whether nothing stands in front of what lies under the brush's middle
+/// (its rim is told apart texel by texel).
+fn in_sight(found: Under, depth: &paint::DepthMap, view: &View, settings: &BrushSettings) -> bool {
+    settings.brush.through || found.beside || depth.visible(found.spot, view.distance(found.world))
 }
 
 /// What lies under `spot` (screen points in the stroke's view), or, off
@@ -196,7 +205,8 @@ fn under(
         let (t, triangle) = surface.hit(origin, direction)?;
         Some((model.transform_point3(origin + direction * t), triangle))
     };
-    let (world, triangle) = match cast(spot) {
+    let on_it = cast(spot);
+    let (world, triangle) = match on_it {
         Some(found) => found,
         None => {
             let edge = paint::trail::nearest_on_screen(spot, rim, &mut |s| cast(s).is_some())?;
@@ -209,14 +219,17 @@ fn under(
             )
         }
     };
-    Some(at_place(
-        (surface, model, inverse),
-        (camera, size),
-        texture,
-        spot,
-        world,
-        triangle,
-    ))
+    Some(Under {
+        beside: on_it.is_none(),
+        ..at_place(
+            (surface, model, inverse),
+            (camera, size),
+            texture,
+            spot,
+            world,
+            triangle,
+        )
+    })
 }
 
 /// Which way `triangle` faces in the world, placed by `model`.
@@ -271,6 +284,8 @@ fn at_place(
         world,
         per_point: camera.world_per_pixel(world, size).max(1e-6),
         texels: paint::surface::texels_per_unit(of, *model, texture),
+        spot,
+        beside: false,
     }
 }
 
@@ -289,6 +304,8 @@ pub(super) fn surface_dabs(
         model,
         camera,
         size,
+        view,
+        depth,
         ..
     } = &session.place
     else {
@@ -305,6 +322,10 @@ pub(super) fn surface_dabs(
         let share = settings.size_pressure.share(pressure);
         let rim = settings.screen_radius(last.0, last.1) * share;
         let found = under(shape, (camera, *size), texture, (screen, rim), false)?;
+        // Another object stands in front there (decision 0336).
+        if !in_sight(found, depth, view, settings) {
+            return None;
+        }
         last = (found.per_point, found.texels);
         let mut brush = settings.brush;
         brush.radius = settings.screen_radius(found.per_point, found.texels) * share;
@@ -355,6 +376,8 @@ pub(super) fn model_dabs(
         model,
         camera,
         size,
+        view,
+        depth,
         ..
     } = &session.place
     else {
@@ -369,7 +392,8 @@ pub(super) fn model_dabs(
         .filter_map(|(spot, pressure)| {
             let rim =
                 settings.screen_radius(last.0, last.1) * settings.size_pressure.share(*pressure);
-            let found = under(shape, (camera, *size), texture, (*spot, rim), true)?;
+            let found = under(shape, (camera, *size), texture, (*spot, rim), true)
+                .filter(|found| in_sight(*found, depth, view, settings))?;
             last = (found.per_point, found.texels);
             Some((*spot, found, *pressure, Vec3::ZERO))
         })
@@ -429,7 +453,7 @@ fn paint_spots(
         session.step = Some(brush.step());
         // The dab, then its reflection on the other side (decision 0187):
         // the reflected ray, seen by the reflected view on the same spot.
-        let mut sides = vec![(found.local, view, depth, way, false)];
+        let mut sides = vec![(found.local, view, &**depth, way, false)];
         if let Some(mirror) = mirror {
             let (o, d) = (
                 mirror.reflect.transform_point3(found.origin),

@@ -406,7 +406,8 @@ pub(crate) fn step(step: &Step) -> usize {
 /// Roughly how many bytes one undo step takes up, whose edits take up
 /// `edits` together (by [`edit`]).
 pub(crate) fn step_of(step: &Step, edits: usize) -> usize {
-    (size_of::<Step>() + text(&step.label) + edits).saturating_sub(sculpts_shared(&step.edits))
+    (size_of::<Step>() + text(&step.label) + edits)
+        .saturating_sub(sculpts_shared(&step.edits) + paint_moved(&step.edits))
         + step
             .selections
             .iter()
@@ -458,6 +459,29 @@ fn sculpts_shared(edits: &[Edit]) -> usize {
     shared
 }
 
+/// What counting a renamed material's paint counts too much (decision
+/// 0335): the very same texture set taken from one name and given to
+/// another is kept by neither edit alone, being still in the scene.
+fn paint_moved(edits: &[Edit]) -> usize {
+    let taken = edits.iter().filter_map(|e| match e {
+        Edit::SetTextureSet {
+            before: Some(set),
+            after: None,
+            ..
+        } => Some(set),
+        _ => None,
+    });
+    taken
+        .filter(|set| {
+            edits.iter().any(|e| {
+                matches!(e, Edit::SetTextureSet { before: None, after: Some(given), .. }
+                    if std::sync::Arc::ptr_eq(set, given))
+            })
+        })
+        .map(|set| 2 * paint_change(None, Some(set)))
+        .sum()
+}
+
 /// The memory a texture set change holds on to: the tiles and stroke
 /// records one side has and the other doesn't (both are shared, so
 /// unchanged ones are free), and the layers' names and settings. Counted
@@ -497,6 +521,17 @@ fn side_by_side(a: &[paint::Layer], b: &[paint::Layer]) -> Option<usize> {
             (None, None) => 0,
             _ => return None,
         };
+        // The realism channels' paint (the painter's review found it left
+        // out: a stroke with four of them counted a third of what it kept).
+        for channel in paint::Channel::ALL {
+            let image =
+                |l: &'_ paint::Layer| l.channels.get(channel).and_then(|p| p.image().cloned());
+            total += match (image(x), image(y)) {
+                (Some(i), Some(j)) => tiles_apart(&i, &j)?,
+                (Some(one), None) | (None, Some(one)) => one.painted_tiles() * paint::TILE_BYTES,
+                (None, None) => 0,
+            };
+        }
         total += strokes_apart(&x.strokes, &y.strokes);
     }
     Some(total)
@@ -574,6 +609,9 @@ impl PaintParts {
                 paint::Content::Paint(image) => self.add_image(image),
                 paint::Content::Group(children) => self.add(children),
                 paint::Content::Fill(_) => {}
+            }
+            for image in layer.channels.images() {
+                self.add_image(image);
             }
             self.add_strokes(&layer.strokes);
             if let Some(mask) = &layer.mask {
@@ -745,6 +783,66 @@ mod tests {
             paint_edit(&after, &masked) - paint_edit(&after, &after),
             paint::TILE_BYTES
         );
+    }
+
+    #[test]
+    fn the_realism_channels_count_as_the_colour_does() {
+        // The painter's review (R10): 10.4 MB counted, 31.3 MB kept.
+        let mut before = painted(256);
+        before.realism = true;
+        let tile = |shade: u8| Some(Arc::new(vec![shade; paint::TILE_BYTES]));
+        let painted_on = |set: &paint::TextureSet, shade: u8| {
+            let mut after = set.clone();
+            for channel in paint::Channel::ALL {
+                let part = after.layers[0].channels.get_mut(channel);
+                let mut image = part
+                    .as_ref()
+                    .and_then(|p| p.image().cloned())
+                    .unwrap_or_else(|| paint::Image::new(256).unwrap());
+                image.set_tile(3, tile(shade));
+                *part = Some(paint::ChannelPart::Paint(image));
+            }
+            after
+        };
+        let nothing = paint_edit(&before, &before);
+        let first = painted_on(&before, 1);
+        assert_eq!(paint_edit(&before, &first) - nothing, 4 * paint::TILE_BYTES);
+        let second = painted_on(&first, 2);
+        assert_eq!(paint_edit(&first, &second) - nothing, 8 * paint::TILE_BYTES);
+        // Counted by address, the same.
+        for (a, b) in [(&before, &first), (&first, &second)] {
+            let quick = side_by_side(&a.layers, &b.layers).unwrap();
+            let (old, new) = (PaintParts::of(Some(a)), PaintParts::of(Some(b)));
+            let kept = old.only_in(&new) + new.only_in(&old);
+            assert_eq!(quick, kept + old.layers + new.layers);
+        }
+    }
+
+    #[test]
+    fn a_renamed_materials_paint_takes_nothing_more() {
+        let set = Arc::new(painted(256));
+        let moved = |material: &str, before: Option<_>, after: Option<_>| Edit::SetTextureSet {
+            material: material.into(),
+            before,
+            after,
+        };
+        let step_of_edits = |edits: Vec<Edit>| {
+            step(&Step {
+                label: "Rename a material".into(),
+                edits,
+                selections: Vec::new(),
+                objects: None,
+                merge_key: None,
+                number: Default::default(),
+            })
+        };
+        let given = moved("Wood", None, Some(Arc::clone(&set)));
+        let renamed = step_of_edits(vec![
+            given.clone(),
+            moved("Default", Some(Arc::clone(&set)), None),
+        ]);
+        assert!(renamed < 2_000, "{renamed}");
+        assert!(step_of_edits(vec![given]) > paint::TILE_BYTES);
     }
 
     #[test]

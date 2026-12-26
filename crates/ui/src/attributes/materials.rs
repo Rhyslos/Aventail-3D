@@ -180,9 +180,8 @@ impl AttributesPanel {
                             {
                                 *draft = material.name.clone();
                             } else if draft.trim() != material.name {
-                                let mut next = list.clone();
-                                next[slot].name = draft.trim().to_string();
-                                changed = Some((next, false));
+                                let name = draft.trim().to_string();
+                                out.push(DocRequest::RenameMaterial(id, slot, name));
                             }
                         } else if !response.has_focus() && *draft != material.name {
                             *draft = material.name.clone();

@@ -229,6 +229,17 @@ impl PaintLayersPanel {
         self.material = Some(material.to_string());
     }
 
+    /// `material` is called `name` now, its paint with it: the same layer
+    /// stays chosen.
+    pub(crate) fn material_renamed(&mut self, material: &str, name: &str) {
+        if let Some(path) = self.active.get(material).cloned() {
+            self.active.entry(name.to_string()).or_insert(path);
+        }
+        if self.material.as_deref() == Some(material) {
+            self.material = Some(name.to_string());
+        }
+    }
+
     /// The chosen layer of `set` (of `material`), if it is still there.
     pub(crate) fn active(&self, material: &str, set: &TextureSet) -> Option<LayerPath> {
         self.active

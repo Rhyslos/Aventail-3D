@@ -414,9 +414,11 @@ impl UvEditor {
     }
 }
 
-/// Every edge of `shape` in `view`: plain ones, borders and seams, each
-/// drawn over the last.
-fn shape_lines(shape: &UvShape, view: View) -> Vec<egui::Mesh> {
+/// Every edge of `shape` in `view`: over a painted texture the dark rims
+/// under them all, then plain ones, borders and seams, each drawn over the
+/// last.
+pub(super) fn shape_lines(shape: &UvShape, view: View) -> Vec<egui::Mesh> {
+    let mut rims = egui::Mesh::default();
     let mut lines = egui::Mesh::default();
     let mut borders = egui::Mesh::default();
     let mut seams = egui::Mesh::default();
@@ -424,6 +426,11 @@ fn shape_lines(shape: &UvShape, view: View) -> Vec<egui::Mesh> {
         let (a, b) = (view.to_screen(uvs[0]), view.to_screen(uvs[1]));
         if !view.rect.expand(2.0).intersects(Rect::from_two_pos(a, b)) {
             continue;
+        }
+        if view.on_paint {
+            let outer = *border || shape.seams.contains(key) || shape.preferences.contains_key(key);
+            let (width, dark) = if outer { (3.4, 130) } else { (2.0, 60) };
+            add_line(&mut rims, a, b, width, Color32::from_black_alpha(dark));
         }
         if shape.seams.contains(key) {
             // While painting, seams are calm grey: the painting is what
@@ -452,7 +459,7 @@ fn shape_lines(shape: &UvShape, view: View) -> Vec<egui::Mesh> {
             add_line(&mut lines, a, b, 1.0, theme::UV_EDGE);
         }
     }
-    vec![lines, borders, seams]
+    vec![rims, lines, borders, seams]
 }
 
 /// The colour of a polygon in the stretch view.

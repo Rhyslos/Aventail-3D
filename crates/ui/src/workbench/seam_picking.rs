@@ -293,7 +293,7 @@ impl Workbench {
         let reach = NEAR / zoom.max(1e-6);
         let under = self
             .flat_hit(drawing, uv)
-            .map(|(id, triangle, _)| self.material_at(id, triangle.slot));
+            .map(|(id, triangle, ..)| self.material_at(id, triangle.slot));
         let shown = self.paint_layers.material(&self.document);
         let mut materials: Vec<String> = under.into_iter().chain(shown).collect();
         materials.dedup();

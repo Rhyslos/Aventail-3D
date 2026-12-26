@@ -17,6 +17,7 @@ fn texel_by_texel(
     let size = set.size as f32;
     let mut out = set.clone();
     let old = images(&set.layers);
+    let cover = covered_by(before, set.size);
     let mut moved = false;
     let mut new = images_mut(&mut out.layers);
     for shape in after {
@@ -38,7 +39,7 @@ fn texel_by_texel(
             if same.is_some_and(|o| o.uvs == t.uvs) {
                 continue;
             }
-            moved |= move_triangle(&old, &mut new, size, t, same, was);
+            moved |= move_triangle((&old, cover.as_ref()), &mut new, size, t, same, was);
         }
     }
     drop(new);
@@ -50,7 +51,7 @@ fn texel_by_texel(
 /// point, or else from the nearest place on `was`. Whether any texel was
 /// filled.
 fn move_triangle(
-    old: &[&Image],
+    (old, cover): (&[&Image], Option<&Coverage>),
     new: &mut [&mut Image],
     size: f32,
     t: &PaintTriangle,
@@ -67,18 +68,16 @@ fn move_triangle(
     let edges = edge_lines(&texel);
     // Where a place in this triangle (in texels) was on the old texture
     // (in texels, middles at whole numbers).
-    let from = |p: Vec2| -> Option<Vec2> {
+    let from = |p: Vec2| -> Option<Place> {
         let w = clamp_weights(barycentric(p, texel)?);
-        let uv = match same {
-            Some(o) => o.uvs[0] * w[0] + o.uvs[1] * w[1] + o.uvs[2] * w[2],
+        Some(match same {
+            Some(o) => Place::on(&o.uvs, w, size),
             None => {
                 let at: Vec3 = t.points[0] * w[0] + t.points[1] * w[1] + t.points[2] * w[2];
                 let (i, v) = was.surface.closest(at, was.slots)?;
-                let o = &was.surface.triangles()[i];
-                o.uvs[0] * v[0] + o.uvs[1] * v[1] + o.uvs[2] * v[2]
+                Place::on(&was.surface.triangles()[i].uvs, v, size)
             }
-        };
-        Some(Vec2::new(uv.x * size - 0.5, (1.0 - uv.y) * size - 0.5))
+        })
     };
     // A polygon made smaller on the texture (packed tighter) covers more
     // old texels with each new one: those are averaged over, a few
@@ -102,7 +101,8 @@ fn move_triangle(
             {
                 continue;
             }
-            let mut places = [Vec2::ZERO; MAX_SAMPLES_ACROSS * MAX_SAMPLES_ACROSS];
+            let mut places =
+                [Place::inside(Vec2::ZERO, 16); MAX_SAMPLES_ACROSS * MAX_SAMPLES_ACROSS];
             let mut count = 0;
             let step = 1.0 / across as f32;
             for k in 0..across * across {
@@ -124,7 +124,7 @@ fn move_triangle(
             }
             let places = &places[..count];
             for (old, new) in old.iter().zip(new.iter_mut()) {
-                let colour = average(places.iter().map(|at| sample(old, *at)));
+                let colour = average(places.iter().map(|at| sample(old, at, cover)));
                 if new.pixel(x, y) != colour {
                     new.set_pixel(x, y, colour);
                 }

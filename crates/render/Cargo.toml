@@ -29,6 +29,8 @@ image.workspace = true
 tools.workspace = true
 # A lower layer; real brush strokes to check the chunks' boxes follow.
 sculpt.workspace = true
+# A lower layer; paint as the views are given it.
+paint.workspace = true
 
 [lints]
 workspace = true

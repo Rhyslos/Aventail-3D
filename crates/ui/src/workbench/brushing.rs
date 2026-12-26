@@ -12,9 +12,13 @@
 //! every shown object that uses it.
 
 mod on_the_model;
+mod own_layer;
+mod picking;
+mod seeing;
 
 pub(super) use on_the_model::view_of;
 use on_the_model::{model_dabs, pressure_along, surface_dabs};
+pub(super) use seeing::is_solid;
 
 use super::mirroring::{self, ModelMirror};
 use super::{LayoutChoice, Workbench, brush_surfaces};
@@ -64,6 +68,11 @@ const SEAM_BRUSH_ON_THE_MODEL: &str = crate::text!(
      stroke along a seam in the 3D view."
 );
 
+/// Said when the layer a stroke paints on goes away under it, or the
+/// texture's size changes (a script, say).
+const LAYER_GONE: &str =
+    crate::text!("The stroke stopped: the layer it was painting on has changed or is gone.");
+
 /// How far a stroke goes, in points, before a tip that follows it knows
 /// which way it lies.
 const A_WAY: f32 = 3.0;
@@ -76,6 +85,9 @@ const SMUDGE_PICKUP: f32 = 0.3;
 
 /// How much [ and ] change the brush's size.
 pub(super) const SIZE_STEP: f32 = 1.15;
+
+/// Shapes with their slots, and the UV pieces of them.
+pub(super) type KeptPieces = (Vec<(Arc<PaintSurface>, Vec<u32>)>, Arc<paint::PieceMap>);
 
 /// The paint brush's state on the workbench.
 #[derive(Debug, Default)]
@@ -91,6 +103,12 @@ pub(super) struct Brushing {
     pub(super) surfaces_for: Option<u64>,
     /// The stroke under way.
     session: Option<BrushSession>,
+    /// The UV pieces the last blur, blend or smudge painted on, and the
+    /// shapes they are of ([`Self::pieces_of`]).
+    pub(super) pieces: Option<KeptPieces>,
+    /// What the camera saw at the last stroke's start, for the next one
+    /// from the same place.
+    seen: Option<seeing::Seen>,
     /// The vertex colour stroke under way (decision 0205).
     pub(super) vertex: Option<super::vertex_painting::VertexSession>,
     /// Strokes made so far, for their undo merge keys.
@@ -152,6 +170,31 @@ pub(super) struct Brushing {
 }
 
 impl Brushing {
+    /// The UV pieces the brush paints on at `place`, on a texture `size`
+    /// texels across: those of the last stroke when they are the same.
+    fn pieces_of(&mut self, place: &StrokePlace, size: u32) -> Arc<paint::PieceMap> {
+        let on: Vec<(Arc<PaintSurface>, Vec<u32>)> = match place {
+            StrokePlace::Model { surface, slots, .. } => {
+                vec![(Arc::clone(surface), slots.clone())]
+            }
+            StrokePlace::Flat { targets, .. } => targets.clone(),
+        };
+        if let Some((of, map)) = &self.pieces
+            && map.size() == size
+            && of.len() == on.len()
+            && of
+                .iter()
+                .zip(&on)
+                .all(|(a, b)| Arc::ptr_eq(&a.0, &b.0) && a.1 == b.1)
+        {
+            return Arc::clone(map);
+        }
+        let shapes = on.iter().map(|(s, slots)| (&**s, slots.as_slice()));
+        let map = Arc::new(paint::PieceMap::of(shapes, size));
+        self.pieces = Some((on, Arc::clone(&map)));
+        map
+    }
+
     /// The projection brush's picture, as shown over the views, if one
     /// is chosen (for the shelf's Stencils tab, decision 0229).
     pub(super) fn stencil_picture(&self) -> Option<egui::TextureId> {
@@ -162,6 +205,7 @@ impl Brushing {
     /// next needed.
     pub(super) fn forget_pictures(&mut self) {
         self.stencil_texture = None;
+        self.seen = None;
     }
 
     /// Whether a stroke is under way.
@@ -193,8 +237,8 @@ enum LastEnd {
 #[derive(Debug)]
 struct BrushSession {
     material: String,
-    layer: paint::LayerPath,
-    set: TextureSet,
+    /// The layer it paints on.
+    own: own_layer::OwnLayer,
     canvas: StrokeCanvas,
     /// Where it is painted: on the model in a 3D view, or flat in the UV
     /// Editor.
@@ -222,13 +266,9 @@ struct BrushSession {
     key: u64,
     /// The stroke as painted so far, kept with the layer (decision 0179).
     record: paint::StrokeRecord,
-    /// The layer's strokes before this one.
-    strokes_before: Vec<Arc<paint::StrokeRecord>>,
     /// Whether anything has been painted yet (the record is kept with the
     /// layer when the stroke ends, only then).
     painted: bool,
-    /// Whether it paints the layer's mask (decision 0182).
-    on_mask: bool,
     /// Paint or erase: the brush's, or erasing with a pen's eraser end
     /// (decision 0184).
     kind: BrushKind,
@@ -262,7 +302,8 @@ enum StrokePlace {
         surface: Arc<PaintSurface>,
         model: Mat4,
         view: View,
-        depth: DepthMap,
+        /// What the camera sees, the other objects too (decision 0336).
+        depth: Arc<DepthMap>,
         camera: tools::Camera,
         size: Vec2,
         /// The other side, when mirror painting (decision 0187).
@@ -281,6 +322,9 @@ enum StrokePlace {
         /// Whether each dab is painted again flipped left and right
         /// (mirror painting, decision 0187).
         mirror: bool,
+        /// How far from the mouse, in whole squares, the pieces it paints
+        /// lie: past the square, their paint shows on it too.
+        away: Vec2,
     },
 }
 
@@ -446,7 +490,7 @@ impl Workbench {
         // would paint when the mouse is there instead.
         let mut flat_radius = settings.brush.radius;
         if let Some(pointer) = self.uv_editor.brush_hover()
-            && let Some((id, triangle, units_per_uv)) = self.flat_hit(drawing, pointer.uv)
+            && let Some((id, triangle, units_per_uv, _)) = self.flat_hit(drawing, pointer.uv)
         {
             let units_per_point = units_per_uv / pointer.zoom.max(1e-6);
             flat_radius = settings.flat_radius(pointer.zoom, units_per_uv, self.texture_size())
@@ -881,85 +925,6 @@ impl Workbench {
         ));
     }
 
-    /// Takes the colour shown on the shape under `at` (points, in a view
-    /// of `size` seen through `camera`) as the brush's. Whether there was
-    /// one.
-    fn pick_on_model(
-        &mut self,
-        drawing: &SceneDrawing,
-        camera: &tools::Camera,
-        size: Vec2,
-        at: Vec2,
-    ) -> bool {
-        let Some(hit) = self.brush_hit(drawing, camera, size, at) else {
-            return false;
-        };
-        let triangle = hit.surface.triangles()[hit.triangle];
-        let local = hit.model.inverse().transform_point3(hit.world);
-        let uv = uv_at(&triangle, local);
-        self.take_colour(hit.id, triangle.slot, uv)
-    }
-
-    /// Takes the colour shown at `uv` in the UV Editor as the brush's.
-    fn pick_flat(&mut self, drawing: &SceneDrawing, uv: Vec2) -> bool {
-        let Some((id, triangle, _)) = self.flat_hit(drawing, uv) else {
-            return false;
-        };
-        self.take_colour(id, triangle.slot, uv)
-    }
-
-    /// Takes the colour object `id`'s material in `slot` shows at `uv`:
-    /// its painted layers mixed over its own colour, averaged over 3 × 3
-    /// texels (decision 0183).
-    fn take_colour(&mut self, id: ObjectId, slot: u32, uv: Vec2) -> bool {
-        let material = self.material_at(id, slot);
-        let scene = self.document.scene();
-        let list = scene.material_list(id);
-        let base = list
-            .get(slot as usize)
-            .or(list.first())
-            .map_or([0.5; 3], |m| m.color)
-            .map(|c| (c.clamp(0.0, 1.0) * 255.0).round());
-        let mut sum = [0.0f32; 3];
-        let mut count = 0.0;
-        if let Some(set) = scene.paint().set(&material) {
-            let size = set.size as f32;
-            let x = (uv.x * size).floor() as i64;
-            let y = ((1.0 - uv.y) * size).floor() as i64;
-            for dy in -1..=1 {
-                for dx in -1..=1 {
-                    let (px, py) = (x + dx, y + dy);
-                    if px < 0 || py < 0 || px >= set.size as i64 || py >= set.size as i64 {
-                        continue;
-                    }
-                    let p = paint::composite::pixel_at(set, px as u32, py as u32);
-                    let a = p[3] as f32 / 255.0;
-                    for c in 0..3 {
-                        sum[c] += p[c] as f32 * a + base[c] * (1.0 - a);
-                    }
-                    count += 1.0;
-                }
-            }
-        }
-        let colour: [u8; 3] = if count > 0.0 {
-            sum.map(|v| (v / count).round().clamp(0.0, 255.0) as u8)
-        } else {
-            base.map(|v| v as u8)
-        };
-        if std::mem::take(&mut self.brushing.picking_for_swatch) {
-            // For the layer's swatch whose Pick was clicked.
-            self.brushing.picked_for_swatch = Some(colour);
-        } else {
-            self.attributes.brush.brush.color = [colour[0], colour[1], colour[2], 255];
-        }
-        self.note = Some(crate::trf!(
-            "Picked {} from {}.",
-            paint::palette::hex(colour),
-            material
-        ));
-        true
-    }
-
     /// Carries out what the colour picker asked of the project's palettes
     /// (decision 0183).
     pub(super) fn carry_out_palette_requests(&mut self, actions: &mut Vec<super::WorkbenchAction>) {
@@ -1009,18 +974,14 @@ impl Workbench {
         if !session.painted {
             return Some(session);
         }
-        let record = Arc::new(session.record.clone());
-        if let Some(layer) = session.set.layer_mut(&session.layer) {
-            let mut strokes = session.strokes_before.clone();
-            strokes.push(record);
-            match (&mut layer.mask, session.on_mask) {
-                (Some(mask), true) => mask.strokes = strokes,
-                _ => layer.strokes = strokes,
-            }
-        }
+        let now = self.document.scene().paint().set(&session.material);
+        let Some(set) = session.painted_into(now, true) else {
+            // The layer went away meanwhile, and what was painted with it.
+            return Some(session);
+        };
         let command = scene::Command::SetTextureSet {
             material: session.material.clone(),
-            set: Some(session.set.clone()),
+            set: Some(set),
         };
         if let Err(why) =
             self.document
@@ -1063,7 +1024,7 @@ impl Workbench {
         let material = self.own_for(hit.id, &material);
         let slots = self.slots_of(hit.id, &material);
         let view = view_of(camera, size);
-        let depth = DepthMap::of(&hit.surface, hit.model, &view);
+        let depth = self.depth_seen(drawing, &hit, &view);
         let mirror = self.mirroring().then(|| {
             let axis = self.attributes.brush.mirror_axis;
             ModelMirror::new(axis, &hit.surface, hit.model, &view)
@@ -1129,7 +1090,7 @@ impl Workbench {
             self.note = Some(tr(SEAM_BRUSH_ON_THE_MODEL).to_string());
             return;
         }
-        let Some((id, triangle, units_per_uv)) = self.flat_hit(drawing, pointer.uv) else {
+        let Some((id, triangle, units_per_uv, away)) = self.flat_hit(drawing, pointer.uv) else {
             let why = if self.brushing.preparing.busy() {
                 GETTING_READY
             } else {
@@ -1153,12 +1114,13 @@ impl Workbench {
         }
         let zoom = pointer.zoom.max(1e-6);
         let at = pointer.uv * zoom;
-        let start_uv = pointer.uv;
+        let start_uv = pointer.uv + away;
         let place = StrokePlace::Flat {
             targets,
             zoom,
             units_per_uv,
             mirror: self.mirroring(),
+            away,
         };
         if self.start_session(material, place, at, start_uv) {
             if self.note.as_deref() == Some(tr(INSIDE_A_PIECE)) {
@@ -1186,14 +1148,15 @@ impl Workbench {
             .collect()
     }
 
-    /// The shown object with a UV piece at `uv` in the UV Editor: its id,
-    /// the triangle there and how many scene units a texture width covers
-    /// there.
+    /// The shown object whose paint shows at `uv` in the UV Editor: its id,
+    /// the triangle there, how many scene units a texture width covers
+    /// there, and how many whole squares away the triangle lies, for one
+    /// past the square.
     pub(super) fn flat_hit(
         &mut self,
         drawing: &SceneDrawing,
         uv: Vec2,
-    ) -> Option<(ObjectId, paint::surface::PaintTriangle, f32)> {
+    ) -> Option<(ObjectId, paint::surface::PaintTriangle, f32, Vec2)> {
         for id in crate::uv_editor::shown_objects(&self.document) {
             let Some(mesh) = drawn_mesh(drawing, id) else {
                 continue;
@@ -1202,7 +1165,7 @@ impl Workbench {
                 return None;
             }
             let surface = self.brush_surface(id, &mesh);
-            let Some(triangle) = paint::flat::triangle_at(&surface, uv) else {
+            let Some((triangle, away)) = paint::flat::triangle_shown_at(&surface, uv) else {
                 continue;
             };
             let model = drawn_transform(drawing, id);
@@ -1215,7 +1178,7 @@ impl Workbench {
             } else {
                 1.0
             };
-            return Some((id, t, units_per_uv));
+            return Some((id, t, units_per_uv, away));
         }
         None
     }
@@ -1311,6 +1274,7 @@ impl Workbench {
         let paintable = |l: &Layer| on_mask || (l.image().is_some() && !l.is_made());
         let erases = self.pen().is_some_and(|p| p.eraser)
             || self.attributes.brush.brush.kind == BrushKind::Erase;
+        let mut new = None;
         let layer =
             match target.filter(|p| set.layer(p).is_some_and(paintable)) {
                 Some(path) => path,
@@ -1326,7 +1290,9 @@ impl Workbench {
                 }
                 None => {
                     let above = self.paint_layers.active(&material, &set);
-                    match set.add_paint_layer(tr("Paint"), above.as_deref()) {
+                    let path = set.add_paint_layer(tr("Paint"), above.as_deref());
+                    new = Some(above);
+                    match path {
                         Some(path) => path,
                         None => return false,
                     }
@@ -1337,13 +1303,14 @@ impl Workbench {
         let Some(chosen) = set.layer(&layer) else {
             return false;
         };
-        let (image, strokes_before) = match (&chosen.mask, on_mask) {
-            (Some(mask), true) => (mask.image.clone(), mask.strokes.clone()),
+        let image = match (&chosen.mask, on_mask) {
+            (Some(mask), true) => mask.image.clone(),
             _ => match chosen.image() {
-                Some(image) => (image.clone(), chosen.strokes.clone()),
+                Some(image) => image.clone(),
                 None => return false,
             },
         };
+        let own = own_layer::OwnLayer::at(layer, on_mask, image.clone(), new);
         let mut brush = self.attributes.brush.brush;
         let pen_erases = self.pen().is_some_and(|p| p.eraser);
         // The realism channels painted with the colour (decision 0207):
@@ -1375,8 +1342,16 @@ impl Workbench {
             }
         }
         let mut canvas = StrokeCanvas::new(image);
+        if matches!(
+            brush.kind,
+            BrushKind::Smudge | BrushKind::Blur | BrushKind::Blend
+        ) {
+            canvas.set_pieces(self.brushing.pieces_of(&place, set.size));
+        }
         let size = canvas.image().size() as f32;
-        let texel = Vec2::new(start_uv.x * size, (1.0 - start_uv.y) * size);
+        // (On the texture, wherever its piece lies.)
+        let on_it = |uv: Vec2| Vec2::new(uv.x.rem_euclid(1.0), (1.0 - uv.y).rem_euclid(1.0)) * size;
+        let texel = on_it(start_uv);
         // Kept to the trim row it starts in (decision 0202).
         canvas.keep_to_rows(self.trim_row_at(start_uv, size));
         // Where the effect brushes take colours from (decision 0186).
@@ -1411,8 +1386,7 @@ impl Workbench {
                     return false;
                 };
                 let offset = *self.brushing.clone_offset.get_or_insert_with(|| {
-                    let from = Vec2::new(source.x * size, (1.0 - source.y) * size);
-                    let d = from - texel;
+                    let d = on_it(source) - texel;
                     (d.x.round() as i32, d.y.round() as i32)
                 });
                 canvas.set_source(paint::Source::Offset(offset.0, offset.1));
@@ -1447,8 +1421,7 @@ impl Workbench {
         self.brushing.strokes += 1;
         self.brushing.session = Some(BrushSession {
             material,
-            layer,
-            set,
+            own,
             canvas,
             place,
             last: at,
@@ -1459,9 +1432,7 @@ impl Workbench {
             scale: self.brushing.last_scale.unwrap_or((1.0, None)),
             key: STROKE_KEYS | self.brushing.strokes,
             record,
-            strokes_before,
             painted: false,
-            on_mask,
             filled: Default::default(),
             kind: brush.kind,
             pressure: pen.map(|p| p.pressure),
@@ -1631,30 +1602,16 @@ impl Workbench {
                 self.note = None;
             }
         }
-        if let Some(layer) = session.set.layer_mut(&session.layer) {
-            // The stroke's record joins the layer's when the stroke ends
-            // (`end_stroke`): copying the record, which grows with every
-            // dab, on every move made long strokes slower and slower (a
-            // review found it).
-            match (&mut layer.mask, session.on_mask) {
-                (Some(mask), true) => {
-                    mask.image = session.canvas.image().clone();
-                }
-                _ => {
-                    if let Some(image) = layer.image_mut() {
-                        *image = session.canvas.image().clone();
-                    }
-                    for (channel, canvas, _) in &session.channels {
-                        *layer.channels.get_mut(*channel) =
-                            Some(paint::ChannelPart::Paint(canvas.image().clone()));
-                    }
-                }
-            }
-        }
         let label = session_label(session);
+        let now = self.document.scene().paint().set(&session.material);
+        let Some(set) = session.painted_into(now, false) else {
+            self.note = Some(tr(LAYER_GONE).to_string());
+            self.brushing.session = None;
+            return;
+        };
         let command = scene::Command::SetTextureSet {
             material: session.material.clone(),
-            set: Some(session.set.clone()),
+            set: Some(set),
         };
         let key = session.key;
         if let Err(why) = self.document.execute_labelled(command, label, Some(key)) {
@@ -1676,6 +1633,7 @@ fn flat_dabs(
         zoom,
         units_per_uv,
         mirror,
+        away,
     } = &session.place
     else {
         return false;
@@ -1686,7 +1644,7 @@ fn flat_dabs(
     let mut brush = settings.brush;
     brush.kind = session.kind;
     for &(spot, pressure) in spots {
-        let uv = spot / *zoom;
+        let uv = spot / *zoom + *away;
         let centre = Vec2::new(uv.x * size, (1.0 - uv.y) * size);
         if session.kind == BrushKind::Smudge {
             pick_up(&mut session.canvas, uv);
@@ -1701,7 +1659,7 @@ fn flat_dabs(
         let mut sides = vec![(uv, centre, angle)];
         if *mirror {
             let flipped = mirroring::flipped_uv(uv);
-            let centre = Vec2::new(size - centre.x, centre.y);
+            let centre = Vec2::new(flipped.x * size, centre.y);
             sides.push((flipped, centre, std::f32::consts::PI - angle));
         }
         // Both sides have one number, so tips that scatter match.
@@ -1782,9 +1740,10 @@ fn fill_at(session: &mut BrushSession, settings: &BrushSettings, at: Vec2) -> bo
             targets,
             zoom,
             mirror,
+            away,
             ..
         } => {
-            let uv = at / *zoom;
+            let uv = at / *zoom + *away;
             let mut uvs = vec![uv];
             if *mirror {
                 uvs.push(mirroring::flipped_uv(uv));
@@ -1847,7 +1806,8 @@ pub(super) fn drawn_transform(drawing: &SceneDrawing, id: ObjectId) -> Mat4 {
 /// the next dabs (decision 0186).
 pub(super) fn pick_up(canvas: &mut StrokeCanvas, uv: Vec2) {
     let size = canvas.image().size() as f32;
-    let under = canvas.average(uv.x * size, (1.0 - uv.y) * size, SMUDGE_REACH);
+    let at = Vec2::new(uv.x.rem_euclid(1.0), (1.0 - uv.y).rem_euclid(1.0)) * size;
+    let under = canvas.average(at.x, at.y, SMUDGE_REACH);
     let carried = canvas.carried();
     let mut out = [0u8; 4];
     for c in 0..4 {

@@ -23,6 +23,6 @@ The texture painter's first milestone ([0177](0177-texture-painter-plan.md)): so
 
 ## Consequences
 
-- Renaming a material moves it away from its texture set (the set stays under the old name); a later milestone can carry sets along with renames.
+- Renaming a material moves it away from its texture set (the set stays under the old name); a later milestone can carry sets along with renames ([0335](0335-paint-is-never-lost.md) does).
 - Painting tools (milestone 2 on) change a set through the same command, so undo, saving and backups need no more work.
 - The standard material is called "Default" in English; its texture set is found by that name.

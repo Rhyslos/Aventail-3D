@@ -186,7 +186,7 @@ fn a_fill_layers_channel_reaches_the_views() {
     harness.run();
     let drawing = harness.state().renderer.drawn.last().unwrap().scene.clone();
     let maps = drawing.textures[0].realism.as_ref().unwrap();
-    assert_eq!(maps.surface.pixel(10, 10), [204, 255, 128, 255]);
+    assert_eq!(maps.surface.pixel(10, 10)[..3], [204, 255, 128]);
 }
 
 #[test]

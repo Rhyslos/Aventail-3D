@@ -61,9 +61,10 @@ pub(super) fn mirrors(kind: BrushKind) -> bool {
     !matches!(kind, BrushKind::Smudge | BrushKind::Clone)
 }
 
-/// A place on the texture flipped left and right across its middle.
+/// A place on the texture flipped left and right across the middle of the
+/// square it lies in.
 pub(super) fn flipped_uv(uv: Vec2) -> Vec2 {
-    Vec2::new(1.0 - uv.x, uv.y)
+    Vec2::new(2.0 * uv.x.floor() + 1.0 - uv.x, uv.y)
 }
 
 #[cfg(test)]
@@ -106,6 +107,7 @@ mod tests {
     fn uvs_flip_across_the_middle_and_smudge_and_clone_stay_put() {
         assert_eq!(flipped_uv(Vec2::new(0.2, 0.7)), Vec2::new(0.8, 0.7));
         assert_eq!(flipped_uv(Vec2::new(0.5, 0.1)), Vec2::new(0.5, 0.1));
+        assert_eq!(flipped_uv(Vec2::new(-1.75, 3.0)), Vec2::new(-1.25, 3.0));
         assert!(mirrors(BrushKind::Paint) && mirrors(BrushKind::Erase));
         assert!(mirrors(BrushKind::Blur) && mirrors(BrushKind::Projection));
         assert!(!mirrors(BrushKind::Smudge) && !mirrors(BrushKind::Clone));

@@ -53,7 +53,7 @@ pub use clipping::{Clipping, PastePlan};
 pub use collision::{
     COLLISION_IN_BACKGROUND_FROM, CollisionDone, CollisionJob, CollisionShapes, CollisionState,
 };
-pub use command::Command;
+pub use command::{Command, MaterialRename};
 pub use curve::{CurveObject, CurveShape, CurveSolid, Sweep, SweepProfile};
 pub use displace::DisplaceSettings;
 pub use document::{Change, Document, Protected, Refused, StepId};
@@ -174,6 +174,8 @@ mod live_mirror_tests;
 mod lod_tests;
 #[cfg(test)]
 mod look_tests;
+#[cfg(test)]
+mod material_rename_tests;
 #[cfg(test)]
 mod mirroring_tests;
 #[cfg(test)]

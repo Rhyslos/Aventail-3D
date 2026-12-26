@@ -236,6 +236,32 @@ fn the_warnings_follow_everything_they_are_made_from() {
 }
 
 #[test]
+fn over_paint_every_line_has_a_dark_rim() {
+    // The pale lines of the pieces can't be seen on a pale texture
+    // (decision 0334 shows it over the material's own colour).
+    let cube = shape(PrimitiveKind::Cube);
+    let view = View {
+        rect: Rect::from_min_size(Pos2::ZERO, vec2(500.0, 400.0)),
+        centre: Vec2::splat(0.5),
+        zoom: 300.0,
+        painting: true,
+        on_paint: true,
+    };
+    let over = super::super::painting::shape_lines(&cube, view);
+    let dark = |m: &egui::Mesh| m.vertices.iter().all(|v| v.color.r() == 0);
+    // Under everything else: first.
+    assert_eq!(over[0].vertices.len(), cube.edges.len() * 4);
+    assert!(dark(&over[0]) && over[0].vertices[0].color.a() > 100);
+    let bare = View {
+        on_paint: false,
+        ..view
+    };
+    let without = super::super::painting::shape_lines(&cube, bare);
+    assert!(without[0].is_empty());
+    assert_eq!(over[1..], without[1..]);
+}
+
+#[test]
 fn the_lines_are_drawn_again_only_for_another_shape_or_view() {
     let id = ObjectId::from_raw(1);
     let (cube, ball) = (
@@ -247,6 +273,7 @@ fn the_lines_are_drawn_again_only_for_another_shape_or_view() {
         centre: Vec2::splat(0.5),
         zoom: 300.0,
         painting: false,
+        on_paint: false,
     };
     let mut kept: super::super::kept::Kept<()> = Default::default();
     let mut made = 0;
@@ -280,6 +307,10 @@ fn the_lines_are_drawn_again_only_for_another_shape_or_view() {
         },
         View {
             painting: true,
+            ..view
+        },
+        View {
+            on_paint: true,
             ..view
         },
     ];

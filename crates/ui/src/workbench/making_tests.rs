@@ -188,6 +188,97 @@ fn everything_goes_on_while_a_layer_is_made() {
     assert!(*set(&harness) == made_afresh(&harness));
 }
 
+/// The mouse at `at`, its left button pressed or let go (or neither).
+fn mouse(harness: &mut H, at: egui::Pos2, pressed: Option<bool>) {
+    harness.event(egui::Event::PointerMoved(at));
+    if let Some(pressed) = pressed {
+        harness.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    harness.step();
+}
+
+#[test]
+fn a_layer_that_is_finished_during_a_stroke_on_another_stays() {
+    // The painter's review (R1): the stroke's next move gave back the whole
+    // set as it was when it began, and the finished layer was blank for
+    // good.
+    let (mut harness, made) = with_made_layers();
+    let bench_now = bench(&mut harness);
+    bench_now.mode = crate::palette::Mode::Paint;
+    bench_now.paint_layers.choose("Default", vec![4], false);
+    harness.run();
+    let gate = bench(&mut harness).gate_long_work();
+    change(&mut harness, |set| turn_the_sun(set, 100.0));
+    harness.run_steps(2);
+    assert!(behind(&harness));
+    let spot = |h: &H, x: f32| super::brushing_tests::on_screen(h, glam::Vec3::new(x, -50.0, 50.0));
+    let (a, b) = (spot(&harness, -30.0), spot(&harness, 30.0));
+    let unmade = set(&harness);
+    mouse(&mut harness, a, Some(true));
+    mouse(&mut harness, a + (b - a) * 0.3, None);
+    assert!(behind(&harness), "still being made");
+    until_made(&mut harness, &gate);
+    let finished = set(&harness);
+    assert!(finished.layers[0] != unmade.layers[0]);
+    // The stroke goes on and ends; both are there.
+    mouse(&mut harness, b, None);
+    assert!(set(&harness).layers[0] == finished.layers[0], "still there");
+    mouse(&mut harness, b, Some(false));
+    harness.run();
+    let done = set(&harness);
+    assert!(*done == made_afresh(&harness));
+    assert_eq!(
+        done.layers[4].strokes.len(),
+        unmade.layers[4].strokes.len() + 1
+    );
+    assert!(done.layers[4].image() != finished.layers[4].image());
+    assert_eq!(harness.state().workbench.making.made, made + 1);
+    // One undo takes the stroke alone back, the next the setting.
+    go(&mut harness, DocRequest::Undo);
+    let before_stroke = set(&harness);
+    assert!(before_stroke.layers[4] == unmade.layers[4]);
+    assert!(*before_stroke == made_afresh(&harness));
+}
+
+#[test]
+fn a_stroke_whose_layer_goes_away_ends_and_changes_nothing_else() {
+    let (mut harness, _) = with_made_layers();
+    let bench_now = bench(&mut harness);
+    bench_now.mode = crate::palette::Mode::Paint;
+    bench_now.paint_layers.choose("Default", vec![4], false);
+    harness.run();
+    let spot = |h: &H, x: f32| super::brushing_tests::on_screen(h, glam::Vec3::new(x, -50.0, 50.0));
+    let (a, b) = (spot(&harness, -30.0), spot(&harness, 30.0));
+    mouse(&mut harness, a, Some(true));
+    // Moved under another: the stroke finds it there.
+    change(&mut harness, |set| {
+        set.move_layer(&[4], false).unwrap();
+    });
+    let moved = set(&harness);
+    mouse(&mut harness, a + (b - a) * 0.3, None);
+    let now = set(&harness);
+    assert!(
+        now.layers[4] == moved.layers[4],
+        "the one that took its place"
+    );
+    assert!(now.layers[3].image() != moved.layers[3].image());
+    // Deleted: nothing more is painted, and the status bar says so.
+    change(&mut harness, |set| {
+        set.remove_layer(&[3]);
+    });
+    let without = set(&harness);
+    mouse(&mut harness, b, None);
+    mouse(&mut harness, b, Some(false));
+    assert!(*set(&harness) == *without);
+    let note = harness.state().workbench.note.clone().unwrap_or_default();
+    assert!(note.contains("The stroke stopped"), "{note}");
+}
+
 #[test]
 fn a_newer_setting_takes_the_place_of_the_last() {
     let (mut harness, made) = with_made_layers();

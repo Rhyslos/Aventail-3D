@@ -40,6 +40,29 @@ pub(crate) enum BrushEvent<P = ViewPointer> {
     },
 }
 
+/// Whether something lies over the view `response` is of at `at`: another
+/// layer (a bar, a list, a window), or something to press drawn after it in
+/// its own: a button, a field, or the ground of a row of them. (Read from
+/// the last frame, as egui does to tell what is under the mouse.)
+fn is_covered(ctx: &egui::Context, response: &Response, at: Pos2) -> bool {
+    if ctx
+        .layer_id_at(at)
+        .is_some_and(|layer| layer != response.layer_id)
+    {
+        return true;
+    }
+    ctx.viewport(|viewport| {
+        let widgets = &viewport.prev_pass.widgets;
+        let Some((layer, order)) = widgets.order(response.id) else {
+            return false;
+        };
+        widgets
+            .get_layer(layer)
+            .skip(order + 1)
+            .any(|w| w.interact_rect.contains(at) && w.sense.interactive())
+    })
+}
+
 /// How far a Ctrl + drag must move to change the hardness or flow by all
 /// of its range, in points.
 const ADJUST_RANGE: f32 = 300.0;
@@ -161,14 +184,11 @@ impl BrushCapture {
         });
         // Only a press made over this view counts: a press over a panel and
         // the move into the view can come in one frame, and that press
-        // mustn't paint where the mouse ended up.
-        let pressed_here = |at: Pos2| {
-            response.interact_rect.contains(at)
-                && ui
-                    .ctx()
-                    .layer_id_at(at)
-                    .is_none_or(|layer| layer == response.layer_id)
-        };
+        // mustn't paint where the mouse ended up. Nor one on anything drawn
+        // over the view (the painter's review found a click on the look row
+        // left a dab on the model behind it).
+        let pressed_here =
+            |at: Pos2| response.interact_rect.contains(at) && !is_covered(ui.ctx(), response, at);
         // Where the stroke's last event was, to go on from there.
         let mut reached = None;
         for (pressed, at) in clicks {

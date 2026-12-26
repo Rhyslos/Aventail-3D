@@ -90,6 +90,16 @@ fn keys_do_nothing_behind_any_question() {
     let mut harness = asking(|w| w.set_tabs_asking(true));
     nothing_behind(&mut harness, "several tabs");
     let mut harness = asking(|w| {
+        w.material_name_taken = Some(super::material_renaming::TakenName {
+            id: w.document().scene().walk()[0].0,
+            slot: 0,
+            name: "Wood".into(),
+            free: "Wood 2".into(),
+            just_asked: true,
+        });
+    });
+    nothing_behind(&mut harness, "a painted name");
+    let mut harness = asking(|w| {
         w.offer_update(UpdateOffer {
             build: 12,
             notes_url: "https://example.com".into(),

@@ -1145,6 +1145,7 @@ Couldn't paint the vertex colours: {}.
 Couldn't paint: {}.
 Couldn't paste: {}.
 Couldn't remesh: {}.
+Couldn't rename the material: {}.
 Couldn't restore the backup copy: {}.
 Couldn't restore “{}”.
 Couldn't save a backup copy: {}.
@@ -1530,6 +1531,7 @@ Enough for a long session on a computer with 8 GB or more
 Enough for most sessions on a computer with 4 GB or more
 Enter
 Enter: go through them, asking about each · Esc: cancel
+Enter: keep its own paint. Esc: cancel
 Enter: restore the chosen copy. Discard deletes the copies for good.
 Enter: save as another file · Esc: cancel
 Enter: save · {}: don't save · Esc: cancel
@@ -2463,6 +2465,7 @@ It has unwrap settings of its own (UV → Pieces → Piece settings), used inste
 It is already symmetrical.
 It lies mirrored (purple): UV → Turn and flip → Flip left to right turns it back.
 It overlaps another piece (red): UV → Lay out → Pack moves pieces apart.
+It shows the paint on {} now: materials of one name share their paint.
 It was written for a newer version of the app: it won't run here until the app is updated.
 It's a hard edge. A seam where the shading turns hard keeps the normal map clean there.
 Its colour in the Shape box's Colours output
@@ -2516,6 +2519,8 @@ Keep it
 Keep it as a line
 Keep it for every project
 Keep it on the shelf for every project
+Keep its own paint
+Keep its own paint: it is called {} instead, and looks as it does now.
 Keep material borders
 Keep mine
 Keep only where the shape selected first and the other selected shapes overlap. They stay shapes of their own, drawn as outlines: move or edit one and the result follows.
@@ -3846,6 +3851,7 @@ Rename
 Rename a UV set {}
 Rename a comment frame
 Rename a group
+Rename a material
 Rename a paint layer
 Rename a piece
 Rename a snapshot
@@ -4256,6 +4262,8 @@ Shape list:
 Shape {}
 Shapes
 Shapes and their materials always go out. Skeletons and animations will be listed here once the app has them, to leave out when you don't need them.
+Share that paint
+Share that paint: it is called {} and shows the painting on it.
 Sharp
 Sharp at any texture size; Puff and Outline are in Attributes.
 Sharp points
@@ -4813,6 +4821,7 @@ That graph isn't in the project any more.
 That graph's material beside this one, laid the same way
 That isn't a modifier
 That material graph isn't in the project any more.
+That name is painted already
 That name is too long: a script's name may be at most {} characters.
 That object is gone.
 That picture couldn't be used.
@@ -4987,6 +4996,8 @@ The one colour that marks what's active: the current mode, the chosen option, th
 The outline as you drew it.
 The outline's colour: near black reads as ink
 The outline's colour; with Limit to a palette, the palette's closest.
+The paint came along to {}, and shows on {} too: materials of one name share their paint.
+The paint came along to {}.
 The paint is kept at {} pixels across now. Undo puts it back as it was.
 The paint is still being worked out: that starts by itself once it's done.
 The paint moved with its polygons (one undo takes both back).
@@ -5085,6 +5096,7 @@ The starter graph's own boxes don't fit this project.
 The step a modular kit's pieces are sized to, saved with the project
 The streaks' colour: dark grime, or pale for lime.
 The strips share the texture by their own heights.
+The stroke stopped: the layer it was painting on has changed or is gone.
 The strongest it gets: 1 as it is, 2 twice as bright or high.
 The system's file window couldn't open, so type the full path here. ~ stands for your home folder.
 The system's file window didn't open (on Linux it needs the desktop's file portal or the zenity program). Type the path in the window instead.
@@ -5163,6 +5175,7 @@ This graph has no Material out box, so it doesn't make a material yet.
 This graph has no Material out box, so it makes no material to export yet. Add one (Finish group) and plug the material into it.
 This is one of your own boxes, but the project doesn't hold it any more (or it holds itself). Bring its box file in again, or remove it.
 This kind of edit has no settings to change.
+This material is painted, and so is {}. Materials of one name share one painting, as they do in a game.
 This model has no UVs yet, so there is nothing to lay the material by. Unwrap it in the UV mode, or choose Ball or Cube.
 This piece is closed, loops round or comes to a point, so it can't lie flat without a cut. This is the most hidden way to cut it, as UV → Settings → Seam suggestions → Hide cuts says.
 This pixel-art material has {} pixels a metre, but {} {} {}: side by side in the game their pixels are different sizes, which pixel art usually avoids.
@@ -6771,6 +6784,7 @@ zoom fit
 {} from mask
 {} from {}
 {} goes from {} to {}.
+{} has a copy of the paint so far. The other shapes keep {} and its paint.
 {} has booleans, a live mirror or modifiers. They are worked out after its edits, so after anything you sculpt.
 {} has booleans, a mirror or modifiers: answer the question first.
 {} has changed
@@ -6904,6 +6918,7 @@ zoom fit
 {} onto the point. Ctrl + Z takes it back.
 {} onto the target. Ctrl + Z takes it back.
 {} or {}
+{} other shapes
 {} outside the texture square
 {} packed, {:.0}% of the texture used
 {} paint layers
@@ -6931,6 +6946,7 @@ zoom fit
 {} shapes
 {} shapes sized to the {} kit grid. Ctrl + Z takes it back.
 {} shared by three or more polygons
+{} shares the paint of the other materials of that name now. Its own is kept under {}: that name brings it back.
 {} sized to the {} kit grid. Ctrl + Z takes it back.
 {} stacked on identical pieces
 {} stamps. Each copy picks one at random; How often makes one more likely.
