@@ -40,3 +40,20 @@ How far a place is from a dab's middle, for Wrap:
 - Finding what is under the mouse goes through the shape's grid instead of trying every triangle: far quicker on dense shapes.
 - A dab doesn't cross from one part of an object onto another that pokes through it until the brush's middle does. Camera does, for those who want it.
 - On a shape with a sharp outward corner (a box's), a stamp's picture has a fold where the two ways round the corner meet; there is no way to lay it flat without one.
+
+## What it costs
+
+A whole stroke 60 cm long on the two-core test machine (release build, three runs each, everything in one go; the app shares it over many frames). Before is the standard then (Camera), now is Wrap; seen from 78° the old stroke had a fifth of the dabs.
+
+| Shape | Texture | Brush | Straight on: before | now | From 78°: before | now |
+|---|---|---|---|---|---|---|
+| Box | 2048 | 12 points | 2 to 5 ms | 2 ms | 8 to 9 ms | 1 ms |
+| Box | 2048 | 60 points | 9 to 12 ms | 4 to 5 ms | 31 to 49 ms | 4 ms |
+| Box | 4096 | 12 points | 6 to 8 ms | 4 to 5 ms | 28 to 31 ms | 4 ms |
+| Box | 4096 | 60 points | 24 to 38 ms | 16 to 22 ms | 138 to 142 ms | 15 to 28 ms |
+| Ball, 80 000 polygons | 2048 | 12 points | 179 to 204 ms | 8 to 9 ms | 55 to 63 ms | 3 to 4 ms |
+| Ball, 80 000 polygons | 2048 | 60 points | 345 to 492 ms | 26 to 36 ms | 168 to 238 ms | 10 to 11 ms |
+| Ball, 80 000 polygons | 4096 | 12 points | 227 to 285 ms | 15 to 18 ms | 77 to 117 ms | 6 to 7 ms |
+| Ball, 80 000 polygons | 4096 | 60 points | 682 to 950 ms | 65 to 69 ms | 324 to 415 ms | 23 to 33 ms |
+
+A stroke over a side turned far away has more dabs, as it is longer than it looks. The worst case, one jump of the mouse of 600 points across a wall seen from 80° on a 4096 texture, makes 3 900 dabs of a 5-point brush (45 ms) or 330 of a 60-point one (380 ms); from 60° the same jumps take 8 and 17 ms.

@@ -31,6 +31,9 @@ pub struct PaintTriangle {
 /// The most cells the grid that finds triangles near a point may have.
 const MAX_CELLS: usize = 1 << 18;
 
+/// The most of them along one axis.
+const MAX_ALONG: usize = 256;
+
 /// How far past its own box a triangle is still listed in the grid's
 /// cells, in cells.
 const CELL_SLACK: f32 = 1e-3;
@@ -188,8 +191,12 @@ impl PaintSurface {
         let extent = (max - min).max(Vec3::splat(1e-3));
         // About two triangles a cell, within the cap.
         let wanted = (self.triangles.len() / 2).clamp(1, MAX_CELLS) as f32;
-        let cell = (extent.x * extent.y * extent.z / wanted).cbrt().max(1e-3);
-        let count = |e: f32| ((e / cell).ceil() as usize).clamp(1, 256);
+        // The cells cover the whole shape, however long and thin it is.
+        let cell = (extent.x * extent.y * extent.z / wanted)
+            .cbrt()
+            .max(extent.max_element() * 1.001 / MAX_ALONG as f32)
+            .max(1e-3);
+        let count = |e: f32| ((e / cell).ceil() as usize).clamp(1, MAX_ALONG);
         self.cells = [count(extent.x), count(extent.y), count(extent.z)];
         self.min = min;
         self.cell = cell;
@@ -676,8 +683,18 @@ mod tests {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             (seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0
         };
-        for kind in PrimitiveKind::ALL {
+        // Each shape as it is, and drawn out long and thin.
+        let shapes = PrimitiveKind::ALL.into_iter().flat_map(|kind| {
             let surface = PaintSurface::of(&kind.standard().mesh());
+            let long = Vec3::new(1.0, 0.01, 60.0);
+            let drawn = surface.triangles().iter().map(|t| PaintTriangle {
+                points: t.points.map(|p| p * long),
+                ..*t
+            });
+            let drawn = PaintSurface::from_triangles(drawn.collect());
+            [(kind, surface, Vec3::ONE), (kind, drawn, long)]
+        });
+        for (kind, surface, long) in shapes {
             for n in 0..400 {
                 let from = Vec3::new(number(), number(), number()) * 300.0;
                 let to = Vec3::new(number(), number(), number()) * 60.0 + Vec3::Z * 50.0;
@@ -687,6 +704,7 @@ mod tests {
                     way = Vec3::from_array([[0.0, 0.0, -1.0], [1.0, 0.0, 0.0]][n / 4 % 2]);
                 }
                 let from = if n % 3 == 0 { to } else { from };
+                let (from, way) = (from * long, way * long);
                 assert_eq!(
                     surface.hit(from, way),
                     hit_of_all(&surface, from, way),

@@ -897,6 +897,35 @@ fn dense_ball() -> PaintSurface {
     PaintSurface::from_triangles(triangles.collect())
 }
 
+/// What one quick move of the mouse across nearly the whole view costs on
+/// a wide wall turned far away: `cargo test --release -p paint
+/// a_big_jump_speed -- --ignored --nocapture`.
+#[test]
+#[ignore = "a timing, run by hand"]
+fn a_big_jump_speed() {
+    let wall = PaintSurface::from_triangles(board(-50.0, 2000.0, 0.0).to_vec());
+    for degrees in [0.0, 60.0, 80.0] {
+        let view = seen_from(MIDDLE, degrees);
+        for points in [5.0, 20.0, 60.0] {
+            let mut painter =
+                Painter::new(&wall, view, brush(Alignment::Wrap), Size::Viewport(points));
+            painter.texture = 4096;
+            let start = std::time::Instant::now();
+            let mut find = |s: Vec2, t: f32| painter.under(s, t);
+            let line = (Vec2::new(150.0, 400.0), Vec2::new(750.0, 400.0));
+            let spots = Trail::default().go(line, &mut find, &in_the_world);
+            let found = start.elapsed();
+            painter.paint(&spots);
+            println!(
+                "{degrees}\u{b0} {points} pt: {} dabs, found in {:.1} ms, {:.1} ms in all",
+                spots.len(),
+                found.as_secs_f64() * 1000.0,
+                start.elapsed().as_secs_f64() * 1000.0
+            );
+        }
+    }
+}
+
 /// How long strokes take: `cargo test --release -p paint stroke_speed --
 /// --ignored --nocapture`.
 #[test]
