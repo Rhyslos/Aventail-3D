@@ -40,7 +40,7 @@ use crate::components::ViewPointer;
 use crate::drawing::SceneSummary;
 use crate::selecting::{BRUSH_RADIUS, Gesture, SelectTool};
 use crate::theme;
-pub(crate) use brush::{BrushCapture, BrushEvent, SurfaceCircle, SurfaceGrid};
+pub(crate) use brush::{BrushCapture, BrushEvent, PaintRing, SurfaceCircle, SurfaceGrid};
 
 /// The picture projection paints, as laid over each view (decision 0186).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -233,6 +233,9 @@ pub struct ViewportPanel {
     /// Where mirror painting's other dab would go (decision 0187): its
     /// middle in the world and its radius in scene units.
     mirror_mark: Option<(glam::Vec3, f32)>,
+    /// The paint brush's ring where it lies on the surface under the mouse
+    /// (decision 0333); none draws the brush as a circle.
+    paint_ring: Option<PaintRing>,
     /// The sculpt brush's circles on the surface (decision 0310): its own
     /// and the copies symmetry makes. Empty draws the brush flat on the
     /// view.
@@ -291,6 +294,7 @@ impl Default for ViewportPanel {
             brush: brush::BrushCapture::default(),
             stencil: None,
             mirror_mark: None,
+            paint_ring: None,
             sculpt_circles: Vec::new(),
             mask_outline: None,
             voxel_grid: None,
@@ -702,6 +706,18 @@ impl ViewportPanel {
         self.mirror_mark = mark;
     }
 
+    /// Sets the paint brush's ring on the surface under the mouse
+    /// (decision 0333).
+    pub(crate) fn set_paint_ring(&mut self, ring: Option<PaintRing>) {
+        self.paint_ring = ring;
+    }
+
+    /// The paint brush's ring on the surface.
+    #[cfg(test)]
+    pub(crate) fn paint_ring(&self) -> Option<&PaintRing> {
+        self.paint_ring.as_ref()
+    }
+
     /// Shows the seams the Blend seams tool picks from, or none
     /// (decision 0293).
     pub(crate) fn set_seam_lines(&mut self, lines: Option<SeamLines>) {
@@ -1010,6 +1026,21 @@ impl ViewportPanel {
                         for circle in &self.sculpt_circles {
                             brush::paint_surface_circle(ui, rect, camera, circle);
                         }
+                    }
+                } else if let Some(ring) = &self.paint_ring
+                    && let Some(now) = response.hover_pos()
+                    && !crate::paint_bar::size_being_dragged(ui.ctx())
+                    && !self.brush.adjusting()
+                {
+                    if ring.beside {
+                        self.brush.paint(ui, rect, at, radius, hardness);
+                    }
+                    brush::paint_ring(ui, rect, self.views[slot].camera(), ring, now);
+                    // Worked out where the mouse was last frame: once more
+                    // where it rests.
+                    let at = now - rect.min - egui::vec2(ring.at.x, ring.at.y);
+                    if at.length() > 0.5 {
+                        ui.ctx().request_repaint();
                     }
                 } else {
                     self.brush.paint(ui, rect, at, radius, hardness);

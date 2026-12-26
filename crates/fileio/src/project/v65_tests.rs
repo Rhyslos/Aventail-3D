@@ -20,17 +20,23 @@ fn a_stroke() -> StrokeRecord {
                 toward: glam::Vec3::NEG_Y,
                 radius: 4.5,
                 strength: 1.0,
+                way: glam::Vec3::ZERO,
+                mirrored: false,
             },
             DabRecord {
                 at: glam::Vec3::new(3.0, -50.0, 41.0),
                 toward: glam::Vec3::NEG_Y,
                 radius: 4.5,
                 strength: 1.0,
+                way: glam::Vec3::ZERO,
+                mirrored: false,
             },
         ],
         fills: Vec::new(),
         tip: paint::Tip::Round,
-        alignment: Default::default(),
+        // The only way there was.
+        alignment: paint::Alignment::Camera,
+        laying: paint::Laying::Straight,
     }
 }
 

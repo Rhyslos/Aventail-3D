@@ -46,6 +46,15 @@ pub(crate) struct StrokeV65 {
     /// 3 UV.
     #[serde(default)]
     pub(crate) alignment: u8,
+    /// Which way of working out where its paint lands (version 117): 0
+    /// straight through space (and in files before version 117), 1 along
+    /// the surface.
+    #[serde(default)]
+    pub(crate) laying: u8,
+    /// Which way it went at each dab (version 117): none when it isn't
+    /// known or its tip looks the same whichever way.
+    #[serde(default = "Bounded::new")]
+    pub(crate) ways: Bounded<super::v117::WayV117>,
 }
 
 /// The strokes to store for a layer.
@@ -74,6 +83,8 @@ pub(crate) fn strokes_of(strokes: &[Arc<StrokeRecord>]) -> Bounded<StrokeV65> {
                 .collect(),
             tip: s.tip.index(),
             alignment: s.alignment.index(),
+            laying: super::v117::laying_index(s.laying),
+            ways: super::v117::ways_of(s),
             strengths: if s.dabs.iter().all(|d| d.strength == 1.0) {
                 Bounded::new()
             } else {
@@ -103,10 +114,17 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
             )
             .into()
         })?;
-        if !s.strengths.is_empty() && s.strengths.len() != s.dabs.len() {
+        if [s.strengths.len(), s.ways.len()]
+            .iter()
+            .any(|n| *n != 0 && *n != s.dabs.len())
+        {
             return Err(tr("its painted textures are damaged").into());
         }
         let strength = |i: usize| s.strengths.get(i).copied().unwrap_or(1.0);
+        let way = |i: usize| {
+            let way = s.ways.get(i);
+            way.map_or((glam::Vec3::ZERO, false), |w| (w.0.into(), w.1))
+        };
         let tip = paint::Tip::from_index(s.tip).ok_or_else(|| -> Problem {
             tr(
                 "it has a brush stroke with a tip this version doesn't know (made by a newer \
@@ -121,9 +139,17 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
             )
             .into()
         })?;
+        let laying = super::v117::laying_from(s.laying).ok_or_else(|| -> Problem {
+            tr(
+                "it has a brush stroke laid on the surface in a way this version doesn't know \
+                (made by a newer version?)",
+            )
+            .into()
+        })?;
         let record = StrokeRecord {
             tip,
             alignment,
+            laying,
             kind,
             color: s.color,
             hardness: s.hardness,
@@ -138,6 +164,8 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
                     toward: glam::Vec3::new(d[3], d[4], d[5]),
                     radius: d[6],
                     strength: strength(i),
+                    way: way(i).0,
+                    mirrored: way(i).1,
                 })
                 .collect(),
             fills: s

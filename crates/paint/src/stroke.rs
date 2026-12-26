@@ -12,11 +12,19 @@
 //! pile up where dabs overlap); the stroke is laid on its layer as it was
 //! when the stroke began, with the brush's flow.
 
-use crate::brush::{Alignment, Brush, BrushKind};
+use crate::brush::{Alignment, Brush, BrushKind, Laying};
 use crate::image::Image;
 use crate::surface::{PaintSurface, barycentric};
 use glam::{Mat4, Vec2, Vec3};
 use std::collections::BTreeSet;
+
+mod along;
+mod outline;
+mod ready;
+
+pub use outline::Outline;
+use ready::Ready;
+pub use ready::ReadyDabs;
 
 /// The camera a stroke is painted through.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -67,6 +75,11 @@ impl View {
         (world.w.abs() > 1e-12).then(|| world.truncate() / world.w)
     }
 
+    /// How far `world` is from the camera along the way it looks.
+    pub fn distance(&self, world: Vec3) -> f32 {
+        (world - self.eye).dot(self.forward)
+    }
+
     /// The way from `world` towards the camera (unit length).
     pub fn toward_camera(&self, world: Vec3) -> Vec3 {
         if self.flat {
@@ -85,11 +98,17 @@ pub struct DepthMap {
     height: usize,
     /// Map pixels per screen point.
     scale: f32,
+    /// How far along the camera's look the shape is at each spot, in
+    /// world units; infinite where there is none.
     depth: Vec<f32>,
     /// For each spot, the farthest depth among it and its neighbours
     /// (infinite if any of them is empty): what [`Self::visible`] tests
     /// against, worked out once (decision 0188).
     farthest: Vec<f32>,
+    /// How wide one of its spots is in the world: this much for each unit
+    /// of distance (0 for a flat view), and this much more.
+    spot: (f32, f32),
+    flat: bool,
 }
 
 /// Each spot's largest value among it and its eight neighbours on a
@@ -121,6 +140,15 @@ fn window_max(values: &[f32], width: usize, height: usize) -> Vec<f32> {
     out
 }
 
+/// How wide one of `width` spots across `view` is in the world: for each
+/// unit of distance, and besides.
+fn spot_size(view: &View, width: f32) -> (f32, f32) {
+    // Across the whole view, places go from -1 to 1.
+    let across = view.view_projection.row(0).truncate().length();
+    let size = 2.0 / (across * width.max(1.0)).max(1e-12);
+    if view.flat { (0.0, size) } else { (size, 0.0) }
+}
+
 /// The widest the depth map is made.
 const DEPTH_WIDTH: f32 = 1024.0;
 
@@ -136,13 +164,16 @@ impl DepthMap {
             scale,
             depth: vec![f32::INFINITY; width * height],
             farthest: Vec::new(),
+            spot: spot_size(view, width as f32),
+            flat: view.flat,
         };
         for t in surface.triangles() {
             let mut corners = [(Vec2::ZERO, 0.0f32); 3];
             let mut seen = true;
             for (k, p) in t.points.iter().enumerate() {
-                match view.screen(model.transform_point3(*p)) {
-                    Some((s, z)) => corners[k] = (s * scale, z),
+                let world = model.transform_point3(*p);
+                match view.screen(world) {
+                    Some((s, _)) => corners[k] = (s * scale, view.distance(world)),
                     None => seen = false,
                 }
             }
@@ -193,10 +224,23 @@ impl DepthMap {
                 let Some(w) = barycentric(p, pts) else {
                     continue;
                 };
-                if w.iter().any(|v| *v < -0.01) {
+                // Only a hair past its edges, so none slips between two: more,
+                // and a big triangle hides a strip of the one beside it.
+                if w.iter().any(|v| *v < -1e-4) {
                     continue;
                 }
-                let z = w[0] * corners[0].1 + w[1] * corners[1].1 + w[2] * corners[2].1;
+                // On screen, one over the distance changes evenly across a
+                // triangle (in a flat view the distance itself does).
+                let mix = |d: [f32; 3]| w[0] * d[0] + w[1] * d[1] + w[2] * d[2];
+                let far = corners.map(|c| c.1);
+                let z = if self.flat {
+                    mix(far)
+                } else {
+                    1.0 / mix(far.map(|d| 1.0 / d))
+                };
+                if z.is_nan() {
+                    continue;
+                }
                 let at = y * self.width + x;
                 if z < self.depth[at] {
                     self.depth[at] = z;
@@ -205,9 +249,12 @@ impl DepthMap {
         }
     }
 
-    /// Whether a point at `screen` (in points) and `depth` is the nearest
-    /// thing there, give or take a little.
-    pub fn visible(&self, screen: Vec2, depth: f32) -> bool {
+    /// Whether a point at `screen` (in points) and `distance` along the
+    /// camera's look ([`View::distance`]) is the nearest thing there, give
+    /// or take one of the map's spots, as wide as it is in the world
+    /// there: a distance on the model, so a part a little behind another
+    /// is left alone however far away the camera is, and in flat views.
+    pub fn visible(&self, screen: Vec2, distance: f32) -> bool {
         let p = screen * self.scale;
         let (cx, cy) = (p.x.floor() as i64, p.y.floor() as i64);
         // The farthest of the neighbouring spots: the map is coarser than
@@ -219,7 +266,8 @@ impl DepthMap {
         } else {
             self.farthest_around(cx, cy)
         };
-        !farthest.is_finite() || depth <= farthest + 1e-4 + farthest.abs() * 1e-4
+        let slack = self.spot.0 * distance.abs() + self.spot.1;
+        !farthest.is_finite() || distance <= farthest + slack + distance.abs() * 1e-5
     }
 }
 
@@ -670,8 +718,13 @@ pub struct Dab {
     /// decision 0184; 1 for a mouse).
     pub strength: f32,
     /// Which way the stroke goes on screen, in radians (tips that follow
-    /// the stroke turn to it, decision 0185).
+    /// the stroke turn to it, decision 0185), for a dab seen from the
+    /// camera or without a `way`.
     pub angle: f32,
+    /// Which way the stroke goes along the surface, in the world, for a
+    /// dab laid on the surface or the texture (decision 0333); zero when
+    /// it isn't known.
+    pub way: Vec3,
     /// Its number in the stroke, for tips that scatter.
     pub seed: u32,
 }
@@ -712,6 +765,10 @@ struct Piece {
     /// The first and last texel column and row.
     columns: (u32, u32),
     rows: (u32, u32),
+    /// How it lies along the surface, for a dab measured there.
+    lay: Option<along::Lay>,
+    /// How it fades where it turns from the camera.
+    fade: along::Fade,
 }
 
 /// One dab to paint: what on, with which brush, and where.
@@ -723,6 +780,8 @@ pub struct DabJob<'a> {
     pub brush: Brush,
     /// The dab.
     pub dab: Dab,
+    /// Which way of working out where it lands (decision 0333).
+    pub laying: Laying,
 }
 
 /// Paints one dab of `brush` on `canvas`. A big dab is shared out over
@@ -734,15 +793,14 @@ pub fn paint_dab(canvas: &mut StrokeCanvas, target: &Target<'_>, brush: &Brush, 
             target: *target,
             brush: *brush,
             dab: *dab,
+            laying: Laying::Along,
         }],
     );
 }
 
 /// Paints `jobs` on `canvas`, in order, as [`paint_dab`] would one by
-/// one; many or big dabs are shared out over the processor's cores at
-/// once, each core painting all the dabs on its own rows of tiles, so
-/// threads are started once a frame rather than once a dab (decision
-/// 0188).
+/// one, sharing the work out over the processor's cores (see
+/// [`ReadyDabs::paint`]).
 pub fn paint_dabs(canvas: &mut StrokeCanvas, jobs: &[DabJob<'_>]) {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     paint_dabs_on(canvas, jobs, cores);
@@ -761,6 +819,7 @@ fn paint_dab_on(
         target: *target,
         brush: *brush,
         dab: *dab,
+        laying: Laying::Along,
     };
     paint_dabs_on(canvas, &[job], cores);
 }
@@ -831,6 +890,13 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
         {
             continue;
         }
+        let fade = (!job.brush.paints_through()).then(|| match (job.laying, job.brush.alignment) {
+            (Laying::Straight, _) => along::Fade::Facets,
+            // Seen from the camera, turned surfaces take less, as they
+            // always did, but evenly round a curve (decision 0333).
+            (_, Alignment::Camera) => along::Fade::Turned(along::smooth(target, i, normal)),
+            _ => along::fade_of(target, i, &world, normal),
+        });
         // The triangle in texel space (row 0 at the top, where V is 1).
         let whole = t.uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
         // A triangle past the square (a trim strip running along its row,
@@ -862,6 +928,8 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
                 edges: edge_lines(&texel),
                 columns: (lo.x.floor() as u32, hi.x.ceil() as u32),
                 rows: (lo.y.floor() as u32, hi.y.ceil() as u32),
+                lay: None,
+                fade: fade.unwrap_or(along::Fade::None),
             });
         }
     }
@@ -885,24 +953,34 @@ enum Frame {
         down: Vec3,
         wrap: bool,
     },
+    /// Along the surface: each piece knows how it lies (decision 0333).
+    Along,
     /// On the texture: offsets in texels from the middle's texel,
     /// `radius` texels across.
     Uv { centre: Vec2, radius: f32 },
 }
 
-/// The frame for `job`'s dab, from the triangles it reaches.
-fn frame_of(job: &DabJob<'_>, pieces: &[Piece]) -> Frame {
+/// The frame for `job`'s dab, from the triangles it reaches, and which
+/// way the stroke goes in it, in radians.
+fn frame_of(job: &DabJob<'_>, pieces: &[Piece]) -> (Frame, f32) {
     let dab = &job.dab;
+    // Tips follow the stroke on the surface (decision 0333).
+    let follows = job.laying == Laying::Along && dab.way != Vec3::ZERO;
+    let seen = (Frame::Camera, dab.angle);
     match job.brush.alignment {
-        Alignment::Camera => Frame::Camera,
+        Alignment::Camera => seen,
         Alignment::Wrap | Alignment::Planar => {
-            surface_frame(job, pieces, job.brush.alignment == Alignment::Wrap)
-                .unwrap_or(Frame::Camera)
+            match surface_frame(job, pieces, job.brush.alignment == Alignment::Wrap) {
+                // Across is along the stroke.
+                Some(frame) if follows => (frame, 0.0),
+                Some(frame) => (frame, dab.angle),
+                None => seen,
+            }
         }
         Alignment::Uv => {
             // The triangle the middle lies on (the nearest), and how many
             // texels a world unit spans there.
-            let mut best: Option<(f32, Vec2, f32)> = None;
+            let mut best: Option<(f32, Vec2, f32, f32)> = None;
             for piece in pieces {
                 let Some((weights, gap)) = on_triangle(&piece.world, dab.world) else {
                     continue;
@@ -914,14 +992,22 @@ fn frame_of(job: &DabJob<'_>, pieces: &[Piece]) -> Frame {
                 }
                 let texel = piece.texel;
                 let middle = texel[0] * weights[0] + texel[1] * weights[1] + texel[2] * weights[2];
-                best = Some((score, middle, texels_per_unit(&piece.world, &texel)));
+                let way = texel_way(&piece.world, &texel, dab.way);
+                let angle = match way.filter(|_| follows) {
+                    Some(way) => way.to_angle(),
+                    None => dab.angle,
+                };
+                best = Some((score, middle, texels_per_unit(&piece.world, &texel), angle));
             }
             match best {
-                Some((_, centre, per_unit)) if per_unit > 0.0 => Frame::Uv {
-                    centre,
-                    radius: dab.world_radius * per_unit,
-                },
-                _ => Frame::Camera,
+                Some((_, centre, per_unit, angle)) if per_unit > 0.0 => (
+                    Frame::Uv {
+                        centre,
+                        radius: dab.world_radius * per_unit,
+                    },
+                    angle,
+                ),
+                _ => seen,
             }
         }
     }
@@ -935,6 +1021,17 @@ fn surface_frame(job: &DabJob<'_>, pieces: &[Piece], wrap: bool) -> Option<Frame
     let near = (dab.world_radius * 0.5).max(1e-4);
     let mut sum = Vec3::ZERO;
     let mut nearest: Option<(f32, Vec3)> = None;
+    if job.laying == Laying::Along {
+        let normal = along::facing(job, pieces)?;
+        let (across, down) = along::axes(job, normal)?;
+        return Some(Frame::Surface {
+            centre: dab.world,
+            normal,
+            across,
+            down,
+            wrap,
+        });
+    }
     for piece in pieces {
         let Some((_, gap)) = on_triangle(&piece.world, dab.world) else {
             continue;
@@ -954,19 +1051,7 @@ fn surface_frame(job: &DabJob<'_>, pieces: &[Piece], wrap: bool) -> Option<Frame
     if normal.dot(toward) < 0.0 {
         normal = -normal;
     }
-    let view = job.target.view;
-    let (screen, depth) = view.screen(dab.world)?;
-    let along = |by: Vec2| -> Option<Vec3> {
-        let to = view.unproject(screen + by, depth)? - dab.world;
-        (to - normal * to.dot(normal)).try_normalize()
-    };
-    let across = along(Vec2::X).unwrap_or_else(|| normal.any_orthonormal_vector());
-    let mut down = normal.cross(across);
-    if let Some(d) = along(Vec2::Y)
-        && d.dot(down) < 0.0
-    {
-        down = -down;
-    }
+    let (across, down) = along::axes(job, normal)?;
     Some(Frame::Surface {
         centre: dab.world,
         normal,
@@ -991,6 +1076,23 @@ fn on_triangle(world: &[Vec3; 3], point: Vec3) -> Option<([f32; 3], f32)> {
     let w = (d00 * d21 - d01 * d20) / den;
     let normal = e1.cross(e2).normalize_or_zero();
     Some(([1.0 - v - w, v, w], d.dot(normal).abs()))
+}
+
+/// Which way along the surface `way` runs on the texture, on a triangle
+/// (not how far); `None` for no way, or a triangle with no area.
+fn texel_way(world: &[Vec3; 3], texel: &[Vec2; 3], way: Vec3) -> Option<Vec2> {
+    if way == Vec3::ZERO {
+        return None;
+    }
+    texel_move(world, texel, way)?.try_normalize()
+}
+
+/// How far a move of `by` along the surface goes on the texture, on a
+/// triangle; `None` for one with no area.
+pub(crate) fn texel_move(world: &[Vec3; 3], texel: &[Vec2; 3], by: Vec3) -> Option<Vec2> {
+    let ([_, v0, w0], _) = on_triangle(world, world[0])?;
+    let ([_, v, w], _) = on_triangle(world, world[0] + by)?;
+    Some((texel[1] - texel[0]) * (v - v0) + (texel[2] - texel[0]) * (w - w0))
 }
 
 /// How many texels a world unit spans on a triangle, on average over its
@@ -1044,59 +1146,32 @@ fn offset_in(
                 (flat, r, by_place * by_facing)
             }
         }
+        // Measured on each piece itself (`offset_along`).
+        Frame::Along => (Vec2::INFINITY, dab.world_radius, 0.0),
         Frame::Uv { centre, radius } => (texel - centre, radius, 1.0),
     }
 }
 
+/// The offset along the surface of the place at `weights` on a piece laid
+/// out in `ways`: the shortest.
+fn offset_along(ways: &[crate::wrap::Laid], weights: [f32; 3]) -> Vec2 {
+    if let [only] = ways {
+        return only.offset(only.at(weights));
+    }
+    let mut best = (f32::INFINITY, Vec2::INFINITY);
+    for laid in ways {
+        let at = laid.at(weights);
+        let distance = laid.distance(at);
+        if distance < best.0 {
+            best = (distance, at.normalize_or_zero() * distance);
+        }
+    }
+    best.1
+}
+
 /// [`paint_dabs`] on at most `cores` threads.
 fn paint_dabs_on(canvas: &mut StrokeCanvas, jobs: &[DabJob<'_>], cores: usize) {
-    let size = canvas.image().size() as f32;
-    let prepared: Vec<(&DabJob<'_>, Vec<Piece>, Frame)> = jobs
-        .iter()
-        .map(|job| {
-            let pieces = pieces_of(job, size);
-            let frame = frame_of(job, &pieces);
-            (job, pieces, frame)
-        })
-        .collect();
-    let all = || prepared.iter().flat_map(|(_, pieces, _)| pieces);
-    let Some(first_row) = all().map(|p| p.rows.0).min() else {
-        return;
-    };
-    let last_row = all().map(|p| p.rows.1).max().unwrap_or(first_row);
-    let texels: u64 = all()
-        .map(|p| u64::from(p.columns.1 - p.columns.0 + 1) * u64::from(p.rows.1 - p.rows.0 + 1))
-        .sum();
-    let tile_rows = canvas.image().tiles_across();
-    let (top, bottom) = (first_row / crate::TILE, last_row / crate::TILE + 1);
-    let threads = cores
-        .min((texels / TEXELS_A_THREAD) as usize)
-        .min((bottom - top) as usize)
-        .max(1);
-    let paint_all = |band: &mut Band<'_>| {
-        for (job, pieces, frame) in &prepared {
-            for piece in pieces {
-                paint_piece(band, piece, frame, &job.target, &job.brush, &job.dab);
-            }
-        }
-    };
-    if threads == 1 {
-        paint_all(&mut canvas.band(0..tile_rows));
-        return;
-    }
-    // Rows of tiles shared out evenly over the rows the dabs reach.
-    let mut bounds = vec![0];
-    for k in 1..threads as u32 {
-        bounds.push(top + (bottom - top) * k / threads as u32);
-    }
-    bounds.push(tile_rows);
-    let bands = canvas.bands(&bounds);
-    let paint_all = &paint_all;
-    std::thread::scope(|scope| {
-        for mut band in bands {
-            scope.spawn(move || paint_all(&mut band));
-        }
-    });
+    ReadyDabs::on(jobs, canvas.image().size(), cores).paint(canvas, None);
 }
 
 /// Paints the part of `piece` within `band`. The weights, world place
@@ -1104,14 +1179,8 @@ fn paint_dabs_on(canvas: &mut StrokeCanvas, jobs: &[DabJob<'_>], cores: usize) {
 /// sums made once per piece (they change evenly across a triangle), and
 /// each row only goes over the texels inside the triangle (decision
 /// 0188).
-fn paint_piece(
-    band: &mut Band<'_>,
-    piece: &Piece,
-    frame: &Frame,
-    target: &Target<'_>,
-    brush: &Brush,
-    dab: &Dab,
-) {
+fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Brush) {
+    let (target, dab, frame) = (&ready.job.target, &ready.job.dab, &ready.frame);
     let first = piece.rows.0.max(band.rows.start);
     let last = piece.rows.1.min(band.rows.end.saturating_sub(1));
     if band.rows.is_empty() || first > last {
@@ -1133,6 +1202,11 @@ fn paint_piece(
     // The most this dab can cover a texel: where the stroke has covered
     // it that much already, there's nothing to work out.
     let most = dab.strength.clamp(0.0, 1.0);
+    let through = brush.paints_through();
+    let ways = piece.lay.map_or(&[][..], |lay| {
+        let (from, count) = (lay.ways.0 as usize, lay.ways.1 as usize);
+        ready.ways.get(from..from + count).unwrap_or_default()
+    });
     for y in first..=last {
         let py = y as f32 + 0.5;
         let Some((from, to)) = row_span(&piece.edges, py, piece.columns) else {
@@ -1149,15 +1223,38 @@ fn paint_piece(
             if weights.iter().any(|k| *k < 0.0) {
                 weights = clamp_weights(weights);
             }
+            // Laid along the surface, how far a texel is is quickest to
+            // tell, and most of those tried are too far.
+            let mut along = None;
+            if piece.lay.is_some() {
+                let offset = offset_along(ways, weights);
+                if offset.length_squared() >= dab.world_radius * dab.world_radius {
+                    continue;
+                }
+                along = Some(offset);
+            }
             let at = world[0] * weights[0] + world[1] * weights[1] + world[2] * weights[2];
             // How squarely the surface faces the camera (1 when painting
             // through): first, as it is the quickest way out.
-            let facing = if brush.paints_through() {
-                1.0
-            } else {
-                piece.normal.dot(target.view.toward_camera(at))
+            let shaded = |n: [Vec3; 3]| {
+                let n = n[0] * weights[0] + n[1] * weights[1] + n[2] * weights[2];
+                let toward = target.view.toward_camera(at);
+                // A facet turned away can't be seen, however it is shaded.
+                if piece.normal.dot(toward) <= 0.0 {
+                    return 0.0;
+                }
+                n.normalize_or_zero().dot(toward)
             };
-            if facing <= 0.0 {
+            let seen = match piece.fade {
+                along::Fade::None => 1.0,
+                along::Fade::AtTheOutline(n) => along::share_seen(shaded(n)),
+                // Surfaces seen edge-on take less.
+                along::Fade::Turned(n) => (shaded(n) / 0.2).min(1.0),
+                along::Fade::Facets => {
+                    (piece.normal.dot(target.view.toward_camera(at)) / 0.2).min(1.0)
+                }
+            };
+            if seen <= 0.0 {
                 continue;
             }
             let point = clip[0] * weights[0] + clip[1] * weights[1] + clip[2] * weights[2];
@@ -1166,23 +1263,24 @@ fn paint_piece(
             }
             let ndc = point.truncate() / point.w;
             let screen = Vec2::new((ndc.x + 1.0) * 0.5 * size.x, (1.0 - ndc.y) * 0.5 * size.y);
-            let (offset, radius, kept) = offset_in(frame, p, (at, piece.normal), screen, dab);
+            let (offset, radius, kept) = match along {
+                Some(offset) => (offset, dab.world_radius, 1.0),
+                None => offset_in(frame, p, (at, piece.normal), screen, dab),
+            };
             let round = brush.falloff(offset.length(), radius);
-            let mut weight = brush
+            let weight = brush
                 .tip
-                .weight(offset, radius, dab.angle, dab.seed, (x, y), round)
-                * kept;
+                .weight(offset, radius, ready.angle, dab.seed, (x, y), round)
+                * kept
+                * seen;
             if weight <= 0.0 {
                 continue;
             }
-            if !brush.paints_through() {
-                // Surfaces seen edge on take less.
-                weight *= (facing / 0.2).min(1.0);
-                if let Some(map) = target.depth
-                    && !map.visible(screen, ndc.z)
-                {
-                    continue;
-                }
+            if !through
+                && let Some(map) = target.depth
+                && !map.visible(screen, target.view.distance(at))
+            {
+                continue;
             }
             band.cover_at(x, y, weight * most, brush, Some(screen));
         }
@@ -1298,5 +1396,7 @@ pub fn dabs_along(from: Vec2, to: Vec2, step: f32, since: &mut Option<f32>) -> V
     out
 }
 
+#[cfg(test)]
+mod even_tests;
 #[cfg(test)]
 mod tests;

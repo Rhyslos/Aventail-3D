@@ -7,6 +7,7 @@
 //! stroke is one undo step.
 
 use super::Workbench;
+use super::brushing::view_of;
 use crate::attributes::PaintTool;
 use crate::drawing::SceneDrawing;
 use crate::text::tr;
@@ -34,6 +35,13 @@ pub(super) struct VertexSession {
     dirty: bool,
     /// The last place dabbed, on screen.
     last: Vec2,
+    /// How far the stroke has gone along the surface since its last dab
+    /// (decision 0333).
+    trail: paint::Trail,
+    /// The shape as recorded, for finding the corners near a dab along
+    /// its surface; made when first needed, or the one drawn when that is
+    /// the same shape.
+    surface: Option<Arc<paint::PaintSurface>>,
 }
 
 impl Workbench {
@@ -56,7 +64,12 @@ impl Workbench {
             return;
         };
         let key = self.new_step_key();
+        let same = super::brushing::drawn_mesh(drawing, hit.id)
+            .is_some_and(|(drawn, _)| Arc::ptr_eq(&drawn, &evaluated.mesh));
+        let surface = same.then(|| Arc::clone(&hit.surface));
         self.brushing.vertex = Some(VertexSession {
+            surface,
+            trail: paint::Trail::default(),
             id: hit.id,
             mesh: evaluated.mesh,
             model: hit.model,
@@ -69,7 +82,8 @@ impl Workbench {
         if self.attributes.brush.tool == PaintTool::Fill {
             self.vertex_fill(hit.triangle, &hit.surface, hit.world);
         } else {
-            self.vertex_dab(camera, size, hit.world);
+            // The stroke's first dab.
+            self.vertex_dabs(drawing, camera, size, (at, at));
         }
         self.send_vertex_stroke();
     }
@@ -88,24 +102,69 @@ impl Workbench {
         let Some(session) = &self.brushing.vertex else {
             return;
         };
-        let (from, id) = (session.last, session.id);
-        let step = (self.attributes.brush.brush.radius
-            * self.attributes.brush.brush.spacing.max(0.05))
-        .max(1.0);
-        let distance = from.distance(at);
-        let count = ((distance / step).ceil() as usize).clamp(1, 200);
-        for i in 1..=count {
-            let p = from.lerp(at, i as f32 / count as f32);
-            if let Some(hit) = self.brush_hit(drawing, camera, size, p)
-                && hit.id == id
-            {
-                self.vertex_dab(camera, size, hit.world);
+        let from = session.last;
+        if self.attributes.brush.brush.alignment == paint::Alignment::Camera {
+            let id = session.id;
+            let step = (self.attributes.brush.brush.radius
+                * self.attributes.brush.brush.spacing.max(0.05))
+            .max(1.0);
+            let distance = from.distance(at);
+            let count = ((distance / step).ceil() as usize).clamp(1, 200);
+            for i in 1..=count {
+                let p = from.lerp(at, i as f32 / count as f32);
+                if let Some(hit) = self.brush_hit(drawing, camera, size, p)
+                    && hit.id == id
+                {
+                    self.vertex_dab(camera, size, hit.world);
+                }
             }
+        } else if from != at {
+            self.vertex_dabs(drawing, camera, size, (from, at));
         }
         if let Some(session) = &mut self.brushing.vertex {
             session.last = at;
         }
         self.send_vertex_stroke();
+    }
+
+    /// Dabs from one place on screen to another, spaced along the surface
+    /// as painting's are (decision 0333).
+    fn vertex_dabs(
+        &mut self,
+        drawing: &SceneDrawing,
+        camera: &tools::Camera,
+        size: Vec2,
+        line: (Vec2, Vec2),
+    ) {
+        let settings = self.attributes.brush;
+        let pressure = self.pen().map(|p| p.pressure);
+        let Some(session) = &self.brushing.vertex else {
+            return;
+        };
+        let (id, mut trail) = (session.id, session.trail);
+        let mut find = |screen: Vec2, along: f32| {
+            let hit = self
+                .brush_hit(drawing, camera, size, screen)
+                .filter(|hit| hit.id == id)?;
+            let per_point = camera.world_per_pixel(hit.world, size).max(1e-6);
+            let radius =
+                settings.world_radius(per_point, None) * settings.size_pressure.share(pressure);
+            Some(paint::Spot {
+                screen,
+                along,
+                world: hit.world,
+                triangle: hit.triangle,
+                gap: (radius * settings.brush.spacing.max(0.05)).max(per_point),
+                way: Vec3::ZERO,
+            })
+        };
+        let spots = trail.go(line, &mut find, &paint::trail::in_the_world);
+        if let Some(session) = &mut self.brushing.vertex {
+            session.trail = trail;
+        }
+        for spot in spots {
+            self.vertex_dab(camera, size, spot.world);
+        }
     }
 
     /// "From the texture" (decision 0205): every corner of the selected
@@ -208,9 +267,19 @@ impl Workbench {
         };
         let hardness = settings.brush.hardness.clamp(0.0, 1.0);
         let through = settings.brush.through;
+        let along = settings.brush.alignment == paint::Alignment::Wrap && !through;
         let Some(session) = &mut self.brushing.vertex else {
             return;
         };
+        if along {
+            session.dab_along(
+                (world, view_of(camera, size).toward_camera(world)),
+                (radius_world.max(1e-4), hardness),
+                (target, flow),
+                camera.position,
+            );
+            return;
+        }
         let inverse = session.model.inverse();
         let scale = session
             .model
@@ -235,25 +304,14 @@ impl Workbench {
                 if !through && normal.dot(to_camera - p) <= 0.0 {
                     continue;
                 }
-                // Full strength inside the hard core, fading to the rim.
-                let falloff = if d <= hardness {
-                    1.0
-                } else {
-                    1.0 - (d - hardness) / (1.0 - hardness).max(1e-6)
-                };
-                let amount = (falloff * flow).clamp(0.0, 1.0);
-                if amount <= 0.0 {
-                    continue;
-                }
-                let current = session
-                    .painted
-                    .get(&(face, *point))
-                    .copied()
-                    .unwrap_or_else(|| {
-                        mesh::colours::colour_at(&session.mesh, face, *point).unwrap_or([255; 4])
-                    });
-                let mixed = mix(current, target, amount);
-                if mixed != current {
+                let amount = falloff(d, hardness) * flow;
+                if let Some(mixed) = mixed_at(
+                    &session.mesh,
+                    &session.painted,
+                    (face, *point),
+                    target,
+                    amount,
+                ) {
                     session.painted.insert((face, *point), mixed);
                     session.dirty = true;
                 }
@@ -354,6 +412,77 @@ impl Workbench {
             session.recorded = place;
         }
     }
+}
+
+impl VertexSession {
+    /// A dab at `at` (in the world, `toward` the way to the camera) of
+    /// `radius` and `hardness`, its distances measured along the surface
+    /// (decision 0333), mixing toward `target` by `flow`: corners facing
+    /// `eye` only.
+    fn dab_along(
+        &mut self,
+        (at, toward): (Vec3, Vec3),
+        (radius, hardness): (f32, f32),
+        (target, flow): ([u8; 4], f32),
+        eye: Vec3,
+    ) {
+        let surface = self
+            .surface
+            .get_or_insert_with(|| Arc::new(paint::PaintSurface::of(&self.mesh)));
+        let eye = self.model.inverse().transform_point3(eye);
+        // Each corner once, at its shortest way.
+        let mut corners: BTreeMap<(FaceId, VertexId), f32> = BTreeMap::new();
+        for (triangle, distances) in
+            paint::wrap::corners_within(surface, self.model, (at, toward), radius)
+        {
+            let t = &surface.triangles()[triangle];
+            let face = FaceId::from_raw(t.face);
+            for (k, distance) in distances.into_iter().enumerate() {
+                if distance <= radius && t.normal.dot(eye - t.points[k]) > 0.0 {
+                    let corner = (face, VertexId::from_raw(t.corners[k]));
+                    let least = corners.entry(corner).or_insert(f32::INFINITY);
+                    *least = least.min(distance);
+                }
+            }
+        }
+        for (corner, distance) in corners {
+            let amount = falloff(distance / radius, hardness) * flow;
+            if let Some(mixed) = mixed_at(&self.mesh, &self.painted, corner, target, amount) {
+                self.painted.insert(corner, mixed);
+                self.dirty = true;
+            }
+        }
+    }
+}
+
+/// How strong a brush of `hardness` is at `d` of its radius: full inside
+/// its hard core, fading to the rim.
+fn falloff(d: f32, hardness: f32) -> f32 {
+    if d <= hardness {
+        1.0
+    } else {
+        1.0 - (d - hardness) / (1.0 - hardness).max(1e-6)
+    }
+}
+
+/// The colour `corner` of `mesh` takes, painted so far as `painted` says,
+/// mixed `amount` of the way to `target`; `None` if it stays as it is.
+fn mixed_at(
+    mesh: &Mesh,
+    painted: &BTreeMap<(FaceId, VertexId), [u8; 4]>,
+    corner: (FaceId, VertexId),
+    target: [u8; 4],
+    amount: f32,
+) -> Option<[u8; 4]> {
+    if amount.is_nan() || amount <= 0.0 {
+        return None;
+    }
+    let current = painted
+        .get(&corner)
+        .copied()
+        .unwrap_or_else(|| mesh::colours::colour_at(mesh, corner.0, corner.1).unwrap_or([255; 4]));
+    let mixed = mix(current, target, amount.min(1.0));
+    (mixed != current).then_some(mixed)
 }
 
 /// Whether `triangle` is a piece of the polygon of `mesh` it names: its

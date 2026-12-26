@@ -205,7 +205,7 @@ impl Workbench {
             }
         }
         let from = Arc::clone(mesh);
-        let task = Task::start(move || PaintSurface::shaded(&from, hardness));
+        let task = Task::start(move || PaintSurface::shaded(&from, hardness).made_ready());
         brushing
             .preparing
             .under_way

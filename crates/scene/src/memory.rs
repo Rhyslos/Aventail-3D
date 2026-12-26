@@ -720,6 +720,7 @@ mod tests {
                 fills: Vec::new(),
                 tip: paint::Tip::Round,
                 alignment: Default::default(),
+                laying: Default::default(),
             }));
         let stroke = paint_edit(&before, &stroked) - unchanged;
         assert!(stroke >= 100 * size_of::<paint::DabRecord>(), "{stroke}");

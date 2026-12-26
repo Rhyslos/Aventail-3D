@@ -25,6 +25,12 @@ pub enum Tip {
 }
 
 impl Tip {
+    /// Whether its dabs look different depending on which way the stroke
+    /// goes.
+    pub fn needs_a_way(self) -> bool {
+        matches!(self, Self::Bristle | Self::DryBrush | Self::Spatter)
+    }
+
     /// Every tip, in the order the brush bar shows them.
     pub const ALL: [Tip; 5] = [
         Self::Round,

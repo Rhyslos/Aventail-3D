@@ -41,6 +41,7 @@ pub(crate) mod v113;
 pub(crate) mod v114;
 mod v115;
 mod v116;
+mod v117;
 mod v12;
 mod v13;
 mod v14;
@@ -363,7 +364,11 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 /// Version 116 (decision 0324) is version 115 with more about where each
 /// edit's elements were, and those of the edits and modifiers that kept
 /// nothing before (see `v116`).
-pub const FORMAT_VERSION: u32 = 116;
+///
+/// Version 117 (decision 0333) is version 116 with how each brush stroke
+/// was worked out and which way it went, for strokes painted again (see
+/// `v117`).
+pub const FORMAT_VERSION: u32 = 117;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -1349,6 +1354,8 @@ mod v114_tests;
 mod v115_tests;
 #[cfg(test)]
 mod v116_tests;
+#[cfg(test)]
+mod v117_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

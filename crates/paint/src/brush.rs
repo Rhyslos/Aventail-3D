@@ -72,10 +72,11 @@ impl BrushKind {
 pub enum Alignment {
     /// Seen from the camera: the dab is round on screen and stretches
     /// where the surface turns away. The first way the brush worked.
-    #[default]
     Camera,
     /// Laid on the surface and wrapped round it: the dab keeps its size
     /// measured along the surface, however the surface turns or is seen.
+    /// The standard ([decision 0333](../../../docs/decisions/0333-even-strokes.md)).
+    #[default]
     Wrap,
     /// Laid flat on the surface where it lands: round on the surface,
     /// fading out where the surface curves away from that flat.
@@ -86,8 +87,12 @@ pub enum Alignment {
 }
 
 impl Alignment {
-    /// Every way, in the order the Paint tab shows them.
+    /// Every way, in the order saved files number them.
     pub const ALL: [Alignment; 4] = [Self::Camera, Self::Wrap, Self::Planar, Self::Uv];
+
+    /// Every way, in the order the Paint tab shows them: the standard
+    /// first.
+    pub const SHOWN: [Alignment; 4] = [Self::Wrap, Self::Planar, Self::Camera, Self::Uv];
 
     /// Its number in saved files.
     pub fn index(self) -> u8 {
@@ -98,6 +103,20 @@ impl Alignment {
     pub fn from_index(index: u8) -> Option<Self> {
         Self::ALL.get(usize::from(index)).copied()
     }
+}
+
+/// Which way of working out where paint lands a stroke was painted with:
+/// kept with each stroke, so an old one painted again (at another texture
+/// size) comes out as it was painted ([decision 0333](../../../docs/decisions/0333-even-strokes.md)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub enum Laying {
+    /// Distances straight through space, fading on surfaces turned far
+    /// away: strokes from before December 2026.
+    Straight,
+    /// Distances along the surface, at full strength wherever it can be
+    /// seen; tips follow the stroke on the surface.
+    #[default]
+    Along,
 }
 
 /// A brush's settings.
@@ -140,7 +159,7 @@ impl Default for Brush {
             through: false,
             tip: crate::tip::Tip::Round,
             hue_shift: 0.08,
-            alignment: Alignment::Camera,
+            alignment: Alignment::default(),
         }
     }
 }
@@ -228,7 +247,10 @@ mod tests {
             assert_eq!(Alignment::from_index(a.index()), Some(a));
         }
         assert_eq!(Alignment::from_index(4), None);
-        assert_eq!(Alignment::default(), Alignment::Camera);
+        // Wrap is the standard, for the brush too (decision 0333).
+        assert_eq!(Alignment::default(), Alignment::Wrap);
+        assert_eq!(Brush::default().alignment, Alignment::Wrap);
+        assert!(Alignment::ALL.iter().all(|a| Alignment::SHOWN.contains(a)));
     }
 
     #[test]

@@ -291,6 +291,70 @@ pub(crate) fn paint_mirror_mark(ui: &Ui, rect: Rect, at: Pos2, radius: f32) {
     painter.circle_filled(at, 1.0, light);
 }
 
+/// The paint brush's ring where it lies on the surface (decision 0333):
+/// lines in the world, worked out as the paint is.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct PaintRing {
+    /// Where the paint will end.
+    pub(crate) edge: Vec<Vec<glam::Vec3>>,
+    /// Where its full strength ends.
+    pub(crate) core: Vec<Vec<glam::Vec3>>,
+    /// Where mirror painting's other dab will end.
+    pub(crate) mirrored: Vec<Vec<glam::Vec3>>,
+    /// The dab's middle.
+    pub(crate) middle: glam::Vec3,
+    /// Where the mouse was in the view when it was worked out.
+    pub(crate) at: glam::Vec2,
+    /// Whether the mouse is off the shape, its rim still on it: the
+    /// brush's circle is then drawn too.
+    pub(crate) beside: bool,
+}
+
+/// Draws `ring` as `camera` sees it in the view at `rect`, the mouse now
+/// at `now`: moved along with it since the ring was worked out, so it
+/// doesn't trail behind.
+pub(crate) fn paint_ring(ui: &Ui, rect: Rect, camera: &tools::Camera, ring: &PaintRing, now: Pos2) {
+    let size = glam::Vec2::new(rect.width(), rect.height());
+    let moved = now - rect.min - egui::vec2(ring.at.x, ring.at.y);
+    let on_screen = |line: &Vec<glam::Vec3>| -> Vec<Pos2> {
+        line.iter()
+            .filter_map(|p| camera.project(*p, size))
+            .map(|s| rect.min + egui::vec2(s.x, s.y) + moved)
+            .collect()
+    };
+    let painter = ui.painter_at(rect);
+    let shadow = Stroke::new(3.0, Color32::from_black_alpha(130));
+    let light = Stroke::new(1.0, Color32::from_white_alpha(220));
+    let edge: Vec<Vec<Pos2>> = ring.edge.iter().map(on_screen).collect();
+    for (stroke, lines) in [(shadow, &edge), (light, &edge)] {
+        for line in lines {
+            painter.add(egui::Shape::line(line.clone(), stroke));
+        }
+    }
+    for line in &ring.core {
+        let stroke = Stroke::new(1.0, theme::TEXT_WEAK.gamma_multiply(0.8));
+        painter.add(egui::Shape::line(on_screen(line), stroke));
+    }
+    // Dashed, so it reads as a reflection, not a second brush.
+    for (width, colour) in [
+        (3.0, Color32::from_black_alpha(120)),
+        (1.0, Color32::from_white_alpha(200)),
+    ] {
+        for line in &ring.mirrored {
+            painter.extend(egui::Shape::dashed_line(
+                &on_screen(line),
+                Stroke::new(width, colour),
+                6.0,
+                6.0,
+            ));
+        }
+    }
+    if let Some(middle) = camera.project(ring.middle, size) {
+        let middle = rect.min + egui::vec2(middle.x, middle.y) + moved;
+        painter.circle_filled(middle, 1.0, light.color);
+    }
+}
+
 /// The sculpt brush's circle on the surface (decision 0310): lying along
 /// it at `centre`, facing `normal`, `radius` across, all in the world.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -39,14 +39,16 @@ Either is one step to undo. Shapes that are meant to share a spot, such as [inst
 ## Painting on the model
 
 1. Click **Paint** on the mode palette (the brush, under UV), or the **Paint** layout button on the right of the menu bar (from the Paint page, the other layout buttons there take you back). The window switches to the **Paint layout**: the viewport and the [UV Editor](uv-editor.md) side by side; on the right, the **Paint layers** at the top (with **Objects** as a tab beside them), and the **Paint** tab with the brush's settings under them (with **Attributes**, the selected object's own settings, as a tab beside it). Keeping the brush in its own tab means Attributes stays about the object, and the brush's settings don't push the object's out of sight. Over the top of the viewport floats the **brush bar** (see [The brush bar](#the-brush-bar) below). The viewport shows **Display → Surface → Painted**, and the modifiers column steps aside.
-2. Move the mouse over a shape: a circle shows the brush's size, with a fainter ring where its full-strength part ends.
-3. **Press the left button and drag** to paint. You can start beside the model: the stroke begins where the brush reaches it, as in other painting programs. The paint goes onto the texture set of the material under the brush, into the layer chosen in the **Paint layers** panel (the top paint layer if you haven't chosen one; a layer called *Paint* is made the first time, and the texture set too, at the project's texture size).
+2. Move the mouse over a shape: a ring lies on its surface where the paint will land, with a fainter ring inside it where full strength ends. It turns and bends with the surface, so on a side turned away from you it looks narrow: that is how a round dab there looks from where you are.
+3. **Press the left button and drag** to paint. You can start beside the model: the stroke begins where the brush reaches it, as in other painting programs. The brush's middle needn't be on the model either: along an edge or a thin part, whatever the ring's rim covers is painted. The paint goes onto the texture set of the material under the brush, into the layer chosen in the **Paint layers** panel (the top paint layer if you haven't chosen one; a layer called *Paint* is made the first time, and the texture set too, at the project's texture size).
 4. Let go: the whole stroke is one step to undo (**Ctrl + Z**).
 5. Press **Esc** (or click another layout button, top right) to leave Paint mode. If a menu is open, Esc closes the menu first. Entering Paint mode puts down a modelling tool (Extrude, Bevel and so on) and goes back to selecting, so it doesn't get in the brush's way. The window goes back to the layout you were in, and the viewport to the surface it showed before.
 
 **A plain page:** while you paint, the modelling toolbar and the mode column step aside, highlights turn a quiet slate grey-blue whatever your accent colour (so they don't fight warm paint), the selection isn't outlined over the model, the view shows no names or grid, and it stays one view (a middle click doesn't split it into four, as it does when modelling). What's left is the model and what paints it. To see the grid, tick **Grid** in the tool row's **Show** list; it's remembered. The left bar comes back only for the paint tools, if you put them there in Settings (see below).
 
-**Why your paint doesn't leak or show seams:** the app paints each spot of the texture where it sits on the shape, seen from the camera. So paint carries across a UV seam onto the matching piece, even when the two pieces lie far apart on the texture, and the join doesn't show. Parts hidden behind others, or facing away, are left alone, so a stroke on the front doesn't come through on the back. (Tick **Paint through** to paint those too.)
+**Why your paint keeps its shape from any angle:** the brush is laid on the surface itself, like a wet stamp pressed onto it, rather than thrown at it from where you're looking. A round dab is round on the model, and a stroke is as wide and as smooth, whether you look at that side straight on or almost edge-on. So you needn't turn the model square to you before every stroke. Over an edge or round a curve the paint bends with the surface. (That is the brush's **Alignment**, *Wrap*; see [The brush](#the-brush) for the others.)
+
+**Why your paint doesn't leak or show seams:** the app paints each spot of the texture where it sits on the shape. So paint carries across a UV seam onto the matching piece, even when the two pieces lie far apart on the texture, and the join doesn't show. It goes only where the surface leads: not through a thin wall to its other side, and not from one finger to the next. Parts hidden behind others, or facing away, are left alone, however far away the camera is, so a stroke on the front doesn't come through on the back. (Tick **Paint through** to paint those too.)
 
 ### The brush bar
 
@@ -83,11 +85,11 @@ In a narrow panel the tab rearranges itself rather than cutting anything off: a 
 |---|---|
 | **Size** | The brush's radius, in the unit its **Size space** uses: pixels on screen, centimetres or texture pixels. Hand-painted textures often start with a big soft brush for colour, then smaller harder ones for detail. |
 | **Size space** | Where the size is measured. **Viewport** (standard): on screen, so the brush stays the same size as you zoom and zooming in paints finer detail. **Object**: on the surface, in centimetres, the same real size on every object however far away. **Texture**: in texture pixels ([texels](concepts.md)), the same number of pixels wherever it lands, however close the camera is or how the UVs are scaled; good for pixel-precise detail and for matching a texel density. A warning shows if the brush is smaller than a texture pixel, as its detail wouldn't show. |
-| **Alignment** | How each dab is laid on the surface. **Camera** (standard): round as the camera sees it, so on a surface turned away it stretches into a long oval, as a spray would. **Wrap**: round on the surface itself, bending round edges and curves without stretching: the usual choice for painting on a model, and Substance Painter's standard (its *Tangent \| Wrap*). **Planar**: round on the surface where it lands, like a stamp pressed flat, fading where the surface curves away, so it doesn't run round an edge (Painter's *Tangent \| Planar*). **UV**: round on the texture: it follows the UVs, stretching where they stretch and stopping at a seam, for painting by the layout. Each stroke remembers its alignment, so it is painted the same way again when the texture size changes or the model changes. |
+| **Alignment** | How each dab is laid on the surface. **Wrap** (standard): round on the surface itself from any angle, bending round edges and curves without stretching. It's what you want nearly always, and Substance Painter's standard too (its *Tangent \| Wrap*). **Planar**: round on the surface where it lands, like a stiff stamp pressed flat, fading where the surface curves away. For a mark on one face that mustn't run round its edge (Painter's *Tangent \| Planar*). **Camera**: round as the camera sees it, like a slide projector, so on a side turned away it stretches into a long oval. For laying one flat shape across several parts as you see them now. **UV**: round on the texture: it follows the UVs, stretching where they stretch and stopping at a seam. For painting by the layout. Each stroke remembers its alignment, so it is painted the same way again when the texture size changes. |
 | **Flow** | How much paint one stroke lays on. Within one stroke paint doesn't pile up where the brush passes twice; stroke again to build it up, as in Photoshop or Krita. |
 | **Hardness** | How much of the brush paints at full strength: 100% has a crisp edge, 0% fades from the middle. |
-| **Spacing** | The gap between the brush's dabs along a stroke, as a share of its width. Small gaps make smooth lines. The width is the brush's size where it lands, so a brush measured on the object or the texture keeps the same spacing however far away the camera is. |
-| **Paint through** | Paints parts hidden behind others and facing away too. |
+| **Spacing** | The gap between the brush's dabs along a stroke, as a share of its width. Small gaps make smooth lines. The width is the brush's size where it lands, and the gap is measured along the surface (with *Camera*, across the screen), so a stroke is as smooth on a side turned away as straight on. |
+| **Paint through** | Paints parts hidden behind others and facing away too, as far as the brush's size reaches through the shape. |
 
 Under the settings, the panel says what you're painting on: the material and the layer.
 
@@ -164,7 +166,7 @@ The **shelf** along the bottom of the Paint layout holds ready-made brushes, eac
 | **Soft round** | Blocking in colour and soft gradients |
 | **Hard round** | Clean shapes and crisp edges |
 | **Chalk** | A broken, grainy edge, like chalk on rough paper; the grain stays put on the texture |
-| **Bristle** | Visible brush strokes: separate bristle lines along the stroke |
+| **Bristle** | Visible brush strokes: separate bristle lines along the stroke, whichever way it goes on the model |
 | **Dry brush** | Bristles that skip, for scuffs, worn wood and stone |
 | **Spatter** | Scattered specks, for dirt and chips |
 
@@ -223,7 +225,7 @@ Most things are symmetrical: a face, a body, a car, a shield. **Mirror painting*
 
 1. In Paint mode, press `L` (or click the mirror switch on the brush bar).
 2. Choose the axis with the small arrow beside it: **X** (left and right, the usual one), **Y** (front and back) or **Z** (up and down). These are the object's own axes; the mirror stands at its [pivot](concepts.md#objects-and-scenes), just like the [live mirror](symmetry.md), and moves and turns with the object.
-3. Paint. A dashed circle shows where the other dab will land.
+3. Paint. A dashed ring shows where the other dab will land.
 
 The other side is painted even when you can't see it, such as the back of the object when the mirror is set to front and back. The app paints it as if a camera stood in the mirror image of yours, so tips, pressure, projection's picture and the hidden-parts rule work the same on both sides. If the shape isn't quite symmetrical, the paint still lands on its surface, where the reflected brush meets it.
 

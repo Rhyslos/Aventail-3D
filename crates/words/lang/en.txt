@@ -2027,7 +2027,7 @@ How deep the gaps and bevelled edges go into the height: 0 keeps every strip fla
 How deep the height is from black to white, in centimetres: deeper makes steeper slopes and longer shadows.
 How deep the scratches cut into the height.
 How deep the teeth are: 1 is as deep as they are wide
-How each dab is laid on the surface. Camera: round as seen from the camera, stretching where the surface turns away. Wrap: round on the surface, bending round edges and curves. Planar: round on the surface where it lands, fading where the surface curves away. UV: round on the texture, following the UVs and stopping at seams
+How each dab is laid on the surface. Wrap (the standard): round on the surface from any angle, bending round edges and curves. Planar: round on the surface where it lands, fading where the surface curves away. Camera: round as seen from the camera, stretching where the surface turns away. UV: round on the texture, following the UVs and stopping at seams
 How each piece is laid flat
 How each point finds the target's surface: straight to the nearest place on it, along the way the shape faces there, or straight along one of the shape's axes. Along a line, a point that meets nothing stays where it is.
 How each polygon's triangles are chosen. Beauty evens them out, so there are fewer long thin ones; Fixed cuts exactly as the export does
@@ -3923,10 +3923,9 @@ Roughest
 Roughness
 Roughness only
 Round
-Round as seen from the camera: stretches on surfaces turned away. Best for painting what you see as you see it
+Round as seen from the camera, like a projector: stretches on surfaces turned away. For painting a flat shape across several parts as you see them now
 Round corners
 Round on the surface where it lands, like a stamp pressed flat: fades where the surface curves away, so it doesn't run round edges
-Round on the surface, bending round edges and curves without stretching: the usual choice for painting on a model
 Round on the texture: follows the UVs, stretching where they stretch and stopping at seams. For painting by the layout
 Round rivet heads in rows: metal plates, armour, chests
 Round the selected shapes' outside sizes to whole steps of the kit grid (Create → Modular kit), so pieces line up. A side under half a step, such as a wall's thickness, stays.
@@ -5080,6 +5079,7 @@ The size of the texture this project's UVs are made for
 The size the material's textures will be made at: larger is sharper but takes more memory in the game
 The snapshot's name. Each must differ.
 The standard layout
+The standard. Round on the surface itself from any angle, bending round edges and curves without stretching
 The starter graph can't be read: {}
 The starter graph's own boxes don't fit this project.
 The step a modular kit's pieces are sized to, saved with the project

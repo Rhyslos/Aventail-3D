@@ -58,6 +58,24 @@ Milestone 8 is two pull requests: the brush bar and tips, then the effect brushe
 
 **Left for later milestones:** other objects blocking the brush (milestone 10).
 
+## The overhaul (from 2026-12-26)
+
+The project lead asked for a review and overhaul of the painter: how the brushes feel, missing tools, speed and reliability, with the page's layout kept and polished. Milestones built so far:
+
+| # | Milestone | Decision | File format |
+|---|---|---|---|
+| 1 | Even strokes: paint laid along the surface | [0333](../decisions/0333-even-strokes.md) | 117 |
+
+**Choices to review** (made by Claude; each is easy to change):
+
+1. **Wrap for everyone**, not only new users: the brush's settings aren't kept between sessions, so nobody had chosen Camera. Kept brushes keep theirs.
+2. **Paint stops at about 88° from straight on**, fading from 85°, so a round shape's outline takes no ragged paint. Planar and UV follow the same rule, as they lie on the surface too; only Camera keeps its old, earlier fade.
+3. **With Paint through ticked, Wrap reaches straight through the shape**, as it did, rather than along the surface.
+4. **Paint doesn't cross onto another part that pokes through** until the brush's middle is on it.
+5. **Bristle and Dry brush wait three points of movement** before their first dab, so it lies the right way. A tap paints when the button is let go.
+6. **The rim paints with the brush's middle off the shape**, and a press there starts the stroke at once.
+7. **The ring replaces the circle on the model** for Wrap, Planar and UV.
+
 ## Choices already made (2026-10-28)
 
 - **Works like Substance Painter in most ways** (the project lead: "very similar to Substance Painter in most regards"), built the app's own way: settings live in the **Attributes panel** as everywhere else. This replaces the design's old "not a Painter copy" line.

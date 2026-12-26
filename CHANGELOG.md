@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Paint lands evenly from every angle** (the texture painter's overhaul, milestone 1; [decision 0333](docs/decisions/0333-even-strokes.md)). A round dab is round on the model, and a stroke keeps its width and its smooth edge, whether you look straight on or almost edge-on.
+  - **Wrap is now the standard Alignment.** It lays the brush on the surface instead of throwing it from the camera. **Camera**, **Planar** and **UV** are still there, and a brush you kept with an alignment keeps it.
+  - **Strokes are even along the surface:** no beads on a side turned away, no pile-up, and they carry on over edges, round curves and across the gap to the next part. Paint bends evenly round an edge, and no longer comes through a thin plate or jumps from one finger to the next.
+  - **Full strength wherever you can see it.** Paint used to thin out on turned sides, and near the outline of a round shape it stopped polygon by polygon.
+  - **The brush's ring lies on the surface** and shows where the paint will really land, round edges and curves too, with mirror painting's other side dashed.
+  - **The rim paints too:** with the brush's middle just off an edge or a thin part, what the ring covers is painted.
+  - **Bristle and Dry brush** follow the stroke on the model and start the way it goes, not sideways.
+  - Vertex colours are painted the same way. Strokes in projects from before stay exactly as they were painted. Projects are saved in file format 117, which older versions of the app can't open.
+
 ### Added
 
 - **Soft corners** (the viewport overhaul, milestone 6; [decision 0316](docs/decisions/0316-viewport-overhaul-plan.md)): tick **Display → Soft corners** (on the Paint and Sculpt pages, the tool row's **Show** list; also in **Settings → Viewport**) to shade surfaces softly where they meet and in deep folds, so pieces of a scene sit together instead of floating and a sculpt's forms read. Other programs call it ambient occlusion. Off as standard, remembered, and only how it looks. It costs a heavy shape's picture little (2% more time a frame on average on the two-core test machine, whose graphics are worked out by the processor; graphics cards weren't measured).
@@ -18,6 +29,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Paint no longer goes through onto parts hidden behind others** ([decision 0333](docs/decisions/0333-even-strokes.md)). From a few metres away, or in a flat view such as Front, a stroke on a strap also painted the body behind it.
+- **Mirror painting with Spatter and Dry brush** gives both sides the same specks and gaps from the brush.
+- **Planar dabs beside a bevel** lie flat on the face you painted. They came out weak and lopsided.
+- **Bristle, Dry brush and Spatter strokes stay crisp when the texture size changes.** They were enlarged as a picture.
+- **Moving the brush over a dense shape** takes far less work: finding what is under it no longer tries every polygon.
 - **Shapes stay where they are when you group, ungroup or drag them between groups** (from the [December review](docs/reviews/2026-12-25-whole-app-review.md); [decision 0331](docs/decisions/0331-regrouped-shapes-stay-where-they-are.md)). They used to jump when the group had been moved, turned or scaled. Out of a group that is both stretched and turned, a shape is put as near as its numbers can say, and the status bar tells you.
 - **Delete, Esc and Enter act on what you are doing** (from the same review; [decision 0332](docs/decisions/0332-delete-esc-and-enter-act-on-what-you-are-doing.md)):
   - **Delete on the Material, Paint and Sculpt pages** takes the chosen box or layer, wherever the mouse is, and never the model.
