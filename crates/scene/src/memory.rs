@@ -524,7 +524,8 @@ fn side_by_side(a: &[paint::Layer], b: &[paint::Layer]) -> Option<usize> {
         // The realism channels' paint (the painter's review found it left
         // out: a stroke with four of them counted a third of what it kept).
         for channel in paint::Channel::ALL {
-            let image = |l: &'_ paint::Layer| l.channels.get(channel).and_then(|p| p.image().cloned());
+            let image =
+                |l: &'_ paint::Layer| l.channels.get(channel).and_then(|p| p.image().cloned());
             total += match (image(x), image(y)) {
                 (Some(i), Some(j)) => tiles_apart(&i, &j)?,
                 (Some(one), None) | (None, Some(one)) => one.painted_tiles() * paint::TILE_BYTES,
