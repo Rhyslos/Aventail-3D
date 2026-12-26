@@ -12,15 +12,16 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 2 | True colours, and no lost paint | R1 to R7, R10, R13, R15, B19 to B22 |
 | 3 | Strokes that follow the hand, mouse and pen | B3 to B6, B8 to B12, the other B findings; R8, R9, R11, R12, R14 and what is left of R; the heavy painting check's one missed limit |
 | 4 | Layers, and hidden things made easy to find | M1, M8, M11 to M20 |
-| 5 | Change colours at the end | M2 |
-| 6 | Better brushes | M3 |
-| 7 | Clean lines and shapes | M4 |
-| 8 | Movable decals | M5 |
-| 9 | Smaller additions | M6, M7, M9, M10 |
+| 5 | Versions of the unwrap and its paint | See below |
+| 6 | Change colours at the end | M2 |
+| 7 | Better brushes | M3 |
+| 8 | Clean lines and shapes | M4 |
+| 9 | Stencils and movable decals | Stencils (below), M5 |
+| 10 | Smaller additions | M6, M7, M9, M10 |
 
 ## What the project lead chose (26 December 2026)
 
-- All four bigger tools (rounds 5 to 8) and all four smaller additions (round 9).
+- All four bigger tools (rounds 6 to 9) and all four smaller additions (round 10).
 - **Mouse actions he said yes to:**
   - Dragging layers in the list, to reorder them or drop them into a group.
   - Alt + click on a layer's eye shows only that layer; again shows all.
@@ -28,6 +29,18 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
   - Dragging the projected picture on the view: move, turn and size.
 - From the first plan, chosen then and still to come: Ctrl + left drag up and down turns the brush.
 - Any other key or mouse action is asked first.
+
+## Asked for later the same day
+
+His words: "If it's not added, I also want stencils, the option to save a painted material and compare the unwrap layers if you change them, like a version control kind of thing."
+
+- **Stencils** (round 9). Today the Stencils tab only holds the projection brush's picture, which paints its own colours. Missing: a stencil as a mask, a picture laid over the view that any brush paints through (light parts let paint through, dark parts stop it; turned round with a switch), placed with the same drags as the projected picture.
+- **Versions** (round 5). Today: snapshots of the unwrap, taken by hand in the UV Editor (decision 0114), with outlines to compare and Restore. He wants, by his answers to questions:
+  - a version kept by itself each time the unwrap changes in a big way (unwrap, pack, layout tools), beside those taken by hand;
+  - a version holds the painting as it looked then as well as the unwrap;
+  - two versions side by side, with what changed marked, "so you can see how the unwrap changes what's painted and where it is".
+- **The paint stays with its pieces.** "When you move tiles, the model isn't affected... better than destroying the painted model because you had to re-unwrap and reorganize." This exists (decisions 0189 and 0190); round 5 proves it holds for every way of changing the unwrap, says plainly when something couldn't be kept or a bake needs doing again, and mends what doesn't.
+- Saving a painted material for other models or as a tiling surface isn't wanted now: the saved material he meant is the version.
 
 ## Rules for every round
 

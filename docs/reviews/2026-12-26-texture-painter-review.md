@@ -8,7 +8,7 @@ Times are from a slow two-core machine without a graphics card. **Nobody has tri
 
 ## The findings
 
-"Round" is the pull request of [the overhaul](../plans/painter-overhaul.md) that takes it.
+"Round" is the pull request of [the overhaul](../plans/painter-overhaul.md) that takes it. Round 5, versions of the unwrap with its paint, and the stencils of round 9 were asked for by the project lead the same day, beside the findings.
 
 ### Brush feel
 
@@ -46,15 +46,15 @@ Times are from a slow two-core machine without a graphics card. **Nobody has tri
 | # | Finding | How bad | Round |
 |---|---|---|---|
 | M1 | A layer can't be put into a group that is already there, and layers can't be dragged. | High | 4 |
-| M2 | No way to change a colour everywhere once it is painted. | Medium | 5 |
-| M3 | The brush can't be turned or flattened, can't use a picture as its tip, and can't vary by itself. | Medium | 6 |
-| M4 | Straight lines are blind, and there are no clean shapes. | Medium | 7 |
-| M5 | A picture can't be placed as a decal you can still move. | Medium | 8 |
-| M6 | You can't say "paint only here". | Medium | 9 |
-| M7 | Nowhere to keep a reference picture in sight. | Medium | 9 |
+| M2 | No way to change a colour everywhere once it is painted. | Medium | 6 |
+| M3 | The brush can't be turned or flattened, can't use a picture as its tip, and can't vary by itself. | Medium | 7 |
+| M4 | Straight lines are blind, and there are no clean shapes. | Medium | 8 |
+| M5 | A picture can't be placed as a decal you can still move. | Medium | 9 |
+| M6 | You can't say "paint only here". | Medium | 10 |
+| M7 | Nowhere to keep a reference picture in sight. | Medium | 10 |
 | M8 | No lock on a layer's see-through part. | Medium | 4 |
-| M9 | A smart mask can't be touched up by hand. | Medium | 9 |
-| M10 | A tiling texture can't be painted on the Paint page. | Medium | 9 |
+| M9 | A smart mask can't be touched up by hand. | Medium | 10 |
+| M10 | A tiling texture can't be painted on the Paint page. | Medium | 10 |
 | M14 | Projection's picture is in a closed section, and the message sends you to the wrong place. | Medium | 4 |
 | M15 | In the layers' ··· menu, the chosen layer's actions only work on the word itself. | Medium | 4 |
 | M16 | The command search knows almost nothing of the painter. | Medium | 4 |
