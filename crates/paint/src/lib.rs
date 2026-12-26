@@ -29,7 +29,7 @@ pub mod stroke;
 pub mod surface;
 pub mod tip;
 pub mod trail;
-pub(crate) mod wrap;
+pub mod wrap;
 
 pub use blend::Blend;
 pub use brush::{Alignment, Brush, BrushKind, Laying};
@@ -51,8 +51,9 @@ pub use set::{
 pub use smart::{SmartKind, SmartMask};
 pub use stack::LayerPath;
 pub use stroke::{
-    Dab, DabJob, DepthMap, ReadyDabs, Source, Stencil, StrokeCanvas, Target, View, paint_dab,
-    paint_dabs,
+    Dab, DabJob, DepthMap, Outline, ReadyDabs, Source, Stencil, StrokeCanvas, Target, View,
+    paint_dab, paint_dabs,
 };
 pub use surface::PaintSurface;
 pub use tip::Tip;
+pub use trail::{Spot, Trail};

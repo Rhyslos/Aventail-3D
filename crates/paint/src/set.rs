@@ -128,6 +128,18 @@ pub struct StrokeRecord {
 }
 
 impl StrokeRecord {
+    /// The number of each of its dabs, for the tips that scatter: mirror
+    /// painting's other dab has its own dab's, so the two sides match.
+    pub fn seeds(&self) -> impl Iterator<Item = u32> + '_ {
+        let mut next = 0u32;
+        self.dabs.iter().map(move |dab| {
+            if !dab.mirrored {
+                next += 1;
+            }
+            next.saturating_sub(1)
+        })
+    }
+
     /// Whether its numbers are real and in range.
     pub fn is_valid(&self) -> bool {
         (0.0..=1.0).contains(&self.hardness)

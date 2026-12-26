@@ -383,12 +383,12 @@ pub(crate) fn alignment_name(alignment: paint::Alignment) -> &'static str {
 fn alignment_help(alignment: paint::Alignment) -> &'static str {
     match alignment {
         paint::Alignment::Camera => tr(
-            "Round as seen from the camera: stretches on surfaces turned away. Best for painting \
-             what you see as you see it",
+            "Round as seen from the camera, like a projector: stretches on surfaces turned away. \
+             For painting a flat shape across several parts as you see them now",
         ),
         paint::Alignment::Wrap => tr(
-            "Round on the surface, bending round edges and curves without stretching: the \
-             usual choice for painting on a model",
+            "The standard. Round on the surface itself from any angle, bending round edges and \
+             curves without stretching",
         ),
         paint::Alignment::Planar => tr(
             "Round on the surface where it lands, like a stamp pressed flat: fades where the \
@@ -641,17 +641,18 @@ impl AttributesPanel {
                             ui,
                             tr("Alignment"),
                             tr(
-                                "How each dab is laid on the surface. Camera: round as seen from the \
-                                camera, stretching where the surface turns away. Wrap: round on the \
-                                surface, bending round edges and curves. Planar: round on the \
-                                surface where it lands, fading where the surface curves away. UV: \
-                                round on the texture, following the UVs and stopping at seams",
+                                "How each dab is laid on the surface. Wrap (the standard): round on \
+                                the surface from any angle, bending round edges and curves. Planar: \
+                                round on the surface where it lands, fading where the surface curves \
+                                away. Camera: round as seen from the camera, stretching where the \
+                                surface turns away. UV: round on the texture, following the UVs and \
+                                stopping at seams",
                             ),
                         );
                         egui::ComboBox::from_id_salt("brush_alignment")
                             .selected_text(alignment_name(settings.brush.alignment))
                             .show_ui(ui, |ui| {
-                                for alignment in paint::Alignment::ALL {
+                                for alignment in paint::Alignment::SHOWN {
                                     ui.selectable_value(
                                         &mut settings.brush.alignment,
                                         alignment,

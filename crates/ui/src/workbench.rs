@@ -1815,6 +1815,8 @@ mod edges_switch_tests;
 #[cfg(test)]
 mod effect_tests;
 #[cfg(test)]
+mod even_strokes_tests;
+#[cfg(test)]
 mod everyday_tests;
 pub(crate) mod exporting;
 #[cfg(test)]

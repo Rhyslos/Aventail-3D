@@ -91,6 +91,7 @@ impl Trail {
                 ..first
             });
         }
+        let started = !out.is_empty();
         let parts = (length / LOOK).ceil().clamp(1.0, 4096.0) as u32;
         if length <= 0.0 {
             return out;
@@ -131,6 +132,10 @@ impl Trail {
                     return out;
                 }
             }
+        }
+        // The stroke's first dab lies the way the stroke sets off.
+        if started && out[0].way == Vec3::ZERO {
+            out[0].way = out.get(1).map_or(self.way, |s| s.way);
         }
         out
     }
@@ -200,6 +205,71 @@ pub fn on_the_texture(
     }
 }
 
+/// The spot nearest `at` on screen, within `radius` points, where `hits`
+/// finds the shape, when `at` itself is beside it: for painting with the
+/// brush's rim. Looks on rings round `at`, then closer where they first
+/// meet the shape, so it is quick right beside it, where it matters.
+pub fn nearest_on_screen(
+    at: Vec2,
+    radius: f32,
+    hits: &mut dyn FnMut(Vec2) -> bool,
+) -> Option<Vec2> {
+    if !at.is_finite() || !radius.is_finite() || radius <= 0.0 {
+        return None;
+    }
+    let rings = (radius / 3.0).ceil().clamp(1.0, 8.0);
+    let spot = |angle: f32, far: f32| at + Vec2::from_angle(angle) * far;
+    for ring in 1..=rings as u32 {
+        let (inner, outer) = (
+            radius * (ring - 1) as f32 / rings,
+            radius * ring as f32 / rings,
+        );
+        let around = 6 * ring + 2;
+        let apart = std::f32::consts::TAU / around as f32;
+        // How far out the shape begins at an angle, if this ring meets it.
+        let mut begins = |angle: f32| {
+            if !hits(spot(angle, outer)) {
+                return None;
+            }
+            let (mut out, mut on) = (inner, outer);
+            for _ in 0..6 {
+                let half = (out + on) * 0.5;
+                if hits(spot(angle, half)) {
+                    on = half;
+                } else {
+                    out = half;
+                }
+            }
+            Some(on)
+        };
+        let mut best: Option<(f32, f32)> = None;
+        for n in 0..around {
+            let angle = apart * n as f32;
+            if let Some(far) = begins(angle)
+                && best.is_none_or(|(f, _)| far < f)
+            {
+                best = Some((far, angle));
+            }
+        }
+        let Some((mut far, mut angle)) = best else {
+            continue;
+        };
+        let mut by = apart * 0.5;
+        for _ in 0..4 {
+            for turned in [angle - by, angle + by] {
+                if let Some(f) = begins(turned)
+                    && f < far
+                {
+                    (far, angle) = (f, turned);
+                }
+            }
+            by *= 0.5;
+        }
+        return Some(spot(angle, far));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -226,7 +296,12 @@ mod tests {
             .collect()
     }
 
-    fn go(trail: &mut Trail, from: f32, to: f32, find: &mut dyn FnMut(Vec2, f32) -> Option<Spot>) -> Vec<Spot> {
+    fn go(
+        trail: &mut Trail,
+        from: f32,
+        to: f32,
+        find: &mut dyn FnMut(Vec2, f32) -> Option<Spot>,
+    ) -> Vec<Spot> {
         let line = (Vec2::new(from, 5.0), Vec2::new(to, 5.0));
         trail.go(line, find, &in_the_world)
     }
@@ -290,16 +365,53 @@ mod tests {
     }
 
     #[test]
+    fn the_nearest_spot_of_a_shape_beside_the_pointer_is_found() {
+        // A shape right of a slanting line through the origin.
+        let line = Vec2::from_angle(0.4);
+        let at = Vec2::new(200.0, 100.0);
+        for beside in [0.5, 7.0, 38.0] {
+            let mut looked = 0;
+            let mut hits = |s: Vec2| {
+                looked += 1;
+                (s - at).dot(line) >= beside
+            };
+            let spot = nearest_on_screen(at, 40.0, &mut hits).unwrap();
+            assert!((spot.distance(at) - beside).abs() < 0.4, "{beside}: {spot}");
+            if beside > 2.0 {
+                assert!((spot - at).normalize().dot(line) > 0.98);
+            }
+            assert!(looked < 600, "{looked} looks");
+        }
+        assert_eq!(nearest_on_screen(at, 40.0, &mut |_| false), None);
+        assert_eq!(nearest_on_screen(Vec2::NAN, 40.0, &mut |_| true), None);
+        assert_eq!(nearest_on_screen(at, 0.0, &mut |_| true), None);
+    }
+
+    #[test]
     fn broken_numbers_stop() {
         for gap in [0.0, f32::NAN, f32::INFINITY, 1e-30] {
             let spots = go(&mut Trail::default(), 0.0, 50.0, &mut on(|x| Some(x), gap));
             assert!(spots.len() <= MOST);
         }
-        assert!(go(&mut Trail::default(), f32::NAN, 5.0, &mut on(|_| Some(0.0), 1.0)).is_empty());
+        assert!(
+            go(
+                &mut Trail::default(),
+                f32::NAN,
+                5.0,
+                &mut on(|_| Some(0.0), 1.0)
+            )
+            .is_empty()
+        );
         // No move: the first dab only, then none.
         let mut trail = Trail::default();
-        assert_eq!(go(&mut trail, 5.0, 5.0, &mut on(|_| Some(0.0), 1.0)).len(), 1);
-        assert_eq!(go(&mut trail, 5.0, 5.0, &mut on(|_| Some(0.0), 1.0)).len(), 0);
+        assert_eq!(
+            go(&mut trail, 5.0, 5.0, &mut on(|_| Some(0.0), 1.0)).len(),
+            1
+        );
+        assert_eq!(
+            go(&mut trail, 5.0, 5.0, &mut on(|_| Some(0.0), 1.0)).len(),
+            0
+        );
     }
 
     #[test]

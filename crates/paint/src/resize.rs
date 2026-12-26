@@ -144,8 +144,8 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
             };
             crate::fill::fill_triangles(&mut canvas, shape.surface, &area, &full);
         }
-        for (seed, dab) in stroke.dabs.iter().enumerate() {
-            repaint_dab(&mut canvas, shape, (brush, stroke.laying), dab, seed as u32);
+        for (seed, dab) in stroke.seeds().zip(&stroke.dabs) {
+            repaint_dab(&mut canvas, shape, (brush, stroke.laying), dab, seed);
         }
         image = canvas.image().clone();
     }

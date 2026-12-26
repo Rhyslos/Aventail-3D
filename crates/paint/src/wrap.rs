@@ -93,6 +93,24 @@ impl Laid {
         }
     }
 
+    /// Where the last stretch of a way to this triangle can start, and how
+    /// long the way there is: for a dab's outline.
+    pub(crate) fn starts(&self) -> impl Iterator<Item = (Vec2, f32)> + '_ {
+        let corners = self.entry.into_iter().flat_map(|(edge, bends)| {
+            let edge = usize::from(edge);
+            [edge, (edge + 1) % 3]
+                .into_iter()
+                .zip(bends)
+                .filter(|(_, bends)| *bends)
+                .map(|(k, _)| self.corners[k])
+        });
+        std::iter::once((self.from, self.before)).chain(
+            corners
+                .filter(|_| !self.direct)
+                .map(|c| (c, self.before + c.distance(self.from))),
+        )
+    }
+
     /// The offset of `p` from the middle: the way there, as long as the
     /// distance along the surface.
     #[inline]
@@ -124,7 +142,9 @@ pub(crate) struct Landing {
 }
 
 /// The triangle of `surface` (placed by `model`) nearest `at` (in the
-/// world), of two as near the one facing `toward`, and the place on it.
+/// world), and `at` on its flat. That lies beside the triangle for a dab
+/// whose middle is off the shape's edge ([`beside`]). Of two as near, the
+/// one whose own flat `at` lies in, then the one facing `toward`.
 pub(crate) fn land(
     surface: &PaintSurface,
     model: Mat4,
@@ -138,31 +158,69 @@ pub(crate) fn land(
     if !local.is_finite() || !reach.is_finite() {
         return None;
     }
+    let little = reach * 1e-3;
     let mut near = Vec::new();
     for share in [0.01, 0.2, 1.05] {
         surface.near(local, reach * share / scale, &mut near);
-        let mut best: Option<(f32, f32, usize, Vec3)> = None;
+        let mut best: Option<([f32; 3], usize, Vec3)> = None;
         for &i in &near {
             let world = surface.triangles()[i]
                 .points
                 .map(|p| model.transform_point3(p));
             let (place, _) = closest_on_triangle(at, &world);
             let gap = place.distance(at);
-            if !gap.is_finite() || gap > reach * share {
+            let normal = facing_of(&world, model);
+            if !gap.is_finite() || gap > reach * share || normal == Vec3::ZERO {
                 continue;
             }
-            let facing = facing_of(&world, model).dot(toward);
-            if best.is_none_or(|(g, f, ..)| {
-                gap < g - reach * 1e-4 || (gap < g + reach * 1e-4 && facing > f)
-            }) {
-                best = Some((gap, facing, i, place));
+            let off = (at - world[0]).dot(normal);
+            let marks = [gap, off.abs(), -normal.dot(toward)];
+            let better = best.is_none_or(|(b, ..)| {
+                (0..3)
+                    .find(|k| (marks[*k] - b[*k]).abs() > little.min(1e-3 + marks[*k] * 1e-3))
+                    .is_some_and(|k| marks[k] < b[k])
+            });
+            if better {
+                best = Some((marks, i, at - normal * off));
             }
         }
-        if let Some((_, _, i, place)) = best {
+        if let Some((_, i, place)) = best {
             return Some((i, place));
         }
     }
     None
+}
+
+/// How far a dab's middle beside the shape moves out, at most, for each
+/// unit it moves on screen: where the surface at the edge is seen almost
+/// edge-on, its flat would run away from the camera for ever.
+const MOST_OUT: f32 = 3.0;
+
+/// Where the middle of a dab belongs when the pointer is just off the
+/// shape ([decision 0333](../../../docs/decisions/0333-even-strokes.md)),
+/// so that the brush's rim still paints it: on the flat of the surface
+/// nearest the pointer, carried on past its edge. `ray` is the ray through
+/// the pointer (its start and its unit direction), `edge` the place on the
+/// shape's edge nearest it on screen, facing `normal`, where a screen
+/// point spans `per_point` and the pointer is `points` away.
+pub fn beside(
+    (origin, way): (Vec3, Vec3),
+    (edge, normal): (Vec3, Vec3),
+    points: f32,
+    per_point: f32,
+) -> Vec3 {
+    let most = points * per_point * MOST_OUT;
+    // The pointer as deep as the edge: which way out it lies.
+    let level = origin + way * (edge - origin).dot(way);
+    let flat = |v: Vec3| v - normal * v.dot(normal);
+    let down = way.dot(normal);
+    if down.abs() > 1e-4 {
+        let place = origin + way * ((edge - origin).dot(normal) / down);
+        if place.distance(edge) <= most {
+            return place;
+        }
+    }
+    edge + flat(level - edge).normalize_or_zero() * most
 }
 
 /// How much `model` enlarges at most.
@@ -242,6 +300,15 @@ impl Unfolder {
             self.first = vec![0; triangles.len()];
         }
         let links = surface.links();
+        // From beside the shape, triangles are seen past the first one's
+        // edges too, from outside.
+        let outside = {
+            let w = triangles[landing.triangle]
+                .points
+                .map(|p| model.transform_point3(p));
+            let (on, _) = closest_on_triangle(landing.centre, &w);
+            on.distance(landing.centre) > reach * 0.01
+        };
         let place = |i: usize| triangles[i].points.map(|p| model.transform_point3(p));
         let corners = place(landing.triangle).map(|p| {
             let d = p - landing.centre;
@@ -277,7 +344,8 @@ impl Unfolder {
                     None => (here.from, here.before),
                 };
                 // An edge seen from behind is nearer by another way.
-                if side(a, b, from) * inside.signum() < -1e-4 * length * reach {
+                let loose = outside && before == 0.0;
+                if !loose && side(a, b, from) * inside.signum() < -1e-4 * length * reach {
                     continue;
                 }
                 let nearest = before + from.distance(nearest_on(a, b, from));
@@ -415,6 +483,42 @@ impl Unfolder {
             Some(laid)
         })
     }
+}
+
+/// How far the corners of the triangles near `at` (in the world) lie from
+/// it along `surface` placed by `model`, for painting corners rather than
+/// texels: each triangle with a place within `reach`, and its corners'
+/// distances. `toward` is the way to the camera, to tell the two sides of
+/// a thin shape apart.
+pub fn corners_within(
+    surface: &PaintSurface,
+    model: Mat4,
+    (at, toward): (Vec3, Vec3),
+    reach: f32,
+) -> Vec<(usize, [f32; 3])> {
+    let Some((triangle, centre)) = land(surface, model, at, reach, toward) else {
+        return Vec::new();
+    };
+    let world = surface.triangles()[triangle]
+        .points
+        .map(|p| model.transform_point3(p));
+    let normal = facing_of(&world, model);
+    let across = normal.any_orthonormal_vector();
+    let landing = Landing {
+        triangle,
+        centre,
+        across,
+        down: normal.cross(across),
+    };
+    let mut unfolder = Unfolder::default();
+    unfolder
+        .unfold(surface, model, &landing, reach)
+        .iter()
+        .map(|laid| {
+            let distances = laid.corners.map(|c| laid.distance(c));
+            (laid.triangle as usize, distances)
+        })
+        .collect()
 }
 
 /// The place on the edge from `a` to `b` nearest `p`.

@@ -11,6 +11,11 @@
 //! texture: only inside the UV pieces of the texture set's material, on
 //! every shown object that uses it.
 
+mod on_the_model;
+
+pub(super) use on_the_model::view_of;
+use on_the_model::{model_dabs, pressure_along, surface_dabs};
+
 use super::mirroring::{self, ModelMirror};
 use super::{LayoutChoice, Workbench, brush_surfaces};
 use crate::attributes::colour_picker::PaletteRequest;
@@ -23,9 +28,7 @@ use crate::uv_editor::brushing::UvPointer;
 use crate::viewport::{BrushEvent, Surface};
 use egui::{Key, Modifiers, Ui};
 use glam::{Mat4, Vec2, Vec3};
-use paint::{
-    BrushKind, Dab, DepthMap, Layer, PaintSurface, StrokeCanvas, Target, TextureSet, View,
-};
+use paint::{BrushKind, DepthMap, Layer, PaintSurface, StrokeCanvas, TextureSet, View};
 use scene::{Mesh, ObjectId};
 use std::sync::Arc;
 
@@ -60,6 +63,10 @@ const SEAM_BRUSH_ON_THE_MODEL: &str = crate::text!(
     "The seam blend brush works on the model, where each dab reaches both sides of a seam: \
      stroke along a seam in the 3D view."
 );
+
+/// How far a stroke goes, in points, before a tip that follows it knows
+/// which way it lies.
+const A_WAY: f32 = 3.0;
 
 /// How far round a smudge picks up colour, in texels.
 const SMUDGE_REACH: f32 = 3.0;
@@ -200,8 +207,18 @@ struct BrushSession {
     /// last dab's size there (none before the first: the brush's own).
     /// Sized in the object or the texture, the brush's size on screen
     /// differs from its viewport size; spacing by that left dots apart (a
-    /// review found it).
+    /// review found it). Only for dabs seen from the camera.
     step: Option<f32>,
+    /// How far the stroke has gone along the surface since its last dab,
+    /// for dabs laid on it (decision 0333).
+    trail: paint::Trail,
+    /// The next dab's number, for tips that scatter: mirror painting's
+    /// other dab has its own dab's.
+    seed: u32,
+    /// How many world units a screen point spans, and texels a world
+    /// unit, where the stroke last was: how far the brush's rim reaches
+    /// when its middle is off the shape.
+    scale: (f32, Option<f32>),
     key: u64,
     /// The stroke as painted so far, kept with the layer (decision 0179).
     record: paint::StrokeRecord,
@@ -232,27 +249,6 @@ struct BrushSession {
     /// Whether the seam blend brush's dabs this frame found a seam under
     /// them (decision 0294).
     seam_under: bool,
-}
-
-/// Paints `jobs` on a stroke's realism channels' canvases too, each with
-/// its own value in place of the colour.
-fn paint_channels(
-    channels: &mut [(paint::Channel, StrokeCanvas, [u8; 4])],
-    jobs: &[paint::DabJob<'_>],
-) {
-    {
-        for (_, canvas, value) in channels.iter_mut() {
-            let jobs: Vec<paint::DabJob<'_>> = jobs
-                .iter()
-                .map(|job| {
-                    let mut job = *job;
-                    job.brush.color = *value;
-                    job
-                })
-                .collect();
-            paint::paint_dabs(canvas, &jobs);
-        }
-    }
 }
 
 /// Where a stroke is painted. (Only one stroke is under way at a time,
@@ -368,6 +364,7 @@ impl Workbench {
             self.uv_editor.set_paint_brush(None);
             self.viewport.set_stencil_overlay(None);
             self.viewport.set_mirror_mark(None);
+            self.viewport.set_paint_ring(None);
             return;
         }
         // The picture projection paints, over the views while it's the
@@ -390,15 +387,16 @@ impl Workbench {
         // What is under the mouse: the size on screen of a brush measured
         // on the surface, and what it would paint.
         let hover = self.viewport.pointer().and_then(|p| {
-            let hit = self.brush_hit(drawing, &p.camera, p.size, p.at)?;
-            Some((p, hit))
+            let (hit, beside) = self.reach(drawing, &p.camera, p.size, p.at)?;
+            Some((p, hit, beside))
         });
         let settings = self.attributes.brush;
         let mut radius = settings.brush.radius;
         self.attributes.brush_target = Default::default();
         self.show_channel_asked();
         let mut mirror_mark = None;
-        if let Some((pointer, hit)) = &hover {
+        let mut ring = None;
+        if let Some((pointer, hit, beside)) = &hover {
             let per_point = pointer
                 .camera
                 .world_per_pixel(hit.world, pointer.size)
@@ -412,8 +410,10 @@ impl Workbench {
             });
             radius = settings.screen_radius(per_point, texels);
             self.brushing.last_scale = Some((per_point, texels));
-            // Where the other side's dab would go (decision 0187).
-            if self.mirroring() {
+            // Where the dab will lie on the surface (decision 0333), and
+            // the other side's; seen from the camera it is round on screen.
+            ring = self.paint_ring(pointer, hit, *beside, (radius * per_point, texels));
+            if self.mirroring() && ring.is_none() {
                 let world = hit.model * settings.mirror_axis.reflection() * hit.model.inverse();
                 mirror_mark = Some((world.transform_point3(hit.world), radius * per_point));
             }
@@ -441,6 +441,7 @@ impl Workbench {
         self.viewport
             .set_paint_brush(Some((sized(radius), settings.brush.hardness)));
         self.viewport.set_mirror_mark(mirror_mark);
+        self.viewport.set_paint_ring(ring);
         // The UV Editor's brush: its size on the texture, and what it
         // would paint when the mouse is there instead.
         let mut flat_radius = settings.brush.radius;
@@ -558,7 +559,7 @@ impl Workbench {
                     self.brushing.entering = self.brushing.session.is_none();
                 }
                 BrushEvent::Move(p) if self.brushing.entering => {
-                    if self.brush_hit(drawing, &p.camera, p.size, p.at).is_some() {
+                    if self.reach(drawing, &p.camera, p.size, p.at).is_some() {
                         self.brushing.entering = false;
                         self.begin_stroke(drawing, &p.camera, p.size, p.at);
                     }
@@ -573,6 +574,7 @@ impl Workbench {
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_stroke(p.at),
                 BrushEvent::End => {
+                    self.lay_waiting_dab();
                     if let Some(session) = self.end_stroke()
                         && let StrokePlace::Model { camera, .. } = &session.place
                     {
@@ -632,6 +634,7 @@ impl Workbench {
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_flat_stroke(p),
                 BrushEvent::End => {
+                    self.lay_waiting_dab();
                     if let Some(session) = self.end_stroke()
                         && let StrokePlace::Flat { zoom, .. } = &session.place
                     {
@@ -1037,7 +1040,7 @@ impl Workbench {
         at: Vec2,
     ) {
         self.end_stroke();
-        let Some(hit) = self.brush_hit(drawing, camera, size, at) else {
+        let Some((hit, _)) = self.reach(drawing, camera, size, at) else {
             self.note = Some(if self.brushing.preparing.busy() {
                 tr(GETTING_READY).to_string()
             } else if let Some(name) = self.without_uvs_at(drawing, camera, size, at) {
@@ -1059,13 +1062,7 @@ impl Workbench {
         let material = self.material_at(hit.id, slot);
         let material = self.own_for(hit.id, &material);
         let slots = self.slots_of(hit.id, &material);
-        let view = View {
-            view_projection: camera.view_projection(size),
-            size,
-            eye: camera.position,
-            forward: camera.forward(),
-            flat: camera.is_flat(),
-        };
+        let view = view_of(camera, size);
         let depth = DepthMap::of(&hit.surface, hit.model, &view);
         let mirror = self.mirroring().then(|| {
             let axis = self.attributes.brush.mirror_axis;
@@ -1445,6 +1442,7 @@ impl Workbench {
             fills: Vec::new(),
             tip: brush.tip,
             alignment: brush.alignment,
+            laying: paint::Laying::Along,
         };
         self.brushing.strokes += 1;
         self.brushing.session = Some(BrushSession {
@@ -1456,6 +1454,9 @@ impl Workbench {
             last: at,
             since: None,
             step: None,
+            trail: paint::Trail::default(),
+            seed: 0,
+            scale: self.brushing.last_scale.unwrap_or((1.0, None)),
             key: STROKE_KEYS | self.brushing.strokes,
             record,
             strokes_before,
@@ -1521,17 +1522,55 @@ impl Workbench {
             }))
     }
 
-    /// Dabs from the stroke's last place to `at`, then gives the layer to
-    /// the document.
+    /// Whether the stroke's first dab waits: its tip follows the stroke,
+    /// which hasn't gone far enough to say which way that is (a review
+    /// found every bristle stroke starting sideways).
+    fn first_dab_waits(&self, at: Vec2) -> bool {
+        self.brushing.session.as_ref().is_some_and(|s| {
+            self.attributes.brush.tool == PaintTool::Brush
+                && s.record.dabs.is_empty()
+                && !s.painted
+                && s.record.tip.follows_stroke()
+                && s.last.distance(at) < A_WAY
+        })
+    }
+
+    /// Lays the first dab if it still waits when the stroke ends: a tap.
+    fn lay_waiting_dab(&mut self) {
+        let Some(at) = self.brushing.session.as_ref().map(|s| s.last) else {
+            return;
+        };
+        if self.first_dab_waits(at) {
+            // Pressed as it was at the press: a pen being lifted has none.
+            let pressure = self.brushing.session.as_ref().and_then(|s| s.pressure);
+            self.stroke_on(at, pressure);
+        }
+    }
+
+    /// Carries the stroke on to `at`.
     fn stroke_to(&mut self, at: Vec2) {
+        if self.first_dab_waits(at) {
+            return;
+        }
+        let pressure = self.pen().map(|p| p.pressure);
+        self.stroke_on(at, pressure);
+    }
+
+    /// Dabs from the stroke's last place to `at`, the pen pressed by
+    /// `pressure` there, then gives the layer to the document.
+    fn stroke_on(&mut self, at: Vec2, pressure: Option<f32>) {
         let mut settings = self.attributes.brush;
         // Colour unticked: the realism channels only (no colour laid).
         settings.brush.color = self.attributes.stroke_colour();
-        let pressure = self.pen().map(|p| p.pressure);
         let Some(session) = self.brushing.session.as_mut() else {
             return;
         };
         let from = session.last;
+        // Laid on the surface or the texture, dabs are spaced along it
+        // (decision 0333); seen from the camera, across the screen.
+        let on_the_surface = matches!(session.place, StrokePlace::Model { .. })
+            && settings.tool == PaintTool::Brush
+            && settings.brush.alignment != paint::Alignment::Camera;
         let step = match &session.place {
             // Flat, the brush's size is known up front (texture widths,
             // shown `zoom` points a texture width).
@@ -1545,7 +1584,9 @@ impl Workbench {
             }
             StrokePlace::Model { .. } => session.step.unwrap_or(settings.brush.step()),
         };
-        let spots: Vec<(Vec2, Option<f32>)> =
+        let spots: Vec<(Vec2, Option<f32>)> = if on_the_surface {
+            Vec::new()
+        } else {
             paint::stroke::dabs_along(from, at, step, &mut session.since)
                 .into_iter()
                 .map(|spot| {
@@ -1556,13 +1597,11 @@ impl Workbench {
                     } else {
                         1.0
                     };
-                    let p = match (session.pressure, pressure) {
-                        (Some(a), Some(b)) => Some(a + (b - a) * t),
-                        (_, b) => b,
-                    };
-                    (spot, p)
+                    (spot, pressure_along(session.pressure, pressure, t))
                 })
-                .collect();
+                .collect()
+        };
+        let pressure_before = session.pressure;
         session.last = at;
         session.pressure = pressure;
         // Which way the stroke goes, for tips that follow it.
@@ -1574,6 +1613,9 @@ impl Workbench {
             (_, PaintTool::Fill) => fill_at(session, &settings, at),
             // Blend seams never starts a stroke (decision 0293).
             (_, PaintTool::Seams) => false,
+            (StrokePlace::Model { .. }, PaintTool::Brush) if on_the_surface => {
+                surface_dabs(session, &settings, (from, at), (pressure_before, pressure))
+            }
             (StrokePlace::Model { .. }, PaintTool::Brush) => model_dabs(session, &settings, &spots),
             (StrokePlace::Flat { .. }, PaintTool::Brush) => flat_dabs(session, &settings, &spots),
         };
@@ -1622,126 +1664,6 @@ impl Workbench {
     }
 }
 
-/// Paints `spots` (screen points in the stroke's view) on the model.
-/// Whether any dab landed.
-fn model_dabs(
-    session: &mut BrushSession,
-    settings: &BrushSettings,
-    spots: &[(Vec2, Option<f32>)],
-) -> bool {
-    let StrokePlace::Model {
-        slots,
-        surface,
-        model,
-        view,
-        depth,
-        camera,
-        size,
-        mirror,
-    } = &session.place
-    else {
-        return false;
-    };
-    let inverse = model.inverse();
-    let mut brush = settings.brush;
-    brush.kind = session.kind;
-    let mut painted = false;
-    // The frame's dabs, painted together after (decision 0188); smudge
-    // paints each at once, as it picks up what the last one laid.
-    let together = session.kind != BrushKind::Smudge;
-    let mut jobs = Vec::new();
-    session.seam_under = false;
-    for &(spot, pressure) in spots {
-        let ray = camera.ray_through(spot, *size);
-        let origin = inverse.transform_point3(ray.origin);
-        let direction = inverse.transform_vector3(ray.direction);
-        let Some((t, triangle)) = surface.hit(origin, direction) else {
-            continue;
-        };
-        let world = model.transform_point3(origin + direction * t);
-        let per_point = camera.world_per_pixel(world, *size).max(1e-6);
-        if session.kind == BrushKind::Smudge {
-            let uv = uv_at(&surface.triangles()[triangle], origin + direction * t);
-            pick_up(&mut session.canvas, uv);
-        }
-        let texels = paint::surface::texels_per_unit(
-            &surface.triangles()[triangle],
-            *model,
-            session.canvas.image().size() as f32,
-        );
-        let radius =
-            settings.screen_radius(per_point, texels) * settings.size_pressure.share(pressure);
-        let strength = settings.flow_pressure.share(pressure);
-        brush.radius = radius;
-        session.step = Some(brush.step());
-        let scale = model
-            .to_scale_rotation_translation()
-            .0
-            .abs()
-            .max_element()
-            .max(1e-6);
-        // The dab, then its reflection on the other side (decision 0187):
-        // the reflected ray, seen by the reflected view on the same spot.
-        let mut sides = vec![(origin + direction * t, view, depth)];
-        if let Some(mirror) = mirror {
-            let (o, d) = (
-                mirror.reflect.transform_point3(origin),
-                mirror.reflect.transform_vector3(direction),
-            );
-            if let Some((t, _)) = surface.hit(o, d) {
-                sides.push((o + d * t, &mirror.view, &mirror.depth));
-            }
-        }
-        for (local, view, depth) in sides {
-            let world = model.transform_point3(local);
-            // The seams near the dab readied first (decision 0294).
-            if session.kind == BrushKind::SeamBlend {
-                session.seam_under |= session
-                    .canvas
-                    .reach_seams(local, radius * per_point / scale);
-            }
-            let target = Target {
-                surface,
-                slots,
-                model: *model,
-                view,
-                depth: Some(depth),
-            };
-            let job = paint::DabJob {
-                target,
-                brush,
-                dab: Dab {
-                    screen: spot,
-                    world,
-                    radius,
-                    world_radius: radius * per_point,
-                    strength,
-                    angle: session.angle,
-                    seed: session.record.dabs.len() as u32,
-                },
-            };
-            if together {
-                jobs.push(job);
-            } else {
-                paint::paint_dabs(&mut session.canvas, &[job]);
-                paint_channels(&mut session.channels, &[job]);
-            }
-            session.record.dabs.push(paint::DabRecord {
-                at: local,
-                toward: inverse
-                    .transform_vector3(view.toward_camera(world))
-                    .normalize_or_zero(),
-                radius: radius * per_point / scale,
-                strength,
-            });
-        }
-        painted = true;
-    }
-    paint::paint_dabs(&mut session.canvas, &jobs);
-    paint_channels(&mut session.channels, &jobs);
-    painted
-}
-
 /// Paints `spots` (places on the texture times the zoom) flat on the
 /// texture. Whether any dab landed.
 fn flat_dabs(
@@ -1782,8 +1704,10 @@ fn flat_dabs(
             let centre = Vec2::new(size - centre.x, centre.y);
             sides.push((flipped, centre, std::f32::consts::PI - angle));
         }
-        for (uv, centre, angle) in sides {
-            let seed = session.record.dabs.len() as u32;
+        // Both sides have one number, so tips that scatter match.
+        let seed = session.seed;
+        session.seed += 1;
+        for (n, (uv, centre, angle)) in sides.into_iter().enumerate() {
             for (surface, slots) in targets {
                 paint::flat::paint_flat_dab_turned(
                     &mut session.canvas,
@@ -1807,10 +1731,10 @@ fn flat_dabs(
                     );
                 }
             }
-            session
-                .record
-                .dabs
-                .push(paint::DabRecord::flat(uv, radius, strength));
+            session.record.dabs.push(paint::DabRecord {
+                mirrored: n > 0,
+                ..paint::DabRecord::flat(uv, radius, strength).turned(angle)
+            });
         }
     }
     !spots.is_empty()

@@ -6,7 +6,7 @@ use crate::surface::PaintSurface;
 use mesh::PrimitiveKind;
 
 /// A right-handed view matrix looking from `eye` at `target`.
-fn look_at(eye: Vec3, target: Vec3, up: Vec3) -> Mat4 {
+pub(super) fn look_at(eye: Vec3, target: Vec3, up: Vec3) -> Mat4 {
     let f = (target - eye).normalize();
     let s = f.cross(up).normalize();
     let u = s.cross(f);
@@ -19,7 +19,7 @@ fn look_at(eye: Vec3, target: Vec3, up: Vec3) -> Mat4 {
 }
 
 /// A right-handed perspective (depth 0 to 1).
-fn perspective(fov_y: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
+pub(super) fn perspective(fov_y: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
     let h = 1.0 / (fov_y * 0.5).tan();
     let w = h / aspect;
     let r = far / (near - far);
@@ -47,13 +47,13 @@ fn front_view() -> View {
     }
 }
 
-fn cube() -> PaintSurface {
+pub(super) fn cube() -> PaintSurface {
     PaintSurface::of(&PrimitiveKind::Cube.standard().mesh())
 }
 
 /// Every painted texel's place in the texture (x, y), and the triangles'
 /// normals (by which side of the cube) they were painted through.
-fn painted(image: &Image) -> Vec<(u32, u32)> {
+pub(super) fn painted(image: &Image) -> Vec<(u32, u32)> {
     let mut out = Vec::new();
     for y in 0..image.size() {
         for x in 0..image.size() {
@@ -372,10 +372,13 @@ fn the_depth_map_sees_the_front() {
     let surface = cube();
     let view = front_view();
     let map = DepthMap::of(&surface, Mat4::IDENTITY, &view);
-    let (front, fd) = view.screen(Vec3::new(0.0, -50.0, 50.0)).unwrap();
-    let (_, bd) = view.screen(Vec3::new(0.0, 50.0, 50.0)).unwrap();
-    assert!(map.visible(front, fd));
-    assert!(!map.visible(front, bd), "the back is behind the front");
+    let (near, far) = (Vec3::new(0.0, -50.0, 50.0), Vec3::new(0.0, 50.0, 50.0));
+    let (front, _) = view.screen(near).unwrap();
+    assert!(map.visible(front, view.distance(near)));
+    assert!(
+        !map.visible(front, view.distance(far)),
+        "the back is behind the front"
+    );
 }
 
 /// Effect brushes on the canvas (decision 0186).
@@ -580,7 +583,7 @@ fn a_stroke_kept_to_rows_leaves_the_others_alone() {
 
 /// A camera looking at the cube's front from `degrees` off to the side
 /// (turned round the up axis), 400 cm away.
-fn side_view(degrees: f32) -> View {
+pub(super) fn side_view(degrees: f32) -> View {
     let a = degrees.to_radians();
     let target = Vec3::new(0.0, -50.0, 50.0);
     let eye = target + Vec3::new(a.sin(), -a.cos(), 0.0) * 400.0;
@@ -596,7 +599,7 @@ fn side_view(degrees: f32) -> View {
 
 /// A dab at `world`, `world_radius` across on the surface, its screen
 /// radius measured upright (along Z, which no side view shortens).
-fn dab_sized(view: &View, world: Vec3, world_radius: f32) -> Dab {
+pub(super) fn sized_on(view: &View, world: Vec3, world_radius: f32) -> Dab {
     let (screen, _) = view.screen(world).unwrap();
     let up = view.screen(world + Vec3::Z * world_radius).unwrap().0;
     Dab {
@@ -631,7 +634,7 @@ fn paint_aligned(view: &View, alignment: Alignment, at: Vec3, world_radius: f32)
         &mut canvas,
         &target,
         &brush,
-        &dab_sized(view, at, world_radius),
+        &sized_on(view, at, world_radius),
     );
     canvas.image().clone()
 }
@@ -654,7 +657,7 @@ fn stretch(image: &Image) -> f32 {
 }
 
 /// How many painted texels lie on the side of the cube facing `normal`.
-fn texels_on(image: &Image, normal: [i32; 3]) -> usize {
+pub(super) fn texels_on(image: &Image, normal: [i32; 3]) -> usize {
     texels_on_at_least(image, normal, 1)
 }
 

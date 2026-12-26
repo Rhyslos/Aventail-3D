@@ -19,10 +19,12 @@ use glam::{Mat4, Vec2, Vec3};
 use std::collections::BTreeSet;
 
 mod along;
+mod outline;
 mod ready;
 
-pub use ready::ReadyDabs;
+pub use outline::Outline;
 use ready::Ready;
+pub use ready::ReadyDabs;
 
 /// The camera a stroke is painted through.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -73,6 +75,11 @@ impl View {
         (world.w.abs() > 1e-12).then(|| world.truncate() / world.w)
     }
 
+    /// How far `world` is from the camera along the way it looks.
+    pub fn distance(&self, world: Vec3) -> f32 {
+        (world - self.eye).dot(self.forward)
+    }
+
     /// The way from `world` towards the camera (unit length).
     pub fn toward_camera(&self, world: Vec3) -> Vec3 {
         if self.flat {
@@ -91,11 +98,17 @@ pub struct DepthMap {
     height: usize,
     /// Map pixels per screen point.
     scale: f32,
+    /// How far along the camera's look the shape is at each spot, in
+    /// world units; infinite where there is none.
     depth: Vec<f32>,
     /// For each spot, the farthest depth among it and its neighbours
     /// (infinite if any of them is empty): what [`Self::visible`] tests
     /// against, worked out once (decision 0188).
     farthest: Vec<f32>,
+    /// How wide one of its spots is in the world: this much for each unit
+    /// of distance (0 for a flat view), and this much more.
+    spot: (f32, f32),
+    flat: bool,
 }
 
 /// Each spot's largest value among it and its eight neighbours on a
@@ -127,6 +140,15 @@ fn window_max(values: &[f32], width: usize, height: usize) -> Vec<f32> {
     out
 }
 
+/// How wide one of `width` spots across `view` is in the world: for each
+/// unit of distance, and besides.
+fn spot_size(view: &View, width: f32) -> (f32, f32) {
+    // Across the whole view, places go from -1 to 1.
+    let across = view.view_projection.row(0).truncate().length();
+    let size = 2.0 / (across * width.max(1.0)).max(1e-12);
+    if view.flat { (0.0, size) } else { (size, 0.0) }
+}
+
 /// The widest the depth map is made.
 const DEPTH_WIDTH: f32 = 1024.0;
 
@@ -142,13 +164,16 @@ impl DepthMap {
             scale,
             depth: vec![f32::INFINITY; width * height],
             farthest: Vec::new(),
+            spot: spot_size(view, width as f32),
+            flat: view.flat,
         };
         for t in surface.triangles() {
             let mut corners = [(Vec2::ZERO, 0.0f32); 3];
             let mut seen = true;
             for (k, p) in t.points.iter().enumerate() {
-                match view.screen(model.transform_point3(*p)) {
-                    Some((s, z)) => corners[k] = (s * scale, z),
+                let world = model.transform_point3(*p);
+                match view.screen(world) {
+                    Some((s, _)) => corners[k] = (s * scale, view.distance(world)),
                     None => seen = false,
                 }
             }
@@ -202,7 +227,18 @@ impl DepthMap {
                 if w.iter().any(|v| *v < -0.01) {
                     continue;
                 }
-                let z = w[0] * corners[0].1 + w[1] * corners[1].1 + w[2] * corners[2].1;
+                // On screen, one over the distance changes evenly across a
+                // triangle (in a flat view the distance itself does).
+                let mix = |d: [f32; 3]| w[0] * d[0] + w[1] * d[1] + w[2] * d[2];
+                let far = corners.map(|c| c.1);
+                let z = if self.flat {
+                    mix(far)
+                } else {
+                    1.0 / mix(far.map(|d| 1.0 / d))
+                };
+                if z.is_nan() {
+                    continue;
+                }
                 let at = y * self.width + x;
                 if z < self.depth[at] {
                     self.depth[at] = z;
@@ -211,9 +247,12 @@ impl DepthMap {
         }
     }
 
-    /// Whether a point at `screen` (in points) and `depth` is the nearest
-    /// thing there, give or take a little.
-    pub fn visible(&self, screen: Vec2, depth: f32) -> bool {
+    /// Whether a point at `screen` (in points) and `distance` along the
+    /// camera's look ([`View::distance`]) is the nearest thing there, give
+    /// or take one of the map's spots, as wide as it is in the world
+    /// there: a distance on the model, so a part a little behind another
+    /// is left alone however far away the camera is, and in flat views.
+    pub fn visible(&self, screen: Vec2, distance: f32) -> bool {
         let p = screen * self.scale;
         let (cx, cy) = (p.x.floor() as i64, p.y.floor() as i64);
         // The farthest of the neighbouring spots: the map is coarser than
@@ -225,7 +264,8 @@ impl DepthMap {
         } else {
             self.farthest_around(cx, cy)
         };
-        !farthest.is_finite() || depth <= farthest + 1e-4 + farthest.abs() * 1e-4
+        let slack = self.spot.0 * distance.abs() + self.spot.1;
+        !farthest.is_finite() || distance <= farthest + slack + distance.abs() * 1e-5
     }
 }
 
@@ -725,6 +765,8 @@ struct Piece {
     rows: (u32, u32),
     /// How it lies along the surface, for a dab measured there.
     lay: Option<along::Lay>,
+    /// How it fades where it turns from the camera.
+    fade: along::Fade,
 }
 
 /// One dab to paint: what on, with which brush, and where.
@@ -846,6 +888,13 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
         {
             continue;
         }
+        let fade = (!job.brush.paints_through()).then(|| match (job.laying, job.brush.alignment) {
+            (Laying::Straight, _) => along::Fade::Facets,
+            // Seen from the camera, turned surfaces take less, as they
+            // always did, but evenly round a curve (decision 0333).
+            (_, Alignment::Camera) => along::Fade::Turned(along::smooth(target, i, normal)),
+            _ => along::fade_of(target, i, &world, normal),
+        });
         // The triangle in texel space (row 0 at the top, where V is 1).
         let whole = t.uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
         // A triangle past the square (a trim strip running along its row,
@@ -878,6 +927,7 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> Vec<Piece> {
                 columns: (lo.x.floor() as u32, hi.x.ceil() as u32),
                 rows: (lo.y.floor() as u32, hi.y.ceil() as u32),
                 lay: None,
+                fade: fade.unwrap_or(along::Fade::None),
             });
         }
     }
@@ -969,6 +1019,17 @@ fn surface_frame(job: &DabJob<'_>, pieces: &[Piece], wrap: bool) -> Option<Frame
     let near = (dab.world_radius * 0.5).max(1e-4);
     let mut sum = Vec3::ZERO;
     let mut nearest: Option<(f32, Vec3)> = None;
+    if job.laying == Laying::Along {
+        let normal = along::facing(job, pieces)?;
+        let (across, down) = along::axes(job, normal)?;
+        return Some(Frame::Surface {
+            centre: dab.world,
+            normal,
+            across,
+            down,
+            wrap,
+        });
+    }
     for piece in pieces {
         let Some((_, gap)) = on_triangle(&piece.world, dab.world) else {
             continue;
@@ -1173,19 +1234,23 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
             let at = world[0] * weights[0] + world[1] * weights[1] + world[2] * weights[2];
             // How squarely the surface faces the camera (1 when painting
             // through): first, as it is the quickest way out.
-            let seen = match piece.lay {
-                _ if through => 1.0,
-                Some(along::Lay { smooth: None, .. }) => 1.0,
-                Some(along::Lay {
-                    smooth: Some(n), ..
-                }) => {
-                    let toward = target.view.toward_camera(at);
-                    let shaded = n[0] * weights[0] + n[1] * weights[1] + n[2] * weights[2];
-                    let facing = shaded.normalize_or_zero().dot(toward);
-                    along::share_seen(facing.min(piece.normal.dot(toward)))
+            let shaded = |n: [Vec3; 3]| {
+                let n = n[0] * weights[0] + n[1] * weights[1] + n[2] * weights[2];
+                let toward = target.view.toward_camera(at);
+                // A facet turned away can't be seen, however it is shaded.
+                if piece.normal.dot(toward) <= 0.0 {
+                    return 0.0;
                 }
-                // Surfaces seen edge on take less.
-                None => (piece.normal.dot(target.view.toward_camera(at)) / 0.2).min(1.0),
+                n.normalize_or_zero().dot(toward)
+            };
+            let seen = match piece.fade {
+                along::Fade::None => 1.0,
+                along::Fade::AtTheOutline(n) => along::share_seen(shaded(n)),
+                // Surfaces seen edge-on take less.
+                along::Fade::Turned(n) => (shaded(n) / 0.2).min(1.0),
+                along::Fade::Facets => {
+                    (piece.normal.dot(target.view.toward_camera(at)) / 0.2).min(1.0)
+                }
             };
             if seen <= 0.0 {
                 continue;
@@ -1211,7 +1276,7 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
             }
             if !through
                 && let Some(map) = target.depth
-                && !map.visible(screen, ndc.z)
+                && !map.visible(screen, target.view.distance(at))
             {
                 continue;
             }
@@ -1329,5 +1394,7 @@ pub fn dabs_along(from: Vec2, to: Vec2, step: f32, since: &mut Option<f32>) -> V
     out
 }
 
+#[cfg(test)]
+mod even_tests;
 #[cfg(test)]
 mod tests;

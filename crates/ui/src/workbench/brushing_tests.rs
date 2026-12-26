@@ -11,7 +11,7 @@ use glam::Vec3;
 type H = egui_kittest::Harness<'static, State>;
 
 /// Where `world` shows in the viewport, in window points.
-fn on_screen(harness: &H, world: Vec3) -> Pos2 {
+pub(super) fn on_screen(harness: &H, world: Vec3) -> Pos2 {
     let rect = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
     let size = glam::Vec2::new(rect.width(), rect.height());
     let at = camera(harness).project(world, size).unwrap();

@@ -250,11 +250,7 @@ mod tests {
         // Wrap is the standard, for the brush too (decision 0333).
         assert_eq!(Alignment::default(), Alignment::Wrap);
         assert_eq!(Brush::default().alignment, Alignment::Wrap);
-        assert!(
-            Alignment::ALL
-                .iter()
-                .all(|a| Alignment::SHOWN.contains(a))
-        );
+        assert!(Alignment::ALL.iter().all(|a| Alignment::SHOWN.contains(a)));
     }
 
     #[test]

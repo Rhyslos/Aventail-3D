@@ -39,7 +39,7 @@ impl std::fmt::Debug for ReadyDabs<'_> {
     }
 }
 
-fn ready<'a>(job: &'a DabJob<'a>, size: f32, unfolder: &mut Unfolder) -> Ready<'a> {
+pub(super) fn ready<'a>(job: &'a DabJob<'a>, size: f32, unfolder: &mut Unfolder) -> Ready<'a> {
     let brush = &job.brush;
     // Painting through reaches what lies behind too, which the surface
     // doesn't lead to: measured straight through space.
