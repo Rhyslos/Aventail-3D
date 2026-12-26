@@ -390,7 +390,7 @@ mod tests {
     #[test]
     fn broken_numbers_stop() {
         for gap in [0.0, f32::NAN, f32::INFINITY, 1e-30] {
-            let spots = go(&mut Trail::default(), 0.0, 50.0, &mut on(|x| Some(x), gap));
+            let spots = go(&mut Trail::default(), 0.0, 50.0, &mut on(Some, gap));
             assert!(spots.len() <= MOST);
         }
         assert!(

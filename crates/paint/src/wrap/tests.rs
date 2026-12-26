@@ -110,12 +110,8 @@ fn a_ball_measures_along_its_curve() {
     let on = |up: f32, round: f32| {
         let (s, c) = up.sin_cos();
         let way = Vec3::new(c * round.sin(), -c * round.cos(), s);
-        let (_, t) = surface
-            .hit(middle, way)
-            .map(|(d, t)| (d, t))
-            .map(|(d, _)| ((), middle + way * d))
-            .unwrap();
-        t
+        let (d, _) = surface.hit(middle, way).unwrap();
+        middle + way * d
     };
     let centre = on(0.3, 0.02);
     // A quarter of the way round and more: far past where the straight

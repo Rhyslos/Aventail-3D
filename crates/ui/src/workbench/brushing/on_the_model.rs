@@ -438,8 +438,10 @@ fn paint_spots(
             // The brush's middle beside the shape: beside it there too.
             let across = match surface.hit(o, d) {
                 Some((t, _)) => Some(o + d * t),
-                None => Some(mirror.reflect.transform_point3(found.local))
-                    .filter(|_| surface.hit(found.origin, found.direction).is_none()),
+                None => surface
+                    .hit(found.origin, found.direction)
+                    .is_none()
+                    .then(|| mirror.reflect.transform_point3(found.local)),
             };
             if let Some(across) = across {
                 let way = model.transform_vector3(

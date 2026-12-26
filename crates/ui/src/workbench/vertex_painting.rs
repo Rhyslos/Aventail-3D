@@ -437,11 +437,11 @@ impl VertexSession {
         {
             let t = &surface.triangles()[triangle];
             let face = FaceId::from_raw(t.face);
-            for k in 0..3 {
-                if distances[k] <= radius && t.normal.dot(eye - t.points[k]) > 0.0 {
+            for (k, distance) in distances.into_iter().enumerate() {
+                if distance <= radius && t.normal.dot(eye - t.points[k]) > 0.0 {
                     let corner = (face, VertexId::from_raw(t.corners[k]));
                     let least = corners.entry(corner).or_insert(f32::INFINITY);
-                    *least = least.min(distances[k]);
+                    *least = least.min(distance);
                 }
             }
         }

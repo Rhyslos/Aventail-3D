@@ -13,7 +13,7 @@
 //! box's corner): it is then laid out once for each, and each place takes
 //! the shortest. Where the surface spans more than a full turn round a
 //! corner, or at the rim of an open shape, the shortest way bends at that
-//! corner; [`Laid::distance`] goes round it.
+//! corner, and the distance goes round it.
 
 use crate::surface::{PaintSurface, closest_on_triangle};
 use glam::{Mat4, Vec2, Vec3};
