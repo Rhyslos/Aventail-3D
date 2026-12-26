@@ -38,17 +38,19 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 
 ## What it costs
 
-On the two-core test machine without a graphics card (release build, five strokes each, ranges). A frame while painting, in the middle of a stroke and the slowest, before and now:
+A frame while painting takes as long as it did. On the two-core test machine without a graphics card, release builds, both versions by turns, fifteen strokes each; a frame in the middle of a stroke, and the slowest:
 
 | Texture | Layers | Brush | Middle frame: before | now | Slowest frame: before | now |
 |---|---|---|---|---|---|---|
-| 2048 | 1 | 12 points | 2.4 to 2.7 ms | 2.5 to 2.9 ms | 3.6 to 5.2 ms | 3.4 to 4.4 ms |
-| 2048 | 1 | 60 points | 2.7 to 3.1 ms | 3.3 to 4.0 ms | 16 to 31 ms | 13 to 21 ms |
-| 2048 | 10 | 12 points | 3.7 to 4.7 ms | 4.2 to 5.7 ms | 6 to 13 ms | 6 to 16 ms |
-| 2048 | 10 | 60 points | 6.7 to 10.3 ms | 8.0 to 10.1 ms | 15 to 17 ms | 16 to 24 ms |
-| 4096 | 1 | 12 points | 5.4 to 6.0 ms | 6.2 to 7.2 ms | 8 to 11 ms | 10 to 11 ms |
-| 4096 | 1 | 60 points | 8.8 to 9.6 ms | 12.4 to 14.2 ms | 53 to 60 ms | 52 to 73 ms |
-| 4096 | 10 | 12 points | 10.2 to 13.4 ms | 12.0 to 15.0 ms | 16 to 26 ms | 20 to 29 ms |
-| 4096 | 10 | 60 points | 23 to 38 ms | 25 to 44 ms | 49 to 57 ms | 62 to 72 ms |
+| 2048 | 1 | 12 points | 2 to 3 ms | 2 to 3 ms | 3 to 5 ms | 3 to 4 ms |
+| 2048 | 1 | 60 points | 2 to 4 ms | 3 to 4 ms | 14 to 26 ms | 13 to 30 ms |
+| 2048 | 10 | 12 points | 3 to 5 ms | 3 to 5 ms | 6 to 15 ms | 5 to 14 ms |
+| 2048 | 10 | 60 points | 6 to 11 ms | 7 to 11 ms | 13 to 26 ms | 15 to 20 ms |
+| 4096 | 1 | 12 points | 5 to 7 ms | 6 to 7 ms | 8 to 12 ms | 9 to 12 ms |
+| 4096 | 1 | 60 points | 8 to 14 ms | 9 to 13 ms | 48 to 86 ms | 49 to 112 ms |
+| 4096 | 10 | 12 points | 10 to 14 ms | 10 to 15 ms | 16 to 30 ms | 16 to 36 ms |
+| 4096 | 10 | 60 points | 22 to 45 ms | 23 to 40 ms | 50 to 77 ms | 53 to 78 ms |
 
-Laying a tile over the material's colour takes about 6 µs, which a stroke now pays for each tile it touches: most where nothing had to be mixed before (one layer, a brush of 60 points on 4096: some 4 ms a frame more). Handing a whole picture with its smaller copies to the card went from 33 to 39 ms to 24 to 29 ms at 2048, and from about 142 to about 104 ms at 4096; a single tile takes as long as before, within what the machine varies by (0.05 to 0.12 ms).
+The heavy painting check (4096 pixels, 20 layers) comes out the same as before too, three runs each by turns: undo 76 to 81 ms (73 to 76 before), a brush as big as the cube at worst 142 to 152 ms (140 to 178 before), against a limit of 150 that the review already found missed now and then (round 3 of the overhaul takes it).
+
+Laying a tile takes 6 µs, or 15 where a UV piece's edge runs through it; one painted all over with nothing see-through is the mix's own and takes neither time nor memory. Handing a whole picture with its smaller copies to the card went from 33 to 39 ms to 24 to 29 ms at 2048, and from about 142 to about 104 ms at 4096; a single tile takes as long as before.
