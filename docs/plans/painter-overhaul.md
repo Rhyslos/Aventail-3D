@@ -11,7 +11,7 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 1 | Paint lands evenly on the model | Done, pull request 382: B1, B2, B7, B13, B14, B16, B23; decision 0333 |
 | 2 | True colours, and no lost paint | Done, pull request 383: R1 to R7, R10, R13, R15, R18, B19 to B22, B26; decisions 0334 to 0336 |
 | 3 | Strokes that follow the hand, mouse and pen | Built, pull request 384: B3 to B6, B8 to B12, B15, B17, B18, B24, B25; decision 0337 |
-| 3b | Quick strokes, big paintings | R8, R9, R11, R12, R14, R16, R17; the heavy painting check's one missed limit; the export's standard padding |
+| 3b | Quick strokes, big paintings | Built, pull request MMM: R8, R9, R11, R12, R14, R16, R17; the heavy painting check's one missed limit; the export's standard padding; decisions 0338 and 0339 |
 | 4 | Layers, and hidden things made easy to find | M1, M8, M11 to M20 |
 | 5 | Versions of the unwrap and its paint | See below |
 | 6 | Change colours at the end | M2 |

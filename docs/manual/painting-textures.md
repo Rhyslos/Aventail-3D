@@ -692,7 +692,7 @@ Painted textures follow the project's texture size: change it in **UV → Textur
 
 The app keeps every brush stroke and polygon fill you make, so it can **paint them again at the new size**: a layer painted only with the brush (paint and eraser) and the polygon fill comes out crisp at any size. That makes a good way of working: block in colours on a small texture, then raise the size and add detail.
 
-A painting of many strokes takes a while to paint again. That happens in the background, with its progress and a **Stop** in the status bar.
+A painting of many strokes takes a while to paint again. That happens in the background: the right end of the status bar shows how far it is. **Stop** leaves the texture the size it was.
 
 **Your painting stays what it was.** The app checks spot by spot that painting the strokes again gives what the layer shows now. Where it doesn't, that spot is resized as a picture instead: smaller, each pixel is the average of those it replaces; bigger, the paint is smoothly enlarged and softens a little. So a new size never puts paint where you had none, and never takes a detail away. Resized as a picture are:
 - the parts of a layer painted with **Alignment: Camera** that don't come out the same again, and spots something stood in front of;
@@ -705,14 +705,25 @@ A painting of many strokes takes a while to paint again. That happens in the bac
 
 ## Big textures and many layers
 
-Painting stays smooth on big textures: a 4K texture (4096 × 4096 pixels) with 20 layers paints, undoes and redoes without waiting. The app only works on the parts of the texture a stroke reaches, and shares the work out over all of your computer's processor cores, so a computer with more cores paints big brushes faster.
+Painting stays smooth on big textures: a 4K texture (4096 × 4096 pixels) with 20 layers paints, undoes and redoes without waiting, on its lowest layer as on its top one. The app only works on the parts of the texture a stroke reaches, and shares the work out over all of your computer's processor cores, so a computer with more cores paints big brushes faster.
 
 A few things still take a moment on very big textures:
 
 - **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it) or the material's own colour, every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
-- **A brush as big as the whole object** on a 4K texture reaches millions of pixels at once, so the first dab of such a stroke can take a fraction of a second. Smaller brushes start at once.
+- **A brush as big as the whole object** on a 4K texture reaches millions of pixels at once, so the first dab of such a stroke can take a fraction of a second, and its paint can show in two or three steps, one right after the other. Smaller brushes start at once.
 
 **Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Settings… → Undo**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
+
+### Paint nothing uses
+
+When you delete a painted object, its paint stays in the project, so that **Ctrl + Z** brings back both. The same goes for the paint of a material you gave up. It costs no time while you work, but it makes the project's file bigger.
+
+The Paint layers panel says so at its bottom when there is any: **Paint nothing uses**, with how many paintings and how big they are. Click it to see them by name.
+
+- **Leave it** if you may want it back. Giving an object a material of that name shows the paint again.
+- **Take it out** removes that painting from the project. **Ctrl + Z** brings it back, for as long as that step is in the undo history.
+
+The app never takes paint out by itself.
 
 ## Settings
 

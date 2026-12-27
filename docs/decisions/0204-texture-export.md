@@ -1,6 +1,6 @@
 # 0204. Texture export
 
-- **Status:** Accepted
+- **Status:** Accepted; since [0339](0339-more-padding-in-exports.md) the standard padding is 16
 - **Date:** 2026-10-28
 
 ## Problem
