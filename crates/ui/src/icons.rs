@@ -384,7 +384,7 @@ pub enum Icon {
 }
 
 /// Every icon, for tests and previews.
-pub const ALL: [Icon; 174] = [
+pub const ALL: [Icon; 179] = [
     Icon::Undo,
     Icon::Redo,
     Icon::PaintSelect,

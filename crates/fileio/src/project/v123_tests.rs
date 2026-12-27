@@ -93,7 +93,7 @@ fn stroke(kind: paint::BrushKind) -> Arc<StrokeRecord> {
 }
 
 /// Everything version 122 stores, with shapes laid on a layer and on a mask.
-/// (The version 123 sample is to hold this; it isn't written yet.)
+/// The version 123 sample holds exactly this.
 pub(super) fn rich_document_v123() -> Document {
     let mut doc = rich_document_v122();
     let mut set = (*painted(&doc)).clone();
@@ -146,8 +146,9 @@ fn a_file_saved_by_format_version_123_opens_with_its_shapes() {
     assert_eq!(versions_sum(&back), VERSIONS_SUM);
 }
 
-/// To be filled in from the sample when it is written: 0 is no real sum.
-const VERSIONS_SUM: u64 = 0;
+/// The sample's versions, their places and pixels as they were written (they
+/// are version 122's).
+const VERSIONS_SUM: u64 = 0x5e8c_1a9d_e244_6365;
 
 #[test]
 fn a_version_122_files_strokes_laid_no_shapes() {

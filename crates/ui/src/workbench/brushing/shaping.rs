@@ -372,7 +372,7 @@ fn fill(session: &mut BrushSession, settings: &BrushSettings, figure: &Figure) {
         kind: session.kind,
         ..settings.brush
     };
-    let mut lay = |session: &mut BrushSession, on: &FigureOn<'_>, figure: &Figure| {
+    let lay = |session: &mut BrushSession, on: &FigureOn<'_>, figure: &Figure| {
         let ready = (&figure.ready(), figure.bounds());
         paint_figure(&mut session.canvas, on, ready, &brush, brush.color);
         for (_, canvas, value) in &mut session.channels {
@@ -472,9 +472,8 @@ fn draw_round(
         session.trail = paint::Trail::default();
         session.since = None;
         let painted = std::mem::take(&mut session.painted);
-        for at in points {
-            session.go_on(&settings, at, None, None);
-        }
+        let points: Vec<Vec2> = points.collect();
+        session.go_evenly(&settings, &points, None, None);
         session.painted |= painted;
     }
     session.lay_waiting(&settings);

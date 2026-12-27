@@ -111,10 +111,61 @@ impl BrushSession {
         self.pressure = before;
         self.steady = before;
         let settings = self.own_settings(*settings);
-        self.go_on(&settings, to, now, tilt);
+        self.go_evenly(&settings, &[to], now, tilt);
         self.lay_waiting(&settings);
         self.follow = Follow::begin(to, now);
         self.line = Some(laid);
+    }
+
+    /// Goes on through `points`, its dabs spaced so that one lies at each
+    /// end: as far apart as the brush has them, give or take what makes a
+    /// whole number of gaps. (Seen from the camera, dabs keep their gap.)
+    pub(super) fn go_evenly(
+        &mut self,
+        settings: &BrushSettings,
+        points: &[Vec2],
+        pressure: Option<f32>,
+        tilt: Option<PenState>,
+    ) {
+        let gaps = match &self.place {
+            StrokePlace::Flat {
+                zoom, units_per_uv, ..
+            } => {
+                let size = self.canvas.image().size() as f32;
+                let mut brush = settings.brush;
+                brush.radius = settings.flat_radius(*zoom, *units_per_uv, Some(size)) * zoom;
+                let mut at = self.last;
+                let far = points.iter().map(|p| at.distance(std::mem::replace(&mut at, *p)));
+                far.sum::<f32>() / brush.step()
+            }
+            StrokePlace::Model { .. } if settings.brush.alignment == paint::Alignment::Camera => {
+                0.0
+            }
+            // Along the surface: gone over once to see.
+            StrokePlace::Model { .. } => {
+                let (last, before, steady) = (self.last, self.pressure, self.steady);
+                let (scale, angle, painted) = (self.scale, self.angle, self.painted);
+                let (waiting, to_give) = (self.waiting.len(), self.to_give);
+                for at in points {
+                    self.go_on(settings, *at, pressure, tilt);
+                }
+                let gaps = (self.waiting.len() - waiting) as f32 - 1.0 + self.trail.since();
+                self.waiting.truncate(waiting);
+                self.trail = paint::Trail::default();
+                (self.last, self.pressure, self.steady) = (last, before, steady);
+                (self.scale, self.angle, self.painted) = (scale, angle, painted);
+                self.to_give = to_give;
+                gaps
+            }
+        };
+        let mut even = *settings;
+        // (A hair less, so that the last isn't missed by a rounding.)
+        if gaps.is_finite() && gaps.round() >= 1.0 {
+            even.brush.spacing *= gaps / gaps.round() * 0.9999;
+        }
+        for at in points {
+            self.go_on(&even, *at, pressure, tilt);
+        }
     }
 
     /// The same with nothing painted yet.
@@ -370,10 +421,12 @@ impl Workbench {
         match trial {
             Ok(trial) => {
                 self.forget_where_to_paint();
+                self.brushing.line_note = None;
                 self.lay_trial(trial);
             }
             Err(why) => {
                 self.brushing.trial.clear();
+                self.brushing.line_refused = Some(why.clone());
                 self.note = Some(why);
             }
         }
@@ -461,7 +514,8 @@ impl Workbench {
         let said = std::mem::replace(&mut self.brushing.line_note, why.clone());
         if why.is_some() {
             self.note = why;
-        } else if said.is_some() && self.note == said {
+        } else if said.is_some() && self.note == said && self.brushing.line_refused != said {
+            // (What a click was answered with stays.)
             self.note = None;
         }
     }

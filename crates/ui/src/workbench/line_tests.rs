@@ -154,9 +154,9 @@ fn a_locked_line_is_level_upright_or_at_45_degrees_in_the_view() {
     let mut harness = painting();
     let a = front(&harness, -20.0, 50.0);
     for (by, way) in [
-        (egui::vec2(80.0, 13.0), egui::vec2(1.0, 0.0)),
-        (egui::vec2(-9.0, -60.0), egui::vec2(0.0, -1.0)),
-        (egui::vec2(50.0, -41.0), egui::vec2(1.0, -1.0)),
+        (egui::vec2(50.0, 9.0), egui::vec2(1.0, 0.0)),
+        (egui::vec2(-6.0, -34.0), egui::vec2(0.0, -1.0)),
+        (egui::vec2(34.0, -27.0), egui::vec2(1.0, -1.0)),
     ] {
         click(&mut harness, a, Modifiers::NONE);
         let count = strokes(&harness).len();
@@ -263,7 +263,7 @@ fn lines_in_the_uv_editor_lock_to_the_texture_s_own_ways() {
     let on_model = on_screen(&harness, Vec3::new(0.0, -50.0, 50.0));
     click(&mut harness, on_model, SHIFT);
     assert_eq!(strokes(&harness).len(), 2);
-    assert!(note(&harness).contains("UV Editor"));
+    assert!(note(&harness).contains("UV Editor"), "{}", note(&harness));
 }
 
 /// A pen's line is as wide as its stroke was, and grows as the pen presses
@@ -346,14 +346,15 @@ fn a_pen_line_is_even_and_grows_with_the_press() {
 /// navigation schemes: the view, the selection and the brush stay.
 #[test]
 fn the_locked_click_clashes_with_nothing() {
-    for scheme in tools::NavigationScheme::ALL {
+    for scheme in tools::Scheme::ALL {
         let mut harness = painting();
         harness
             .state_mut()
             .workbench
             .viewport
             .options_mut()
-            .navigation = scheme;
+            .navigation
+            .scheme = scheme;
         let a = front(&harness, -30.0, 50.0);
         click(&mut harness, a, Modifiers::NONE);
         let bench = &harness.state().workbench;

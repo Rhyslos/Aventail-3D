@@ -273,9 +273,6 @@ impl Workbench {
     pub(super) fn continue_stroke(&mut self, at: Vec2) {
         let (reach, pressure) = (self.string(), self.pen().map(|p| p.pressure));
         let fills = self.attributes.brush.tool == PaintTool::Fill;
-        let Some(session) = self.brushing.session.as_mut() else {
-            return;
-        };
         if fills {
             return self.stroke_to(at);
         }

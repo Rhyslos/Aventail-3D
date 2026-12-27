@@ -350,12 +350,11 @@ impl ReadyFigure {
         let smooth = t * t * (3.0 - 2.0 * t);
         let share = self.soft / (self.soft + wide);
         let cover = t + (smooth - t) * share;
-        // One thinner than a texel covers as much less of it.
-        let thin = 2.0 * self.thin / wide;
-        if thin < 1.0 && self.kind != Round::Edges {
-            cover * (thin / (0.5 + thin * 0.5))
-        } else {
+        // One thinner than a texel covers no more of it than it is wide.
+        if self.kind == Round::Edges {
             cover
+        } else {
+            cover.min(2.0 * self.thin / wide)
         }
     }
 }

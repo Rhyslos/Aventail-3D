@@ -464,7 +464,9 @@ impl Workbench {
             // The box and lasso masks (decision 0310).
             if self.masking_outline() || self.sculpting.outline.is_some() {
                 match event {
-                    BrushEvent::Begin(p) | BrushEvent::Line(p) => self.begin_mask_outline(&p),
+                    BrushEvent::Begin(p) | BrushEvent::Line(p) | BrushEvent::LockedLine(p) => {
+                        self.begin_mask_outline(&p);
+                    }
                     BrushEvent::Move(p) => self.continue_mask_outline(p.at),
                     BrushEvent::End => self.end_mask_outline(),
                     BrushEvent::Adjust { .. } | BrushEvent::Pen(_) => {}
@@ -473,7 +475,10 @@ impl Workbench {
             }
             match event {
                 BrushEvent::Begin(p) => self.begin_sculpt_stroke(&p, false),
-                BrushEvent::Line(p) => self.begin_sculpt_stroke(&p, true),
+                // (Only the paint page asks for locked ones.)
+                BrushEvent::Line(p) | BrushEvent::LockedLine(p) => {
+                    self.begin_sculpt_stroke(&p, true);
+                }
                 BrushEvent::Move(p) => self.continue_sculpt_stroke(p.at),
                 BrushEvent::End => self.end_sculpt_stroke(),
                 BrushEvent::Adjust { size, hardness, .. } => {

@@ -60,7 +60,9 @@ fn slanting() -> View {
 #[test]
 fn a_circle_is_as_big_on_the_texture_whatever_its_size() {
     let surface = cube();
-    for view in [front_view(), slanting()] {
+    // Seen aslant it goes over the cube's edges, where the pieces' edges are
+    // painted a little past, by a share of a texel: less on a bigger one.
+    for (view, past) in [(front_view(), 0.0), (slanting(), 6.0)] {
         let on = FigureOn::Model(Target {
             surface: &surface,
             slots: &[0],
@@ -73,7 +75,8 @@ fn a_circle_is_as_big_on_the_texture_whatever_its_size() {
         assert!(big > 0.002, "{big}");
         for size in [128, 256, 512] {
             let small = paint_on_it(&laid(&on, &figure, size, 1));
-            assert!((small - big).abs() / big < 0.02, "{size}: {small} {big}");
+            let most = 0.001 + past / size as f32;
+            assert!((small - big).abs() / big < most, "{size}: {small} {big}");
         }
     }
 }
@@ -201,8 +204,10 @@ fn a_flat_one_lies_on_the_pieces_only() {
         ..Default::default()
     };
     let image = laid(&on, &whole, 256, 1);
-    let shapes = [(&surface, &slots[..])];
-    let covered = crate::Coverage::of(shapes, 256);
+    let mut covered = crate::Coverage::new(256);
+    for t in surface.triangles() {
+        covered.add(t.uvs);
+    }
     for y in 0..256u32 {
         for x in 0..256 {
             if covered.at(i64::from(x), i64::from(y)) {

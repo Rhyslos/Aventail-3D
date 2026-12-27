@@ -35,6 +35,11 @@ fn figure(harness: &H) -> Figure {
     shaping.figure().expect("a shape waits").clone()
 }
 
+/// How many undo steps there are but the two making the scene.
+fn steps(harness: &H) -> usize {
+    harness.state().workbench.document().undo_steps() - 2
+}
+
 fn waits(harness: &H) -> bool {
     harness.state().workbench.brushing.shaping.waits()
 }
@@ -71,7 +76,7 @@ fn a_rectangle_waits_is_shown_as_paint_and_is_laid_with_enter_in_one_step() {
     drag(&mut harness, a, b);
     assert!(waits(&harness));
     let bench = &harness.state().workbench;
-    assert_eq!(bench.document().undo_steps(), 0, "nothing in the project");
+    assert_eq!(steps(&harness), 0, "nothing in the project");
     assert!(bench.document().scene().paint().set("Default").is_none());
     let before = shown(&harness).expect("a bare model shows it too");
     let sketch = bench.viewport.sketch().unwrap();
@@ -79,7 +84,7 @@ fn a_rectangle_waits_is_shown_as_paint_and_is_laid_with_enter_in_one_step() {
     enter(&mut harness);
     assert!(!waits(&harness));
     let bench = &harness.state().workbench;
-    assert_eq!(bench.document().undo_steps(), 1);
+    assert_eq!(steps(&harness), 1);
     assert_eq!(bench.document().undo_label(), Some("Paint a shape"));
     assert_eq!(shown(&harness), Some(before), "what was shown is laid");
     let kept = strokes(&harness);
@@ -110,7 +115,7 @@ fn esc_delete_and_undo_drop_it_and_leave_the_project_alone() {
         harness.run();
         assert!(!waits(&harness), "{key:?}");
         let bench = &harness.state().workbench;
-        assert_eq!(bench.document().undo_steps(), 0);
+        assert_eq!(steps(&harness), 0);
         assert_eq!(bench.mode, crate::palette::Mode::Paint, "still painting");
         assert!(bench.viewport.sketch().is_none());
         assert_eq!(shown(&harness), None);
@@ -308,7 +313,7 @@ fn an_outline_is_the_brush_s_own_and_both_uses_two_colours() {
         let near = |d: &paint::DabRecord| (d.at.x - x).hypot(d.at.z - z) < 4.0;
         assert!(kept[1].dabs.iter().any(near), "{x} {z}");
     }
-    assert_eq!(harness.state().workbench.document().undo_steps(), 1);
+    assert_eq!(steps(&harness), 1);
     // Only the outline: one stroke.
     let shape = &mut harness.state_mut().workbench.attributes.brush.shape;
     shape.lays = ShapeLays::Outline;
@@ -452,11 +457,11 @@ fn it_waits_where_it_is_while_the_view_is_turned() {
 #[test]
 fn another_tool_or_the_next_shape_lays_the_one_that_waits() {
     let mut harness = with(painting(), ShapeKind::Rectangle);
-    let (a, b) = (front(&harness, -40.0, 80.0), front(&harness, -10.0, 60.0));
-    let (c, d) = (front(&harness, 5.0, 40.0), front(&harness, 35.0, 15.0));
+    let (a, b) = (front(&harness, -48.0, 95.0), front(&harness, -30.0, 80.0));
+    let (c, d) = (front(&harness, 20.0, 35.0), front(&harness, 45.0, 8.0));
     drag(&mut harness, a, b);
     drag(&mut harness, c, d);
-    assert_eq!(strokes(&harness).len(), 1);
+    assert_eq!(strokes(&harness).len(), 1, "{}", note(&harness));
     assert!(waits(&harness), "and the next waits");
     // The smudge brush taken up: laid as it was shown.
     harness.key_press(Key::Num5);
@@ -509,7 +514,7 @@ fn a_shape_beside_the_model_says_so_and_waits() {
     );
     enter(&mut harness);
     assert!(waits(&harness));
-    assert_eq!(harness.state().workbench.document().undo_steps(), 0);
+    assert_eq!(steps(&harness), 0);
 }
 
 #[test]
@@ -518,7 +523,9 @@ fn a_new_texture_size_lays_shapes_and_lines_again_crisp() {
     let (a, b) = (front(&harness, -25.0, 70.0), front(&harness, 20.0, 40.0));
     drag(&mut harness, a, b);
     enter(&mut harness);
-    let doc = harness.state().workbench.document();
+    let doc = harness.state_mut().workbench.document_mut();
+    let cube = doc.scene().walk()[0].0;
+    doc.set_selection([cube]);
     let set = doc.scene().paint().set("Default").unwrap().clone();
     let surface = cube_surface(&harness);
     let shape = paint::follow::Shape {
@@ -561,15 +568,14 @@ fn command_search_and_the_buttons_find_every_kind() {
     for (button, count) in [("Drop it", 0), ("Lay it", 1)] {
         drag(&mut harness, a, b);
         let bar = harness.get_by_label("Brush bar").rect();
-        let at = harness
+        harness
             .query_all_by_label(button)
-            .map(|n| n.rect())
-            .find(|r| bar.contains_rect(*r))
+            .find(|n| bar.contains_rect(n.rect()))
             .expect("in the bar")
-            .center();
-        click(&mut harness, at, NONE);
-        assert!(!waits(&harness), "{button}");
-        assert_eq!(harness.state().workbench.document().undo_steps(), count);
+            .click();
+        harness.run();
+        assert!(!waits(&harness), "{button}: {}", note(&harness));
+        assert_eq!(steps(&harness), count);
     }
 }
 

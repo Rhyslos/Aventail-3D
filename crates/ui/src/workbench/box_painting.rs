@@ -231,7 +231,7 @@ impl Workbench {
                     self.pick_on_painting(p.at);
                 }
                 BrushEvent::Begin(p) => self.begin_box_stroke(p, None),
-                BrushEvent::Line(p) => {
+                BrushEvent::Line(p) | BrushEvent::LockedLine(p) => {
                     let from = self.brushing.box_last_end;
                     self.begin_box_stroke(p, from);
                 }

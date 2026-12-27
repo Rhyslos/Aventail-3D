@@ -160,6 +160,9 @@ pub(super) struct Brushing {
     last_ends: Vec<(usize, lines::LastEnd)>,
     /// What was last said of a line that can't be painted.
     line_note: Option<String>,
+    /// What a click for such a line was answered with, until something is
+    /// painted.
+    line_refused: Option<String>,
     /// The line or shape shown before it is painted, as paint
     /// ([decision 0350](../../../../docs/decisions/0350-clean-lines-and-shapes.md)).
     pub(super) trial: trying::Trials,
@@ -1160,6 +1163,10 @@ impl Workbench {
             OFF_THE_MODEL_FILL,
             GETTING_READY,
         ];
+        let refused = self.brushing.line_refused.take();
+        if refused.is_some() && self.note == refused {
+            self.note = None;
+        }
         if said.iter().any(|s| self.note.as_deref() == Some(tr(s))) {
             self.note = None;
         }

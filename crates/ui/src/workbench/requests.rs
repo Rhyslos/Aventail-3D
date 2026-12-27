@@ -184,13 +184,15 @@ impl Workbench {
         if !delete && !dissolve {
             return;
         }
+        // A shape that waits, or a corner of one, before a layer.
+        if self.mode == Mode::Paint && self.take_back_of_shape() {
+            return;
+        }
         match self.mode {
             Mode::Material => {
                 self.material
                     .delete_chosen(&mut self.document, !delete, &mut self.note);
             }
-            // A shape that waits, or a corner of one, before a layer.
-            Mode::Paint if self.take_back_of_shape() => {}
             Mode::Paint => {
                 self.paint_layers
                     .delete_chosen(ui.ctx(), &mut self.document, &mut self.note);
