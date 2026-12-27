@@ -215,11 +215,14 @@ pub(crate) fn kind_buttons(ui: &mut Ui, kind: &mut ShapeKind) {
 
 /// The Shapes tool's keys and clicks, as the Keys section lists them.
 const SHAPE_KEYS: &[(&str, &str)] = &[
-    ("Drag", crate::text!("Draw a shape")),
-    ("Enter", crate::text!("Lay the shape that waits")),
-    ("Esc", crate::text!("Drop it")),
+    (crate::text!("Drag"), crate::text!("Draw a shape")),
     (
-        "Ctrl + wheel",
+        crate::text!("Enter"),
+        crate::text!("Lay the shape that waits"),
+    ),
+    (crate::text!("Esc"), crate::text!("Drop it")),
+    (
+        crate::text!("Ctrl + wheel"),
         crate::text!("More or fewer copies in a row"),
     ),
 ];
