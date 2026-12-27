@@ -468,6 +468,15 @@ impl DrawingCache {
         )
     }
 
+    /// Mixes paint as the app does, some of it later ([`AT_ONCE`]), where
+    /// tests mix it all at once.
+    ///
+    /// [`AT_ONCE`]: crate::paint_view::AT_ONCE
+    #[cfg(test)]
+    pub(crate) fn mix_as_the_app_does(&mut self) {
+        self.composites.at_once = crate::paint_view::AT_ONCE;
+    }
+
     /// Whether nothing is worked out or being worked out (asleep, or
     /// never used).
     #[cfg(test)]

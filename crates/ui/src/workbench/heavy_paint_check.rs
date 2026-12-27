@@ -48,6 +48,15 @@ fn worked_set(size: u32, layers: usize) -> TextureSet {
     set
 }
 
+/// Paints on layer `index` from now on.
+fn choose_layer(harness: &mut H, index: usize) {
+    let bench = &mut harness.state_mut().workbench;
+    bench
+        .paint_layers
+        .choose("Default", vec![index], false);
+    step(harness);
+}
+
 /// A stroke across the cube's front with a brush of `radius` points,
 /// timing its start, each frame of it and its end against `target_ms`.
 fn timed_stroke(
@@ -91,6 +100,7 @@ fn heavy_paint_check() {
     let mut report = Report::default();
     let mut harness = painting();
     let cube = harness.state().workbench.document().scene().walk()[0].0;
+    (harness.state_mut().workbench.drawing).mix_as_the_app_does();
     let set = report.once(
         "Make the test texture set (not timed against users)",
         60_000,
@@ -165,12 +175,50 @@ fn heavy_paint_check() {
         ],
         [500, 150, 50],
     );
-    report.frames(&mut harness, "Undo a stroke", 150, 1, |h, _| {
-        h.state_mut().workbench.document_mut().undo();
-    });
-    report.frames(&mut harness, "Redo it", 150, 1, |h, _| {
-        h.state_mut().workbench.document_mut().redo();
-    });
+    for what in [
+        ["Undo a stroke", "Redo it"],
+        ["Undo a stroke on the lowest layer", "Redo that"],
+    ] {
+        report.frames(&mut harness, what[0], 150, 1, |h, _| {
+            h.state_mut().workbench.document_mut().undo();
+        });
+        report.frames(&mut harness, what[1], 150, 1, |h, _| {
+            h.state_mut().workbench.document_mut().redo();
+        });
+        if what[0] != "Undo a stroke" {
+            break;
+        }
+        // The same strokes on the lowest layer, under all the others (the
+        // painter's review found only the top one was checked, R8).
+        choose_layer(&mut harness, 0);
+        timed_stroke(
+            &mut harness,
+            &mut report,
+            60.0,
+            [
+                "Start a stroke on the lowest layer (60 points)",
+                "Paint there (each frame)",
+                "Finish that stroke",
+            ],
+            [150, 100, 50],
+        );
+        timed_stroke(
+            &mut harness,
+            &mut report,
+            200.0,
+            [
+                "Start a stroke there (200 points)",
+                "Paint there with it (each frame)",
+                "Finish that one",
+            ],
+            [500, 150, 50],
+        );
+        // (What waited for the next frames.)
+        for _ in 0..40 {
+            step(&mut harness);
+        }
+    }
+    choose_layer(&mut harness, layers - 1);
 
     // The history after many strokes: only the tiles each touched.
     for i in 0..20 {
@@ -193,7 +241,7 @@ fn heavy_paint_check() {
         "Heavy painting check: a {size} px texture set of {layers} layers"
     ));
     println!(
-        "The history's growth over 22 strokes: {:.0} MB (one full layer is {:.0} MB)",
+        "The history's growth over 24 strokes: {:.0} MB (one full layer is {:.0} MB)",
         history as f64 / 1e6,
         layer_bytes as f64 / 1e6
     );
