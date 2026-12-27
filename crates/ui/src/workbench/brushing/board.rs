@@ -6,8 +6,9 @@
 //! and every place on it is seen from the new view.
 
 use crate::components::ViewPointer;
+use crate::shape_handles::Shown;
 use crate::uv_editor::brushing::UvPointer;
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
 /// Where the pointer is.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,15 +30,6 @@ pub(super) enum Board {
     },
     /// The texture, in texture widths, down from the top.
     Texture,
-}
-
-/// Where a flat's place is shown.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Shown {
-    /// In the 3D views, at this place in the world.
-    World(Vec3),
-    /// In the UV Editor, at this place on the texture.
-    Uv(Vec2),
 }
 
 impl Board {
@@ -135,6 +127,7 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::Vec3;
 
     fn pointer(camera: tools::Camera, at: Vec2) -> Pointed {
         Pointed::View(ViewPointer {

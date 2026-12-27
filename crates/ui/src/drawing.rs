@@ -539,6 +539,8 @@ impl DrawingCache {
         }
         self.find_export_problems(document);
         let scene = document.scene();
+        // (With a line or shape tried out, before it is painted.)
+        let paint = &*guides.shown_in(scene.paint());
         let cutters = scene.cutters();
         // A level made by hand is drawn only while selected (being
         // edited), in its object's place (decision 0165).
@@ -581,7 +583,6 @@ impl DrawingCache {
             } else {
                 Vec::new()
             };
-            let paint = scene.paint();
             let textures = if paint.is_empty() {
                 Vec::new()
             } else {
@@ -751,10 +752,10 @@ impl DrawingCache {
             }
         }
         let version = self.summary.drawing.version + 1;
-        let on = painted.on_shapes(scene.paint(), &mut self.covers);
+        let on = painted.on_shapes(paint, &mut self.covers);
         // (Looked for only when something painted isn't drawn: hidden, or
         // left of an object deleted.)
-        let all_drawn = scene.paint().sets().all(|(m, _)| on.contains_key(m));
+        let all_drawn = paint.sets().all(|(m, _)| on.contains_key(m));
         let unused = if all_drawn {
             Vec::new()
         } else {
@@ -769,7 +770,7 @@ impl DrawingCache {
                 points: editing == Some(ElementKind::Points),
                 mirrors,
                 texture_size: scene.texture().size,
-                textures: self.composites.update(scene.paint(), guides, &on, &unused),
+                textures: self.composites.update(paint, guides, &on, &unused),
             }),
             all,
             selected,

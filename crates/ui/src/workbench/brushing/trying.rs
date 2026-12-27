@@ -10,6 +10,7 @@
 use super::{BrushSession, Workbench};
 use crate::attributes::BrushSettings;
 use crate::background::Task;
+use crate::drawing::SceneDrawing;
 use paint::TextureSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,9 +26,9 @@ const LAYING: Duration = Duration::from_secs(20);
 pub(super) struct TriedOf<T> {
     pub(super) what: T,
     pub(super) settings: BrushSettings,
-    /// How far the project was, and what was drawn.
+    /// How far the project was, and where which shapes stood.
     pub(super) revision: u64,
-    pub(super) drawing: u64,
+    pub(super) shapes: u64,
     /// The layer chosen, and what else decides where the paint goes.
     pub(super) on: (Option<String>, Option<paint::LayerPath>, bool),
 }
@@ -47,10 +48,15 @@ pub(super) struct Trial {
     pub(super) set: TextureSet,
 }
 
+/// The work that paints a trial.
+pub(super) type Painting = Box<dyn FnOnce(&mut BrushSession) + Send>;
+
 /// The trial shown, and the one being painted.
 #[derive(Debug, Default)]
 pub(in crate::workbench) struct Trials {
     done: Option<(TriedOf<Tried>, Trial)>,
+    /// The set of the one done, as the views show it, and its material.
+    shown: Option<(String, Arc<TextureSet>)>,
     under_way: Option<(TriedOf<Tried>, Task<Trial>)>,
     /// Why nothing can be painted, for the last one asked for.
     refused: Option<(TriedOf<Tried>, String)>,
@@ -92,7 +98,10 @@ impl Trials {
         // (One that went wrong is not tried again until something changes:
         // the lines round it still show.)
         match (of, done) {
-            (Some(of), Ok(trial)) => self.done = Some((of, trial)),
+            (Some(of), Ok(trial)) => {
+                self.done = Some((of, trial));
+                self.shown = None;
+            }
             (Some(of), Err(why)) => self.refused = Some((of, why)),
             (None, _) => {}
         }
@@ -101,6 +110,7 @@ impl Trials {
     /// Lets go of all of it.
     pub(in crate::workbench) fn clear(&mut self) {
         self.done = None;
+        self.shown = None;
         self.refused = None;
         if let Some((_, task)) = self.under_way.take() {
             task.watch().stop();
@@ -108,9 +118,23 @@ impl Trials {
     }
 }
 
+/// A number for the shapes shown and where they stand: another when one is
+/// changed, moved, hidden or shown.
+fn shapes_of(drawing: &SceneDrawing) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut sum = DefaultHasher::new();
+    for item in &drawing.items {
+        (item.id, Arc::as_ptr(&item.drawn) as usize, item.outline).hash(&mut sum);
+        for v in item.transform.to_cols_array() {
+            v.to_bits().hash(&mut sum);
+        }
+    }
+    sum.finish()
+}
+
 impl Workbench {
     /// What a trial of `what` is made of now.
-    pub(super) fn tried_of(&self, drawing: u64, what: Tried) -> TriedOf<Tried> {
+    pub(super) fn tried_of(&self, drawing: &SceneDrawing, what: Tried) -> TriedOf<Tried> {
         let material = self.paint_layers.material(&self.document);
         let path = material.as_deref().and_then(|m| {
             let set = self.document.scene().paint().set(m)?;
@@ -120,25 +144,24 @@ impl Workbench {
             what,
             settings: self.attributes.brush,
             revision: self.document.revision(),
-            drawing,
+            shapes: shapes_of(drawing),
             on: (material, path, self.paint_layers.editing_mask()),
         }
     }
 
-    /// Shows what `of` paints: made by `open` and then painted by `paint`
-    /// on a thread of its own. The trial before stays in sight until it is
+    /// Shows what `of` paints: `open` gives a stroke to paint it with, and
+    /// the work of painting it, done on a thread of its own. The trial before stays in sight until it is
     /// there. Why nothing can be painted, if so.
     pub(super) fn try_out(
         &mut self,
         of: TriedOf<Tried>,
-        open: impl FnOnce(&mut Self) -> Result<Trial, String>,
-        paint: impl FnOnce(&mut BrushSession) + Send + 'static,
+        open: impl FnOnce(&mut Self) -> Result<(Trial, Painting), String>,
     ) -> Option<String> {
         let trials = &mut self.brushing.trial;
         trials.collect(Duration::ZERO);
         // What was painted for another state of things isn't true now.
         if (trials.done.as_ref()).is_some_and(|(d, _)| {
-            d.revision != of.revision || d.on != of.on
+            d.revision != of.revision || d.on != of.on || d.shapes != of.shapes
         }) {
             trials.done = None;
         }
@@ -154,7 +177,7 @@ impl Workbench {
             return None;
         }
         match open(self) {
-            Ok(mut trial) => {
+            Ok((mut trial, paint)) => {
                 let task = Task::start(move || {
                     paint(&mut trial.session);
                     trial
@@ -180,6 +203,7 @@ impl Workbench {
             trials.collect(LAYING);
         }
         if trials.done.as_ref().is_some_and(|(d, _)| d == of) {
+            trials.shown = None;
             return trials.done.take().map(|(_, trial)| trial);
         }
         None
@@ -201,18 +225,22 @@ impl Workbench {
 
     /// The texture set of the trial shown, and its material, for the views.
     pub(in crate::workbench) fn show_trial(&mut self) {
-        let shown = match &mut self.brushing.trial.done {
+        let trials = &mut self.brushing.trial;
+        match &mut trials.done {
             Some((_, trial)) if trial.session.painted => {
-                let session = &mut trial.session;
-                let now = self.document.scene().paint().set(&session.material);
-                // (Its own idea of its layer stays: it isn't in the project.)
-                let own = session.own.clone();
-                let set = session.painted_into(now, false).map(Arc::new);
-                session.own = own;
-                set.map(|set| (session.material.clone(), set))
+                if trials.shown.is_none() {
+                    let session = &mut trial.session;
+                    let now = self.document.scene().paint().set(&session.material);
+                    // (Its own idea of its layer stays: it isn't in the
+                    // project.)
+                    let own = session.own.clone();
+                    let set = session.painted_into(now, false).map(Arc::new);
+                    session.own = own;
+                    trials.shown = set.map(|set| (session.material.clone(), set));
+                }
             }
-            _ => None,
-        };
-        self.bakes.guides.try_out(shown);
+            _ => trials.shown = None,
+        }
+        self.bakes.guides.try_out(trials.shown.as_ref());
     }
 }

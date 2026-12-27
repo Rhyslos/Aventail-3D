@@ -156,6 +156,8 @@ pub(super) struct Brushing {
     /// undo steps there were then: an undone line gives the end before it
     /// back.
     last_ends: Vec<(usize, lines::LastEnd)>,
+    /// What was last said of a line that can't be painted.
+    line_note: Option<String>,
     /// The line or shape shown before it is painted, as paint
     /// ([decision 0350](../../../../docs/decisions/0350-clean-lines-and-shapes.md)).
     pub(super) trial: trying::Trials,
@@ -921,10 +923,16 @@ impl Workbench {
             )));
         }
         self.feel_keys(ui);
+        // Enter lays the shape that waits (decision 0350).
+        if self.brushing.shaping.under_way() && pressed(ui, Key::Enter) {
+            let drawing = self.drawing.summary().drawing.clone();
+            self.finish_shape(&drawing);
+        }
         // Esc closing a menu or a pop-up only closes it.
         if self.brushing.session.is_none()
             && !egui::Popup::is_any_open(ui.ctx())
             && pressed(ui, Key::Escape)
+            && !self.drop_shape()
         {
             self.mode = Mode::Model;
         }

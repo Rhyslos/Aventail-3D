@@ -279,6 +279,12 @@ impl Workbench {
         if fills {
             return self.stroke_to(at);
         }
+        if self.holds_the_line(at, pressure) {
+            return;
+        }
+        let Some(session) = self.brushing.session.as_mut() else {
+            return;
+        };
         // Standing still and pressed harder: once more there.
         if session.follow.pointer == at {
             let brush = session.follow.brush;

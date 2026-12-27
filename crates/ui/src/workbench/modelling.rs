@@ -378,7 +378,9 @@ impl Workbench {
             (self.tool.has_wheel_count() && editing)
                     || self.script_count_live()
                     // Sculpt mode grows and shrinks the mask (decision 0310).
-                    || self.sculpt_wheel_live(),
+                    || self.sculpt_wheel_live()
+                    // How many shapes in a row (decision 0350).
+                    || self.shapes_on(),
         );
         self.viewport
             .set_drag_tool(self.tool.drags_anywhere() || pairing || self.edits_uvs_on_model());
@@ -493,7 +495,7 @@ impl Workbench {
     /// also on the last edit when the tool made it (the panel shows it as
     /// the Last edit then), as one undo step per notch.
     fn wheel_count(&mut self, steps: i32) {
-        if self.sculpt_wheel(steps) {
+        if self.sculpt_wheel(steps) || self.shape_wheel(steps) {
             return;
         }
         // A script command just run, whose header names a count: its

@@ -58,6 +58,7 @@ mod sculpt_tab;
 mod sculpt_tools;
 mod selecting;
 mod settings;
+mod shape_handles;
 mod shape_picker;
 pub mod splash;
 pub mod text;

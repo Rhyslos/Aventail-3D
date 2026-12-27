@@ -94,9 +94,16 @@ pub(crate) struct Guide {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Guides {
     pub(crate) revision: u64,
+    /// The same for the baked maps alone: those laid over a painting stay
+    /// as they are while something else here changes.
+    pub(crate) maps: u64,
     pub(crate) by_material: HashMap<String, Guide>,
     /// The material and layer.
     pub(crate) only: Option<(String, paint::LayerPath)>,
+    /// A material, and the texture set shown in place of the project's own:
+    /// with a line or a shape that isn't painted yet
+    /// ([decision 0350](../../../docs/decisions/0350-clean-lines-and-shapes.md)).
+    pub(crate) tried: Option<(String, Arc<TextureSet>)>,
 }
 
 impl Guides {
@@ -105,6 +112,33 @@ impl Guides {
         if self.only != layer {
             self.only = layer;
             self.revision += 1;
+        }
+    }
+
+    /// Shows `tried` in place of the set the project has for its material,
+    /// or what the project has.
+    pub(crate) fn try_out(&mut self, tried: Option<&(String, Arc<TextureSet>)>) {
+        let same = match (&self.tried, tried) {
+            (Some(a), Some(b)) => a.0 == b.0 && Arc::ptr_eq(&a.1, &b.1),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            self.tried = tried.cloned();
+            self.revision += 1;
+        }
+    }
+
+    /// The paintings as the views show them: `paint`, with what is tried
+    /// out in it.
+    pub(crate) fn shown_in<'a>(&self, paint: &'a PaintStore) -> std::borrow::Cow<'a, PaintStore> {
+        match &self.tried {
+            None => std::borrow::Cow::Borrowed(paint),
+            Some((material, set)) => {
+                let mut with = paint.clone();
+                with.put(material, Some(Arc::clone(set)));
+                std::borrow::Cow::Owned(with)
+            }
         }
     }
 }
@@ -429,7 +463,7 @@ impl Composites {
             let alone = (self.only.as_ref()).filter(|only| Arc::ptr_eq(&only.of, set));
             let wanted = Wanted {
                 set: Arc::clone(alone.map_or(set, |only| &only.set)),
-                guide: guide.map(|g| (guides.revision, g.clone())),
+                guide: guide.map(|g| (guides.maps, g.clone())),
                 colours: shapes.colours.clone(),
                 cover: shapes.cover.clone(),
             };

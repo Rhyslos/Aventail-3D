@@ -205,6 +205,21 @@ impl StrokeCanvas {
         }
     }
 
+    /// Takes away all the stroke has painted, to paint it anew.
+    pub fn begin_again(&mut self) {
+        self.out = self.base.clone();
+        self.coverage.iter_mut().for_each(|c| *c = None);
+        self.tints.iter_mut().for_each(|t| *t = None);
+        self.carried = Default::default();
+        self.dabs = 0;
+    }
+
+    /// Ends the stroke and begins another on what it painted.
+    pub fn go_on_from_here(&mut self) {
+        self.base = self.out.clone();
+        self.begin_again();
+    }
+
     /// Which way its stroke lands, and the stroke's own number.
     pub fn set_laying(&mut self, laying: Laying, seed: u32) {
         self.laying = laying;

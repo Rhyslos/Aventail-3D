@@ -189,6 +189,8 @@ impl Workbench {
                 self.material
                     .delete_chosen(&mut self.document, !delete, &mut self.note);
             }
+            // A shape that waits, or a corner of one, before a layer.
+            Mode::Paint if self.take_back_of_shape() => {}
             Mode::Paint => {
                 self.paint_layers
                     .delete_chosen(ui.ctx(), &mut self.document, &mut self.note);
@@ -243,6 +245,8 @@ impl Workbench {
                 DocRequest::Undo | DocRequest::Redo if self.document.is_held() => Some(
                     crate::trf!("Can't undo or redo now: {}.", scene::SceneError::Held),
                 ),
+                // What isn't painted yet is the newest there is.
+                DocRequest::Undo if self.take_back_of_shape() => continue,
                 DocRequest::Undo => Some(match self.undo_newest() {
                     Ok(Some(what)) => crate::trf!("Undone: {}.", what),
                     Ok(None) => tr("Nothing to undo.").into(),

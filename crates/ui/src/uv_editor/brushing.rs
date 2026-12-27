@@ -32,6 +32,8 @@ pub(super) struct UvBrush {
     /// drawn again, and whether it was this frame (decision 0337).
     pub(super) body: Option<(egui::Id, Rect)>,
     pub(super) read_early: bool,
+    /// A line or shape that isn't painted yet (decision 0350).
+    pub(super) sketch: Option<crate::shape_handles::Sketch>,
 }
 
 impl UvEditor {
@@ -77,6 +79,11 @@ impl UvEditor {
         self.brush.capture.set_shape(shape, angle);
     }
 
+    /// How many points a texture width is shown across.
+    pub(crate) fn zoom_now(&self) -> f32 {
+        self.zoom
+    }
+
     /// Whether a Ctrl + drag is changing the brush.
     pub(crate) fn adjusting_brush(&self) -> bool {
         self.brush.capture.adjusting()
@@ -103,7 +110,7 @@ impl UvEditor {
     /// it (the editor mustn't take it for moving the view).
     pub(super) fn brush_wants(&self, ui: &Ui, response: &Response) -> bool {
         self.brush.shown.is_some()
-            && (self.brush.capture.adjusting() || BrushCapture::wants(ui, response))
+            && (self.brush.capture.adjusting() || self.brush.capture.wants(ui, response))
     }
 
     /// Turns the mouse into brush events, in Paint mode.
@@ -135,6 +142,22 @@ impl UvEditor {
         }
     }
 
+    /// Draws `sketch` over the texture, or nothing (decision 0350).
+    pub(crate) fn set_sketch(&mut self, sketch: Option<crate::shape_handles::Sketch>) {
+        self.brush.sketch = sketch;
+    }
+
+    /// Whether Ctrl + Shift + press paints a locked line.
+    pub(crate) fn set_locked_lines(&mut self, on: bool) {
+        self.brush.capture.set_locked_lines(on);
+    }
+
+    /// The line or shape drawn over the texture.
+    #[cfg(test)]
+    pub(crate) fn sketch(&self) -> Option<&crate::shape_handles::Sketch> {
+        self.brush.sketch.as_ref()
+    }
+
     /// Draws the brush's circle under the mouse, in Paint mode.
     pub(super) fn paint_brush(&self, ui: &Ui, rect: Rect, response: &Response) {
         if let Some((radius, hardness)) = self.brush.shown
@@ -143,6 +166,12 @@ impl UvEditor {
             self.brush
                 .capture
                 .paint(ui, rect, response.hover_pos(), radius, hardness);
+        }
+        if let Some(sketch) = &self.brush.sketch {
+            sketch.paint(ui.painter(), rect, |place| match place {
+                crate::shape_handles::Shown::Uv(uv) => Some(self.to_screen(rect, uv)),
+                crate::shape_handles::Shown::World(_) => None,
+            });
         }
     }
 }
