@@ -198,7 +198,8 @@ fn show_landing(ui: &Ui, rows: &[RowAt], landing: &Landing) {
     if let Some(group) = rows.iter().find(|r| r.path == landing.spot.group) {
         let rect = group.rect.shrink(1.0);
         if landing.line.is_none() {
-            painter.rect_filled(rect, 3.0, accent.fill.gamma_multiply(0.45));
+            // (Its name stays easy to read.)
+            painter.rect_filled(rect, 3.0, accent.light.gamma_multiply(0.16));
         }
         painter.rect_stroke(rect, 3.0, stroke, egui::StrokeKind::Inside);
     }

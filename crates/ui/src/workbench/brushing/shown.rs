@@ -20,8 +20,11 @@ impl Workbench {
 
     /// The layer of `material` shown alone, if one is.
     pub(super) fn layer_alone_of(&self, material: &str) -> Option<LayerPath> {
-        let (on, path) = self.bakes.guides.only.as_ref()?;
-        (on == material).then(|| path.clone())
+        // (As the panel has it: a stroke may just have given the shape a
+        // material of its own.)
+        self.bakes.guides.only.as_ref()?;
+        let alone = self.paint_layers.alone()?;
+        (alone.material == material).then(|| alone.path.clone())
     }
 
     /// Why a stroke on `material` wouldn't be seen, and so isn't painted:

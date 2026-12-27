@@ -336,17 +336,29 @@ fn a_layer_is_dragged_among_200_smoothly() {
     let at = moved.iter().position(|l| l.name == "L199").unwrap();
     assert!(at < COUNT - 1, "it was moved, to {at}");
     settle(&mut harness);
-    harness.get_by_label("Hide L198").scroll_to_me();
-    settle(&mut harness);
-    report.frames(&mut harness, "Show only one of them", 150, 1, |h, _| {
-        let eye = h.get_by_label("Hide L198");
-        eye.click_modifiers(Modifiers::ALT);
-    });
-    settle(&mut harness);
-    report.frames(&mut harness, "Show all of them again", 150, 1, |h, _| {
-        h.get_by_label("Show all").click();
-    });
-    settle(&mut harness);
+    // (The eye of a row that is seen; press, then let go.)
+    let press = |h: &mut H, label: &str| {
+        let at = h.get_by_label(label).rect().center();
+        pointer(h, at, None, Modifiers::ALT);
+        step(h);
+        pointer(h, at, Some(true), Modifiers::ALT);
+        step(h);
+        at
+    };
+    for (what, label) in [
+        ("Show only one of them", "Hide L196"),
+        ("Show all of them again", "Show all"),
+    ] {
+        harness.get_by_label(label).scroll_to_me();
+        settle(&mut harness);
+        let at = press(&mut harness, label);
+        report.frames(&mut harness, what, 150, 1, |h, _| {
+            pointer(h, at, Some(false), Modifiers::ALT);
+        });
+        settle(&mut harness);
+        let alone = harness.state().workbench.paint_layers.alone().is_some();
+        assert_eq!(alone, label != "Show all", "{what}");
+    }
     let ok = report.print_titled("Heavy painting check: 200 layers of 4096 px in the list");
     assert!(ok, "some steps missed their targets (marked SLOW)");
 }

@@ -106,12 +106,8 @@ impl ColourPicker {
         with_palettes: bool,
     ) {
         if *colour != self.seen {
-            // Changed elsewhere (picked, a swatch, a key): follow it. The hex
-            // being typed gave it: go on typing it (three digits are a
-            // colour already).
-            let typed = self.hex_text.take();
+            // Changed elsewhere (picked, a swatch, a key): follow it.
             self.set_from(*colour);
-            self.hex_text = typed.filter(|t| from_hex(t) == Some(*colour));
         }
         section(ui, tr("Colour"));
         ui.horizontal(|ui| {
@@ -189,7 +185,9 @@ impl ColourPicker {
             v,
         ];
         self.seen = colour;
-        self.hex_text = None;
+        // The hex being typed may have given it: go on typing then (three
+        // digits are a colour already).
+        self.hex_text = (self.hex_text.take()).filter(|t| from_hex(t) == Some(colour));
     }
 
     /// The hue ring around the saturation and value square.
