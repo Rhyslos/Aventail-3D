@@ -44,7 +44,34 @@ impl UvFrame {
     }
 }
 
+/// How the editor's place is shared out with Unwrap History.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Arranged {
+    /// Working on the UVs, with the panel or without.
+    Working(bool),
+    /// Looking at a version.
+    Looking(super::comparing::Way),
+}
+
 impl UvEditor {
+    /// Called with the place the UVs are drawn in, before they are: when it
+    /// got another size because Unwrap History opened, closed or shows two
+    /// side by side, and the whole texture square was in sight, it is again.
+    pub(super) fn keep_square_in(&mut self, pane: Rect, arranged: Arranged) {
+        let was = self.arranged.replace((arranged, pane));
+        if let Some((before, old)) = was
+            && before != arranged
+        {
+            let near = old.expand(2.0);
+            if [Vec2::ZERO, Vec2::ONE]
+                .iter()
+                .all(|corner| near.contains(self.to_screen(old, *corner)))
+            {
+                self.fit(pane, Vec2::ZERO, Vec2::ONE);
+            }
+        }
+    }
+
     /// Asks for a frame on the next frame (from a menu).
     pub(crate) fn frame(&mut self, what: UvFrame) {
         self.frame_request = Some(what);
@@ -74,7 +101,7 @@ impl UvEditor {
         }
     }
 
-    pub(super) fn to_screen(&self, rect: Rect, uv: Vec2) -> Pos2 {
+    pub(crate) fn to_screen(&self, rect: Rect, uv: Vec2) -> Pos2 {
         self.view(rect).to_screen(uv)
     }
 

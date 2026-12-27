@@ -37,7 +37,7 @@ pub(crate) const ON_TOP: &str = crate::text!("On top");
 pub(crate) const BAKE_AGAIN: &str = crate::text!("Bake again");
 
 /// How wide the panel is, at least and at most.
-const WIDTH: std::ops::RangeInclusive<f32> = 200.0..=248.0;
+const WIDTH: std::ops::RangeInclusive<f32> = 228.0..=264.0;
 
 /// An editor at least this wide has the panel at its right; a narrower one
 /// below.
@@ -223,7 +223,7 @@ impl UvEditor {
             // Gone meanwhile (deleted, or undone): nothing to look at.
             self.history.stop_looking();
             ui.label(tr("This is how it is now. Click a version to look at it."));
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.add_enabled(false, egui::Button::new(tr(GO_BACK)))
                     .on_disabled_hover_text(tr("Click a version in the list first"));
                 if ui

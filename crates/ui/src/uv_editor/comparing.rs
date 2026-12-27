@@ -331,12 +331,26 @@ fn picture(
     let mix = paint::Composite::of(&set)?;
     let base = paint::laid::Base::of(colour);
     let laid = paint::laid::Paint::Colour(mix.image(), &base);
-    let laid = paint::Laid::of(laid, Some(&Arc::new(cover)))?;
+    let cover = Arc::new(cover);
+    let laid = paint::Laid::of(laid, Some(&cover))?;
     let mut step = 1;
     while set.size / step > most && step < paint::TILE {
         step *= 2;
     }
-    Some(whole(laid.image(), Show::Colour, step))
+    let mut out = whole(laid.image(), Show::Colour, step);
+    // What lies outside the pieces (paint left where they were before) shows
+    // on no model: it steps back, so that the pieces can be told.
+    let [across, down] = out.size;
+    for y in 0..down {
+        for x in 0..across {
+            let at = |v: usize| i64::from(step) * v as i64 + i64::from(step / 2);
+            if !cover.at(at(x), at(y)) {
+                let pixel = &mut out[(x, y)];
+                *pixel = pixel.lerp_to_gamma(theme::UV_SQUARE, 0.85);
+            }
+        }
+    }
+    Some(out)
 }
 
 impl Picture {
@@ -421,6 +435,7 @@ impl UvEditor {
             .or(panes.first())
             .copied();
         if let Some((pane, _)) = pane {
+            self.keep_square_in(pane, super::navigation::Arranged::Looking(comparing.way));
             self.frame_from_request(pane, &[], doc);
             self.navigate(ui, response, pane, navigation);
         }

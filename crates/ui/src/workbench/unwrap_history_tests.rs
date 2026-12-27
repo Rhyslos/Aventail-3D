@@ -643,11 +643,9 @@ fn the_panel_looks_at_a_version_and_stops_and_changes_nothing() {
     for way in [SIDE_BY_SIDE, ON_TOP] {
         harness.get_by_label(way).click();
         settle(&mut harness);
-        for x in 1..12 {
-            let at = egui::pos2(
-                rect.left() + rect.width() * x as f32 / 12.0,
-                rect.center().y - 40.0,
-            );
+        for n in 0..144 {
+            let part = egui::vec2((n % 12) as f32 / 12.0, (n / 12) as f32 / 12.0);
+            let at = rect.min + rect.size() * part;
             harness.hover_at(at);
             harness.run();
             harness.event(egui::Event::PointerButton {
@@ -699,6 +697,33 @@ fn the_panel_looks_at_a_version_and_stops_and_changes_nothing() {
         .click();
     settle(&mut harness);
     assert!(!w(&mut harness).uv_editor.only_looking());
+}
+
+#[test]
+fn the_whole_texture_stays_in_sight_beside_the_panel() {
+    let (mut harness, _) = in_the_uv_editor();
+    let square = |harness: &H| {
+        let editor = &harness.state().workbench.uv_editor;
+        let rect = editor.drawn().unwrap();
+        let corner = |uv: Vec2| editor.to_screen(rect, uv);
+        (
+            rect,
+            egui::Rect::from_two_pos(corner(Vec2::ZERO), corner(Vec2::ONE)),
+        )
+    };
+    let (rect, whole) = square(&harness);
+    assert!(rect.contains_rect(whole), "{rect:?} {whole:?}");
+    w(&mut harness).uv_editor.open_history(false);
+    settle(&mut harness);
+    let (wide, larger) = square(&harness);
+    assert!(wide.contains_rect(larger) && wide.width() > rect.width());
+    // A view of just a part stays where it is.
+    w(&mut harness).uv_editor.look_at(Vec2::splat(0.2), 5000.0);
+    settle(&mut harness);
+    w(&mut harness).uv_editor.open_history(true);
+    settle(&mut harness);
+    let (_, near) = square(&harness);
+    assert!((near.width() - 5000.0).abs() < 1.0, "{near:?}");
 }
 
 #[test]

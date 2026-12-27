@@ -90,6 +90,8 @@ pub(crate) struct UvEditor {
     zoom: f32,
     /// Whether the view has been fitted to the panel yet.
     fitted: bool,
+    /// How its place is shared with Unwrap History, and the UVs' part of it.
+    arranged: Option<(navigation::Arranged, Rect)>,
     /// Where it was drawn last frame, to tell whether the mouse is over it.
     rect: Option<Rect>,
     drag: Option<EditorDrag>,
@@ -195,6 +197,7 @@ impl Default for UvEditor {
             centre: Vec2::splat(0.5),
             zoom: 300.0,
             fitted: false,
+            arranged: None,
             rect: None,
             drag: None,
             cache: HashMap::new(),
@@ -684,6 +687,7 @@ impl UvEditor {
             self.brush.hover = None;
             return;
         }
+        self.keep_square_in(rect, navigation::Arranged::Working(panel.is_some()));
         let shapes = self.shapes(doc);
         self.frame_from_request(rect, &shapes, doc);
         // Ctrl + drag changes the paint brush instead of moving the view.
