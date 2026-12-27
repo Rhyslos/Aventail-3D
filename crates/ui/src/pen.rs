@@ -79,8 +79,10 @@ impl Tablet {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Way {
     last: Option<glam::Vec2>,
-    /// The way to the last place from the one before.
+    /// The way to the last place from the one before, and which way it was
+    /// going as it got there.
     came: glam::Vec2,
+    arrived: glam::Vec2,
 }
 
 impl Way {
@@ -92,6 +94,7 @@ impl Way {
         Self {
             last: Some(at),
             came: glam::Vec2::ZERO,
+            arrived: glam::Vec2::ZERO,
         }
     }
 
@@ -101,19 +104,30 @@ impl Way {
         let from = self.last.replace(to).unwrap_or(to);
         let came = std::mem::replace(&mut self.came, to - from);
         let (by, far) = (to - from, from.distance(to));
+        let arrived = std::mem::replace(&mut self.arrived, by);
         if !far.is_finite() || far < Self::NEAR {
             return vec![(to, 1.0)];
         }
-        // It leaves the last place the way it came there, unless it turned a
-        // corner, or came such a short way that the direction says little.
-        let turn = by.angle_to(came).abs().to_degrees();
+        // Between two places on a round way it turns half as much as from
+        // one stretch to the next, before and after each: so it leaves the
+        // last place the way it got there, and turns on as much to the next.
+        // Not where it turned a corner, or came such a short way that the
+        // direction says little.
+        let turned = came.angle_to(by);
+        let turn = turned.abs().to_degrees();
         let smooth = |v: f32| v.clamp(0.0, 1.0);
         let bend = if came == glam::Vec2::ZERO || !turn.is_finite() {
             0.0
         } else {
             smooth((75.0 - turn) / 30.0) * smooth((came.length() / far - 0.15) / 0.35)
         };
-        let leaves = by.lerp(came.normalize_or_zero() * far, bend);
+        let leaves = by.lerp(arrived.normalize_or_zero() * far, bend);
+        let arrives = if bend > 0.0 {
+            glam::Vec2::from_angle(turned * 0.5 * bend).rotate(by)
+        } else {
+            by
+        };
+        self.arrived = arrives;
         let count = (far / 4.0).ceil().clamp(1.0, 64.0) as u32;
         (1..=count)
             .map(|i| {
@@ -127,7 +141,7 @@ impl Way {
                 let at = from * (left * left * (1.0 + 2.0 * t))
                     + to * (t * t * (3.0 - 2.0 * t))
                     + leaves * (t * left * left)
-                    - by * (t * t * left);
+                    - arrives * (t * t * left);
                 (at, t)
             })
             .collect()
@@ -271,14 +285,14 @@ mod tests {
         for i in 1..24 {
             let points = way.on(place(i));
             assert_eq!(points.last(), Some(&(place(i), 1.0)));
-            if i > 1 {
+            if i > 2 {
                 for (p, _) in points {
                     off = off.max((p.length() - 100.0).abs());
                 }
             }
         }
         // Straight pieces would be 3.4 off.
-        assert!(off < 1.6, "{off}");
+        assert!(off < 0.9, "{off}");
     }
 
     #[test]
