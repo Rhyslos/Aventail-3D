@@ -49,7 +49,7 @@ fn stroke(tip: Tip, form: Form, picture: Option<Arc<Alpha>>) -> Arc<StrokeRecord
         through: false,
         dabs: vec![dab(-10.0), dab(-4.0)],
         fills: Vec::new(),
-            figures: Vec::new(),
+        figures: Vec::new(),
         tip,
         alignment: paint::Alignment::Wrap,
         laying: Laying::Fine,

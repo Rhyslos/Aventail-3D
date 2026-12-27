@@ -140,7 +140,11 @@ impl Shaping {
 fn stopped(turn: f32) -> f32 {
     let eighth = std::f32::consts::FRAC_PI_4;
     let near = (turn / eighth).round() * eighth;
-    if (turn - near).abs() < STOPS { near } else { turn }
+    if (turn - near).abs() < STOPS {
+        near
+    } else {
+        turn
+    }
 }
 
 /// The figure through `corners`, on their own flat.
@@ -238,7 +242,12 @@ impl OnBoard {
 
     /// The shape as it is with `grip`, taken hold of at `from` when it was
     /// `was`, pulled to `to`.
-    fn pulled(grip: Grip, was: &Figure, (from, to): (Vec2, Vec2), settings: &BrushSettings) -> Figure {
+    fn pulled(
+        grip: Grip,
+        was: &Figure,
+        (from, to): (Vec2, Vec2),
+        settings: &BrushSettings,
+    ) -> Figure {
         let mut now = was.clone();
         let by = to - from;
         match grip {
@@ -414,7 +423,10 @@ fn fill(session: &mut BrushSession, settings: &BrushSettings, figure: &Figure) {
         }
     }
     session.painted |= session.canvas.has_changed()
-        || session.channels.iter().any(|(_, canvas, _)| canvas.has_changed());
+        || session
+            .channels
+            .iter()
+            .any(|(_, canvas, _)| canvas.has_changed());
     session.record.figures.extend(kept);
 }
 
@@ -479,7 +491,8 @@ impl BrushSession {
         next.figures.clear();
         next.color = color;
         next.seed = next.seed.wrapping_add(1);
-        self.finished.push(std::mem::replace(&mut self.record, next));
+        self.finished
+            .push(std::mem::replace(&mut self.record, next));
         let seed = self.record.seed;
         self.canvas.set_laying(paint::Laying::Fine, seed);
         for (_, canvas, _) in &mut self.channels {
@@ -980,8 +993,7 @@ impl Workbench {
         // Its own texture first, if the object shares the standard material
         // (decision 0232).
         if let Board::View { camera, size, .. } = shape.board
-            && let Some((hit, material)) =
-                self.shape_lies_on(drawing, &shape, (&camera, size))
+            && let Some((hit, material)) = self.shape_lies_on(drawing, &shape, (&camera, size))
         {
             self.own_for(hit.id, &material);
         }
@@ -1128,8 +1140,7 @@ impl Workbench {
         let shown = |p: &Vec2| board.shown(*p);
         let over_first = pointed.is_some_and(|p| {
             let there = corners.first().and_then(|c| board.on_screen(*c, &p));
-            corners.len() >= 3
-                && there.is_some_and(|at| at.distance(Board::pointer_at(&p)) <= GRAB)
+            corners.len() >= 3 && there.is_some_and(|at| at.distance(Board::pointer_at(&p)) <= GRAB)
         });
         Some(Sketch {
             lines: vec![(line.iter().map(shown).collect(), Look::Thin)],

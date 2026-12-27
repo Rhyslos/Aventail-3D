@@ -54,12 +54,7 @@ const HALF: f32 = 4.5;
 impl Sketch {
     /// Draws it within `rect`, `at` giving where each place is on screen,
     /// if it is in this view.
-    pub(crate) fn paint(
-        &self,
-        painter: &Painter,
-        rect: Rect,
-        at: impl Fn(Shown) -> Option<Pos2>,
-    ) {
+    pub(crate) fn paint(&self, painter: &Painter, rect: Rect, at: impl Fn(Shown) -> Option<Pos2>) {
         let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
         let shadow = Color32::from_black_alpha(130);
         let light = Color32::from_white_alpha(225);

@@ -35,7 +35,7 @@ fn a_stroke() -> StrokeRecord {
             },
         ],
         fills: Vec::new(),
-            figures: Vec::new(),
+        figures: Vec::new(),
         tip: paint::Tip::Round,
         // The only way there was.
         alignment: paint::Alignment::Camera,

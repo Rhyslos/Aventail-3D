@@ -398,8 +398,7 @@ impl PanelViewer<'_> {
                 || (!matches!(
                     brush.tool,
                     crate::attributes::PaintTool::Fill | crate::attributes::PaintTool::Shapes
-                )
-                    && brush.brush.kind != paint::BrushKind::Paint)
+                ) && brush.brush.kind != paint::BrushKind::Paint)
             {
                 brush.tool = crate::attributes::PaintTool::Brush;
                 brush.brush.kind = paint::BrushKind::Paint;

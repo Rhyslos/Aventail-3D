@@ -191,7 +191,11 @@ fn a_line_that_cannot_be_painted_says_why_and_leaves_nothing() {
     };
     let beside = rect.right_center() - egui::vec2(12.0, 0.0);
     hover(&mut harness, beside, SHIFT);
-    assert!(note(&harness).contains("Point at the model"), "{}", note(&harness));
+    assert!(
+        note(&harness).contains("Point at the model"),
+        "{}",
+        note(&harness)
+    );
     click(&mut harness, beside, SHIFT);
     assert_eq!(strokes(&harness).len(), 1);
     assert!(note(&harness).contains("Point at the model"));
@@ -204,7 +208,11 @@ fn a_line_that_cannot_be_painted_says_why_and_leaves_nothing() {
     let middle = on_screen(&harness, Vec3::new(0.0, 0.0, 50.0));
     click(&mut harness, middle, SHIFT);
     assert_eq!(strokes(&harness).len(), 1, "{}", note(&harness));
-    assert!(note(&harness).contains("can't be seen from here"), "{}", note(&harness));
+    assert!(
+        note(&harness).contains("can't be seen from here"),
+        "{}",
+        note(&harness)
+    );
     // Without Shift, a stroke begins there.
     click(&mut harness, middle, Modifiers::NONE);
     assert_eq!(strokes(&harness).len(), 2);
@@ -282,7 +290,9 @@ fn a_pen_line_is_even_and_grows_with_the_press() {
         });
     };
     let to = |h: &mut H, p: f32| {
-        h.state_mut().workbench.set_tablet_readings(vec![pen(p).unwrap()], pen(p));
+        h.state_mut()
+            .workbench
+            .set_tablet_readings(vec![pen(p).unwrap()], pen(p));
     };
     harness.event(Event::PointerMoved(a));
     harness.step();
@@ -298,7 +308,12 @@ fn a_pen_line_is_even_and_grows_with_the_press() {
     to(&mut harness, 0.1);
     harness.event(Event::PointerMoved(a + egui::vec2(9.0, 0.0)));
     harness.step();
-    press(&mut harness, a + egui::vec2(9.0, 0.0), false, Modifiers::NONE);
+    press(
+        &mut harness,
+        a + egui::vec2(9.0, 0.0),
+        false,
+        Modifiers::NONE,
+    );
     harness.state_mut().workbench.set_tablet_pen(pen(0.0));
     harness.step();
     harness.event(Event::ModifiersChanged(SHIFT));
@@ -318,7 +333,11 @@ fn a_pen_line_is_even_and_grows_with_the_press() {
     assert_eq!(all.len(), 2, "one line, laid anew");
     let widths: Vec<f32> = all[1].dabs.iter().map(|d| d.radius).collect();
     let stroke = all[0].dabs.iter().map(|d| d.radius).fold(0.0, f32::max);
-    assert!((widths[0] / stroke - 1.0).abs() < 0.25, "{} {stroke}", widths[0]);
+    assert!(
+        (widths[0] / stroke - 1.0).abs() < 0.25,
+        "{} {stroke}",
+        widths[0]
+    );
     let last = widths[widths.len() - 1];
     assert!((last / stroke - 0.7 / 0.8).abs() < 0.12, "{last} {stroke}");
 }
@@ -329,7 +348,12 @@ fn a_pen_line_is_even_and_grows_with_the_press() {
 fn the_locked_click_clashes_with_nothing() {
     for scheme in tools::NavigationScheme::ALL {
         let mut harness = painting();
-        harness.state_mut().workbench.viewport.options_mut().navigation = scheme;
+        harness
+            .state_mut()
+            .workbench
+            .viewport
+            .options_mut()
+            .navigation = scheme;
         let a = front(&harness, -30.0, 50.0);
         click(&mut harness, a, Modifiers::NONE);
         let bench = &harness.state().workbench;

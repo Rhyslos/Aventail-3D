@@ -476,7 +476,7 @@ fn a_stroke_painted_again_is_the_stroke() {
                     })
                     .collect(),
                 fills: Vec::new(),
-            figures: Vec::new(),
+                figures: Vec::new(),
                 tip,
                 alignment,
                 laying: Laying::Along,

@@ -2053,6 +2053,8 @@ mod uv_sets;
 mod uv_sets_tests;
 mod uv_texture;
 pub use recipes::AppRecipe;
+#[cfg(test)]
+mod line_tests;
 mod seam_preferences;
 mod seam_tools;
 #[cfg(test)]
@@ -2060,13 +2062,11 @@ mod seam_tools_tests;
 mod seams;
 #[cfg(test)]
 mod seams_tests;
+#[cfg(test)]
+mod shape_tests;
 mod shared_paint;
 #[cfg(test)]
 mod shared_paint_tests;
-#[cfg(test)]
-mod line_tests;
-#[cfg(test)]
-mod shape_tests;
 #[cfg(test)]
 mod shelf_tests;
 pub(crate) mod unwrap_history;

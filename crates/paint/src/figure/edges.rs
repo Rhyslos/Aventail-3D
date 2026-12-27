@@ -86,7 +86,12 @@ impl Edges {
                 let nearest = far.iter().copied().fold(f32::INFINITY, f32::min);
                 let within = nearest + corner * 2.0 * 1.001;
                 let from = near.len() as u32;
-                near.extend((0u32..).zip(&far).filter(|(_, d)| **d <= within).map(|(i, _)| i));
+                near.extend(
+                    (0u32..)
+                        .zip(&far)
+                        .filter(|(_, d)| **d <= within)
+                        .map(|(i, _)| i),
+                );
                 squares.push(Square {
                     from,
                     to: near.len() as u32,
@@ -175,7 +180,10 @@ mod tests {
                 let plain = plainly(&points, p);
                 let on_grid = p.cmpge(edges.lo).all()
                     && p.cmple(edges.lo + edges.square * ACROSS as f32).all();
-                assert!(far.signum() == plain.signum() || plain.abs() < 1e-3, "{p}: {far} {plain}");
+                assert!(
+                    far.signum() == plain.signum() || plain.abs() < 1e-3,
+                    "{p}: {far} {plain}"
+                );
                 if on_grid {
                     assert!((far - plain).abs() < 1e-3, "{p}: {far} {plain}");
                 }

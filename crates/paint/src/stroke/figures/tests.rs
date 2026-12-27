@@ -94,18 +94,34 @@ fn an_edge_on_the_model_is_one_texel_wide() {
         let mut widest = 0;
         for i in 0..512 {
             for across in [true, false] {
-                let at = |j: u32| if across { image.pixel(j, i) } else { image.pixel(i, j) };
+                let at = |j: u32| {
+                    if across {
+                        image.pixel(j, i)
+                    } else {
+                        image.pixel(i, j)
+                    }
+                };
                 let soft = |a: u8| a > 8 && a < 247;
                 // (Where the edge runs along the row it is long.)
                 let steep = |j: u32| {
-                    let beside = |k: u32| if across { image.pixel(j, k) } else { image.pixel(k, j) };
+                    let beside = |k: u32| {
+                        if across {
+                            image.pixel(j, k)
+                        } else {
+                            image.pixel(k, j)
+                        }
+                    };
                     let (up, down) = (beside(i.max(1) - 1)[3], beside((i + 1).min(511))[3]);
                     let (left, right) = (at(j.max(1) - 1)[3], at((j + 1).min(511))[3]);
                     left.abs_diff(right) > up.abs_diff(down)
                 };
                 let mut run = 0;
                 for j in 0..512 {
-                    run = if soft(at(j)[3]) && steep(j) { run + 1 } else { 0 };
+                    run = if soft(at(j)[3]) && steep(j) {
+                        run + 1
+                    } else {
+                        0
+                    };
                     widest = widest.max(run);
                 }
             }
@@ -259,7 +275,10 @@ fn a_kept_one_is_laid_again_the_same_and_as_clean_at_another_size() {
         assert!(!now.is_empty());
         let mut off = 0;
         for i in 0..size * size {
-            let (a, b) = (now.pixel(i % size, i / size), again.pixel(i % size, i / size));
+            let (a, b) = (
+                now.pixel(i % size, i / size),
+                again.pixel(i % size, i / size),
+            );
             off = off.max(a[3].abs_diff(b[3]));
         }
         assert!(off <= 3, "{size}: {off}");

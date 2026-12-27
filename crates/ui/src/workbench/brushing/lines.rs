@@ -13,8 +13,7 @@ use super::board::{Board, Pointed};
 use super::following::Follow;
 use super::trying::{Trial, Tried};
 use super::{
-    A_WAY, BrushSession, INSIDE_A_PIECE, StrokePlace, Workbench, drawn_mesh,
-    drawn_transform,
+    A_WAY, BrushSession, INSIDE_A_PIECE, StrokePlace, Workbench, drawn_mesh, drawn_transform,
 };
 use crate::PenState;
 use crate::attributes::{BrushSettings, PaintOn, PaintTool};
@@ -296,8 +295,7 @@ impl Workbench {
         let rim = Vec2::splat(self.attributes.brush.brush.radius.min(p.size.max_element()));
         let reach = (from.min(to) - rim, from.max(to) + rim);
         let view = (&p.camera, p.size);
-        let (place, begins) =
-            self.place_on(drawing, start, material.clone(), view, Some(reach));
+        let (place, begins) = self.place_on(drawing, start, material.clone(), view, Some(reach));
         let (session, set) = self.open_session(material, place, from, begins)?;
         let laid = Laid {
             ends: (from, to),

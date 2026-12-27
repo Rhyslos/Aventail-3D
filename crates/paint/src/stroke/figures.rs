@@ -146,7 +146,11 @@ fn on_texture(
     let mut pieces = Vec::new();
     let margin = Vec2::splat(2.0);
     let (lo, hi) = (bounds.0 * size - margin, bounds.1 * size + margin);
-    for t in surface.triangles().iter().filter(|t| slots.contains(&t.slot)) {
+    for t in surface
+        .triangles()
+        .iter()
+        .filter(|t| slots.contains(&t.slot))
+    {
         let whole = t.uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
         let least = whole[0].min(whole[1]).min(whole[2]);
         let most = whole[0].max(whole[1]).max(whole[2]);
@@ -160,7 +164,8 @@ fn on_texture(
             }
             // The figure lies where the piece does, and comes back onto the
             // texture with it.
-            let to_flat = Mat3::from_scale(Vec2::splat(1.0 / size)) * Mat3::from_translation(-shift);
+            let to_flat =
+                Mat3::from_scale(Vec2::splat(1.0 / size)) * Mat3::from_translation(-shift);
             let area = reached(&to_flat, bounds, &texel).and_then(|area| texels(area, size));
             let Some([columns, rows]) = area else {
                 continue;
@@ -194,9 +199,7 @@ fn on_model(target: &Target<'_>, bounds: (Vec2, Vec2), size: f32, through: bool)
             continue;
         }
         if clip.iter().all(|c| c.w > 1e-6) {
-            let seen = clip.map(|c| {
-                Vec2::new(c.x / c.w + 1.0, 1.0 - c.y / c.w) * 0.5 * view.size
-            });
+            let seen = clip.map(|c| Vec2::new(c.x / c.w + 1.0, 1.0 - c.y / c.w) * 0.5 * view.size);
             let least = seen[0].min(seen[1]).min(seen[2]);
             let most = seen[0].max(seen[1]).max(seen[2]);
             if !(least.cmple(hi).all() && most.cmpge(lo).all()) {
@@ -233,9 +236,7 @@ fn on_model(target: &Target<'_>, bounds: (Vec2, Vec2), size: f32, through: bool)
             // Each corner on the view, not divided yet: a texel's is the
             // same sum of them as its place on the shape.
             let half = view.size * 0.5;
-            let at = clip.map(|c| {
-                Vec3::new((c.x + c.w) * half.x, (c.w - c.y) * half.y, c.w)
-            });
+            let at = clip.map(|c| Vec3::new((c.x + c.w) * half.x, (c.w - c.y) * half.y, c.w));
             let (by_v, by_w) = (at[1] - at[0], at[2] - at[0]);
             let by = |k: usize| by_v * weights[0][k] + by_w * weights[1][k];
             let to_flat = Mat3::from_cols(by(0), by(1), by(2) + at[0]);

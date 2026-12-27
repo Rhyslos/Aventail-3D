@@ -66,14 +66,14 @@ pub use seam_blend::SeamBlend;
 pub use seam_brush::SeamBrushShape;
 pub use seams::SeamId;
 pub use set::{
-    Content, DabRecord, FigureRecord, FillRecord, Layer, MAX_GLOW_STRENGTH, Mask, PaintStore, StrokeRecord,
-    TextureSet,
+    Content, DabRecord, FigureRecord, FillRecord, Layer, MAX_GLOW_STRENGTH, Mask, PaintStore,
+    StrokeRecord, TextureSet,
 };
 pub use smart::{SmartKind, SmartMask};
 pub use stack::LayerPath;
 pub use stroke::{
-    Dab, DabJob, DepthMap, FigureOn, Outline, ReadyDabs, Source, Stencil, StrokeCanvas, Target, View,
-    paint_dab, paint_dabs, paint_figure,
+    Dab, DabJob, DepthMap, FigureOn, Outline, ReadyDabs, Source, Stencil, StrokeCanvas, Target,
+    View, paint_dab, paint_dabs, paint_figure,
 };
 pub use surface::PaintSurface;
 pub use tip::Tip;

@@ -139,7 +139,10 @@ impl Figure {
     pub fn bounds(&self) -> (Vec2, Vec2) {
         let mut lo = Vec2::splat(f32::INFINITY);
         let mut hi = Vec2::splat(f32::NEG_INFINITY);
-        for corner in [0, self.copies.max(1) - 1].map(|n| self.corners(n)).concat() {
+        for corner in [0, self.copies.max(1) - 1]
+            .map(|n| self.corners(n))
+            .concat()
+        {
             lo = lo.min(corner);
             hi = hi.max(corner);
         }
@@ -203,7 +206,8 @@ impl Figure {
     pub fn outline(&self, fine: f32) -> Vec<Stretch> {
         let mut round = self.around(fine);
         round.dedup_by(|a, b| a.distance_squared(*b) < 1e-12);
-        while round.len() > 1 && round.first().map(|p| p.distance(round[round.len() - 1])) < Some(1e-6)
+        while round.len() > 1
+            && round.first().map(|p| p.distance(round[round.len() - 1])) < Some(1e-6)
         {
             round.pop();
         }

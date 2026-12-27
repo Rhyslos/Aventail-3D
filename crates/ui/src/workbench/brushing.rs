@@ -1146,6 +1146,7 @@ impl Workbench {
             tr(OFF_THE_MODEL_FILL).to_string()
         } else {
             tr(OFF_THE_MODEL).to_string()
+        }
     }
 
     /// Stops saying where to paint, once something is.
@@ -1487,28 +1488,27 @@ impl Workbench {
         let erases = self.pen().is_some_and(|p| p.eraser)
             || self.attributes.brush.brush.kind == BrushKind::Erase;
         let mut new = None;
-        let layer =
-            match target {
-                Some(path) => path,
-                // The eraser on a fill, gradient or other made layer: a new
-                // empty layer would take the stroke and nothing would change.
-                None if erases => {
-                    return Err(tr(
-                        "Nothing to erase here: the eraser takes paint off a paint layer. Choose \
+        let layer = match target {
+            Some(path) => path,
+            // The eraser on a fill, gradient or other made layer: a new
+            // empty layer would take the stroke and nothing would change.
+            None if erases => {
+                return Err(tr(
+                    "Nothing to erase here: the eraser takes paint off a paint layer. Choose \
                          one in Paint layers, or lower this layer's opacity or paint its mask.",
-                    )
-                    .to_string());
+                )
+                .to_string());
+            }
+            None => {
+                let above = self.paint_layers.active(&material, &set);
+                let path = set.add_paint_layer(tr("Paint"), above.as_deref());
+                new = Some(above);
+                match path {
+                    Some(path) => path,
+                    None => return Err(String::new()),
                 }
-                None => {
-                    let above = self.paint_layers.active(&material, &set);
-                    let path = set.add_paint_layer(tr("Paint"), above.as_deref());
-                    new = Some(above);
-                    match path {
-                        Some(path) => path,
-                        None => return Err(String::new()),
-                    }
-                }
-            };
+            }
+        };
         let Some(chosen) = set.layer(&layer) else {
             return Err(String::new());
         };

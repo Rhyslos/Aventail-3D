@@ -771,7 +771,7 @@ mod tests {
                 through: false,
                 dabs: vec![paint::DabRecord::flat(glam::Vec2::ZERO, 0.1, 1.0); 100],
                 fills: Vec::new(),
-            figures: Vec::new(),
+                figures: Vec::new(),
                 tip: paint::Tip::Round,
                 alignment: Default::default(),
                 laying: Default::default(),

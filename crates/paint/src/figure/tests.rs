@@ -57,7 +57,11 @@ fn each_shape_covers_its_own_area_at_every_size_and_turn() {
             assert!(turned.is_valid());
             let covers = area(&turned, texel);
             let off = (covers - exact).abs() / exact;
-            assert!(off < 0.006, "{:?} {turn} {texel}: {covers} {exact}", figure.kind);
+            assert!(
+                off < 0.006,
+                "{:?} {turn} {texel}: {covers} {exact}",
+                figure.kind
+            );
         }
     }
 }
@@ -126,7 +130,11 @@ fn a_row_is_each_of_its_copies() {
     // Overlapping, as much as the outline round them all.
     row.step = Vec2::new(1.0, 0.0);
     let joined = one + 8.0 * 6.0;
-    assert!((area(&row, 0.5) - joined).abs() < 1.5, "{}", area(&row, 0.5));
+    assert!(
+        (area(&row, 0.5) - joined).abs() < 1.5,
+        "{}",
+        area(&row, 0.5)
+    );
     // On top of one another: one.
     row.step = Vec2::ZERO;
     assert!((area(&row, 0.5) - one).abs() < 0.5);

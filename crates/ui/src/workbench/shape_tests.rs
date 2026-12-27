@@ -145,7 +145,11 @@ fn the_handles_size_turn_and_move_it() {
     let top = at(moved.centre - Vec2::new(0.0, far));
     drag(&mut harness, top, at(moved.centre + Vec2::new(far, 1.0)));
     let turned = figure(&harness);
-    assert_eq!(turned.turn, std::f32::consts::FRAC_PI_2, "it stops at a quarter");
+    assert_eq!(
+        turned.turn,
+        std::f32::consts::FRAC_PI_2,
+        "it stops at a quarter"
+    );
     assert_eq!(turned.half, moved.half);
     // It is laid as it is.
     enter(&mut harness);
@@ -173,7 +177,10 @@ fn from_the_middle_and_with_even_sides() {
         middle + egui::vec2(45.0, 0.0),
     );
     let bigger = figure(&harness);
-    assert!((bigger.half - Vec2::splat(45.0)).length() < 0.2, "{bigger:?}");
+    assert!(
+        (bigger.half - Vec2::splat(45.0)).length() < 0.2,
+        "{bigger:?}"
+    );
     assert!(bigger.centre.distance(round.centre) < 1e-3);
 }
 
@@ -459,7 +466,10 @@ fn another_tool_or_the_next_shape_lays_the_one_that_waits() {
     assert_eq!(kept.len(), 2);
     assert_eq!(kept[1].kind, BrushKind::Paint);
     let brush = harness.state().workbench.attributes.brush;
-    assert_eq!((brush.tool, brush.brush.kind), (PaintTool::Brush, BrushKind::Smudge));
+    assert_eq!(
+        (brush.tool, brush.brush.kind),
+        (PaintTool::Brush, BrushKind::Smudge)
+    );
 }
 
 #[test]
@@ -468,7 +478,11 @@ fn a_shape_in_the_uv_editor_lies_flat_on_the_texture() {
     let t = cube_surface(&harness).triangles()[0];
     let middle = (t.uvs[0] + t.uvs[1] + t.uvs[2]) / 3.0;
     let a = on_editor(&harness, middle);
-    drag(&mut harness, a - egui::vec2(12.0, 8.0), a + egui::vec2(12.0, 8.0));
+    drag(
+        &mut harness,
+        a - egui::vec2(12.0, 8.0),
+        a + egui::vec2(12.0, 8.0),
+    );
     assert!(waits(&harness), "{}", note(&harness));
     assert!(harness.state().workbench.uv_editor.sketch().is_some());
     let round = figure(&harness);
@@ -488,7 +502,11 @@ fn a_shape_beside_the_model_says_so_and_waits() {
     let rect = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
     let at = rect.right_top() + egui::vec2(-60.0, 130.0);
     drag(&mut harness, at, at + egui::vec2(30.0, 30.0));
-    assert!(note(&harness).contains("beside the model"), "{}", note(&harness));
+    assert!(
+        note(&harness).contains("beside the model"),
+        "{}",
+        note(&harness)
+    );
     enter(&mut harness);
     assert!(waits(&harness));
     assert_eq!(harness.state().workbench.document().undo_steps(), 0);

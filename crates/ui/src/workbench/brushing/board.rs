@@ -75,8 +75,7 @@ impl Board {
                 let forward = camera.forward();
                 let ray = camera.ray_through(place, *size);
                 let on = camera.position + forward * *depth;
-                let far =
-                    (on - ray.origin).dot(forward) / ray.direction.dot(forward).max(1e-6);
+                let far = (on - ray.origin).dot(forward) / ray.direction.dot(forward).max(1e-6);
                 Shown::World(ray.origin + ray.direction * far)
             }
             Board::Texture => Shown::Uv(Vec2::new(place.x, 1.0 - place.y)),
@@ -88,9 +87,7 @@ impl Board {
     pub(super) fn on_screen(&self, place: Vec2, pointed: &Pointed) -> Option<Vec2> {
         match (self.shown(place), pointed) {
             (Shown::World(at), Pointed::View(p)) => p.camera.project(at, p.size),
-            (Shown::Uv(uv), Pointed::Texture(p)) => {
-                Some(Vec2::new(uv.x, -uv.y) * p.zoom)
-            }
+            (Shown::Uv(uv), Pointed::Texture(p)) => Some(Vec2::new(uv.x, -uv.y) * p.zoom),
             _ => None,
         }
     }
@@ -154,7 +151,9 @@ mod tests {
                 depth: 420.0,
             };
             for place in [Vec2::new(250.0, 200.0), Vec2::new(90.0, 310.0)] {
-                let at = board.on_screen(place, &pointer(turned, Vec2::ZERO)).unwrap();
+                let at = board
+                    .on_screen(place, &pointer(turned, Vec2::ZERO))
+                    .unwrap();
                 let back = board.place(&pointer(turned, at)).unwrap();
                 assert!(back.distance(place) < 0.05, "{place} {back}");
                 // Closer by, more points of the view to one of its own.

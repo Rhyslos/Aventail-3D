@@ -46,9 +46,9 @@ impl ShapeKind {
         match self {
             Self::Rectangle => tr("Drag from corner to corner: planks, panels, bands"),
             Self::Ellipse => tr("Drag from corner to corner: rivets, badges, rings"),
-            Self::Polygon => tr(
-                "Click corner after corner; click the first again, or press Enter, to close it",
-            ),
+            Self::Polygon => {
+                tr("Click corner after corner; click the first again, or press Enter, to close it")
+            }
             Self::Lasso => tr("Draw round it freehand; letting go closes it"),
         }
     }
@@ -173,7 +173,9 @@ pub(crate) fn waiting_buttons(ui: &mut Ui) -> Option<ShapeAsk> {
     }
     if ui
         .button(tr(DROP_IT))
-        .on_hover_text(tr("Take the shape that waits away; nothing is painted (Esc)"))
+        .on_hover_text(tr(
+            "Take the shape that waits away; nothing is painted (Esc)",
+        ))
         .clicked()
     {
         asked = Some(ShapeAsk::Drop);
@@ -186,8 +188,7 @@ pub(crate) fn kind_buttons(ui: &mut Ui, kind: &mut ShapeKind) {
     ui.spacing_mut().item_spacing.x = 3.0;
     for each in ShapeKind::ALL {
         let on = *kind == each;
-        let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::click());
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::click());
         response.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, on, each.name()));
         let fill = if on {
             theme::accent(ui.ctx()).colors().fill
@@ -217,7 +218,10 @@ const SHAPE_KEYS: &[(&str, &str)] = &[
     ("Drag", crate::text!("Draw a shape")),
     ("Enter", crate::text!("Lay the shape that waits")),
     ("Esc", crate::text!("Drop it")),
-    ("Ctrl + wheel", crate::text!("More or fewer copies in a row")),
+    (
+        "Ctrl + wheel",
+        crate::text!("More or fewer copies in a row"),
+    ),
 ];
 
 impl AttributesPanel {
@@ -277,7 +281,11 @@ impl AttributesPanel {
                 "attributes_shape_brush",
                 (egui::vec2(8.0, 6.0), 200.0),
                 |ui| {
-                    label(ui, tr("Size"), tr("How wide the brush is that draws the edge"));
+                    label(
+                        ui,
+                        tr("Size"),
+                        tr("How wide the brush is that draws the edge"),
+                    );
                     ui.horizontal(|ui| super::brush_rows::size_number(ui, settings));
                     ui.end_row();
                 },

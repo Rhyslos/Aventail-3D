@@ -885,8 +885,7 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
         let settle = |h: &mut H| {
             step(h);
             for _ in 0..400 {
-                if !h.state().workbench.drawing.busy()
-                    && !h.state().workbench.brushing.trial.busy()
+                if !h.state().workbench.drawing.busy() && !h.state().workbench.brushing.trial.busy()
                 {
                     break;
                 }
@@ -989,7 +988,12 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
             brush.brush.radius = 12.0;
             pointer(&mut harness, at(-reach, -reach), None, Modifiers::NONE);
             settle(&mut harness);
-            pointer(&mut harness, at(-reach, -reach), Some(true), Modifiers::NONE);
+            pointer(
+                &mut harness,
+                at(-reach, -reach),
+                Some(true),
+                Modifiers::NONE,
+            );
             step(&mut harness);
             report.frames(&mut harness, what[0], SHOWN_MS, 30, |h, i| {
                 let t = (i + 1) as f32 / 30.0;

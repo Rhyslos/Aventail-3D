@@ -134,7 +134,13 @@ pub(super) fn draw(pen: &mut Pen, icon: Icon) {
         Icon::PaintEllipse => pen.ellipse((12.0, 12.0), (9.0, 7.0)),
         Icon::PaintPolygon => {
             // Its corners marked.
-            let corners = [(4.0, 9.0), (13.0, 4.0), (20.0, 12.0), (15.0, 20.0), (6.0, 18.0)];
+            let corners = [
+                (4.0, 9.0),
+                (13.0, 4.0),
+                (20.0, 12.0),
+                (15.0, 20.0),
+                (6.0, 18.0),
+            ];
             pen.polygon(&corners);
             for corner in corners {
                 pen.disc(corner, 1.8, Paint::Solid);
