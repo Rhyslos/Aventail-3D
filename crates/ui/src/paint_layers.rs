@@ -78,7 +78,7 @@ pub(crate) struct PaintLayersPanel {
     dragged: Option<dragging::Dragged>,
     /// A layer to bring into sight in the list.
     scroll_to: Option<LayerPath>,
-    /// + Picture… was clicked: the workbench asks for a file for this
+    /// Picture… in ··· was clicked: the workbench asks for a file for this
     /// material.
     pub(crate) picture_asked: Option<String>,
     /// The Bakes section (decision 0192), filled in by the workbench.
