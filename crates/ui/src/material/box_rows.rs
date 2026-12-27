@@ -522,7 +522,7 @@ pub(crate) fn setting_row(
 /// A gradient's editor: the gradient drawn as a strip, then each colour
 /// with where it sits (0 at the left, 1 at the right) and a button to
 /// take it out, and a button to add one. The changed gradient, if it was.
-fn gradient_editor(
+pub(crate) fn gradient_editor(
     ui: &mut Ui,
     key: &str,
     about: &str,

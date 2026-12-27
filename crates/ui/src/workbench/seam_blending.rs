@@ -721,7 +721,7 @@ fn images_of<'a>(layers: &'a [Layer], out: &mut Vec<&'a Image>) {
         match &layer.content {
             Content::Paint(image) => out.push(image),
             Content::Group(children) => images_of(children, out),
-            Content::Fill(_) => {}
+            Content::Fill(_) | Content::Change(_) => {}
         }
         if let Some(mask) = &layer.mask {
             out.push(&mask.image);

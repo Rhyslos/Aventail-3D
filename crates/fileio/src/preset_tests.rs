@@ -65,6 +65,35 @@ fn a_preset_is_made_at_the_size_it_is_loaded_into() {
 }
 
 #[test]
+fn a_colour_change_is_kept_whole_and_older_apps_are_told() {
+    let mut settings = paint::ColourChange {
+        warmth: 0.35,
+        run_on: true,
+        ..Default::default()
+    };
+    settings.swaps.push(paint::ColourSwap {
+        from: [200, 55, 50],
+        to: [50, 90, 180],
+    });
+    let mut layer = Layer::change("Warmer", settings);
+    layer.clipped = true;
+    let write = |layer: Layer| {
+        write_preset(&Preset::Style {
+            name: "Warmer".into(),
+            layer: Box::new(layer),
+        })
+    };
+    let text = write(Layer::group("Group", vec![layer.clone()]));
+    assert!(text.contains("\"format\": 2"), "{text}");
+    let Preset::Style { layer: read, .. } = read_preset(text.as_bytes(), 256).unwrap() else {
+        panic!("a style");
+    };
+    assert_eq!(read.children().unwrap()[0], layer);
+    // One without is still for every app.
+    assert!(write(painted(64)).contains("\"format\": 1"));
+}
+
+#[test]
 fn a_material_keeps_its_colour_and_layers() {
     let preset = Preset::Material {
         name: "Wood".into(),

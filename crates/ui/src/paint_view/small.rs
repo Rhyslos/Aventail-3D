@@ -65,6 +65,7 @@ impl SmallCopies {
                     content: match &layer.content {
                         Content::Paint(image) => Content::Paint(self.image(&at, image, times)?),
                         Content::Fill(colour) => Content::Fill(*colour),
+                        Content::Change(change) => Content::Change(change.clone()),
                         Content::Group(children) => {
                             Content::Group(self.layers(children, times, &at)?)
                         }

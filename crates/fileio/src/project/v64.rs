@@ -106,6 +106,9 @@ pub(crate) struct LayerV64 {
     /// Whether its see-through part is locked (version 119).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) locked: bool,
+    /// A Colour change layer's settings (version 121): then `tiles` is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) change: Option<super::v121::ColourChangeV121>,
 }
 
 /// One painted tile.
@@ -272,6 +275,7 @@ pub(crate) fn layer_of(layer: &Layer) -> LayerV64 {
         graph: layer.graph.as_ref().map(super::v97::graph_fill_of),
         seam_blend: layer.seam_blend.as_ref().map(super::v111::seam_blend_of),
         locked: layer.locked,
+        change: layer.colour_change().map(super::v121::change_of),
     }
 }
 
@@ -308,8 +312,8 @@ pub(crate) fn with_paint(
     Ok(document.with_paint(paint))
 }
 
-/// A stored layer, checked: tiles out of place or twice, a fill or group
-/// with tiles, groups nested too deep, or an unknown blend mode, are
+/// A stored layer, checked: tiles out of place or twice, a fill, group or
+/// Colour change with tiles, a layer that is two of them, groups nested too deep, or an unknown blend mode, are
 /// refused.
 pub(crate) fn layer_from(layer: LayerV64, size: u32, depth: usize) -> Result<Layer, Problem> {
     let damaged = || -> Problem { tr("its painted textures are damaged").into() };
@@ -320,15 +324,22 @@ pub(crate) fn layer_from(layer: LayerV64, size: u32, depth: usize) -> Result<Lay
         )
         .into()
     })?;
-    let content = match (layer.fill, layer.children) {
-        (Some(_), Some(_)) => return Err(damaged()),
-        (Some(color), None) => {
+    let content = match (layer.fill, layer.children, layer.change) {
+        (None, None, Some(change)) => {
+            if !layer.tiles.is_empty() {
+                return Err(damaged());
+            }
+            let change = super::v121::change_from(change)?;
+            Content::Change(paint::SharedChange::new(change))
+        }
+        (_, _, Some(_)) | (Some(_), Some(_), None) => return Err(damaged()),
+        (Some(color), None, None) => {
             if !layer.tiles.is_empty() {
                 return Err(damaged());
             }
             Content::Fill(color)
         }
-        (None, Some(children)) => {
+        (None, Some(children), None) => {
             if !layer.tiles.is_empty() || depth + 1 >= paint::set::MAX_DEPTH {
                 return Err(damaged());
             }
@@ -338,7 +349,7 @@ pub(crate) fn layer_from(layer: LayerV64, size: u32, depth: usize) -> Result<Lay
             }
             Content::Group(out)
         }
-        (None, None) => {
+        (None, None, None) => {
             let image = image_from(layer.tiles, size)?;
             Content::Paint(image)
         }

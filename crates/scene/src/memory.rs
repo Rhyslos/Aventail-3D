@@ -505,6 +505,9 @@ fn side_by_side(a: &[paint::Layer], b: &[paint::Layer]) -> Option<usize> {
             (paint::Content::Paint(i), paint::Content::Paint(j)) => tiles_apart(i, j)?,
             (paint::Content::Group(c), paint::Content::Group(d)) => side_by_side(c, d)?,
             (paint::Content::Fill(_), paint::Content::Fill(_)) => 0,
+            (paint::Content::Change(c), paint::Content::Change(d)) => {
+                size_of_val(c.settings()) + size_of_val(d.settings())
+            }
             _ => return None,
         };
         total += match (&x.mask, &y.mask) {
@@ -602,6 +605,9 @@ impl PaintParts {
                 paint::Content::Paint(image) => self.add_image(image),
                 paint::Content::Group(children) => self.add(children),
                 paint::Content::Fill(_) => {}
+                paint::Content::Change(change) => {
+                    self.layers += size_of_val(change.settings());
+                }
             }
             for image in layer.channels.images() {
                 self.add_image(image);

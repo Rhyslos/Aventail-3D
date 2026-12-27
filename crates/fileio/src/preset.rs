@@ -23,7 +23,10 @@ pub const MAX_PRESET_FILE: u64 = 4 << 20;
 
 /// The version of the preset format written. Newer files are refused
 /// with a message rather than read wrongly.
-pub const PRESET_FORMAT: u32 = 1;
+///
+/// Format 2 is format 1 with Colour change layers (decision 0348). A file
+/// without one is still written as 1, so older apps read it.
+pub const PRESET_FORMAT: u32 = 2;
 
 /// The most brushes one file holds.
 pub const MAX_BRUSHES: usize = 200;
@@ -90,7 +93,7 @@ pub struct BrushRecipe {
 /// The file as stored.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct PresetFile {
-    /// [`PRESET_FORMAT`] when written.
+    /// What it needs to be read ([`PRESET_FORMAT`] at most).
     format: u32,
     /// What it holds.
     #[serde(flatten)]
@@ -154,6 +157,12 @@ fn strip(layer: &mut LayerV64) {
     }
 }
 
+/// Whether `layer`, or one in it, is a Colour change.
+fn has_change(layer: &LayerV64) -> bool {
+    let inside = layer.children.iter().flat_map(|c| c.0.iter());
+    layer.change.is_some() || inside.into_iter().any(has_change)
+}
+
 /// The text of a preset file holding `preset`.
 pub fn write_preset(preset: &Preset) -> String {
     let content = match preset {
@@ -174,8 +183,13 @@ pub fn write_preset(preset: &Preset) -> String {
             layers: Bounded(layers.iter().map(recipe_of).collect()),
         },
     };
+    let changes = match &content {
+        Stored::Brushes { .. } => false,
+        Stored::Style { layer, .. } => has_change(layer),
+        Stored::Material { layers, .. } => layers.0.iter().any(has_change),
+    };
     let file = PresetFile {
-        format: PRESET_FORMAT,
+        format: if changes { PRESET_FORMAT } else { 1 },
         content,
     };
     serde_json::to_string_pretty(&file).unwrap_or_default()

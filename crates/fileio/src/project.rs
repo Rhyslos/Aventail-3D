@@ -45,6 +45,7 @@ mod v117;
 mod v118;
 mod v12;
 mod v120;
+mod v121;
 mod v13;
 mod v14;
 mod v15;
@@ -381,7 +382,10 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 /// Version 120 (decision 0346) is version 119 with Unwrap History:
 /// versions of the unwrap with the painting on it, in place of layout
 /// snapshots (see `v120`).
-pub const FORMAT_VERSION: u32 = 120;
+///
+/// Version 121 (decision 0348) is version 120 with Colour change layers
+/// (see `v121`).
+pub const FORMAT_VERSION: u32 = 121;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -1391,6 +1395,8 @@ mod v118_tests;
 mod v119_tests;
 #[cfg(test)]
 mod v120_tests;
+#[cfg(test)]
+mod v121_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

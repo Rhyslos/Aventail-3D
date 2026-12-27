@@ -539,6 +539,9 @@ pub(crate) struct BrushTarget {
     pub(crate) texel: Option<f32>,
     /// The brush's radius on the surface there, in centimetres.
     pub(crate) radius: Option<f32>,
+    /// How the brush's colour is seen there, through the Colour changes over
+    /// the layer (decision 0348), if they change it.
+    pub(crate) seen: Option<paint::colour_change::Seen>,
 }
 
 impl AttributesPanel {
@@ -1123,6 +1126,29 @@ impl AttributesPanel {
                 .small()
                 .color(theme::TEXT_WEAK),
             );
+        }
+        if let Some(seen) = &target.seen {
+            let [r, g, b, _] = self.brush.brush.color;
+            ui.horizontal_wrapped(|ui| {
+                for (at, colour) in [[r, g, b], seen.colour].into_iter().enumerate() {
+                    if at == 1 {
+                        ui.label("→");
+                    }
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::vec2(22.0, 14.0), egui::Sense::hover());
+                    ui.painter()
+                        .rect_filled(rect, 2.0, super::colour_picker::to_color(colour));
+                }
+                ui.label(
+                    RichText::new(crate::trf!("Seen through {}", seen.by.join(", ")))
+                        .small()
+                        .color(theme::TEXT_WEAK),
+                )
+                .on_hover_text(tr(
+                    "The brush lays the colour you chose. A colour change over this layer shows \
+                     it like this; hide that layer with its eye to see your paint as it is",
+                ));
+            });
         }
         if let (Some(texel), Some(radius)) = (target.texel, target.radius)
             && radius < texel
