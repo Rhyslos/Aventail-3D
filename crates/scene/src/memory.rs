@@ -768,6 +768,8 @@ mod tests {
                 grain: 0.0,
                 seed: 0,
                 locked: false,
+                form: Default::default(),
+                picture: None,
             }));
         let stroke = paint_edit(&before, &stroked) - unchanged;
         assert!(stroke >= 100 * size_of::<paint::DabRecord>(), "{stroke}");

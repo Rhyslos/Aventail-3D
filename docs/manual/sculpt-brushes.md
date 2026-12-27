@@ -47,7 +47,7 @@ The pictures on the shelf show the surface from the side: dashed as it was, soli
 
 Grab, Elastic grab and Snake hook always follow the mouse, whatever the Stroke list says.
 
-**Alphas.** An [alpha](concepts.md#alpha) is a greyscale picture a brush stamps or drags: where it's white the brush works fully, where it's black not at all. Draw with the **Stones** alpha raises stones instead of a round lump; Clay strips with **Bark** lays bark. Pick one on the shelf's **Alphas** tab (the buttons at the shelf's top left switch between **Brushes** and **Alphas**) or in the brush bar's **Alpha** list; **None** goes back to a plain brush. The app comes with seven, made in code:
+**Alphas.** An [alpha](concepts.md#alpha) is a greyscale picture a brush stamps or drags: where it's white the brush works fully, where it's black not at all. Draw with the **Stones** alpha raises stones instead of a round lump; Clay strips with **Bark** lays bark. Pick one on the shelf's **Alphas** tab (the buttons at the shelf's top left switch between **Brushes** and **Alphas**) or in the brush bar's **Alpha** list; **None** goes back to a plain brush. The app comes with fifteen, made in code:
 
 | Alpha | Good for |
 |---|---|
@@ -58,8 +58,13 @@ Grab, Elastic grab and Snake hook always follow the mouse, whatever the Stroke l
 | **Rivets** | Metal plates, armour, chests |
 | **Cracks** | Stone, dry earth, old wood (hold Ctrl to dig them in) |
 | **Scallops** | Roof tiles, shells, feathers |
+| **Leaf**, **Grass** | One leaf, one tuft: plants, ivy, decoration |
+| **Chip**, **Crack** | One broken edge, one crack, placed where you want it (Drag a stamp) |
+| **Rivet** | One rivet's head, exactly where it goes |
+| **Weave** | Woven cloth |
+| **Splatter**, **Stipple** | Drops and dots: mud, rust, rough skin |
 
-To add your own, click **Add…** at the end of the Alphas tab and choose a picture (PNG, JPEG, TGA or BMP). Its light parts work, its dark and see-through parts don't; a colour picture is turned grey. It's kept in your **alpha library**, the same in every project, and pictures bigger than 1024 pixels are made smaller. Right-click one of yours to take it out. A damaged picture, or one black everywhere, is refused with the reason.
+To add your own, click **Add…** at the end of the Alphas tab and choose a picture (PNG, JPEG, TGA or BMP). Its light parts work, its dark and see-through parts don't; a colour picture is turned grey. It's kept in your **alpha library**, the same in every project and shared with the paint brush's [Tips tab](painting-textures.md#pictures-as-brush-tips), and pictures bigger than 1024 pixels are made smaller. Right-click one of yours to take it out. A damaged picture, or one black everywhere, is refused with the reason.
 
 The alpha lies flat on the surface under the brush. Its top points **up the view**; **Angle** in the Sculpt tab turns it, and **Follow the stroke** points its top the way the stroke goes instead (for scales or stitches running along a stroke). A stamp's top points the way you dragged.
 

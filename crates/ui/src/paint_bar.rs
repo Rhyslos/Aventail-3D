@@ -262,7 +262,7 @@ fn brush_list(
     response.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, tr(BRUSH_LIST_LABEL)));
     let at = response.rect.left_center() + vec2(14.0, 0.0);
     let shown = (settings.brush.kind, &settings.brush);
-    picture(ui, at, shown, settings.picture, (pictures, own));
+    picture(ui, at, shown, settings.picture, (&mut *pictures, own));
     Popup::from_toggle_button_response(&response)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .align(RectAlign::BOTTOM_START)
@@ -290,7 +290,7 @@ fn brush_list(
                         );
                         let at = row.rect.left_center() + vec2(14.0, 0.0);
                         let shown = (preset.kind(), &preset.brush());
-                        picture(ui, at, shown, preset.picture, (pictures, own));
+                        picture(ui, at, shown, preset.picture, (&mut *pictures, own));
                         if row.clicked() {
                             preset.apply(settings);
                             ui.close();

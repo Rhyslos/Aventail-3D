@@ -1,6 +1,6 @@
 # 0184. Brush feel: pen pressure, smoothing and lines
 
-- **Status:** Accepted; since [0337](0337-strokes-follow-the-hand.md) smoothing ends at the pointer, a stroke belongs to the pen or mouse that began it, and tilt is used
+- **Status:** Accepted; since [0337](0337-strokes-follow-the-hand.md) smoothing ends at the pointer, a stroke belongs to the pen or mouse that began it, and tilt is used; Ctrl + left drag turns the brush since [0349](0349-better-brushes.md)
 - **Date:** 2026-10-28
 
 ## Problem

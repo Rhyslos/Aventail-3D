@@ -277,7 +277,11 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 
 **Starting layout** — A ready-made set of layers for a material with none yet: Hand-painted or Realistic. See [Painting textures](painting-textures.md#starting-layouts).
 
-**Brush tip** — The shape each dab of a brush paints: round, chalk, bristle, dry brush or spatter. A stroke is many dabs in a row, so the tip gives the stroke its texture. See [Painting textures](painting-textures.md#choosing-a-brush).
+**Brush tip** — The shape each dab of a brush paints: round, square, chalk, bristle, dry brush, spatter, or a greyscale picture such as a leaf. A stroke is many dabs in a row, so the tip gives the stroke its texture. See [Painting textures](painting-textures.md#choosing-a-brush).
+
+<a id="flat-brush"></a>**Flat brush** — A brush wide one way and thin the other, like a house painter's. It leaves the broad, plain strokes many hand-painted textures are made of. See [Flat brushes](painting-textures.md#flat-brushes-and-turning-the-brush).
+
+<a id="dab"></a>**Dab** — One mark of a brush. A stroke is a row of them, close enough together to look like a line, or apart to look like leaves or rivets. **Spacing** sets how far apart.
 
 **Projection painting** — Painting a picture onto a model as if it were projected from the view: the picture lies over the screen, and the brush puts its colours on the surface beneath. See [Painting textures](painting-textures.md#projection-and-clone).
 

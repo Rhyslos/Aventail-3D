@@ -42,6 +42,8 @@ fn a_stroke() -> StrokeRecord {
         grain: 0.0,
         seed: 0,
         locked: false,
+        form: Default::default(),
+        picture: None,
     }
 }
 

@@ -436,6 +436,8 @@ fn a_seam_blend_stroke_resizes_its_layer_as_a_picture() {
         grain: 0.0,
         seed: 0,
         locked: false,
+        form: Default::default(),
+        picture: None,
     }));
     set.layers.push(layer);
     let bigger = crate::resize::resized(&set, SIZE * 2, &[]).unwrap();

@@ -14,8 +14,8 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 3b | Quick strokes, big paintings | Done, pull request 385: R8, R9, R11, R12, R14, R16, R17; the heavy painting check's one missed limit; the export's standard padding; decisions 0338 and 0339 |
 | 4 | Layers, and hidden things made easy to find | Done, pull request 386: M1, M8, M11 to M20; decisions 0340 to 0344 |
 | 5 | Unwrap History: versions of the unwrap and its paint | Built, pull request 388, see below; decisions 0346 and 0347 |
-| 6 | Change colours at the end | Built: M2, see below; decision 0348 |
-| 7 | Better brushes | M3 |
+| 6 | Change colours at the end | Built, pull request 389: M2, see below; decision 0348 |
+| 7 | Better brushes | Built: M3, see below; decision 0349 |
 | 8 | Clean lines and shapes | M4 |
 | 9 | Stencils and movable decals | Stencils (below), M5 |
 | 10 | Smaller additions | M6, M7, M9, M10; sharpening the finished picture, if he wants it (see round 6) |
@@ -55,6 +55,20 @@ Choices to review:
 3. Clipped to a layer with a blend mode, it changes that layer's own colours.
 4. It never changes the bare material, or the realism channels, the glow's colour included.
 5. Sharpening is left out: it needs the pixels round each one and the edges of the UV pieces, so it belongs in the finished picture, for every view and the export alike.
+
+## Better brushes (round 7, 27 December 2026)
+
+Flat and square brushes that turn, pictures as tips, dabs that vary, grain as a setting, and a shelf of ready brushes for hand painting ([decision 0349](../decisions/0349-better-brushes.md)). The drag he chose in the first plan is in: Ctrl + left drag up and down turns the brush.
+
+Choices to review:
+
+1. **Fourteen brushes that lay paint** on the shelf, beside the seven that change it. Splatter takes Spatter's place. Grass, cracks, stipple and sculpting's seven are on the Tips tab.
+2. **A Ctrl + left drag turns the brush or changes the flow, never both**, by which way it sets off.
+3. **Brushes turn with the stroke** as standard; they can stay as they are, or go with a leaning pen.
+4. **Random size and strength only go down** from the brush's own.
+5. **Taking up a picture from a round brush sets its dabs apart** (60% at least), or they would run into a line.
+
+Left out: dropping a picture file on the window (the app takes no dropped files yet), and turning by a pen's own twist.
 
 ## Export padding (27 December 2026)
 

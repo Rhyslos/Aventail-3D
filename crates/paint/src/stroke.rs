@@ -13,7 +13,7 @@
 //! when the stroke began, with the brush's flow.
 
 use crate::brush::{Alignment, Brush, BrushKind, Laying};
-use crate::form::{Stamp, tinted};
+use crate::form::Stamp;
 use crate::image::Image;
 use crate::surface::PaintSurface;
 use crate::tip::{TipDab, TipTexel};

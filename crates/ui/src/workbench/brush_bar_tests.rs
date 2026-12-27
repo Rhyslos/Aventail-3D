@@ -101,6 +101,8 @@ fn saved_brushes_out_of_range_are_left_out() {
         alignment: Some(paint::Alignment::Wrap.index()),
         size_curve: Some(1),
         flow_curve: None,
+        form: None,
+        picture: None,
         leaves_pressure: false,
     };
     let bad = BrushPreset {

@@ -514,7 +514,7 @@ impl BrushBar {
                     }
                     for (saved_at, preset) in &cards {
                         let chosen = preset.matches(settings);
-                        let card = card(ui, preset, chosen, (pictures, own));
+                        let card = card(ui, preset, chosen, (&mut *pictures, own));
                         if card.clicked() {
                             preset.apply(settings);
                         }

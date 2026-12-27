@@ -43,6 +43,8 @@ fn old_stroke(laying: Laying, alignment: Alignment, tip: Tip) -> Arc<StrokeRecor
         grain: 0.0,
         seed: 0,
         locked: false,
+        form: Default::default(),
+        picture: None,
     })
 }
 
@@ -73,7 +75,8 @@ fn strokes_from_before_come_out_as_they_were() {
     let mut told = WAS.iter();
     for laying in [Laying::Straight, Laying::Along] {
         for alignment in Alignment::ALL {
-            for tip in Tip::ALL {
+            // (The five there were then.)
+            for tip in Tip::ALL.into_iter().take(5) {
                 let stroke = old_stroke(laying, alignment, tip);
                 let now = measure(&repaint(&[stroke], 256, &shape).unwrap());
                 let was = told.next().copied().unwrap_or_default();

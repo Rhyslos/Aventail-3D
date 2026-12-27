@@ -9,7 +9,7 @@
 //! follows the stroke paints as wide as it is, whichever way it is pulled.
 //!
 //! The variation of a dab is worked out from the stroke's own number and
-//! the dab's ([`Vary::of`]), never kept: the same dabs come out when a
+//! the dab's, never kept: the same dabs come out when a
 //! stroke is painted again.
 //!
 //! A brush whose [`Form`] is the standard one, with one of the five tips

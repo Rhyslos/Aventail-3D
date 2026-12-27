@@ -684,3 +684,117 @@ fn versions_of_a_finished_painting_are_kept_beside_the_work() {
     crate::background::ANSWER_WAIT.set(Duration::from_secs(600));
     assert!(ok, "some steps missed their targets (marked SLOW)");
 }
+
+/// Pictures as tips and dabs that vary on a big painting (decision 0349): a
+/// 200-point leaf, and leaves of 60 points scattered two widths wide in
+/// colours of their own, beside the round brush of the same size. Prints a
+/// table and fails if a target is missed.
+#[test]
+#[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
+fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
+    use crate::brush_bar::built_in;
+    let number = |name: &str, standard: usize| {
+        let read = std::env::var(name).ok().and_then(|v| v.parse().ok());
+        read.unwrap_or(standard)
+    };
+    let size = number("HEAVY_TEXTURE", 4096) as u32;
+    let layers = number("HEAVY_LAYERS", 20);
+    let mut report = Report::default();
+    let mut harness = painting();
+    let cube = harness.state().workbench.document().scene().walk()[0].0;
+    (harness.state_mut().workbench.drawing).mix_as_the_app_does();
+    {
+        let doc = harness.state_mut().workbench.document_mut();
+        doc.set_selection([cube]);
+        let mut texture = doc.scene().texture();
+        texture.size = size;
+        doc.execute(scene::Command::SetTexture(texture)).unwrap();
+        doc.execute(scene::Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(worked_set(size, layers)),
+        })
+        .unwrap();
+    }
+    for _ in 0..40 {
+        step(&mut harness);
+    }
+    let take = |h: &mut H, name: &str, change: &dyn Fn(&mut crate::attributes::BrushSettings)| {
+        let settings = &mut h.state_mut().workbench.attributes.brush;
+        let preset = built_in().into_iter().find(|b| b.name == name);
+        preset.expect("a ready brush").apply(settings);
+        change(settings);
+        for _ in 0..40 {
+            step(h);
+        }
+    };
+    take(&mut harness, "Hard round", &|_| {});
+    timed_stroke(
+        &mut harness,
+        &mut report,
+        60.0,
+        [
+            "Hard round, 60 points: start",
+            "Paint with it (each frame)",
+            "Finish",
+        ],
+        [250, 100, 50],
+    );
+    take(&mut harness, "Leaves", &|s| {
+        s.brush.form.vary = Default::default();
+    });
+    timed_stroke(
+        &mut harness,
+        &mut report,
+        200.0,
+        [
+            "One leaf after another, 200 points: start",
+            "Paint with it (each frame)",
+            "Finish",
+        ],
+        PICTURE_MS,
+    );
+    // Close together: every texel read again and again.
+    take(&mut harness, "Leaves", &|s| {
+        s.brush.form.vary = Default::default();
+        s.brush.spacing = 0.1;
+    });
+    timed_stroke(
+        &mut harness,
+        &mut report,
+        200.0,
+        [
+            "The same, 10% apart: start",
+            "Paint with it (each frame)",
+            "Finish",
+        ],
+        PICTURE_MS,
+    );
+    take(&mut harness, "Leaves", &|s| {
+        s.brush.form.vary.place = paint::Vary::MOST_PLACE;
+        s.brush.spacing = 0.15;
+    });
+    timed_stroke(
+        &mut harness,
+        &mut report,
+        60.0,
+        [
+            "Scattered leaves in many colours, 60 points: start",
+            "Paint with them (each frame)",
+            "Finish",
+        ],
+        SCATTER_MS,
+    );
+    report.frames(&mut harness, "Undo that", 150, 1, |h, _| {
+        h.state_mut().workbench.document_mut().undo();
+    });
+    let ok = report.print_titled(&format!(
+        "Heavy painting check: picture tips and scatter, {size} px, {layers} layers"
+    ));
+    assert!(ok, "some steps missed their targets (marked SLOW)");
+}
+
+/// What a 200-point picture tip may take on a two-core machine: its start,
+/// each frame and its end.
+const PICTURE_MS: [u64; 3] = [500, 250, 50];
+/// And leaves scattered wide.
+const SCATTER_MS: [u64; 3] = [250, 150, 50];
