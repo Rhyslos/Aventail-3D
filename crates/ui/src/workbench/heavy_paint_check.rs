@@ -848,16 +848,15 @@ const PICTURE_MS: [u64; 3] = [500, 250, 50];
 /// And leaves of 60 points scattered wide, for the same reason.
 const SCATTER_MS: [u64; 3] = [250, 200, 50];
 
-/// What a frame of drawing a line or a shape may take before it is painted.
-/// (A first guess: set again once it has been measured.)
-const SHOWN_MS: u64 = 50;
+/// How long a frame may take while a line or a shape follows the pointer:
+/// as with a small brush, and, as big as the model, as with a big one.
+const SHOWN_MS: [u64; 2] = [50, 150];
 
-/// How long the paint of a line may take while the pointer moves, on a
-/// thread of its own.
-const ROUGH_MS: u64 = 250;
-
-/// And how long until the line to where the pointer stopped is there.
-const SEEN_MS: u64 = 1000;
+/// How long the paint of a line may take on its own thread while the
+/// pointer moves, and how long until the true one is there once it stands
+/// still: 40 points wide and 200. (Measured on two cores: 77 and 229 ms, 335
+/// and 611 on the cube; 184 and 443, 510 and 898 on the ball.)
+const LINE_MS: [(u64, u64); 2] = [(300, 700), (800, 1400)];
 
 /// Lines and shapes shown before they are painted, and laid, on a big
 /// painting (decision 0350): on the cube, and on a ball of 200 000 triangles.
@@ -934,9 +933,9 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
         harness.state_mut().workbench.attributes.brush.brush.radius = 20.0;
         click(&mut harness, at(-0.9, 0.0), Modifiers::NONE);
         click(&mut harness, at(-0.9, 0.0), Modifiers::NONE);
-        for (radius, what) in [
+        for ((radius, limits), what) in [
             (
-                20.0,
+                (20.0, LINE_MS[0]),
                 [
                     "Shift held, a line of 20 points shown (each frame)",
                     "From the pointer standing still to its line seen",
@@ -944,7 +943,7 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
                 ],
             ),
             (
-                100.0,
+                (100.0, LINE_MS[1]),
                 [
                     "The same with 100 points (each frame)",
                     "From the pointer standing still to its line seen",
@@ -957,7 +956,7 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
             harness.event(egui::Event::ModifiersChanged(Modifiers::SHIFT));
             pointer(&mut harness, to(0), None, Modifiers::SHIFT);
             settle(&mut harness);
-            report.frames(&mut harness, what[0], SHOWN_MS, 30, |h, i| {
+            report.frames(&mut harness, what[0], SHOWN_MS[0], 30, |h, i| {
                 pointer(h, to(i), None, Modifiers::SHIFT);
             });
             let stood = std::time::Instant::now();
@@ -971,12 +970,8 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
             }
             let took = stood.elapsed();
             let trial = &harness.state().workbench.brushing.trial;
-            report.record(
-                "Painting it while the pointer moves",
-                trial.rough_took,
-                ROUGH_MS,
-            );
-            report.record(what[1], took, SEEN_MS);
+            report.record("Painting it while the pointer moves", trial.rough_took, limits.0);
+            report.record(what[1], took, limits.1);
             settle(&mut harness);
             report.frames(&mut harness, what[2], 500, 2, |h, i| {
                 pointer(h, to(29), Some(i == 0), Modifiers::SHIFT);
@@ -1027,6 +1022,7 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
             let brush = &mut harness.state_mut().workbench.attributes.brush;
             brush.choose_shapes(Some(kind));
             brush.shape.lays = lays;
+            let shown = SHOWN_MS[usize::from(reach >= 1.0)];
             brush.brush.radius = 12.0;
             pointer(&mut harness, at(-reach, -reach), None, Modifiers::NONE);
             settle(&mut harness);
@@ -1037,7 +1033,7 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
                 Modifiers::NONE,
             );
             step(&mut harness);
-            report.frames(&mut harness, what[0], SHOWN_MS, 30, |h, i| {
+            report.frames(&mut harness, what[0], shown, 30, |h, i| {
                 let t = (i + 1) as f32 / 30.0;
                 let to = -reach + 2.0 * reach * t;
                 pointer(h, at(to, to), None, Modifiers::NONE);
@@ -1048,7 +1044,7 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
             step(&mut harness);
             pointer(&mut harness, middle, Some(true), Modifiers::NONE);
             step(&mut harness);
-            report.frames(&mut harness, what[1], SHOWN_MS, 30, |h, i| {
+            report.frames(&mut harness, what[1], shown, 30, |h, i| {
                 let by = Vec2::from_angle(i as f32 * 0.3) * 0.1;
                 pointer(h, at(by.x, by.y), None, Modifiers::NONE);
             });
