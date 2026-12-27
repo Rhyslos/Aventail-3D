@@ -459,6 +459,7 @@ Also turn them to match
 Also write an ORM texture (occlusion, roughness and metal in one picture) and a Godot material using it and the normal map. Bake into your Godot project's folder and give the material to the model there.
 Alt
 Alt + M
+Alt + click its eye
 Alt + click the first point
 Alt + left: orbit · Alt + middle: pan · Alt + right or wheel: zoom
 Alt + middle: orbit · Middle drag: pan · Wheel: zoom
@@ -1425,6 +1426,7 @@ Drag from one open edge to another. With two borders or two polygons selected, C
 Drag into the surface for a groove, out of it for a ridge. Hold Shift for fine steps.
 Drag it in the Objects panel to change the order; right-click it there to duplicate it, bake it into the shape or remove it. Delete removes it.
 Drag its end away from the dot
+Drag its row
 Drag its title / its edges
 Drag over edges to mark them as seams: on or off
 Drag over points to push the cage further out there; Ctrl + drag pulls it in. [ and ] change the size; Esc stops.
@@ -4366,6 +4368,7 @@ Show it
 Show keys around the ring
 Show normals
 Show only cards with this tag (click again to stop)
+Show only one paint layer, and all again
 Show only the active view (middle click)
 Show only the pieces holding the selection in the UV Editor, to work on them without the rest in the way. A view setting: nothing changes.
 Show only this layer

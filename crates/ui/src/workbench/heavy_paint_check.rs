@@ -336,28 +336,26 @@ fn a_layer_is_dragged_among_200_smoothly() {
     let at = moved.iter().position(|l| l.name == "L199").unwrap();
     assert!(at < COUNT - 1, "it was moved, to {at}");
     settle(&mut harness);
-    // (The eye of a row that is seen; press, then let go.)
-    let press = |h: &mut H, label: &str| {
-        let at = h.get_by_label(label).rect().center();
-        pointer(h, at, None, Modifiers::ALT);
-        step(h);
-        pointer(h, at, Some(true), Modifiers::ALT);
-        step(h);
-        at
-    };
-    for (what, label) in [
-        ("Show only one of them", "Hide L196"),
-        ("Show all of them again", "Show all"),
-    ] {
-        harness.get_by_label(label).scroll_to_me();
-        settle(&mut harness);
-        let at = press(&mut harness, label);
-        report.frames(&mut harness, what, 150, 1, |h, _| {
-            pointer(h, at, Some(false), Modifiers::ALT);
+    // The eye of a row in sight (the list has been scrolled), and again.
+    let eye = |h: &H, n: usize| h.get_by_label(&format!("Hide L{n}")).rect().center();
+    let at = (0..COUNT)
+        .filter(|n| *n != COUNT - 1)
+        .map(|n| eye(&harness, n))
+        .find(|at| (from.y..far.y).contains(&at.y))
+        .expect("a row in sight");
+    for (what, shown_alone) in [("Show only one of them", true), ("Show all again", false)] {
+        pointer(&mut harness, at, None, Modifiers::ALT);
+        step(&mut harness);
+        pointer(&mut harness, at, Some(true), Modifiers::ALT);
+        step(&mut harness);
+        report.frames(&mut harness, what, 150, 2, |h, i| {
+            if i == 0 {
+                pointer(h, at, Some(false), Modifiers::ALT);
+            }
         });
         settle(&mut harness);
         let alone = harness.state().workbench.paint_layers.alone().is_some();
-        assert_eq!(alone, label != "Show all", "{what}");
+        assert_eq!(alone, shown_alone, "{what}");
     }
     let ok = report.print_titled("Heavy painting check: 200 layers of 4096 px in the list");
     assert!(ok, "some steps missed their targets (marked SLOW)");
