@@ -364,7 +364,6 @@ impl PaintLayersPanel {
             self.unused_paint(ui, doc, note);
             return;
         };
-        self.unused_paint(ui, doc, note);
         let size = doc.scene().texture().size;
         // The set as it is, shared (copying a big set every frame is slow,
         // decision 0188), or an empty one.
@@ -442,13 +441,16 @@ impl PaintLayersPanel {
                 .auto_shrink([false, true])
                 .show(ui, |ui| self.list_part(ui, &parts, &mut changes));
             self.footer_part(ui, &parts, &mut changes);
-            crate::fitting::side_scroll("paint_layer_settings")
-                .show(ui, |ui| self.settings_part(ui, &parts, &mut changes));
+            crate::fitting::side_scroll("paint_layer_settings").show(ui, |ui| {
+                self.settings_part(ui, &parts, &mut changes);
+                self.unused_paint(ui, doc, note);
+            });
         } else {
             crate::fitting::side_scroll("paint_layers_all").show(ui, |ui| {
                 self.list_part(ui, &parts, &mut changes);
                 self.footer_part(ui, &parts, &mut changes);
                 self.settings_part(ui, &parts, &mut changes);
+                self.unused_paint(ui, doc, note);
             });
         }
         if !ui.ctx().input(|i| i.pointer.any_down()) {

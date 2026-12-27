@@ -55,6 +55,7 @@ impl Unused {
         if self.found.is_empty() {
             return None;
         }
+        ui.add_space(8.0);
         let mut gone = None;
         let all: usize = self.found.iter().map(|(_, size)| size).sum();
         let heading = format!("{}: {}, {}", tr(UNUSED), self.found.len(), megabytes(all));

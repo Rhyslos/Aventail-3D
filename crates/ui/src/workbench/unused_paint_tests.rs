@@ -59,7 +59,11 @@ fn unused_paint_goes_only_when_asked_and_undo_brings_it_back() {
     let (mut harness, before) = deleted();
     let heading = |h: &H| h.query_by_label_contains(UNUSED).is_some();
     assert!(heading(&harness));
+    harness.get_by_label_contains(UNUSED).scroll_to_me();
+    harness.run();
     harness.get_by_label_contains(UNUSED).click();
+    harness.run();
+    harness.get_by_label(TAKE_OUT).scroll_to_me();
     harness.run();
     harness.get_by_label(TAKE_OUT).click();
     harness.run();
@@ -81,4 +85,24 @@ fn unused_paint_goes_only_when_asked_and_undo_brings_it_back() {
             .is_empty()
     );
     assert!(!heading(&harness));
+}
+
+/// The note doesn't push the layers away: it comes after them.
+#[test]
+fn the_note_lies_under_the_layers() {
+    let (mut harness, _) = deleted();
+    let doc = harness.state_mut().workbench.document_mut();
+    doc.undo();
+    let set = doc.scene().paint().set("Default").unwrap().clone();
+    doc.execute(Command::SetTextureSet {
+        material: "Old crate".into(),
+        set: Some((*set).clone()),
+    })
+    .unwrap();
+    let cube = doc.scene().walk()[0].0;
+    doc.set_selection([cube]);
+    harness.run();
+    let note = harness.get_by_label_contains(UNUSED).rect();
+    let layers = harness.get_by_label("+ Paint").rect();
+    assert!(note.top() > layers.bottom(), "{note:?} under {layers:?}");
 }
