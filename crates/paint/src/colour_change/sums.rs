@@ -34,7 +34,7 @@ impl Point {
         Self {
             light,
             colour,
-            free: share(light, colour).min(1.0),
+            free: share(light, colour),
         }
     }
 }
@@ -42,9 +42,13 @@ impl Point {
 /// The strongest a colour of hue `way` (unit length) can be shown at
 /// `light`.
 fn strongest(light: f32, way: Vec2) -> f32 {
+    // On the way to the strongest blues a colour leaves what can be shown by
+    // a hair and comes back; that hair isn't the end of the way. (It grows
+    // with the light, as the third power, like all that is shown.)
+    let hair = (0.008 * light * light * light).min(8e-4);
     let fits = |strength: f32| {
         let c = light_of_oklab([light, way.x * strength, way.y * strength]);
-        c.iter().all(|v| (-1e-4..=1.0001).contains(v))
+        c.iter().all(|v| (-hair..=1.0001).contains(v))
     };
     let (mut low, mut high) = (0.0f32, 0.4);
     for _ in 0..13 {
@@ -167,7 +171,11 @@ impl Swap {
     /// `p` changed as `from` is changed into `to`: turned and strengthened
     /// alike, and as much lighter.
     fn changed(&self, p: Point) -> Point {
-        let light = bias(p.light, self.bend);
+        // (No bend moves black or white: from near those it is moved
+        // instead.)
+        let bends = smooth(0.0, 0.06, self.from.light.min(1.0 - self.from.light));
+        let moved = (p.light + self.to.light - self.from.light).clamp(0.0, 1.0);
+        let light = moved + (bias(p.light, self.bend) - moved) * bends;
         let gain = (strength_with_light(p.light, light) / self.strength.max(1e-4)).min(4.0);
         // From a colour, by turning and scaling; from a grey, which has no
         // way to turn from, by moving.
@@ -251,7 +259,7 @@ impl<'a> Sums<'a> {
     }
 
     fn saturated(&self, p: Point) -> Point {
-        let now = share(p.light, p.colour).min(1.0);
+        let now = share(p.light, p.colour);
         if now < 1e-4 {
             return p;
         }

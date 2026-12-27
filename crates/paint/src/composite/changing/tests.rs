@@ -24,7 +24,9 @@ fn painted(dice: &mut Dice) -> Image {
             let t = x * dx + y * dy;
             let alpha = (t * 3).saturating_sub(from).min(255);
             let c = c.map(|v| ((v + t * 2) % 256) as u8);
-            image.set_pixel(x, y, [c[0], c[1], c[2], alpha as u8]);
+            if alpha > 0 {
+                image.set_pixel(x, y, [c[0], c[1], c[2], alpha as u8]);
+            }
         }
     }
     image
@@ -100,6 +102,20 @@ fn apart(a: &Image, b: &Image) -> u8 {
     out
 }
 
+/// [`apart`] as it is seen: a colour counts by how much of it is there.
+fn seen_apart(a: &Image, b: &Image) -> u32 {
+    let seen = |p: [u8; 4]| [0, 1, 2, 3].map(|k| if k == 3 { 255 } else { u32::from(p[k]) });
+    let mut out = 0;
+    for (x, y) in (0..64).flat_map(|y| (0..64).map(move |x| (x, y))) {
+        let (p, q) = (a.pixel(x, y), b.pixel(x, y));
+        for k in 0..4 {
+            let of = |p: [u8; 4]| seen(p)[k] * u32::from(p[3]) / 255;
+            out = out.max(of(p).abs_diff(of(q)));
+        }
+    }
+    out
+}
+
 fn mixed(set: &TextureSet) -> Image {
     Composite::of(set).unwrap().image().clone()
 }
@@ -113,6 +129,10 @@ fn a_change_in_the_middle_changes_not_a_level() {
         let mut set = some_set(&mut dice, true);
         let before = mixed(&set);
         let at = dice.roll(set.layers.len() as u32 + 1) as usize;
+        if at == 0 && set.layers[0].clipped {
+            // (Clipped to nothing until then.)
+            continue;
+        }
         // (Between a layer and one clipped to it, an unclipped one would
         // take its place.)
         let mut layer = Layer::change("Nothing", ColourChange::default());
@@ -372,7 +392,7 @@ fn merging_shows_what_it_showed() {
     let (mut merged, mut changes) = (0, 0);
     for _ in 0..700 {
         let mut set = some_set(&mut dice, true);
-        // (Soft paint in blend modes merges as it always did.)
+        // (Soft paint in blend modes merges as it always did: nearly.)
         for layer in &mut set.layers {
             if layer.colour_change().is_none() && dice.roll(3) != 0 {
                 layer.blend = Blend::Normal;
@@ -380,7 +400,10 @@ fn merging_shows_what_it_showed() {
         }
         for at in 1..set.layers.len() {
             let is_change = set.layers[at].colour_change().is_some();
-            if !is_change && set.layers[at].blend != Blend::Normal {
+            let modes = [at, at - 1].map(|n| set.layers[n].blend != Blend::Normal);
+            // (Nor do later clipped layers mind soft paint clipped under them.)
+            let next_clipped = set.layers.get(at + 1).is_some_and(|l| l.clipped);
+            if !is_change && (modes != [false; 2] || next_clipped) {
                 continue;
             }
             let before = mixed(&set);
@@ -393,14 +416,11 @@ fn merging_shows_what_it_showed() {
             merged += 1;
             changes += usize::from(is_change);
             assert!(after.layers[at - 1].image().is_some(), "into paint");
-            // A see-through layer keeps its colours in whole levels, and a
-            // change over it can stretch what that rounds off.
-            let near = if set.layers[at..].iter().any(|l| l.colour_change().is_some()) {
-                12
-            } else {
-                4
-            };
-            let off = apart(&before, &mixed(&after));
+            // A merged layer is in whole levels, and a change over it can
+            // stretch what that rounds off.
+            let over = set.layers[at..].iter().any(|l| l.colour_change().is_some());
+            let near = if over { 8 } else { 3 };
+            let off = seen_apart(&before, &mixed(&after));
             assert!(off <= near, "{off} at {at}: {:?}", told(&set));
         }
     }

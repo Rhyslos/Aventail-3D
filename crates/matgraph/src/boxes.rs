@@ -86,7 +86,7 @@ pub mod noise;
 pub mod opacity;
 pub mod painted;
 mod painted_highlight;
-mod palette_map;
+pub(crate) mod palette_map;
 mod pattern;
 mod photo_maths;
 pub mod pixelate;

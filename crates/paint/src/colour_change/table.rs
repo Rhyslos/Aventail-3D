@@ -18,7 +18,7 @@ const SIDE: usize = 33;
 const STEP: f32 = 255.0 / (SIDE - 1) as f32;
 
 /// A grid of colours, each as what it becomes.
-pub struct Table(Vec<Vec4>);
+pub(crate) struct Table(Vec<Vec4>);
 
 /// The grid's colours as they are, ready to be changed: the same for every
 /// table.
@@ -59,7 +59,7 @@ impl Table {
     /// corner of the cell to the lightest, so greys are read from greys
     /// alone.
     #[inline]
-    pub fn read(&self, c: Vec4) -> Vec4 {
+    pub(crate) fn read(&self, c: Vec4) -> Vec4 {
         let at = (c / STEP).clamp(Vec4::ZERO, Vec4::splat((SIDE - 1) as f32));
         let low = at.min(Vec4::splat((SIDE - 2) as f32)).floor();
         let part = at - low;

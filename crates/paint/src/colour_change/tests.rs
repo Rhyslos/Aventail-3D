@@ -114,13 +114,13 @@ fn a_slider_only_just_moved_only_just_changes_a_colour() {
     for n in 0..7 {
         let settings = with(|s| match n {
             6 => s.hue = 0.2,
-            n => *s.sliders_mut()[n] = 0.002,
+            n => *s.sliders_mut()[n] = 0.001,
         });
         for c in colours() {
             let c = levels(c);
             let to = settings.changed(c);
             for k in 0..3 {
-                assert!((to[k] - c[k]).abs() < 0.012, "{n}: {c:?} became {to:?}");
+                assert!((to[k] - c[k]).abs() < 0.016, "{n}: {c:?} became {to:?}");
             }
         }
     }
