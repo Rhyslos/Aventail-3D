@@ -135,8 +135,8 @@ struct Shown {
 }
 
 /// Up to this many layers are laid on, all tiles together, before the
-/// frame is drawn ([`paint::Composite::work_to`]): some 40 ms on a slow computer.
-pub(crate) const AT_ONCE: usize = 1500;
+/// frame is drawn ([`paint::Composite::work_to`]): some 25 ms on a slow computer.
+pub(crate) const AT_ONCE: usize = 3000;
 
 /// How long a frame goes on mixing what a stroke changed when it is more
 /// than is quick, before the rest waits for the next.

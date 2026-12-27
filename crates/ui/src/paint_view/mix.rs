@@ -63,9 +63,9 @@ pub(super) enum Soon {
     Later,
 }
 
-/// About how many tiles are laid over a colour, and handed to the graphics
-/// card, in the time one layer is mixed in one.
-const LAID_A_LAYER: usize = 2;
+/// About how many layers are mixed in a tile in the time it takes to lay
+/// one over a colour and hand it to the graphics card.
+const LAYERS_A_LAID: usize = 4;
 
 impl Mix {
     pub(super) fn empty(size: u32) -> Option<Self> {
@@ -93,7 +93,7 @@ impl Mix {
                 laid.work_to(paint, wanted.cover.as_ref(), made)
             });
             work.tiles = work.tiles.max(laid.min(tiles));
-            work.layers += laid / LAID_A_LAYER;
+            work.layers += laid * LAYERS_A_LAID;
         }
         if uses_realism(set) {
             let empty;
@@ -272,7 +272,7 @@ impl ChannelMixes {
             (&self.surface, self.surfaces()),
             (&self.light, self.lights()),
         ] {
-            all.layers += laid.work_to(paint, cover, all.tiles) / LAID_A_LAYER;
+            all.layers += laid.work_to(paint, cover, all.tiles) * LAYERS_A_LAID;
         }
         all
     }
