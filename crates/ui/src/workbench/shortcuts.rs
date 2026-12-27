@@ -764,6 +764,12 @@ pub(crate) fn mouse() -> Vec<MouseLine> {
             Painting,
         ),
         line(
+            tr("Show only one paint layer, and all again"),
+            tr("Alt + click its eye"),
+            Painting,
+        ),
+        line(tr("Move a paint layer"), tr("Drag its row"), Painting),
+        line(
             tr("Add to / take out of the selection"),
             tr("Ctrl + click / Shift + click (the standard keys)"),
             Anywhere,

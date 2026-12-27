@@ -330,6 +330,8 @@ impl Workbench {
         // Maps baked for the last project aren't this one's.
         self.cancel_bake();
         self.bakes = Default::default();
+        // Nor is a layer shown on its own.
+        self.paint_layers.show_all();
         self.graph_fills.cancel();
         self.seam_blends.cancel();
         // The Bake window's settings are the project's (decision 0254).

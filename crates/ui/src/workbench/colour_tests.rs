@@ -72,6 +72,27 @@ fn the_picker_shows_and_typing_hex_sets_the_colour() {
     assert_eq!(colour(&harness), [0x33, 0x66, 0xCC]);
 }
 
+/// Three digits are a colour already: the field used to fill itself in with
+/// it (F6E became FF66EE) while the rest was typed.
+#[test]
+fn a_hex_colour_is_typed_one_key_at_a_time() {
+    let mut harness = painting_the_cube();
+    open_picker(&mut harness);
+    harness.get_by_label("Colour as hex").scroll_to_me();
+    harness.run();
+    harness.get_by_label("Colour as hex").click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.run();
+    for key in "F6E27A".chars() {
+        let typed = egui::Event::Text(key.to_string());
+        harness.input_mut().events.push(typed);
+        harness.run();
+        harness.run();
+    }
+    assert_eq!(colour(&harness), [0xF6, 0xE2, 0x7A]);
+}
+
 #[test]
 fn p_picks_the_colour_shown_under_the_mouse() {
     let mut harness = painting_the_cube();

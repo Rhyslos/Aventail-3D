@@ -6,6 +6,7 @@ use crate::drawing::SceneDrawing;
 use glam::Vec2;
 use paint::laid::Base;
 use scene::ObjectId;
+use std::sync::Arc;
 
 impl Workbench {
     /// Takes the colour shown on the shape under `at` (points, in a view
@@ -50,7 +51,11 @@ impl Workbench {
         let base = Base::of(own);
         let mut sum = [0u32; 3];
         let mut count = 0;
-        if let Some(set) = scene.paint().set(&material)
+        // With one layer shown alone, that is what is seen.
+        let only = self.layer_alone_of(&material);
+        let set = (scene.paint().set(&material))
+            .and_then(|set| only.map_or(Some(Arc::clone(set)), |at| set.only(&at).map(Arc::new)));
+        if let Some(set) = set.as_deref()
             && uv.is_finite()
         {
             let size = i64::from(set.size);

@@ -9,6 +9,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Solis is gone from the Export window** ([decision 0345](docs/decisions/0345-solis-leaves-the-export-window.md)): the engine is discontinued. If your last export was for Solis, the window opens on Custom settings with the same file, and the rest of your settings are kept. Scripts can't use `Preset.Solis` any more: pick another preset there.
+- **Layers, and hidden things made easy to find** (the texture painter's overhaul, milestone 4; decisions [0340](docs/decisions/0340-layers-are-dragged.md) to [0344](docs/decisions/0344-hidden-things-in-the-painter.md)):
+  - **Drag a paint layer** in the list to move it, or onto a group to put it in. A line, or the group lighting up, shows where it lands; `Esc` or letting go elsewhere changes nothing.
+  - **Up and Down** go into an open group and out of it, instead of jumping over it, and the **···** menu stays open for them. It opens beside the panel now, not over it.
+  - **`Alt` + click a layer's eye to see only that layer**, and again to see all. It's only a way of looking: saving and exports have every layer. The panel says while it's on.
+  - **Nothing is painted on a layer you can't see.** The status bar says why. It used to paint without a word.
+  - **Lock see-through part:** strokes recolour what is painted on the layer, and nothing lands beside it.
+  - **Four more blend modes:** Soft light, Darken, Lighten and Colour dodge.
+  - **Copy to material** puts a copy of a layer on another material.
+  - **+ Picture…** in **···** brings in a picture as a layer. Pictures go above the chosen layer now, not on top of all.
+  - **Masks are added with Add mask**, among the layer's settings. They were three entries deep in ···.
+  - **Projection's picture, Hue shift's angle and Clone's help** are at the top of the Paint tab. The message that sent you to Attributes was wrong.
+  - **A click anywhere on a row of ···** counts, not only on the word.
+  - **Greyed entries say why**, and **+ Dirt, + Wear and + Rust** are listed before you turn on the realism channels.
+  - **Command search finds the painter's tools, brushes, layers and masks.**
+  - **Smudge, Blend, Blur, Hue shift, Projection, Clone and Seam blend have pictures of their own** on the shelf.
+  - Moving a layer that has a mask no longer switches the brush over to the mask.
+  - Small things: the brush drop-down has the shelf's pictures; the rows of the view's lists (☰, 3D, Lit, Show) can be clicked anywhere; every paint tool says what it does; more greyed buttons say why; percentages read 100%, not 100.0%.
+  - **A hex colour can be typed in the colour picker.** After three digits the field used to fill itself in with those.
+  - Projects are saved in file format 119; older projects open as before.
 - **Strokes that follow the hand** (the texture painter's overhaul, milestone 3; [decision 0337](docs/decisions/0337-strokes-follow-the-hand.md)). Strokes in your projects stay as you painted them; only new ones change.
   - **Smudge drags what is there**, like a finger through wet paint. It used to lay one flat colour under the whole brush. Flow is how long it holds on.
   - **Blend and Blur work the same on every texture size**, and a bigger brush softens further. At 2048 and up they hardly did anything, and Blend left a woven pattern.

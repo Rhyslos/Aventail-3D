@@ -67,7 +67,8 @@ impl Workbench {
         let drag = self.viewport.dragging_tool()
             || self.viewport.selecting()
             || self.uv_editor.dragging()
-            || (material && self.material.dragging());
+            || (material && self.material.dragging())
+            || self.paint_layers.dragging_a_layer();
         if drag {
             return Some(Dragging::Other);
         }
@@ -83,10 +84,17 @@ impl Workbench {
 
     /// Passes over the keys pressed this frame that aren't the drag's
     /// own, while one is under way.
-    pub(super) fn keys_for_the_drag(&self, ctx: &Context) {
+    pub(super) fn keys_for_the_drag(&mut self, ctx: &Context) {
         let Some(dragging) = self.drag_under_way(ctx) else {
             return;
         };
+        // Esc lets go of a layer dragged in its list, before anything else
+        // takes it: on the Paint page it would leave the page.
+        if self.paint_layers.dragging_a_layer()
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            self.paint_layers.cancel_layer_drag();
+        }
         ctx.input_mut(|i| {
             i.events.retain(|event| match event {
                 Event::Key {

@@ -185,7 +185,9 @@ impl ColourPicker {
             v,
         ];
         self.seen = colour;
-        self.hex_text = None;
+        // The hex being typed may have given it: go on typing then (three
+        // digits are a colour already).
+        self.hex_text = (self.hex_text.take()).filter(|t| from_hex(t) == Some(colour));
     }
 
     /// The hue ring around the saturation and value square.

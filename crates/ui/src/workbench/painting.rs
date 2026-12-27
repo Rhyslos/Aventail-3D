@@ -61,8 +61,13 @@ impl Workbench {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| tr("Image").to_string());
         let stem: String = stem.chars().take(paint::set::MAX_NAME - 8).collect();
-        let name = set.free_name(&stem);
-        set.layers.push(Layer::paint(name.clone(), pixels));
+        // Above the chosen layer, as every new one.
+        let above = self.paint_layers.active(material, &set);
+        let layer = Layer::paint(set.free_name(&stem), pixels);
+        let name = layer.name.clone();
+        let Some(at) = set.insert_layer(layer, above.as_deref()) else {
+            return self.import_failed(path, tr("the texture set has as many layers as it can"));
+        };
         let label = crate::trf!("Import {} onto {}", super::files::file_name(path), material);
         let command = scene::Command::SetTextureSet {
             material: material.to_string(),
@@ -70,6 +75,7 @@ impl Workbench {
         };
         match self.document.execute_labelled(command, label, None) {
             Ok(()) => {
+                self.paint_layers.choose(material, at, false);
                 self.viewport.options_mut().surface = crate::viewport::Surface::Painted;
                 self.note = Some(crate::trf!(
                     "Imported {} as the paint layer {} on {}. Display → Surface → Painted shows \

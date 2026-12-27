@@ -361,3 +361,48 @@ fn paint_no_object_shows_is_neither_mixed_nor_kept() {
     // Back with its object.
     assert_eq!(composites.update(&store, &guides, &on, &[]).len(), 2);
 }
+
+/// One layer shown alone, and all of them again: what was mixed is kept,
+/// whatever was painted meanwhile.
+#[test]
+fn all_layers_show_again_from_what_was_mixed() {
+    let mut store = PaintStore::default();
+    let set = heavy(1024, 6);
+    store.put("Wood", Some(Arc::new(set.clone())));
+    let mut composites = Composites::default();
+    let mut guides = Guides::default();
+    let all = composites.shown(&store, &guides)[0].image.clone();
+    guides.show_only(Some(("Wood".into(), vec![2])));
+    let alone = composites.shown(&store, &guides)[0].image.clone();
+    assert!(alone == exact(&set.only(&[2]).unwrap()));
+    assert!(alone != all);
+    // Another one.
+    guides.show_only(Some(("Wood".into(), vec![4])));
+    let other = composites.shown(&store, &guides)[0].image.clone();
+    assert!(other == exact(&set.only(&[4]).unwrap()));
+    // One tile painted on it, and all of them again.
+    let mut painted = set.clone();
+    painted.layers[4]
+        .image_mut()
+        .unwrap()
+        .set_pixel(1, 1, [9, 9, 9, 255]);
+    store.put("Wood", Some(Arc::new(painted.clone())));
+    composites.shown(&store, &guides);
+    guides.show_only(None);
+    let again = composites.shown(&store, &guides)[0].image.clone();
+    assert!(again == exact(&painted));
+    let kept =
+        (all.tiles().iter().zip(again.tiles())).filter(|(a, b)| same_tile(a.as_ref(), b.as_ref()));
+    assert_eq!(
+        kept.count(),
+        all.tile_count() - 1,
+        "only that tile was mixed"
+    );
+    // The material gone meanwhile: nothing is left of it.
+    guides.show_only(Some(("Wood".into(), vec![2])));
+    composites.shown(&store, &guides);
+    store.put("Wood", None);
+    composites.shown(&store, &guides);
+    composites.shown(&store, &guides);
+    assert!(composites.is_empty() && composites.aside.is_none());
+}

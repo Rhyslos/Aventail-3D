@@ -59,6 +59,9 @@ pub(crate) struct StrokeV65 {
     /// none for one laid as before.
     #[serde(default)]
     pub(crate) fine: Option<super::v118::FineV118>,
+    /// Whether its layer's see-through part was locked (version 119).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) locked: bool,
 }
 
 /// The strokes to store for a layer.
@@ -90,6 +93,7 @@ pub(crate) fn strokes_of(strokes: &[Arc<StrokeRecord>]) -> Bounded<StrokeV65> {
             laying: super::v117::laying_index(s.laying),
             ways: super::v117::ways_of(s),
             fine: super::v118::FineV118::of(s),
+            locked: s.locked,
             strengths: if s.dabs.iter().all(|d| d.strength == 1.0) {
                 Bounded::new()
             } else {
@@ -158,6 +162,7 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
             laying,
             grain: fine.grain,
             seed: fine.seed,
+            locked: s.locked,
             kind,
             color: s.color,
             hardness: s.hardness,

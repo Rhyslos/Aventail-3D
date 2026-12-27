@@ -108,7 +108,7 @@ impl Workbench {
         let name =
             own_texture::own_if_shared(&mut self.document, owner, material, key, &mut self.note);
         if name != material {
-            self.paint_layers.show_material(&name);
+            self.paint_layers.material_copied(material, &name);
         }
         name
     }

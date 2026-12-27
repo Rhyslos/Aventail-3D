@@ -130,7 +130,20 @@ impl PaintToolButton {
                  top",
             ),
             Self::Blur => tr("Soften what is under the brush a little each pass"),
-            _ => "",
+            Self::Brush => tr("Paint the brush's colour on the chosen layer"),
+            Self::Eraser => tr("Take paint off the chosen layer"),
+            Self::Projection => tr(
+                "Paint a picture laid over the views onto the model. Choose it at the top of the \
+                 Paint tab",
+            ),
+            Self::PolygonFill => tr(
+                "Click polygons to fill them with the colour: one at a time, their UV piece or \
+                 their whole material",
+            ),
+            Self::Smudge => tr("Drag the paint along, like a finger through wet paint"),
+            Self::Clone => {
+                tr("Copy paint from one place to another: hold V and click where to copy from")
+            }
         }
     }
 

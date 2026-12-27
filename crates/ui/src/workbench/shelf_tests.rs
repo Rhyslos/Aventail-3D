@@ -47,10 +47,12 @@ fn a_smart_mask_card_masks_the_chosen_layer_or_makes_a_fill() {
     // No layer yet: a fill shown through the mask.
     let mut harness = painting_the_cube();
     press(&mut harness, SMART_MASKS_TAB);
-    assert!(
-        harness.query_by_label("Smart mask Rust").is_none(),
-        "the realism masks wait for the realism channels"
-    );
+    // Every kind, with the realism channels or not: a mask is a mask
+    // (decision 0344).
+    for kind in SmartKind::ALL {
+        let card = format!("Smart mask {}", crate::paint_layers::smart_kind_name(kind));
+        assert!(harness.query_by_label(&card).is_some(), "{card}");
+    }
     press(&mut harness, "Smart mask Cavities");
     let first = set(&harness);
     assert_eq!(first.layers.len(), 1);

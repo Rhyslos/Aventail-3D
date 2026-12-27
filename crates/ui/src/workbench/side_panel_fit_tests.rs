@@ -128,7 +128,7 @@ fn open_sections(harness: &mut H) {
         "Lays down",
         "Pen and smoothing",
         "Symmetry and trim",
-        "Paint through and effects",
+        "Hidden parts",
         "Keys for painting",
     ] {
         let closed = harness

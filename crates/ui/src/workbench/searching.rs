@@ -94,6 +94,7 @@ impl Workbench {
             });
         }
         self.view_entries(&mut out);
+        self.paint_entries(&mut out);
         for list in crate::workbench::menu_lists::MenuList::ALL {
             let info = list.info();
             out.push(SearchEntry {
@@ -283,6 +284,7 @@ impl Workbench {
             }
             SearchAction::About => self.about_open = true,
             SearchAction::Layout(layout) => self.switch_layout(layout),
+            SearchAction::Paint(entry) => self.run_paint_entry(entry, ctx),
             SearchAction::Script(index) => {
                 if let Some(command) = self.scripts.commands().get(index) {
                     let key = command.key.clone();
