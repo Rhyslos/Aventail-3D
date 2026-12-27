@@ -21,6 +21,8 @@ glam.workspace = true
 words.workspace = true
 # Material graphs, for graph fill layers (layer 1; Phase 12, milestone 5).
 matgraph.workspace = true
+# Paintings put away with versions of the unwrap, tile by tile (decision 0346).
+zstd.workspace = true
 
 [lints]
 workspace = true

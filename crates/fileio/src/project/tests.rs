@@ -10,7 +10,7 @@ use scene::{Command, Object, ObjectKind, Operation, Place, Primitive, Transform}
 
 /// A document using everything the current version of the format can
 /// hold: all of [`rich_document_v37`], plus two layout snapshots (one of
-/// two objects) and a snapshot put back (version 38; the version 38 sample
+/// two objects; versions kept by hand now) and one put back (version 38; the version 38 sample
 /// holds exactly this).
 pub(super) fn rich_document() -> Document {
     let mut doc = rich_document_v37();
@@ -23,14 +23,40 @@ pub(super) fn rich_document() -> Document {
             .unwrap()
     };
     let (cube, sphere) = (named(&doc, "Cube"), named(&doc, "Sphere"));
-    let both = scene::UvSnapshot::take(doc.scene(), &[cube, sphere], "Both, unwrapped").unwrap();
-    let one = scene::UvSnapshot::take(doc.scene(), &[cube], "Cube only").unwrap();
-    doc.execute(Command::SetSnapshots(vec![both.clone(), one]))
+    let both = snapshot(&doc, 1, &[cube, sphere], "Both, unwrapped");
+    let one = snapshot(&doc, 2, &[cube], "Cube only");
+    doc.execute(Command::SetVersions(vec![both.clone(), one]))
         .unwrap();
-    for (id, operation) in both.restore(doc.scene()) {
-        doc.execute(Command::Record { id, operation }).unwrap();
+    for object in both.objects {
+        let scene::KeptUnwrap::Layout(layout) = object.unwrap else {
+            unreachable!("made with one");
+        };
+        doc.execute(Command::Record {
+            id: object.id,
+            operation: Operation::RestoreUvs { layout },
+        })
+        .unwrap();
     }
     doc
+}
+
+/// A version as a layout snapshot of an older project opens: the layouts of
+/// `ids`, by polygon, kept by hand and with no time.
+pub(super) fn snapshot(
+    doc: &Document,
+    id: u64,
+    ids: &[scene::ObjectId],
+    name: &str,
+) -> scene::UvVersion {
+    let mut version = scene::UvVersion::of(doc.scene(), ids, name).unwrap();
+    version.id = id;
+    for object in &mut version.objects {
+        let mesh = object.mesh(doc.scene()).unwrap();
+        let layout = scene::UvLayout::of(&mesh).unwrap();
+        object.unwrap = scene::KeptUnwrap::Layout(std::sync::Arc::new(layout));
+        object.materials = Vec::new();
+    }
+    version
 }
 
 /// A document using everything version 37 stores: all of
@@ -3561,7 +3587,7 @@ fn write_the_sample() {
         let name = format!("tests/data/sample-v{FORMAT_VERSION}.avtl");
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let doc = super::v119_tests::rich_document_v119();
+        let doc = super::v120_tests::rich_document_v120();
         std::fs::write(path, to_bytes(&doc).unwrap()).unwrap();
     }
 }
@@ -4368,12 +4394,18 @@ fn a_file_saved_by_format_version_38_opens_with_its_snapshots() {
     assert_same(&rich_document(), &doc);
     let names: Vec<&str> = doc
         .scene()
-        .snapshots()
+        .versions()
         .iter()
         .map(|s| s.name.as_str())
         .collect();
     assert_eq!(names, ["Both, unwrapped", "Cube only"]);
-    assert_eq!(doc.scene().snapshots()[0].objects.len(), 2);
+    let versions = doc.scene().versions();
+    assert_eq!(versions[0].objects.len(), 2);
+    assert!(versions.iter().all(|v| v.by_hand && v.when.is_none()));
+    assert_eq!(versions, rich_document().scene().versions(), "nothing lost");
+    // Nor when it is saved in today's format.
+    let again = from_bytes(&to_bytes(&doc).unwrap()).unwrap();
+    assert_eq!(again.scene().versions(), versions);
     let text = format!(
         "{:?}",
         v38::ProjectV38::<v38::EntryV38>::from_document(&doc)
@@ -4384,13 +4416,32 @@ fn a_file_saved_by_format_version_38_opens_with_its_snapshots() {
 #[test]
 fn bad_snapshots_are_refused_in_plain_words() {
     let doc = rich_document();
-    let mut model = v38::ProjectV38::<v38::EntryV38>::from_document(&doc);
-    model.snapshots[1].name = model.snapshots[0].name.clone();
+    let whole = || {
+        let mut model = v38::ProjectV38::<v38::EntryV38>::from_document(&doc);
+        assert!(model.snapshots.is_empty(), "written as versions now");
+        for v in doc.scene().versions() {
+            let layout = |o: &scene::KeptObject| match &o.unwrap {
+                scene::KeptUnwrap::Layout(layout) => v38::layout_to_file(layout),
+                scene::KeptUnwrap::Shape(_) => unreachable!("made with layouts"),
+            };
+            let objects = v.objects.iter().map(|o| v38::SnapshotObjectV38 {
+                id: o.id.get(),
+                layout: layout(o),
+            });
+            model.snapshots.push(v38::SnapshotV38 {
+                name: v.name.clone(),
+                objects: objects.collect(),
+            });
+        }
+        model
+    };
+    let mut model = whole();
+    model.snapshots[1].name = String::new();
     let body = postcard::to_stdvec(&model).unwrap();
     let mut bytes = header(38, 0, body.len() as u64);
     bytes.extend_from_slice(&body);
     assert!(refused(&bytes).to_string().contains("snapshots"));
-    let mut model = v38::ProjectV38::<v38::EntryV38>::from_document(&doc);
+    let mut model = whole();
     model.snapshots[0].objects[0].layout.faces[0].uvs[0] = [f32::NAN, 0.0];
     let body = postcard::to_stdvec(&model).unwrap();
     let mut bytes = header(38, 0, body.len() as u64);
@@ -4404,7 +4455,7 @@ const SAMPLE_V37: &[u8] = include_bytes!("../../tests/data/sample-v37.avtl");
 fn a_file_saved_by_format_version_37_opens_with_its_locks_and_piece_settings() {
     let doc = from_bytes(SAMPLE_V37).expect("the version 37 sample opens");
     assert_same(&rich_document_v37(), &doc);
-    assert!(doc.scene().snapshots().is_empty());
+    assert!(doc.scene().versions().is_empty());
     let text = format!(
         "{:?}",
         v35::ProjectV35::<v37::EntryV37>::from_document(&doc)

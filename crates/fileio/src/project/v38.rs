@@ -5,6 +5,10 @@
 //! layout snapshots, each a name and, for each object it was taken of,
 //! every polygon's corner UVs and the seams. One more kind of recorded
 //! edit: a layout put back. Older files open with no snapshots.
+//!
+//! From version 120 a project holds versions of the unwrap instead
+//! (Unwrap History, `v120`): the snapshots of older files open as versions
+//! kept by hand, and nothing is written here any more.
 
 use super::v1::{FileOperation, Problem};
 use super::v5::EntryWith;
@@ -13,8 +17,8 @@ use super::v37::OperationV37;
 use crate::limits::Bounded;
 use glam::Vec2;
 use scene::{
-    Document, EdgeKey, FaceId, ObjectId, Operation, UvLayout, UvSnapshot, VertexId,
-    snapshot::snapshots_are_valid,
+    Document, EdgeKey, FaceId, KeptObject, KeptUnwrap, ObjectId, Operation, UvLayout, UvVersion,
+    VertexId, versions::versions_are_valid,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -29,7 +33,7 @@ pub(crate) struct ProjectV38<E> {
     /// Version 35's file (as version 37 stores it), its edits stored as
     /// `E`.
     pub(crate) project: ProjectV35<E>,
-    /// The layout snapshots, oldest first.
+    /// The layout snapshots, oldest first (none from version 120).
     pub(crate) snapshots: Bounded<SnapshotV38>,
 }
 
@@ -61,7 +65,7 @@ pub(crate) struct FaceUvsV38 {
     pub(crate) uvs: Bounded<[f32; 2]>,
 }
 
-fn layout_to_file(layout: &UvLayout) -> LayoutV38 {
+pub(crate) fn layout_to_file(layout: &UvLayout) -> LayoutV38 {
     LayoutV38 {
         faces: layout
             .faces
@@ -82,7 +86,7 @@ fn layout_to_file(layout: &UvLayout) -> LayoutV38 {
     }
 }
 
-fn layout_from_file(layout: LayoutV38) -> Result<UvLayout, Problem> {
+pub(crate) fn layout_from_file(layout: LayoutV38) -> Result<UvLayout, Problem> {
     let layout = UvLayout {
         faces: layout
             .faces
@@ -111,45 +115,40 @@ impl<E: FileOperation> ProjectV38<E> {
     pub(crate) fn from_document(document: &Document) -> Self {
         Self {
             project: ProjectV35::from_document(document),
-            snapshots: document
-                .scene()
-                .snapshots()
-                .iter()
-                .map(|s| SnapshotV38 {
-                    name: s.name.clone(),
-                    objects: s
-                        .objects
-                        .iter()
-                        .map(|(id, layout)| SnapshotObjectV38 {
-                            id: id.get(),
-                            layout: layout_to_file(layout),
-                        })
-                        .collect(),
-                })
-                .collect(),
+            snapshots: Bounded::new(),
         }
     }
 
     /// The document this file model describes, after checking every value.
     pub(crate) fn into_document(self) -> Result<Document, Problem> {
-        let mut snapshots = Vec::new();
-        for s in self.snapshots {
+        let document = self.project.into_document()?;
+        let mut versions = Vec::new();
+        for (i, s) in self.snapshots.into_iter().enumerate() {
             let mut objects = Vec::new();
             for o in s.objects {
-                objects.push((
-                    ObjectId::from_raw(o.id),
-                    Arc::new(layout_from_file(o.layout)?),
-                ));
+                let id = ObjectId::from_raw(o.id);
+                let object = document.scene().object(id);
+                objects.push(KeptObject {
+                    id,
+                    name: object.map(|o| o.name.clone()).unwrap_or_default(),
+                    unwrap: KeptUnwrap::Layout(Arc::new(layout_from_file(o.layout)?)),
+                    painted: None,
+                    materials: Vec::new(),
+                });
             }
-            snapshots.push(UvSnapshot {
+            versions.push(UvVersion {
+                id: i as u64 + 1,
                 name: s.name,
+                when: None,
+                by_hand: true,
                 objects,
+                paint: Vec::new(),
             });
         }
-        if !snapshots_are_valid(&snapshots) {
-            return Err(tr("its layout snapshots are too many, unnamed or share a name").into());
+        if !versions_are_valid(&versions) {
+            return Err(tr("its layout snapshots are too many or unnamed").into());
         }
-        Ok(self.project.into_document()?.with_snapshots(snapshots))
+        Ok(document.with_versions(versions))
     }
 }
 
