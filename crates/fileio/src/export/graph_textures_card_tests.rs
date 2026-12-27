@@ -62,7 +62,6 @@ fn a_card_goes_out_with_the_maps_each_engine_reads() {
     };
     let orm = vec![Colour, Orm, Normal, Translucency, Height];
     assert_eq!(maps(ExportPreset::Godot), orm);
-    assert_eq!(maps(ExportPreset::Solis), orm);
     assert_eq!(maps(ExportPreset::UnrealEngine), orm);
     assert_eq!(maps(ExportPreset::SubstancePainter), orm);
     assert_eq!(

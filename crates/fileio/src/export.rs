@@ -235,9 +235,6 @@ pub enum ExportPreset {
     Unity,
     /// Unreal Engine: glTF too (Unreal turns metres into its centimetres).
     UnrealEngine,
-    /// Solis, the game engine made beside this app: glTF, the way Godot
-    /// gets it but without Godot's collision names (decision 0122).
-    Solis,
     /// Substance Painter: OBJ in metres, Y up, cut into triangles the
     /// viewport's way, its materials becoming texture sets.
     SubstancePainter,
@@ -270,11 +267,10 @@ pub struct PresetSettings {
 
 impl ExportPreset {
     /// Every preset, in the order the Export window lists them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 5] = [
         Self::Godot,
         Self::Unity,
         Self::UnrealEngine,
-        Self::Solis,
         Self::SubstancePainter,
         Self::Printing,
     ];
@@ -285,7 +281,6 @@ impl ExportPreset {
             Self::Godot => text!("Godot"),
             Self::Unity => text!("Unity"),
             Self::UnrealEngine => text!("Unreal Engine"),
-            Self::Solis => text!("Solis"),
             Self::SubstancePainter => text!("Substance Painter"),
             Self::Printing => text!("3D printing"),
         })
@@ -306,10 +301,6 @@ impl ExportPreset {
                 "glTF, each object at its pivot, in metres with Y up: Unreal Engine 5 reads it \
                  and turns it into its centimetres and Z up"
             ),
-            Self::Solis => text!(
-                "glTF, each object at its pivot, in metres with Y up: what the Solis game \
-                 engine imports"
-            ),
             Self::SubstancePainter => text!(
                 "OBJ in metres with Y up, cut into the viewport's triangles so the bake \
                  matches the game; each material becomes a texture set"
@@ -329,7 +320,7 @@ impl ExportPreset {
     /// The settings it chooses.
     pub fn settings(self) -> PresetSettings {
         match self {
-            Self::Godot | Self::Unity | Self::UnrealEngine | Self::Solis => PresetSettings {
+            Self::Godot | Self::Unity | Self::UnrealEngine => PresetSettings {
                 format: ExportFormat::Glb,
                 units: FileUnits::Metres,
                 up: UpAxis::Y,

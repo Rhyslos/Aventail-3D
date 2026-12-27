@@ -45,8 +45,8 @@ pub const MAX_PADDING: u32 = 64;
 
 /// How the realism channels go out (decision 0208): inside a glTF they
 /// always follow glTF's own layout (occlusion, roughness and metal in one
-/// image's red, green and blue: the "ORM" Godot, Unreal, Blender and
-/// Solis read); this chooses what goes beside the file too, for engines
+/// image's red, green and blue: the "ORM" Godot, Unreal and
+/// Blender read); this chooses what goes beside the file too, for engines
 /// and tools that want the maps as files of their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum ChannelPacking {

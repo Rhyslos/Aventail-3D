@@ -482,31 +482,21 @@ fn a_live_mirror_goes_out_as_part_of_its_object() {
 }
 
 #[test]
-fn the_solis_preset_is_godots_file_without_godots_names() {
-    // Decision 0122: Solis reads plain glTF, in metres with Y up, each
-    // object at its pivot. Godot's collision names mean nothing to it.
-    let solis = ExportPreset::Solis.settings();
+fn the_engines_get_the_same_file_and_only_godot_its_names() {
     let godot = ExportPreset::Godot.settings();
-    assert_eq!(
-        (solis.format, solis.units, solis.up, solis.triangulate),
-        (godot.format, godot.units, godot.up, godot.triangulate)
-    );
     assert!(godot.godot_names);
-    assert!(!solis.godot_names);
-    assert!(ExportPreset::ALL.contains(&ExportPreset::Solis));
-    // Godot stays first, so it stays the one the app starts with.
+    for engine in [ExportPreset::Unity, ExportPreset::UnrealEngine] {
+        let other = engine.settings();
+        assert_eq!(
+            (other.format, other.units, other.up, other.triangulate),
+            (godot.format, godot.units, godot.up, godot.triangulate)
+        );
+        assert!(!other.godot_names, "Godot's names are Godot's");
+        assert!(engine.is_engine());
+    }
+    // Godot is first, so it is the one the app starts with.
     assert_eq!(ExportPreset::ALL[0], ExportPreset::Godot);
-    assert!(ExportPreset::Solis.is_engine());
     assert!(!ExportPreset::SubstancePainter.is_engine());
-    // A Solis export is a glTF file with each object's own name.
-    let (doc, _) = with(PrimitiveKind::Cube);
-    let options = ExportOptions {
-        godot_names: solis.godot_names,
-        ..ExportOptions::default()
-    };
-    let files = export_bytes(&doc, solis.format, &options, "T", "prop.glb").unwrap();
-    assert!(files.main.starts_with(b"glTF"));
-    assert_eq!(files.summary.objects, 1);
 }
 
 #[test]

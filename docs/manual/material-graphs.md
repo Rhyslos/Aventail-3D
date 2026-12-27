@@ -301,7 +301,7 @@ The preview's **Model** shows the selected shape's material at its Tiling, so it
 | Godot | *Stone.png* (colour), *Stone_ORM.png*, *Stone_Normal.png*, *Stone_Height.png*, and *Stone.tres*: a Godot material using them, ready to drop on a mesh |
 | Unity | the colour, *Stone_MaskMap.png* (Unity's [mask map](concepts.md#the-game-asset-pipeline)), the normal map and the height |
 | Unreal Engine | the colour, the ORM, the normal map with green pointing down (as Unreal wants) and the height |
-| Solis, Substance Painter | the colour, the ORM, the normal map and the height |
+| Substance Painter | the colour, the ORM, the normal map and the height |
 | Custom settings with **Separate maps beside it** | the colour, roughness, metal, height, normal map and occlusion each on their own |
 
 **Alpha cards** (a material made see-through by the [Opacity](material-boxes.md#finish-whole-materials) box, such as the Leaves starter) go out with their [opacity](concepts.md#opacity) in the colour picture's **alpha** (every engine reads it there), and the light passing through them beside it:
@@ -310,7 +310,7 @@ The preview's **Model** shows the selected shape's material at its Tiling, so it
 |---|---|---|
 | Godot | *Stone_Translucency.png* | *Stone.tres* is set up for you: **Transparency: Alpha Scissor** at 0.5 (sharp edges that cast shadows, the usual choice for leaves), **Cull mode: Disabled** (both sides show), and **Backlight** on with the translucency picture (light from behind shines through). |
 | Unity | *Stone_Thickness.png* | Alpha clipping reads the Base Map's alpha. The thickness map is the translucency the other way round (black thin, white thick), as HDRP's transmission wants it. |
-| Unreal Engine, Solis, Substance Painter | *Stone_Translucency.png* | Set the material to **Masked** and use the colour's alpha as the opacity mask; the translucency suits a two-sided foliage material's subsurface colour. |
+| Unreal Engine, Substance Painter | *Stone_Translucency.png* | Set the material to **Masked** and use the colour's alpha as the opacity mask; the translucency suits a two-sided foliage material's subsurface colour. |
 | **Separate maps beside it** | *Stone_Opacity.png* and *Stone_Translucency.png* | The opacity as its own grey picture too. |
 
 The translucency picture is the card's colour, darker where less light passes (black where none). The colour under the see-through parts is filled from the leaves, so no dark fringe shows when the game blurs the texture far away.

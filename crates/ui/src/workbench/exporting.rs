@@ -151,6 +151,7 @@ impl ExportChoice {
 #[serde(default)]
 pub struct ExportSettings {
     /// The preset, if any.
+    #[serde(deserialize_with = "kept_preset")]
     pub preset: Option<ExportPreset>,
     /// The kind of file (used without a preset).
     pub format: ExportFormat,
@@ -184,6 +185,32 @@ pub struct ExportSettings {
     /// Whether an STL file's shapes are merged into one solid first
     /// (decision 0298). Settings saved before it read as on.
     pub merge: bool,
+}
+
+/// Reads a remembered preset. Settings from before decision 0345 can name
+/// Solis, a preset that has gone: they open as custom settings, with the
+/// same file settings, instead of being refused with everything beside
+/// them.
+fn kept_preset<'de, D: serde::Deserializer<'de>>(
+    from: D,
+) -> Result<Option<ExportPreset>, D::Error> {
+    #[derive(Deserialize)]
+    enum Kept {
+        Godot,
+        Unity,
+        UnrealEngine,
+        Solis,
+        SubstancePainter,
+        Printing,
+    }
+    Ok(match Option::<Kept>::deserialize(from)? {
+        Some(Kept::Godot) => Some(ExportPreset::Godot),
+        Some(Kept::Unity) => Some(ExportPreset::Unity),
+        Some(Kept::UnrealEngine) => Some(ExportPreset::UnrealEngine),
+        Some(Kept::SubstancePainter) => Some(ExportPreset::SubstancePainter),
+        Some(Kept::Printing) => Some(ExportPreset::Printing),
+        Some(Kept::Solis) | None => None,
+    })
 }
 
 impl Default for ExportSettings {
@@ -707,7 +734,7 @@ impl Workbench {
                 file_name(&project)
             ),
             None => crate::trf!(
-                "Game project folder set. It isn't inside a Godot, Unity, Unreal Engine or Solis \
+                "Game project folder set. It isn't inside a Godot, Unity or Unreal Engine \
                  project, so exports go there with {}'s settings. Every save now exports \
                  there too.",
                 self.fallback_preset().name()

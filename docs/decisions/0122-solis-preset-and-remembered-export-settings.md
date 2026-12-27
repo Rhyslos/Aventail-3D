@@ -1,6 +1,6 @@
 # 0122. A Solis export preset, and the last export remembered
 
-- **Status:** Accepted
+- **Status:** Accepted; the Solis part replaced by [0345](0345-solis-leaves-the-export-window.md)
 - **Date:** 2026-10-21
 - **Follows:** [0075](0075-export-presets.md) (export presets), [0076](0076-engine-export-paths.md) (engine export paths)
 

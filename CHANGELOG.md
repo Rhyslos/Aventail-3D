@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **The status bar says when paint couldn't be kept** (pieces laid over each other), or got softer (pieces much smaller on the texture).
   - **Baked maps that no longer fit the unwrap say so**, with a **Bake again** button.
   - Projects are saved in file format 120; older projects open as before.
+- **Solis is gone from the Export window** ([decision 0345](docs/decisions/0345-solis-leaves-the-export-window.md)): the engine is discontinued. If your last export was for Solis, the window opens on Custom settings with the same file, and the rest of your settings are kept. Scripts can't use `Preset.Solis` any more: pick another preset there.
 - **Layers, and hidden things made easy to find** (the texture painter's overhaul, milestone 4; decisions [0340](docs/decisions/0340-layers-are-dragged.md) to [0344](docs/decisions/0344-hidden-things-in-the-painter.md)):
   - **Drag a paint layer** in the list to move it, or onto a group to put it in. A line, or the group lighting up, shows where it lands; `Esc` or letting go elsewhere changes nothing.
   - **Up and Down** go into an open group and out of it, instead of jumping over it, and the **···** menu stays open for them. It opens beside the panel now, not over it.
