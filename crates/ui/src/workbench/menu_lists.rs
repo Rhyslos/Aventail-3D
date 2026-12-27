@@ -46,7 +46,7 @@ pub(crate) enum MenuList {
     UvSnap,
     UvPivot,
     UvExact,
-    UvSnapshots,
+    UnwrapHistory,
     UvView,
     ExportScript,
     ExampleScripts,
@@ -100,7 +100,7 @@ impl MenuList {
         Self::UvSnap,
         Self::UvPivot,
         Self::UvExact,
-        Self::UvSnapshots,
+        Self::UnwrapHistory,
         Self::UvView,
         Self::ExportScript,
         Self::ExampleScripts,
@@ -349,11 +349,14 @@ impl MenuList {
                 tr("Place, turn and size the selected UVs by typing numbers"),
                 tr("pixels 0 to 1 numbers typed position rotate scale move place"),
             ),
-            Self::UvSnapshots => (
-                tr(crate::uv_editor::snapshots::SNAPSHOTS_MENU),
-                tr("UV Editor"),
-                tr("Keep a UV layout, compare with it and put it back"),
-                tr("take a snapshot compare put back save layout"),
+            Self::UnwrapHistory => (
+                tr(crate::uv_editor::history::HISTORY_TITLE),
+                tr("UV"),
+                tr(super::tabs::UNWRAP_HISTORY_HELP),
+                tr(
+                    "show unwrap history keep this unwrap versions snapshot compare go back \
+                     before pack undo layout",
+                ),
             ),
             Self::UvView => (
                 tr("View"),
@@ -511,11 +514,7 @@ impl Workbench {
             MenuList::UvExact => {
                 self.uv_editor.exact_menu(ui, &mut self.document, self.mode);
             }
-            MenuList::UvSnapshots => crate::uv_editor::snapshots::snapshots_menu(
-                ui,
-                &mut self.document,
-                &mut self.uv_editor,
-            ),
+            MenuList::UnwrapHistory => self.unwrap_history_entries(ui),
             MenuList::UvView => super::tabs::uv_view_entries(ui, &mut self.uv_editor),
             MenuList::ExportScript => self.export_script_entries(ui, actions),
             MenuList::ExampleScripts => self.example_entries(ui),

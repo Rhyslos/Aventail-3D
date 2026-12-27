@@ -477,7 +477,8 @@ impl PanelViewer<'_> {
         self.uv_editor_view(ui);
     }
 
-    /// The UV Editor's menu line: UV, Texture, Trim, Snapshots, View.
+    /// The UV Editor's menu line: UV, Texture, Trim, View and Unwrap
+    /// History.
     fn uv_editor_menus(&mut self, ui: &mut Ui) {
         menu_line_with(ui, |ui| {
             // The main UV menu, here too (issue #115).
@@ -505,20 +506,17 @@ impl PanelViewer<'_> {
             crate::dialog::menu(ui, tr(crate::uv_editor::placing::EXACT_MENU), |ui| {
                 self.uv_editor.exact_menu(ui, self.document, mode);
             });
-            // Stays open while snapshots are taken and put back, so
-            // what each did can be read in it.
-            egui::containers::menu::MenuButton::new(tr(tr(
-                crate::uv_editor::snapshots::SNAPSHOTS_MENU,
-            )))
-            .config(
-                crate::dialog::menu_config()
-                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-            )
-            .ui(ui, |ui| {
-                ui.set_min_width(crate::dialog::MENU_WIDTH);
-                crate::uv_editor::snapshots::snapshots_menu(ui, self.document, self.uv_editor);
-            });
             crate::dialog::menu(ui, tr("View"), |ui| uv_view_entries(ui, self.uv_editor));
+            // A panel, not a menu: it stays while you look (decision 0346).
+            let open = self.uv_editor.history().open;
+            let button = egui::Button::selectable(open, tr(HISTORY_TITLE));
+            if ui
+                .add(button)
+                .on_hover_text(tr(UNWRAP_HISTORY_HELP))
+                .clicked()
+            {
+                self.uv_editor.open_history(!open);
+            }
         });
     }
 
@@ -571,6 +569,14 @@ impl PanelViewer<'_> {
         }
     }
 }
+
+use crate::uv_editor::history::HISTORY_TITLE;
+
+/// What Unwrap History is for.
+pub(super) const UNWRAP_HISTORY_HELP: &str = crate::text!(
+    "How the unwrap and its painting were before each big change: look at them beside how it is \
+     now, and go back to one"
+);
 
 /// The UV Editor's View menu.
 pub(super) fn uv_view_entries(ui: &mut Ui, editor: &mut crate::uv_editor::UvEditor) {

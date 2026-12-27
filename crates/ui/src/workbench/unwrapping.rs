@@ -471,10 +471,16 @@ impl Workbench {
 
     /// The selected objects with a shape of their own (not instances).
     pub(super) fn own_shapes(&self) -> Vec<(ObjectId, std::sync::Arc<scene::Mesh>)> {
+        self.own_shapes_of(self.document.selection())
+    }
+
+    /// Those of `ids` with a shape of their own (not instances).
+    pub(super) fn own_shapes_of(
+        &self,
+        ids: Vec<ObjectId>,
+    ) -> Vec<(ObjectId, std::sync::Arc<scene::Mesh>)> {
         let scene = self.document.scene();
-        self.document
-            .selection()
-            .into_iter()
+        ids.into_iter()
             .filter(|id| {
                 scene.object(*id).is_some_and(|o| {
                     matches!(o.kind, ObjectKind::Primitive(_) | ObjectKind::Mesh(_))

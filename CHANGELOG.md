@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Unwrap History, in place of the Snapshots menu** (the texture painter's overhaul, milestone 5; decisions [0346](docs/decisions/0346-unwrap-history.md) and [0347](docs/decisions/0347-going-back-to-an-unwrap.md)):
+  - **A version is kept by itself before each big change of the unwrap** (Unwrap, Pack, Straighten, a recipe and the like), with the painting as it looked then. It's called after what came next: *Before Pack*. The ten newest stay; **Keep this one** makes one stay until you delete it.
+  - **A panel in the UV Editor** lists them, newest first, each with a small picture. Click one to see it **side by side** with the unwrap now, or **on top** of it with a slider between the two. Pieces that moved are outlined, and a piece you click lights up in both. You are only looking until you say otherwise, and a green band says so.
+  - **Go back to this** asks what to bring back: only the unwrap, with today's paint on its pieces, or the old painting too. How it is now is kept first, and one undo takes it all back.
+  - On a model you've changed since, polygons that are still the same go back, and those made since are moved aside and never show the wrong paint.
+  - Snapshots in your projects are versions you keep now. Nothing is lost.
+  - **The status bar says when paint couldn't be kept** (pieces laid over each other), or got softer (pieces much smaller on the texture).
+  - **Baked maps that no longer fit the unwrap say so**, with a **Bake again** button.
+  - Projects are saved in file format 120; older projects open as before.
 - **Layers, and hidden things made easy to find** (the texture painter's overhaul, milestone 4; decisions [0340](docs/decisions/0340-layers-are-dragged.md) to [0344](docs/decisions/0344-hidden-things-in-the-painter.md)):
   - **Drag a paint layer** in the list to move it, or onto a group to put it in. A line, or the group lighting up, shows where it lands; `Esc` or letting go elsewhere changes nothing.
   - **Up and Down** go into an open group and out of it, instead of jumping over it, and the **···** menu stays open for them. It opens beside the panel now, not over it.

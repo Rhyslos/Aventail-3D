@@ -100,6 +100,10 @@ pub(crate) struct PaintLayersPanel {
     /// Paint shared by accident with other shapes (decision 0214), found
     /// by the workbench for the shape being painted.
     pub(crate) shared: Option<shared_note::SharedPaint>,
+    /// Baked maps that no longer fit the unwrap, in words, filled in by the
+    /// workbench, and whether they should be baked again (decision 0346).
+    pub(crate) stale_bakes: Option<String>,
+    pub(crate) bake_again: bool,
     /// Paint nothing uses.
     unused: unused_note::Unused,
     /// What the shared-paint note asked for this frame.
@@ -392,6 +396,11 @@ impl PaintLayersPanel {
             && let Some(fix) = shared_note::show(ui, shared, &material)
         {
             self.shared_fix = Some(fix);
+        }
+        if let Some(words) = &self.stale_bakes
+            && crate::uv_editor::history::stale_bakes(ui, words)
+        {
+            self.bake_again = true;
         }
         ui.add_space(4.0);
         if set.layers.is_empty()

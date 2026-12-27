@@ -37,13 +37,14 @@ use crate::background::Task;
 use crate::drawing::SceneDrawing;
 use crate::text::tr;
 use paint::TextureSet;
+use paint::follow::Unkept;
 use scene::{ObjectId, Protected, StepId};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// The shapes using a material.
-type Shapes = Vec<PaintedShape>;
+pub(super) type Shapes = Vec<PaintedShape>;
 
 /// What a texture set was last seen with.
 #[derive(Debug)]
@@ -79,6 +80,25 @@ pub(super) struct Following {
 }
 
 impl Following {
+    /// Each painted material, its painting and the shapes it was last seen
+    /// on.
+    pub(super) fn last_seen(&self) -> impl Iterator<Item = (&str, &Arc<TextureSet>, &Shapes)> {
+        let seen = self.seen.iter();
+        seen.map(|(material, seen)| (material.as_str(), &seen.set, &seen.shapes))
+    }
+
+    /// Takes `material`'s painting, `set`, for one that still lies on
+    /// `shapes`: it follows from those to the shapes as they are now (an
+    /// old painting put back, decision 0346).
+    pub(super) fn lay_from(&mut self, material: &str, set: Arc<TextureSet>, shapes: Shapes) {
+        let seen = Seen {
+            set,
+            shapes,
+            waiting: true,
+        };
+        self.seen.insert(material.to_string(), seen);
+    }
+
     /// Whether `document` has a change whose paint hasn't been looked at
     /// yet: its shape isn't known (a heavy modifier), or a button is still
     /// held.
@@ -117,8 +137,9 @@ pub(super) struct PaintWork {
 pub(super) struct CaughtUp {
     /// The paint, if it changed.
     set: Option<TextureSet>,
-    /// If it moved with its polygons, the layout it moved from.
-    moved_from: Option<u64>,
+    /// If it moved with its polygons, the layout it moved from, and what
+    /// couldn't be kept.
+    moved_from: Option<(u64, Unkept)>,
     /// The shapes it fits now, with the surfaces made for it.
     shapes: Shapes,
     /// The layers made from their settings, to keep.
@@ -162,6 +183,7 @@ impl Workbench {
             return false;
         }
         self.following.unsettled = None;
+        self.watch_unwrap();
         let fresh_change = self.following.revision.is_some()
             && self.document.changes_made() != self.following.changes;
         let sets: Vec<(String, Arc<TextureSet>)> = self
@@ -365,8 +387,14 @@ impl Workbench {
     }
 
     /// Puts `set`, what `work` came to, into the step it belongs to.
-    /// `moved_from`: the layout it moved from, if it did.
-    fn land_paint(&mut self, work: PaintWork, set: TextureSet, moved_from: Option<u64>) -> bool {
+    /// `moved_from`: the layout it moved from, if it did, and what couldn't
+    /// be kept.
+    fn land_paint(
+        &mut self,
+        work: PaintWork,
+        set: TextureSet,
+        moved_from: Option<(u64, Unkept)>,
+    ) -> bool {
         let command = scene::Command::SetTextureSet {
             material: work.material.clone(),
             set: Some(set),
@@ -377,11 +405,18 @@ impl Workbench {
                 if let Some(after) = self.document.scene().paint().set(&work.material) {
                     now = Arc::clone(after);
                 }
-                if let Some(from) = moved_from {
-                    self.note = Some(
-                        tr("The paint moved with its polygons (one undo takes both back).")
-                            .to_string(),
-                    );
+                if let Some((from, unkept)) = moved_from {
+                    let said = self.unwrap_history.said.take();
+                    let made = made_on_texture(&self.document, &work.material);
+                    self.note = Some(match (said, unkept_words(&unkept, made)) {
+                        (Some(said), None) => said,
+                        (Some(said), Some(lost)) => format!("{said} {lost}"),
+                        (None, Some(lost)) => lost,
+                        (None, None) => {
+                            tr("The paint moved with its pieces (one undo takes both back).")
+                                .to_string()
+                        }
+                    });
                     self.following.last_move.insert(
                         work.material.clone(),
                         (from, Arc::clone(&work.set), Arc::clone(&now)),
@@ -438,6 +473,53 @@ impl Workbench {
     }
 }
 
+/// From how many texels two pieces over each other are worth saying
+/// something about: fewer is a corner touching.
+const SHARED_FROM: usize = 48;
+
+/// How much smaller pieces may get on the texture, along a side, before
+/// fine paint on them is visibly softer.
+const SOFTER_BELOW: f32 = 0.7;
+
+/// Whether `material` shows a layer made from a graph.
+fn made_on_texture(document: &scene::Document, material: &str) -> bool {
+    fn any(layers: &[paint::Layer]) -> bool {
+        let shown = |l: &&paint::Layer| l.visible && l.opacity > 0.0;
+        layers
+            .iter()
+            .filter(shown)
+            .any(|l| l.graph.is_some() || l.children().is_some_and(any))
+    }
+    let set = document.scene().paint().set(material);
+    set.is_some_and(|set| any(&set.layers))
+}
+
+/// What to say when paint has moved and something couldn't be kept.
+/// `made`: a layer is made from a graph, which lies by the texture.
+fn unkept_words(unkept: &Unkept, made: bool) -> Option<String> {
+    if unkept.shared >= SHARED_FROM {
+        let said = tr(
+            "Some paint couldn't be kept: pieces lie over each other now, and show the same \
+             paint. Ctrl + Z takes it back, or go back to the version before in Unwrap History.",
+        );
+        return Some(said.to_string());
+    }
+    if made && unkept.scale >= SOFTER_BELOW {
+        let said = tr(
+            "The paint moved with its pieces. Layers made from a graph lie on the texture itself, \
+             so their pattern lies differently now.",
+        );
+        return Some(said.to_string());
+    }
+    (unkept.scale < SOFTER_BELOW).then(|| {
+        crate::trf!(
+            "The paint moved with its pieces. They are {}% of their size on the texture now, so \
+             fine paint on them is softer: Unwrap History has it as it was.",
+            (unkept.scale * 100.0).round().max(1.0)
+        )
+    })
+}
+
 /// `set` as it belongs to `shapes` at `size` pixels across. It moves from
 /// the shapes `from`, or is what it was the last time the changed shapes
 /// were laid out so (`back`: that layout, and the set then); it is
@@ -468,11 +550,13 @@ fn catch_up(
         let (before, after) = (layout(&from), layout(&to));
         if before != after && !mesh::watch::stopped() {
             mesh::watch::stage(tr("moving"), 0.1, 0.5);
-            now = back
+            let moved = back
                 .filter(|(layout, _)| *layout == after)
                 .map(|(_, before)| (*before).clone())
-                .or_else(|| paint::follow::follow(set, &view(&from), &view(&to)));
-            moved_from = now.is_some().then_some(before);
+                .map(|set| (set, Unkept::default()))
+                .or_else(|| paint::follow::follow_noting(set, &view(&from), &view(&to)));
+            moved_from = moved.as_ref().map(|(_, unkept)| (before, *unkept));
+            now = moved.map(|(set, _)| set);
         }
     }
     if set.size != size && !mesh::watch::stopped() {

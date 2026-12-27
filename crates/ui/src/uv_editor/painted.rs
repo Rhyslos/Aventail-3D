@@ -31,7 +31,7 @@ pub(super) struct PaintedShown {
 /// channel as greys (from the packed roughness, metal and height), or
 /// the glow on black: what the views show (decision 0213).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Show {
+pub(super) enum Show {
     Colour,
     Grey(usize),
     Glow,
@@ -253,7 +253,7 @@ impl Clone for NextPicture {
 }
 
 /// The whole of `image` as egui takes it.
-fn whole(image: &Image, show: Show, step: u32) -> egui::ColorImage {
+pub(super) fn whole(image: &Image, show: Show, step: u32) -> egui::ColorImage {
     let size = image.size();
     if step == 1 {
         show.image([size as usize; 2], &image.to_rgba())

@@ -209,9 +209,9 @@ fn bare(set: &TextureSet) -> TextureSet {
     out
 }
 
-/// `set` mixed, [`SMALL`] pixels across: each of its images looked at in a
+/// `set` mixed, [`SMALL`] pixels across, to show in a list: each of its images looked at in a
 /// few places for each pixel, then mixed.
-fn small(set: &TextureSet) -> Option<Image> {
+pub fn small(set: &TextureSet) -> Option<Image> {
     let mut out = set.clone();
     out.size = SMALL;
     for image in images_mut(&mut out.layers) {
@@ -340,6 +340,14 @@ impl KeptPaint {
         let packed = Arc::new(packed);
         *self.state() = State::Packed(Arc::clone(&packed));
         packed
+    }
+
+    /// Its small picture, [`SMALL`] pixels across.
+    pub fn small(&self) -> Option<Image> {
+        match self.now() {
+            State::Packed(packed) => packed.small.clone(),
+            State::Whole(set) => small(&set),
+        }
     }
 
     /// The set as it was; `None` when its tiles are damaged.

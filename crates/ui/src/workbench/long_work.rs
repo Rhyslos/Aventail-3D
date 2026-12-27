@@ -174,14 +174,16 @@ impl Workbench {
     }
 
     /// [`Self::do_away`] for a command that works on the objects `ids`.
+    /// Whether it could be started.
     pub(super) fn do_away_on(
         &mut self,
         ids: BTreeSet<ObjectId>,
         name: impl Into<String>,
         run: impl FnOnce(&mut Workbench) + Send + 'static,
-    ) {
+    ) -> bool {
         if self.long_work.at_once {
-            return run(self);
+            run(self);
+            return true;
         }
         let name = name.into();
         if let Some(work) = &self.long_work.command {
@@ -189,21 +191,21 @@ impl Workbench {
                 "{} is still being worked out: wait for it, or press Stop here.",
                 work.name
             ));
-            return;
+            return false;
         }
         if let Some((label, ..)) = self.long_work.reworking.work() {
             self.note = Some(crate::trf!(
                 "{} is still being worked out: wait for it, or press Stop here.",
                 label
             ));
-            return;
+            return false;
         }
         if self.document.is_held() {
             self.note = Some(crate::trf!(
                 "Couldn't do that: {}.",
                 scene::SceneError::Held
             ));
-            return;
+            return false;
         }
         let mut desk = self.desk();
         let targets: Vec<ObjectId> = ids.iter().copied().collect();
@@ -240,6 +242,7 @@ impl Workbench {
             after: self.document.last_step(),
         });
         self.take_command(self.long_work.patience);
+        true
     }
 
     /// A workbench for a command to run on away from the interface.
@@ -275,12 +278,15 @@ impl Workbench {
         let outcome = match done {
             Ok(outcome) => *outcome,
             Err(why) => {
+                self.command_landed(false);
                 self.note = Some(crate::trf!("Couldn't do {}: {}.", work.name, why));
                 return;
             }
         };
         self.player_seen = outcome.seen;
-        match self.document.land(outcome.document) {
+        let landed = self.document.land(outcome.document);
+        self.command_landed(matches!(landed, Ok(true)));
+        match landed {
             Ok(_) => {
                 if outcome.note.is_some() {
                     self.note = outcome.note;
@@ -298,6 +304,7 @@ impl Workbench {
     /// Each frame, for every tab, shown or not: takes in the work that is
     /// done, and looks again soon while some isn't.
     pub(crate) fn poll_long_work(&mut self, ctx: &egui::Context) {
+        self.put_versions_away();
         let making = self.making.behind() || self.brushing.preparing.busy();
         if !self.long_work.busy() && self.long_work.waiting.is_empty() && !making {
             return;
@@ -426,6 +433,7 @@ impl Workbench {
             return false;
         };
         self.document.unprotect(work.protection);
+        self.command_landed(false);
         self.note = Some(crate::trf!("Stopped {}: nothing changed.", work.name));
         true
     }

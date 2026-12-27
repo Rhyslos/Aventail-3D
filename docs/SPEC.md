@@ -139,7 +139,7 @@ In the Points, Edges and Polygons modes. Every tool is also in the tool menu (**
 
 The UV tools are in the **UV** menu (main menu bar, and the **UV** button on the UV Editor's menu line), in **E** over the UV Editor or in the UV mode, and in command search.
 
-- **UV Editor:** the selected objects' UVs on the texture square, one selection with the viewport; **UV Edit** layout or **Window → UV Editor**; menus UV, Texture, Trim, Snapshots, View ([UV Editor](manual/uv-editor.md)).
+- **UV Editor:** the selected objects' UVs on the texture square, one selection with the viewport; **UV Edit** layout or **Window → UV Editor**; menus UV, Texture, Trim, View, and the Unwrap History panel ([UV Editor](manual/uv-editor.md)).
 - **UV mode:** a click selects a whole piece, in the editor or on the model.
 - **Editing by hand:** W, R, S, T gizmo in the editor; **Turn & flip** in E ([editing UVs](manual/editing-uvs.md)).
 - **Editing on the model:** in the UV mode, W, R, S and drag in the viewport ([UVs on the model](manual/uvs-on-the-model.md)).
@@ -156,7 +156,7 @@ The UV tools are in the **UV** menu (main menu bar, and the **UV** button on the
 - **Checker and Stretch views** on the model and in the editor ([checker and stretch](manual/checker-and-stretch.md)).
 - **UVs survive modelling:** new polygons get fitting UVs; hand work is kept ([UVs and modelling](manual/uvs-and-modelling.md)).
 - **Trim sheets:** rows in the editor's **Trim** menu; **UV → Lay out → Put on trim row** ([trim sheets](manual/trim-sheets.md)).
-- **Layout snapshots:** Take, Restore, Compare, Update, remove (the editor's **Snapshots** menu) ([layout snapshots](manual/layout-snapshots.md)).
+- **Unwrap History:** versions of the unwrap and its painting, kept by themselves before each big change (the ten newest, 100 MB at most) or by hand (32); looked at side by side with the unwrap now or on top of it, moved pieces outlined; **Go back to this** asks whether to bring back only the unwrap or the old painting too ([Unwrap History](manual/unwrap-history.md)).
 
 ## Materials
 

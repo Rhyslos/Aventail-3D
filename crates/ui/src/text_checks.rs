@@ -212,7 +212,7 @@ fn no_text_shows_a_run_of_spaces() {
 
 /// The menus a path in the interface's text may start from: the menu bar,
 /// the viewport's, the panels' and the UV Editor's menus, and Settings.
-const MENUS: [&str; 23] = [
+const MENUS: [&str; 22] = [
     "File",
     "Edit",
     "Create",
@@ -231,7 +231,6 @@ const MENUS: [&str; 23] = [
     "Cameras",
     "Texture",
     "Trim",
-    "Snapshots",
     "Object",
     "Units",
     "Mode",

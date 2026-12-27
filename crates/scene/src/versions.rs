@@ -156,8 +156,17 @@ impl KeptObject {
     pub fn mesh(&self, scene: &Scene) -> Option<Arc<Mesh>> {
         match &self.unwrap {
             KeptUnwrap::Shape(shape) => shape.mesh(),
+            KeptUnwrap::Layout(_) => self.mesh_beside(Some(&scene.evaluated(self.id)?.mesh)),
+        }
+    }
+
+    /// [`Self::mesh`], for work away from the scene: `now` is the object's
+    /// shape as it is.
+    pub fn mesh_beside(&self, now: Option<&Mesh>) -> Option<Arc<Mesh>> {
+        match &self.unwrap {
+            KeptUnwrap::Shape(shape) => shape.mesh(),
             KeptUnwrap::Layout(layout) => {
-                let mut mesh = (*scene.evaluated(self.id)?.mesh).clone();
+                let mut mesh = now?.clone();
                 let put_back = mesh::uvs::restore_layout(&mut mesh, layout);
                 (put_back.matched > 0).then(|| Arc::new(mesh))
             }
@@ -174,7 +183,7 @@ impl KeptObject {
 
     /// Its layout as far as the object's shape is still the same: each
     /// polygon with the points it had then; and what is gone and new.
-    fn fitting(&self, now: &Mesh) -> Option<(UvLayout, Fit)> {
+    pub fn fitting(&self, now: &Mesh) -> Option<(UvLayout, Fit)> {
         let (layout, total) = match &self.unwrap {
             KeptUnwrap::Shape(shape) => {
                 let then = shape.mesh()?;
