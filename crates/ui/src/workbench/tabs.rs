@@ -415,9 +415,8 @@ impl PanelViewer<'_> {
                 }
             }
             ShelfTab::SmartMasks => {
-                let realism = self.attributes.realism;
                 if let Some(ask) =
-                    shelf_cards::smart_masks(ui, realism, |ui| crate::colour_shelf::tabs(ui, tab))
+                    shelf_cards::smart_masks(ui, |ui| crate::colour_shelf::tabs(ui, tab))
                 {
                     self.paint_layers
                         .apply_shelf(ui.ctx(), self.document, ask, self.note);

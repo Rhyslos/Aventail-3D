@@ -17,6 +17,7 @@
 use super::brushing_tests::painting;
 use super::heavy_check::{H, Report, on_screen, pointer, step};
 use egui::Modifiers;
+use egui_kittest::kittest::Queryable;
 use glam::Vec3;
 use paint::{Image, TextureSet};
 use std::sync::Arc;
@@ -249,5 +250,103 @@ fn heavy_paint_check() {
         history < layer_bytes * 3,
         "the history keeps too much: {history} bytes"
     );
+    assert!(ok, "some steps missed their targets (marked SLOW)");
+}
+
+/// The layer list with 200 layers (decision 0340): dragging one through it
+/// must stay as smooth as with a few. Prints a table and fails if a target
+/// is missed.
+#[test]
+#[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
+fn a_layer_is_dragged_among_200_smoothly() {
+    const COUNT: usize = 200;
+    let size = 4096;
+    let mut report = Report::default();
+    let mut harness = painting();
+    let cube = harness.state().workbench.document().scene().walk()[0].0;
+    (harness.state_mut().workbench.drawing).mix_as_the_app_does();
+    // Each painted over a quarter of its tiles; the tiles themselves are
+    // shared, or they would take gigabytes.
+    let mut set = worked_set(size, 4);
+    let four = set.layers.clone();
+    set.layers = (0..COUNT)
+        .map(|n| {
+            let mut layer = four[n % 4].clone();
+            layer.name = format!("L{n}");
+            layer
+        })
+        .collect();
+    {
+        let doc = harness.state_mut().workbench.document_mut();
+        doc.set_selection([cube]);
+        let mut texture = doc.scene().texture();
+        texture.size = size;
+        doc.execute(scene::Command::SetTexture(texture)).unwrap();
+        doc.execute(scene::Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(set),
+        })
+        .unwrap();
+    }
+    let settle = |h: &mut H| {
+        step(h);
+        while h.state().workbench.drawing.busy() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            step(h);
+        }
+    };
+    settle(&mut harness);
+    let row = |h: &H, name: &str| h.get_by_label(&format!("Layer {name}")).rect().center();
+    report.frames(
+        &mut harness,
+        "A frame with 200 layers listed",
+        16,
+        10,
+        |_, _| {},
+    );
+    // Down the rows seen, held near the end so that the list scrolls, and
+    // back up.
+    let from = row(&harness, "L199");
+    let far = from + egui::vec2(0.0, 250.0);
+    pointer(&mut harness, from, None, Modifiers::NONE);
+    step(&mut harness);
+    pointer(&mut harness, from, Some(true), Modifiers::NONE);
+    step(&mut harness);
+    report.frames(
+        &mut harness,
+        "Drag a layer down them (each frame)",
+        16,
+        60,
+        |h, i| {
+            let t = (i as f32 / 20.0).min(1.0);
+            pointer(h, from + (far - from) * t, None, Modifiers::NONE);
+        },
+    );
+    let to = row(&harness, "L195") + egui::vec2(0.0, 10.0);
+    pointer(&mut harness, to, None, Modifiers::NONE);
+    step(&mut harness);
+    report.frames(&mut harness, "Let it go", 150, 1, |h, _| {
+        pointer(h, to, Some(false), Modifiers::NONE);
+    });
+    let layers = |h: &H| {
+        let scene = h.state().workbench.document().scene();
+        scene.paint().set("Default").unwrap().layers.clone()
+    };
+    let moved = layers(&harness);
+    let at = moved.iter().position(|l| l.name == "L199").unwrap();
+    assert!(at < COUNT - 1, "it was moved, to {at}");
+    settle(&mut harness);
+    harness.get_by_label("Hide L198").scroll_to_me();
+    settle(&mut harness);
+    report.frames(&mut harness, "Show only one of them", 150, 1, |h, _| {
+        let eye = h.get_by_label("Hide L198");
+        eye.click_modifiers(Modifiers::ALT);
+    });
+    settle(&mut harness);
+    report.frames(&mut harness, "Show all of them again", 150, 1, |h, _| {
+        h.get_by_label("Show all").click();
+    });
+    settle(&mut harness);
+    let ok = report.print_titled("Heavy painting check: 200 layers of 4096 px in the list");
     assert!(ok, "some steps missed their targets (marked SLOW)");
 }

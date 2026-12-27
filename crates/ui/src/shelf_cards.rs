@@ -261,13 +261,8 @@ pub(crate) fn material_picture(painter: &Painter, rect: Rect, kind: MaterialKind
 
 /// The Smart masks tab: a card per kind. A click gives the chosen layer
 /// a smart mask of that kind (or, with no layer, adds a fill shown
-/// through one). The realism masks (wear, dirt, rust) show only with the
-/// realism channels on, as they paint roughness and metal too.
-pub(crate) fn smart_masks(
-    ui: &mut Ui,
-    realism: bool,
-    lead: impl FnOnce(&mut Ui),
-) -> Option<ShelfAsk> {
+/// through one).
+pub(crate) fn smart_masks(ui: &mut Ui, lead: impl FnOnce(&mut Ui)) -> Option<ShelfAsk> {
     ui.horizontal_wrapped(|ui| {
         lead(ui);
         note(
@@ -278,9 +273,6 @@ pub(crate) fn smart_masks(
     let mut asked = None;
     row(ui, "shelf_smart_masks", |ui| {
         for kind in SmartKind::ALL {
-            if !realism && matches!(kind, SmartKind::Wear | SmartKind::Dirt | SmartKind::Rust) {
-                continue;
-            }
             let name = smart_kind_name(kind);
             let response = card(
                 ui,
