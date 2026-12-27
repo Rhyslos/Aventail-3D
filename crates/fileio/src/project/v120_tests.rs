@@ -103,10 +103,56 @@ fn same_versions(doc: &Document, back: &Document) {
     let (a, b) = (doc.scene().versions(), back.scene().versions());
     assert_eq!(a.len(), b.len());
     for (a, b) in a.iter().zip(b) {
-        assert_eq!(a, b, "{}", a.name);
+        if a != b {
+            // Worked out on another computer than the sample was: the last
+            // bits of a sine may differ (as for `tests::assert_same`).
+            assert_alike(&format!("{a:?}"), &format!("{b:?}"));
+            for (a, b) in a.objects.iter().zip(&b.objects) {
+                let shapes = a.shapes().count();
+                assert_eq!(shapes, b.shapes().count(), "{}", a.name);
+                for (x, y) in a.shapes().zip(b.shapes()) {
+                    let uvs = |s: &mesh::kept::KeptShape| {
+                        let mesh = s.mesh().unwrap();
+                        format!("{:?}", scene::UvLayout::of(&mesh).unwrap())
+                    };
+                    assert_alike(&uvs(x), &uvs(y));
+                }
+            }
+        }
         for (x, y) in a.paint.iter().zip(&b.paint) {
             assert_eq!(x.paint.whole().unwrap(), y.paint.whole().unwrap());
         }
+    }
+}
+
+/// Checks two texts are the same but for the last digits of their numbers.
+fn assert_alike(a: &str, b: &str) {
+    let parts = |text: &str| -> Vec<String> {
+        let part = |c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_');
+        text.split_inclusive(part).map(str::to_string).collect()
+    };
+    let (a, b) = (parts(a), parts(b));
+    assert_eq!(a.len(), b.len());
+    for (x, y) in a.iter().zip(&b) {
+        let number = |t: &str| {
+            let end = t.trim_end_matches([',', ')', ']', ' ', '}']);
+            end.contains('.').then(|| end.parse::<f64>().ok()).flatten()
+        };
+        let near = number(x)
+            .zip(number(y))
+            .is_some_and(|(x, y)| (x - y).abs() <= 1e-5 * x.abs().max(1.0));
+        assert!(near || x == y, "{x} is not {y}");
+    }
+}
+
+#[test]
+fn texts_that_differ_in_the_last_digit_are_alike() {
+    assert_alike("Vec2(0.5136894, 1.0) id: 3", "Vec2(0.5136896, 1.0) id: 3");
+    for other in ["Vec2(0.5146894, 1.0) id: 3", "Vec2(0.5136894, 1.0) id: 4"] {
+        let differs = std::panic::catch_unwind(|| {
+            assert_alike("Vec2(0.5136894, 1.0) id: 3", other);
+        });
+        assert!(differs.is_err(), "{other}");
     }
 }
 
