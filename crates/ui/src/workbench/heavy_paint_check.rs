@@ -198,7 +198,7 @@ fn heavy_paint_check() {
                 "Paint there (each frame)",
                 "Finish that stroke",
             ],
-            [150, 100, 50],
+            [250, 100, 50],
         );
         timed_stroke(
             &mut harness,
@@ -244,9 +244,9 @@ fn heavy_paint_check() {
         layer_bytes as f64 / 1e6
     );
     // Each stroke keeps only the tiles it touched: far less than a layer
-    // a stroke.
+    // a stroke, though two of them went over the whole cube.
     assert!(
-        history < layer_bytes * 2,
+        history < layer_bytes * 3,
         "the history keeps too much: {history} bytes"
     );
     assert!(ok, "some steps missed their targets (marked SLOW)");

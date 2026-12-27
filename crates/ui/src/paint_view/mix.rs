@@ -114,13 +114,13 @@ impl Mix {
     }
 
     /// How soon it can be brought up to `wanted`: at once with no more than
-    /// `at_once` layers to lay on; a part each frame when, as for a stroke,
-    /// it is only here and there on the texture.
+    /// `at_once` layers to lay on; a part each frame when, as for a
+    /// stroke, it is on no more than half of the texture.
     pub(super) fn how_soon(&self, wanted: &Wanted, at_once: usize) -> Soon {
         let work = self.work_to(wanted);
         if work.layers <= at_once {
             Soon::AtOnce
-        } else if work.tiles * 8 <= self.colour.image().tile_count() {
+        } else if work.tiles * 2 <= self.colour.image().tile_count() {
             Soon::InParts
         } else {
             Soon::Later

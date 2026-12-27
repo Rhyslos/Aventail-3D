@@ -215,6 +215,37 @@ fn a_big_change_shows_small_at_once_and_exactly_soon_after() {
     assert!(shown[0].image == exact(&set));
 }
 
+/// A stroke too big to mix in one frame shows where it is mixed already:
+/// never the whole painting small and soft for a moment (R8).
+#[test]
+fn a_big_stroke_shows_in_parts_and_never_small() {
+    let mut composites = Composites::default();
+    let mut store = PaintStore::default();
+    let guides = Guides::default();
+    let mut set = heavy(2048, 8);
+    store.put("Wood", Some(Arc::new(set.clone())));
+    composites.shown(&store, &guides);
+    composites.at_once = 1;
+    // Nearly half of its tiles, on the lowest layer painted.
+    let image = (set.layers.iter_mut()).find_map(|l| l.image_mut()).unwrap();
+    for index in 0..500 {
+        let tile = [9, 200, 90, 180].repeat(paint::TILE_BYTES / 4);
+        image.set_tile(index, Some(Arc::new(tile)));
+    }
+    store.put("Wood", Some(Arc::new(set.clone())));
+    let mut shown = composites.shown(&store, &guides);
+    for _ in 0..1000 {
+        assert_eq!(shown[0].image.size(), 2048);
+        if !composites.busy() {
+            break;
+        }
+        assert!(composites.collect(), "asks for the next part");
+        shown = composites.shown(&store, &guides);
+    }
+    assert!(!composites.busy());
+    assert!(shown[0].image == exact(&set));
+}
+
 #[test]
 fn a_guide_lies_over_the_small_copy_too() {
     let mut composites = Composites {
