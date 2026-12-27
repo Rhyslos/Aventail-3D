@@ -23,6 +23,8 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
   - Projection's Scale, Move and Shown are grey until there is a picture;
   - Save brushes…, Save style…, Save material… and Unmark all say why when they are greyed;
   - Smudge says what its Flow does (how long it holds on), which isn't "how strong";
+  - every paint tool has a line of help, in its tooltip and in the search;
+  - a hex colour can be typed: after three digits the field filled itself in with those;
   - whole percentages read 100%, not 100.0%;
   - the status bar no longer goes on about selecting once you are painting again.
 - Each entry is written once (`NewLayer`, `LayerOp`), for the buttons, the menu and the search alike.

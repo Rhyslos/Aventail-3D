@@ -24,7 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **Command search finds the painter's tools, brushes, layers and masks.**
   - **Smudge, Blend, Blur, Hue shift, Projection, Clone and Seam blend have pictures of their own** on the shelf.
   - Moving a layer that has a mask no longer switches the brush over to the mask.
-  - Small things: the brush drop-down has the shelf's pictures; the rows of the view's lists (☰, 3D, Lit, Show) can be clicked anywhere; more greyed buttons say why; percentages read 100%, not 100.0%.
+  - Small things: the brush drop-down has the shelf's pictures; the rows of the view's lists (☰, 3D, Lit, Show) can be clicked anywhere; every paint tool says what it does; more greyed buttons say why; percentages read 100%, not 100.0%.
+  - **A hex colour can be typed in the colour picker.** After three digits the field used to fill itself in with those.
   - Projects are saved in file format 119; older projects open as before.
 - **Strokes that follow the hand** (the texture painter's overhaul, milestone 3; [decision 0337](docs/decisions/0337-strokes-follow-the-hand.md)). Strokes in your projects stay as you painted them; only new ones change.
   - **Smudge drags what is there**, like a finger through wet paint. It used to lay one flat colour under the whole brush. Flow is how long it holds on.

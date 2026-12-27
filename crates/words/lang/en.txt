@@ -976,6 +976,7 @@ Click one to lay it over the object, above the chosen layer.
 Click or drag points over the shape. Enter finishes the line, Esc cancels it; click the first point to close it into a loop.
 Click or press Shift+{} to lock it, so moving, rotating and scaling leave {} alone.
 Click points, or drag a box round them; Ctrl adds, Shift takes away
+Click polygons to fill them with the colour: one at a time, their UV piece or their whole material
 Click the end first
 Click the model to fill the chosen layer with the colour, everywhere on that material
 Click the model to take the colour under the mouse
@@ -1094,6 +1095,7 @@ Copy it into this project, so it travels with the project file to whoever opens 
 Copy it into your library, to edit it or use it in every project
 Copy objects
 Copy objects (for instances)
+Copy paint from one place to another: hold V and click where to copy from
 Copy settings
 Copy that look's colours and lights here, to change them
 Copy the colour as hex
@@ -1427,6 +1429,7 @@ Drag its title / its edges
 Drag over edges to mark them as seams: on or off
 Drag over points to push the cage further out there; Ctrl + drag pulls it in. [ and ] change the size; Esc stops.
 Drag the UVs under the brush along with the mouse, most in the middle: for nudging a bulge or bending a piece into place
+Drag the paint along, like a finger through wet paint
 Drag the title to move the frame with everything inside; drag its edges to size it; double-click the title to rename it. Delete removes the frame, not its boxes.
 Drag to choose between few seams (pieces stretch more) and many (pieces lie flatter), and watch Suggest seams follow on the selected objects. Letting go keeps it; Ctrl + Z takes it back. It sets the corner angle and stretch budget in Settings → Seam suggestions.
 Drag to orbit the view
@@ -3487,6 +3490,7 @@ Packs, graph files and box files
 Padding
 Paint
 Paint (or any top layer) worn off the outer edges in chips, where things get knocked and handled, showing what is under it: bare metal to start with, or a whole material plugged into Under (wood under paint, stone under plaster). Plug the top material into Material. In the painter it follows the model's own edges; in the Material mode it shows on the stand-in of rounded bumps. Wear gives where it is worn; a shape in Only where keeps it there.
+Paint a picture laid over the views onto the model. Choose it at the top of the Paint tab
 Paint both sides of the model at once: on or off
 Paint brush
 Paint brush (1)
@@ -3515,6 +3519,7 @@ Paint select
 Paint stroke
 Paint textures on the model and in the UV Editor
 Paint the bake cage at
+Paint the brush's colour on the chosen layer
 Paint the cage
 Paint the cage: select the low-detail object first.
 Paint the other side of the object at the same time, reflected across its own axis through its pivot. L turns it on and off. In the UV Editor it flips left and right across the middle of the texture
@@ -4823,6 +4828,7 @@ Take out of this project
 Take out of your alphas
 Take out unused paint
 Take paint away from what is clicked instead of filling it
+Take paint off the chosen layer
 Take points, edges or polygons away
 Take the graph back from {}
 Take the graph out of the project (undo brings it back)

@@ -106,8 +106,12 @@ impl ColourPicker {
         with_palettes: bool,
     ) {
         if *colour != self.seen {
-            // Changed elsewhere (picked, a swatch, a key): follow it.
+            // Changed elsewhere (picked, a swatch, a key): follow it. The hex
+            // being typed gave it: go on typing it (three digits are a
+            // colour already).
+            let typed = self.hex_text.take();
             self.set_from(*colour);
+            self.hex_text = typed.filter(|t| from_hex(t) == Some(*colour));
         }
         section(ui, tr("Colour"));
         ui.horizontal(|ui| {

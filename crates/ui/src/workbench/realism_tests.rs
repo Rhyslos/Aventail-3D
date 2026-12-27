@@ -7,7 +7,7 @@ use super::paint_layers_tests::{painting_the_cube, press};
 use super::tests::camera;
 use crate::attributes::PaintTool;
 use egui::{Modifiers, PointerButton, Pos2};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use glam::Vec3;
 use paint::{BrushKind, Channel, ChannelPart, TextureSet};
 
@@ -238,10 +238,14 @@ fn the_realism_masks_add_dirt_wear_and_rust_in_one_step_each() {
         assert!(mask.smart.is_some());
         assert!(mask.image.painted_tiles() > 0, "{name}'s mask is made");
     }
-    // Hand-painted sets don't offer them (in the ⋯ menu, decision 0227).
+    // Hand-painted sets can't have them yet (in the ··· menu).
     let mut harness = painting_the_cube();
     press(&mut harness, crate::paint_layers::more_menu::MORE_LABEL);
-    assert!(harness.query_by_label("+ Wear").is_none());
+    // Listed, but greyed, until the channels are on (decision 0344).
+    assert!(
+        (harness.get_by_label("+ Wear").accesskit_node()).is_disabled(),
+        "waits for the channels"
+    );
     assert!(
         harness.query_by_label("+ Gradient").is_some(),
         "the menu is open"
