@@ -6,7 +6,7 @@
 //! The maps follow the same rule as a model's export
 //! ([`super::maps_going_out`], decision 0208), all beside, as files: the
 //! colour, the realism maps packed as the engine wants them (an ORM for
-//! Godot, Unreal Engine, Solis and Substance Painter; Unity's mask map;
+//! Godot, Unreal Engine and Substance Painter; Unity's mask map;
 //! or each map on its own), and the normal map (green up, or down for
 //! Unreal Engine). A texture set always takes its height too, as grey, and
 //! with separate maps its occlusion, since tools that read texture sets

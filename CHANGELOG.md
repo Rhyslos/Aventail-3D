@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Solis is gone from the Export window** ([decision 0345](docs/decisions/0345-solis-leaves-the-export-window.md)): the engine is discontinued. If your last export was for Solis, the window opens on Custom settings with the same file, and the rest of your settings are kept. Scripts can't use `Preset.Solis` any more: pick another preset there.
 - **Strokes that follow the hand** (the texture painter's overhaul, milestone 3; [decision 0337](docs/decisions/0337-strokes-follow-the-hand.md)). Strokes in your projects stay as you painted them; only new ones change.
   - **Smudge drags what is there**, like a finger through wet paint. It used to lay one flat colour under the whole brush. Flow is how long it holds on.
   - **Blend and Blur work the same on every texture size**, and a bigger brush softens further. At 2048 and up they hardly did anything, and Blend left a woven pattern.

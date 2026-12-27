@@ -265,7 +265,6 @@ pub const STATES: &[State] = &[
             r"Godot",
             r"Unity",
             r"UnrealEngine",
-            r"Solis",
             r"SubstancePainter",
             r"Printing",
         ],

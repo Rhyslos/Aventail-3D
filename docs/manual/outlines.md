@@ -22,7 +22,7 @@ Each object has its own outline: tick it on the ones that need one.
 
 An outline needs a little trick, because a game draws an object's surface, not its edges. The app uses the most common one, the **inverted hull** (see [Concepts](concepts.md#uvs-and-texturing)):
 
-- **A shell beside each outlined object.** The export adds an object called *Name-outline*: a copy of the shape, a little bigger (pushed out by the width), turned inside out, in the outline's colour. Games leave out the side of a surface facing away from them, so only the rim of the shell, round the object's edge, shows. This works in every engine with no extra setup: Godot, Unity, Unreal, Solis.
+- **A shell beside each outlined object.** The export adds an object called *Name-outline*: a copy of the shape, a little bigger (pushed out by the width), turned inside out, in the outline's colour. Games leave out the side of a surface facing away from them, so only the rim of the shell, round the object's edge, shows. This works in every engine with no extra setup: Godot, Unity, Unreal.
 - **A Godot shader too.** Exporting for Godot also writes *name-outline.gdshader* beside the file. It draws the same rim without the extra object, and lets you change the width in Godot. To use it instead of the shell: in Godot, select the object's material, set **Next Pass** to a new **ShaderMaterial**, load the shader into it, and delete the *-outline* node.
 
 The shell has as many triangles as the object, so an outlined object costs about twice as much to draw: keep outlines for the objects that need them.

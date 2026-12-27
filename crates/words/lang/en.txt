@@ -1611,7 +1611,7 @@ Export kit…
 Export on every save
 Export once first; this then repeats it
 Export palette…
-Export straight into a Godot, Unity, Unreal Engine or Solis project: pick the folder inside it that your models go in. Every save then exports the model there too, named after the project, so the engine picks up the change by itself.
+Export straight into a Godot, Unity or Unreal Engine project: pick the folder inside it that your models go in. Every save then exports the model there too, named after the project, so the engine picks up the change by itself.
 Export straight into the game project folder chosen in the Export window
 Export textures…
 Export the UV layout
@@ -1809,7 +1809,7 @@ Game bevel {} objects
 Game bevel: {} bevelled 2 cm at every edge sharper than 30°, with round bevels and flat faces (Live bevel, then Weighted normals). Change either in the Attributes panel; Ctrl + Z takes it all back.
 Game project
 Game project folder
-Game project folder set. It isn't inside a Godot, Unity, Unreal Engine or Solis project, so exports go there with {}'s settings. Every save now exports there too.
+Game project folder set. It isn't inside a Godot, Unity or Unreal Engine project, so exports go there with {}'s settings. Every save now exports there too.
 Game project folder set: {} project {}. Every save now exports there too.
 Game ready
 Gap
@@ -3207,7 +3207,7 @@ Not all of your unsaved work could be kept. The next start offers back what was,
 Not allowed yet: you're asked when it runs.
 Not baked yet: Bake maps works them out from the shape.
 Not in this project
-Not inside a Godot, Unity, Unreal Engine or Solis project: exported with {}'s settings (Made for picks which).
+Not inside a Godot, Unity or Unreal Engine project: exported with {}'s settings (Made for picks which).
 Not now
 Not painting
 Not saved yet
@@ -3332,7 +3332,7 @@ Only sections with something to set are listed.
 Only shapes with settings (a cube, a cylinder…) can be sized: baked meshes and groups have no sizes to round
 Only the Windows version updates itself so far: download new versions from the Releases page.
 Only the edges, seen through the shape: front and back at once. Clicking still picks the shape.
-Only the file's own: a glTF holds roughness and metal in its own map (an ORM, which Godot, Unreal, Blender and Solis read); an OBJ gets an ORM beside it
+Only the file's own: a glTF holds roughness and metal in its own map (an ORM, which Godot, Unreal and Blender read); an OBJ gets an ORM beside it
 Only the first matches are listed: type more words to find fewer.
 Only the glow, its colour on black: where the surface gives off light
 Only the height, as greys: mid-grey is flat, lighter is raised, darker is sunk
@@ -3552,7 +3552,7 @@ Photo
 Pick (P)
 Pick a colour
 Pick a colour (P)
-Pick a folder inside your Godot, Unity, Unreal Engine or Solis project, and every save exports the model into it too, so the engine picks up the change by itself.
+Pick a folder inside your Godot, Unity or Unreal Engine project, and every save exports the model into it too, so the engine picks up the change by itself.
 Pick a photo or a painting (PNG, JPEG, TGA or BMP). Big pictures are made smaller (2048 pixels at most) and kept packed in the project.
 Pick a small picture (a PNG with see-through parts keeps its outline; JPEG, TGA and BMP work too). Big pictures are made smaller (512 pixels at most) and kept in the project.
 Pick an axis: with none, nothing is mirrored.
@@ -4491,7 +4491,6 @@ Softens the mask's edge, so a move there fades out gently
 Softness
 Solid tiles
 Solid, softly lit surfaces. Tick Edges to draw every edge on top as well
-Solis
 Some boxes move over time. Exports and the painter bake the moment at {} s; choose another with the preview's player and Bake this moment.
 Some of its UVs are pinned: Unwrap lays it out around them.
 Some of the points these edits move have no place on the shape now (for example after giving it fewer segments). The edits still apply to what remains; nothing else is lost, and going back to the earlier settings brings the rest back.
@@ -6120,7 +6119,6 @@ glTF is always metres, Y up and triangles: every program reads it that way.
 glTF, each object at its pivot, in metres with Y up: Unity reads it once its glTFast package is installed
 glTF, each object at its pivot, in metres with Y up: Unreal Engine 5 reads it and turns it into its centimetres and Z up
 glTF, each object at its pivot, in metres with Y up: drop it into the Godot project and it imports by itself
-glTF, each object at its pivot, in metres with Y up: what the Solis game engine imports
 glow
 godot unity unreal engine
 grab uvs relax uvs pinch uvs brushes

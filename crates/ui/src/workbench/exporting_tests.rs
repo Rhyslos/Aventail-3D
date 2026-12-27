@@ -552,15 +552,15 @@ fn what_goes_out_follows_the_scene_and_the_selection() {
 }
 
 #[test]
-fn solis_is_in_made_for_and_gets_plain_gltf() {
-    // Decision 0122: Solis is one more preset; Godot stays the first.
+fn another_engine_in_made_for_gets_plain_gltf() {
+    // Godot is the first; the others' files don't carry its names.
     let mut harness = fresh();
     file_entry(&mut harness, "Export…");
     assert_eq!(
         harness.state().workbench.exporting.choice.preset,
         Some(ExportPreset::Godot)
     );
-    made_for(&mut harness, "Solis");
+    made_for(&mut harness, "Unity");
     assert!(
         harness
             .query_by_label("glTF · metres · Y up · triangles")
@@ -569,7 +569,7 @@ fn solis_is_in_made_for_and_gets_plain_gltf() {
     harness.get_all_by_label("Export…").last().unwrap().click();
     harness.run();
     let request = export_requests(&harness).pop().unwrap();
-    assert_eq!(request.preset, Some(ExportPreset::Solis));
+    assert_eq!(request.preset, Some(ExportPreset::Unity));
     assert_eq!(request.format, ExportFormat::Glb);
     assert!(!request.options.godot_names, "Godot's names are Godot's");
 }
@@ -599,9 +599,9 @@ fn exported_for(harness: &mut super::modelling_tests::H, preset: Option<ExportPr
 #[test]
 fn the_last_export_is_what_the_next_launch_starts_with() {
     let mut harness = fresh();
-    exported_for(&mut harness, Some(ExportPreset::Solis));
+    exported_for(&mut harness, Some(ExportPreset::Unity));
     let settings = harness.state().workbench.export_settings();
-    assert_eq!(settings.preset, Some(ExportPreset::Solis));
+    assert_eq!(settings.preset, Some(ExportPreset::Unity));
     // The app keeps them as it keeps its other settings, and the next
     // launch (or any new project in it) starts the Export window there.
     let kept = ron::to_string(&settings).unwrap();
@@ -612,12 +612,12 @@ fn the_last_export_is_what_the_next_launch_starts_with() {
     ));
     harness.run();
     file_entry(&mut harness, "Export…");
-    assert!(harness.query_by_label_contains("Made for: Solis").is_some());
+    assert!(harness.query_by_label_contains("Made for: Unity").is_some());
     harness.get_all_by_label("Export…").last().unwrap().click();
     harness.run();
     assert_eq!(
         export_requests(&harness).pop().unwrap().preset,
-        Some(ExportPreset::Solis)
+        Some(ExportPreset::Unity)
     );
 }
 
@@ -639,7 +639,7 @@ fn custom_settings_are_remembered_too() {
 fn choosing_without_exporting_changes_nothing_remembered() {
     let mut harness = fresh();
     file_entry(&mut harness, "Export…");
-    made_for(&mut harness, "Solis");
+    made_for(&mut harness, "Unity");
     harness.get_by_label("Cancel").click();
     harness.run();
     assert_eq!(
@@ -657,7 +657,7 @@ fn choosing_without_exporting_changes_nothing_remembered() {
 fn a_kit_export_is_remembered_like_any_other() {
     let mut harness = fresh();
     file_entry(&mut harness, "Export…");
-    made_for(&mut harness, "Solis");
+    made_for(&mut harness, "Unity");
     harness.get_by_label("Cancel").click();
     harness.run();
     let id = super::modelling_tests::cube(&harness);
@@ -666,7 +666,7 @@ fn a_kit_export_is_remembered_like_any_other() {
     assert!(workbench.kit_request().is_some());
     assert_eq!(
         workbench.export_settings().preset,
-        Some(ExportPreset::Solis)
+        Some(ExportPreset::Unity)
     );
 }
 
@@ -679,8 +679,8 @@ fn damaged_remembered_settings_fall_back_safely() {
     // Padding kept from before stays: 8 may have been chosen.
     let kept: ExportSettings = ron::from_str("(padding: 8)").unwrap();
     assert_eq!(kept.choice().padding, 8);
-    let part: ExportSettings = ron::from_str("(preset: Some(Solis))").unwrap();
-    assert_eq!(part.choice().preset, Some(ExportPreset::Solis));
+    let part: ExportSettings = ron::from_str("(preset: Some(Unity))").unwrap();
+    assert_eq!(part.choice().preset, Some(ExportPreset::Unity));
     // A preset's own settings win over settings that disagree with it.
     let mixed = ExportSettings {
         green_down: false,
@@ -724,13 +724,49 @@ fn damaged_remembered_settings_fall_back_safely() {
 }
 
 #[test]
+fn settings_kept_for_solis_open_as_the_same_file_settings() {
+    // Decision 0345: the Solis preset has gone. What build 205 kept for
+    // it, word for word, still opens, with everything beside it.
+    let kept = "(preset:Some(Solis),format:Glb,units:Metres,up:Y,triangulate:true,\
+                lod_levels:true,lod_chosen:true,textures:Tga,padding:12,packing:Orm,\
+                green_down:false,crisp:true,print_units:Millimetres,merge:false)";
+    let back: ExportSettings = ron::from_str(kept).unwrap();
+    let choice = back.choice();
+    assert_eq!(choice.preset, None, "custom settings");
+    assert_eq!(
+        (choice.format, choice.units, choice.up, choice.triangulate),
+        (ExportFormat::Glb, FileUnits::Metres, UpAxis::Y, true)
+    );
+    assert_eq!(
+        (choice.padding, choice.crisp, choice.merge),
+        (12, true, false)
+    );
+    assert_eq!(choice.textures, fileio::export::TextureFormat::Tga);
+    assert!(choice.lod_levels && choice.lod_chosen);
+    // The window opens on them, and the next export keeps them without
+    // the old name.
+    let mut harness = super::tests::harness_for(super::tests::with_a_cube(
+        Workbench::new(super::tests::info(), None).with_export_settings(back),
+    ));
+    harness.run();
+    file_entry(&mut harness, "Export…");
+    harness.get_all_by_label("Export…").last().unwrap().click();
+    harness.run();
+    let request = export_requests(&harness).pop().unwrap();
+    assert_eq!((request.preset, request.format), (None, ExportFormat::Glb));
+    assert!(!request.options.godot_names, "as Solis's were");
+    let again = ron::to_string(&harness.state().workbench.export_settings()).unwrap();
+    assert!(!again.contains("Solis"), "{again}");
+}
+
+#[test]
 fn a_folder_no_engine_claims_uses_made_fors_engine() {
     // A plain folder, in no engine's project, gets the engine Made for names.
-    let root = std::env::temp_dir().join(format!("ui-solis-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("ui-plain-folder-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let mut harness = fresh();
     file_entry(&mut harness, "Export…");
-    made_for(&mut harness, "Solis");
+    made_for(&mut harness, "Unity");
     harness
         .state_mut()
         .workbench
@@ -742,11 +778,11 @@ fn a_folder_no_engine_claims_uses_made_fors_engine() {
             .note
             .as_deref()
             .unwrap()
-            .contains("with Solis's settings")
+            .contains("with Unity's settings")
     );
     assert_eq!(
         workbench.target_request(None).unwrap().preset,
-        ExportPreset::Solis
+        ExportPreset::Unity
     );
     // Made for a texturing program: the folder still gets an engine's.
     workbench.exporting.choice = workbench
@@ -761,11 +797,11 @@ fn a_folder_no_engine_claims_uses_made_fors_engine() {
 }
 
 #[test]
-fn a_solis_project_is_recognised_and_switches_made_for() {
-    let root = std::env::temp_dir().join(format!("ui-solis-project-{}", std::process::id()));
+fn a_game_project_is_recognised_and_switches_made_for() {
+    let root = std::env::temp_dir().join(format!("ui-game-project-{}", std::process::id()));
     let models = root.join("models");
     std::fs::create_dir_all(&models).unwrap();
-    std::fs::write(root.join("project.solis"), "").unwrap();
+    std::fs::write(root.join("Game.uproject"), "{}").unwrap();
     let mut harness = fresh();
     file_entry(&mut harness, "Export…");
     assert_eq!(
@@ -779,13 +815,16 @@ fn a_solis_project_is_recognised_and_switches_made_for() {
     harness.run();
     let workbench = &mut harness.state_mut().workbench;
     let note = workbench.note.clone().unwrap();
-    assert!(note.contains("Solis project"), "{note}");
-    assert_eq!(workbench.exporting.choice.preset, Some(ExportPreset::Solis));
+    assert!(note.contains("Unreal Engine project"), "{note}");
+    assert_eq!(
+        workbench.exporting.choice.preset,
+        Some(ExportPreset::UnrealEngine)
+    );
     // The project's engine wins over Made for.
     workbench.exporting.choice = workbench.exporting.choice.with_preset(ExportPreset::Unity);
     assert_eq!(
         workbench.target_request(None).unwrap().preset,
-        ExportPreset::Solis
+        ExportPreset::UnrealEngine
     );
     let _ = std::fs::remove_dir_all(root);
 }

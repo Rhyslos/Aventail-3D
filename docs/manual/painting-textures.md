@@ -611,7 +611,7 @@ A stroke is one undo step. The colours go out in glTF files (as the mesh's verte
 **Seeing it in the game as you paint:** with a game project folder chosen (File → Export → Game project), tick **Update the game live**: each pause in your painting sends the model into the game project, and Godot shows it a moment later. See [Export into a game project](export-and-import.md#export-into-a-game-project).
 
 
-Your painting goes out with the model when you export (**File → Export**, or every save into a game project folder): inside a glTF file for Godot, Unity, Unreal Engine and Solis, or beside an OBJ file. Choose PNG or TGA and the padding in the Export window; see [Export and import](export-and-import.md#settings). The exported texture is the one the **Unlit** [preview](#previewing-your-painting) shows, pixel by pixel: your layers mixed over the material's colour. Only the empty space round the pieces is filled further (the padding).
+Your painting goes out with the model when you export (**File → Export**, or every save into a game project folder): inside a glTF file for Godot, Unity and Unreal Engine, or beside an OBJ file. Choose PNG or TGA and the padding in the Export window; see [Export and import](export-and-import.md#settings). The exported texture is the one the **Unlit** [preview](#previewing-your-painting) shows, pixel by pixel: your layers mixed over the material's colour. Only the empty space round the pieces is filled further (the padding).
 
 ## Bringing in a picture
 

@@ -465,7 +465,7 @@ aventail.Project:exportShapes(aventail.Scene:selected(), "exports/chair.glb", av
 
 - **Paths are written from inside the folder**, with `/` (or `\`) between folders: `notes/names.txt`. Folders are made as needed. A path that climbs out with `..`, a whole path (`C:\…`, `/home/…`), a link (shortcut) to somewhere else, or a name Windows can't keep (`CON`, `what?.txt`) is refused, saying why.
 - **What a script writes is written when it finishes well**, each file whole. A script that stops on a mistake, is stopped or runs out of time writes nothing, as it changes nothing in the scene. A script reading a file it wrote reads what it wrote.
-- **`exportShapes`** exports as the Export window does with that preset (`Preset.Godot`, `Unity`, `UnrealEngine`, `Solis`, `SubstancePainter` or `Printing`): the path ends in the preset's ending (`.glb`, `.obj` or `.stl`), and files that go beside it (an OBJ's `.mtl`, textures) go next to it. Shapes inside a group given to it go too; hidden ones don't.
+- **`exportShapes`** exports as the Export window does with that preset (`Preset.Godot`, `Unity`, `UnrealEngine`, `SubstancePainter` or `Printing`): the path ends in the preset's ending (`.glb`, `.obj` or `.stl`), and files that go beside it (an OBJ's `.mtl`, textures) go next to it. Shapes inside a group given to it go too; hidden ones don't.
 - **An unsaved project has no folder**: save it first.
 - At most 16 MB is read from one file, and a run writes at most 1,000 files and 256 MB.
 
