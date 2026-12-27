@@ -150,6 +150,9 @@ pub(super) struct Brushing {
     /// Whether V is held: a click then sets where clone copies from
     /// (decision 0186).
     v_held: bool,
+    /// The material and the Colour changes last said to change how the
+    /// brush's colour looks, so they are said once and not at every stroke.
+    told_seen: Option<(String, Vec<String>)>,
     /// Where clone copies from, on the texture.
     clone_source: Option<Vec2>,
     /// How far clone copies from, in texels, once the first stroke after
@@ -562,6 +565,7 @@ impl Workbench {
         let size = set
             .as_ref()
             .map_or(self.document.scene().texture().size, |s| s.size);
+        let seen = (set.as_deref()).and_then(|set| self.colour_seen(&material, set));
         let layer = set
             .as_ref()
             .and_then(|s| {
@@ -575,6 +579,7 @@ impl Workbench {
             material,
             texel: texel_width(triangle, model, size),
             radius: Some(radius),
+            seen,
         }
     }
 
@@ -1410,6 +1415,9 @@ impl Workbench {
             };
         self.paint_layers.show_material(&material);
         self.paint_layers.choose(&material, layer.clone(), on_mask);
+        if !on_mask && !erases {
+            self.tell_colour_seen(&material, &set, &layer);
+        }
         let Some(chosen) = set.layer(&layer) else {
             return false;
         };

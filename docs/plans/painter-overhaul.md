@@ -13,12 +13,12 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 3 | Strokes that follow the hand, mouse and pen | Done, pull request 384: B3 to B6, B8 to B12, B15, B17, B18, B24, B25; decision 0337 |
 | 3b | Quick strokes, big paintings | Done, pull request 385: R8, R9, R11, R12, R14, R16, R17; the heavy painting check's one missed limit; the export's standard padding; decisions 0338 and 0339 |
 | 4 | Layers, and hidden things made easy to find | Done, pull request 386: M1, M8, M11 to M20; decisions 0340 to 0344 |
-| 5 | Unwrap History: versions of the unwrap and its paint | Built, see below; decisions 0346 and 0347 |
-| 6 | Change colours at the end | M2 |
+| 5 | Unwrap History: versions of the unwrap and its paint | Built, pull request 388, see below; decisions 0346 and 0347 |
+| 6 | Change colours at the end | Built: M2, see below; decision 0348 |
 | 7 | Better brushes | M3 |
 | 8 | Clean lines and shapes | M4 |
 | 9 | Stencils and movable decals | Stencils (below), M5 |
-| 10 | Smaller additions | M6, M7, M9, M10 |
+| 10 | Smaller additions | M6, M7, M9, M10; sharpening the finished picture, if he wants it (see round 6) |
 
 ## What the project lead chose (26 December 2026)
 
@@ -43,6 +43,18 @@ His words: "If it's not added, I also want stencils, the option to save a painte
 - **The name is Unwrap History**, not snapshots (his words, 26 December: "I wanna rework how the snapshots work, because the menus are confusing and also I like Unwrap History instead of snapshots"). A panel replaces the Snapshots menu: a list of versions, newest first, each with a small picture, a plain name ("Before Pack"), when, and whether it was made by itself or kept by him; choosing one shows it beside the unwrap now, side by side or on top, moved pieces outlined, a clicked piece lit in both; **Go back to this**, **Keep this one**. No Update button. A sketch was shown to him on 26 December. **Settled on 27 December:** Go back to this asks each time whether to bring back only the unwrap and keep today's paint, or the old painting too.
 - **The paint stays with its pieces.** "When you move tiles, the model isn't affected... better than destroying the painted model because you had to re-unwrap and reorganize." This exists (decisions 0189 and 0190); round 5 proves it holds for every way of changing the unwrap, says plainly when something couldn't be kept or a bake needs doing again, and mends what doesn't.
 - Saving a painted material for other models or as a tiling surface isn't wanted now: the saved material he meant is the version.
+
+## Changing colours at the end (round 6, 27 December 2026)
+
+A kind of layer, **Colour change**, that changes the colours under it and never the paint ([decision 0348](../decisions/0348-colour-change-layers.md)): sliders, one colour into another picked on the model, dark to light as a run of colours, six ready looks.
+
+Choices to review:
+
+1. The name **Colour change**, rather than *adjustment layer*.
+2. The brush lays the colour chosen under one, and the app says how it will look.
+3. Clipped to a layer with a blend mode, it changes that layer's own colours.
+4. It never changes the bare material, or the realism channels, the glow's colour included.
+5. Sharpening is left out: it needs the pixels round each one and the edges of the UV pieces, so it belongs in the finished picture, for every view and the export alike.
 
 ## Export padding (27 December 2026)
 

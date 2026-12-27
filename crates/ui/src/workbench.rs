@@ -2114,6 +2114,8 @@ mod bevel_upgrade_tests;
 mod cage_editing;
 #[cfg(test)]
 mod collision_tests;
+#[cfg(test)]
+mod colour_change_tests;
 mod curve_commands;
 mod curve_drawing;
 mod curve_editing;

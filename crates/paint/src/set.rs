@@ -31,6 +31,9 @@ pub enum Content {
     /// A group: its layers, bottom first, mixed together and then laid on
     /// as one layer.
     Group(Vec<Layer>),
+    /// No paint of its own: it changes the colours of what lies under it
+    /// ([decision 0348](../../../docs/decisions/0348-colour-change-layers.md)).
+    Change(crate::SharedChange),
 }
 
 /// One dab of a stroke as painted, kept to paint it again later (at
@@ -278,6 +281,11 @@ impl Layer {
         Self::holding(name, Content::Group(layers))
     }
 
+    /// A visible Colour change layer called `name`, doing `settings`.
+    pub fn change(name: impl Into<String>, settings: crate::ColourChange) -> Self {
+        Self::holding(name, Content::Change(crate::SharedChange::new(settings)))
+    }
+
     fn holding(name: impl Into<String>, content: Content) -> Self {
         Self {
             name: name.into(),
@@ -323,6 +331,14 @@ impl Layer {
     pub fn image_mut(&mut self) -> Option<&mut Image> {
         match &mut self.content {
             Content::Paint(image) => Some(image),
+            _ => None,
+        }
+    }
+
+    /// Its settings, for a Colour change layer.
+    pub fn colour_change(&self) -> Option<&crate::ColourChange> {
+        match &self.content {
+            Content::Change(change) => Some(change.settings()),
             _ => None,
         }
     }
@@ -397,6 +413,9 @@ impl Layer {
                     .enumerate()
                     .all(|(i, l)| l.is_valid_after(before.and_then(|b| b.get(i))))
             })
+            && self
+                .colour_change()
+                .is_none_or(crate::ColourChange::is_valid)
             && channels_fit(self)
             && self.mask.as_ref().is_none_or(|m| {
                 let before = before.and_then(|b| b.mask.as_ref());
@@ -417,6 +436,7 @@ impl Layer {
             + match &self.content {
                 Content::Paint(image) => image.memory_size(),
                 Content::Fill(_) => 0,
+                Content::Change(change) => size_of_val(change.settings()),
                 Content::Group(layers) => layers.iter().map(Layer::memory_size).sum(),
             }
             + self.mask.as_ref().map_or(0, |m| m.image.memory_size())
@@ -429,7 +449,8 @@ impl Layer {
 }
 
 /// Whether `layer`'s channel parts fit what it holds: painted parts on a
-/// paint layer, values on a fill, none on a group (decision 0207).
+/// paint layer, values on a fill, none on a group or a Colour change
+/// (decision 0207).
 fn channels_fit(layer: &Layer) -> bool {
     use crate::channel::{Channel, ChannelPart};
     Channel::ALL

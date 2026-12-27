@@ -368,6 +368,7 @@ Planned with the project lead on 28 October ([decision 0177](docs/decisions/0177
 - [x] Quick strokes, big paintings: low layers, dense shapes and long projects painted without waiting, less memory, exact colours with many faint layers, 16 pixels of padding in exports ([0338](docs/decisions/0338-quick-strokes-big-paintings.md), [0339](docs/decisions/0339-more-padding-in-exports.md))
 - [x] Layers, and hidden things made easy to find: layers dragged in the list and into groups, one layer shown alone, a lock on the see-through part, four more blend modes, a layer copied to another material, masks and pictures added where you look for them, the painter in command search ([0340](docs/decisions/0340-layers-are-dragged.md) to [0344](docs/decisions/0344-hidden-things-in-the-painter.md))
 - [x] Unwrap History: a version of the unwrap and its painting kept by itself before each big change, looked at beside how it is now, and gone back to with today's paint or the old
+- [x] Colours changed at the end: a layer that makes everything under it warmer, stronger or darker, or turns one colour into another, without touching the paint ([decision 0348](docs/decisions/0348-colour-change-layers.md))
 
 ### Phase 12 · Materials with a node graph (now) — 30 of 30
 
@@ -501,6 +502,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-27 | Texture painter overhaul, milestone 6: **colours changed at the end**: Colour change layers, over everything or one layer, with sliders, one colour into another with its shades, a run of colours from dark to light and ready looks; the paint itself never changes ([decision 0348](docs/decisions/0348-colour-change-layers.md)) |
 | 2026-12-27 | Texture painter overhaul, milestone 5: **Unwrap History** in place of layout snapshots: versions of the unwrap and its painting, kept by themselves before each big change, seen side by side or on top of each other, gone back to with today's paint or the old one; the status bar says what paint couldn't be kept |
 | 2026-12-27 | Texture painter overhaul, milestone 4: **layers, and hidden things made easy to find**: layers dragged between others and into groups, Alt + click on an eye to show one alone, nothing painted out of sight, a lock on the see-through part, Soft light, Darken, Lighten and Colour dodge, a layer copied to another material, an effect brush's settings and a layer's mask where you look for them, a picture brought in from the panel, the painter in command search ([0340](docs/decisions/0340-layers-are-dragged.md) to [0344](docs/decisions/0344-hidden-things-in-the-painter.md)) |
 | 2026-12-27 | Texture painter overhaul, milestone 3, second half: **quick strokes, big paintings**: every layer as quick as the top one, big changes shown in parts, quick starts on dense shapes, a limit to the memory kept, a texture size that stops when asked, unused paint found and taken out when asked ([0338](docs/decisions/0338-quick-strokes-big-paintings.md)); exports with 16 pixels of padding ([0339](docs/decisions/0339-more-padding-in-exports.md)) |

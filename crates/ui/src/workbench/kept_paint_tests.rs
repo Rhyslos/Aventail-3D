@@ -134,7 +134,17 @@ pub(super) fn painted_pair() -> (H, [ObjectId; 2]) {
     let mut fill = Layer::fill("Fill", [220, 40, 40, 255]);
     fill.opacity = 0.3;
     fill.mask = inside.mask.clone();
-    set.layers = vec![base, Layer::group("Group", vec![inside, clipped]), fill];
+    // Colours changed where a painted mask says (decision 0348).
+    let mut change = Layer::change(
+        "Change",
+        paint::ColourLook::Stronger.on(&paint::ColourChange::default()),
+    );
+    change.mask = Some(Mask {
+        image: painted(&shapes, 5),
+        ..Mask::new(SIZE, true).unwrap()
+    });
+    let group = Layer::group("Group", vec![inside, clipped]);
+    set.layers = vec![base, group, fill, change];
     harness
         .state_mut()
         .workbench

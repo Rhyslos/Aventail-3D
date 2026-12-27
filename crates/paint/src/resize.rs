@@ -80,7 +80,7 @@ impl To<'_> {
                 let children = children.iter().map(|c| self.layer(c));
                 out.content = Content::Group(children.collect::<Option<Vec<_>>>()?);
             }
-            Content::Fill(_) => {}
+            Content::Fill(_) | Content::Change(_) => {}
         }
         if let (Some(mask), Some(was)) = (&mut out.mask, &layer.mask) {
             mask.image = self.image(&was.image, &was.strokes)?;

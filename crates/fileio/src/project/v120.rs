@@ -209,10 +209,11 @@ fn form_from(stored: &FormV120) -> Result<Form, Problem> {
 /// `paint::kept::Packed::images` has them.
 fn tile_lists<'a>(layers: &'a mut Bounded<LayerV64>, out: &mut Vec<&'a mut Bounded<TileV64>>) {
     for layer in layers.iter_mut() {
-        match (&mut layer.children, layer.fill) {
-            (Some(children), _) => tile_lists(children, out),
-            (None, None) => out.push(&mut layer.tiles),
-            (None, Some(_)) => {}
+        let no_paint = layer.fill.is_some() || layer.change.is_some();
+        match &mut layer.children {
+            Some(children) => tile_lists(children, out),
+            None if no_paint => {}
+            None => out.push(&mut layer.tiles),
         }
         if let Some(mask) = &mut layer.mask {
             out.push(&mut mask.tiles);

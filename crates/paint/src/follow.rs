@@ -519,7 +519,7 @@ pub(crate) fn images(layers: &[Layer]) -> Vec<&Image> {
         match &layer.content {
             Content::Paint(image) => out.push(image),
             Content::Group(children) => out.extend(images(children)),
-            Content::Fill(_) => {}
+            Content::Fill(_) | Content::Change(_) => {}
         }
         if let Some(mask) = &layer.mask {
             out.push(&mask.image);
@@ -544,7 +544,7 @@ pub(crate) fn images_mut(layers: &mut [Layer]) -> Vec<&mut Image> {
         match content {
             Content::Paint(image) => out.push(image),
             Content::Group(children) => out.extend(images_mut(children)),
-            Content::Fill(_) => {}
+            Content::Fill(_) | Content::Change(_) => {}
         }
         if let Some(mask) = mask {
             out.push(&mut mask.image);

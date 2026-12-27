@@ -55,6 +55,7 @@
 (none)
 (off)
 (set by the script)
++ Colour change
 + Dirt
 + Edge highlight
 + Fill
@@ -64,6 +65,7 @@
 + Light and shade
 + Material
 + Paint
++ Pick on the model
 + Picture…
 + Rust
 + Wear
@@ -205,6 +207,7 @@ A join shows where the top and bottom edges meet: they jump {} times more than t
 A lattice cage has no edges or polygons: press 1 to move its points, and the shapes it bends follow.
 A lattice cage has no shape of its own, so no edit layers: press 1 to move its points.
 A lattice cage's points can't be deleted: change its Divisions in the Attributes panel for more or fewer, or Reset points to put them back.
+A layer changes four colours at most: add another Colour change layer for more
 A light grey studio with a horizon and a strong light from above: shows the shape and the bumps clearly (the standard)
 A lighter grey studio with a horizon, a stronger light from above, a soft shine and soft shadows under objects, so shapes show their form
 A lightmap UV set, {} × {} px, exported as UV2
@@ -227,6 +230,7 @@ A new gradient above the chosen layer: dark at the bottom of the object to light
 A new graph fill above the chosen layer, running this graph on the model: it follows the model's edges, crevices and the like
 A new graph fill above the chosen layer, running this graph: its material laid over the object at its real-world size
 A new layer above the chosen one that catches the light along the object's outer edges, as hand-painted textures do. Change its colour, and the edges' width and breakup in its smart mask
+A new layer above the chosen one that changes the colours of everything under it and never the paint itself: warmer, stronger, darker, or one colour into another. Clip it to change only the layer below it
 A new layer above the chosen one with soft light and shade from a sun: warm where the sun reaches, cool in the shade, as a start to paint over. Hide it with its eye to paint without lighting
 A new layer made by one of the project's material graphs, worked out on the model: graphs using the From the model boxes follow its edges and crevices
 A new material layer above the chosen one: brushed metal, wood, stone or a coat of paint, laid on from every side of the object so it needs no particular UVs. Choose which and its colours in its settings
@@ -288,6 +292,7 @@ A soft highlight where the light reflects towards you
 A soft shadow on the ground under each object
 A solid flight of 6 stairs, 1 m wide and 1 m high
 A stamp, sized and turned by the drag (Stroke: Drag a stamp)
+A start: it sets the sliders, to go on from
 A starter graph's tags are fixed; open a copy, or keep one in your library, to tag it your way.
 A straight curve 1 m long, lying on the ground
 A straight line from the last stroke
@@ -321,6 +326,7 @@ Add a box and connect it
 Add a box someone shared (a box file) to your library
 Add a box: the box search, at the pointer
 Add a colour
+Add a colour change
 Add a colour to a palette
 Add a comment frame
 Add a fill layer
@@ -435,6 +441,7 @@ All four views
 All points
 All settings…
 All three: the objects' placement back to none, the shapes where they were
+All to the middle
 Allow
 Allow and run
 Allow it only if you trust where the script came from: it could change or delete files there. It can't reach anything else, and you can take this back in the script manager. If a later version asks for more, you're asked again.
@@ -835,6 +842,7 @@ Chalk
 Chamfered
 Change a Stamps box's stamps
 Change a box's setting
+Change a colour into another
 Change a comment frame
 Change a drawn shape
 Change a fill layer's channels
@@ -853,8 +861,10 @@ Change a vein
 Change a wire's reroute dots
 Change an outline
 Change booleans
+Change colours
 Change how copies vary
 Change how edits keep UVs
+Change how near a colour has to be
 Change in the game
 Change in the game:
 Change it
@@ -877,6 +887,7 @@ Change the original and every instance follows. Bake into shape (Ctrl + E) gives
 Change the palettes
 Change the project's scripts
 Change the reference image's opacity
+Change the run of colours
 Change the texture settings
 Change the trim sheet
 Change the unwrap recipes
@@ -893,6 +904,9 @@ Changes every random pattern in the graph at once, keeping its look
 Changes how dark and light a height is. Greys below Darkest become black and above Lightest white, so moving them together makes edges crisper; Middle moves the greys between. Turn upside down swaps high and low.
 Changes made while it was saving aren't in it yet.
 Changes since the last save. {} saves.
+Changes the colours of every layer under it.
+Changes the colours of {} only.
+Changes the colours under it in the group {}.
 Changes the hue only, keeping saturation and lightness
 Changing the texture size
 Changing them is a step Ctrl + Z can take back
@@ -916,6 +930,8 @@ Choose a game project folder in the Export window first
 Choose a game project folder in the Export window first; this then exports straight into it
 Choose a layer to keep first
 Choose a layer to put the mask on first.
+Choose a look
+Choose a look…
 Choose a picture file to paint onto the model
 Choose a picture to lay over the views and paint onto the model
 Choose a picture to project
@@ -970,6 +986,7 @@ Click
 Click / drag with the pen; click the first point
 Click / press and drag
 Click a card to see it here; double-click to open it. Ctrl + click chooses more, to export together as a pack.
+Click a colour on the model…
 Click a face, edge or corner; Ctrl + click: the opposite side
 Click a layer to change it
 Click a seam on the model or in the UV Editor to blend the texture smoothly across it; Shift + click marks more. The blend goes in a Seam blend layer on top
@@ -1000,6 +1017,7 @@ Clicking the view dice in the bottom-left corner (or snapping to it with Ctrl wh
 Climb
 Clip a paint layer
 Clip to the layer below
+Clipped, but there is no layer under it to change.
 Clone
 Clone (6)
 Clone source set. Paint where the copy should go.
@@ -1048,12 +1066,14 @@ Colour
 Colour ID
 Colour as hex
 Colour before
+Colour change
 Colour dodge
 Colour each polygon by how many texture pixels land on one screen pixel from the player's nearest camera (UV → Settings → Player view): blue looks blurry, green is about right, red wastes texture, grey is never seen
 Colour fill
 Colour pieces
 Colour shift
 Colour steps
+Colour to change
 Colour to shape
 Colour varies
 Colour wheel
@@ -1079,6 +1099,8 @@ Connect {} instead
 Connect: select two or more {}s on the same polygon first.
 Console line
 Continuous ring
+Contrast
+Cooler
 Coordinates
 Copied {} boxes.
 Copied {} boxes. Alt + V pastes linked copies of your own boxes among them (change one and every one changes); Ctrl + V pastes copies of their own.
@@ -1299,10 +1321,13 @@ Danish
 Dark
 Dark in creases and corners where light doesn't reach
 Dark is high instead of low.
+Dark parts
 Dark rust
 Dark tiles with a crisp edge; the highlighted one glows
 Dark tiles; the highlighted one gets an accent bar along the edge facing the middle
 Dark to light
+Dark to light becomes these colours
+Dark, cool and pale, as by moonlight
 Darken
 Darken hollows
 Darken surfaces a little where they meet and in deep folds, so pieces sit together and a sculpt's forms read. Only how it looks: nothing about the shape changes. Other programs call it ambient occlusion.
@@ -1310,9 +1335,11 @@ Darken surfaces a little where they meet: on or off
 Darkens creases and lights ridges, so detail reads clearly
 Darkens: good for shadows and dirt (white does nothing)
 Darker
+Darker shadows
 Darkest
 Decimate
 Decrease
+Deeper dark parts, the rest as it was
 Default
 Default camera
 Deform
@@ -1618,9 +1645,12 @@ Every project's copies stay as they are
 Every seam of the shapes
 Every seam that shows
 Every setting of the automatic UV tools
+Every slider back to 0, where it changes nothing
 Every small part keeps its angles, so a texture's squares stay square. Sizes may drift across a strongly curved piece. Fast: the standard way.
 Every time you save the project, the model is also exported into your game project, so {} picks up the change by itself. It goes to:
 Every word typed must be in a card's name or tags
+Everything a little towards blue
+Everything a little towards orange, as in evening sun
 Everything else is already hidden.
 Everything shown
 Everything was saved.
@@ -1693,6 +1723,7 @@ Face influence
 Faces squashed flat to a line or a point: invisible, but they still count and can break tools.
 Facing up
 Fade
+Faded
 Fades from how it was then to how it is now
 Faint
 Falloff
@@ -2173,6 +2204,7 @@ How high the top of the shape is: 1 is white.
 How high the top step is
 How it is now is kept in Unwrap History first, and Ctrl + Z takes all of it back.
 How light the colour looks, without its hue: a value check. Shapes read well when their lights and shades differ in lightness, not only in hue
+How like the picked colour something has to be to go along. Too little leaves its darkest or lightest shades behind; too much takes other things with it
 How long a stroke is, in centimetres.
 How long the line is
 How long the longest scratch is, in centimetres.
@@ -2313,6 +2345,7 @@ How much the streaks fade toward their ends: 0 is not at all.
 How much the streaks wander from side to side as they run.
 How much thicker the dust lies in some places than others.
 How much wider the shape gets towards the far end of the limits: -50% makes it half as wide there, -100% a point, 100% twice as wide. The centre keeps its size.
+How near
 How often
 How often: how likely each copy is to pick this stamp. 2 is twice as likely as 1.
 How open each part is to the light around it: dark in corners and creases
@@ -2340,6 +2373,7 @@ How soft the stroke's sides are: 0 is a crisp, painted stroke, 1 a gentle glow.
 How soft the turn from light to shade is: 0 is a hard line, as in toon shading.
 How soft the turn from light to shade is: low for a hard, cartoon line
 How strong each finer layer is: low is smooth, high is gritty.
+How strong the colours are: -100% is grey
 How strong the streaks from the brush's bristles are.
 How strongly the bands are painted over the colour.
 How strongly the edges are lightened.
@@ -2506,6 +2540,7 @@ It asks for nothing outside the project.
 It asks to:
 It asks to: {}. You're asked to allow that when it first runs.
 It bends no shapes now: select shapes and use Add lattice for a new cage.
+It changes more than the layer under it, so merging would change what you see. Clip it to the layer below first, or keep it as a layer: exports have its colours
 It doesn't use the model: the same material everywhere, laid on at its real-world size times its Tiling. A From the model box in the graph (Curvature, Occlusion…) makes it follow the model's edges and crevices.
 It has a mistake, so it has no commands until it's mended: {}
 It has unwrap settings of its own (UV → Pieces → Piece settings), used instead of the app's.
@@ -2692,8 +2727,10 @@ Least sculpt size with pressure
 Least sculpt strength with pressure
 Least size with pressure
 Leave Paint mode
+Leave a colour as it was
 Leave out
 Leave out stacked and mirrored copies
+Leave this colour as it was
 Leaves
 Left
 Left drag
@@ -2728,6 +2765,7 @@ Lift each copy off the surface along its outward direction, or sink it in below 
 Light
 Light along outer edges, dark along inner ones: where wear and dirt go
 Light and backdrop
+Light and dark further apart, or closer together
 Light and shade
 Light and shade in a few flat bands, as cel-shaded games and cartoons draw them. Plug a height into Height (or a whole material: its own bumps are used) and the colour or material to shade. The sun is placed as in Directional light; Bands is how many tones from shade to light, and Softness how soft the line between two bands is. With no colour, it gives the tones alone. Bands gives which band each place is in, as a height.
 Light colour
@@ -2735,6 +2773,7 @@ Light from above
 Light from the camera
 Light from where you look: fronts read bright and flat
 Light on outer edges, dark in inner ones: for wear and dirt
+Light parts
 Light patch size
 Light rust
 Light the surface gives off in this colour, as screens, lamps and lava do. Black gives none
@@ -2747,6 +2786,7 @@ Lighten
 Lightens the raised edges of a height and darkens its hollows, as hand painters pick out the edges of stones, planks and bricks. Plug the height into Height and the colour (or a whole material) to light. Width is how far in from an edge the highlight reaches, in centimetres on the finished material. Edges gives the highlight alone, to use as a shape elsewhere.
 Lightens: good for highlights and glow (black does nothing)
 Lighter
+Lighter or darker. Black and white stay, and no two shades become one
 Lightest
 Lightmap UVs
 Lightmap size
@@ -3005,7 +3045,7 @@ Merge paint layers
 Merge touching copies
 Merged {} shapes and remeshed them into {} polygons: one even surface, ready to sculpt. Ctrl + Z takes it back.
 Merging needs every shape to be a closed solid, so it will stop at these: fix them, or turn off Merge into one solid.
-Merging would change what you see, or there is no layer to merge into. The layer under it must be a single layer (not a group), shown and not clipped, and no layer may be clipped to this one
+Merging would change what you see, or there is no layer to merge into. The layer under it must be a single layer (not a group or a colour change), shown and not clipped, and no layer may be clipped to this one
 Mesh
 Mesh → Booleans
 Mesh → Build
@@ -3078,7 +3118,7 @@ More shapes
 More shapes (icosphere, torus, gear, stairs and the rest)
 More texture where wear is painted
 More than 1: pieces fill tile 1001 (the square) and the tiles to its right (1002, 1003 …), each a texture of its own, for very big models. Never across a tile's side.
-More: other kinds of layer (gradient, light and shade, edge highlight, material, a picture), moving, copying, grouping and deleting the chosen layer, the realism channels and presets
+More: other kinds of layer (gradient, light and shade, edge highlight, material, colour change, a picture), moving, copying, grouping and deleting the chosen layer, the realism channels and presets
 Mortar
 Mouse
 Mouse only
@@ -3186,6 +3226,7 @@ Next in the shape list or tool menu
 Next in the tool menu
 Next match
 Next select tool (Box, Lasso, Paint select)
+Night
 No alpha
 No alpha: the brush works evenly, by its falloff
 No automatic tool changes the pieces holding the selection: Unwrap, Relax, Straighten, Pack, texel density, trim rows, Suggest seams and mending all leave them as they are. You can still move, turn and scale them by hand. Drawn hatched in the UV Editor.
@@ -3382,6 +3423,7 @@ On: its commands are in the Scripts menu, command search, the command palette an
 On: polygons that touch move as one piece, like a block pulled out of a wall. Off: each polygon on its own, a separate bump for each.
 On: the ends meet in a point in the middle, with triangles around it. Off: the middle of each end is one flat face with many corners (an n-gon).
 On: the gizmo follows the object's own axes. Off: the world's.
+One colour becomes another
 One colour everywhere: plug it into Material from height's Colour to colour a whole material.
 One even middle grey behind the shape, in the studio's light: nothing around it to throw your eye off when judging colours
 One face on each of these edges points inwards (a flipped normal); it will shade and bake wrongly. Mesh → Shading → Fix normals turns them the right way.
@@ -3635,6 +3677,8 @@ Photo
 Pick (P)
 Pick a colour
 Pick a colour (P)
+Pick a colour on the model, then choose what it should be. Its lighter and darker shades, and what else is near it, go along
+Pick a colour to change
 Pick a folder inside your Godot, Unity or Unreal Engine project, and every save exports the model into it too, so the engine picks up the change by itself.
 Pick a photo or a painting (PNG, JPEG, TGA or BMP). Big pictures are made smaller (2048 pixels at most) and kept packed in the project.
 Pick a small picture (a PNG with see-through parts keeps its outline; JPEG, TGA and BMP work too). Big pictures are made smaller (512 pixels at most) and kept in the project.
@@ -3823,6 +3867,7 @@ Put on the trim sheet
 Put on trim row
 Put on {}
 Put the chosen layer in a new group
+Put the colour sliders back
 Put the objects' pivots at the world centre (their parent's); the shapes stay put
 Put the selected objects into a new group
 Put this bar away; the scripts stay off
@@ -4012,6 +4057,7 @@ Rough, dark grime in the creases and over the lower part of the object, through 
 Roughest
 Roughness
 Roughness only
+Roughness, metal, glow and height stay as they are.
 Round
 Round as seen from the camera, like a projector: stretches on surfaces turned away. For painting a flat shape across several parts as you see them now
 Round corners
@@ -4161,6 +4207,7 @@ See where a normal map will show its seams: on or off
 Seed
 Seeing the selection
 Seen from {} m away. Zoom out with the wheel to see it as it looks from afar.
+Seen through {}
 Segments
 Segments X
 Segments Y
@@ -4753,6 +4800,8 @@ Stroke cancelled.
 Stroke cancelled: the UVs are back as they were.
 Strokes change only what is painted on the chosen layer already: on or off
 Strokes change the colours of what is painted on this layer and nothing else: soft edges stay soft, and paint never lands where there is none. The eraser does nothing
+Stronger
+Stronger colours and a little more contrast
 Struts
 Studio
 Studio clay
@@ -4965,6 +5014,7 @@ The brush follows the mouse wherever it goes
 The brush follows the pointer on a string, so lines come out steadier and wobbles are left out. D turns it on and off; the number is how long the string is
 The brush follows the pointer on a string, so strokes come out steadier and wobbles are left out. D turns it on and off; the number is how long the string is
 The brush is smaller than a texture pixel here: its detail won't show. Make the brush bigger, or the texture size (UV → Texture) larger.
+The brush lays the colour you chose. A colour change over this layer shows it like this; hide that layer with its eye to see your paint as it is
 The brush's colour: click to choose another. P picks the colour under the mouse
 The brush's radius on screen: drag sideways or click to type. [ and ] change it, as does Ctrl + right drag (sideways)
 The brush's radius. [ and ] change it, as does Ctrl + right drag (sideways)
@@ -5004,8 +5054,10 @@ The curve this shape is bent along. It stays live: select it and reshape it (pre
 The cutter {} can't be used: {}
 The cutter {} is squashed flat
 The cutter {} isn't a closed solid: it has holes in its surface, or edges shared by more than two polygons
+The dark parts alone, lighter or darker
 The darker, softly lit look the viewport had before: a dark grey sky over a darker ground
 The darkest band's colour, multiplied over the colour.
+The darkest parts take the first colour, the lightest the last, and those between the ones between, whatever they were painted with: a sepia look, a sunset, or one colour scheme over everything
 The dirt's colour: dark brown for earth, near black for soot.
 The dust's colour: pale grey, or sandy for a desert.
 The edge's shape: a rounded curve, a straight slope, or steps.
@@ -5061,6 +5113,7 @@ The last of the palette's swatches used; past the palette's end means its last.
 The lattice cage bending this shape. Select it to change its divisions, and press 1 to move its points.
 The layer's mask: click to paint on it
 The least distance between two copies, from spot to spot: a copy that would stand closer is left out. 0 lets them overlap.
+The light parts alone, lighter or darker
 The lightest band's colour, multiplied over the colour.
 The lightmap Godot will bake, per object: 512 suits most props; bigger for large walls and floors
 The lines between the points
@@ -5247,6 +5300,7 @@ Their paint, material graphs and boxes of your own came with them.
 Then
 Then click another object: the selected objects' pivots move to its pivot, and the shapes stay where they are. Esc cancels.
 Then click on the model or in the UV Editor to take the colour shown there. P picks under the mouse at once
+Then click the colour on the model or in the UV Editor, and choose what it becomes
 Then drag in the editor: the line's length in texture pixels and on the surface, in centimetres. Esc stops.
 Then: {}
 There is already a box called {}.
@@ -5259,6 +5313,7 @@ There is no paint layer to delete. On this page Delete never deletes an object.
 There is no paint layer yet: paint, or add one first
 There is no recipe called {}.
 There is no script to export yet
+There is nothing under it to change yet: drag it above the layers it should change.
 There's already a script called {} in your library: choose another name.
 There's no box called {}.
 There's no chosen layer for the mask.
@@ -5384,6 +5439,7 @@ Top to bottom
 Top-down
 Torn
 Torus
+Towards orange, or towards blue under 0, as light as before
 Transform
 Transform 1 point
 Transform {}
@@ -5429,6 +5485,7 @@ Turn the objects back to 0°; the shapes keep the turn
 Turn the piece so the selected edge lies level or upright
 Turn the realism channels off
 Turn the realism channels on
+Turn the run of colours on or off
 Turn the selected UVs a quarter turn to the left (anticlockwise), about their middle
 Turn the selected UVs a quarter turn to the right (clockwise), about their middle
 Turn the selected UVs a quarter turn, or mirror them: choose this to see the four
@@ -5452,6 +5509,7 @@ Turns a colour picture into a black-and-white shape, so boxes that need a shape 
 Turns a height into a whole material: it works out the normal (how light catches the bumps), the occlusion (darker in dips) and the curvature (lighter on ridges), and adds a colour, roughness and metal. With nothing in Colour, the Colour setting is used; with nothing in Roughness, the Roughness setting.
 Turns a texture into a few big square pixels, for pixel-art games. Pixels is how many squares across (and down) the whole texture has. A whole material is cut on the same squares, so its colour, height and roughness line up. Limit to a palette keeps every colour to one of the project's palettes, Tidy stray pixels removes lone specks, and Outline draws a dark line one pixel wide round shapes. Put it last, just before Material out: Export textures… then writes the textures at exactly that many pixels, set to stay crisp in the game.
 Turns every colour into the closest of a palette's swatches.
+Turns every colour round the colour wheel: 180° is the opposite colour
 Turns every pixel into the closest colour of one of the project's palettes, as pixel-art games keep to a few colours.
 Turns snap every
 Turns the alpha this far (anticlockwise). Drag a stamp turns it by the drag instead
@@ -5617,6 +5675,7 @@ W, R, S or T, then drag the gizmo
 Warm and cool
 Warm light, cool shade
 Warm skin
+Warmer
 Warmth
 Warning: {}
 Warnings
@@ -5625,6 +5684,7 @@ Warp makes neat tiles hand-cut, and Mix materials by height lays moss in the gap
 Water streaks
 Wave
 Wavy
+Weaker colours, the dark parts gone pale: old cloth and paint
 Wear
 Wear down
 Weathering
@@ -5657,11 +5717,13 @@ Weld: select two or more points first, or press Ctrl + M and drag a point onto a
 Welded 1 point away. Ctrl + Z takes it back; change the Distance under Last edit.
 Welded {} points away. Ctrl + Z takes it back; change the Distance under Last edit.
 What a click fills: the polygon under the mouse, its whole UV piece, or every polygon with its material. Drag to fill several
+What dark (left) to light (right) becomes
 What decides where Top shows.
 What does this do?
 What each cell shows.
 What goes out
 What is drawn over the model: its edges, the grid, cavity, hard edges, seams and more
+What it becomes
 What it does along the axis. Bend: curls the shape into an arc. Twist: turns each slice of it round the axis, like wringing a cloth. Taper: makes it narrower (or wider) along the axis.
 What it paints: a Mask (greys, black where nothing is painted), a Height (greys, mid grey where nothing is painted) or a Colour. The brush's colour is taken by its lightness for a mask or a height.
 What makes a place white.
@@ -5846,6 +5908,7 @@ You left it more than {} ago
 You've selected something else since, so the settings above are for your next use of the tool. Open this edit to change it.
 Your box
 Your changes will be lost if you don't save them before {}.
+Your colour looks different here: {} changes the colours under it. The paint itself is the colour you chose.
 Your library
 Your library already has too many scripts called {}.
 Your library has no scripts yet. Make one with + in the Scripts panel (F11).

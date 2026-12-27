@@ -574,6 +574,44 @@ pub(crate) fn deliver_swatch_pick(ctx: &egui::Context, colour: [u8; 3]) -> bool 
     true
 }
 
+/// Whether the pick waiting is for the swatch `id`.
+pub(crate) fn swatch_pick_waits_for(ctx: &egui::Context, id: egui::Id) -> bool {
+    ctx.data(|d| d.get_temp::<Option<egui::Id>>(pick_target_id()))
+        .flatten()
+        == Some(id)
+}
+
+/// Has the next click on the model or the UV Editor pick for `id`: a
+/// swatch, or a button that takes it itself ([`take_swatch_pick`]).
+pub(crate) fn wait_for_swatch_pick(ctx: &egui::Context, id: egui::Id) {
+    ctx.data_mut(|d| d.insert_temp(pick_target_id(), Some(id)));
+}
+
+/// The colour picked for `id`, if one was, taken.
+pub(crate) fn take_swatch_pick(ctx: &egui::Context, id: egui::Id) -> Option<[u8; 3]> {
+    let (_, colour) = ctx
+        .data(|d| d.get_temp::<Option<(egui::Id, [u8; 3])>>(picked_id()))
+        .flatten()
+        .filter(|(target, _)| *target == id)?;
+    ctx.data_mut(|d| d.remove_temp::<Option<(egui::Id, [u8; 3])>>(picked_id()));
+    Some(colour)
+}
+
+/// Opens the picker of the swatch `id`, which shows `colour`.
+pub(crate) fn open_swatch(ctx: &egui::Context, id: egui::Id, colour: [u8; 3]) {
+    set_before(ctx, id, colour);
+    egui::Popup::open_id(ctx, id);
+}
+
+/// Before, in the picker of the swatch `id`, is `colour` from now on.
+fn set_before(ctx: &egui::Context, id: egui::Id, colour: [u8; 3]) {
+    let mut picker: ColourPicker = ctx
+        .data_mut(|d| d.get_temp(id.with("picker")))
+        .unwrap_or_default();
+    picker.before = colour;
+    ctx.data_mut(|d| d.insert_temp(id.with("picker"), picker));
+}
+
 /// Stops a swatch's Pick that's waiting (Esc, another tool).
 pub(crate) fn cancel_swatch_pick(ctx: &egui::Context) {
     ctx.data_mut(|d| d.remove_temp::<Option<egui::Id>>(pick_target_id()));
@@ -599,29 +637,16 @@ pub(crate) fn swatch(ui: &mut Ui, id: egui::Id, colour: &mut [u8; 4], label: &st
     });
     let mut changed = false;
     // A colour picked on the model for this swatch (its Pick button).
-    let picked = ui
-        .ctx()
-        .data(|d| d.get_temp::<Option<(egui::Id, [u8; 3])>>(picked_id()))
-        .flatten()
-        .filter(|(target, _)| *target == id);
-    if let Some((_, rgb)) = picked {
-        ui.ctx()
-            .data_mut(|d| d.remove_temp::<Option<(egui::Id, [u8; 3])>>(picked_id()));
-        if rgb != [colour[0], colour[1], colour[2]] {
-            *colour = [rgb[0], rgb[1], rgb[2], colour[3]];
-            changed = true;
-        }
+    if let Some(rgb) = take_swatch_pick(ui.ctx(), id)
+        && rgb != [colour[0], colour[1], colour[2]]
+    {
+        *colour = [rgb[0], rgb[1], rgb[2], colour[3]];
+        changed = true;
     }
     // Opening it: Before is the colour it had then (a review found it
     // showed a colour from long ago).
     if response.clicked() {
-        let mut picker: ColourPicker = ui
-            .ctx()
-            .data_mut(|d| d.get_temp(id.with("picker")))
-            .unwrap_or_default();
-        picker.before = [colour[0], colour[1], colour[2]];
-        ui.ctx()
-            .data_mut(|d| d.insert_temp(id.with("picker"), picker));
+        set_before(ui.ctx(), id, [colour[0], colour[1], colour[2]]);
     }
     egui::Popup::from_response(&response)
         .id(id)
@@ -646,8 +671,7 @@ pub(crate) fn swatch(ui: &mut Ui, id: egui::Id, colour: &mut [u8; 4], label: &st
             let mut picking = waiting == Some(id);
             picker.show(ui, &mut rgb, &[], Some(&mut picking), &mut none, false);
             if picking && waiting != Some(id) {
-                ui.ctx()
-                    .data_mut(|d| d.insert_temp(pick_target_id(), Some(id)));
+                wait_for_swatch_pick(ui.ctx(), id);
             } else if !picking && waiting == Some(id) {
                 cancel_swatch_pick(ui.ctx());
             }

@@ -397,6 +397,175 @@ fn finished_set(size: u32, layers: usize) -> TextureSet {
     set
 }
 
+/// A Colour change on a finished painting (decision 0348), over it all and
+/// under it all: its slider dragged, its eye, and painting beneath it.
+/// Prints a table and fails if a target is missed.
+#[test]
+#[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
+fn a_colour_change_shows_at_once_on_a_big_painting() {
+    use egui::accesskit::Role;
+    let number = |name: &str, standard: usize| {
+        let read = std::env::var(name).ok().and_then(|v| v.parse().ok());
+        read.unwrap_or(standard)
+    };
+    let size = number("HEAVY_TEXTURE", 4096) as u32;
+    let layers = number("HEAVY_LAYERS", 20);
+    let mut report = Report::default();
+    let mut harness = painting();
+    let cube = harness.state().workbench.document().scene().walk()[0].0;
+    (harness.state_mut().workbench.drawing).mix_as_the_app_does();
+    let painting = finished_set(size, layers);
+    {
+        let doc = harness.state_mut().workbench.document_mut();
+        doc.set_selection([cube]);
+        let mut texture = doc.scene().texture();
+        texture.size = size;
+        doc.execute(scene::Command::SetTexture(texture)).unwrap();
+    }
+    let settle = |h: &mut H| {
+        step(h);
+        while h.state().workbench.drawing.busy() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            step(h);
+        }
+    };
+    // Beside the same painting without one, whose top layer's opacity is
+    // dragged instead.
+    for (at, slider, what) in [
+        (
+            None,
+            "Opacity",
+            [
+                "Without one: start dragging the top layer's opacity",
+                "Drag it (each frame)",
+                "Let it go, until it shows exactly",
+                "Hide the layer with its eye",
+                "Show it again",
+                "Start a stroke on the lowest layer (60 points)",
+                "Paint there (each frame)",
+                "Finish the stroke",
+            ],
+        ),
+        (
+            Some(layers),
+            "Warmth",
+            [
+                "Over it all: start dragging Warmth",
+                "Drag it (each frame)",
+                "Let it go, until it shows exactly",
+                "Hide it with its eye",
+                "Show it again",
+                "Start a stroke on the lowest layer (60 points)",
+                "Paint there (each frame)",
+                "Finish the stroke",
+            ],
+        ),
+        (
+            Some(1),
+            "Warmth",
+            [
+                "Under the rest: start dragging Warmth",
+                "Drag it (each frame)",
+                "Let it go, until it shows exactly",
+                "Hide it with its eye",
+                "Show it again",
+                "Start a stroke on the lowest layer (60 points)",
+                "Paint there (each frame)",
+                "Finish the stroke",
+            ],
+        ),
+    ] {
+        let mut set = painting.clone();
+        // (Something done already, so that no texel goes the short way.)
+        let start = paint::ColourLook::Stronger.on(&paint::ColourChange::default());
+        if let Some(at) = at {
+            set.layers.insert(at, paint::Layer::change("Warmer", start));
+        }
+        let chosen = at.unwrap_or(layers - 1);
+        let name = set.layers[chosen].name.clone();
+        let doc = harness.state_mut().workbench.document_mut();
+        doc.execute(scene::Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(set),
+        })
+        .unwrap();
+        choose_layer(&mut harness, chosen);
+        settle(&mut harness);
+        let row = |h: &H| {
+            let row = h.get_by_label(slider).rect().center().y;
+            h.query_all_by_role(Role::Slider)
+                .map(|n| n.rect())
+                .find(|r| r.y_range().contains(row))
+                .expect("the slider")
+        };
+        // (It scrolls to a place over some frames.)
+        let bring = |h: &mut H, label: &str| {
+            h.get_by_label(label).scroll_to_me();
+            for _ in 0..40 {
+                step(h);
+            }
+        };
+        bring(&mut harness, slider);
+        let bar = row(&harness);
+        // From the middle, or, for the opacity, from its end.
+        let (from, way) = match at {
+            Some(_) => (bar.center(), 1.0),
+            None => (bar.right_center() - egui::vec2(8.0, 0.0), -1.0),
+        };
+        let layer_now = |h: &H| {
+            let scene = h.state().workbench.document().scene();
+            scene.paint().set("Default").unwrap().layers[chosen].clone()
+        };
+        let before = layer_now(&harness);
+        pointer(&mut harness, from, None, Modifiers::NONE);
+        step(&mut harness);
+        pointer(&mut harness, from, Some(true), Modifiers::NONE);
+        step(&mut harness);
+        let to = |i: usize| from + egui::vec2(bar.width() * 0.015 * way * (i + 4) as f32, 0.0);
+        // The first frames make the painting's small copy.
+        report.frames(&mut harness, what[0], 250, 4, |h, i| {
+            pointer(h, to(i), None, Modifiers::NONE);
+        });
+        // (The layer's small copy can come later: it covers a part.)
+        let target = if at.is_some() { 60 } else { 250 };
+        report.frames(&mut harness, what[1], target, 20, |h, i| {
+            pointer(h, to(i + 4), None, Modifiers::NONE);
+        });
+        pointer(&mut harness, to(23), Some(false), Modifiers::NONE);
+        step(&mut harness);
+        assert_ne!(layer_now(&harness), before, "{slider} was dragged");
+        report.once(what[2], 2_000, || settle(&mut harness));
+        for (eye, what) in [("Hide", what[3]), ("Show", what[4])] {
+            let eye = format!("{eye} {name}");
+            bring(&mut harness, &eye);
+            let at = harness.get_by_label(&eye).rect().center();
+            pointer(&mut harness, at, None, Modifiers::NONE);
+            step(&mut harness);
+            pointer(&mut harness, at, Some(true), Modifiers::NONE);
+            step(&mut harness);
+            report.frames(&mut harness, what, 250, 2, |h, i| {
+                if i == 0 {
+                    pointer(h, at, Some(false), Modifiers::NONE);
+                }
+            });
+            settle(&mut harness);
+        }
+        choose_layer(&mut harness, 0);
+        timed_stroke(
+            &mut harness,
+            &mut report,
+            60.0,
+            [what[5], what[6], what[7]],
+            [500, 200, 50],
+        );
+        settle(&mut harness);
+    }
+    let ok = report.print_titled(&format!(
+        "Heavy painting check: a Colour change on a {size} px painting of {layers} layers"
+    ));
+    assert!(ok, "some steps missed their targets (marked SLOW)");
+}
+
 /// Unwrap History with a finished painting (decision 0346): the window's
 /// part of keeping a version, putting it away beside it, and a project with
 /// ten of them. Prints a table and fails if a target is missed.

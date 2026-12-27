@@ -31,6 +31,7 @@ pub(crate) enum NewLayer {
     LightAndShade,
     EdgeHighlight,
     Material,
+    ColourChange,
     Dirt,
     Wear,
     Rust,
@@ -41,11 +42,12 @@ impl NewLayer {
     pub(crate) const COMMON: [Self; 3] = [Self::Paint, Self::Fill, Self::Group];
 
     /// Those in ···, as it lists them.
-    pub(crate) const MORE: [Self; 4] = [
+    pub(crate) const MORE: [Self; 5] = [
         Self::Gradient,
         Self::LightAndShade,
         Self::EdgeHighlight,
         Self::Material,
+        Self::ColourChange,
     ];
 
     /// Those that lay roughness and metal, so only with the realism
@@ -111,6 +113,15 @@ impl NewLayer {
                 ),
                 crate::text!("Add a material layer"),
             ),
+            Self::ColourChange => (
+                crate::text!("+ Colour change"),
+                crate::text!(
+                    "A new layer above the chosen one that changes the colours of everything \
+                     under it and never the paint itself: warmer, stronger, darker, or one \
+                     colour into another. Clip it to change only the layer below it"
+                ),
+                crate::text!("Add a colour change"),
+            ),
             Self::Dirt => (
                 crate::text!("+ Dirt"),
                 crate::text!(
@@ -163,6 +174,10 @@ impl NewLayer {
                 layer.material = Some(paint::MaterialFill::of(kind));
                 Some(layer)
             }
+            Self::ColourChange => Some(Layer::change(
+                tr(super::change_rows::COLOUR_CHANGE),
+                paint::ColourChange::default(),
+            )),
             Self::Dirt => presets::realism_mask_layer(SmartKind::Dirt, size),
             Self::Wear => presets::realism_mask_layer(SmartKind::Wear, size),
             Self::Rust => presets::realism_mask_layer(SmartKind::Rust, size),
@@ -328,10 +343,17 @@ impl LayerOp {
             // frame, decision 0188.)
             Self::Up if !set.can_step(path, true) => crate::text!("It is at the top already"),
             Self::Down if !set.can_step(path, false) => crate::text!("It is at the bottom already"),
+            Self::MergeDown if layer.colour_change().is_some() && !set.can_merge_down(path) => {
+                crate::text!(
+                    "It changes more than the layer under it, so merging would change what you \
+                     see. Clip it to the layer below first, or keep it as a layer: exports \
+                     have its colours"
+                )
+            }
             Self::MergeDown if !set.can_merge_down(path) => crate::text!(
                 "Merging would change what you see, or there is no layer to merge into. The \
-                 layer under it must be a single layer (not a group), shown and not clipped, \
-                 and no layer may be clipped to this one"
+                 layer under it must be a single layer (not a group or a colour change), shown \
+                 and not clipped, and no layer may be clipped to this one"
             ),
             Self::Duplicate if set.layer_count() + layer.count() > paint::set::MAX_LAYERS => {
                 crate::text!("The material has as many layers as it can hold")
@@ -459,7 +481,7 @@ impl PaintLayersPanel {
                 .show(|ui| asked = self.more_menu(ui, parts, out));
             button.on_hover_text(tr(
                 "More: other kinds of layer (gradient, light and shade, edge highlight, \
-                 material, a picture), moving, copying, grouping and deleting the \
+                 material, colour change, a picture), moving, copying, grouping and deleting the \
                  chosen layer, the realism channels and presets",
             ));
         });

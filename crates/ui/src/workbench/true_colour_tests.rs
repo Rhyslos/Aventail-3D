@@ -64,6 +64,20 @@ fn painted() -> H {
     let mut clipped = Layer::fill("Clipped", [10, 240, 30, 120]);
     clipped.clipped = true;
     set.layers.push(clipped);
+    // Colours changed at the end (decision 0348), everywhere, and in one
+    // layer.
+    let mut warmer = Layer::change(
+        "Warmer",
+        paint::ColourLook::Warmer.on(&paint::ColourChange::default()),
+    );
+    warmer.clipped = true;
+    set.layers.push(warmer);
+    let mut stronger = Layer::change(
+        "Stronger",
+        paint::ColourLook::Stronger.on(&paint::ColourChange::default()),
+    );
+    stronger.opacity = 0.8;
+    set.layers.push(stronger);
     put(&mut harness, set);
     harness
 }

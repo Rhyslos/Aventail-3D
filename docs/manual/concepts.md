@@ -257,6 +257,8 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 
 <a id="blend-mode"></a>**Blend mode** — How a paint layer's colour mixes with the colours under it: *Normal* covers them; *Multiply* darkens (shadows, dirt); *Screen* lightens (highlights); *Darken* and *Lighten* keep the darker or the lighter; *Colour dodge* burns bright (glints); *Overlay* adds contrast, *Soft light* a little of it; *Add* and *Subtract* add or take away colour; *Colour* and *Hue* tint while keeping the shading. See [Painting textures](painting-textures.md#paint-layers).
 
+<a id="colour-change"></a>**Colour change** (a kind of paint layer) — A layer without paint of its own that changes the colours of the layers under it, or of the one it is clipped to: warmer, stronger, darker, or one colour into another. Paint programs call it an adjustment layer. The paint stays as it is, so hiding the layer brings the old colours back. See [Painting textures](painting-textures.md#changing-colours-at-the-end).
+
 **Roughness** — How rough a surface is, from smooth and shiny (0%) to rough and dull (100%). A game engine uses it to decide how sharp the surface's reflections are. One of the [realism channels](painting-textures.md#realism-channels).
 
 **Metal (metalness)** — Whether a surface is bare metal (100%) or not (0%). Metal reflects in its own colour; other materials show their colour with a thin, colourless shine over it. One of the realism channels.

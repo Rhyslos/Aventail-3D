@@ -53,8 +53,19 @@ impl Workbench {
         let mut count = 0;
         // With one layer shown alone, that is what is seen.
         let only = self.layer_alone_of(&material);
-        let set = (scene.paint().set(&material))
-            .and_then(|set| only.map_or(Some(Arc::clone(set)), |at| set.only(&at).map(Arc::new)));
+        // For a colour a Colour change is to change, what lies under it: the
+        // colour before it changes it (decision 0348).
+        let under = (self.paint_layers.picks_under.as_ref())
+            .filter(|(m, _)| self.brushing.picking_for_swatch && *m == material)
+            .map(|(_, path)| path);
+        let set = (scene.paint().set(&material)).and_then(|set| match (under, only) {
+            (Some(path), _) => Some(Arc::new(paint::TextureSet {
+                layers: set.below(path),
+                ..**set
+            })),
+            (None, Some(at)) => set.only(&at).map(Arc::new),
+            (None, None) => Some(Arc::clone(set)),
+        });
         if let Some(set) = set.as_deref()
             && uv.is_finite()
         {
