@@ -2,7 +2,7 @@
 
 > See how your unwrap and its painting were before each big change, beside how they are now, and go back to any of them.
 
-![The UV Editor with a version side by side with the unwrap now: at the left how it was, at the right how it is, the pieces that moved outlined in green, one piece lit in both; at the far right the Unwrap History panel with its list of versions, each with a small picture.](../screenshots/2026-12-27-unwrap-history.png)
+![The UV Editor with a version side by side with the unwrap now: above how it was, below how it is, the pieces that moved outlined in green, one piece lit in both; at the far right the Unwrap History panel with its list of versions, each with a small picture.](../screenshots/2026-12-27-unwrap-history.png)
 
 ## When to use it
 

@@ -16,7 +16,7 @@ fn image(size: u32, seed: u32) -> Image {
                 continue;
             }
             let n = if tile % 3 == 1 {
-                (x * 7919 ^ y * 104_729 ^ seed).wrapping_mul(2_654_435_761) >> 24
+                ((x * 7919) ^ (y * 104_729) ^ seed).wrapping_mul(2_654_435_761) >> 24
             } else {
                 tile * 9
             };

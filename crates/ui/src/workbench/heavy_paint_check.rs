@@ -370,7 +370,7 @@ fn finished_set(size: u32, layers: usize) -> TextureSet {
         let mut image = Image::new(size).expect("a texture size");
         for index in 0..image.tile_count() as u32 {
             let (tx, ty) = (index % across, index / across);
-            if n > 0 && (tx / 3 + ty / 3 + n as u32) % 3 != 0 {
+            if n > 0 && !(tx / 3 + ty / 3 + n as u32).is_multiple_of(3) {
                 continue;
             }
             let mut tile = Vec::with_capacity(paint::TILE_BYTES);
