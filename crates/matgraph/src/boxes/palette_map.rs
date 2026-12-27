@@ -228,7 +228,7 @@ fn linear(c: f32) -> f32 {
 
 /// An sRGB colour in the Oklab colour space, where distances match how
 /// different colours look.
-pub(crate) fn oklab(c: [f32; 3]) -> [f32; 3] {
+pub fn oklab(c: [f32; 3]) -> [f32; 3] {
     let [r, g, b] = c.map(|v| linear(v.clamp(0.0, 1.0)));
     let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
     let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
@@ -252,7 +252,7 @@ fn srgb(c: f32) -> f32 {
 /// An Oklab colour back in sRGB, each channel kept within 0 to 1 (the
 /// other way from [`oklab`]; milestone 23's Colour steps changes only
 /// how light a colour is there).
-pub(crate) fn from_oklab(lab: [f32; 3]) -> [f32; 3] {
+pub fn from_oklab(lab: [f32; 3]) -> [f32; 3] {
     linear_of(lab).map(|v| {
         let v = srgb(v.max(0.0));
         if v.is_finite() {
@@ -289,7 +289,7 @@ pub(crate) fn from_oklab_kept(lab: [f32; 3]) -> [f32; 3] {
 }
 
 /// An Oklab colour as light (linear) red, green and blue, unclipped.
-fn linear_of(lab: [f32; 3]) -> [f32; 3] {
+pub fn linear_of(lab: [f32; 3]) -> [f32; 3] {
     let [l, a, b] = lab;
     let l_ = l + 0.396_337_78 * a + 0.215_803_76 * b;
     let m_ = l - 0.105_561_346 * a - 0.063_854_17 * b;

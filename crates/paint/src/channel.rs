@@ -179,6 +179,7 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
         match &layer.content {
             Content::Paint(image) => !image.is_empty(),
             Content::Fill(colour) => colour[3] > 0,
+            Content::Change(_) => true,
             Content::Group(children) => children.iter().any(coloured),
         }
     }
@@ -191,6 +192,8 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
             ChannelPart::Fill(value) => Content::Fill(*value),
         };
         match &layer.content {
+            // (It covers all that its mask shows, and changes no channel.)
+            Content::Change(_) => Content::Fill([255; 4]),
             _ if coloured(layer) => layer.content.clone(),
             Content::Group(children) => Content::Group(
                 children

@@ -203,7 +203,9 @@ impl TextureSet {
     /// ([`Self::merge_down`]) without changing the picture: there is one, it
     /// isn't a group, it is shown and not clipped (merged, the upper layer
     /// would be hidden or clipped with it), and nothing clipped above them
-    /// would show differently. Quick: nothing is mixed (decision 0188).
+    /// would show differently. A Colour change can be merged into the layer
+    /// it is clipped to, or, not clipped, into the only layer under it; and
+    /// nothing into it. Quick: nothing is mixed (decision 0188).
     pub fn can_merge_down(&self, path: &[usize]) -> bool {
         let Some((last, parent)) = path.split_last() else {
             return false;
@@ -225,12 +227,19 @@ impl TextureSet {
         // One clipped to the upper layer would show wherever either is
         // painted; one clipped, like the upper, to a lower layer that is
         // partly see-through would show stronger.
-        let next_clipped = list.get(*last + 1).is_some_and(|l| l.clipped);
-        let clips_more = next_clipped && (!upper.clipped || lower.opacity < 1.0);
-        !matches!(lower.content, Content::Group(_))
+        let over = list[last + 1..].iter().take_while(|l| l.clipped);
+        let clips_more = over.clone().next().is_some() && (!upper.clipped || lower.opacity < 1.0);
+        let changes = |l: &Layer| l.colour_change().is_some();
+        // A change clipped over them works on the lower layer's own colours
+        // where that has a blend mode, and would take in the upper's too.
+        let changed_after = over.clone().any(changes) && lower.blend != crate::Blend::Normal;
+        let change_fits = !changes(upper) || upper.clipped || *last == 1;
+        !matches!(lower.content, Content::Group(_) | Content::Change(_))
             && lower.visible
             && !lower.clipped
             && !clips_more
+            && !changed_after
+            && change_fits
     }
 
     /// Mixes the layer at `path` into the one under it (in its group),

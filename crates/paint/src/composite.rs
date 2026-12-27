@@ -12,8 +12,15 @@
 //! A tile is mixed in fractions and rounded to whole levels once, at the
 //! end: rounded layer by layer, many faint layers came out up to 5 levels
 //! off ([decision 0338](../../../docs/decisions/0338-quick-strokes-big-paintings.md)).
+//!
+//! A Colour change layer lays nothing: it changes the colours mixed so far
+//! ([decision 0348](../../../docs/decisions/0348-colour-change-layers.md),
+//! [`changing`]).
+
+mod changing;
 
 use crate::blend::{Blend, lay};
+use crate::colour_change::{SharedChange, Table};
 use crate::image::{Image, TILE_BYTES, Tile};
 use crate::set::{Content, Layer, TextureSet};
 use glam::Vec4;
@@ -44,6 +51,8 @@ enum Source {
     Fill([u8; 4]),
     /// A group's layers, bottom first.
     Group(Vec<Input>),
+    /// Nothing of its own: the colours under it are changed.
+    Change(SharedChange),
 }
 
 impl Input {
@@ -55,6 +64,7 @@ impl Input {
                 Content::Group(layers) => {
                     Source::Group(layers.iter().map(|l| Self::of(l, index)).collect())
                 }
+                Content::Change(change) => Source::Change(change.clone()),
             },
             mask: layer
                 .mask
@@ -91,6 +101,7 @@ impl Input {
             (Source::Group(a), Content::Group(b)) => {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.matches(b, index))
             }
+            (Source::Change(a), Content::Change(b)) => a == b,
             _ => false,
         };
         let same_mask = match (&self.mask, &layer.mask) {
@@ -126,20 +137,28 @@ impl Input {
                 let some = state.out.iter().any(|p| p.w > 0.0);
                 some.then(|| Pixels::Mixed(Arc::new(state.out)))?
             }
+            // (Only for those clipped to it: they show where it works.)
+            Source::Change(_) => Pixels::Fill(Vec4::ONE),
         };
-        let Some((mask, white, inverted)) = &self.mask else {
+        if self.mask.is_none() {
             return Some(pixels);
-        };
-        let shown = |i: usize| {
-            let at = mask.as_ref().map_or([0; 4], |m| {
-                [m[i * 4], m[i * 4 + 1], m[i * 4 + 2], m[i * 4 + 3]]
-            });
-            crate::set::amount(at, *white, *inverted)
-        };
+        }
         let mut out = vec![Vec4::ZERO; TEXELS];
-        pixels.each(|i, p| out[i] = p * shown(i));
+        pixels.each(|i, p| out[i] = p * self.masked(i));
         let some = out.iter().any(|p| p.w > 0.0);
         some.then(|| Pixels::Mixed(Arc::new(out)))
+    }
+
+    /// How much of it its mask shows at texel `i`, 0 to 1.
+    #[inline]
+    fn masked(&self, i: usize) -> f32 {
+        let Some((mask, white, inverted)) = &self.mask else {
+            return 1.0;
+        };
+        let at = mask.as_ref().map_or([0; 4], |m| {
+            [m[i * 4], m[i * 4 + 1], m[i * 4 + 2], m[i * 4 + 3]]
+        });
+        crate::set::amount(at, *white, *inverted)
     }
 }
 
@@ -216,6 +235,8 @@ pub struct Composite {
     kept: u64,
     /// Which tiles have been mixed at all.
     mixed: Vec<bool>,
+    /// The tables of the set's Colour changes, kept while it shows them.
+    tables: Vec<Arc<Table>>,
 }
 
 /// For how many tiles the mix of the layers under the painted one is kept:
@@ -242,6 +263,7 @@ impl Composite {
             stamps: Vec::new(),
             kept: 0,
             mixed: Vec::new(),
+            tables: Vec::new(),
         };
         composite.update(set);
         Some(composite)
@@ -258,6 +280,7 @@ impl Composite {
             stamps: Vec::new(),
             kept: 0,
             mixed: Vec::new(),
+            tables: Vec::new(),
         })
     }
 
@@ -280,6 +303,7 @@ impl Composite {
     pub fn update_while(&mut self, set: &TextureSet, go_on: &dyn Fn() -> bool) -> Vec<usize> {
         self.fit(set);
         let changes = self.changes(set);
+        self.tables = changing::tables(&set.layers);
         let mut changed = Vec::with_capacity(changes.len());
         for part in changes.chunks(TILES_AT_A_TIME) {
             if !go_on() {
@@ -338,7 +362,7 @@ impl Composite {
     pub fn memory_size(&self) -> usize {
         let under = self.under.iter().flatten().count() * TEXELS * size_of::<Vec4>();
         let inputs: usize = self.inputs.iter().map(Vec::len).sum();
-        under + inputs * size_of::<Input>()
+        under + inputs * size_of::<Input>() + self.tables.len() * Table::SIZE
     }
 
     /// About how much there is to mix to bring it up to `set`.
@@ -398,7 +422,7 @@ impl Composite {
                     .position(|(a, b)| !a.matches(b, index))
                     .unwrap_or(old.len().min(set.layers.len()));
                 let same = self.mixed[index] && old.len() == set.layers.len() && first == old.len();
-                (!same).then_some((index, first))
+                (!same).then(|| (index, changing::from(old, &set.layers, first)))
             })
             .collect()
     }
@@ -423,6 +447,8 @@ fn layers_shown(layer: &Layer, index: usize) -> usize {
     match &layer.content {
         Content::Paint(image) => usize::from(image.tile(index).is_some()),
         Content::Fill(colour) => usize::from(colour[3] > 0),
+        Content::Change(change) if change.settings().is_neutral() => 0,
+        Content::Change(_) => changing::AS_LAYERS,
         Content::Group(layers) => 1 + layers.iter().map(|l| layers_shown(l, index)).sum::<usize>(),
     }
 }
@@ -530,6 +556,7 @@ pub fn flatten(layers: &[Layer], size: u32) -> Option<Image> {
 pub fn flatten_tiles(layers: &[Layer], size: u32, tiles: &[usize]) -> Option<Image> {
     let mut image = Image::new(size)?;
     let count = image.tile_count();
+    let _kept = changing::tables(layers);
     let work: Vec<Work> = tiles
         .iter()
         .copied()
@@ -606,27 +633,40 @@ impl MixState {
 
     /// Lays `inputs` on, bottom first.
     fn lay(&mut self, inputs: &[Input]) {
-        for input in inputs {
-            let shows = input.visible && input.opacity() > 0.0;
-            if !input.clipped {
-                self.base = if shows { input.pixels() } else { None };
-                self.base_opacity = input.opacity();
-                if let Some(pixels) = self.base.as_ref().filter(|_| !input.stencil) {
-                    let opacity = self.base_opacity;
-                    lay_all(&mut self.out, pixels, |_| opacity, input.blend);
-                }
-                continue;
+        for chain in changing::chains(inputs) {
+            // (Clipped ones with nothing under them show nothing.)
+            let whole = chain.first().is_some_and(|i| !i.clipped);
+            if whole && chain[1..].iter().any(Input::changes_colours) {
+                self.lay_changed(chain);
+            } else {
+                chain.iter().for_each(|input| self.lay_one(input));
             }
-            let Some(under) = self.base.as_ref().filter(|_| shows) else {
-                continue;
-            };
-            let Some(pixels) = input.pixels() else {
-                continue;
-            };
-            let opacity = input.opacity() * self.base_opacity;
-            let through = |i: usize| opacity * under.covers(i);
-            lay_all(&mut self.out, &pixels, through, input.blend);
         }
+    }
+
+    /// Lays `input` on.
+    fn lay_one(&mut self, input: &Input) {
+        let shows = input.visible && input.opacity() > 0.0;
+        if !input.clipped {
+            self.base = if shows { input.pixels() } else { None };
+            self.base_opacity = input.opacity();
+            if input.changes_colours() {
+                self.change(input, None);
+            } else if let Some(pixels) = self.base.as_ref().filter(|_| input.lays()) {
+                let opacity = self.base_opacity;
+                lay_all(&mut self.out, pixels, |_| opacity, input.blend);
+            }
+            return;
+        }
+        let Some(under) = self.base.as_ref().filter(|_| shows && input.lays()) else {
+            return;
+        };
+        let Some(pixels) = input.pixels() else {
+            return;
+        };
+        let opacity = input.opacity() * self.base_opacity;
+        let through = |i: usize| opacity * under.covers(i);
+        lay_all(&mut self.out, &pixels, through, input.blend);
     }
 
     /// The tile mixed, in whole levels, or `None` if nothing shows in it.

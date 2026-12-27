@@ -129,8 +129,10 @@ impl TextureSet {
 
     /// The set with only the layer at `path` showing: in its groups, as
     /// they shape it, and, if it is clipped, where the layer under it is
-    /// painted. What is hidden of these shows. `None` for a path that
-    /// isn't a layer.
+    /// painted. What is hidden of these shows. A Colour change is nothing
+    /// without what it changes, so that shows with it: the layers under it,
+    /// or, clipped, the one it is clipped to and those between. `None` for a
+    /// path that isn't a layer.
     pub fn only(&self, path: &[usize]) -> Option<TextureSet> {
         fn alone(layers: &[Layer], path: &[usize]) -> Option<Vec<Layer>> {
             let (index, rest) = path.split_first()?;
@@ -139,14 +141,25 @@ impl TextureSet {
             if !rest.is_empty() {
                 layer.content = Content::Group(alone(layer.children()?, rest)?);
             }
+            let under = &layers[..*index];
+            let base = under.iter().rposition(|l| !l.clipped);
             let mut out = Vec::with_capacity(2);
-            let base = layers[..*index].iter().rfind(|l| !l.clipped);
-            if let Some(base) = base.filter(|_| layer.clipped) {
-                out.push(Layer {
+            match base.filter(|_| layer.clipped) {
+                _ if layer.colour_change().is_some() => {
+                    let from = base.filter(|_| layer.clipped).unwrap_or(0);
+                    out.extend_from_slice(&under[from..]);
+                    if layer.clipped
+                        && let Some(base) = out.first_mut()
+                    {
+                        base.visible = true;
+                    }
+                }
+                Some(base) => out.push(Layer {
                     visible: true,
                     stencil: true,
-                    ..base.clone()
-                });
+                    ..under[base].clone()
+                }),
+                None => {}
             }
             out.push(layer);
             Some(out)
