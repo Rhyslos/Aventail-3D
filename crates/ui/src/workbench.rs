@@ -2064,6 +2064,10 @@ mod shared_paint;
 #[cfg(test)]
 mod shared_paint_tests;
 #[cfg(test)]
+mod line_tests;
+#[cfg(test)]
+mod shape_tests;
+#[cfg(test)]
 mod shelf_tests;
 pub(crate) mod unwrap_history;
 mod unwrapping;
