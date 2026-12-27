@@ -6,9 +6,13 @@
 use super::super::{Workbench, mirroring};
 use super::{BrushSession, Hit, StrokePlace};
 use crate::attributes::{BrushSettings, PaintTool};
+use crate::background::Task;
 use crate::drawing::SceneDrawing;
+use crate::viewport::PaintRing;
 use glam::{Mat4, Vec2, Vec3};
 use paint::{BrushKind, Dab, PaintSurface, StrokeCanvas, Target, Turns, View};
+use std::sync::Arc;
+use std::time::Duration;
 
 impl Workbench {
     /// What the brush reaches at `at` (screen points in a view of `size`
@@ -54,12 +58,12 @@ impl Workbench {
     /// worked out as the paint is. `None` for a dab that is round on
     /// screen, and for the tools without a size.
     pub(super) fn paint_ring(
-        &self,
+        &mut self,
         pointer: &crate::components::ViewPointer,
         hit: &Hit,
         beside: Option<Vec3>,
         (radius, texels): (f32, Option<f32>),
-    ) -> Option<crate::viewport::PaintRing> {
+    ) -> Option<PaintRing> {
         let settings = &self.attributes.brush;
         let on_vertices = settings.paint_on == crate::attributes::PaintOn::VertexColours;
         let alignment = settings.brush.alignment;
@@ -69,11 +73,8 @@ impl Workbench {
         {
             return None;
         }
-        let view = view_of(&pointer.camera, pointer.size);
         let slot = hit.surface.triangles()[hit.triangle].slot;
-        let slots = self.slots_of(hit.id, &self.material_at(hit.id, slot));
-        let picture = self.attributes.tip_picture.as_deref();
-        let picture = picture.filter(|_| settings.brush.tip == paint::Tip::Picture);
+        let picture = self.attributes.tip_picture.clone();
         // How it lies under the mouse: as the mouse goes, or across the
         // view. (Vertex colours take no notice of the brush's form.)
         let mut brush = settings.brush;
@@ -94,22 +95,76 @@ impl Workbench {
         };
         // The texture's size only matters for a dab laid on it.
         let size = self.texture_size().filter(|_| texels.is_some());
-        let size = size.unwrap_or(self.document.scene().texture().size as f32) as u32;
+        let of = RingOf {
+            surface: Arc::clone(&hit.surface),
+            slots: self.slots_of(hit.id, &self.material_at(hit.id, slot)),
+            model: hit.model,
+            view: view_of(&pointer.camera, pointer.size),
+            brush,
+            picture: picture.filter(|_| brush.tip == paint::Tip::Picture),
+            size: size.unwrap_or(self.document.scene().texture().size as f32) as u32,
+            radius,
+            way,
+            middle: beside.unwrap_or(hit.world),
+            at: pointer.at,
+            beside: beside.is_some(),
+            mirror: self
+                .mirroring()
+                .then(|| hit.model * settings.mirror_axis.reflection() * hit.model.inverse()),
+        };
+        if of.surface.triangles().len() < DENSE {
+            return of.ring();
+        }
+        let patience = self.brushing.trial.waits(RING);
+        self.brushing.ring.of(of, patience)
+    }
+}
+
+/// From how many triangles on a shape the brush's ring is worked out on a
+/// thread of its own: a big brush reaches so many of them that it would
+/// hold every frame up.
+const DENSE: usize = 20_000;
+
+/// How long a frame waits for the ring.
+const RING: Duration = Duration::from_millis(4);
+
+/// What the brush's ring is worked out from.
+#[derive(Debug, Clone)]
+struct RingOf {
+    surface: Arc<PaintSurface>,
+    slots: Vec<u32>,
+    model: Mat4,
+    view: View,
+    brush: paint::Brush,
+    picture: Option<Arc<paint::TipPicture>>,
+    /// The texture's.
+    size: u32,
+    radius: f32,
+    way: Vec3,
+    middle: Vec3,
+    at: Vec2,
+    beside: bool,
+    /// To the other side in the world, when mirroring.
+    mirror: Option<Mat4>,
+}
+
+impl RingOf {
+    fn ring(&self) -> Option<PaintRing> {
         let outline = |(world, way): (Vec3, Vec3), view: &View, mirrored: bool| {
             let job = paint::DabJob {
                 target: Target {
-                    surface: &hit.surface,
-                    slots: &slots,
-                    model: hit.model,
+                    surface: &self.surface,
+                    slots: &self.slots,
+                    model: self.model,
                     view,
                     depth: None,
                 },
-                brush,
+                brush: self.brush,
                 dab: Dab {
-                    screen: pointer.at,
+                    screen: self.at,
                     world,
-                    radius: settings.brush.radius,
-                    world_radius: radius,
+                    radius: self.brush.radius,
+                    world_radius: self.radius,
                     strength: 1.0,
                     angle: 0.0,
                     way,
@@ -121,29 +176,96 @@ impl Workbench {
                 laying: paint::Laying::Fine,
             };
             // (The other side may be out of sight.)
-            paint::Outline::of(&job, size, mirrored, picture)
+            paint::Outline::of(&job, self.size, mirrored, self.picture.as_deref())
         };
-        let middle = beside.unwrap_or(hit.world);
-        let ring = outline((middle, way), &view, false);
+        let ring = outline((self.middle, self.way), &self.view, false);
         if ring.edge.is_empty() {
             // Too small to show on the shape.
             return None;
         }
         // The other side's, which may be out of sight (decision 0187).
-        let mirrored = self.mirroring().then(|| {
-            let world = hit.model * settings.mirror_axis.reflection() * hit.model.inverse();
-            let view = mirroring::reflected_view(&view, world);
-            let there = (world.transform_point3(middle), world.transform_vector3(way));
+        let mirrored = self.mirror.map(|world| {
+            let view = mirroring::reflected_view(&self.view, world);
+            let there = (
+                world.transform_point3(self.middle),
+                world.transform_vector3(self.way),
+            );
             outline(there, &view, true).edge
         });
-        Some(crate::viewport::PaintRing {
+        Some(PaintRing {
             edge: ring.edge,
             core: ring.core,
             mirrored: mirrored.unwrap_or_default(),
-            middle,
-            at: pointer.at,
-            beside: beside.is_some(),
+            middle: self.middle,
+            at: self.at,
+            beside: self.beside,
         })
+    }
+
+    /// Whether `other` is the same brush on the same shape: its ring, moved
+    /// to where the mouse is, will do until this one is there.
+    fn is_like(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.surface, &other.surface)
+            && self.model == other.model
+            && self.slots == other.slots
+            && self.brush == other.brush
+            && self.size == other.size
+            && self.mirror == other.mirror
+            && self.beside == other.beside
+            && self.picture.as_ref().map(Arc::as_ptr) == other.picture.as_ref().map(Arc::as_ptr)
+    }
+
+    fn is(&self, other: &Self) -> bool {
+        self.is_like(other)
+            && self.view == other.view
+            && (self.radius, self.at) == (other.radius, other.at)
+            && (self.way, self.middle) == (other.way, other.middle)
+    }
+}
+
+/// The brush's ring on a dense shape, worked out away from the interface.
+#[derive(Debug, Default)]
+pub(super) struct Rings {
+    done: Option<(RingOf, Option<PaintRing>)>,
+    under_way: Option<(RingOf, Task<Option<PaintRing>>)>,
+    /// Whether one was asked for this frame.
+    asked: bool,
+}
+
+impl Rings {
+    /// Whether one is on its way; asked once a frame. When none was wanted
+    /// since, what is kept is let go of.
+    pub(super) fn busy(&mut self) -> bool {
+        if !std::mem::take(&mut self.asked) {
+            *self = Self::default();
+        }
+        self.under_way.is_some()
+    }
+
+    fn collect(&mut self, patience: Duration) {
+        let Some((_, task)) = &self.under_way else {
+            return;
+        };
+        if let Some(done) = task.finished(patience) {
+            let of = self.under_way.take().map(|(of, _)| of);
+            // (Gone wrong: the plain circle.)
+            self.done = of.map(|of| (of, done.unwrap_or_default()));
+        }
+    }
+
+    /// The ring of `of`, waited for `patience` at most; the last one of the
+    /// same brush there until it is done.
+    fn of(&mut self, of: RingOf, patience: Duration) -> Option<PaintRing> {
+        self.asked = true;
+        self.collect(Duration::ZERO);
+        let there = self.done.as_ref().is_some_and(|(d, _)| d.is(&of));
+        if !there && self.under_way.is_none() {
+            let work = of.clone();
+            self.under_way = Some((of.clone(), Task::start(move || work.ring())));
+            self.collect(patience);
+        }
+        let (_, ring) = self.done.as_ref().filter(|(d, _)| d.is_like(&of))?;
+        ring.clone()
     }
 }
 

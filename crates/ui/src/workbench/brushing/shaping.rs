@@ -109,6 +109,9 @@ pub(in crate::workbench) struct Shaping {
     lit: Option<Grip>,
     /// Which object and material it lay on last.
     lies_on: Option<(ObjectId, String)>,
+    /// Whether its row's end was pulled where it belongs: more copies then
+    /// lie closer, rather than go on past it.
+    row_set: bool,
     /// The settings it was last shown with: it is laid with them when
     /// another tool is taken up.
     settings: Option<BrushSettings>,
@@ -715,6 +718,7 @@ impl Workbench {
         shape.figure.copies = self.attributes.brush.shape.copies;
         shape.figure.step = Self::usual_step(&shape.figure);
         self.brushing.shaping.waiting = Some(shape);
+        self.brushing.shaping.row_set = false;
         self.note = Some(
             tr(
                 "Drag the shape to move it, its handles to size and turn it. Enter lays it, Esc \
@@ -774,6 +778,7 @@ impl Workbench {
                     && let Some(to) = waiting.board.place(pointed)
                 {
                     waiting.figure = OnBoard::pulled(*grip, was, (*from, to), &settings);
+                    shaping.row_set |= *grip == Grip::Row;
                 }
             }
             None => {}
@@ -857,10 +862,14 @@ impl Workbench {
     }
 
     /// The Paint tab's settings on the shape that waits: its corners, its
-    /// edge and its row, whose ends stay where they are.
+    /// edge and its row, which goes on with the same gap until its end was
+    /// pulled somewhere, and then keeps its ends.
     fn settle_shape(&mut self) {
         let shape = self.attributes.brush.shape;
-        let Some(waiting) = &mut self.brushing.shaping.waiting else {
+        let Shaping {
+            waiting, row_set, ..
+        } = &mut self.brushing.shaping;
+        let Some(waiting) = waiting else {
             return;
         };
         let figure = &mut waiting.figure;
@@ -873,10 +882,14 @@ impl Workbench {
         figure.soft = shape.soft;
         if figure.copies != shape.copies {
             let row = figure.step * (figure.copies - 1) as f32;
-            figure.step = match (figure.copies, shape.copies) {
-                (1, _) | (_, 1) => Self::usual_step(figure),
-                (_, now) => row / (now - 1) as f32,
-            };
+            match (figure.copies, shape.copies) {
+                (1, _) | (_, 1) => {
+                    figure.step = Self::usual_step(figure);
+                    *row_set = false;
+                }
+                (_, now) if *row_set => figure.step = row / (now - 1) as f32,
+                _ => {}
+            }
             figure.copies = shape.copies;
         }
     }
@@ -1074,7 +1087,7 @@ impl Workbench {
         self.attributes.shape_waits = self.brushing.shaping.waits();
         self.viewport.set_sketch(sketch.clone());
         self.uv_editor.set_sketch(sketch);
-        if self.brushing.trial.busy() {
+        if self.brushing.ring.busy() | self.brushing.trial.busy() {
             ui.ctx().request_repaint();
         }
     }

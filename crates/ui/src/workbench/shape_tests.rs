@@ -190,14 +190,17 @@ fn from_the_middle_and_with_even_sides() {
 }
 
 #[test]
-fn a_row_is_spaced_evenly_between_its_ends_and_ctrl_wheel_counts() {
+fn a_row_grows_by_ctrl_wheel_until_its_end_is_pulled_somewhere() {
     let mut harness = with(painting(), ShapeKind::Ellipse);
     let a = front(&harness, -35.0, 60.0);
     drag(&mut harness, a, a + egui::vec2(12.0, 12.0));
     ctrl_wheel(&mut harness, a, true);
+    let two = figure(&harness);
     ctrl_wheel(&mut harness, a, true);
     let row = figure(&harness);
     assert_eq!(row.copies, 3);
+    // The third goes on past the second.
+    assert_eq!((two.copies, two.step), (2, row.step));
     // The last one pulled to the other side.
     let view = harness.get_by_label(crate::VIEWPORT_LABEL).rect().min;
     let place = |f: &Figure, n: u32| {

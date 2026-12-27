@@ -715,6 +715,16 @@ pub(crate) fn mouse() -> Vec<MouseLine> {
             Painting,
         ),
         line(
+            tr("The same line level, upright or at 45°"),
+            tr("Ctrl + Shift + click"),
+            Painting,
+        ),
+        line(
+            tr("A shape: move it, size it, turn it (Shapes tool)"),
+            tr("Left drag, on it or its handles"),
+            Painting,
+        ),
+        line(
             tr("Brush size (sideways) and hardness (up and down)"),
             tr("Ctrl + right drag"),
             Painting,

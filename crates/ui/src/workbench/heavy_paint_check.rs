@@ -837,6 +837,9 @@ const SCATTER_MS: [u64; 3] = [250, 200, 50];
 /// (A first guess: set again once it has been measured.)
 const SHOWN_MS: u64 = 50;
 
+/// And how long until the line to where the pointer stopped is there.
+const SEEN_MS: u64 = 1000;
+
 /// Lines and shapes shown before they are painted, and laid, on a big
 /// painting (decision 0350): on the cube, and on a ball of 200 000 triangles.
 /// Prints a table for each and fails if a target is missed.
@@ -917,6 +920,7 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
                 20.0,
                 [
                     "Shift held, a line of 20 points shown (each frame)",
+                    "From the pointer standing still to its line seen",
                     "Click: it is painted",
                 ],
             ),
@@ -924,21 +928,34 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
                 100.0,
                 [
                     "The same with 100 points (each frame)",
+                    "From the pointer standing still to its line seen",
                     "Click: it is painted",
                 ],
             ),
         ] {
             harness.state_mut().workbench.attributes.brush.brush.radius = radius;
             let to = |i: usize| at(0.9, (i as f32 * 0.35).sin() * 0.6);
+            harness.event(egui::Event::ModifiersChanged(Modifiers::SHIFT));
             pointer(&mut harness, to(0), None, Modifiers::SHIFT);
             settle(&mut harness);
             report.frames(&mut harness, what[0], SHOWN_MS, 30, |h, i| {
                 pointer(h, to(i), None, Modifiers::SHIFT);
             });
+            let stood = std::time::Instant::now();
+            loop {
+                let trial = &harness.state().workbench.brushing.trial;
+                if trial.is_shown() && !trial.busy() {
+                    break;
+                }
+                assert!(stood.elapsed().as_secs() < 60, "{}: never seen", what[0]);
+                step(&mut harness);
+            }
+            report.record(what[1], stood.elapsed(), SEEN_MS);
             settle(&mut harness);
-            report.frames(&mut harness, what[1], 500, 2, |h, i| {
+            report.frames(&mut harness, what[2], 500, 2, |h, i| {
                 pointer(h, to(29), Some(i == 0), Modifiers::SHIFT);
             });
+            harness.event(egui::Event::ModifiersChanged(Modifiers::NONE));
             pointer(&mut harness, at(-0.9, 0.0), None, Modifiers::NONE);
             settle(&mut harness);
         }

@@ -67,12 +67,13 @@ pub(in crate::workbench) struct Trials {
 }
 
 impl Trials {
-    fn patience(&self) -> Duration {
+    /// `usual`, or in tests long enough for it to be there.
+    pub(super) fn waits(&self, usual: Duration) -> Duration {
         #[cfg(test)]
         if !self.as_the_app_does {
             return LAYING;
         }
-        PATIENCE
+        usual
     }
 
     /// Whether some paint is still on its way.
@@ -184,7 +185,7 @@ impl Workbench {
                 });
                 let trials = &mut self.brushing.trial;
                 trials.under_way = Some((of, task));
-                let patience = trials.patience();
+                let patience = trials.waits(PATIENCE);
                 trials.collect(patience);
                 None
             }

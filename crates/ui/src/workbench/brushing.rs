@@ -166,6 +166,8 @@ pub(super) struct Brushing {
     /// The line or shape shown before it is painted, as paint
     /// ([decision 0350](../../../../docs/decisions/0350-clean-lines-and-shapes.md)).
     pub(super) trial: trying::Trials,
+    /// The brush's ring on a dense shape.
+    ring: on_the_model::Rings,
     /// The Shapes tool's shape: being drawn, or waiting to be laid.
     pub(super) shaping: shaping::Shaping,
     /// Whether V is held: a click then sets where clone copies from
