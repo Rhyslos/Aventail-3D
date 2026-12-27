@@ -190,27 +190,6 @@ fn name_group(
     }
 }
 
-/// A soft round dab of `radius` at `centre`, as hard as `hardness`: the
-/// brush's picture.
-pub(crate) fn dab(painter: &egui::Painter, centre: Pos2, radius: f32, hardness: f32) {
-    let steps = 8;
-    for i in (0..steps).rev() {
-        let t = (i + 1) as f32 / steps as f32;
-        let edge = hardness.clamp(0.0, 1.0);
-        let alpha = if t <= edge.max(0.05) {
-            1.0
-        } else {
-            let s = 1.0 - (t - edge) / (1.0 - edge).max(1e-3);
-            s * s * (3.0 - 2.0 * s)
-        };
-        painter.circle_filled(
-            centre,
-            radius * t,
-            Color32::from_white_alpha((alpha * 255.0 / steps as f32 * 2.0).min(255.0) as u8),
-        );
-    }
-}
-
 /// A brush's small picture: its dab, or what it does for one that changes
 /// what is painted.
 fn picture(

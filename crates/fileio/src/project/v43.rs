@@ -577,15 +577,17 @@ impl ProjectV43 {
     }
 
     /// [`Self::into_document_with`] its own tips' pictures.
+    #[cfg(test)]
     pub(crate) fn into_document_noting(
         mut self,
         notes: &mut Vec<String>,
     ) -> Result<Document, Problem> {
-        let tips = super::v122::tips_from(std::mem::take(&mut self.tips))?;
+        let tips = super::v122::tips_from(std::mem::replace(&mut self.tips, Bounded::new()))?;
         self.into_document_with(&tips, notes)
     }
 
-    /// [`Self::into_document`], adding to `notes` what was left out so the
+    /// The document this file model describes, after checking every value,
+    /// its strokes' tips among `tips`; adding to `notes` what was left out so the
     /// rest could open: a modifier reading an object of a kind it can't
     /// read (a curve baked into a mesh by an older app) is taken off.
     pub(crate) fn into_document_with(

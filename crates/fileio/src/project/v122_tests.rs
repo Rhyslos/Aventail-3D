@@ -72,6 +72,10 @@ pub(super) fn rich_document_v122() -> Document {
     let mine = |seed: u32| {
         let mut one = (*stroke(Tip::Picture, Form::default(), Some(Arc::clone(&own)))).clone();
         one.seed = seed;
+        // (Kept only for brushes that mind it.)
+        for dab in &mut one.dabs {
+            dab.lean = glam::Vec2::ZERO;
+        }
         Arc::new(one)
     };
     let flat = stroke(Tip::Square, form(), None);
@@ -168,7 +172,7 @@ fn a_file_saved_by_format_version_122_opens_with_its_strokes() {
 }
 
 /// The sample's versions, their places and pixels as they were written.
-const VERSIONS_SUM: u64 = 0;
+const VERSIONS_SUM: u64 = 0x5e8c_1a9d_e244_6365;
 
 #[test]
 fn a_version_121_files_strokes_are_plain() {

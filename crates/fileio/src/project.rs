@@ -790,7 +790,7 @@ fn decode_modifiers(
         v115::put_back(paint, &tiles.own).map_err(ProjectError::Damaged)?;
     }
     let history = model.history.take();
-    let tips = v122::tips_from(std::mem::take(&mut model.tips)).map_err(ProjectError::Damaged)?;
+    let tips = v122::tips_from(std::mem::replace(&mut model.tips, crate::limits::Bounded::new())).map_err(ProjectError::Damaged)?;
     let kept = tiles.kept;
     model
         .project
