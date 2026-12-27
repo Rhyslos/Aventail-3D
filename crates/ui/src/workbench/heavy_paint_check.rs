@@ -83,6 +83,36 @@ fn timed_stroke(
     step(harness);
 }
 
+/// The same with a brush that follows the stroke, whose first dab waits
+/// until the stroke has gone somewhere: its start is its first
+/// [`WAITING`] frames, one of which shows that dab.
+fn timed_following_stroke(
+    harness: &mut H,
+    report: &mut Report,
+    radius: f32,
+    what: [&'static str; 3],
+    targets_ms: [u64; 3],
+) {
+    let from = on_screen(harness, Vec3::new(-40.0, -50.0, 50.0));
+    let to = on_screen(harness, Vec3::new(40.0, -50.0, 50.0));
+    let along = |i: usize| from + (to - from) * (i as f32 / 20.0);
+    harness.state_mut().workbench.attributes.brush.brush.radius = radius;
+    pointer(harness, from, None, Modifiers::NONE);
+    step(harness);
+    pointer(harness, from, Some(true), Modifiers::NONE);
+    step(harness);
+    report.frames(harness, what[0], targets_ms[0], WAITING, |h, i| {
+        pointer(h, along(i + 1), None, Modifiers::NONE);
+    });
+    report.frames(harness, what[1], targets_ms[1], 20 - WAITING, |h, i| {
+        pointer(h, along(WAITING + i + 1), None, Modifiers::NONE);
+    });
+    report.frames(harness, what[2], targets_ms[2], 1, |h, _| {
+        pointer(h, to, Some(false), Modifiers::NONE);
+    });
+    step(harness);
+}
+
 /// The heavy painting check. Prints a table and fails if a target is
 /// missed.
 #[test]
@@ -742,12 +772,12 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
     take(&mut harness, "Leaves", &|s| {
         s.brush.form.vary = Default::default();
     });
-    timed_stroke(
+    timed_following_stroke(
         &mut harness,
         &mut report,
         200.0,
         [
-            "One leaf after another, 200 points: start",
+            "A leaf of 200 points: its first dab",
             "Paint with it (each frame)",
             "Finish",
         ],
@@ -758,12 +788,12 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
         s.brush.form.vary = Default::default();
         s.brush.spacing = 0.1;
     });
-    timed_stroke(
+    timed_following_stroke(
         &mut harness,
         &mut report,
         200.0,
         [
-            "The same, 10% apart: start",
+            "The same, 10% apart: its first dab",
             "Paint with it (each frame)",
             "Finish",
         ],
@@ -773,12 +803,12 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
         s.brush.form.vary.place = paint::Vary::MOST_PLACE;
         s.brush.spacing = 0.15;
     });
-    timed_stroke(
+    timed_following_stroke(
         &mut harness,
         &mut report,
         60.0,
         [
-            "Scattered leaves in many colours, 60 points: start",
+            "Scattered leaves of 60 points: the first",
             "Paint with them (each frame)",
             "Finish",
         ],
@@ -793,8 +823,11 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
     assert!(ok, "some steps missed their targets (marked SLOW)");
 }
 
+/// How many frames a brush that follows the stroke has to show its first
+/// dab.
+const WAITING: usize = 4;
 /// What a 200-point picture tip may take on a two-core machine: its start,
-/// each frame and its end.
-const PICTURE_MS: [u64; 3] = [500, 250, 50];
-/// And leaves scattered wide.
-const SCATTER_MS: [u64; 3] = [250, 150, 50];
+/// each frame and its end. No more than the round brush of that size.
+const PICTURE_MS: [u64; 3] = [500, 150, 50];
+/// And leaves of 60 points scattered wide: no more than the round brush.
+const SCATTER_MS: [u64; 3] = [250, 100, 50];
