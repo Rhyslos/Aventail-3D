@@ -548,8 +548,41 @@ pub fn contrast(a: Color32, b: Color32) -> f32 {
 
 // ------------------------------------------------------------ UV Editor ---
 
+/// The UV Editor around the texture square (decision 0096).
+pub const UV_BACKGROUND: Color32 = Color32::from_rgb(0x26, 0x26, 0x26);
+/// The texture square itself: a little lighter, so it reads as the page.
+pub const UV_SQUARE: Color32 = Color32::from_rgb(0x31, 0x31, 0x31);
+/// The texture square's edge.
+pub const UV_SQUARE_EDGE: Color32 = Color32::from_rgb(0x6a, 0x6a, 0x6a);
+/// The grid inside the square, every tenth.
+pub const UV_GRID: Color32 = Color32::from_rgba_premultiplied(0x18, 0x18, 0x18, 0x18);
+/// A UV edge inside an island.
+pub const UV_EDGE: Color32 = Color32::from_rgba_premultiplied(0x9a, 0x9a, 0x9a, 0xb4);
+/// An island's border (a seam or the shape's open edge): brighter.
+pub const UV_BORDER: Color32 = Color32::from_rgb(0xe6, 0xe6, 0xe6);
+/// A trim sheet row's band in the UV Editor (decision 0106): a faint
+/// blue, every other row a little stronger so neighbours read apart.
+pub const TRIM_ROW: Color32 = Color32::from_rgba_premultiplied(0x0b, 0x14, 0x1e, 0x1e);
+/// The edges of a trim sheet row, and its name.
+pub const TRIM_ROW_EDGE: Color32 = Color32::from_rgb(0x5a, 0x86, 0xb0);
+/// The numbered checker behind the UV Editor's UVs is drawn this much
+/// dimmer, so the UVs' outlines stand out over it (decision 0107).
+pub const UV_GRID_IMAGE_TINT: Color32 = Color32::from_gray(150);
+/// Seams in the UV Editor: the viewport's seam orange (decision 0098).
+pub const UV_SEAM: Color32 = Color32::from_rgb(0xff, 0x5c, 0x0d);
+/// A seam in the UV Editor while painting (decision 0213): a calm grey,
+/// as the painting matters there and it paints across seams anyway.
+pub const UV_PAINT_SEAM: Color32 = Color32::from_rgb(0xb4, 0xb4, 0xb4);
+/// Edges where seams are preferred (decision 0111): a pale seam orange,
+/// drawn dashed.
+pub const UV_SEAM_PREFER: Color32 = Color32::from_rgb(0xff, 0xc8, 0x5a);
+/// Edges where no seam may go (decision 0111): a clear blue, apart from
+/// every seam colour.
+pub const UV_SEAM_NEVER: Color32 = Color32::from_rgb(0x4d, 0xa6, 0xff);
+/// Locked pieces in the UV Editor (decision 0112): faint grey stripes.
+pub const UV_LOCKED: Color32 = Color32::from_rgba_premultiplied(0x30, 0x30, 0x34, 0x50);
 /// How the unwrap was, beside how it is now ([decision 0346](../../../docs/decisions/0346-unwrap-history.md)):
-/// the outlines of the version looked at, in a teal no other mark uses.
+/// the outlines of the version looked at, in a green no other mark uses.
 pub const HISTORY_LINE: Color32 = Color32::from_rgb(0x4f, 0xd8, 0xb0);
 /// The band that says something is only looked at.
 pub const HISTORY_BAND: Color32 = Color32::from_rgb(0x1d, 0x4d, 0x40);

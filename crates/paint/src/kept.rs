@@ -98,7 +98,8 @@ impl Packed {
             .enumerate()
             .flat_map(|(i, image)| {
                 let tiles = image.tiles().iter().enumerate();
-                tiles.filter_map(move |(at, tile)| Some((i, at as u32, tile.as_deref()?.as_slice())))
+                tiles
+                    .filter_map(move |(at, tile)| Some((i, at as u32, tile.as_deref()?.as_slice())))
             })
             .collect();
         let parts = mesh::parallel::in_parallel_from(tiles.len(), PER_THREAD, |range| {
@@ -131,7 +132,9 @@ impl Packed {
                 let mut seen = vec![false; image.tile_count()];
                 image.is_empty()
                     && tiles.iter().all(|(at, tile)| {
-                        let new = seen.get_mut(*at as usize).is_some_and(|s| !std::mem::replace(s, true));
+                        let new = seen
+                            .get_mut(*at as usize)
+                            .is_some_and(|s| !std::mem::replace(s, true));
                         new && !tile.is_empty() && tile.len() <= TILE_BYTES
                     })
             })
@@ -255,18 +258,26 @@ fn looked_at(image: &Image) -> Option<Image> {
 }
 
 /// A texture set put away.
-#[derive(Debug)]
 pub struct KeptPaint {
     /// How big its textures are.
     size: u32,
     state: Mutex<State>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 enum State {
     /// The set itself, until it is packed.
     Whole(Arc<TextureSet>),
     Packed(Arc<Packed>),
+}
+
+impl std::fmt::Debug for KeptPaint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KeptPaint")
+            .field("size", &self.size)
+            .field("packed", &self.if_packed().is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 impl PartialEq for KeptPaint {

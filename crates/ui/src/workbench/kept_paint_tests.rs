@@ -23,7 +23,12 @@ pub(super) const WOOD: &str = "Wood";
 fn pattern(at: Vec3, which: u32) -> [u8; 4] {
     let wave = |v: f32, by: f32| (128.0 + 110.0 * (v * 0.055 + by).sin()) as u8;
     let by = which as f32 * 2.1;
-    [wave(at.x + at.y * 0.4, by), wave(at.y - at.z * 0.3, by + 1.0), wave(at.z, by + 2.0), 255]
+    [
+        wave(at.x + at.y * 0.4, by),
+        wave(at.y - at.z * 0.3, by + 1.0),
+        wave(at.z, by + 2.0),
+        255,
+    ]
 }
 
 /// `shapes` painted with [`pattern`] through their UVs.
@@ -216,7 +221,12 @@ pub(super) fn apart(a: &[[f32; 8]], b: &[[f32; 8]]) -> (f32, f32) {
     let mut each: Vec<f32> = a
         .iter()
         .zip(b)
-        .map(|(a, b)| a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0, f32::max))
+        .map(|(a, b)| {
+            a.iter()
+                .zip(b)
+                .map(|(x, y)| (x - y).abs())
+                .fold(0.0, f32::max)
+        })
         .collect();
     each.sort_by(f32::total_cmp);
     (each[each.len() * 19 / 20], each[each.len() - 1])
@@ -275,16 +285,28 @@ fn add_modifier(w: &mut Workbench, id: ObjectId, kind: scene::ModifierKind) {
 
 /// Every way to change where pieces lie.
 const WAYS: &[Way] = &[
-    ("unwrap, conformal", |w, _| unwrap_with(w, UnwrapWay::KeepShapes)),
-    ("unwrap, by angles", |w, _| unwrap_with(w, UnwrapWay::AngleBased)),
-    ("unwrap, keeping sizes", |w, _| unwrap_with(w, UnwrapWay::SizeKeeping)),
-    ("unwrap, automatic", |w, _| unwrap_with(w, UnwrapWay::Automatic)),
+    ("unwrap, conformal", |w, _| {
+        unwrap_with(w, UnwrapWay::KeepShapes)
+    }),
+    ("unwrap, by angles", |w, _| {
+        unwrap_with(w, UnwrapWay::AngleBased)
+    }),
+    ("unwrap, keeping sizes", |w, _| {
+        unwrap_with(w, UnwrapWay::KeepSizes)
+    }),
+    ("unwrap, automatic", |w, _| {
+        unwrap_with(w, UnwrapWay::Automatic)
+    }),
     ("unwrap, strips straight", |w, _| {
         w.uv_settings.straighten_strips = true;
         unwrap_with(w, UnwrapWay::Automatic);
     }),
-    ("unfold across", |w, _| w.run_uv_tool(UvTool::Unfold(scene::UnfoldAxis::Across))),
-    ("unfold up", |w, _| w.run_uv_tool(UvTool::Unfold(scene::UnfoldAxis::Up))),
+    ("unfold across", |w, _| {
+        w.run_uv_tool(UvTool::Unfold(scene::UnfoldAxis::Across))
+    }),
+    ("unfold up", |w, _| {
+        w.run_uv_tool(UvTool::Unfold(scene::UnfoldAxis::Up))
+    }),
     ("straighten", |w, _| w.run_uv_tool(UvTool::Straighten)),
     ("relax", |w, _| w.run_uv_tool(UvTool::Relax)),
     ("pack tight", |w, _| {
@@ -312,13 +334,21 @@ const WAYS: &[Way] = &[
     ("the project's density", |w, _| w.run_texel_density(true)),
     ("put on a trim row", |w, _| {
         let rows = scene::trim::TrimSheet::even(3);
-        w.document_mut().execute(scene::Command::SetTrim(rows)).unwrap();
+        w.document_mut()
+            .execute(scene::Command::SetTrim(rows))
+            .unwrap();
         w.run_put_on_trim(1);
     }),
     ("project flat", |w, _| project(w, scene::Projection::Planar)),
-    ("project from a box", |w, _| project(w, scene::Projection::Box)),
-    ("project round", |w, _| project(w, scene::Projection::Cylinder)),
-    ("project from a ball", |w, _| project(w, scene::Projection::Sphere)),
+    ("project from a box", |w, _| {
+        project(w, scene::Projection::Box)
+    }),
+    ("project round", |w, _| {
+        project(w, scene::Projection::Cylinder)
+    }),
+    ("project from a ball", |w, _| {
+        project(w, scene::Projection::Sphere)
+    }),
     ("align with the world", |w, _| w.run_world_aligned()),
     ("cut", |w, [cube, _]| {
         some_edges(w, cube, false);
@@ -365,7 +395,10 @@ const WAYS: &[Way] = &[
             transform: glam::Affine2::from_translation(Vec2::new(1.0, 1.0)),
             anchors: None,
         };
-        let command = scene::Command::Record { id: cube, operation };
+        let command = scene::Command::Record {
+            id: cube,
+            operation,
+        };
         w.document_mut().execute(command).unwrap();
     }),
     ("a script's changes", |w, [cube, cylinder]| {
@@ -380,7 +413,9 @@ const WAYS: &[Way] = &[
             };
             scene::Change::Command(scene::Command::Record { id, operation })
         });
-        w.document_mut().execute_batch(changes, "Run a script").unwrap();
+        w.document_mut()
+            .execute_batch(changes, "Run a script")
+            .unwrap();
     }),
     ("subdivided", |w, [cube, _]| {
         add_modifier(w, cube, scene::ModifierKind::Subdivide(Default::default()));
@@ -389,7 +424,11 @@ const WAYS: &[Way] = &[
         add_modifier(w, cube, scene::ModifierKind::LiveBevel(Default::default()));
     }),
     ("triangulated", |w, [_, cylinder]| {
-        add_modifier(w, cylinder, scene::ModifierKind::Triangulate(Default::default()));
+        add_modifier(
+            w,
+            cylinder,
+            scene::ModifierKind::Triangulate(Default::default()),
+        );
     }),
     ("a bigger texture", |w, _| texture_size(w, SIZE * 2)),
     ("a smaller texture", |w, _| texture_size(w, SIZE / 2)),
@@ -445,10 +484,14 @@ fn the_paint_stays_with_its_pieces_however_the_unwrap_changes() {
         let said = note(&harness);
         println!("{name}: {most:.0} apart, {worst:.0} at worst; “{said}”");
         if !kept && !says_so(&said) {
-            wrong.push(format!("{name}: {most:.0} apart ({worst:.0}), and nothing said"));
+            wrong.push(format!(
+                "{name}: {most:.0} apart ({worst:.0}), and nothing said"
+            ));
         }
         if !kept && !LAID_OVER.contains(name) {
-            wrong.push(format!("{name}: {most:.0} apart ({worst:.0}): it should be kept"));
+            wrong.push(format!(
+                "{name}: {most:.0} apart ({worst:.0}): it should be kept"
+            ));
         }
         // Undone, everything is as it was, texel for texel.
         let w = &mut harness.state_mut().workbench;

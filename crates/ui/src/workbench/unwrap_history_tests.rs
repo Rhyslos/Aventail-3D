@@ -107,7 +107,11 @@ fn a_big_change_keeps_how_it_was_in_its_own_step() {
 fn only_big_changes_make_one() {
     let (mut harness, [cube, _]) = painted_pair();
     let count = versions(&harness).len();
-    let faces: Vec<FaceId> = layout(&harness, cube).faces.iter().map(|(f, _)| *f).collect();
+    let faces: Vec<FaceId> = layout(&harness, cube)
+        .faces
+        .iter()
+        .map(|(f, _)| *f)
+        .collect();
     // Moved by hand, a corner pulled with a UV brush, a seam marked, a
     // point moved.
     let by = |x: f32| Operation::TransformUvs {
@@ -131,7 +135,12 @@ fn only_big_changes_make_one() {
         record(&mut harness, by(x), Some(9));
     }
     w(&mut harness).unwrap_history.pulling = Some(77);
-    let mesh = w(&mut harness).document().scene().evaluated(cube).unwrap().mesh;
+    let mesh = w(&mut harness)
+        .document()
+        .scene()
+        .evaluated(cube)
+        .unwrap()
+        .mesh;
     let corners = uv::pieces::corners_now(&mesh, &faces[..1]);
     let corners: Vec<_> = corners
         .into_iter()
@@ -201,10 +210,20 @@ fn a_whole_recipe_is_one_version_and_so_is_live_unwrapping() {
     // Seams marked one after the other, each unwrapping at once.
     let count = versions(&harness).len();
     w(&mut harness).uv_settings.live_unwrap = true;
-    let mesh = w(&mut harness).document().scene().evaluated(cube).unwrap().mesh;
+    let mesh = w(&mut harness)
+        .document()
+        .scene()
+        .evaluated(cube)
+        .unwrap()
+        .mesh;
     let edges: Vec<scene::EdgeKey> = mesh.topology().edges().step_by(7).take(4).collect();
     for edge in edges {
-        let mesh = w(&mut harness).document().scene().evaluated(cube).unwrap().mesh;
+        let mesh = w(&mut harness)
+            .document()
+            .scene()
+            .evaluated(cube)
+            .unwrap()
+            .mesh;
         let seam = !mesh::uvs::is_seam(&mesh, edge);
         let live = w(&mut harness).live_unwrap(&mesh, &[edge]).unwrap();
         let key = w(&mut harness).new_step_key();
@@ -264,7 +283,11 @@ fn going_back_with_todays_paint_or_the_old() {
     settle(&mut harness);
     assert_eq!([layout(&harness, cube), layout(&harness, cylinder)], was);
     assert_eq!(*set_of(&harness), *old);
-    assert!(said(&harness).contains("Back to “Before Unwrap”"), "{}", said(&harness));
+    assert!(
+        said(&harness).contains("Back to “Before Unwrap”"),
+        "{}",
+        said(&harness)
+    );
     assert_eq!(w(&mut harness).document().undo_steps(), steps + 1);
     // And from there back to the present.
     let present = versions(&harness).pop().unwrap().id;
@@ -344,7 +367,10 @@ fn extrude(harness: &mut H, id: ObjectId, face: FaceId) {
 /// Whether any two polygons of the objects lie over each other.
 fn overlaps(harness: &H, ids: &[ObjectId]) -> usize {
     let scene = harness.state().workbench.document().scene();
-    let meshes: Vec<Arc<Mesh>> = ids.iter().map(|id| scene.evaluated(*id).unwrap().mesh).collect();
+    let meshes: Vec<Arc<Mesh>> = ids
+        .iter()
+        .map(|id| scene.evaluated(*id).unwrap().mesh)
+        .collect();
     let mut pieces = Vec::new();
     for mesh in &meshes {
         for faces in mesh::uvs::islands(mesh) {
@@ -374,8 +400,16 @@ fn a_model_edited_since_never_shows_paint_in_the_wrong_place() {
     for bring in [Bring::OnlyUnwrap, Bring::Painting] {
         w(&mut harness).go_back(version.id, bring);
         settle(&mut harness);
-        assert_eq!(overlaps(&harness, &ids), 0, "{bring:?}: new pieces found room");
-        assert!(said(&harness).contains("changed since"), "{}", said(&harness));
+        assert_eq!(
+            overlaps(&harness, &ids),
+            0,
+            "{bring:?}: new pieces found room"
+        );
+        assert!(
+            said(&harness).contains("changed since"),
+            "{}",
+            said(&harness)
+        );
         match bring {
             // Every polygon, new ones too, looks as it does today.
             Bring::OnlyUnwrap => {
@@ -385,7 +419,12 @@ fn a_model_edited_since_never_shows_paint_in_the_wrong_place() {
             // What was there then looks as it did; the polygons made since
             // take the paint nearest to them.
             Bring::Painting => {
-                let mesh = w(&mut harness).document().scene().evaluated(cube).unwrap().mesh;
+                let mesh = w(&mut harness)
+                    .document()
+                    .scene()
+                    .evaluated(cube)
+                    .unwrap()
+                    .mesh;
                 let known = version.object(cube).unwrap();
                 let known = known.mesh(w(&mut harness).document().scene()).unwrap();
                 let same: BTreeSet<FaceId> = same_faces(&known, &mesh).collect();
@@ -394,7 +433,8 @@ fn a_model_edited_since_never_shows_paint_in_the_wrong_place() {
                     *id != cube
                         || surface.closest(*at, &[0]).is_some_and(|(n, w)| {
                             let t = &surface.triangles()[n];
-                            let there = t.points[0] * w[0] + t.points[1] * w[1] + t.points[2] * w[2];
+                            let there =
+                                t.points[0] * w[0] + t.points[1] * w[1] + t.points[2] * w[2];
                             same.contains(&FaceId::from_raw(t.face)) && there.distance(*at) < 0.01
                         })
                 };
@@ -444,18 +484,33 @@ fn what_came_to_the_texture_later_keeps_its_look() {
     w(&mut harness).ask_to_go_back(version.id);
     harness.run_steps(3);
     let name = name_of(w(&mut harness).document().scene(), cylinder);
-    assert!(harness.query_by_label_contains(&format!("{name} came to this texture later")).is_some());
+    assert!(
+        harness
+            .query_by_label_contains(&format!("{name} came to this texture later"))
+            .is_some()
+    );
     harness.get_by_label(AND_PAINTING).click();
     settle(&mut harness);
     let scene = w(&mut harness).document().scene();
     let own = scene.material_list(cylinder)[0].name.clone();
     assert_ne!(own, WOOD);
-    assert_eq!(**scene.paint().set(&own).unwrap(), *before, "today's painting");
+    assert_eq!(
+        **scene.paint().set(&own).unwrap(),
+        *before,
+        "today's painting"
+    );
     assert_eq!(scene.material_list(cube)[0].name, WOOD);
-    assert!(said(&harness).contains("came to this texture later"), "{}", said(&harness));
+    assert!(
+        said(&harness).contains("came to this texture later"),
+        "{}",
+        said(&harness)
+    );
     w(&mut harness).document_mut().undo().unwrap();
     settle(&mut harness);
-    assert_eq!(w(&mut harness).document().scene().material_list(cylinder)[0].name, WOOD);
+    assert_eq!(
+        w(&mut harness).document().scene().material_list(cylinder)[0].name,
+        WOOD
+    );
     assert_eq!(*set_of(&harness), *before);
 }
 
@@ -485,7 +540,14 @@ fn going_back_finds_a_renamed_material_and_another_texture_size() {
     }
     settle(&mut harness);
     let version = versions(&harness).into_iter().find(|v| v.id == id).unwrap();
-    assert!(material_now(w(&mut harness).document().scene(), &version, &version.paint[0].material).is_some());
+    assert!(
+        material_now(
+            w(&mut harness).document().scene(),
+            &version,
+            &version.paint[0].material
+        )
+        .is_some()
+    );
     w(&mut harness).go_back(id, Bring::Painting);
     settle(&mut harness);
     assert!(!said(&harness).contains("Couldn't"), "{}", said(&harness));
@@ -507,8 +569,15 @@ fn the_newest_ten_stay_and_those_kept_by_hand() {
         settle(&mut harness);
     }
     let list = versions(&harness);
-    assert_eq!(list.iter().filter(|v| !v.by_hand).count(), scene::MAX_AUTOMATIC);
-    assert!([kept, mine].iter().all(|id| list.iter().any(|v| v.id == *id)));
+    assert_eq!(
+        list.iter().filter(|v| !v.by_hand).count(),
+        scene::MAX_AUTOMATIC
+    );
+    assert!(
+        [kept, mine]
+            .iter()
+            .all(|id| list.iter().any(|v| v.id == *id))
+    );
     w(&mut harness).delete_versions("Delete", |v| !v.by_hand);
     assert_eq!(versions(&harness).len(), 2);
     w(&mut harness).document_mut().undo().unwrap();
@@ -518,7 +587,7 @@ fn the_newest_ten_stay_and_those_kept_by_hand() {
 fn in_the_uv_editor() -> (H, [ObjectId; 2]) {
     let (mut harness, ids) = painted_pair();
     unwrap(&mut harness);
-    w(&mut harness).switch_layout(LayoutChoice::UvEdit);
+    w(&mut harness).switch_layout(crate::workbench::LayoutChoice::UvEdit);
     w(&mut harness).mode = Mode::Model;
     settle(&mut harness);
     harness.get_by_label(HISTORY_TITLE).click();
@@ -526,8 +595,10 @@ fn in_the_uv_editor() -> (H, [ObjectId; 2]) {
     (harness, ids)
 }
 
-fn row<'a>(harness: &'a H, name: &str) -> egui_kittest::Node<'a> {
-    harness.get_by_label_contains(&format!("{name}, "))
+/// Clicks the row of the list called `name`.
+fn click_row(harness: &mut H, name: &str) {
+    harness.get_by_label_contains(&format!("{name}, ")).click();
+    settle(harness);
 }
 
 #[test]
@@ -536,11 +607,17 @@ fn the_panel_looks_at_a_version_and_stops_and_changes_nothing() {
     let revision = w(&mut harness).document().revision();
     let now = layout(&harness, cube);
     assert!(harness.get_by_label(GO_BACK).accesskit_node().is_disabled());
-    row(&harness, "Before Unwrap").click();
-    settle(&mut harness);
+    click_row(&mut harness, "Before Unwrap");
     let editor = |harness: &H| harness.state().workbench.uv_editor.history().clone();
-    assert_eq!(editor(&harness).looking_at(), Some(versions(&harness)[1].id));
-    assert!(harness.query_by_label_contains("Only looking at “Before Unwrap”: nothing").is_some());
+    assert_eq!(
+        editor(&harness).looking_at(),
+        Some(versions(&harness)[1].id)
+    );
+    assert!(
+        harness
+            .query_by_label_contains("Only looking at “Before Unwrap”: nothing")
+            .is_some()
+    );
     let rect = harness.state().workbench.uv_editor.drawn().unwrap();
     // Which moved, and a piece lit in both by a click in the one now.
     let comparing = |harness: &H| {
@@ -585,18 +662,23 @@ fn the_panel_looks_at_a_version_and_stops_and_changes_nothing() {
     assert_eq!(doc.revision(), revision, "looking changes nothing");
     assert!(doc.elements(cube).is_none(), "and selects nothing");
     assert_eq!(layout(&harness, cube), now);
-    harness.get_all_by_label(STOP_LOOKING).next().unwrap().click();
+    harness
+        .get_all_by_label(STOP_LOOKING)
+        .next()
+        .unwrap()
+        .click();
     settle(&mut harness);
     assert_eq!(editor(&harness).looking_at(), None);
     // Now in the list ends it too, and so does closing the panel.
-    row(&harness, "Before Pack").click();
-    settle(&mut harness);
-    assert!(harness.query_by_label("This version has no painting.").is_some());
-    row(&harness, NOW).click();
-    settle(&mut harness);
+    click_row(&mut harness, "Before Pack");
+    assert!(
+        harness
+            .query_by_label("This version has no painting.")
+            .is_some()
+    );
+    click_row(&mut harness, NOW);
     assert_eq!(editor(&harness).looking_at(), None);
-    row(&harness, "Before Pack").click();
-    settle(&mut harness);
+    click_row(&mut harness, "Before Pack");
     harness.get_by_label(HISTORY_TITLE).click();
     settle(&mut harness);
     assert!(!w(&mut harness).uv_editor.only_looking());
@@ -609,12 +691,16 @@ fn the_panel_keeps_names_and_deletes() {
     settle(&mut harness);
     let mine = versions(&harness).pop().unwrap();
     assert!(mine.by_hand && !mine.paint.is_empty());
-    row(&harness, "Before Unwrap").click();
-    settle(&mut harness);
+    click_row(&mut harness, "Before Unwrap");
     harness.get_by_label(KEEP_THIS).click();
     settle(&mut harness);
     assert!(versions(&harness)[1].by_hand);
-    assert!(harness.get_by_label(KEEP_THIS).accesskit_node().is_disabled());
+    assert!(
+        harness
+            .get_by_label(KEEP_THIS)
+            .accesskit_node()
+            .is_disabled()
+    );
     w(&mut harness)
         .uv_editor
         .history_mut()
@@ -651,7 +737,11 @@ fn keeping_needs_an_object_with_uvs_and_room() {
         w(&mut harness).keep_now();
     }
     assert_eq!(versions(&harness).len(), MAX_KEPT_BY_HAND);
-    assert!(said(&harness).contains("delete one first"), "{}", said(&harness));
+    assert!(
+        said(&harness).contains("delete one first"),
+        "{}",
+        said(&harness)
+    );
 }
 
 #[test]
@@ -676,7 +766,9 @@ fn a_bake_that_no_longer_fits_says_so_and_is_made_again_in_one_click() {
     unwrap(&mut harness);
     let words = w(&mut harness).paint_layers.stale_bakes.clone().unwrap();
     assert!(words.contains("no longer fit"), "{words}");
-    harness.get_by_label(crate::uv_editor::history::BAKE_AGAIN).click();
+    harness
+        .get_by_label(crate::uv_editor::history::BAKE_AGAIN)
+        .click();
     harness.step();
     bake(&mut harness);
     assert!(w(&mut harness).paint_layers.stale_bakes.is_none());

@@ -360,3 +360,139 @@ fn a_layer_is_dragged_among_200_smoothly() {
     let ok = report.print_titled("Heavy painting check: 200 layers of 4096 px in the list");
     assert!(ok, "some steps missed their targets (marked SLOW)");
 }
+
+/// A texture set as a finished painting is: a base with fine grain all over,
+/// and `layers` - 1 layers of soft, grainy paint over a third of it each.
+fn finished_set(size: u32, layers: usize) -> TextureSet {
+    let mut set = TextureSet::new(size).expect("a texture size");
+    let across = size.div_ceil(paint::TILE);
+    for n in 0..layers {
+        let mut image = Image::new(size).expect("a texture size");
+        for index in 0..image.tile_count() as u32 {
+            let (tx, ty) = (index % across, index / across);
+            if n > 0 && (tx / 3 + ty / 3 + n as u32) % 3 != 0 {
+                continue;
+            }
+            let mut tile = Vec::with_capacity(paint::TILE_BYTES);
+            for y in 0..paint::TILE {
+                for x in 0..paint::TILE {
+                    let (px, py) = (tx * paint::TILE + x, ty * paint::TILE + y);
+                    let mut noise = px.wrapping_mul(0x9e37_79b9) ^ py.wrapping_mul(0x85eb_ca6b);
+                    noise = (noise ^ (noise >> 15)).wrapping_mul(0x2c1b_3c6d + n as u32);
+                    let grain = (noise >> 28) as u8;
+                    let shade = (px as f32 * 0.01 + n as f32).sin() * 60.0 + 120.0;
+                    let alpha = match n {
+                        0 => 255,
+                        _ => ((py as f32 * 0.02).sin() * 100.0 + 150.0).min(255.0) as u8,
+                    };
+                    let v = shade as u8 + grain;
+                    tile.extend_from_slice(&[v, v / 2 + 20, 90 + grain, alpha]);
+                }
+            }
+            image.set_tile(index as usize, Some(Arc::new(tile)));
+        }
+        set.layers.push(paint::Layer::paint(format!("Layer {n}"), image));
+    }
+    set
+}
+
+/// Unwrap History with a finished painting (decision 0346): the window's
+/// part of keeping a version, putting it away beside it, and a project with
+/// ten of them. Prints a table and fails if a target is missed.
+#[test]
+#[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
+fn versions_of_a_finished_painting_are_kept_beside_the_work() {
+    use std::time::{Duration, Instant};
+    let number = |name: &str, standard: usize| {
+        let read = std::env::var(name).ok().and_then(|v| v.parse().ok());
+        read.unwrap_or(standard)
+    };
+    let size = number("HISTORY_TEXTURE", 2048) as u32;
+    let layers = number("HISTORY_LAYERS", 10);
+    let mut report = Report::default();
+    let mut harness = painting();
+    // As the app does: nothing is waited for.
+    crate::background::ANSWER_WAIT.set(Duration::ZERO);
+    harness.state_mut().workbench.long_work.patience = Duration::from_millis(50);
+    let cube = harness.state().workbench.document().scene().walk()[0].0;
+    (harness.state_mut().workbench.drawing).mix_as_the_app_does();
+    {
+        let doc = harness.state_mut().workbench.document_mut();
+        doc.set_selection([cube]);
+        let mut texture = doc.scene().texture();
+        texture.size = size;
+        doc.execute(scene::Command::SetTexture(texture)).unwrap();
+        doc.execute(scene::Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(finished_set(size, layers)),
+        })
+        .unwrap();
+    }
+    let settle = |h: &mut H| {
+        step(h);
+        while h.state().workbench.drawing.busy() || h.state().workbench.long_work.busy() {
+            std::thread::sleep(Duration::from_millis(5));
+            step(h);
+        }
+        step(h);
+    };
+    settle(&mut harness);
+    let saved = |h: &H| {
+        let start = Instant::now();
+        let bytes = fileio::project::to_bytes(h.state().workbench.document()).unwrap();
+        (bytes.len(), start.elapsed())
+    };
+    let (without, took) = saved(&harness);
+    report.record("Save it without versions", took, 60_000);
+    let mut keeping = Duration::ZERO;
+    let mut away = Duration::ZERO;
+    let mut frame = Duration::ZERO;
+    for i in 0..10u32 {
+        let w = &mut harness.state_mut().workbench;
+        w.uv_settings.padding = 4 + i * 2;
+        w.run_pack();
+        let count = w.document().scene().versions().len();
+        let start = Instant::now();
+        w.watch_unwrap();
+        keeping = keeping.max(start.elapsed());
+        assert!(w.document().scene().versions().len() > count || count == scene::MAX_AUTOMATIC);
+        settle(&mut harness);
+        let start = Instant::now();
+        while !(harness.state().workbench.document().scene().versions())
+            .iter()
+            .all(scene::UvVersion::is_put_away)
+        {
+            let one = Instant::now();
+            step(&mut harness);
+            frame = frame.max(one.elapsed());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        away = away.max(start.elapsed());
+    }
+    report.record("Keep a version (the window's part)", keeping, 5);
+    report.record("The slowest frame while one is put away", frame, 50);
+    report.record("Put one away, on another thread", away, 30_000);
+    let doc = harness.state().workbench.document();
+    let list = doc.scene().versions();
+    let taken = scene::versions::bytes_taken(list);
+    let count = list.len();
+    let (with, took) = saved(&harness);
+    report.record("Save it with its versions", took, 60_000);
+    let bytes = fileio::project::to_bytes(harness.state().workbench.document()).unwrap();
+    report.once("Open it", 60_000, || {
+        fileio::project::from_bytes(&bytes).unwrap()
+    });
+    let ok = report.print_titled(&format!(
+        "Unwrap History: a {size} px painting of {layers} layers"
+    ));
+    println!(
+        "The project: {:.1} MB without versions, {:.1} MB with {count} ({:.1} MB of versions, {:.1} \
+         MB each)",
+        without as f64 / 1e6,
+        with as f64 / 1e6,
+        taken as f64 / 1e6,
+        taken as f64 / 1e6 / count.max(1) as f64
+    );
+    crate::background::ANSWER_WAIT.set(Duration::from_secs(600));
+    assert!(ok, "some steps missed their targets (marked SLOW)");
+}

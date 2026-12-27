@@ -213,28 +213,9 @@ fn no_text_shows_a_run_of_spaces() {
 /// The menus a path in the interface's text may start from: the menu bar,
 /// the viewport's, the panels' and the UV Editor's menus, and Settings.
 const MENUS: [&str; 22] = [
-    "File",
-    "Edit",
-    "Create",
-    "Modes",
-    "Select",
-    "Tools",
-    "Mesh",
-    "UV",
-    "View",
-    "Window",
-    "Scripts",
-    "Help",
-    "Display",
-    "Options",
-    "Panel",
-    "Cameras",
-    "Texture",
-    "Trim",
-    "Object",
-    "Units",
-    "Mode",
-    "Settings",
+    "File", "Edit", "Create", "Modes", "Select", "Tools", "Mesh", "UV", "View", "Window",
+    "Scripts", "Help", "Display", "Options", "Panel", "Cameras", "Texture", "Trim", "Object",
+    "Units", "Mode", "Settings",
 ];
 
 #[test]

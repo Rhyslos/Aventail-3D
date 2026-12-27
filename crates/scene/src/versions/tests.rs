@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::{Command, Document, FaceId, Grouping, Material, PrimitiveKind};
-use paint::{Image, Layer};
 use glam::{Affine2, Vec2, Vec3};
+use paint::{Image, Layer};
 
 fn with_a_cube() -> (Document, ObjectId) {
     let mut doc = Document::new();
@@ -159,10 +159,14 @@ fn bad_lists_are_refused() {
         assert!(doc.execute(Command::SetVersions(bad)).is_err());
     }
     let mut most = numbered(MAX_KEPT_BY_HAND, true);
-    most.extend(numbered(MAX_AUTOMATIC, false).into_iter().map(|v| UvVersion {
-        id: v.id + 100,
-        ..v
-    }));
+    most.extend(
+        numbered(MAX_AUTOMATIC, false)
+            .into_iter()
+            .map(|v| UvVersion {
+                id: v.id + 100,
+                ..v
+            }),
+    );
     assert!(versions_are_valid(&most), "two may have the same name");
     assert!(versions_are_valid(&[]));
 }
@@ -230,7 +234,12 @@ fn a_shape_made_anew_has_nothing_to_go_back_to() {
     doc.execute(Command::Delete(vec![id])).unwrap();
     assert_eq!(version.fit(doc.scene()).objects_gone, 1);
     assert!(version.restore(doc.scene(), id).0.is_empty());
-    assert!(version.restore(doc.scene(), ObjectId::from_raw(99)).0.is_empty());
+    assert!(
+        version
+            .restore(doc.scene(), ObjectId::from_raw(99))
+            .0
+            .is_empty()
+    );
 }
 
 #[test]
@@ -254,7 +263,8 @@ fn a_version_from_before_unwrap_history_goes_back_by_its_layout() {
     let mut old = UvVersion::of(doc.scene(), &[id], "Snapshot 1").unwrap();
     old.id = 1;
     old.objects[0].unwrap = KeptUnwrap::Layout(Arc::new(saved.clone()));
-    doc.execute(Command::SetVersions(vec![old.clone()])).unwrap();
+    doc.execute(Command::SetVersions(vec![old.clone()]))
+        .unwrap();
     move_uvs(&mut doc, id);
     assert_eq!(layout_in(&old, doc.scene(), id), saved, "seen on the shape");
     let fit = go_back(&mut doc, 0);
@@ -284,7 +294,11 @@ fn going_back_makes_the_uv_set_it_was_the_active_one() {
     assert_eq!(layout_of(&doc, id), saved);
     let mesh = doc.scene().evaluated(id).unwrap().mesh;
     let kept = mesh::uv_sets::values(&mesh, "Second").unwrap();
-    let was: Vec<Vec2> = second.faces.iter().flat_map(|(_, uvs)| uvs.clone()).collect();
+    let was: Vec<Vec2> = second
+        .faces
+        .iter()
+        .flat_map(|(_, uvs)| uvs.clone())
+        .collect();
     assert_eq!(kept, was, "the other set is as it was");
 }
 
@@ -365,7 +379,8 @@ fn paintings_follow_their_material_to_a_new_name() {
     version.id = 1;
     version.paint.push(painting("Wood", &set));
     assert_eq!(version.objects[0].slots("Wood"), [0]);
-    doc.execute(Command::SetVersions(vec![version.clone()])).unwrap();
+    doc.execute(Command::SetVersions(vec![version.clone()]))
+        .unwrap();
     let rename = |doc: &mut Document, name: &str| {
         doc.execute(Command::RenameMaterial {
             id,
@@ -402,7 +417,8 @@ fn what_a_step_recorded_is_told() {
         id,
         operation: pack(0.5),
     };
-    doc.execute_labelled(command, "Pack 6 pieces", Some(5)).unwrap();
+    doc.execute_labelled(command, "Pack 6 pieces", Some(5))
+        .unwrap();
     let told: Vec<_> = doc.recorded_after(start).collect();
     assert_eq!(told.len(), 2);
     assert_eq!(big_change(&told[0].operation), None, "moved by hand");

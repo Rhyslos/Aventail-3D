@@ -364,7 +364,9 @@ pub(crate) fn history_of(
     let own = own_strokes(document);
     all.own_strokes = own.len();
     for (number, stroke) in own.iter().enumerate() {
-        all.known.entry(Arc::as_ptr(stroke)).or_insert(number as u32);
+        all.known
+            .entry(Arc::as_ptr(stroke))
+            .or_insert(number as u32);
     }
     let stored = versions
         .iter()
@@ -441,7 +443,10 @@ pub(crate) fn with_history(
     for s in stored.shapes {
         let flat = FlatShape {
             form: Arc::clone(forms.get(s.form as usize).ok_or_else(damaged)?),
-            uvs: floats::<2>(&s.uvs)?.into_iter().map(Vec2::from_array).collect(),
+            uvs: floats::<2>(&s.uvs)?
+                .into_iter()
+                .map(Vec2::from_array)
+                .collect(),
             seams: pairs(&numbers(&s.seams)?)?,
             set: s.set,
         };

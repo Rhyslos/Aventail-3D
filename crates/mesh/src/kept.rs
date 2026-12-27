@@ -168,7 +168,8 @@ impl FlatShape {
         let mut mesh = Mesh::from_slots(points, faces, []).ok()?;
         let uvs = AttributeValues::Vec2(self.uvs.clone());
         let zero = Value::Vec2(Vec2::ZERO);
-        mesh.set_attribute_values(UV, Domain::Corner, zero, uvs).ok()?;
+        mesh.set_attribute_values(UV, Domain::Corner, zero, uvs)
+            .ok()?;
         // (Those that aren't edges mean nothing: left out.)
         let seams = self
             .seams
@@ -205,10 +206,21 @@ impl FlatShape {
 }
 
 /// A shape put away.
-#[derive(Debug)]
 pub struct KeptShape(Mutex<State>);
 
-#[derive(Debug, Clone)]
+impl std::fmt::Debug for KeptShape {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let polygons = match self.now() {
+            State::Whole(mesh) => mesh.face_count(),
+            State::Flat(flat) => flat.form.face_ids.len(),
+        };
+        f.debug_struct("KeptShape")
+            .field("polygons", &polygons)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone)]
 enum State {
     /// The mesh itself, until it is put away.
     Whole(Arc<Mesh>),

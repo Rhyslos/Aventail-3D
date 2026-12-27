@@ -349,7 +349,10 @@ pub(crate) fn edit(edit: &Edit) -> usize {
                 // cost memory.
                 let only = |a: &[crate::UvVersion], b: &[crate::UvVersion]| -> usize {
                     let there = |v: &crate::UvVersion| b.iter().any(|w| w.id == v.id);
-                    a.iter().filter(|v| !there(v)).map(|v| v.memory_size()).sum()
+                    a.iter()
+                        .filter(|v| !there(v))
+                        .map(|v| v.memory_size())
+                        .sum()
                 };
                 (before.len() + after.len()) * size_of::<crate::UvVersion>()
                     + only(before, after)

@@ -528,7 +528,9 @@ impl UvEditor {
     ) -> (Vec<Arc<Mesh>>, Option<(Arc<paint::TextureSet>, [f32; 3])>) {
         let scene = doc.scene();
         let shown = super::shown_objects(doc);
-        let shapes = shown.iter().filter_map(|id| Some(scene.evaluated(*id)?.mesh));
+        let shapes = shown
+            .iter()
+            .filter_map(|id| Some(scene.evaluated(*id)?.mesh));
         let material = self.shown_material(doc);
         let paint = material.and_then(|(name, colour)| {
             let set = scene.paint().set(&name)?;

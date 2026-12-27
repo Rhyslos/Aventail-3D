@@ -215,7 +215,7 @@ impl UvEditor {
 
     /// The name and colour of the material the first shown shape's first
     /// polygon uses.
-    fn shown_material(&self, doc: &Document) -> Option<(String, [f32; 3])> {
+    pub(super) fn shown_material(&self, doc: &Document) -> Option<(String, [f32; 3])> {
         let scene = doc.scene();
         let id = *super::shown_objects(doc).first()?;
         let shape = scene.evaluated(id)?;

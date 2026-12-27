@@ -223,9 +223,7 @@ pub(super) fn write_within(tiles: &Tiles, out: &mut Vec<u8>, free: u64) {
     for run in own.chunks(BATCH) {
         let done = side_by_side(run, |_, run| {
             let mut packer = Packer::default();
-            run.iter()
-                .map(|tile| packer.pack(tile))
-                .collect::<Vec<_>>()
+            run.iter().map(|tile| packer.pack(tile)).collect::<Vec<_>>()
         });
         for bytes in done.into_iter().flatten() {
             written.add(&bytes, out);

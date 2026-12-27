@@ -688,7 +688,7 @@ impl UvEditor {
     ) -> egui::Mesh {
         let mut out = egui::Mesh::default();
         let near = pane.expand(4.0);
-        let mut line = |out: &mut egui::Mesh, [a, b]: [Vec2; 2], width: f32, colour: Color32| {
+        let line = |out: &mut egui::Mesh, [a, b]: [Vec2; 2], width: f32, colour: Color32| {
             let (a, b) = (self.to_screen(pane, a), self.to_screen(pane, b));
             if near.intersects(Rect::from_two_pos(a, b)) {
                 add_line(out, a, b, width, colour);
@@ -792,10 +792,7 @@ fn looking_band(ui: &mut Ui, band: Rect, name: &str) -> bool {
     let stop = inside
         .add(egui::Button::new(tr(STOP_LOOKING)))
         .on_hover_text(tr("Back to working on the unwrap"));
-    let words = egui::RichText::new(crate::trf!(
-        "Only looking at “{}”: nothing changes.",
-        name
-    ));
+    let words = egui::RichText::new(crate::trf!("Only looking at “{}”: nothing changes.", name));
     let words = egui::Label::new(words.color(theme::TEXT)).truncate();
     inside.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.add(words.sense(Sense::hover()));

@@ -321,3 +321,57 @@ fn paint_moved_again_and_again_stays_whole_at_the_edges() {
         assert_eq!(off, 0, "step {step}: {off} of {covered}");
     }
 }
+
+/// Square 7 at `at` and square 8 at `there`, on one shape.
+fn pair(at: Vec2, there: Vec2, side: f32) -> PaintSurface {
+    surface(&[square(7, 0.0, at, side), square(8, 5.0, there, side)])
+}
+
+fn one(surface: &PaintSurface) -> Shape<'_> {
+    Shape {
+        id: 1,
+        surface,
+        slots: &[0],
+    }
+}
+
+#[test]
+fn polygons_laid_over_each_other_are_told_when_their_paint_differs() {
+    let set = painted(A, 0.2, RED, OTHER);
+    let before = pair(A, OTHER, 0.2);
+    let noted = |before: &PaintSurface, after: &PaintSurface, set: &TextureSet| {
+        follow_noting(set, &[one(before)], &[one(after)]).unwrap().1
+    };
+    // Moved to a free place: nothing is lost.
+    let unkept = noted(&before, &pair(B, OTHER, 0.2), &set);
+    assert_eq!(unkept, Unkept::default());
+    // Onto one that stays, and both onto one place.
+    let texels = (0.2f32 * 128.0).powi(2) as usize;
+    for (to, other) in [(OTHER, OTHER), (B, B)] {
+        let shared = noted(&before, &pair(to, other, 0.2), &set).shared;
+        assert!(
+            shared > texels / 2 && shared <= texels,
+            "{shared} of {texels}"
+        );
+    }
+    // Side by side, sharing an edge: neither loses anything.
+    let beside = pair(B, B + Vec2::new(0.2, 0.0), 0.2);
+    assert_eq!(noted(&before, &beside, &set).shared, 0);
+    // With the same paint on both nothing is lost either.
+    let same = painted(A, 0.2, [0, 0, 255, 255], OTHER);
+    assert_eq!(noted(&before, &pair(B, B, 0.2), &same).shared, 0);
+    // Nor where they shared their place, and so their paint, before.
+    let stacked = noted(&pair(A, A, 0.2), &pair(B, B, 0.2), &set);
+    assert_eq!(stacked.shared, 0);
+}
+
+#[test]
+fn how_much_smaller_polygons_got_is_told() {
+    let set = painted(A, 0.2, RED, OTHER);
+    let before = pair(A, OTHER, 0.2);
+    for side in [0.05, 0.1, 0.2] {
+        let after = pair(B, B + Vec2::new(0.0, 0.21), side);
+        let (_, unkept) = follow_noting(&set, &[one(&before)], &[one(&after)]).unwrap();
+        assert!((unkept.scale - side / 0.2).abs() < 0.01, "{unkept:?}");
+    }
+}

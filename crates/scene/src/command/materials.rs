@@ -108,7 +108,9 @@ impl Run<'_> {
         let before = self.scene.versions().to_vec();
         let known = |v: &crate::UvVersion| {
             let names = v.objects.iter().flat_map(|o| &o.materials);
-            names.chain(v.paint.iter().map(|p| &p.material)).any(|m| m == old)
+            names
+                .chain(v.paint.iter().map(|p| &p.material))
+                .any(|m| m == old)
         };
         if !before.iter().any(known) {
             return Ok(());

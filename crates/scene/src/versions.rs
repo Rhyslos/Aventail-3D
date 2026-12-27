@@ -138,7 +138,11 @@ impl KeptObject {
             name: scene.object(id)?.name.clone(),
             unwrap: KeptUnwrap::Shape(Arc::new(KeptShape::of(Arc::clone(mesh))?)),
             painted: painted.and_then(|p| KeptShape::of(Arc::clone(p)).map(Arc::new)),
-            materials: scene.material_list(id).into_iter().map(|m| m.name).collect(),
+            materials: scene
+                .material_list(id)
+                .into_iter()
+                .map(|m| m.name)
+                .collect(),
         })
     }
 
@@ -237,9 +241,9 @@ impl KeptObject {
 /// Whether `id` can have a UV layout put back on it: it has a shape of its
 /// own.
 fn takes_layout(scene: &Scene, id: ObjectId) -> bool {
-    scene.object(id).is_some_and(|o| {
-        matches!(o.kind, ObjectKind::Primitive(_) | ObjectKind::Mesh(_))
-    })
+    scene
+        .object(id)
+        .is_some_and(|o| matches!(o.kind, ObjectKind::Primitive(_) | ObjectKind::Mesh(_)))
 }
 
 impl UvVersion {
@@ -422,9 +426,7 @@ fn lies_as(mesh: &Mesh, layout: &UvLayout) -> bool {
 /// Whether `name` is one a version can have: not blank, on one line, at
 /// most [`MAX_VERSION_NAME`] bytes.
 pub fn name_is_valid(name: &str) -> bool {
-    !name.trim().is_empty()
-        && name.len() <= MAX_VERSION_NAME
-        && !name.chars().any(char::is_control)
+    !name.trim().is_empty() && name.len() <= MAX_VERSION_NAME && !name.chars().any(char::is_control)
 }
 
 /// Whether a project can keep `list`: each version with a number of its

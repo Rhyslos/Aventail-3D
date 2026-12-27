@@ -488,7 +488,7 @@ fn made_on_texture(document: &scene::Document, material: &str) -> bool {
         layers
             .iter()
             .filter(shown)
-            .any(|l| l.graph.is_some() || l.children().is_some_and(any))
+            .any(|l| l.graph.is_some() || l.children().is_some_and(|c| any(c)))
     }
     let set = document.scene().paint().set(material);
     set.is_some_and(|set| any(&set.layers))

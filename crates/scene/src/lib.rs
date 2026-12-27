@@ -121,14 +121,14 @@ pub use stack::{
 pub use tree::{MAX_BAKE_SETTINGS, MAX_NAME, Place, Scene, SceneError, stretch_of};
 pub use trim::{MAX_ROW_NAME, MAX_TRIM_ROWS, TrimRow, TrimSheet};
 pub use units::{ExportTarget, MAX_DENSITY, TEXTURE_SIZES, TextureSettings, Units};
-pub use versions::{
-    Fit, KeptObject, KeptPainting, KeptUnwrap, MAX_AUTOMATIC, MAX_KEPT_BY_HAND, MAX_VERSION_NAME,
-    UvVersion,
-};
 pub use uv::mend::MendOptions;
 pub use uv::project::{ProjectOptions, Projection};
 pub use uv::unwrap::RELAX_STEPS;
 pub use uv::{HideSeams, PieceSettings, UnfoldAxis, UnwrapMethod, UnwrapOptions};
+pub use versions::{
+    Fit, KeptObject, KeptPainting, KeptUnwrap, MAX_AUTOMATIC, MAX_KEPT_BY_HAND, MAX_VERSION_NAME,
+    UvVersion,
+};
 pub use wrap::{CurveBendSettings, ShrinkwrapSettings};
 
 #[cfg(test)]

@@ -49,7 +49,11 @@ fn rich(size: u32) -> TextureSet {
     inside.clipped = true;
     let mut group = Layer::group("Group", vec![fill, inside]);
     group.mask = Some(mask(6));
-    set.layers = vec![first, group, Layer::paint("Empty", Image::new(size).unwrap())];
+    set.layers = vec![
+        first,
+        group,
+        Layer::paint("Empty", Image::new(size).unwrap()),
+    ];
     assert!(set.is_valid());
     set
 }
@@ -79,7 +83,11 @@ fn it_takes_less_room_and_shares_what_is_the_same() {
     let first = KeptPaint::of(Arc::clone(&set));
     let whole: usize = images(&set.layers).iter().map(|i| i.memory_size()).sum();
     let a = first.pack(&[]);
-    assert!(first.memory_size() < whole, "{} of {whole}", first.memory_size());
+    assert!(
+        first.memory_size() < whole,
+        "{} of {whole}",
+        first.memory_size()
+    );
     // One stroke later, only its tile is another.
     let mut later = (*set).clone();
     later.layers[0]
@@ -112,10 +120,7 @@ fn a_small_picture_shows_what_it_was() {
     // The smallest textures and none at all.
     let mut tiny = TextureSet::new(16).unwrap();
     tiny.layers.push(Layer::fill("Fill", [1, 2, 3, 255]));
-    assert_eq!(
-        Packed::of(&tiny).small.unwrap().pixel(5, 5),
-        [1, 2, 3, 255]
-    );
+    assert_eq!(Packed::of(&tiny).small.unwrap().pixel(5, 5), [1, 2, 3, 255]);
     let empty = TextureSet::new(64).unwrap();
     assert!(Packed::of(&empty).small.unwrap().is_empty());
 }

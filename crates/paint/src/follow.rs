@@ -218,11 +218,7 @@ struct Move<'a> {
 /// order they are laid on the texture (where the edges of two reach the
 /// same texel, the later one fills it), and those that stay where they
 /// were.
-fn moves<'a>(
-    size: u32,
-    before: &[Shape<'a>],
-    after: &[Shape<'a>],
-) -> (Vec<Move<'a>>, Vec<Reach>) {
+fn moves<'a>(size: u32, before: &[Shape<'a>], after: &[Shape<'a>]) -> (Vec<Move<'a>>, Vec<Reach>) {
     let mut out = Vec::new();
     let mut stays = Vec::new();
     for shape in after {

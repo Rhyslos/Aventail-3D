@@ -612,7 +612,11 @@ impl Workbench {
         {
             l.undone.clear();
         }
-        let Some(rect) = self.uv_editor.drawn().filter(|_| !self.uv_editor.only_looking()) else {
+        let Some(rect) = self
+            .uv_editor
+            .drawn()
+            .filter(|_| !self.uv_editor.only_looking())
+        else {
             return;
         };
         let accent = crate::theme::accent(ui.ctx()).colors();

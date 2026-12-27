@@ -2086,14 +2086,14 @@ mod connected_tests;
 #[cfg(test)]
 mod density_tests;
 #[cfg(test)]
+mod kept_paint_tests;
+#[cfg(test)]
 mod pack_tests;
 mod piece_settings;
 #[cfg(test)]
 mod piece_settings_tests;
 #[cfg(test)]
 mod pinning_tests;
-#[cfg(test)]
-mod kept_paint_tests;
 #[cfg(test)]
 mod trim_tests;
 #[cfg(test)]

@@ -777,8 +777,7 @@ fn decode_modifiers(
         .history
         .as_ref()
         .map_or(usize::MAX, |h| h.tiles_from as usize);
-    let tiles =
-        v115::read_tiles(tiles, kept_from, made_from).map_err(ProjectError::Damaged)?;
+    let tiles = v115::read_tiles(tiles, kept_from, made_from).map_err(ProjectError::Damaged)?;
     if let Some(paint) = &mut model.paint {
         v115::put_back(paint, &tiles.own).map_err(ProjectError::Damaged)?;
     }
@@ -805,8 +804,13 @@ fn decode_modifiers(
     let document = model
         .into_document_noting(notes)
         .map_err(ProjectError::Damaged)?;
-    v120::with_history(document, history, kept_from.min(u32::MAX as usize) as u32, &kept)
-        .map_err(ProjectError::Damaged)
+    v120::with_history(
+        document,
+        history,
+        kept_from.min(u32::MAX as usize) as u32,
+        &kept,
+    )
+    .map_err(ProjectError::Damaged)
 }
 
 /// The document a body of version 18 or later holds.

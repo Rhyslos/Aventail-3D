@@ -26,7 +26,7 @@ use egui::{Align2, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, WidgetInfo, 
 use glam::Vec2;
 pub(crate) use menus::{density_text, texture_menu, trim_menu};
 pub(crate) use navigation::UvFrame;
-use painting::{GridTexture, add_line, add_polygon, stretch_note};
+use painting::{GridTexture, add_polygon, stretch_note};
 pub(crate) use picking::element_kind;
 use picking::{Hit, PICK_DISTANCE};
 use scene::{Combine, Document, Element, ElementKind, ObjectId, ObjectKind};

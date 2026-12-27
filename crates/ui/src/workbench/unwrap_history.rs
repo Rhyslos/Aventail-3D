@@ -26,7 +26,7 @@ use glam::Vec2;
 use mesh::Mesh;
 use mesh::kept::same_faces;
 use scene::versions::{
-    AUTOMATIC_ROOM, MAX_KEPT_BY_HAND, big_change, bytes_taken, fit_name, make_room, next_id,
+    AUTOMATIC_ROOM, MAX_KEPT_BY_HAND, big_change, fit_name, make_room, next_id,
     painting,
 };
 use scene::{
@@ -311,12 +311,6 @@ impl Workbench {
         self.unwrap_history.putting_away = Some(Task::start(move || next.put_away(&others)));
     }
 
-    /// Whether versions are still being put away.
-    #[cfg(test)]
-    pub(super) fn putting_versions_away(&self) -> bool {
-        self.unwrap_history.putting_away.is_some()
-    }
-
     /// Carries out what the panel asked for.
     pub(super) fn take_history_ask(&mut self) {
         if std::mem::take(&mut self.paint_layers.bake_again) {
@@ -331,10 +325,9 @@ impl Workbench {
             HistoryAsk::GoBack(id) => self.ask_to_go_back(id),
             HistoryAsk::Rename(id, name) => self.rename_version(id, &name),
             HistoryAsk::Delete(id) => self.delete_versions(tr("Delete a version"), |v| v.id == id),
-            HistoryAsk::DeleteAutomatic => self.delete_versions(
-                tr("Delete the versions made by themselves"),
-                |v| !v.by_hand,
-            ),
+            HistoryAsk::DeleteAutomatic => {
+                self.delete_versions(tr("Delete the versions made by themselves"), |v| !v.by_hand)
+            }
             HistoryAsk::BakeAgain => self.bake_again(),
         }
     }
@@ -392,7 +385,12 @@ impl Workbench {
             .last_seen()
             .filter(|(_, _, shapes)| shapes.iter().any(|s| ids.contains(&s.id)))
             .collect();
-        ids.extend(painted.iter().flat_map(|(.., shapes)| *shapes).map(|s| s.id));
+        ids.extend(
+            painted
+                .iter()
+                .flat_map(|(.., shapes)| *shapes)
+                .map(|s| s.id),
+        );
         let scene = self.document.scene();
         let objects: Vec<KeptObject> = ids
             .iter()
@@ -466,11 +464,6 @@ impl Workbench {
         if let Err(why) = self.document.execute_labelled(command, label, key) {
             self.note = Some(crate::trf!("Couldn't do that: {}.", why));
         }
-    }
-
-    /// How much room the versions take, for the panel.
-    pub(super) fn versions_take(&self) -> usize {
-        bytes_taken(self.document.scene().versions())
     }
 
     // -------------------------------------------------------- going back ---
@@ -647,7 +640,7 @@ impl Workbench {
     ) -> Result<Done, String> {
         let refused = |why: scene::SceneError| crate::trf!("Couldn't go back: {}.", why);
         let mut done = Done::default();
-        let mut run = |doc: &mut Document, command: Command| {
+        let run = |doc: &mut Document, command: Command| {
             doc.execute_labelled(command, label, Some(key))
                 .map_err(refused)
         };
@@ -791,9 +784,9 @@ fn tool_name(step: &str) -> String {
 }
 
 fn own_shape(scene: &scene::Scene, id: ObjectId) -> bool {
-    scene.object(id).is_some_and(|o| {
-        matches!(o.kind, ObjectKind::Primitive(_) | ObjectKind::Mesh(_))
-    })
+    scene
+        .object(id)
+        .is_some_and(|o| matches!(o.kind, ObjectKind::Primitive(_) | ObjectKind::Mesh(_)))
 }
 
 fn name_of(scene: &scene::Scene, id: ObjectId) -> String {
@@ -926,7 +919,9 @@ pub(crate) fn changed_since(fit: &Fit, moved: bool) -> String {
     };
     if moved {
         said.push(' ');
-        said.push_str(tr("Those in the way were moved to a free part of the texture."));
+        said.push_str(tr(
+            "Those in the way were moved to a free part of the texture.",
+        ));
     }
     said
 }
@@ -977,7 +972,8 @@ fn make_way(doc: &Document, version: &UvVersion, padding: u32) -> Vec<(ObjectId,
             let entry = textures.entry(name.clone()).or_default();
             // A piece with any of the version's polygons is where it
             // belongs.
-            if piece.iter().any(|f| known.contains(f)) || super::baking::on_trim(&mesh, &piece, &rows)
+            if piece.iter().any(|f| known.contains(f))
+                || super::baking::on_trim(&mesh, &piece, &rows)
             {
                 entry.0.push((id, piece));
             } else {
