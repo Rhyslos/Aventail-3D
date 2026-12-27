@@ -833,9 +833,8 @@ const PICTURE_MS: [u64; 3] = [500, 250, 50];
 /// And leaves of 60 points scattered wide, for the same reason.
 const SCATTER_MS: [u64; 3] = [250, 200, 50];
 
-/// What a frame of drawing a line or a shape may take before it is painted:
-/// the pointer mustn't get ahead of it. What is as big as the model is
-/// painted beside the frame, and its mixing comes in parts (decision 0350).
+/// What a frame of drawing a line or a shape may take before it is painted.
+/// (A first guess: set again once it has been measured.)
 const SHOWN_MS: u64 = 50;
 
 /// Lines and shapes shown before they are painted, and laid, on a big

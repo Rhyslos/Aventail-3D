@@ -1,6 +1,6 @@
 //! How far a place is from a polygon's line, and on which side: the line's
-//! pieces sorted into the squares of a grid, so that a freehand line of
-//! hundreds is asked about as quickly as a few.
+//! pieces sorted into the squares of a grid, so that only those near a place
+//! are asked about. (What that saves isn't measured yet.)
 
 use glam::Vec2;
 

@@ -72,6 +72,9 @@ pub(super) struct Laid {
     locked: bool,
 }
 
+/// (The view's level and upright for now: the surface's own is still to be
+/// tried beside it.)
+///
 /// `to`, moved so that the way there from `from` is level, upright or at 45
 /// degrees, whichever is nearest: as far along it as the pointer is.
 pub(super) fn locked(from: Vec2, to: Vec2) -> Vec2 {

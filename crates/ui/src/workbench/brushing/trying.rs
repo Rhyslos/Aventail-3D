@@ -3,9 +3,9 @@
 //! of its layer that only the views show. Nothing is in the project, so
 //! there is nothing to undo. What is then laid is that very paint.
 //!
-//! The painting is done on a thread of its own. The frame waits a moment for
-//! it, so most of it shows at once; what is as big as the model shows a
-//! moment later, while the lines round it keep up with the pointer.
+//! The painting is done on a thread of its own, and a frame waits a moment
+//! for it ([`PATIENCE`]). (How much of it that is enough for isn't measured
+//! yet.)
 
 use super::{BrushSession, Workbench};
 use crate::attributes::BrushSettings;
