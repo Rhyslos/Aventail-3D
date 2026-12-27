@@ -373,3 +373,40 @@ fn the_locked_click_clashes_with_nothing() {
         assert_eq!(strokes(&harness).len(), 2, "{scheme:?}");
     }
 }
+
+/// A line that takes long to paint has fewer dabs while the pointer moves;
+/// once it stands still, and when it is clicked, it is the line that is laid.
+#[test]
+fn a_line_shown_in_a_hurry_is_painted_whole_before_it_is_laid() {
+    let run = |as_the_app_does: bool| {
+        let mut harness = painting();
+        harness.state_mut().workbench.brushing.trial.as_the_app_does = as_the_app_does;
+        harness.state_mut().workbench.attributes.brush.brush.radius = 30.0;
+        let (a, b) = (front(&harness, -30.0, 50.0), front(&harness, 30.0, 60.0));
+        click(&mut harness, a, Modifiers::NONE);
+        harness.event(Event::ModifiersChanged(SHIFT));
+        let mut rough = false;
+        for i in 0..40 {
+            harness.event(Event::PointerMoved(b - egui::vec2(40.0 - i as f32, 0.0)));
+            harness.step();
+            rough |= harness.state().workbench.brushing.trial.is_rough();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        for _ in 0..400 {
+            harness.event(Event::PointerMoved(b));
+            harness.step();
+            if !harness.state().workbench.brushing.trial.busy() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let trial = &harness.state().workbench.brushing.trial;
+        assert!(trial.is_shown() && !trial.is_rough());
+        click(&mut harness, b, SHIFT);
+        (strokes(&harness)[1].dabs.clone(), rough)
+    };
+    let (waited, never) = run(false);
+    let (hurried, _) = run(true);
+    assert!(!never);
+    assert_eq!(hurried, waited);
+}

@@ -7,16 +7,25 @@
 //! for it ([`PATIENCE`]). (How much of it that is enough for isn't measured
 //! yet.)
 
+use super::lines::Straight;
 use super::{BrushSession, Workbench};
 use crate::attributes::BrushSettings;
 use crate::background::Task;
 use crate::drawing::SceneDrawing;
 use paint::TextureSet;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How long a frame waits for the paint it asked for.
 const PATIENCE: Duration = Duration::from_millis(12);
+
+/// Painting a line for longer than this is long, in frames.
+const LONG: Duration = Duration::from_millis(25);
+
+/// How far apart, as a share of the brush, the dabs of a line that is long
+/// to paint lie while the pointer moves it: the rim between two goes in by a
+/// twentieth of the radius.
+const APART: f32 = 0.3;
 
 /// How long laying it waits: until it is there, but not for ever.
 const LAYING: Duration = Duration::from_secs(20);
@@ -36,7 +45,8 @@ pub(super) struct TriedOf<T> {
 /// What is tried out.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Tried {
-    Line(super::lines::Straight),
+    /// And whether with fewer dabs than what is laid.
+    Line(Straight, bool),
     Shape(super::shaping::OnBoard),
 }
 
@@ -57,7 +67,18 @@ pub(in crate::workbench) struct Trials {
     done: Option<(TriedOf<Tried>, Trial)>,
     /// The set of the one done, as the views show it, and its material.
     shown: Option<(String, Arc<TextureSet>)>,
-    under_way: Option<(TriedOf<Tried>, Task<Trial>)>,
+    under_way: Option<(TriedOf<Tried>, Task<(Trial, Duration)>)>,
+    /// The line shown a frame ago, to tell whether the pointer moves.
+    line: Option<Straight>,
+    /// Whether the last line painted as it will be laid took long
+    /// ([`LONG`]): until the pointer stands still, lines are then painted
+    /// with fewer dabs.
+    slow: bool,
+    /// Whether what was asked for last has fewer dabs than what is laid.
+    rough: bool,
+    /// How long the last such line took, for the heavy painting check.
+    #[cfg(test)]
+    pub(in crate::workbench) rough_took: Duration,
     /// Why nothing can be painted, for the last one asked for.
     refused: Option<(TriedOf<Tried>, String)>,
     /// How long a frame waits, in place of [`PATIENCE`]: the tests wait
@@ -78,13 +99,37 @@ impl Trials {
 
     /// Whether some paint is still on its way.
     pub(in crate::workbench) fn busy(&self) -> bool {
-        self.under_way.is_some()
+        self.under_way.is_some() || self.rough
+    }
+
+    /// What to show `line` as, and with which of `settings`. While the
+    /// pointer moves a line that takes long, dabs that overlap lie further
+    /// apart, so there are fewer: each spot keeps the strongest dab, so
+    /// only its rim tells. Standing still, it is painted as it will be laid.
+    pub(super) fn line(
+        &mut self,
+        line: Straight,
+        mut settings: BrushSettings,
+    ) -> (Tried, BrushSettings) {
+        let moves = self.line.replace(line) != Some(line);
+        let spacing = &mut settings.brush.spacing;
+        self.rough = moves && self.slow && *spacing < APART;
+        if self.rough {
+            *spacing = APART;
+        }
+        (Tried::Line(line, self.rough), settings)
     }
 
     /// The stroke tried out, once painted.
     #[cfg(test)]
     pub(in crate::workbench) fn is_shown(&self) -> bool {
         self.done.is_some()
+    }
+
+    /// Whether what was asked for last has fewer dabs than what is laid.
+    #[cfg(test)]
+    pub(in crate::workbench) fn is_rough(&self) -> bool {
+        self.rough
     }
 
     /// Takes in what is painted, waiting for it `patience` at most.
@@ -99,7 +144,13 @@ impl Trials {
         // (One that went wrong is not tried again until something changes:
         // the lines round it still show.)
         match (of, done) {
-            (Some(of), Ok(trial)) => {
+            (Some(of), Ok((trial, took))) => {
+                match of.what {
+                    Tried::Line(_, false) => self.slow = took > self.waits(LONG),
+                    #[cfg(test)]
+                    Tried::Line(_, true) => self.rough_took = took,
+                    _ => {}
+                }
                 self.done = Some((of, trial));
                 self.shown = None;
             }
@@ -113,6 +164,7 @@ impl Trials {
         self.done = None;
         self.shown = None;
         self.refused = None;
+        (self.line, self.rough) = (None, false);
         if let Some((_, task)) = self.under_way.take() {
             task.watch().stop();
         }
@@ -180,8 +232,9 @@ impl Workbench {
         match open(self) {
             Ok((mut trial, paint)) => {
                 let task = Task::start(move || {
+                    let begun = Instant::now();
                     paint(&mut trial.session);
-                    trial
+                    (trial, begun.elapsed())
                 });
                 let trials = &mut self.brushing.trial;
                 trials.under_way = Some((of, task));

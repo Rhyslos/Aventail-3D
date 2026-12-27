@@ -475,7 +475,7 @@ impl Workbench {
             locked,
             pressure: self.pen().map(|p| p.pressure),
         };
-        let of = self.tried_of(drawing, Tried::Line(line));
+        let of = self.tried_of(drawing, Tried::Line(line, false));
         // What was shown, or, pressed by a pen (whose pressure nobody knew),
         // the line afresh.
         let trial = match self.take_trial(&of) {
@@ -558,10 +558,11 @@ impl Workbench {
         // Clone and the seam brush can't be tried out: they settle where
         // they copy from as they begin.
         let shows = !matches!(brush.brush.kind, BrushKind::Clone | BrushKind::SeamBlend);
-        let settings = self.attributes.brush;
         let tilt = self.pen_near();
         let why = if shows {
-            let of = self.tried_of(drawing, Tried::Line(line));
+            let settings = self.attributes.brush;
+            let (what, settings) = self.brushing.trial.line(line, settings);
+            let of = self.tried_of(drawing, what);
             self.try_out(of, |w| {
                 let (trial, laid) = w.open_line(drawing, &line)?;
                 let paint = move |session: &mut BrushSession| {

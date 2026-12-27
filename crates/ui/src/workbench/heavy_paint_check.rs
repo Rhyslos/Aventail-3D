@@ -837,6 +837,10 @@ const SCATTER_MS: [u64; 3] = [250, 200, 50];
 /// (A first guess: set again once it has been measured.)
 const SHOWN_MS: u64 = 50;
 
+/// How long the paint of a line may take while the pointer moves, on a
+/// thread of its own.
+const ROUGH_MS: u64 = 250;
+
 /// And how long until the line to where the pointer stopped is there.
 const SEEN_MS: u64 = 1000;
 
@@ -950,7 +954,10 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
                 assert!(stood.elapsed().as_secs() < 60, "{}: never seen", what[0]);
                 step(&mut harness);
             }
-            report.record(what[1], stood.elapsed(), SEEN_MS);
+            let took = stood.elapsed();
+            let trial = &harness.state().workbench.brushing.trial;
+            report.record("Painting it while the pointer moves", trial.rough_took, ROUGH_MS);
+            report.record(what[1], took, SEEN_MS);
             settle(&mut harness);
             report.frames(&mut harness, what[2], 500, 2, |h, i| {
                 pointer(h, to(29), Some(i == 0), Modifiers::SHIFT);
