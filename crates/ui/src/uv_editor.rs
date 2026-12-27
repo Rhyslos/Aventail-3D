@@ -662,7 +662,7 @@ impl UvEditor {
         let (rect, panel) = self.split_for_history(full);
         let response = if let Some(panel) = panel {
             self.show_history(ui, panel, doc);
-            ui.interact(rect, ui.id().with("uv editor"), Sense::click_and_drag())
+            ui.interact(rect, ui.id().with("uv_editor"), Sense::click_and_drag())
         } else {
             whole
         };

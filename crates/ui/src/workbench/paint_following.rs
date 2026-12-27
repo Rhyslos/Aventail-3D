@@ -410,7 +410,7 @@ impl Workbench {
                     let made = made_on_texture(&self.document, &work.material);
                     self.note = Some(match (said, unkept_words(&unkept, made)) {
                         (Some(said), None) => said,
-                        (Some(said), Some(lost)) => format!("{said} {lost}"),
+                        (Some(said), Some(lost)) => [said, lost].join(" "),
                         (None, Some(lost)) => lost,
                         (None, None) => {
                             tr("The paint moved with its pieces (one undo takes both back).")

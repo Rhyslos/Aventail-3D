@@ -133,6 +133,12 @@ fn every_uv_command_gives_what_it_gave_on_the_interface_thread() {
             w.auto_unwrap_at(None);
         }),
     ];
+    // Versions of the unwrap know when they were kept, which may differ.
+    let of_it = |w: &Workbench| w.document.scene().clone().with_versions(Vec::new());
+    let kept = |w: &Workbench| {
+        let versions = w.document.scene().versions().iter();
+        versions.map(|v| v.name.clone()).collect::<Vec<_>>()
+    };
     for (what, away, here) in commands {
         let (mut harness, ball, cube) = ball_and_cube();
         let select = |w: &mut Workbench| w.document.set_selection([ball, cube]);
@@ -140,12 +146,15 @@ fn every_uv_command_gives_what_it_gave_on_the_interface_thread() {
         let before = harness.state().workbench.document.scene().clone();
         let mut same = Workbench::new(info(), None);
         same.document = harness.state().workbench.document.clone();
+        same.watch_unwrap();
         here(&mut same);
+        same.watch_unwrap();
         let gate = at_the_gate(&mut harness);
         away(bench(&mut harness));
         let_go(&mut harness, &gate);
         let w = &harness.state().workbench;
-        assert!(w.document.scene() == same.document.scene(), "{what}");
+        assert!(of_it(w) == of_it(&same), "{what}");
+        assert_eq!(kept(w), kept(&same), "{what}");
         assert_eq!(w.note, same.note, "{what}");
         assert_eq!(w.auto_report, same.auto_report, "{what}");
         assert_eq!(w.document.undo_label(), same.document.undo_label());
@@ -159,8 +168,9 @@ fn every_uv_command_gives_what_it_gave_on_the_interface_thread() {
         let scene = harness.state().workbench.document.scene();
         assert!(*scene == before, "{what} undone");
         redo(&mut harness);
-        let scene = harness.state().workbench.document.scene();
-        assert!(*scene == *same.document.scene(), "{what} redone");
+        let w = &harness.state().workbench;
+        assert!(of_it(w) == of_it(&same), "{what} redone");
+        assert_eq!(kept(w), kept(&same), "{what} redone");
     }
 }
 

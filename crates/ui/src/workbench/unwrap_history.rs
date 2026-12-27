@@ -781,11 +781,10 @@ fn tool_name(step: &str) -> String {
     let words = step.split(|c: char| c.is_ascii_digit()).next();
     let words = words.unwrap_or_default().trim();
     // "Cut along 4 edges", "Copy UVs to 2 pieces".
-    let words = words
-        .strip_suffix(" along")
-        .or_else(|| words.strip_suffix(" to"))
-        .or_else(|| words.strip_suffix(" of"))
-        .unwrap_or(words);
+    let words = match words.rsplit_once(' ') {
+        Some((start, "along" | "to" | "of")) => start,
+        _ => words,
+    };
     if words.is_empty() {
         tr("a change").to_string()
     } else {

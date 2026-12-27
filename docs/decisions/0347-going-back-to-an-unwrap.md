@@ -34,6 +34,6 @@ Both name Unwrap History, which has it as it was.
 
 ## Consequences
 
-- A test paints a pattern in every kind of layer on two shapes with one texture, changes the unwrap in every way there is, and compares the model's look: WAYSCOUNT ways, each undone again texel for texel. Where a way can't keep the paint (pieces projected or stacked onto each other), the test checks that the app says so.
+- A test paints a pattern in every kind of layer on two shapes with one texture, changes the unwrap in every way there is, and compares the model's look: 39 ways, each undone again texel for texel. Where a way can't keep the paint (pieces projected or stacked onto each other), the test checks that the app says so.
 - Fill layers made from a material graph lie by the texture square, not by the pieces: their pattern is made again on the new unwrap.
 - Maps baked in the Bake window are only known while the project is open.

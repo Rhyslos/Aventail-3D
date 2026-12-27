@@ -387,14 +387,17 @@ fn a_narrow_viewport_keeps_its_menus_and_buttons_apart() {
 #[test]
 fn a_narrow_uv_editor_shows_all_its_menus() {
     let harness = small(LayoutChoice::UvEdit);
-    let history = harness.get_by_label("Unwrap History").rect();
+    let history = harness.get_by_label("History").rect();
     let view = harness
         .get_all_by_label("View")
         .map(|n| n.rect())
-        .find(|r| (r.center().y - history.center().y).abs() < 2.0 && r.left() > history.left())
+        .find(|r| (r.center().y - history.center().y).abs() < 2.0 && r.left() < history.left())
         .unwrap();
     let editor = harness.state().workbench.uv_editor.drawn().unwrap();
-    assert!(view.right() <= editor.right(), "{view:?} {editor:?}");
+    assert!(
+        view.left() >= editor.left() && history.right() <= editor.right(),
+        "{view:?} {history:?} {editor:?}"
+    );
 }
 
 #[test]

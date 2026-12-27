@@ -509,7 +509,14 @@ impl PanelViewer<'_> {
             crate::dialog::menu(ui, tr("View"), |ui| uv_view_entries(ui, self.uv_editor));
             // A panel, not a menu: it stays while you look (decision 0346).
             let open = self.uv_editor.history().open;
-            let button = egui::Button::selectable(open, tr(HISTORY_TITLE));
+            // (Shorter where the menus leave little room.)
+            let short = ui.available_width() < 100.0;
+            let name = if short {
+                tr("History")
+            } else {
+                tr(HISTORY_TITLE)
+            };
+            let button = egui::Button::selectable(open, name);
             if ui
                 .add(button)
                 .on_hover_text(tr(UNWRAP_HISTORY_HELP))

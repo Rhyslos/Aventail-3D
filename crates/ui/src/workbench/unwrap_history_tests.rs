@@ -691,7 +691,12 @@ fn the_panel_looks_at_a_version_and_stops_and_changes_nothing() {
     click_row(&mut harness, NOW);
     assert_eq!(editor(&harness).looking_at(), None);
     click_row(&mut harness, "Before Pack");
-    harness.get_by_label(HISTORY_TITLE).click();
+    // (The panel says its name too.)
+    harness
+        .get_all_by_label(HISTORY_TITLE)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .unwrap()
+        .click();
     settle(&mut harness);
     assert!(!w(&mut harness).uv_editor.only_looking());
 }

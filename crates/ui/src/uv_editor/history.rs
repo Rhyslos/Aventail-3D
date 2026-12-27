@@ -12,6 +12,7 @@ use super::UvEditor;
 use super::comparing::{Comparing, Way};
 use super::shape::UvShape;
 use crate::background::Task;
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
 use crate::workbench::unwrap_history::{HistoryAsk, changed_since, seconds_now};
@@ -255,8 +256,8 @@ impl UvEditor {
                     ui.label(tr("Then"));
                     let room = (ui.available_width() - 40.0).max(40.0);
                     ui.spacing_mut().slider_width = room;
-                    let slider = egui::Slider::new(&mut comparing.now_shows, 0.0..=1.0);
-                    ui.add(slider.show_value(false))
+                    let slider = NumberSlider::new(&mut comparing.now_shows, 0.0..=1.0);
+                    ui.add(slider.without_number())
                         .on_hover_text(tr("Fades from how it was then to how it is now"));
                     ui.label(tr(NOW));
                 });
