@@ -2,7 +2,8 @@
 //! ([decision 0350](../../../../../docs/decisions/0350-clean-lines-and-shapes.md)):
 //! Shift held shows the line to the pointer as it would be painted, and
 //! Shift + click paints it; with Ctrl as well it stays level, upright or at
-//! 45 degrees.
+//! 45 degrees on the surface where it begins (in the UV Editor, on the
+//! texture).
 //!
 //! The end is kept as a place on the model, in the object's own space, so a
 //! line can go on from it after the view was turned, moved or zoomed, or the
@@ -11,19 +12,22 @@
 
 use super::board::{Board, Pointed};
 use super::following::Follow;
+use super::on_the_model::facing;
 use super::trying::{Trial, Tried};
 use super::{
-    A_WAY, BrushSession, INSIDE_A_PIECE, StrokePlace, Workbench, drawn_mesh, drawn_transform,
+    A_WAY, BrushSession, Hit, INSIDE_A_PIECE, StrokePlace, Workbench, drawn_mesh, drawn_transform,
 };
 use crate::PenState;
 use crate::attributes::{BrushSettings, PaintOn, PaintTool};
+use crate::components::ViewPointer;
 use crate::drawing::SceneDrawing;
 use crate::shape_handles::{Look, Mark, Sketch};
 use crate::text::tr;
 use crate::uv_editor::brushing::UvPointer;
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use paint::BrushKind;
 use scene::ObjectId;
+use std::f32::consts::FRAC_PI_4;
 
 /// The most ends kept, for undo to go back through.
 const MOST_ENDS: usize = 64;
@@ -72,18 +76,72 @@ pub(super) struct Laid {
     locked: bool,
 }
 
-/// (The view's level and upright for now: the surface's own is still to be
-/// tried beside it.)
+/// The ways a locked line may go from `at` on the model, as the view sees
+/// them, and what each is called: level, upright and at 45 degrees on the
+/// surface there, which faces `normal`.
 ///
-/// `to`, moved so that the way there from `from` is level, upright or at 45
-/// degrees, whichever is nearest: as far along it as the pointer is.
+/// They go by the object's own axes, the two that lie most along the
+/// surface: planks on a door run along it from wherever it is looked at, and
+/// however it leans.
+fn ways_on(
+    (camera, size): (&tools::Camera, Vec2),
+    model: &Mat4,
+    (at, normal): (Vec3, Vec3),
+) -> Vec<(Vec2, &'static str)> {
+    let axes = [model.x_axis, model.y_axis, model.z_axis].map(|a| a.truncate().normalize_or_zero());
+    let facing = |i: usize| axes[i].dot(normal).abs();
+    // What it faces is the one least along it: up is Z, but for a side that
+    // faces up or down.
+    let (up, names) = if facing(2) > facing(0).max(facing(1)) {
+        (axes[1], [tr("Along"), tr("Across")])
+    } else {
+        (axes[2], [tr("Level"), tr("Upright")])
+    };
+    let Some(up) = (up - normal * up.dot(normal)).try_normalize() else {
+        return Vec::new();
+    };
+    let level = up.cross(normal);
+    let Some(from) = camera.project(at, size) else {
+        return Vec::new();
+    };
+    // A step along it, small beside how far away it is.
+    let step = camera.world_per_pixel(at, size).max(1e-6) * 4.0;
+    (0..8)
+        .filter_map(|k| {
+            let (y, x) = (k as f32 * FRAC_PI_4).sin_cos();
+            let there = at + (level * x + up * y) * step;
+            // (One going straight away from the eye leads nowhere on screen.)
+            let way = camera.project(there, size)? - from;
+            let name = match k % 4 {
+                0 => names[0],
+                2 => names[1],
+                _ => "45°",
+            };
+            (way.length() > 0.05).then(|| (way.normalize(), name))
+        })
+        .collect()
+}
+
+/// `to`, moved onto whichever of `ways` from `from` leads there best, as far
+/// along it as the pointer is, and what that one is called.
+fn onto_a_way(from: Vec2, to: Vec2, ways: &[(Vec2, &'static str)]) -> (Vec2, &'static str) {
+    let by = to - from;
+    let best = (ways.iter()).max_by(|a, b| a.0.dot(by).total_cmp(&b.0.dot(by)));
+    match best {
+        Some((way, name)) if by.length() > 1e-6 => (from + *way * by.dot(*way), name),
+        _ => (to, ""),
+    }
+}
+
+/// `to` on the texture, moved so that the way there from `from` is level,
+/// upright or at 45 degrees on it, whichever is nearest: as far along it as
+/// the pointer is.
 pub(super) fn locked(from: Vec2, to: Vec2) -> Vec2 {
     let by = to - from;
     if by.length() < 1e-6 {
         return to;
     }
-    let eighth = std::f32::consts::FRAC_PI_4;
-    let turn = (by.to_angle() / eighth).round() * eighth;
+    let turn = (by.to_angle() / FRAC_PI_4).round() * FRAC_PI_4;
     let mut way = Vec2::from_angle(turn);
     // (Level is exactly level.)
     for v in [&mut way.x, &mut way.y] {
@@ -94,7 +152,7 @@ pub(super) fn locked(from: Vec2, to: Vec2) -> Vec2 {
     from + way * by.dot(way)
 }
 
-/// What a locked line's way is called.
+/// What a locked line's way on the texture is called.
 fn way_name(by: Vec2) -> &'static str {
     match by.to_array() {
         [_, y] if y.abs() < 1e-3 => tr("Level"),
@@ -135,7 +193,9 @@ impl BrushSession {
                 let mut brush = settings.brush;
                 brush.radius = settings.flat_radius(*zoom, *units_per_uv, Some(size)) * zoom;
                 let mut at = self.last;
-                let far = points.iter().map(|p| at.distance(std::mem::replace(&mut at, *p)));
+                let far = points
+                    .iter()
+                    .map(|p| at.distance(std::mem::replace(&mut at, *p)));
                 far.sum::<f32>() / brush.step()
             }
             StrokePlace::Model { .. } if settings.brush.alignment == paint::Alignment::Camera => {
@@ -191,6 +251,14 @@ fn pressures(line: &Straight) -> (Option<f32>, Option<f32>) {
         (_, None) => (None, None),
         (from, now) => (from.or(now), now),
     }
+}
+
+/// Where a line from `start`, seen at `from`, ends when it is locked, and
+/// what its way is called.
+fn locked_on(start: &Hit, p: &ViewPointer, from: Vec2) -> (Vec2, &'static str) {
+    let normal = facing(&start.surface.triangles()[start.triangle], &start.model);
+    let ways = ways_on((&p.camera, p.size), &start.model, (start.world, normal));
+    onto_a_way(from, p.at, &ways)
 }
 
 impl Workbench {
@@ -292,7 +360,7 @@ impl Workbench {
         drawing: &SceneDrawing,
         line: &Straight,
         (id, at): (ObjectId, Vec3),
-        p: crate::components::ViewPointer,
+        p: ViewPointer,
     ) -> Result<(Trial, Laid), String> {
         let hidden = || {
             tr(
@@ -310,8 +378,16 @@ impl Workbench {
         }
         let world = drawn_transform(drawing, id).transform_point3(at);
         let from = p.camera.project(world, p.size).ok_or_else(hidden)?;
+        let start = self
+            .brush_hit(drawing, &p.camera, p.size, from)
+            .filter(|hit| hit.id == id)
+            .ok_or_else(hidden)?;
+        let per_point = p.camera.world_per_pixel(world, p.size).max(1e-6);
+        if start.world.distance(world) > per_point * SAME_PLACE {
+            return Err(hidden());
+        }
         let to = if line.locked {
-            locked(from, p.at)
+            locked_on(&start, &p, from).0
         } else {
             p.at
         };
@@ -335,14 +411,6 @@ impl Workbench {
                 name(id),
                 name(end.id)
             ));
-        }
-        let start = self
-            .brush_hit(drawing, &p.camera, p.size, from)
-            .filter(|hit| hit.id == id)
-            .ok_or_else(hidden)?;
-        let per_point = p.camera.world_per_pixel(world, p.size).max(1e-6);
-        if start.world.distance(world) > per_point * SAME_PLACE {
-            return Err(hidden());
         }
         let slot = start.surface.triangles()[start.triangle].slot;
         let material = self.material_at(id, slot);
@@ -522,7 +590,8 @@ impl Workbench {
 
     /// What is drawn over the view for `line`: a dot where it begins, a
     /// thin line, and its way when it is locked.
-    fn sketch_line(&self, drawing: &SceneDrawing, line: &Straight) -> Option<Sketch> {
+    fn sketch_line(&mut self, drawing: &SceneDrawing, line: &Straight) -> Option<Sketch> {
+        let mut way = "";
         let (board, from, to) = match (line.from, line.to) {
             (LastEnd::Model { id, at, .. }, Pointed::View(p)) => {
                 let world = drawn_transform(drawing, id).transform_point3(at);
@@ -532,21 +601,35 @@ impl Workbench {
                     size: p.size,
                     depth: (world - p.camera.position).dot(p.camera.forward()),
                 };
-                (board, from, p.at)
+                let start = line
+                    .locked
+                    .then(|| self.brush_hit(drawing, &p.camera, p.size, from));
+                let to = match start.flatten() {
+                    Some(start) => {
+                        let (to, name) = locked_on(&start, &p, from);
+                        way = name;
+                        to
+                    }
+                    None => p.at,
+                };
+                (board, from, to)
             }
             (LastEnd::Flat { uv, .. }, Pointed::Texture(p)) => {
                 let place = |uv: Vec2| Vec2::new(uv.x, 1.0 - uv.y);
-                (Board::Texture, place(uv), place(p.uv))
+                let (from, mut to) = (place(uv), place(p.uv));
+                if line.locked {
+                    to = locked(from, to);
+                    way = way_name(to - from);
+                }
+                (Board::Texture, from, to)
             }
             _ => return None,
         };
-        let to = if line.locked { locked(from, to) } else { to };
         let ends = [from, to].map(|p| board.shown(p));
         Some(Sketch {
             lines: vec![(ends.to_vec(), Look::Thin)],
             spots: vec![(ends[0], Mark::Dot, false)],
-            said: (line.locked && from.distance(to) > 1e-6)
-                .then(|| (ends[1], way_name(to - from).to_string())),
+            said: (!way.is_empty() && from.distance(to) > 1e-6).then(|| (ends[1], way.to_string())),
         })
     }
 }
@@ -555,8 +638,68 @@ impl Workbench {
 mod tests {
     use super::*;
 
+    /// The ways on a side of an object facing `normal` (in its own space),
+    /// placed by `model`, and the names of the first and third.
+    fn on_a_side(model: Mat4, normal: Vec3) -> (Vec<Vec2>, [&'static str; 2], ViewPointer) {
+        let camera = tools::Camera::looking_at(Vec3::new(230.0, -330.0, 260.0), Vec3::ZERO);
+        let size = Vec2::new(640.0, 480.0);
+        let faces = model.transform_vector3(normal).normalize();
+        let ways = ways_on((&camera, size), &model, (Vec3::ZERO, faces));
+        let names = [ways[0].1, ways[2].1];
+        let p = ViewPointer {
+            camera,
+            size,
+            at: Vec2::ZERO,
+        };
+        (ways.into_iter().map(|w| w.0).collect(), names, p)
+    }
+
     #[test]
-    fn a_locked_line_takes_the_nearest_of_eight_ways() {
+    fn the_ways_go_by_the_object_s_axes_along_the_surface() {
+        // Standing, and leaning and turned.
+        let leaning = Mat4::from_rotation_z(0.5) * Mat4::from_rotation_y(0.3);
+        for model in [Mat4::IDENTITY, leaning] {
+            for (normal, along, names) in [
+                (Vec3::NEG_Y, [Vec3::X, Vec3::Z], ["Level", "Upright"]),
+                (Vec3::X, [Vec3::Y, Vec3::Z], ["Level", "Upright"]),
+                (Vec3::Z, [Vec3::X, Vec3::Y], ["Along", "Across"]),
+                // The top of a lid, bent a little to either side.
+                (
+                    Vec3::new(0.0, 0.3, 1.0),
+                    [Vec3::X, Vec3::Y],
+                    ["Along", "Across"],
+                ),
+            ] {
+                let (ways, called, p) = on_a_side(model, normal);
+                assert_eq!((ways.len(), called), (8, names));
+                let seen = |axis: Vec3| {
+                    let flat = axis - normal.normalize() * axis.dot(normal.normalize());
+                    let there = model.transform_vector3(flat).normalize();
+                    let at = |w: Vec3| p.camera.project(w, p.size).unwrap();
+                    (at(there * 0.01) - at(Vec3::ZERO)).normalize()
+                };
+                for (way, axis) in [ways[0], ways[2]].into_iter().zip(along) {
+                    let off = way.perp_dot(seen(axis)).abs();
+                    assert!(off < 0.02, "{normal} {axis}: {off}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_nearest_way_is_taken_as_far_along_as_the_pointer() {
+        let ways = [(Vec2::X, "a"), (Vec2::Y, "b"), (Vec2::NEG_X, "c")];
+        let from = Vec2::splat(10.0);
+        let (to, name) = onto_a_way(from, from + Vec2::new(30.0, 8.0), &ways);
+        assert_eq!((to, name), (Vec2::new(40.0, 10.0), "a"));
+        let (to, name) = onto_a_way(from, from + Vec2::new(-5.0, 1.0), &ways);
+        assert_eq!((to, name), (Vec2::new(5.0, 10.0), "c"));
+        assert_eq!(onto_a_way(from, from, &ways), (from, ""));
+        assert_eq!(onto_a_way(from, Vec2::ZERO, &[]), (Vec2::ZERO, ""));
+    }
+
+    #[test]
+    fn a_locked_line_on_the_texture_takes_the_nearest_of_eight_ways() {
         let from = Vec2::new(100.0, 100.0);
         let to = |x: f32, y: f32| locked(from, from + Vec2::new(x, y)) - from;
         assert_eq!(to(80.0, 9.0), Vec2::new(80.0, 0.0));

@@ -284,7 +284,7 @@ fn facing_the_camera(
 }
 
 /// Which way `triangle` faces in the world, placed by `model`.
-fn facing(triangle: &paint::surface::PaintTriangle, model: &Mat4) -> Vec3 {
+pub(super) fn facing(triangle: &paint::surface::PaintTriangle, model: &Mat4) -> Vec3 {
     let turned = glam::Mat3::from_mat4(*model).inverse().transpose();
     (turned * triangle.normal).normalize_or_zero()
 }

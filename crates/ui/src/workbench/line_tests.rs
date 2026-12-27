@@ -149,30 +149,34 @@ fn an_undone_line_gives_the_end_before_it_back() {
     assert!(from.distance(Vec3::new(-30.0, -50.0, 40.0)) < 1.5, "{from}");
 }
 
+/// Seen aslant, a locked line still runs along the cube's front: level,
+/// upright or half way between on it, not on the screen.
 #[test]
-fn a_locked_line_is_level_upright_or_at_45_degrees_in_the_view() {
+fn a_locked_line_is_level_upright_or_at_45_degrees_on_the_surface() {
     let mut harness = painting();
-    let a = front(&harness, -20.0, 50.0);
-    for (by, way) in [
-        (egui::vec2(50.0, 9.0), egui::vec2(1.0, 0.0)),
-        (egui::vec2(-6.0, -34.0), egui::vec2(0.0, -1.0)),
-        (egui::vec2(34.0, -27.0), egui::vec2(1.0, -1.0)),
+    turn(&mut harness);
+    let a = front(&harness, -10.0, 50.0);
+    for ((x, z), way, name) in [
+        ((22.0, 53.0), Vec3::X, "Level"),
+        ((-13.0, 74.0), Vec3::Z, "Upright"),
+        ((9.0, 71.0), Vec3::new(1.0, 0.0, 1.0), "45°"),
     ] {
         click(&mut harness, a, Modifiers::NONE);
         let count = strokes(&harness).len();
-        hover(&mut harness, a + by, LOCKED);
-        let said = |h: &H| h.state().workbench.viewport.sketch().unwrap().said.clone();
-        assert!(said(&harness).is_some());
+        let to = front(&harness, x, z);
+        hover(&mut harness, to, LOCKED);
+        let sketch = harness.state().workbench.viewport.sketch();
+        let said = sketch.unwrap().said.clone();
+        assert_eq!(said.unwrap().1, name);
         let flow = harness.state().workbench.attributes.brush.brush.flow;
         // Dragged on after the press: it still ends where it was locked.
-        let to = a + by + egui::vec2(0.0, 25.0);
-        stroke(&mut harness, a + by, to, LOCKED, PointerButton::Primary);
+        let on = to + egui::vec2(0.0, 25.0);
+        stroke(&mut harness, to, on, LOCKED, PointerButton::Primary);
         let all = strokes(&harness);
         assert_eq!(all.len(), count + 1);
         let (from, to) = ends(all.last().unwrap());
-        let went = on_screen(&harness, to) - on_screen(&harness, from);
-        let off = went.normalized() - way.normalized();
-        assert!(off.length() < 0.03, "{went:?} for {way:?}");
+        let went = (to - from).normalize();
+        assert!(went.distance(way.normalize()) < 0.02, "{went} for {name}");
         let brush = harness.state().workbench.attributes.brush.brush;
         assert_eq!(brush.flow, flow, "the flow stays");
     }
