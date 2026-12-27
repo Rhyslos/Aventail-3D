@@ -103,20 +103,28 @@ fn same_versions(doc: &Document, back: &Document) {
     let (a, b) = (doc.scene().versions(), back.scene().versions());
     assert_eq!(a.len(), b.len());
     for (a, b) in a.iter().zip(b) {
-        if a != b {
-            // Worked out on another computer than the sample was: the last
-            // bits of a sine may differ (as for `tests::assert_same`).
-            assert_alike(&format!("{a:?}"), &format!("{b:?}"));
-            for (a, b) in a.objects.iter().zip(&b.objects) {
-                let shapes = a.shapes().count();
-                assert_eq!(shapes, b.shapes().count(), "{}", a.name);
-                for (x, y) in a.shapes().zip(b.shapes()) {
-                    let uvs = |s: &mesh::kept::KeptShape| {
-                        let mesh = s.mesh().unwrap();
-                        format!("{:?}", scene::UvLayout::of(&mesh).unwrap())
-                    };
-                    assert_alike(&uvs(x), &uvs(y));
-                }
+        // Worked out on another computer than the sample was: the last bits
+        // of a sine may differ (as for `tests::assert_same`), so they are
+        // never asked to be equal, here or there. A file's paintings come
+        // back packed, those of now aren't yet.
+        let text = |v: &UvVersion| format!("{v:?}").replace("packed: false", "packed: true");
+        assert_alike(&text(a), &text(b));
+        for (a, b) in a.objects.iter().zip(&b.objects) {
+            assert_eq!(a.shapes().count(), b.shapes().count());
+            for (x, y) in a.shapes().zip(b.shapes()) {
+                let all = |s: &mesh::kept::KeptShape| {
+                    let mesh = s.mesh().unwrap();
+                    let points: Vec<_> = mesh.vertices().collect();
+                    let faces: Vec<_> = mesh.faces().collect();
+                    let mut seams: Vec<_> = mesh::uvs::seams(&mesh)
+                        .into_iter()
+                        .map(|e| e.ends())
+                        .collect();
+                    seams.sort_unstable();
+                    let layout = scene::UvLayout::of(&mesh).unwrap();
+                    format!("{points:?} {faces:?} {seams:?} {layout:?}")
+                };
+                assert_alike(&all(x), &all(y));
             }
         }
         for (x, y) in a.paint.iter().zip(&b.paint) {
