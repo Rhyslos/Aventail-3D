@@ -299,13 +299,18 @@ pub(crate) fn built_in() -> Vec<BrushPreset> {
     vec![
         BrushPreset::new(tr("Soft round"), Tip::Round, 0.0, 0.08, 0.6),
         BrushPreset::new(tr("Hard round"), Tip::Round, 0.95, 0.08, 1.0),
-        BrushPreset::new(tr("Block-in"), Tip::Square, 0.9, 0.06, 1.0).formed(flat(0.55)),
-        BrushPreset::new(tr("Flat"), Tip::Square, 0.7, 0.04, 0.9).formed(flat(0.2)),
+        BrushPreset::new(tr("Block-in"), Tip::Square, 0.9, 0.03, 1.0).formed(flat(0.55)),
+        // Broad one way and thin the other, and turned by hand.
+        BrushPreset::new(tr("Flat"), Tip::Square, 0.85, 0.02, 1.0).formed(Form {
+            angle: 45.0,
+            turns: Turns::Fixed,
+            ..flat(0.2)
+        }),
         BrushPreset::new(tr("Soft shading"), Tip::Round, 0.0, 0.06, 0.15),
-        BrushPreset::new(tr("Edges"), Tip::Chalk, 0.85, 0.05, 1.0).formed(Form {
+        BrushPreset::new(tr("Edges"), Tip::Chalk, 0.95, 0.05, 1.0).formed(Form {
             grain: Grain {
                 coarse: 0.5,
-                much: 0.6,
+                much: 0.5,
             },
             ..Form::default()
         }),
@@ -315,9 +320,9 @@ pub(crate) fn built_in() -> Vec<BrushPreset> {
         BrushPreset::stamping(
             tr("Splatter"),
             Made::Splatter,
-            0.8,
+            0.45,
             varied(Vary {
-                size: 0.6,
+                size: 0.65,
                 angle: 1.0,
                 place: 0.35,
                 ..Vary::default()
@@ -326,7 +331,7 @@ pub(crate) fn built_in() -> Vec<BrushPreset> {
         BrushPreset::stamping(
             tr("Chips"),
             Made::Chip,
-            0.6,
+            0.4,
             varied(Vary {
                 size: 0.75,
                 angle: 1.0,
@@ -358,8 +363,9 @@ pub(crate) fn built_in() -> Vec<BrushPreset> {
                 ..Form::default()
             },
         ),
-        // A strip of cloth: each dab's edge meets the next one's.
-        BrushPreset::stamping(tr("Fabric"), Made::Weave, 0.98, Form::default()),
+        // A strip of cloth: each dab is a band of it a quarter as deep as
+        // wide, laid right after the last.
+        BrushPreset::stamping(tr("Fabric"), Made::Weave, 0.25, Form::default()),
         BrushPreset::effect(tr("Smudge"), BrushKind::Smudge, 0.4, 0.8),
         BrushPreset::effect(tr("Blend"), BrushKind::Blend, 0.2, 0.5),
         BrushPreset::effect(tr("Blur"), BrushKind::Blur, 0.3, 0.6),
@@ -567,15 +573,24 @@ impl BrushBar {
                         tr("Search brushes"),
                     )
                 });
-                if ui
-                    .button(tr("Load brushes…"))
+                // (Short on screen, where the tab says of what; whole to
+                // whoever has them read out.)
+                let load = ui.button(tr("Load…"));
+                load.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tr("Load brushes…"))
+                });
+                if load
                     .on_hover_text(tr("Add the brushes in a preset file to your own"))
                     .clicked()
                 {
                     *change = Some(SavedChange::LoadFile);
                 }
-                if ui
-                    .add_enabled(!saved.is_empty(), egui::Button::new(tr("Save brushes…")))
+                let any = !saved.is_empty();
+                let save = ui.add_enabled(any, egui::Button::new(tr("Save…")));
+                save.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, any, tr("Save brushes…"))
+                });
+                if save
                     .on_disabled_hover_text(tr(
                         "You have no brushes of your own yet: + keeps the brush as it is set now",
                     ))

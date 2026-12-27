@@ -63,7 +63,7 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 - **Dropping a picture file on the window.** The app takes no dropped files at all yet; it is a piece of work of its own, for every kind of file.
 - **Turning with a pen's own twist.** Few pens tell it, and the app doesn't read it.
 - **Vertex colours** take no notice of the brush's form, as they never did of its tip.
-- **Fabric is a strip:** each dab's edge meets the next one's on a straight stroke, and shows a little on a tight bend. To cover an area evenly, use a material layer.
+- **Fabric is a strip,** woven band by band. On the outside of a tight bend the bands open a little. To cover an area evenly, use a material layer.
 
 ## Consequences
 

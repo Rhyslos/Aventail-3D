@@ -320,7 +320,7 @@ fn a_formed_brush_paints_masks_erases_and_minds_the_lock() {
     assert!(before != after);
     press(&mut harness, crate::paint_layers::LOCK_LABEL);
     // On a mask.
-    press(&mut harness, "Black mask");
+    press(&mut harness, "Add black mask");
     across(&mut harness, 40.0);
     let set = set(&harness);
     let mask = set.layers[0].mask.as_ref().expect("a mask");
@@ -544,7 +544,7 @@ fn the_cursor_has_the_brushs_shape() {
     {
         let settings = brush(&mut harness);
         settings.brush.tip = Tip::Square;
-        settings.brush.radius = 40.0;
+        settings.brush.radius = 15.0;
         settings.brush.form.roundness = 0.25;
         settings.brush.form.turns = Turns::Fixed;
     }

@@ -64,7 +64,7 @@ Grab, Elastic grab and Snake hook always follow the mouse, whatever the Stroke l
 | **Weave** | Woven cloth |
 | **Splatter**, **Stipple** | Drops and dots: mud, rust, rough skin |
 
-To add your own, click **Add…** at the end of the Alphas tab and choose a picture (PNG, JPEG, TGA or BMP). Its light parts work, its dark and see-through parts don't; a colour picture is turned grey. It's kept in your **alpha library**, the same in every project and shared with the paint brush's [Tips tab](painting-textures.md#pictures-as-brush-tips), and pictures bigger than 1024 pixels are made smaller. Right-click one of yours to take it out. A damaged picture, or one black everywhere, is refused with the reason.
+To add your own, click **Add…** at the start of the Alphas tab and choose a picture (PNG, JPEG, TGA or BMP). Its light parts work, its dark and see-through parts don't; a colour picture is turned grey. It's kept in your **alpha library**, the same in every project and shared with the paint brush's [Tips tab](painting-textures.md#pictures-as-brush-tips), and pictures bigger than 1024 pixels are made smaller. Right-click one of yours to take it out. A damaged picture, or one black everywhere, is refused with the reason.
 
 The alpha lies flat on the surface under the brush. Its top points **up the view**; **Angle** in the Sculpt tab turns it, and **Follow the stroke** points its top the way the stroke goes instead (for scales or stitches running along a stroke). A stamp's top points the way you dragged.
 

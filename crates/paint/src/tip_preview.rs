@@ -20,8 +20,11 @@ fn canvas(wide: u32, high: u32) -> Option<(StrokeCanvas, Vec2)> {
     let side = (wide.max(high) * 2).next_power_of_two().clamp(16, 2048);
     let mut canvas = StrokeCanvas::new(Image::new(side)?);
     canvas.set_laying(Laying::Fine, NUMBER);
-    let corner = (Vec2::splat(side as f32) - Vec2::new(wide as f32, high as f32)) * 0.5;
-    Some((canvas, corner.floor()))
+    // In one quarter of it: the grain of a texture that repeats is folded
+    // about its middle, which would show. (What lands past an edge comes
+    // back in far away.)
+    let corner = (Vec2::splat(side as f32 * 0.5) - Vec2::new(wide as f32, high as f32)) * 0.5;
+    Some((canvas, corner.max(Vec2::ZERO).floor()))
 }
 
 /// The picture on `canvas` from `corner` on, `wide` by `high` pixels (RGBA,
@@ -60,7 +63,7 @@ pub fn stroke(
     canvas.set_tip(picture.cloned());
     let (w, h) = (wide as f32, high as f32);
     // Smaller for one whose dabs land beside the stroke, so they still show.
-    let radius = (h * 0.3 / (1.0 + brush.form.vary.place)).max(1.0);
+    let radius = ((h * 0.3).min(w * 0.11) / (1.0 + brush.form.vary.place)).max(1.0);
     let brush = painting(brush, radius, canvas.image().size());
     let point = |t: f32| {
         let margin = radius * 1.1;

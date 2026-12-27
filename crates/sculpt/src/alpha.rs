@@ -276,7 +276,8 @@ pub enum Made {
     Crack,
     /// A tuft of grass, its blades fanning out upwards.
     Grass,
-    /// Woven cloth, whose sides fit each other.
+    /// A band of woven cloth two threads deep: a stroke with one every
+    /// quarter of its width is a strip of cloth.
     Weave,
     /// A splash of paint with drops round it.
     Splatter,
@@ -377,7 +378,7 @@ impl Made {
             Self::Rivet => text!("One rivet's head: a row of them along a plate or a strap"),
             Self::Crack => text!("One crack with branches: old wood, plaster, dry earth"),
             Self::Grass => text!("A tuft of grass: meadows, moss edges, fur"),
-            Self::Weave => text!("Woven cloth whose sides fit each other: sacks, sails, clothes"),
+            Self::Weave => text!("A band of woven cloth, for strokes with 25% spacing: straps, sacks, hems"),
             Self::Splatter => text!("A splash with drops round it: mud, blood, spilt paint"),
             Self::Stipple => text!("Many small dots: rough stone, rust, skin, soft shading"),
         }
@@ -538,33 +539,46 @@ fn rivet(x: f32, y: f32) -> f32 {
     head.max(ring * 0.75)
 }
 
-/// A crack's line from `from`, `steps` of `step` long, setting off at
-/// `angle`: how far `p` lies from it, less how wide it is there.
-fn crack_line(p: Vec2, (from, angle): (Vec2, f32), steps: u32, step: f32, wide: f32, seed: u32) -> f32 {
+/// The corners of a crack's line from `from`, `steps` of `step` long,
+/// setting off at `angle`.
+fn crack_line(from: Vec2, angle: f32, (steps, step): (i32, f32), seed: u32) -> Vec<Vec2> {
     let (mut at, mut angle) = (from, angle);
-    let mut least = f32::MAX;
+    let mut out = vec![at];
     for i in 0..steps {
-        let turn = (hash(i as i32, 7, seed) - 0.5) * 1.5;
-        let to = at + Vec2::from_angle(angle + turn) * step * (0.7 + 0.6 * hash(i as i32, 9, seed));
-        let (far, t) = from_line(p, at, to);
-        let gone = (i as f32 + t) / steps as f32;
-        least = least.min(far - wide * (1.0 - gone * 0.85));
-        at = to;
+        let turn = (hash(i, 7, seed) - 0.5) * 1.5;
+        at += Vec2::from_angle(angle + turn) * step * (0.7 + 0.6 * hash(i, 9, seed));
         angle += turn * 0.15;
+        out.push(at);
     }
-    least
+    out
+}
+
+/// How far `p` lies outside a crack along `line`, `wide` where it begins and
+/// drawn out to its end.
+fn off_crack(p: Vec2, line: &[Vec2], wide: f32) -> f32 {
+    let parts = (line.len() - 1) as f32;
+    line.windows(2)
+        .enumerate()
+        .map(|(i, ends)| {
+            let (far, t) = from_line(p, ends[0], ends[1]);
+            far - wide * (1.0 - (i as f32 + t) / parts * 0.85)
+        })
+        .fold(f32::MAX, f32::min)
 }
 
 fn crack(x: f32, y: f32) -> f32 {
     let p = Vec2::new(x, y);
     let up = std::f32::consts::FRAC_PI_2;
-    let lines = [
-        crack_line(p, (Vec2::new(0.03, -0.92), up), 9, 0.21, 0.055, 41),
-        crack_line(p, (Vec2::new(0.02, -0.28), up - 0.95), 5, 0.17, 0.034, 43),
-        crack_line(p, (Vec2::new(0.02, 0.12), up + 1.0), 5, 0.16, 0.034, 44),
-        crack_line(p, (Vec2::new(0.35, 0.05), up - 0.1), 3, 0.13, 0.02, 47),
-    ];
-    inside(lines.into_iter().fold(f32::MAX, f32::min))
+    let trunk = crack_line(Vec2::new(0.03, -0.92), up, (9, 0.21), 41);
+    // Each branch sets off from a corner of the one it leaves.
+    let right = crack_line(trunk[2], up - 0.95, (5, 0.17), 43);
+    let left = crack_line(trunk[4], up + 1.0, (5, 0.16), 44);
+    let twig = crack_line(right[2], up - 0.1, (3, 0.13), 47);
+    let off = off_crack(p, &trunk, 0.055)
+        .min(off_crack(p, &right, 0.036))
+        .min(off_crack(p, &left, 0.034))
+        .min(off_crack(p, &twig, 0.02));
+    inside(off)
 }
 
 fn grass(x: f32, y: f32) -> f32 {
@@ -573,7 +587,7 @@ fn grass(x: f32, y: f32) -> f32 {
     for i in 0..9 {
         let of = |k: i32| hash(i, k, 53);
         let lean = (i as f32 - 4.0) / 4.0;
-        let from = Vec2::new(lean * 0.2 + (of(1) - 0.5) * 0.06, -0.94);
+        let from = Vec2::new(lean * 0.16 + (of(1) - 0.5) * 0.06, -0.93);
         let tall = 1.15 + 0.68 * of(2) - 0.35 * lean.abs();
         let over = lean * 0.62 + (of(3) - 0.5) * 0.3;
         // Each blade a bend, drawn out to a point.
@@ -585,7 +599,9 @@ fn grass(x: f32, y: f32) -> f32 {
             let to = from + Vec2::new(over * t * t, tall * (t - 0.12 * t * t * lean.abs()));
             let (far, along) = from_line(p, last, to);
             let gone = (n as f32 - 1.0 + along) / PARTS as f32;
-            off = off.min(far - 0.062 * (1.0 - gone).powf(0.7));
+            // Thin where it leaves the ground, and at its point.
+            let wide = 0.066 * (1.0 - gone).powf(0.7) * (0.35 + 0.65 * (gone * 3.0).min(1.0));
+            off = off.min(far - wide);
             last = to;
         }
         // Each a little stronger or weaker, so they stay apart.
@@ -594,7 +610,15 @@ fn grass(x: f32, y: f32) -> f32 {
     most
 }
 
+/// How far up and down the weave's band reaches: two threads.
+const BAND: f32 = 0.25;
+
 fn weave(x: f32, y: f32) -> f32 {
+    if y.abs() < BAND { threads(x, y) } else { 0.0 }
+}
+
+/// Woven threads all over.
+fn threads(x: f32, y: f32) -> f32 {
     // As many threads each way as go into the square evenly.
     const THREADS: f32 = 8.0;
     let (u, v) = ((x + 1.0) * 0.5 * THREADS, (y + 1.0) * 0.5 * THREADS);
@@ -809,12 +833,12 @@ mod tests {
 
     #[test]
     fn the_weave_fits_beside_itself() {
-        // Past one side it goes on as it began at the other.
+        // Past each side of the band it goes on as it began at the other.
         for i in 0..200 {
             let (x, y) = (i as f32 * 0.0097 - 0.95, i as f32 * 0.0061 - 0.7);
-            let here = Made::Weave.value(x, y);
-            for (across, up) in [(2.0, 0.0), (0.0, 2.0)] {
-                let next = Made::Weave.value(x + across, y + up);
+            let here = threads(x, y);
+            for (across, up) in [(2.0, 0.0), (0.0, 2.0 * BAND)] {
+                let next = threads(x + across, y + up);
                 assert!((here - next).abs() < 1e-3, "{x} {y}: {here} {next}");
             }
         }

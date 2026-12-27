@@ -80,6 +80,10 @@ impl BrushSettings {
             self.brush.spacing = self.brush.spacing.max(0.6);
             self.brush.hardness = 1.0;
         }
+        // Cloth is woven band by band, each right after the last.
+        if picture == TipRef::Made(sculpt::alpha::Made::Weave.index()) {
+            self.brush.spacing = 0.25;
+        }
         self.picture = Some(picture);
         self.tool = PaintTool::Brush;
     }

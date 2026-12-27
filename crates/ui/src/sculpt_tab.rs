@@ -960,6 +960,29 @@ fn alpha_shelf(ui: &mut Ui, settings: &mut SculptSettings) {
         if none.clicked() {
             settings.alpha = None;
         }
+        // Before them all, so it is in sight however many there are.
+        let add = crate::shelf_cards::card(
+            ui,
+            tr("Add…"),
+            tr(ADD_ALPHA).to_string(),
+            false,
+            |p, r| {
+                p.text(
+                    r.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "+",
+                    egui::FontId::proportional(24.0),
+                    theme::TEXT_WEAK,
+                );
+            },
+        )
+        .on_hover_text(tr(
+            "Add a picture of your own (PNG, JPEG, TGA or BMP) as an alpha: its light parts \
+             work, its dark and see-through parts don't. It is kept for every project",
+        ));
+        if add.clicked() {
+            settings.alpha_asked = true;
+        }
         for alpha in all {
             let texture = alpha_picture(ui.ctx(), &alpha);
             let chosen = settings.alpha.as_deref() == Some(&*alpha);
@@ -990,28 +1013,6 @@ fn alpha_shelf(ui: &mut Ui, settings: &mut SculptSettings) {
                     }
                 });
             }
-        }
-        let add = crate::shelf_cards::card(
-            ui,
-            tr("Add…"),
-            tr(ADD_ALPHA).to_string(),
-            false,
-            |p, r| {
-                p.text(
-                    r.center(),
-                    egui::Align2::CENTER_CENTER,
-                    "+",
-                    egui::FontId::proportional(24.0),
-                    theme::TEXT_WEAK,
-                );
-            },
-        )
-        .on_hover_text(tr(
-            "Add a picture of your own (PNG, JPEG, TGA or BMP) as an alpha: its light parts \
-             work, its dark and see-through parts don't. It is kept for every project",
-        ));
-        if add.clicked() {
-            settings.alpha_asked = true;
         }
     });
 }

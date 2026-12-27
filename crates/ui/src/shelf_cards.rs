@@ -411,6 +411,24 @@ pub(crate) fn tips(
         note(ui, &text);
     });
     row(ui, "shelf_tips", |ui| {
+        // First, so it is in sight however many there are.
+        let add = card(ui, tr("Add…"), tr(ADD_TIP).to_string(), false, |p, r| {
+            p.text(
+                r.center(),
+                egui::Align2::CENTER_CENTER,
+                "+",
+                egui::FontId::proportional(24.0),
+                theme::TEXT_WEAK,
+            );
+        })
+        .on_hover_text(tr(
+            "Add a picture of your own (PNG, JPEG, TGA or BMP): its light parts lay paint, its \
+             dark and see-through parts none. It's kept for every project, and is on Sculpt \
+             mode's Alphas tab too",
+        ));
+        if add.clicked() {
+            sculpt.alpha_asked = true;
+        }
         for alpha in &all {
             let this = TipRef::of(alpha);
             let name = crate::sculpt_tab::alpha_name(alpha).to_string();
@@ -434,23 +452,6 @@ pub(crate) fn tips(
                     }
                 });
             }
-        }
-        let add = card(ui, tr("Add…"), tr(ADD_TIP).to_string(), false, |p, r| {
-            p.text(
-                r.center(),
-                egui::Align2::CENTER_CENTER,
-                "+",
-                egui::FontId::proportional(24.0),
-                theme::TEXT_WEAK,
-            );
-        })
-        .on_hover_text(tr(
-            "Add a picture of your own (PNG, JPEG, TGA or BMP): its light parts lay paint, its \
-             dark and see-through parts none. It's kept for every project, and is on Sculpt \
-             mode's Alphas tab too",
-        ));
-        if add.clicked() {
-            sculpt.alpha_asked = true;
         }
     });
 }

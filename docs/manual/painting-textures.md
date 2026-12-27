@@ -175,7 +175,7 @@ The **shelf** along the bottom of the Paint layout holds ready-made brushes, eac
 | **Soft round** | Blocking in colour and soft gradients |
 | **Hard round** | Clean shapes and crisp edges |
 | **Block-in** | A broad square brush for the first big areas of colour, with the flat, plain strokes a hand-painted look is made of |
-| **Flat** | A thinner flat brush: as wide as it is when you pull it along, a crisp line when you turn it (`Ctrl` + left drag) |
+| **Flat** | A thin, slanting flat brush that keeps its place: broad strokes one way, fine lines the other. Turn it with `Ctrl` + left drag |
 | **Soft shading** | A very soft, weak round: stroke over stroke for shadows and glow |
 | **Edges** | A crisp line, a little broken: a light edge along a plank or a stone. Use it small |
 | **Chalk** | A broken, grainy edge, like chalk on rough paper. The grain belongs to the model: it stays put as you paint over it again, looks the same at any texture size, and is coarser under a bigger brush |
@@ -209,7 +209,7 @@ Look closely at a hand-painted game texture and you'll see broad, plain strokes 
 The shelf's **Tips** tab holds pictures the brush can stamp: a leaf, grass, a chip, a crack, a rivet, woven cloth, a splatter, stipple, and the ones [sculpting](sculpt-brushes.md#strokes-alphas-and-pens) uses. Where the picture is white it lays your colour, where it's black nothing, and grey lays some. Click one and paint.
 
 - **Your own:** click **Add…** and choose a picture (PNG, JPEG, TGA or BMP). Draw it white on black, or on nothing (see-through counts as black). It's kept for every project, and is on Sculpt mode's **Alphas** tab too. Right click one of yours to take it out; what you've painted with it stays.
-- **Spacing matters.** Close together, stamps run into a line. The first time you take up a picture the brush sets them apart; change **Spacing** on the brush bar as you like. For one stamp, just click.
+- **Spacing matters.** Close together, stamps run into a line. The first time you take up a picture the brush sets them apart; change **Spacing** on the brush bar as you like. For one stamp, just click. (**Weave** is one band of cloth, so it is laid close: stroke along and it becomes a strip.)
 - **Hardness** fades the picture towards the brush's rim: at 100% you get all of it, lower for a texture that melts into what's around it.
 - A picture lies on the surface like any other dab: it isn't stretched on a side turned away, and runs on across a UV seam. It stays smooth when it is bigger than it was drawn.
 
@@ -426,7 +426,7 @@ A **preset** keeps a look or your brushes in a small file, so you can use it in 
 - **Save material…** keeps the material's colour and all its layers.
 - **Load preset…** reads a preset file. A style is added above the chosen layer; a material replaces this material's colour and layers; brushes join your own. Each is one undo step.
 
-The shelf has **Save brushes…** and **Load brushes…** for your own brushes.
+The shelf has **Save…** and **Load…**, beside **+**, for your own brushes.
 
 Presets keep **recipes, not pixels** ([paint preset](concepts.md#uvs-and-texturing)): fill colours, gradients, light and shade, blend modes, opacity and [smart masks](#smart-masks) come with them and are made again on the model you load them onto, at its texture size. What you painted by hand doesn't come along, because it was painted for one model's [UVs](concepts.md#uvs-and-texturing). Preset files end in `.paintpreset`; they are plain text you can open in any text editor.
 
