@@ -17,6 +17,8 @@ layer = 1
 [dependencies]
 mesh.workspace = true
 glam.workspace = true
+# The greyscale pictures brush tips share with sculpting (layer 1, decision 0349).
+sculpt.workspace = true
 # The language layer for text a person reads (layer 0).
 words.workspace = true
 # Material graphs, for graph fill layers (layer 1; Phase 12, milestone 5).

@@ -4,6 +4,7 @@
 //! stroke) and from the texel itself (so grain stays put on the texture,
 //! like paper under chalk).
 
+use crate::form::Grain;
 use glam::Vec2;
 
 /// The shape of a brush's dabs.
@@ -22,22 +23,41 @@ pub enum Tip {
     DryBrush,
     /// A scatter of small specks inside the dab.
     Spatter,
+    /// A square, or a flat strip with less roundness
+    /// ([decision 0349](../../../docs/decisions/0349-better-brushes.md)).
+    Square,
+    /// A greyscale picture ([`crate::TipPicture`], given to the stroke with
+    /// [`crate::StrokeCanvas::set_tip`]).
+    Picture,
 }
 
 impl Tip {
     /// Whether its dabs look different depending on which way the stroke
     /// goes.
     pub fn needs_a_way(self) -> bool {
-        matches!(self, Self::Bristle | Self::DryBrush | Self::Spatter)
+        !matches!(self, Self::Round | Self::Chalk)
     }
 
-    /// Every tip, in the order the brush bar shows them.
-    pub const ALL: [Tip; 5] = [
+    /// Every tip, in the order saved files number them.
+    pub const ALL: [Tip; 7] = [
         Self::Round,
         Self::Chalk,
         Self::Bristle,
         Self::DryBrush,
         Self::Spatter,
+        Self::Square,
+        Self::Picture,
+    ];
+
+    /// Every tip, in the order the Paint tab shows them.
+    pub const SHOWN: [Tip; 7] = [
+        Self::Round,
+        Self::Square,
+        Self::Chalk,
+        Self::Bristle,
+        Self::DryBrush,
+        Self::Spatter,
+        Self::Picture,
     ];
 
     /// Its number in saved files.
@@ -50,7 +70,7 @@ impl Tip {
         Self::ALL.get(index as usize).copied()
     }
 
-    /// Whether the dab turns to follow the stroke.
+    /// Whether the tip is made of hairs along the stroke.
     pub fn follows_stroke(self) -> bool {
         matches!(self, Self::Bristle | Self::DryBrush)
     }
@@ -73,7 +93,8 @@ impl Tip {
             return 0.0;
         }
         match self {
-            Self::Round => round,
+            // (No stroke from before decision 0337 has the last two.)
+            Self::Round | Self::Square | Self::Picture => round,
             Self::Chalk => {
                 // Grain fixed to the texture: rough paper.
                 let grain = grain(texel.0, texel.1);
@@ -123,53 +144,6 @@ impl Tip {
     }
 }
 
-/// A sample stroke of `tip` with `hardness`, `width` × `height` pixels:
-/// an S-curve across, in grey on transparent (RGBA, row 0 at the top),
-/// for the brush bar's cards.
-pub fn preview(tip: Tip, hardness: f32, width: u32, height: u32) -> Vec<u8> {
-    let mut alpha = vec![0.0f32; (width * height) as usize];
-    let (w, h) = (width as f32, height as f32);
-    let radius = (h * 0.28).max(1.0);
-    let point = |t: f32| {
-        Vec2::new(
-            radius + t * (w - 2.0 * radius),
-            h * 0.5 - (t * std::f32::consts::TAU).sin() * h * 0.18,
-        )
-    };
-    let brush = crate::Brush {
-        hardness,
-        ..crate::Brush::default()
-    };
-    let steps = ((w / (radius * 0.25)).ceil() as u32).clamp(4, 400);
-    for i in 0..=steps {
-        let t = i as f32 / steps as f32;
-        let at = point(t);
-        let ahead = point((t + 0.01).min(1.0)) - point((t - 0.01).max(0.0));
-        let angle = ahead.y.atan2(ahead.x);
-        let (x0, x1) = (
-            (at.x - radius).floor().max(0.0) as u32,
-            (at.x + radius).ceil().min(w - 1.0) as u32,
-        );
-        let (y0, y1) = (
-            (at.y - radius).floor().max(0.0) as u32,
-            (at.y + radius).ceil().min(h - 1.0) as u32,
-        );
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let offset = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - at;
-                let round = brush.falloff(offset.length(), radius);
-                let weight = tip.weight(offset, radius, angle, i, (x, y), round);
-                let a = &mut alpha[(y * width + x) as usize];
-                *a = a.max(weight);
-            }
-        }
-    }
-    alpha
-        .into_iter()
-        .flat_map(|a| [230, 230, 230, (a.clamp(0.0, 1.0) * 255.0) as u8])
-        .collect()
-}
-
 /// A steady pseudo-random number, 0 to 1, from two whole numbers.
 pub(crate) fn hash(a: u32, b: u32) -> f32 {
     let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
@@ -193,6 +167,10 @@ const LEANS: (f32, f32) = (0.4, 0.75);
 /// How long a dry bristle's streaks and gaps are, in the brush's radii: many
 /// times a bristle's width, so they read as lines along the stroke.
 const STREAK: f32 = 1.1;
+
+/// How much more often a dry bristle skips with all its grain than with the
+/// standard's, and how much less often with none: never.
+const DRIEST: f32 = 0.45;
 
 /// How far before and behind its middle a dry brush touches in full, in its
 /// radii.
@@ -258,10 +236,36 @@ impl Tip {
     /// How much of a texel the tip lays, 0 to 1, for strokes from decision
     /// 0337 on: `grain` is how high the shape's grain stands there.
     pub(crate) fn lays(self, dab: &TipDab, texel: &TipTexel, grain: impl Fn() -> f32) -> f32 {
+        if self == Self::Round || (texel.round <= 0.0 && self != Self::Spatter) {
+            return texel.round;
+        }
+        let (sin, cos) = dab.turn;
+        let mut across = (-texel.offset.x * sin + texel.offset.y * cos) / dab.radius;
+        if dab.flipped {
+            across = -across;
+        }
+        let along = (texel.offset.x * cos + texel.offset.y * sin) / dab.radius;
+        let placed = (Vec2::new(along, across), false);
+        self.lays_placed(dab, texel, placed, Grain::default(), grain)
+    }
+
+    /// [`Self::lays`] for a texel lying at `placed` along the hairs and
+    /// across them, in the dab's radii, as rough as `rough` says. `still`
+    /// for hairs that don't lie the way the stroke goes.
+    pub(crate) fn lays_placed(
+        self,
+        dab: &TipDab,
+        texel: &TipTexel,
+        (placed, still): (Vec2, bool),
+        rough: Grain,
+        grain: impl Fn() -> f32,
+    ) -> f32 {
         let round = texel.round;
         if self == Self::Round || (round <= 0.0 && self != Self::Spatter) {
             return round;
         }
+        // More or less rough than the standard, -1 to 1.
+        let more = (rough.much - 0.5) * 2.0;
         // Where the grain stands higher than `least`, softly over a texel.
         let above = |least: f32| {
             let soft = (texel.of_grain * 0.5).clamp(0.04, 0.5);
@@ -269,17 +273,25 @@ impl Tip {
             t * t * (3.0 - 2.0 * t)
         };
         match self {
-            Self::Round => round,
-            // Solid in the middle, breaking up toward the edge.
-            Self::Chalk => round.max(0.35 * (round * 8.0).min(1.0)) * above(0.75 * (1.0 - round)),
-            Self::Bristle | Self::DryBrush => {
-                let (sin, cos) = dab.turn;
-                let mut across = (-texel.offset.x * sin + texel.offset.y * cos) / dab.radius;
-                if dab.flipped {
-                    across = -across;
+            Self::Round | Self::Square | Self::Picture => round,
+            // Solid in the middle, breaking up toward the edge; with more
+            // grain than the standard the middle too, with none not at all.
+            Self::Chalk => {
+                let least = 0.75 * (1.0 - round) + more.max(0.0) * 0.5;
+                let broken = round.max(0.35 * (round * 8.0).min(1.0)) * above(least);
+                if more < 0.0 {
+                    round + (broken - round) * (1.0 + more)
+                } else {
+                    broken
                 }
+            }
+            Self::Bristle | Self::DryBrush => {
+                let Vec2 {
+                    x: along,
+                    y: across,
+                } = placed;
                 let many = if self == Self::DryBrush {
-                    DRY_BRISTLES
+                    (DRY_BRISTLES / rough.coarse).round().max(3.0)
                 } else {
                     BRISTLES
                 };
@@ -305,7 +317,6 @@ impl Tip {
                     out *= 1.0 - leans * to_side.abs() * away * (2.0 - away);
                 }
                 if self == Self::DryBrush {
-                    let along = (texel.offset.x * cos + texel.offset.y * sin) / dab.radius;
                     // Only a strip across the stroke touches the surface at
                     // once, so on a bend the streaks bend along with it. (The
                     // first dab is whole: a tap shows the brush.)
@@ -316,10 +327,11 @@ impl Tip {
                     // Each bristle runs dry and picks up again as it goes: a
                     // long streak, a shorter gap, and its ends a little
                     // ragged. A brush on its side skips more.
-                    let gone = dab.gone + along;
+                    let gone = dab.gone + if still { 0.0 } else { along };
                     let load = wander(gone / STREAK, which, 41) * 0.75
                         + wander(gone / STREAK * 3.7, which, 43) * 0.25;
                     let dry = 0.33 + 0.16 * (hash(which, 29) - 0.5) + 0.15 * leans;
+                    let dry = dry + more * DRIEST;
                     let soft = (texel.size / dab.radius / STREAK).clamp(0.05, 0.5);
                     let t = ((load - dry) / soft * 0.5 + 0.5).clamp(0.0, 1.0);
                     out *= t * t * (3.0 - 2.0 * t);
@@ -409,16 +421,6 @@ mod tests {
         assert!(dry < bristle, "a dry brush skips: {dry} of {bristle}");
         let (spatter, _) = coverage(Tip::Spatter);
         assert!(spatter > 0 && spatter < round / 2, "specks: {spatter}");
-    }
-
-    #[test]
-    fn previews_show_a_stroke_for_every_tip() {
-        for tip in Tip::ALL {
-            let image = preview(tip, 0.8, 96, 40);
-            assert_eq!(image.len(), 96 * 40 * 4);
-            let shown = image.chunks(4).filter(|p| p[3] > 0).count();
-            assert!(shown > 40, "{tip:?}: {shown}");
-        }
     }
 
     #[test]

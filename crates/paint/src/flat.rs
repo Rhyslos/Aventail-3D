@@ -5,8 +5,9 @@
 //! empty space between pieces.
 
 use crate::brush::Brush;
+use crate::form::{Stamp, tinted};
 use crate::stroke::effects::{self, EffectDab, Texels, Under};
-use crate::stroke::{StrokeCanvas, texel_size};
+use crate::stroke::{StrokeCanvas, has_tints, texel_size};
 use crate::surface::{PaintSurface, barycentric, tile_shifts};
 use crate::tip::{TipDab, TipTexel};
 use glam::{UVec2, Vec2, Vec3};
@@ -53,6 +54,39 @@ impl FlatDab {
         }
     }
 
+    /// How its tip lies.
+    fn tip(&self, brush: &Brush) -> TipDab {
+        TipDab {
+            radius: self.radius,
+            turn: self.angle.sin_cos(),
+            seed: self.seed,
+            stroke: brush.seed,
+            lean: self.lean,
+            gone: self.gone,
+            flipped: self.mirrored,
+        }
+    }
+
+    /// The dab as it differs from the others of its stroke (decision 0349),
+    /// how much further its tip is turned, and the colour it lays.
+    fn varied(&self, brush: &Brush) -> (Self, f32, [f32; 4]) {
+        let by = brush.form.vary.of(brush.kind, brush.seed, self.seed);
+        let across = Vec2::from_angle(self.angle);
+        let down = across.perp() * if self.mirrored { -1.0 } else { 1.0 };
+        let color = if has_tints(brush) {
+            tinted(brush.color, by.colour)
+        } else {
+            brush.color.map(f32::from)
+        };
+        let dab = Self {
+            centre: self.centre + (across * by.place.x + down * by.place.y) * self.radius,
+            radius: self.radius * by.size,
+            strength: self.strength * by.strength,
+            ..*self
+        };
+        (dab, by.turn, color)
+    }
+
     fn is_real(&self) -> bool {
         self.radius > 0.0 && self.radius.is_finite() && self.centre.is_finite()
     }
@@ -60,7 +94,7 @@ impl FlatDab {
     /// How far it is looked for texels round it: a brush that softens looks
     /// further than it paints.
     fn reach(&self, brush: &Brush) -> f32 {
-        self.radius * effects::looks_to(brush.kind, self.radius) + 1.0
+        self.radius * effects::looks_to(brush, self.radius) + 1.0
     }
 }
 
@@ -200,29 +234,24 @@ fn extent(areas: impl Iterator<Item = (UVec2, UVec2)>) -> Option<((u32, u32), u6
 }
 
 /// How much of texel `t`, `of_grain` of the grain's width, a flat dab
-/// covers.
-fn weight(fine: bool, brush: &Brush, dab: &FlatDab, t: &Texel, of_grain: f32) -> f32 {
-    let distance = t.offset.length();
-    let share = if fine {
-        let tip = TipDab {
-            radius: dab.radius,
-            turn: dab.angle.sin_cos(),
-            seed: dab.seed,
-            stroke: brush.seed,
-            lean: dab.lean,
-            gone: dab.gone,
-            flipped: dab.mirrored,
-        };
+/// covers; `stamp` for one laid as decision 0337 has it.
+fn weight(
+    stamp: Option<&Stamp<'_>>,
+    brush: &Brush,
+    dab: &FlatDab,
+    t: &Texel,
+    of_grain: f32,
+) -> f32 {
+    let share = if let Some(stamp) = stamp {
         let texel = TipTexel {
             offset: t.offset,
             size: 1.0,
-            round: brush.cover(distance, dab.radius, 1.0),
+            round: 0.0,
             of_grain,
         };
-        let grain = || crate::grain::at(t.on_shape, brush.grain);
-        brush.tip.lays(&tip, &texel, grain)
+        stamp.lays(&texel, || crate::grain::at(t.on_shape, brush.grain))
     } else {
-        let round = brush.falloff(distance, dab.radius);
+        let round = brush.falloff(t.offset.length(), dab.radius);
         let place = (t.x, t.y);
         (brush.tip).weight(t.offset, dab.radius, dab.angle, dab.seed, place, round)
     };
@@ -233,7 +262,7 @@ fn weight(fine: bool, brush: &Brush, dab: &FlatDab, t: &Texel, of_grain: f32) ->
 fn lay_effect(
     canvas: &mut StrokeCanvas,
     brush: &Brush,
-    dab: &FlatDab,
+    (dab, turn): (&FlatDab, f32),
     by_piece: bool,
     texels: &impl Texels,
 ) {
@@ -242,6 +271,11 @@ fn lay_effect(
         strength: dab.strength,
         mirrored: dab.mirrored,
         by_piece,
+        tip: TipDab {
+            radius: 1.0,
+            ..dab.tip(brush)
+        },
+        turn,
     };
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     effects::lay(canvas, brush, &effect, texels, cores);
@@ -259,13 +293,18 @@ pub fn paint_flat_dab(
     if !dab.is_real() {
         return;
     }
+    let (dab, turn, color) = &dab.varied(brush);
+    let turn = *turn;
     let size = canvas.image().size();
     let on = OnPieces::of(surface, slots, dab, dab.reach(brush), size);
     if effects::looks_under(brush.kind) {
-        lay_effect(canvas, brush, dab, true, &on);
+        lay_effect(canvas, brush, (dab, turn), true, &on);
         return;
     }
     let fine = canvas.laying().is_fine();
+    let picture = canvas.tip_picture();
+    let stamp = Stamp::new(brush, dab.tip(brush), turn, picture.as_deref(), 1.0);
+    let stamp = fine.then_some(&stamp);
     for part in &on.parts {
         // How much of the grain's width a texel is there.
         let of_grain = if fine && brush.tip.has_grain() {
@@ -278,9 +317,9 @@ pub fn paint_flat_dab(
             ..on
         };
         one.each_texel(0..size, 1, |t| {
-            let weight = weight(fine, brush, dab, t, of_grain);
+            let weight = weight(stamp, brush, dab, t, of_grain);
             if weight > 0.0 {
-                canvas.cover(t.x, t.y, weight, brush);
+                canvas.cover_in((t.x, t.y), weight, brush, *color);
             }
         });
     }
@@ -376,17 +415,21 @@ pub fn paint_wrapped_dab(canvas: &mut StrokeCanvas, brush: &Brush, dab: &FlatDab
     if !dab.is_real() {
         return;
     }
+    let (dab, turn, color) = &dab.varied(brush);
+    let turn = *turn;
     let size = canvas.image().size();
     let on = OnRepeating::of(dab, dab.reach(brush), size);
     if effects::looks_under(brush.kind) {
-        lay_effect(canvas, brush, dab, false, &on);
+        lay_effect(canvas, brush, (dab, turn), false, &on);
         return;
     }
     let of_grain = 1.0 / size as f32 / brush.grain.max(1e-9);
+    let picture = canvas.tip_picture();
+    let stamp = Stamp::new(brush, dab.tip(brush), turn, picture.as_deref(), 1.0);
     on.each_texel(0..size, 1, |t| {
-        let weight = weight(true, brush, dab, t, of_grain);
+        let weight = weight(Some(&stamp), brush, dab, t, of_grain);
         if weight > 0.0 {
-            canvas.cover(t.x, t.y, weight, brush);
+            canvas.cover_in((t.x, t.y), weight, brush, *color);
         }
     });
 }

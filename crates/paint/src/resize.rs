@@ -18,6 +18,7 @@ use crate::follow::Shape;
 use crate::image::{Image, TILE, TILE_BYTES};
 use crate::reading::{Place, average, covered_by, sample};
 use crate::set::{Content, FillRecord, Layer, StrokeRecord, TextureSet};
+use crate::tip_picture::TipPicture;
 use crate::stroke::{Dab, DabJob, StrokeCanvas, Target, View};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
@@ -291,6 +292,7 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
     let mut image = Image::new(size)?;
     // What a fill of the whole material covered doesn't show any more.
     let first = strokes.iter().rposition(|s| covers_all(s, shape));
+    let mut picture: Option<Arc<TipPicture>> = None;
     for stroke in &strokes[first.unwrap_or(0)..] {
         // (Nobody waits for the rest: Stop, or another change since.)
         if mesh::watch::stopped() {
@@ -302,18 +304,14 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
         let mut canvas = StrokeCanvas::new(image);
         canvas.set_laying(stroke.laying, stroke.seed);
         canvas.lock(stroke.locked);
-        let brush = Brush {
-            kind: stroke.kind,
-            color: stroke.color,
-            hardness: stroke.hardness,
-            flow: stroke.flow,
-            through: stroke.through,
-            tip: stroke.tip,
-            alignment: stroke.alignment,
-            grain: stroke.grain,
-            seed: stroke.seed,
-            ..Brush::default()
-        };
+        // The last stroke's picture again, if this one has the same.
+        if let Some(alpha) = &stroke.picture
+            && (picture.as_ref()).is_none_or(|p| p.alpha() != alpha)
+        {
+            picture = Some(Arc::new(TipPicture::new(Arc::clone(alpha))));
+        }
+        canvas.set_tip(picture.clone().filter(|_| stroke.picture.is_some()));
+        let brush = stroke.brush();
         for fill in &stroke.fills {
             let at = shape
                 .surface

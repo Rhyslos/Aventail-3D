@@ -141,6 +141,12 @@ pub struct StrokeRecord {
     /// Whether its layer's see-through part was locked
     /// ([`Layer::locked`]).
     pub locked: bool,
+    /// How flat its tip was, which way it lay and how its dabs varied
+    /// (decision 0349). Its dabs are kept as they were before varying.
+    pub form: crate::Form,
+    /// The picture its tip was ([`crate::Tip::Picture`]), shared by the
+    /// strokes painted with it.
+    pub picture: Option<Arc<sculpt::Alpha>>,
 }
 
 // Its numbers are real ones ([`StrokeRecord::is_valid`]), so it equals
@@ -150,6 +156,24 @@ pub struct StrokeRecord {
 impl Eq for StrokeRecord {}
 
 impl StrokeRecord {
+    /// The brush it was painted with, but for its size, its spacing and its
+    /// tip's picture.
+    pub fn brush(&self) -> crate::Brush {
+        crate::Brush {
+            kind: self.kind,
+            color: self.color,
+            hardness: self.hardness,
+            flow: self.flow,
+            through: self.through,
+            tip: self.tip,
+            alignment: self.alignment,
+            grain: self.grain,
+            seed: self.seed,
+            form: self.form,
+            ..crate::Brush::default()
+        }
+    }
+
     /// The number of each of its dabs, for the tips that scatter: mirror
     /// painting's other dab has its own dab's, so the two sides match.
     pub fn seeds(&self) -> impl Iterator<Item = u32> + '_ {
@@ -189,6 +213,7 @@ impl StrokeRecord {
             && (0.0..=1.0).contains(&self.flow)
             && self.grain.is_finite()
             && self.grain >= 0.0
+            && self.form.is_valid()
             && self.dabs.iter().all(|d| {
                 d.at.is_finite()
                     && d.toward.is_finite()

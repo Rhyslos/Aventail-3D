@@ -223,6 +223,71 @@ pub fn beside(
     edge + flat(level - edge).normalize_or_zero() * most
 }
 
+/// The most triangles a dab is moved over: a shape with ever smaller ones
+/// round a corner mustn't hold it for ever.
+const MOST_CROSSED: usize = 4096;
+
+/// Where one ends up going straight on along `surface` (placed by `model`)
+/// from `landing`, by `by` across and down from it, over every edge as over
+/// a fold in paper; and which way `landing`'s across lies there. Past the
+/// rim of an open shape it goes on along the flat there.
+pub(crate) fn walk(
+    surface: &PaintSurface,
+    model: Mat4,
+    landing: &Landing,
+    by: Vec2,
+) -> (Vec3, Vec3) {
+    let (mut at, mut across) = (landing.centre, landing.across);
+    let way = landing.across * by.x + landing.down * by.y;
+    let mut left = way.length();
+    let Some(mut way) = way.try_normalize() else {
+        return (at, across);
+    };
+    let links = surface.links();
+    let mut triangle = landing.triangle;
+    let mut entry = None;
+    for _ in 0..MOST_CROSSED {
+        let world = surface.triangles()[triangle]
+            .points
+            .map(|p| model.transform_point3(p));
+        let normal = (world[1] - world[0])
+            .cross(world[2] - world[0])
+            .normalize_or_zero();
+        // The edge the way leaves by: the first it meets from inside.
+        let leaves = (0..3)
+            .filter(|k| Some(*k) != entry)
+            .filter_map(|k| {
+                let edge = (world[(k + 1) % 3] - world[k]).try_normalize()?;
+                let out = edge.cross(normal);
+                let fast = way.dot(out);
+                (fast > 1e-7).then(|| (((world[k] - at).dot(out) / fast).max(0.0), k, edge, out))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((far, k, edge, out)) = leaves.filter(|l| l.0 < left) else {
+            break;
+        };
+        let Some((beside, there)) = links.beside(triangle, k).next() else {
+            // The rim of an open shape.
+            break;
+        };
+        let other = surface.triangles()[beside]
+            .points
+            .map(|p| model.transform_point3(p));
+        // Into the next, square to the edge between them.
+        let to = other[(there + 2) % 3] - other[there];
+        let Some(into) = (to - edge * to.dot(edge)).try_normalize() else {
+            break;
+        };
+        at += way * far;
+        left -= far;
+        let over = |v: Vec3| edge * v.dot(edge) + into * v.dot(out);
+        way = over(way).normalize_or(way);
+        across = over(across).normalize_or(across);
+        (triangle, entry) = (beside, Some(there));
+    }
+    (at + way * left, across)
+}
+
 /// How much `model` enlarges at most.
 pub(crate) fn largest_scale(model: Mat4) -> f32 {
     model
