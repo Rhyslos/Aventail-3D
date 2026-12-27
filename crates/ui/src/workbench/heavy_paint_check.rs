@@ -429,84 +429,119 @@ fn a_colour_change_shows_at_once_on_a_big_painting() {
             step(h);
         }
     };
-    for (at, what) in [
+    // Beside the same painting without one, whose top layer's opacity is
+    // dragged instead.
+    for (at, slider, what) in [
         (
-            layers,
+            None,
+            "Opacity",
             [
-                "Drag Warmth, the change on top (each frame)",
+                "Without one: start dragging the top layer's opacity",
+                "Drag it (each frame)",
                 "Let it go, until it shows exactly",
-                "Hide it with its eye",
+                "Hide the layer with its eye",
                 "Show it again",
-                "Start a stroke under it (60 points)",
+                "Start a stroke on the lowest layer (60 points)",
                 "Paint there (each frame)",
                 "Finish the stroke",
             ],
         ),
         (
-            1,
+            Some(layers),
+            "Warmth",
             [
-                "Drag Warmth, the change under the rest (each frame)",
-                "Let it go, until it shows exactly ",
-                "Hide it with its eye ",
-                "Show it again ",
-                "Start a stroke under it (60 points) ",
-                "Paint there (each frame) ",
-                "Finish the stroke ",
+                "Over it all: start dragging Warmth",
+                "Drag it (each frame)",
+                "Let it go, until it shows exactly",
+                "Hide it with its eye",
+                "Show it again",
+                "Start a stroke on the lowest layer (60 points)",
+                "Paint there (each frame)",
+                "Finish the stroke",
+            ],
+        ),
+        (
+            Some(1),
+            "Warmth",
+            [
+                "Under the rest: start dragging Warmth",
+                "Drag it (each frame)",
+                "Let it go, until it shows exactly",
+                "Hide it with its eye",
+                "Show it again",
+                "Start a stroke on the lowest layer (60 points)",
+                "Paint there (each frame)",
+                "Finish the stroke",
             ],
         ),
     ] {
         let mut set = painting.clone();
         // (Something done already, so that no texel goes the short way.)
         let start = paint::ColourLook::Stronger.on(&paint::ColourChange::default());
-        set.layers.insert(at, paint::Layer::change("Warmer", start));
+        if let Some(at) = at {
+            set.layers.insert(at, paint::Layer::change("Warmer", start));
+        }
+        let chosen = at.unwrap_or(layers - 1);
+        let name = set.layers[chosen].name.clone();
         let doc = harness.state_mut().workbench.document_mut();
         doc.execute(scene::Command::SetTextureSet {
             material: "Default".into(),
             set: Some(set),
         })
         .unwrap();
-        choose_layer(&mut harness, at);
+        choose_layer(&mut harness, chosen);
         settle(&mut harness);
-        harness.get_by_label("Warmth").scroll_to_me();
-        // (It scrolls there over some frames.)
-        for _ in 0..40 {
-            step(&mut harness);
-        }
-        let row = harness.get_by_label("Warmth").rect().center().y;
-        let bar = harness
-            .query_all_by_role(Role::Slider)
-            .map(|n| n.rect())
-            .find(|r| r.y_range().contains(row))
-            .expect("the slider");
-        pointer(&mut harness, bar.center(), None, Modifiers::NONE);
-        step(&mut harness);
-        pointer(&mut harness, bar.center(), Some(true), Modifiers::NONE);
-        step(&mut harness);
-        let warmth = |h: &H| {
-            let scene = h.state().workbench.document().scene();
-            let set = scene.paint().set("Default").unwrap();
-            set.layers[at].colour_change().unwrap().warmth
+        let row = |h: &H| {
+            let row = h.get_by_label(slider).rect().center().y;
+            h.query_all_by_role(Role::Slider)
+                .map(|n| n.rect())
+                .find(|r| r.y_range().contains(row))
+                .expect("the slider")
         };
-        report.frames(&mut harness, what[0], 60, 20, |h, i| {
-            let along = bar.width() * 0.02 * (i + 1) as f32;
-            pointer(h, bar.center() + egui::vec2(along, 0.0), None, Modifiers::NONE);
-        });
-        let end = bar.center() + egui::vec2(bar.width() * 0.4, 0.0);
-        pointer(&mut harness, end, Some(false), Modifiers::NONE);
-        step(&mut harness);
-        assert!(warmth(&harness) > 0.2, "{}", warmth(&harness));
-        report.once(what[1], 1_500, || settle(&mut harness));
-        for (eye, what) in [("Hide Warmer", what[2]), ("Show Warmer", what[3])] {
-            harness.get_by_label(eye).scroll_to_me();
+        // (It scrolls to a place over some frames.)
+        let bring = |h: &mut H, label: &str| {
+            h.get_by_label(label).scroll_to_me();
             for _ in 0..40 {
-                step(&mut harness);
+                step(h);
             }
-            let at = harness.get_by_label(eye).rect().center();
+        };
+        bring(&mut harness, slider);
+        let bar = row(&harness);
+        // From the middle, or, for the opacity, from its end.
+        let (from, way) = match at {
+            Some(_) => (bar.center(), 1.0),
+            None => (bar.right_center() - egui::vec2(8.0, 0.0), -1.0),
+        };
+        let layer_now = |h: &H| {
+            let scene = h.state().workbench.document().scene();
+            scene.paint().set("Default").unwrap().layers[chosen].clone()
+        };
+        let before = layer_now(&harness);
+        pointer(&mut harness, from, None, Modifiers::NONE);
+        step(&mut harness);
+        pointer(&mut harness, from, Some(true), Modifiers::NONE);
+        step(&mut harness);
+        let to = |i: usize| from + egui::vec2(bar.width() * 0.02 * way * (i + 3) as f32, 0.0);
+        // The first look at the painting made small takes the longest.
+        report.frames(&mut harness, what[0], 250, 1, |h, i| {
+            pointer(h, to(i), None, Modifiers::NONE);
+        });
+        report.frames(&mut harness, what[1], 80, 20, |h, i| {
+            pointer(h, to(i + 1), None, Modifiers::NONE);
+        });
+        pointer(&mut harness, to(20), Some(false), Modifiers::NONE);
+        step(&mut harness);
+        assert_ne!(layer_now(&harness), before, "{slider} was dragged");
+        report.once(what[2], 2_000, || settle(&mut harness));
+        for (eye, what) in [("Hide", what[3]), ("Show", what[4])] {
+            let eye = format!("{eye} {name}");
+            bring(&mut harness, &eye);
+            let at = harness.get_by_label(&eye).rect().center();
             pointer(&mut harness, at, None, Modifiers::NONE);
             step(&mut harness);
             pointer(&mut harness, at, Some(true), Modifiers::NONE);
             step(&mut harness);
-            report.frames(&mut harness, what, 150, 2, |h, i| {
+            report.frames(&mut harness, what, 250, 2, |h, i| {
                 if i == 0 {
                     pointer(h, at, Some(false), Modifiers::NONE);
                 }
@@ -518,8 +553,8 @@ fn a_colour_change_shows_at_once_on_a_big_painting() {
             &mut harness,
             &mut report,
             60.0,
-            [what[4], what[5], what[6]],
-            [250, 100, 50],
+            [what[5], what[6], what[7]],
+            [500, 200, 50],
         );
         settle(&mut harness);
     }

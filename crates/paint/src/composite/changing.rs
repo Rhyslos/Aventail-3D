@@ -14,7 +14,7 @@ use glam::Vec4;
 use std::sync::Arc;
 
 /// About how many layers are laid on in the time one takes.
-pub(super) const AS_LAYERS: usize = 3;
+pub(super) const AS_LAYERS: usize = 7;
 
 /// The tables of the Colour changes among `layers`, worked out for those
 /// nobody has. While they are held on to, mixing finds them ready.
@@ -82,30 +82,35 @@ impl MixState {
             return;
         };
         let table = change.table();
+        let becomes = |colour| changed(&table, colour, input.blend);
         let opacity = input.opacity();
         // One clipped to another Colour change works where that does. (What
         // a layer with paint covers is in the share already.)
         let through = (self.base.as_ref()).filter(|_| input.clipped && others.is_none());
-        let through = through.map(|base| (base, self.base_opacity));
-        let mut last = (Vec4::ZERO, Vec4::ZERO);
-        for (i, out) in self.out.iter_mut().enumerate() {
-            let share = others.map_or(*out, |o| *out - o[i]);
-            if share.w <= 1e-4 {
-                continue;
+        let all = |out: Vec4, _: usize| out;
+        let theirs = |others: &'_ [Vec4]| {
+            let others = others.to_vec();
+            move |out: Vec4, i: usize| out - others[i]
+        };
+        // (Each on its own, so that the usual ones ask nothing of a texel
+        // that is the same for all.)
+        match (through, others, input.mask.is_some()) {
+            (Some(base), ..) => {
+                let opacity = opacity * self.base_opacity;
+                let strength = |i: usize| opacity * input.masked(i) * base.covers(i);
+                change_each(&mut self.out, all, strength, becomes);
             }
-            let mut strength = opacity * input.masked(i);
-            if let Some((base, opacity)) = through {
-                strength *= base.covers(i) * opacity;
+            (None, None, false) => change_each(&mut self.out, all, |_| opacity, becomes),
+            (None, None, true) => {
+                change_each(&mut self.out, all, |i| opacity * input.masked(i), becomes);
             }
-            if strength <= 0.0 {
-                continue;
+            (None, Some(others), false) => {
+                change_each(&mut self.out, theirs(others), |_| opacity, becomes);
             }
-            let colour = share / share.w;
-            // (Flat paint is the same colour again and again.)
-            if colour != last.0 {
-                last = (colour, changed(&table, colour, input.blend));
+            (None, Some(others), true) => {
+                let strength = |i: usize| opacity * input.masked(i);
+                change_each(&mut self.out, theirs(others), strength, becomes);
             }
-            *out += (last.1 - colour) * (share.w * strength);
         }
     }
 
@@ -178,6 +183,31 @@ impl MixState {
                 }
             }
         }
+    }
+}
+
+/// Changes the colour of each texel of `out`, or of the `share` of it that is
+/// to change, as much as `strength` says of its place, into what it
+/// `becomes`.
+#[inline]
+fn change_each(
+    out: &mut [Vec4],
+    share: impl Fn(Vec4, usize) -> Vec4,
+    strength: impl Fn(usize) -> f32,
+    becomes: impl Fn(Vec4) -> Vec4,
+) {
+    let mut last = (Vec4::ZERO, Vec4::ZERO);
+    for (i, out) in out.iter_mut().enumerate() {
+        let part = share(*out, i);
+        if part.w <= 1e-4 {
+            continue;
+        }
+        let colour = if part.w == 1.0 { part } else { part / part.w };
+        // (Flat paint is the same colour again and again.)
+        if colour != last.0 {
+            last = (colour, becomes(colour));
+        }
+        *out += (last.1 - colour) * (part.w * strength(i));
     }
 }
 

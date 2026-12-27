@@ -549,3 +549,58 @@ fn smooth_paint_stays_smooth() {
         }
     }
 }
+
+/// How long a Colour change takes in a tile, beside a layer of paint:
+/// `cargo test --release -p paint change_in_the_mix_speed -- --ignored
+/// --nocapture`.
+#[test]
+#[ignore = "timing"]
+fn change_in_the_mix_speed() {
+    use std::time::Instant;
+    const SIZE: u32 = 2048;
+    let grainy = |n: u32, alpha: u8| {
+        let mut pixels = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+        for i in 0..SIZE * SIZE {
+            let (x, y) = (i % SIZE, i / SIZE);
+            let mut noise = (x.wrapping_mul(0x9e37_79b9) ^ y.wrapping_mul(0x85eb_ca6b)) + n;
+            noise = (noise ^ (noise >> 15)).wrapping_mul(0x2c1b_3c6d);
+            let v = ((x as f32 * 0.01 + n as f32).sin() * 60.0 + 120.0) as u8 + (noise >> 28) as u8;
+            pixels.extend([v, v / 2 + 20, 90 + (noise >> 28) as u8, alpha]);
+        }
+        Image::from_rgba(SIZE, SIZE, SIZE, &pixels).unwrap()
+    };
+    let tiles = (SIZE / crate::TILE).pow(2) as f64;
+    let mut set = TextureSet::new(SIZE).unwrap();
+    set.layers = vec![
+        Layer::paint("Base", grainy(0, 255)),
+        Layer::paint("Soft", grainy(1, 120)),
+    ];
+    let time = |set: &TextureSet| {
+        let one = || {
+            let start = Instant::now();
+            std::hint::black_box(Composite::of(set));
+            start.elapsed().as_secs_f64() * 1e6 / tiles
+        };
+        (0..5).map(|_| one()).fold(f64::MAX, f64::min)
+    };
+    let two = time(&set);
+    let mut more = set.clone();
+    more.layers.push(Layer::paint("Softer", grainy(2, 90)));
+    println!("a layer of paint: {:.1} µs a tile", time(&more) - two);
+    let look = crate::ColourLook::Stronger.on(&ColourChange::default());
+    let mut with = |what: &str, change: &dyn Fn(&mut Layer)| {
+        let mut set = set.clone();
+        let mut layer = Layer::change("Change", look.clone());
+        change(&mut layer);
+        set.layers.push(layer);
+        println!("a change{what}: {:.1} µs a tile", time(&set) - two);
+    };
+    with("", &|_| ());
+    with(", clipped", &|l| l.clipped = true);
+    with(", masked", &|l| {
+        l.mask = Some(Mask {
+            image: grainy(3, 200),
+            ..Mask::new(SIZE, true).unwrap()
+        });
+    });
+}
