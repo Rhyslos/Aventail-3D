@@ -15,7 +15,7 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 4 | Layers, and hidden things made easy to find | Done, pull request 386: M1, M8, M11 to M20; decisions 0340 to 0344 |
 | 5 | Unwrap History: versions of the unwrap and its paint | Built, pull request 388, see below; decisions 0346 and 0347 |
 | 6 | Change colours at the end | Built, pull request 389: M2, see below; decision 0348 |
-| 7 | Better brushes | Built: M3, see below; decision 0349 |
+| 7 | Better brushes | Built, pull request 390: M3, see below; decision 0349 |
 | 8 | Clean lines and shapes | M4 |
 | 9 | Stencils and movable decals | Stencils (below), M5 |
 | 10 | Smaller additions | M6, M7, M9, M10; sharpening the finished picture, if he wants it (see round 6) |
