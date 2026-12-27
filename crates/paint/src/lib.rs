@@ -13,6 +13,7 @@ pub mod fill;
 pub mod flat;
 pub mod follow;
 pub mod gradient;
+pub mod grain;
 pub mod graph_fill;
 pub mod image;
 pub mod laid;

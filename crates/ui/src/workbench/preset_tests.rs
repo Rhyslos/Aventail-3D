@@ -179,6 +179,8 @@ fn brushes_go_out_and_come_back_without_doubles() {
         flow_pressure: None,
         kind: 0,
         alignment: Some(paint::Alignment::Uv.index()),
+        size_curve: Some(2),
+        flow_curve: None,
     };
     let bad = BrushRecipe {
         hardness: 9.0,

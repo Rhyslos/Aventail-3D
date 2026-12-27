@@ -4,10 +4,13 @@
 //! a search box, and + to keep the brush as it is set now.
 //!
 //! A brush is a preset: a tip and the settings that make it (hardness,
-//! spacing, flow and the pen curves). The size and colour are left as
-//! they are, so changing brushes doesn't lose them.
+//! spacing, flow and, in a brush of one's own, how the pen's pressure
+//! changes it). The size and colour are left as they are, so changing
+//! brushes doesn't lose them, and so is the pen by the brushes that come
+//! with the app (decision 0337).
 
 use crate::attributes::BrushSettings;
+use crate::pen::Curve;
 use crate::text::tr;
 use crate::theme;
 use egui::{Color32, Rect, Ui};
@@ -52,6 +55,18 @@ pub struct BrushPreset {
     /// use (the built-in brushes, and brushes kept before alignments).
     #[serde(default)]
     pub alignment: Option<u8>,
+    /// How size and flow grow with the pressure, by number
+    /// (`pen::Curve::index`, decision 0337); none keeps the way in use
+    /// (brushes kept before it was remembered).
+    #[serde(default)]
+    pub size_curve: Option<u8>,
+    /// The same for the flow.
+    #[serde(default)]
+    pub flow_curve: Option<u8>,
+    /// Whether it leaves how the pen's pressure works as it is: the
+    /// brushes that come with the app do.
+    #[serde(skip)]
+    pub leaves_pressure: bool,
 }
 
 impl BrushPreset {
@@ -66,12 +81,15 @@ impl BrushPreset {
             flow_pressure: None,
             kind: 0,
             alignment: None,
+            size_curve: None,
+            flow_curve: None,
+            leaves_pressure: true,
         }
     }
 
-    /// A brush that changes what is painted. Pen pressure still changes
-    /// its size, as with every brush that comes with the app: choosing one
-    /// mustn't quietly turn the pen off (a review found Spatter did).
+    /// A brush that changes what is painted. The pen's pressure works as it
+    /// did: choosing a brush mustn't quietly turn it off or on (reviews
+    /// found both).
     fn effect(name: &str, kind: BrushKind, hardness: f32, flow: f32) -> Self {
         Self {
             kind: kind.index(),
@@ -101,6 +119,9 @@ impl BrushPreset {
                 kind => kind.index(),
             },
             alignment: Some(settings.brush.alignment.index()),
+            size_curve: Some(settings.size_pressure.curve.index()),
+            flow_curve: Some(settings.flow_pressure.curve.index()),
+            leaves_pressure: false,
         }
     }
 
@@ -120,13 +141,23 @@ impl BrushPreset {
         settings.brush.hardness = self.hardness;
         settings.brush.spacing = self.spacing;
         settings.brush.flow = self.flow;
-        settings.size_pressure.on = self.size_pressure.is_some();
-        if let Some(least) = self.size_pressure {
-            settings.size_pressure.least = least;
-        }
-        settings.flow_pressure.on = self.flow_pressure.is_some();
-        if let Some(least) = self.flow_pressure {
-            settings.flow_pressure.least = least;
+        if !self.leaves_pressure {
+            for (now, least, curve) in [
+                (
+                    &mut settings.size_pressure,
+                    self.size_pressure,
+                    self.size_curve,
+                ),
+                (
+                    &mut settings.flow_pressure,
+                    self.flow_pressure,
+                    self.flow_curve,
+                ),
+            ] {
+                now.on = least.is_some();
+                now.least = least.unwrap_or(now.least);
+                now.curve = curve.and_then(Curve::from_index).unwrap_or(now.curve);
+            }
         }
         let kind = self.kind();
         if kind != BrushKind::Paint || settings.brush.kind != BrushKind::Erase {
@@ -149,6 +180,25 @@ impl BrushPreset {
             && close(now.hardness, self.hardness)
             && close(now.spacing, self.spacing)
             && close(now.flow, self.flow)
+            && self.alignment.is_none_or(|a| now.alignment == Some(a))
+            && (self.leaves_pressure || self.presses_as(&now))
+    }
+
+    /// Whether the pen's pressure works in it as in `other`.
+    fn presses_as(&self, other: &Self) -> bool {
+        let same = |a: Option<f32>, b: Option<f32>| match (a, b) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-3,
+            (None, None) => true,
+            _ => false,
+        };
+        // How it grows only counts while it does, and once it was kept.
+        let curve = |on: Option<f32>, a: Option<u8>, b: Option<u8>| {
+            on.is_none() || a.is_none() || b.is_none() || a == b
+        };
+        same(self.size_pressure, other.size_pressure)
+            && same(self.flow_pressure, other.flow_pressure)
+            && curve(self.size_pressure, self.size_curve, other.size_curve)
+            && curve(self.flow_pressure, self.flow_curve, other.flow_curve)
     }
 
     /// Whether its numbers are in range.
@@ -166,6 +216,10 @@ impl BrushPreset {
             && self
                 .alignment
                 .is_none_or(|a| paint::Alignment::from_index(a).is_some())
+            && [self.size_curve, self.flow_curve]
+                .into_iter()
+                .flatten()
+                .all(|c| Curve::from_index(c).is_some())
     }
 }
 

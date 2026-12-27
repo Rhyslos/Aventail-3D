@@ -11,13 +11,14 @@
 //! texture: only inside the UV pieces of the texture set's material, on
 //! every shown object that uses it.
 
+mod following;
 mod on_the_model;
 mod own_layer;
 mod picking;
 mod seeing;
 
+pub(super) use following::Follow;
 pub(super) use on_the_model::view_of;
-use on_the_model::{model_dabs, pressure_along, surface_dabs};
 pub(super) use seeing::is_solid;
 
 use super::mirroring::{self, ModelMirror};
@@ -77,12 +78,6 @@ const LAYER_GONE: &str =
 /// which way it lies.
 const A_WAY: f32 = 3.0;
 
-/// How far round a smudge picks up colour, in texels.
-const SMUDGE_REACH: f32 = 3.0;
-
-/// How much of the colour under it a smudge picks up at each dab.
-const SMUDGE_PICKUP: f32 = 0.3;
-
 /// How much [ and ] change the brush's size.
 pub(super) const SIZE_STEP: f32 = 1.15;
 
@@ -112,7 +107,7 @@ pub(super) struct Brushing {
     /// The vertex colour stroke under way (decision 0205).
     pub(super) vertex: Option<super::vertex_painting::VertexSession>,
     /// Strokes made so far, for their undo merge keys.
-    strokes: u64,
+    pub(super) strokes: u64,
     /// The surface the viewport showed before Paint mode, put back after.
     surface_before: Option<Surface>,
     /// Whether Paint mode was on last frame.
@@ -142,8 +137,10 @@ pub(super) struct Brushing {
     /// over the model (scene units a point, texels a unit), to show a
     /// brush measured on the surface at its size away from it.
     last_scale: Option<(f32, Option<f32>)>,
-    /// The tablet pen's state, from the app (decision 0184).
-    tablet: Option<crate::PenState>,
+    /// What the tablet told of its pen, from the app (decision 0184).
+    tablet: crate::pen::Tablet,
+    /// The pen of the stroke under way, none for a mouse's (decision 0337).
+    pub(super) hand: Option<crate::PenState>,
     /// A pen's pressure through the system's touch events.
     pub(super) touch: Option<f32>,
     /// Where the last stroke ended, for Shift + click lines: in a 3D view
@@ -274,9 +271,20 @@ struct BrushSession {
     kind: BrushKind,
     /// The pen's pressure at `last` (none for a mouse).
     pressure: Option<f32>,
-    /// Where the lazy brush is, following the pointer on its string
+    /// Where the pointer is, and the brush on its string behind it
     /// (decision 0184), in the same points as `last`.
-    lazy: Vec2,
+    follow: Follow,
+    /// Whether the next dab is laid where the last was, by a pen pressed
+    /// harder there.
+    press_harder: bool,
+    /// How the pen leans, along the stroke and across it.
+    lean: Vec2,
+    /// How far the stroke has gone, in the brush's radii.
+    gone: f32,
+    /// Dabs on the model found this frame, to lay together.
+    waiting: Vec<on_the_model::Laid>,
+    /// Whether there is something new to give the document.
+    to_give: bool,
     /// Which way the stroke goes, in radians, in the same points as
     /// `last` (decision 0185).
     angle: f32,
@@ -326,6 +334,29 @@ enum StrokePlace {
         /// lie: past the square, their paint shows on it too.
         away: Vec2,
     },
+}
+
+/// The surface where a stroke begins.
+#[derive(Debug, Clone, Copy)]
+struct Ground {
+    triangle: paint::surface::PaintTriangle,
+    /// Where its shape is placed.
+    model: Mat4,
+    /// How many scene units a screen point spans there.
+    per_point: f32,
+}
+
+impl Ground {
+    /// How wide the grain is under the brush of `settings` here, on a
+    /// texture `size` texels across, in the shape's own units.
+    fn grain(&self, settings: &BrushSettings, size: f32) -> f32 {
+        let texels = paint::surface::texels_per_unit(&self.triangle, self.model, size);
+        let radius = settings.screen_radius(self.per_point, texels) * self.per_point;
+        let scale = self.model.to_scale_rotation_translation().0;
+        let scale = scale.abs().max_element().max(1e-6);
+        let texel = texels.map_or(0.0, |t| 1.0 / t.max(1e-6));
+        paint::grain::width(radius / scale, texel / scale)
+    }
 }
 
 /// What a ray from the mouse hits.
@@ -382,7 +413,7 @@ impl Workbench {
         self.attributes.brush_bar_shown = on;
         self.attributes.brush_in_paint_tab =
             self.dock.find_tab(&crate::panel::Panel::Paint).is_some();
-        self.attributes.pen = self.pen();
+        self.attributes.pen = self.pen_near();
         // The brush offers the realism channels while the material shown
         // uses them (decision 0207), noticed
         // whichever tool is in use (a review found the shelf and Paint tab
@@ -419,10 +450,10 @@ impl Workbench {
             .and_then(|texture| {
                 let stencil = self.brushing.stencil.as_ref()?;
                 let settings = self.attributes.projection;
+                let (width, height) = stencil.size();
                 Some(crate::viewport::StencilOverlay {
                     texture: texture.0.id(),
-                    size: Vec2::new(stencil.width as f32, stencil.height as f32)
-                        * settings.scale.max(0.01),
+                    size: Vec2::new(width as f32, height as f32) * settings.scale.max(0.01),
                     offset: Vec2::from(settings.offset),
                     opacity: settings.shown,
                 })
@@ -430,7 +461,18 @@ impl Workbench {
         self.viewport.set_stencil_overlay(overlay);
         // What is under the mouse: the size on screen of a brush measured
         // on the surface, and what it would paint.
-        let hover = self.viewport.pointer().and_then(|p| {
+        // Pulled along behind the mouse by smoothing, the brush shows where
+        // it paints, on its string.
+        let pulled = self.pulled();
+        self.viewport.set_brush_pulled(pulled);
+        self.uv_editor.set_brush_pulled(pulled);
+        let hover = self.viewport.pointer().and_then(|mut p| {
+            if pulled != Vec2::ZERO
+                && let Some(session) = &self.brushing.session
+                && matches!(session.place, StrokePlace::Model { .. })
+            {
+                p.at = session.follow.brush;
+            }
             let (hit, beside) = self.reach(drawing, &p.camera, p.size, p.at)?;
             Some((p, hit, beside))
         });
@@ -560,9 +602,25 @@ impl Workbench {
         if self.carry_out_seam_clicks(drawing) {
             return;
         }
+        let views = self.viewport.take_brush_events();
+        let flat = self.uv_editor.take_brush_events();
+        self.carry_out_brush_events(drawing, views, flat);
+    }
+
+    /// Carries out the brush's events in the 3D views and in the UV Editor.
+    fn carry_out_brush_events(
+        &mut self,
+        drawing: &SceneDrawing,
+        views: Vec<BrushEvent>,
+        flat: Vec<BrushEvent<UvPointer>>,
+    ) {
         let on_vertices =
             self.attributes.brush.paint_on == crate::attributes::PaintOn::VertexColours;
-        for event in self.viewport.take_brush_events() {
+        for event in views {
+            if let BrushEvent::Pen(pen) = event {
+                self.brushing.hand = pen;
+                continue;
+            }
             if on_vertices {
                 // Vertex colours (decision 0205): painted on the model only.
                 match event {
@@ -572,7 +630,10 @@ impl Workbench {
                     BrushEvent::Move(p) => {
                         self.continue_vertex_stroke(drawing, &p.camera, p.size, p.at);
                     }
-                    BrushEvent::End => self.end_vertex_stroke(),
+                    BrushEvent::End => {
+                        self.end_vertex_stroke();
+                        self.brushing.hand = None;
+                    }
                     BrushEvent::Adjust {
                         size,
                         hardness,
@@ -618,7 +679,7 @@ impl Workbench {
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_stroke(p.at),
                 BrushEvent::End => {
-                    self.lay_waiting_dab();
+                    self.catch_up();
                     if let Some(session) = self.end_stroke()
                         && let StrokePlace::Model { camera, .. } = &session.place
                     {
@@ -626,15 +687,21 @@ impl Workbench {
                     }
                     self.brushing.picked_press = false;
                     self.brushing.entering = false;
+                    self.brushing.hand = None;
                 }
                 BrushEvent::Adjust {
                     size,
                     hardness,
                     flow,
                 } => self.adjust_brush(size, hardness, flow),
+                BrushEvent::Pen(_) => {}
             }
         }
-        for event in self.uv_editor.take_brush_events() {
+        for event in flat {
+            if let BrushEvent::Pen(pen) = event {
+                self.brushing.hand = pen;
+                continue;
+            }
             if on_vertices {
                 if matches!(event, BrushEvent::Begin(_)) {
                     self.note = Some(
@@ -678,7 +745,7 @@ impl Workbench {
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_flat_stroke(p),
                 BrushEvent::End => {
-                    self.lay_waiting_dab();
+                    self.catch_up();
                     if let Some(session) = self.end_stroke()
                         && let StrokePlace::Flat { zoom, .. } = &session.place
                     {
@@ -686,14 +753,20 @@ impl Workbench {
                     }
                     self.brushing.picked_press = false;
                     self.brushing.entering = false;
+                    self.brushing.hand = None;
                 }
                 BrushEvent::Adjust {
                     size,
                     hardness,
                     flow,
                 } => self.adjust_brush(size, hardness, flow),
+                BrushEvent::Pen(_) => {}
             }
         }
+        // All of a frame's dabs are laid together, and given to the
+        // document once.
+        self.give_stroke();
+        self.send_vertex_stroke();
     }
 
     /// How many texels across the texture of the material being painted
@@ -823,8 +896,9 @@ impl Workbench {
         {
             let name = self.attributes.stencil_name.as_deref();
             let name = format!("stencil_{}", name.unwrap_or_default());
-            let size = [stencil.width as usize, stencil.height as usize];
-            let image = egui::ColorImage::from_rgba_unmultiplied(size, &stencil.rgba);
+            let (width, height) = stencil.size();
+            let size = [width as usize, height as usize];
+            let image = egui::ColorImage::from_rgba_unmultiplied(size, stencil.rgba());
             self.brushing.stencil_texture = Some(StencilTexture(ui.ctx().load_texture(
                 name,
                 image,
@@ -900,19 +974,10 @@ impl Workbench {
     /// Takes the picture `image` (read from a file called `name`) as the
     /// one projection paints (decision 0186), laid over the views.
     pub fn set_stencil(&mut self, name: &str, image: &fileio::image_file::ReadImage) {
-        let Some(rgba) = (image.width > 0 && image.height > 0)
-            .then(|| image.rgba.clone())
-            .filter(|p| p.len() == (image.width * image.height * 4) as usize)
+        let Some(stencil) = paint::Stencil::new(image.width, image.height, image.rgba.clone())
         else {
             self.note = Some(tr("That picture couldn't be used.").to_string());
             return;
-        };
-        let stencil = paint::Stencil {
-            width: image.width,
-            height: image.height,
-            rgba: Arc::new(rgba),
-            centre: Vec2::ZERO,
-            scale: 1.0,
         };
         self.brushing.stencil = Some(Arc::new(stencil));
         self.brushing.stencil_texture = None;
@@ -970,6 +1035,7 @@ impl Workbench {
     /// strokes (decision 0179), in the stroke's own undo step. Returns
     /// the ended stroke.
     fn end_stroke(&mut self) -> Option<BrushSession> {
+        self.give_stroke();
         let mut session = self.brushing.session.take()?;
         if !session.painted {
             return Some(session);
@@ -1045,6 +1111,11 @@ impl Workbench {
                 slots.clone(),
             )
         });
+        let ground = Ground {
+            triangle: hit.surface.triangles()[hit.triangle],
+            model: hit.model,
+            per_point: camera.world_per_pixel(hit.world, size).max(1e-6),
+        };
         let place = StrokePlace::Model {
             slots,
             surface: hit.surface,
@@ -1055,7 +1126,7 @@ impl Workbench {
             size,
             mirror,
         };
-        if self.start_session(material, place, at, start_uv) {
+        if self.start_session(material, place, at, (start_uv, ground)) {
             if self.note.as_deref() == Some(tr(INSIDE_A_PIECE))
                 || self.note.as_deref() == Some(tr(OFF_THE_MODEL))
                 || self.note.as_deref() == Some(tr(OFF_THE_MODEL_FILL))
@@ -1115,6 +1186,11 @@ impl Workbench {
         let zoom = pointer.zoom.max(1e-6);
         let at = pointer.uv * zoom;
         let start_uv = pointer.uv + away;
+        let ground = Ground {
+            triangle,
+            model: drawn_transform(drawing, id),
+            per_point: units_per_uv / zoom,
+        };
         let place = StrokePlace::Flat {
             targets,
             zoom,
@@ -1122,7 +1198,7 @@ impl Workbench {
             mirror: self.mirroring(),
             away,
         };
-        if self.start_session(material, place, at, start_uv) {
+        if self.start_session(material, place, at, (start_uv, ground)) {
             if self.note.as_deref() == Some(tr(INSIDE_A_PIECE)) {
                 self.note = None;
             }
@@ -1248,7 +1324,7 @@ impl Workbench {
         material: String,
         place: StrokePlace,
         at: Vec2,
-        start_uv: Vec2,
+        (start_uv, ground): (Vec2, Ground),
     ) -> bool {
         let scene = self.document.scene();
         let mut set = match scene.paint().set(&material) {
@@ -1391,10 +1467,6 @@ impl Workbench {
                 });
                 canvas.set_source(paint::Source::Offset(offset.0, offset.1));
             }
-            BrushKind::Smudge => {
-                let picked = canvas.average(texel.x, texel.y, SMUDGE_REACH);
-                canvas.set_carried(picked);
-            }
             _ => {}
         }
         let pen = self.pen();
@@ -1406,7 +1478,24 @@ impl Workbench {
         // Colour unticked (realism channels only): the stroke lays no
         // colour, kept so when it is painted again.
         brush.color = self.attributes.stroke_colour();
+        // The stroke's own number: how many the layer has. Its bristles and
+        // how it rounds colours go by it, the same when painted again.
+        let seed = match (&chosen.mask, on_mask) {
+            (Some(mask), true) => mask.strokes.len(),
+            _ => chosen.strokes.len(),
+        } as u32;
+        canvas.set_laying(paint::Laying::Fine, seed);
+        for (_, canvas, _) in &mut channels {
+            canvas.set_laying(paint::Laying::Fine, seed);
+        }
+        let grain = if brush.tip.has_grain() {
+            ground.grain(&self.attributes.brush, size)
+        } else {
+            0.0
+        };
         let record = paint::StrokeRecord {
+            grain,
+            seed,
             kind: brush.kind,
             color: brush.color,
             hardness: brush.hardness,
@@ -1416,7 +1505,7 @@ impl Workbench {
             fills: Vec::new(),
             tip: brush.tip,
             alignment: brush.alignment,
-            laying: paint::Laying::Along,
+            laying: paint::Laying::Fine,
         };
         self.brushing.strokes += 1;
         self.brushing.session = Some(BrushSession {
@@ -1436,188 +1525,17 @@ impl Workbench {
             filled: Default::default(),
             kind: brush.kind,
             pressure: pen.map(|p| p.pressure),
-            lazy: at,
+            follow: Follow::begin(at, pen.map(|p| p.pressure)),
+            press_harder: false,
+            lean: Vec2::ZERO,
+            gone: 0.0,
+            waiting: Vec::new(),
+            to_give: false,
             angle: 0.0,
             channels,
             seam_under: false,
         });
         true
-    }
-
-    /// Carries the stroke on toward `at`: the lazy brush follows it on
-    /// its string when smoothing is on (decision 0184).
-    fn continue_stroke(&mut self, at: Vec2) {
-        let settings = self.attributes.brush;
-        let reach = if settings.smoothing_on {
-            settings.smoothing.clamp(0.0, 1.0) * crate::pen::SMOOTHING_REACH
-        } else {
-            0.0
-        };
-        let Some(session) = self.brushing.session.as_mut() else {
-            return;
-        };
-        if settings.tool == PaintTool::Fill {
-            return self.stroke_to(at);
-        }
-        if crate::pen::follow(&mut session.lazy, at, reach) {
-            let to = session.lazy;
-            self.stroke_to(to);
-        }
-    }
-
-    /// Carries a UV Editor stroke on to `pointer`.
-    fn continue_flat_stroke(&mut self, pointer: UvPointer) {
-        if let Some(session) = &self.brushing.session
-            && let StrokePlace::Flat { zoom, .. } = session.place
-        {
-            self.continue_stroke(pointer.uv * zoom);
-        }
-    }
-
-    /// Gives the workbench the tablet pen's state this frame, from the app
-    /// (Wintab, decision 0184): `None` when no pen is near the tablet.
-    pub fn set_tablet_pen(&mut self, pen: Option<crate::PenState>) {
-        self.brushing.tablet = pen;
-        self.attributes.pen = self.pen();
-    }
-
-    /// The pen's state now: a tablet's, or a pen through the system's
-    /// touch; `None` for a mouse (decision 0184).
-    pub(super) fn pen(&self) -> Option<crate::PenState> {
-        self.brushing
-            .tablet
-            .or(self.brushing.touch.map(|pressure| crate::PenState {
-                pressure,
-                tilt: None,
-                eraser: false,
-            }))
-    }
-
-    /// Whether the stroke's first dab waits: its tip follows the stroke,
-    /// which hasn't gone far enough to say which way that is (a review
-    /// found every bristle stroke starting sideways).
-    fn first_dab_waits(&self, at: Vec2) -> bool {
-        self.brushing.session.as_ref().is_some_and(|s| {
-            self.attributes.brush.tool == PaintTool::Brush
-                && s.record.dabs.is_empty()
-                && !s.painted
-                && s.record.tip.follows_stroke()
-                && s.last.distance(at) < A_WAY
-        })
-    }
-
-    /// Lays the first dab if it still waits when the stroke ends: a tap.
-    fn lay_waiting_dab(&mut self) {
-        let Some(at) = self.brushing.session.as_ref().map(|s| s.last) else {
-            return;
-        };
-        if self.first_dab_waits(at) {
-            // Pressed as it was at the press: a pen being lifted has none.
-            let pressure = self.brushing.session.as_ref().and_then(|s| s.pressure);
-            self.stroke_on(at, pressure);
-        }
-    }
-
-    /// Carries the stroke on to `at`.
-    fn stroke_to(&mut self, at: Vec2) {
-        if self.first_dab_waits(at) {
-            return;
-        }
-        let pressure = self.pen().map(|p| p.pressure);
-        self.stroke_on(at, pressure);
-    }
-
-    /// Dabs from the stroke's last place to `at`, the pen pressed by
-    /// `pressure` there, then gives the layer to the document.
-    fn stroke_on(&mut self, at: Vec2, pressure: Option<f32>) {
-        let mut settings = self.attributes.brush;
-        // Colour unticked: the realism channels only (no colour laid).
-        settings.brush.color = self.attributes.stroke_colour();
-        let Some(session) = self.brushing.session.as_mut() else {
-            return;
-        };
-        let from = session.last;
-        // Laid on the surface or the texture, dabs are spaced along it
-        // (decision 0333); seen from the camera, across the screen.
-        let on_the_surface = matches!(session.place, StrokePlace::Model { .. })
-            && settings.tool == PaintTool::Brush
-            && settings.brush.alignment != paint::Alignment::Camera;
-        let step = match &session.place {
-            // Flat, the brush's size is known up front (texture widths,
-            // shown `zoom` points a texture width).
-            StrokePlace::Flat {
-                zoom, units_per_uv, ..
-            } => {
-                let size = session.canvas.image().size() as f32;
-                let mut brush = settings.brush;
-                brush.radius = settings.flat_radius(*zoom, *units_per_uv, Some(size)) * zoom;
-                brush.step()
-            }
-            StrokePlace::Model { .. } => session.step.unwrap_or(settings.brush.step()),
-        };
-        let spots: Vec<(Vec2, Option<f32>)> = if on_the_surface {
-            Vec::new()
-        } else {
-            paint::stroke::dabs_along(from, at, step, &mut session.since)
-                .into_iter()
-                .map(|spot| {
-                    // The pressure along the way, between the last and now.
-                    let length = (at - from).length();
-                    let t = if length > 1e-6 {
-                        ((spot - from).length() / length).clamp(0.0, 1.0)
-                    } else {
-                        1.0
-                    };
-                    (spot, pressure_along(session.pressure, pressure, t))
-                })
-                .collect()
-        };
-        let pressure_before = session.pressure;
-        session.last = at;
-        session.pressure = pressure;
-        // Which way the stroke goes, for tips that follow it.
-        let way = at - from;
-        if way.length() > 1e-3 {
-            session.angle = way.y.atan2(way.x);
-        }
-        let painted = match (&session.place, settings.tool) {
-            (_, PaintTool::Fill) => fill_at(session, &settings, at),
-            // Blend seams never starts a stroke (decision 0293).
-            (_, PaintTool::Seams) => false,
-            (StrokePlace::Model { .. }, PaintTool::Brush) if on_the_surface => {
-                surface_dabs(session, &settings, (from, at), (pressure_before, pressure))
-            }
-            (StrokePlace::Model { .. }, PaintTool::Brush) => model_dabs(session, &settings, &spots),
-            (StrokePlace::Flat { .. }, PaintTool::Brush) => flat_dabs(session, &settings, &spots),
-        };
-        if !painted {
-            return;
-        }
-        session.painted = true;
-        if session.kind == BrushKind::SeamBlend {
-            let away = tr(NO_SEAM_UNDER_BRUSH);
-            if !session.seam_under {
-                self.note = Some(away.to_string());
-            } else if self.note.as_deref() == Some(away) {
-                self.note = None;
-            }
-        }
-        let label = session_label(session);
-        let now = self.document.scene().paint().set(&session.material);
-        let Some(set) = session.painted_into(now, false) else {
-            self.note = Some(tr(LAYER_GONE).to_string());
-            self.brushing.session = None;
-            return;
-        };
-        let command = scene::Command::SetTextureSet {
-            material: session.material.clone(),
-            set: Some(set),
-        };
-        let key = session.key;
-        if let Err(why) = self.document.execute_labelled(command, label, Some(key)) {
-            self.note = Some(crate::trf!("Couldn't paint: {}.", why));
-            self.brushing.session = None;
-        }
     }
 }
 
@@ -1646,9 +1564,6 @@ fn flat_dabs(
     for &(spot, pressure) in spots {
         let uv = spot / *zoom + *away;
         let centre = Vec2::new(uv.x * size, (1.0 - uv.y) * size);
-        if session.kind == BrushKind::Smudge {
-            pick_up(&mut session.canvas, uv);
-        }
         let radius = radius * settings.size_pressure.share(pressure);
         let strength = settings.flow_pressure.share(pressure);
         brush.radius = radius * size;
@@ -1665,32 +1580,30 @@ fn flat_dabs(
         // Both sides have one number, so tips that scatter match.
         let seed = session.seed;
         session.seed += 1;
+        session.gone = (session.record).gone_on(session.gone, uv.extend(0.0), radius);
         for (n, (uv, centre, angle)) in sides.into_iter().enumerate() {
+            let dab = paint::flat::FlatDab {
+                centre,
+                radius: radius * size,
+                strength,
+                angle,
+                seed,
+                lean: session.lean,
+                mirrored: n > 0,
+                gone: session.gone,
+            };
             for (surface, slots) in targets {
-                paint::flat::paint_flat_dab_turned(
-                    &mut session.canvas,
-                    surface,
-                    slots,
-                    &brush,
-                    (centre, radius * size, strength),
-                    (angle, seed),
-                );
+                paint::flat::paint_flat_dab(&mut session.canvas, surface, slots, &brush, &dab);
                 // The realism channels too (decision 0207).
                 for (_, canvas, value) in &mut session.channels {
                     let mut brush = brush;
                     brush.color = *value;
-                    paint::flat::paint_flat_dab_turned(
-                        canvas,
-                        surface,
-                        slots,
-                        &brush,
-                        (centre, radius * size, strength),
-                        (angle, seed),
-                    );
+                    paint::flat::paint_flat_dab(canvas, surface, slots, &brush, &dab);
                 }
             }
             session.record.dabs.push(paint::DabRecord {
                 mirrored: n > 0,
+                lean: session.lean,
                 ..paint::DabRecord::flat(uv, radius, strength).turned(angle)
             });
         }
@@ -1800,21 +1713,6 @@ pub(super) fn drawn_transform(drawing: &SceneDrawing, id: ObjectId) -> Mat4 {
         .iter()
         .find(|i| i.id == id && !i.outline && i.cage.is_none())
         .map_or(Mat4::IDENTITY, |i| i.transform)
-}
-
-/// A smudge picks up some of the colour under it at `uv`, carried on to
-/// the next dabs (decision 0186).
-pub(super) fn pick_up(canvas: &mut StrokeCanvas, uv: Vec2) {
-    let size = canvas.image().size() as f32;
-    let at = Vec2::new(uv.x.rem_euclid(1.0), (1.0 - uv.y).rem_euclid(1.0)) * size;
-    let under = canvas.average(at.x, at.y, SMUDGE_REACH);
-    let carried = canvas.carried();
-    let mut out = [0u8; 4];
-    for c in 0..4 {
-        let v = carried[c] as f32 + (under[c] as f32 - carried[c] as f32) * SMUDGE_PICKUP;
-        out[c] = v.round().clamp(0.0, 255.0) as u8;
-    }
-    canvas.set_carried(out);
 }
 
 /// The UV at `point` (in the shape's own space, on `triangle`'s plane).

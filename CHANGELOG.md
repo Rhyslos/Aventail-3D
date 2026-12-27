@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Strokes that follow the hand** (the texture painter's overhaul, milestone 3; [decision 0337](docs/decisions/0337-strokes-follow-the-hand.md)). Strokes in your projects stay as you painted them; only new ones change.
+  - **Smudge drags what is there**, like a finger through wet paint. It used to lay one flat colour under the whole brush. Flow is how long it holds on.
+  - **Blend and Blur work the same on every texture size**, and a bigger brush softens further. At 2048 and up they hardly did anything, and Blend left a woven pattern.
+  - **Smooth edges and thin strokes.** Hard edges had steps, and a brush thinner than a texture pixel painted dashes.
+  - **Weak paint gets to its colour** when you lay it again and again. At a low flow it stopped short for good.
+  - **Chalk keeps its grain** at every texture size, across seams and on the mirrored side. **Dry brush leaves long streaks along the stroke**, at any size, instead of dust. Every stroke of Bristle and Dry brush has bristles of its own.
+  - **Fast strokes go through every place the mouse was**, and are bent where those lie far apart. They came out as straight pieces.
+  - **Smoothing ends where you let go**, and while you draw you see where the brush is, on its string. Strokes stopped up to 60 points short.
+  - **Pens:** no more full-size blob at the end of a stroke, a tap is as big as you press, pressing harder on the spot paints more, and a pen lying on the tablet no longer shrinks what the mouse paints. Lean the pen with Bristle or Dry brush to press one side.
+  - **Projected pictures stay smooth** when enlarged and clean when shrunk.
+  - **Paint shows one picture sooner** after the mouse.
+  - **A kept brush remembers its pen settings**, and the brushes that come with the app leave yours alone.
 - **What you see is what you export** (the texture painter's overhaul, milestone 2; [decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)). Paint has one colour everywhere: on the model, in the previews, in the UV Editor, when you pick a colour and in the exported file.
   - **Soft paint straight on the bare material looks a little darker in the views than it did** (light paint a little lighter): soft brush edges, low flow and see-through layers with no fill under them. That is how it was always exported, so your files and exports are the same.
   - **The UV Editor shows the texture as it is exported**, over the material's own colour. Dark paint used to vanish on its dark grey. The pieces' outlines have a dark rim over a painted texture, so they show on light paint too.

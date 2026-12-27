@@ -32,11 +32,13 @@ pub(crate) fn ways_of(stroke: &StrokeRecord) -> crate::limits::Bounded<WayV117> 
     }
 }
 
-/// The number a way of working a stroke out is stored as.
+/// The number a way of working a stroke out is stored as (2 since version
+/// 118).
 pub(crate) fn laying_index(laying: Laying) -> u8 {
     match laying {
         Laying::Straight => 0,
         Laying::Along => 1,
+        Laying::Fine => 2,
     }
 }
 
@@ -45,6 +47,7 @@ pub(crate) fn laying_from(index: u8) -> Option<Laying> {
     match index {
         0 => Some(Laying::Straight),
         1 => Some(Laying::Along),
+        2 => Some(Laying::Fine),
         _ => None,
     }
 }

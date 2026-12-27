@@ -1,6 +1,6 @@
 # 0185. The brush bar and brush tips
 
-- **Status:** Accepted
+- **Status:** Accepted; since [0337](0337-strokes-follow-the-hand.md) grain belongs to the shape and bristles to the stroke
 - **Date:** 2026-10-28
 
 ## Problem

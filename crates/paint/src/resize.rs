@@ -280,6 +280,7 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
             return None;
         }
         let mut canvas = StrokeCanvas::new(image);
+        canvas.set_laying(stroke.laying, stroke.seed);
         let brush = Brush {
             kind: stroke.kind,
             color: stroke.color,
@@ -288,6 +289,8 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
             through: stroke.through,
             tip: stroke.tip,
             alignment: stroke.alignment,
+            grain: stroke.grain,
+            seed: stroke.seed,
             ..Brush::default()
         };
         for fill in &stroke.fills {
@@ -304,8 +307,14 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
             };
             crate::fill::fill_triangles(&mut canvas, shape.surface, &area, &full);
         }
-        for (seed, dab) in stroke.seeds().zip(&stroke.dabs) {
-            repaint_dab(&mut canvas, shape, (brush, stroke.laying), dab, seed);
+        for ((seed, gone), dab) in stroke.seeds().zip(stroke.gone()).zip(&stroke.dabs) {
+            repaint_dab(
+                &mut canvas,
+                shape,
+                (brush, stroke.laying),
+                dab,
+                (seed, gone),
+            );
         }
         image = canvas.image().clone();
     }
@@ -318,21 +327,24 @@ fn repaint_dab(
     shape: &Shape<'_>,
     (brush, laying): (Brush, Laying),
     dab: &DabRecord,
-    seed: u32,
+    (seed, gone): (u32, f32),
 ) {
     let size = canvas.image().size() as f32;
     if let Some(uv) = dab.flat_uv() {
         let centre = Vec2::new(uv.x * size, (1.0 - uv.y) * size);
         let radius = dab.radius * size;
         let brush = Brush { radius, ..brush };
-        crate::flat::paint_flat_dab_turned(
-            canvas,
-            shape.surface,
-            shape.slots,
-            &brush,
-            (centre, radius, dab.strength),
-            (dab.way.truncate().to_angle(), seed),
-        );
+        let dab = crate::flat::FlatDab {
+            centre,
+            radius,
+            strength: dab.strength,
+            angle: dab.way.truncate().to_angle(),
+            seed,
+            lean: dab.lean,
+            mirrored: dab.mirrored,
+            gone,
+        };
+        crate::flat::paint_flat_dab(canvas, shape.surface, shape.slots, &brush, &dab);
         return;
     }
     // Seen straight on from the way the camera was, one point a unit.
@@ -363,6 +375,9 @@ fn repaint_dab(
             angle: 0.0,
             way: dab.way,
             seed,
+            lean: dab.lean,
+            mirrored: dab.mirrored,
+            gone,
         },
         laying,
     };
@@ -423,5 +438,7 @@ fn resampled(image: &Image, cover: Option<&Coverage>, ratio: f32, at: (u32, u32)
     }
 }
 
+#[cfg(test)]
+mod old_strokes_tests;
 #[cfg(test)]
 mod tests;

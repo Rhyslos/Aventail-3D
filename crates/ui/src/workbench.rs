@@ -1265,6 +1265,8 @@ impl Workbench {
         }
 
         self.note_curve_modes();
+        // What the brush did shows in this frame's views (decision 0337).
+        self.paint_before_the_views(ui);
         let editing = components::kind_for(self.mode);
         self.prepare_sculpt(ui.ctx());
         self.drawing
@@ -1840,6 +1842,8 @@ mod game_bevel_tests;
 mod graph_giving;
 #[cfg(test)]
 mod graph_giving_tests;
+#[cfg(test)]
+mod hand_tests;
 mod hardness;
 #[cfg(test)]
 mod hardness_tests;

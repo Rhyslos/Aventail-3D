@@ -88,7 +88,9 @@ impl Workbench {
         self.send_vertex_stroke();
     }
 
-    /// Carries a vertex colour stroke on to `at`, dabbing along the way.
+    /// Carries a vertex colour stroke on to `at`, dabbing along the way;
+    /// [`Self::send_vertex_stroke`] then gives the document what a frame
+    /// brought.
     pub(super) fn continue_vertex_stroke(
         &mut self,
         drawing: &SceneDrawing,
@@ -124,7 +126,6 @@ impl Workbench {
         if let Some(session) = &mut self.brushing.vertex {
             session.last = at;
         }
-        self.send_vertex_stroke();
     }
 
     /// Dabs from one place on screen to another, spaced along the surface
@@ -361,7 +362,7 @@ impl Workbench {
 
     /// Sends the stroke's colours to the document: recorded at first,
     /// replaced after, as one undo step.
-    fn send_vertex_stroke(&mut self) {
+    pub(super) fn send_vertex_stroke(&mut self) {
         let Some(session) = &mut self.brushing.vertex else {
             return;
         };

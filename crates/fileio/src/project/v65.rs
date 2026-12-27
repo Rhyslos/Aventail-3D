@@ -55,6 +55,10 @@ pub(crate) struct StrokeV65 {
     /// known or its tip looks the same whichever way.
     #[serde(default = "Bounded::new")]
     pub(crate) ways: Bounded<super::v117::WayV117>,
+    /// What a stroke laid with its edges smoothed goes by (version 118):
+    /// none for one laid as before.
+    #[serde(default)]
+    pub(crate) fine: Option<super::v118::FineV118>,
 }
 
 /// The strokes to store for a layer.
@@ -85,6 +89,7 @@ pub(crate) fn strokes_of(strokes: &[Arc<StrokeRecord>]) -> Bounded<StrokeV65> {
             alignment: s.alignment.index(),
             laying: super::v117::laying_index(s.laying),
             ways: super::v117::ways_of(s),
+            fine: super::v118::FineV118::of(s),
             strengths: if s.dabs.iter().all(|d| d.strength == 1.0) {
                 Bounded::new()
             } else {
@@ -114,7 +119,8 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
             )
             .into()
         })?;
-        if [s.strengths.len(), s.ways.len()]
+        let fine = s.fine.unwrap_or_default();
+        if [s.strengths.len(), s.ways.len(), fine.leans.len()]
             .iter()
             .any(|n| *n != 0 && *n != s.dabs.len())
         {
@@ -150,6 +156,8 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
             tip,
             alignment,
             laying,
+            grain: fine.grain,
+            seed: fine.seed,
             kind,
             color: s.color,
             hardness: s.hardness,
@@ -166,6 +174,7 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
                     strength: strength(i),
                     way: way(i).0,
                     mirrored: way(i).1,
+                    lean: fine.leans.get(i).map_or(glam::Vec2::ZERO, |l| (*l).into()),
                 })
                 .collect(),
             fills: s

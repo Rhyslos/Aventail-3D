@@ -43,7 +43,8 @@ impl App {
             }
         }
         let pen = self.tablet.poll(frame);
-        self.tabs.active_mut().set_tablet_pen(pen);
+        let workbench = self.tabs.active_mut();
+        workbench.set_tablet_readings(pen.readings, pen.now);
         let active = self.tabs.active_id();
         let actions = match self.parts.get_mut(active) {
             Some(parts) => self.tabs.show(ui, parts.renderer.as_mut()),

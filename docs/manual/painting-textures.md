@@ -90,7 +90,7 @@ In a narrow panel the tab rearranges itself rather than cutting anything off: a 
 | **Size** | The brush's radius, in the unit its **Size space** uses: pixels on screen, centimetres or texture pixels. Hand-painted textures often start with a big soft brush for colour, then smaller harder ones for detail. |
 | **Size space** | Where the size is measured. **Viewport** (standard): on screen, so the brush stays the same size as you zoom and zooming in paints finer detail. **Object**: on the surface, in centimetres, the same real size on every object however far away. **Texture**: in texture pixels ([texels](concepts.md)), the same number of pixels wherever it lands, however close the camera is or how the UVs are scaled; good for pixel-precise detail and for matching a texel density. A warning shows if the brush is smaller than a texture pixel, as its detail wouldn't show. |
 | **Alignment** | How each dab is laid on the surface. **Wrap** (standard): round on the surface itself from any angle, bending round edges and curves without stretching. It's what you want nearly always, and Substance Painter's standard too (its *Tangent \| Wrap*). **Planar**: round on the surface where it lands, like a stiff stamp pressed flat, fading where the surface curves away. For a mark on one face that mustn't run round its edge (Painter's *Tangent \| Planar*). **Camera**: round as the camera sees it, like a slide projector, so on a side turned away it stretches into a long oval. For laying one flat shape across several parts as you see them now. **UV**: round on the texture: it follows the UVs, stretching where they stretch and stopping at a seam. For painting by the layout. Each stroke remembers its alignment, so it is painted the same way again when the texture size changes. |
-| **Flow** | How much paint one stroke lays on. Within one stroke paint doesn't pile up where the brush passes twice; stroke again to build it up, as in Photoshop or Krita. |
+| **Flow** | How much paint one stroke lays on. Within one stroke paint doesn't pile up where the brush passes twice; stroke again to build it up, as in Photoshop or Krita. At a low flow, stroke over stroke gets all the way to your colour, which is how soft shading (glazing) is painted. |
 | **Hardness** | How much of the brush paints at full strength: 100% has a crisp edge, 0% fades from the middle. |
 | **Spacing** | The gap between the brush's dabs along a stroke, as a share of its width. Small gaps make smooth lines. The width is the brush's size where it lands, and the gap is measured along the surface (with *Camera*, across the screen), so a stroke is as smooth on a side turned away as straight on. |
 | **Paint through** | Paints parts hidden behind others and facing away too, as far as the brush's size reaches through the shape. It paints through other objects standing in front as well. |
@@ -165,36 +165,36 @@ Clicks in the UV Editor paint in Paint mode instead of selecting. **Measure** (i
 
 ## Choosing a brush
 
-The **shelf** along the bottom of the Paint layout holds ready-made brushes, each card a small square picture of the brush (a dab for the round ones, a short stroke for the textured ones) with its name under it; the brush in use is outlined. Click one to use it: it changes the brush's tip and feel, and keeps your size and colour. With a pen, every brush that comes with the app follows pressure for its size, so picking one never turns your pen off.
+The **shelf** along the bottom of the Paint layout holds ready-made brushes, each card a small square picture of the brush (a dab for the round ones, a short stroke for the textured ones) with its name under it; the brush in use is outlined. Click one to use it: it changes the brush's tip and feel, and keeps your size and colour. The pen's settings stay as you have them when you pick a brush that comes with the app; one you kept yourself brings its own.
 
 | Brush | Good for |
 |---|---|
 | **Soft round** | Blocking in colour and soft gradients |
 | **Hard round** | Clean shapes and crisp edges |
-| **Chalk** | A broken, grainy edge, like chalk on rough paper; the grain stays put on the texture |
-| **Bristle** | Visible brush strokes: separate bristle lines along the stroke, whichever way it goes on the model |
-| **Dry brush** | Bristles that skip, for scuffs, worn wood and stone |
+| **Chalk** | A broken, grainy edge, like chalk on rough paper. The grain belongs to the model: it stays put as you paint over it again, looks the same at any texture size, and is coarser under a bigger brush |
+| **Bristle** | Visible brush strokes: separate bristle lines along the stroke, whichever way it goes on the model. Each stroke has bristles of its own |
+| **Dry brush** | Bristles that run dry and pick up again, leaving broken streaks along the stroke, for scuffs, worn wood and stone |
 | **Spatter** | Scattered specks, for dirt and chips |
 
 - **All / Built in / Effects / Saved**, after the tabs, filter the cards; **Search**, on the right, finds a brush by name. In a small window the search box gets narrower, and if that isn't enough, the search and the buttons beside it move to a line of their own under the filters.
-- **+** keeps the brush as it's set now (its tip, hardness, spacing, flow and pen settings) under a name you type. Your own brushes are kept by the app, for every project. Right click one of your brushes to delete it.
+- **+** keeps the brush as it's set now (its tip, hardness, spacing, flow, alignment and pen settings) under a name you type. Your own brushes are kept by the app, for every project. Right click one of your brushes to delete it.
 - **Shape**, in the **Paint** tab's **Tip** section, changes just the tip.
 
 Coordinates is a tab behind the shelf in the Paint layout, if you need it.
 
 ## Smudge, blend, blur and hue shift
 
-These brushes change what's already painted instead of laying on a colour. They're in the shelf (the **Effects** filter shows them), and Smudge has the key `5`. Their **Flow** is how strong the effect is; stroke again for more.
+These brushes change what's already painted instead of laying on a colour. They're in the shelf (the **Effects** filter shows them), and Smudge has the key `5`. Their **Flow** is how strong the effect is; stroke again for more. They work alike whatever the texture's size, and a bigger brush does more.
 
 | Brush | What it does |
 |---|---|
-| **Smudge** | Drags paint along the stroke, like a finger through wet paint: it picks up the colour where you start and carries it, mixing in what it passes. |
-| **Blend** | Runs the colours under it together, for soft transitions between painted areas. Works on one UV piece at a time. |
-| **Blur** | Softens what's under it a little each pass. Works on one UV piece at a time. |
+| **Smudge** | Drags what is there along the stroke, like a finger through wet paint: pull one colour into another, draw out a point, or soften an edge by stroking over it to and fro. The higher the **Flow**, the longer it holds on to what it carries. It needs a stroke: a click changes nothing. |
+| **Blend** | Runs the colours under it together, for soft transitions between painted areas. It reaches a quarter of the brush's radius, so take a bigger brush for a wider transition. |
+| **Blur** | Softens what's under it a little each pass: a tenth of the brush's radius. |
 | **Hue shift** | Turns the hue of what's under it round the colour wheel, by the **Hue shift** angle in the **Paint** tab: warm a shadow, cool a highlight, vary a colour without repainting it. |
 | **Seam blend** | Evens out the two sides of a UV seam as you stroke along it, and does nothing away from seams. See [The seam blend brush](#the-seam-blend-brush). |
 
-**At a seam,** Smudge, Blend and Blur read only the UV piece they are on: the piece next to it on the texture is usually another part of the model, and its colours don't belong there. The paint keeps its full strength right up to the piece's edge, so the seam stays closed. To run the two sides of a seam together, use **Seam blend** or [Blend the seams](#blending-seams).
+**At a seam,** Smudge, Blend and Blur on the model go by its surface: they drag and soften paint straight across the seam, onto the UV piece that lies there on the model. In the UV Editor (and with **Alignment: UV**) each UV piece is on its own: the piece next to it on the texture is usually another part of the model, and its colours don't belong there. Either way the paint keeps its full strength up to the piece's edge, so the seam stays closed.
 
 ## Projection and clone
 
@@ -202,7 +202,7 @@ These brushes change what's already painted instead of laying on a colour. They'
 
 1. Press `3`. In the **Paint** tab, **Picture…** chooses an image (PNG, JPEG, TGA or BMP).
 2. The picture appears over the views, see-through (**Shown** sets how much). **Scale** and **Move** place it; **Centre** puts it back in the middle.
-3. Paint: wherever you paint, the picture's colours go onto the surface under them. In the UV Editor the picture is stretched over the texture square.
+3. Paint: wherever you paint, the picture's colours go onto the surface under them. In the UV Editor the picture is stretched over the texture square. It stays smooth when you enlarge it, and clean when you shrink it; for sharp detail use a picture with more pixels.
 
 **Clone** (`6`) copies paint from one place to another: repair a seam, repeat a detail.
 
@@ -213,7 +213,7 @@ Clone copies on the texture, so near UV seams it copies what lies beside the sou
 
 ## Painting with a pen
 
-A pen tablet makes painting feel like painting: press lightly for thin, faint strokes, harder for bold ones. The app reads Wacom tablets (and most others) through their Wintab driver on Windows, and other pens through Windows itself. With a mouse there's no pressure, so the brush paints at its full size and flow.
+A pen tablet makes painting feel like painting: press lightly for thin, faint strokes, harder for bold ones. The app reads Wacom tablets (and most others) through their Wintab driver on Windows, and other pens through Windows itself. With a mouse there's no pressure, so the brush paints at its full size and flow, also while the pen lies on the tablet: a stroke goes by whichever began it. Tap for a dab as big as you press, and press harder without moving to make it grow.
 
 **Pen and smoothing**, a section of the **Paint** tab (the brush bar's pen and smoothing switches turn the first and the last on and off):
 
@@ -221,9 +221,11 @@ A pen tablet makes painting feel like painting: press lightly for thin, faint st
 |---|---|
 | **Pressure → size** | Press harder for a bigger brush (on to start with, as in Substance Painter). The percentage is the size at the lightest touch; the curve is how fast it grows: **Soft** (light touches already paint well), **Even**, **Firm** (a firm press is needed). |
 | **Pressure → flow** | Press harder for more paint (off to start with). The same percentage and curve. |
-| **Smoothing** (`D`) | The brush follows the pointer on a string, so lines come out steadier and small wobbles are left out. The percentage is how long the string is. |
+| **Smoothing** (`D`) | The brush follows the pointer on a string, so lines come out steadier and small wobbles are left out. The percentage is how long the string is. While you draw, the ring shows where the brush is, with the string to the pointer; let go, and the stroke goes on to where you are. |
 
 The line under them shows the pen's pressure as you paint, so you can see the tablet is being read. Turn the pen round and its **eraser end** rubs paint out, without changing your brush.
+
+**Leaning the pen:** with **Bristle** and **Dry brush**, lean a tablet pen well over to one side of the stroke: the bristles on that side press down, and those on the other lift off. Held as for writing, the pen paints as if upright. (It needs a tablet that tells how the pen leans.)
 
 **Straight lines:** paint a dot or a stroke, then hold `Shift` and click somewhere else: a straight line joins them. Keep holding the button to carry on from there.
 
@@ -693,7 +695,7 @@ The app keeps every brush stroke and polygon fill you make, so it can **paint th
 A painting of many strokes takes a while to paint again. That happens in the background, with its progress and a **Stop** in the status bar.
 
 **Your painting stays what it was.** The app checks spot by spot that painting the strokes again gives what the layer shows now. Where it doesn't, that spot is resized as a picture instead: smaller, each pixel is the average of those it replaces; bigger, the paint is smoothly enlarged and softens a little. So a new size never puts paint where you had none, and never takes a detail away. Resized as a picture are:
-- the parts of a layer painted with **Alignment: Camera** or a spatter tip that don't come out the same again, and spots something stood in front of;
+- the parts of a layer painted with **Alignment: Camera** that don't come out the same again, and spots something stood in front of;
 - paint that moved with its polygons after modelling;
 - layers with an imported picture, and merged layers;
 - layers with blur, blend, smudge, hue shift, projection, clone or seam blend strokes;

@@ -218,6 +218,8 @@ fn recipe_of(brush: &crate::brush_bar::BrushPreset) -> BrushRecipe {
         flow_pressure: brush.flow_pressure,
         kind: brush.kind,
         alignment: brush.alignment,
+        size_curve: brush.size_curve,
+        flow_curve: brush.flow_curve,
     }
 }
 
@@ -233,5 +235,8 @@ fn brush_of(recipe: BrushRecipe) -> crate::brush_bar::BrushPreset {
         flow_pressure: recipe.flow_pressure,
         kind: recipe.kind,
         alignment: recipe.alignment,
+        size_curve: recipe.size_curve,
+        flow_curve: recipe.flow_curve,
+        leaves_pressure: false,
     }
 }

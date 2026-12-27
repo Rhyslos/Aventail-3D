@@ -131,7 +131,7 @@ fn a_pen_through_touch_gives_its_pressure() {
     });
     harness.run();
     assert_eq!(
-        harness.state().workbench.pen().map(|p| p.pressure),
+        harness.state().workbench.pen_near().map(|p| p.pressure),
         Some(0.3)
     );
     harness.event(egui::Event::Touch {
@@ -142,7 +142,7 @@ fn a_pen_through_touch_gives_its_pressure() {
         force: None,
     });
     harness.run();
-    assert!(harness.state().workbench.pen().is_none());
+    assert!(harness.state().workbench.pen_near().is_none());
 }
 
 #[test]
@@ -163,9 +163,11 @@ fn d_turns_smoothing_on_and_the_brush_lags_behind() {
     );
     let doc = harness.state().workbench.document();
     let dabs = &doc.scene().paint().set("Default").unwrap().layers[0].strokes[0].dabs;
+    // The string held the brush back until the button was let go; then it
+    // went on to the pointer (decision 0337), give or take a gap between
+    // two dabs.
     let furthest = dabs.iter().map(|d| d.at.x).fold(f32::MIN, f32::max);
-    // The string held the brush back from the stroke's end.
-    assert!(furthest < 25.0, "{furthest}");
+    assert!((furthest - 30.0).abs() < 4.0, "{furthest}");
     harness.key_press(egui::Key::D);
     harness.run();
     assert!(!harness.state().workbench.attributes.brush.smoothing_on);

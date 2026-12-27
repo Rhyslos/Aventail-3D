@@ -22,6 +22,7 @@ fn a_stroke() -> StrokeRecord {
                 strength: 1.0,
                 way: glam::Vec3::ZERO,
                 mirrored: false,
+                lean: glam::Vec2::ZERO,
             },
             DabRecord {
                 at: glam::Vec3::new(3.0, -50.0, 41.0),
@@ -30,6 +31,7 @@ fn a_stroke() -> StrokeRecord {
                 strength: 1.0,
                 way: glam::Vec3::ZERO,
                 mirrored: false,
+                lean: glam::Vec2::ZERO,
             },
         ],
         fills: Vec::new(),
@@ -37,6 +39,8 @@ fn a_stroke() -> StrokeRecord {
         // The only way there was.
         alignment: paint::Alignment::Camera,
         laying: paint::Laying::Straight,
+        grain: 0.0,
+        seed: 0,
     }
 }
 

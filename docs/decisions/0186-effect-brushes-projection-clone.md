@@ -1,6 +1,6 @@
 # 0186. Effect brushes, projection and clone
 
-- **Status:** Accepted
+- **Status:** Accepted; since [0337](0337-strokes-follow-the-hand.md) smudge, blend and blur work on what lies under the dab, whatever the texture's size
 - **Date:** 2026-10-28
 
 ## Problem

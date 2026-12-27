@@ -33,7 +33,7 @@ pub(super) fn perspective(fov_y: f32, aspect: f32, near: f32, far: f32) -> Mat4 
 
 /// A camera 400 cm in front of the cube (looking along +Y at its front),
 /// in a 400 × 400 view.
-fn front_view() -> View {
+pub(super) fn front_view() -> View {
     let eye = Vec3::new(0.0, -400.0, 50.0);
     let target = Vec3::new(0.0, 0.0, 50.0);
     let view = look_at(eye, target, Vec3::Z);
@@ -98,6 +98,9 @@ fn dab_at(view: &View, world: Vec3, radius: f32) -> Dab {
         world,
         radius,
         world_radius: radius * per_point,
+        lean: Vec2::ZERO,
+        mirrored: false,
+        gone: 0.0,
     }
 }
 
@@ -412,18 +415,6 @@ mod effects {
     }
 
     #[test]
-    fn blur_and_blend_mix_neighbours_and_leave_flat_colour_alone() {
-        for kind in [BrushKind::Blur, BrushKind::Blend] {
-            let mut canvas = StrokeCanvas::new(halves(64));
-            canvas.cover(32, 10, 1.0, &brush(kind));
-            canvas.cover(5, 10, 1.0, &brush(kind));
-            let edge = canvas.image().pixel(32, 10);
-            assert!(edge[0] > 0 && edge[2] > 0, "{kind:?} mixes: {edge:?}");
-            assert_eq!(canvas.image().pixel(5, 10), [255, 0, 0, 255]);
-        }
-    }
-
-    #[test]
     fn hue_shift_turns_the_hue() {
         let mut canvas = StrokeCanvas::new(halves(64));
         let shift = Brush {
@@ -444,39 +435,20 @@ mod effects {
         // Out of the texture: nothing.
         canvas.cover(50, 5, 1.0, &brush(BrushKind::Clone));
         assert_eq!(canvas.image().pixel(50, 5), [0, 0, 255, 255]);
-        let stencil = Stencil {
-            width: 2,
-            height: 2,
-            rgba: Arc::new([9, 9, 9, 255].repeat(4)),
-            centre: Vec2::new(100.0, 100.0),
-            scale: 10.0,
-        };
+        let mut stencil = Stencil::new(2, 2, [9, 9, 9, 255].repeat(4)).unwrap();
+        stencil.centre = Vec2::new(100.0, 100.0);
+        stencil.scale = 10.0;
         let mut canvas = StrokeCanvas::new(halves(64));
         canvas.set_source(Source::Stencil(Arc::new(stencil)));
         let projection = brush(BrushKind::Projection);
-        canvas.cover_at(5, 5, 1.0, &projection, Some(Vec2::new(105.0, 95.0)));
+        canvas.cover_at(5, 5, 1.0, &projection, Some((Vec2::new(105.0, 95.0), 1.0)));
         assert_eq!(canvas.image().pixel(5, 5), [9, 9, 9, 255]);
         // Outside the picture, nothing changes.
-        canvas.cover_at(6, 5, 1.0, &projection, Some(Vec2::new(500.0, 500.0)));
+        canvas.cover_at(6, 5, 1.0, &projection, Some((Vec2::new(500.0, 500.0), 1.0)));
         assert_eq!(canvas.image().pixel(6, 5), [255, 0, 0, 255]);
         // Flat: the picture stretched over the texture.
         canvas.cover(7, 5, 1.0, &projection);
         assert_eq!(canvas.image().pixel(7, 5), [9, 9, 9, 255]);
-    }
-
-    #[test]
-    fn smudge_lays_the_colour_it_carries() {
-        let mut canvas = StrokeCanvas::new(halves(64));
-        let picked = canvas.average(5.0, 5.0, 3.0);
-        assert_eq!(picked, [255, 0, 0, 255]);
-        canvas.set_carried(picked);
-        canvas.cover(50, 5, 1.0, &brush(BrushKind::Smudge));
-        assert_eq!(canvas.image().pixel(50, 5), [255, 0, 0, 255]);
-        assert_eq!(
-            BrushKind::from_index(BrushKind::Clone.index()),
-            Some(BrushKind::Clone)
-        );
-        assert!(BrushKind::Blur.is_effect() && !BrushKind::Paint.is_effect());
     }
 }
 
@@ -611,6 +583,9 @@ pub(super) fn sized_on(view: &View, world: Vec3, world_radius: f32) -> Dab {
         world,
         radius: up.distance(screen),
         world_radius,
+        lean: Vec2::ZERO,
+        mirrored: false,
+        gone: 0.0,
     }
 }
 
@@ -812,38 +787,39 @@ fn blurring_along_a_seam_leaves_the_pieces_whole_and_apart() {
             _ => start.set_pixel(x, y, blue),
         }
     }
-    for kind in [BrushKind::Blur, BrushKind::Blend, BrushKind::Smudge] {
+    let dab = |canvas: &mut StrokeCanvas, kind: BrushKind, at: Vec2| {
         let brush = Brush {
             kind,
             flow: 1.0,
             hardness: 1.0,
+            radius: 14.0,
             ..Brush::default()
         };
+        let dab = crate::flat::FlatDab::at(at, 14.0);
+        crate::flat::paint_flat_dab(canvas, &surface, &[0], &brush, &dab);
+    };
+    for kind in [BrushKind::Blur, BrushKind::Blend, BrushKind::Smudge] {
         let mut image = start.clone();
         for _ in 0..5 {
             let mut canvas = StrokeCanvas::new(image);
             canvas.set_pieces(std::sync::Arc::clone(&map));
-            let picked = canvas.average(99.5, 120.0, 3.0);
-            canvas.set_carried(picked);
-            for i in 0..40 * 20u32 {
-                canvas.cover(85 + i % 15, 100 + i / 15, 1.0, &brush);
+            for i in 0..12 {
+                let i = i as f32;
+                dab(&mut canvas, kind, Vec2::new(90.0 + i * 2.0, 100.0 + i));
             }
             image = canvas.image().clone();
         }
         assert!(image == start, "{kind:?}: one colour stays as it is");
     }
     // What is see-through on the piece itself still blurs into the rest.
-    start.set_pixel(97, 120, [0; 4]);
+    for y in 118..123 {
+        start.set_pixel(97, y, [0; 4]);
+    }
     let mut canvas = StrokeCanvas::new(start);
     canvas.set_pieces(map);
-    let blur = Brush {
-        kind: BrushKind::Blur,
-        flow: 1.0,
-        ..Brush::default()
-    };
-    canvas.cover(98, 120, 1.0, &blur);
+    dab(&mut canvas, BrushKind::Blur, Vec2::new(98.0, 120.0));
     let edge = canvas.image().pixel(98, 120);
-    assert!((200..255).contains(&edge[3]), "{edge:?}");
+    assert!((100..255).contains(&edge[3]), "{edge:?}");
 }
 
 #[test]

@@ -83,6 +83,9 @@ fn dab(view: &View, world: Vec3, world_radius: f32) -> Dab {
         angle: 0.0,
         way: Vec3::ZERO,
         seed: 0,
+        lean: Vec2::ZERO,
+        mirrored: false,
+        gone: 0.0,
     }
 }
 
@@ -430,6 +433,8 @@ fn a_seam_blend_stroke_resizes_its_layer_as_a_picture() {
         fills: Vec::new(),
         tip: crate::tip::Tip::Round,
         alignment: crate::brush::Alignment::Camera,
+        grain: 0.0,
+        seed: 0,
     }));
     set.layers.push(layer);
     let bigger = crate::resize::resized(&set, SIZE * 2, &[]).unwrap();

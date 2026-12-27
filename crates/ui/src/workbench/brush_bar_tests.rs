@@ -99,9 +99,16 @@ fn saved_brushes_out_of_range_are_left_out() {
         flow_pressure: None,
         kind: 0,
         alignment: Some(paint::Alignment::Wrap.index()),
+        size_curve: Some(1),
+        flow_curve: None,
+        leaves_pressure: false,
     };
     let bad = BrushPreset {
         tip: 99,
+        ..good.clone()
+    };
+    let curve = BrushPreset {
+        size_curve: Some(9),
         ..good.clone()
     };
     let nan = BrushPreset {
@@ -111,9 +118,54 @@ fn saved_brushes_out_of_range_are_left_out() {
     let bench = super::Workbench::new(super::tests::info(), None).with_saved_brushes(vec![
         good.clone(),
         bad,
+        curve,
         nan,
     ]);
     assert_eq!(bench.saved_brushes(), [good]);
+}
+
+/// The painter's review (B25): a kept brush forgot its pressure curve, and
+/// taking up a brush from the shelf turned the pen's pressure back on.
+#[test]
+fn a_kept_brush_remembers_the_pen_and_the_built_in_ones_leave_it_alone() {
+    use crate::pen::Curve;
+    let mut harness = painting_the_cube();
+    let settings = &mut harness.state_mut().workbench.attributes.brush;
+    settings.size_pressure.on = false;
+    settings.flow_pressure.on = true;
+    settings.flow_pressure.least = 0.3;
+    settings.flow_pressure.curve = Curve::Firm;
+    let mine = BrushPreset::of("Mine", settings);
+    let before = (settings.size_pressure, settings.flow_pressure);
+    for brush in crate::brush_bar::built_in() {
+        brush.apply(settings);
+        assert_eq!((settings.size_pressure, settings.flow_pressure), before);
+        assert!(brush.matches(settings), "{}", brush.name);
+        assert!(!mine.matches(settings) || brush.name == "Hard round");
+    }
+    settings.size_pressure.on = true;
+    settings.flow_pressure.curve = Curve::Soft;
+    settings.flow_pressure.least = 0.0;
+    mine.apply(settings);
+    assert_eq!((settings.size_pressure, settings.flow_pressure), before);
+    assert!(mine.matches(settings));
+    // Two that differ only in the pen or the way they are laid aren't both
+    // lit up.
+    settings.flow_pressure.curve = Curve::Even;
+    assert!(!mine.matches(settings));
+    settings.flow_pressure.curve = Curve::Firm;
+    settings.brush.alignment = paint::Alignment::Planar;
+    assert!(!mine.matches(settings));
+    // One kept before curves were remembered takes any.
+    let old: BrushPreset = BrushPreset {
+        size_curve: None,
+        flow_curve: None,
+        ..mine.clone()
+    };
+    settings.flow_pressure.curve = Curve::Soft;
+    old.apply(settings);
+    assert_eq!(settings.flow_pressure.curve, Curve::Soft);
+    assert!(old.matches(settings));
 }
 
 #[test]

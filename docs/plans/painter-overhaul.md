@@ -9,8 +9,9 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | # | Round | Holds |
 |---|---|---|
 | 1 | Paint lands evenly on the model | Done, pull request 382: B1, B2, B7, B13, B14, B16, B23; decision 0333 |
-| 2 | True colours, and no lost paint | Built, pull request 383: R1 to R7, R10, R13, R15, R18, B19 to B22, B26; decisions 0334 to 0336 |
-| 3 | Strokes that follow the hand, mouse and pen | B3 to B6, B8 to B12, the other B findings; R8, R9, R11, R12, R14 and what is left of R; the heavy painting check's one missed limit |
+| 2 | True colours, and no lost paint | Done, pull request 383: R1 to R7, R10, R13, R15, R18, B19 to B22, B26; decisions 0334 to 0336 |
+| 3 | Strokes that follow the hand, mouse and pen | Built, pull request 384: B3 to B6, B8 to B12, B15, B17, B18, B24, B25; decision 0337 |
+| 3b | Quick strokes, big paintings | R8, R9, R11, R12, R14, R16, R17; the heavy painting check's one missed limit; the export's standard padding |
 | 4 | Layers, and hidden things made easy to find | M1, M8, M11 to M20 |
 | 5 | Versions of the unwrap and its paint | See below |
 | 6 | Change colours at the end | M2 |
@@ -39,9 +40,13 @@ His words: "If it's not added, I also want stencils, the option to save a painte
   - a version kept by itself each time the unwrap changes in a big way (unwrap, pack, layout tools), beside those taken by hand;
   - a version holds the painting as it looked then as well as the unwrap;
   - two versions side by side, with what changed marked, "so you can see how the unwrap changes what's painted and where it is".
-- **The name is Unwrap History**, not snapshots (his words, 26 December: "I wanna rework how the snapshots work, because the menus are confusing and also I like Unwrap History instead of snapshots"). A panel replaces the Snapshots menu: a list of versions, newest first, each with a small picture, a plain name ("Before Pack"), when, and whether it was made by itself or kept by him; choosing one shows it beside the unwrap now, side by side or on top, moved pieces outlined, a clicked piece lit in both; **Go back to this**, **Keep this one**. No Update button. A sketch was shown to him on 26 December: his answer decides before round 5 builds it.
+- **The name is Unwrap History**, not snapshots (his words, 26 December: "I wanna rework how the snapshots work, because the menus are confusing and also I like Unwrap History instead of snapshots"). A panel replaces the Snapshots menu: a list of versions, newest first, each with a small picture, a plain name ("Before Pack"), when, and whether it was made by itself or kept by him; choosing one shows it beside the unwrap now, side by side or on top, moved pieces outlined, a clicked piece lit in both; **Go back to this**, **Keep this one**. No Update button. A sketch was shown to him on 26 December. **Settled on 27 December:** Go back to this asks each time whether to bring back only the unwrap and keep today's paint, or the old painting too.
 - **The paint stays with its pieces.** "When you move tiles, the model isn't affected... better than destroying the painted model because you had to re-unwrap and reorganize." This exists (decisions 0189 and 0190); round 5 proves it holds for every way of changing the unwrap, says plainly when something couldn't be kept or a bake needs doing again, and mends what doesn't.
 - Saving a painted material for other models or as a tiling surface isn't wanted now: the saved material he meant is the version.
+
+## Export padding (27 December 2026)
+
+The standard padding round UV pieces in exported textures goes from 8 to 16 pixels, so seams stay closed from far away. He said yes on 27 December. A padding someone chose themselves stays. Goes with round 3's second pull request.
 
 ## Rules for every round
 
