@@ -228,7 +228,7 @@ impl Workbench {
         self.brushing.session.as_ref().is_some_and(|s| {
             self.attributes.brush.tool == PaintTool::Brush
                 && !s.painted
-                && s.record.tip.follows_stroke()
+                && s.record.brush().waits_for_a_way()
                 && s.last.distance(at) < A_WAY
         })
     }
@@ -276,6 +276,7 @@ impl Workbench {
         };
         settings.brush.grain = session.record.grain;
         settings.brush.seed = session.record.seed;
+        settings.brush.form = session.record.form;
         let from = session.last;
         // Laid on the surface or the texture, dabs are spaced along it
         // (decision 0333); seen from the camera, across the screen.
@@ -327,6 +328,8 @@ impl Workbench {
         // How the pen leans, as the stroke goes on screen (up on the
         // texture is up in the UV Editor).
         let on_screen = match session.place {
+            // A brush that doesn't turn lies across the view.
+            _ if settings.brush.form.turns == paint::Turns::Fixed => 0.0,
             StrokePlace::Model { .. } => session.angle,
             StrokePlace::Flat { .. } => -session.angle,
         };
@@ -360,6 +363,7 @@ impl Workbench {
         };
         settings.brush.grain = session.record.grain;
         settings.brush.seed = session.record.seed;
+        settings.brush.form = session.record.form;
         if !std::mem::take(&mut session.to_give) {
             return;
         }

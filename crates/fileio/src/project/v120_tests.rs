@@ -316,7 +316,7 @@ fn changed(
     change(&mut history);
     let mut bare = doc.clone();
     bare.execute(Command::SetVersions(Vec::new())).unwrap();
-    v120::with_history(bare, Some(history), 3, &kept)
+    v120::with_history(bare, Some(history), 3, &kept, &v122::Tips::default())
 }
 
 #[test]
@@ -407,7 +407,7 @@ fn flipped_bytes_in_a_history_never_crash_the_reader() {
         if let Some(tile) = kept.first_mut() {
             *tile = Arc::new(vec![next() as u8; next() % 200 + 1]);
         }
-        let Ok(doc) = v120::with_history(bare.clone(), Some(history), 0, &kept) else {
+        let Ok(doc) = v120::with_history(bare.clone(), Some(history), 0, &kept, &v122::Tips::default()) else {
             continue;
         };
         // What opened can be looked at, whatever is in it.

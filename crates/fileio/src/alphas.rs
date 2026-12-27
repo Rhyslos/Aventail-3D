@@ -65,6 +65,21 @@ pub fn read_alpha(bytes: &[u8], name: &str) -> Result<ReadAlpha, String> {
     Ok(ReadAlpha { alpha, packed })
 }
 
+/// `alpha` with its pixels packed as the library keeps them; `None` if that
+/// fails.
+pub fn packed(alpha: &Alpha) -> Option<ReadAlpha> {
+    let picture =
+        image::GrayImage::from_raw(alpha.width(), alpha.height(), alpha.values().to_vec())?;
+    let mut packed = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut packed, image::ImageFormat::Png)
+        .ok()?;
+    Some(ReadAlpha {
+        alpha: alpha.clone(),
+        packed: packed.into_inner(),
+    })
+}
+
 /// The alpha whose greyscale PNG is `packed` (as kept in the library),
 /// named `name`; refused when it is bigger than an alpha is kept.
 pub fn alpha_from_packed(packed: &[u8], name: &str) -> Result<Alpha, String> {

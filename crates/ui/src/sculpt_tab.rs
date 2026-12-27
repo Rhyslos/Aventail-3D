@@ -454,7 +454,7 @@ pub(crate) fn alpha_name(alpha: &Alpha) -> &str {
 }
 
 /// What an alpha is good for, in plain words.
-fn alpha_help(alpha: &Alpha) -> String {
+pub(crate) fn alpha_help(alpha: &Alpha) -> String {
     match alpha.made() {
         Some(kind) => tr(kind.explanation()).to_string(),
         None => crate::trf!("Your own alpha, {}", alpha.name()),
@@ -898,7 +898,7 @@ struct AlphaPictures(HashMap<u64, egui::TextureHandle>);
 const PICTURE_SIDE: usize = 92;
 
 /// The picture of `alpha` for the shelf: made once, then kept.
-fn alpha_picture(ctx: &egui::Context, alpha: &Alpha) -> egui::TextureId {
+pub(crate) fn alpha_picture(ctx: &egui::Context, alpha: &Alpha) -> egui::TextureId {
     let id = egui::Id::new("sculpt_alpha_pictures");
     let kept = ctx.data(|d| {
         d.get_temp::<AlphaPictures>(id)

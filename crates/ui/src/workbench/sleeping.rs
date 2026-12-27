@@ -97,8 +97,8 @@ impl Workbench {
         self.sleep();
         self.asleep = asleep;
         self.brushing.forget_pictures();
+        self.attributes.brush_pictures.forget();
         self.bakes.forget_pictures();
-        self.brush_bar.forget_pictures();
         self.paint_layers.forget_pictures();
         self.uv_editor.forget_pictures();
         self.material.forget_pictures();

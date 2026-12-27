@@ -17,6 +17,7 @@ mod own_layer;
 mod picking;
 mod seeing;
 mod shown;
+mod tips;
 
 pub(super) use following::Follow;
 pub(super) use on_the_model::view_of;
@@ -77,7 +78,7 @@ const LAYER_GONE: &str =
 
 /// How far a stroke goes, in points, before a tip that follows it knows
 /// which way it lies.
-const A_WAY: f32 = 3.0;
+pub(super) const A_WAY: f32 = 3.0;
 
 /// How much [ and ] change the brush's size.
 pub(super) const SIZE_STEP: f32 = 1.15;
@@ -144,6 +145,9 @@ pub(super) struct Brushing {
     pub(super) hand: Option<crate::PenState>,
     /// A pen's pressure through the system's touch events.
     pub(super) touch: Option<f32>,
+    /// Which way the mouse goes, for the outline of a brush that isn't round
+    /// (decision 0349).
+    heading: tips::Heading,
     /// Where the last stroke ended, for Shift + click lines: in a 3D view
     /// (screen points) or in the UV Editor (on the texture).
     last_end: Option<LastEnd>,
@@ -359,7 +363,7 @@ impl Ground {
         let scale = self.model.to_scale_rotation_translation().0;
         let scale = scale.abs().max_element().max(1e-6);
         let texel = texels.map_or(0.0, |t| 1.0 / t.max(1e-6));
-        paint::grain::width(radius / scale, texel / scale)
+        paint::grain::width(radius / scale, texel / scale) * settings.brush.form.grain.coarse
     }
 }
 
@@ -480,6 +484,7 @@ impl Workbench {
             let (hit, beside) = self.reach(drawing, &p.camera, p.size, p.at)?;
             Some((p, hit, beside))
         });
+        self.update_brush_shape();
         let settings = self.attributes.brush;
         let mut radius = settings.brush.radius;
         self.attributes.brush_target = Default::default();
@@ -644,7 +649,8 @@ impl Workbench {
                         size,
                         hardness,
                         flow,
-                    } => self.adjust_brush(size, hardness, flow),
+                        turn,
+                    } => self.adjust_brush((size, hardness, flow, turn)),
                     _ => {}
                 }
                 continue;
@@ -699,7 +705,8 @@ impl Workbench {
                     size,
                     hardness,
                     flow,
-                } => self.adjust_brush(size, hardness, flow),
+                    turn,
+                } => self.adjust_brush((size, hardness, flow, turn)),
                 BrushEvent::Pen(_) => {}
             }
         }
@@ -765,7 +772,8 @@ impl Workbench {
                     size,
                     hardness,
                     flow,
-                } => self.adjust_brush(size, hardness, flow),
+                    turn,
+                } => self.adjust_brush((size, hardness, flow, turn)),
                 BrushEvent::Pen(_) => {}
             }
         }
@@ -806,16 +814,6 @@ impl Workbench {
         }
         self.brushing.selecting = hands.selecting;
         self.attributes.picking = hands.picking;
-    }
-
-    /// A Ctrl + drag's change to the brush: its size times `size`, its
-    /// hardness and flow plus the others.
-    pub(super) fn adjust_brush(&mut self, size: f32, hardness: f32, flow: f32) {
-        let settings = &mut self.attributes.brush;
-        settings.scale_size(size);
-        settings.brush.hardness += hardness;
-        settings.brush.flow += flow;
-        settings.brush = settings.brush.clamped();
     }
 
     /// Paint mode's keys: 1 paint, 2 erase, 3 projection, 4 polygon fill,
@@ -1461,7 +1459,18 @@ impl Workbench {
                 channels.push((channel, canvas, value));
             }
         }
+        // The picture its tip is, for a brush; a fill has no tip.
+        let fills = self.attributes.brush.tool == PaintTool::Fill;
+        let picture = self.tip_picture().filter(|_| !fills);
+        for (_, canvas, _) in &mut channels {
+            canvas.set_tip(picture.clone());
+        }
+        if fills {
+            let filling = self.attributes.brush.filling();
+            (brush.tip, brush.form) = (filling.tip, filling.form);
+        }
         let mut canvas = StrokeCanvas::new(image);
+        canvas.set_tip(picture.clone());
         canvas.lock(locked);
         if matches!(
             brush.kind,
@@ -1538,6 +1547,8 @@ impl Workbench {
             0.0
         };
         let record = paint::StrokeRecord {
+            form: brush.form,
+            picture: picture.map(|p| Arc::clone(p.alpha())),
             grain,
             seed,
             locked,
@@ -1606,14 +1617,16 @@ fn flat_dabs(
     let radius = settings.flat_radius(*zoom, *units_per_uv, Some(size));
     let mut brush = settings.brush;
     brush.kind = session.kind;
+    let still = brush.form.turns == paint::Turns::Fixed;
     for &(spot, pressure) in spots {
         let uv = spot / *zoom + *away;
         let centre = Vec2::new(uv.x * size, (1.0 - uv.y) * size);
         let radius = radius * settings.size_pressure.share(pressure);
         let strength = settings.flow_pressure.share(pressure);
         brush.radius = radius * size;
-        // In texels, row 0 at the top: the other way up from the UVs.
-        let angle = -session.angle;
+        // In texels, row 0 at the top: the other way up from the UVs. A
+        // brush that doesn't turn lies across the texture.
+        let angle = if still { 0.0 } else { -session.angle };
         // The dab, then flipped left and right when mirroring (decision
         // 0187), its tip turned the mirrored way.
         let mut sides = vec![(uv, centre, angle)];
@@ -1661,9 +1674,7 @@ fn flat_dabs(
 /// or material there, once per drag (decision 0182). Whether it filled
 /// anything new.
 fn fill_at(session: &mut BrushSession, settings: &BrushSettings, at: Vec2) -> bool {
-    let mut brush = settings.brush;
-    brush.hardness = 1.0;
-    brush.flow = 1.0;
+    let brush = settings.filling();
     // The shapes and the triangle under `at` on each.
     let mut hits: Vec<(usize, Arc<PaintSurface>, Vec<u32>, usize)> = Vec::new();
     match &session.place {

@@ -40,7 +40,7 @@ use crate::components::ViewPointer;
 use crate::drawing::SceneSummary;
 use crate::selecting::{BRUSH_RADIUS, Gesture, SelectTool};
 use crate::theme;
-pub(crate) use brush::{BrushCapture, BrushEvent, PaintRing, SurfaceCircle, SurfaceGrid};
+pub(crate) use brush::{BrushCapture, BrushEvent, BrushShape, PaintRing, SurfaceCircle, SurfaceGrid};
 
 /// The picture projection paints, as laid over each view (decision 0186).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -773,6 +773,17 @@ impl ViewportPanel {
         };
         self.brush
             .capture(ui, response, pointer_at, &mut self.brush_events);
+    }
+
+    /// The brush's shape, if it isn't round, and how far it is turned
+    /// (decision 0349).
+    pub(crate) fn set_brush_shape(&mut self, shape: Option<BrushShape>, angle: f32) {
+        self.brush.set_shape(shape, angle);
+    }
+
+    /// Whether a Ctrl + drag is changing the brush.
+    pub(crate) fn adjusting_brush(&self) -> bool {
+        self.brush.adjusting()
     }
 
     /// Draws the brush this far from the pointer, in points: smoothing

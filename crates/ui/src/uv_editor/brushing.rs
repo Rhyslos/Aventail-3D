@@ -1,7 +1,7 @@
 //! The paint brush in the UV Editor ([decision 0180](../../../../docs/decisions/0180-painting-in-the-uv-editor.md)):
 //! in Paint mode the editor takes the same brush as the 3D view, with the
 //! same controls (a left drag paints, Ctrl + right drag changes the size
-//! and hardness, Ctrl + left drag the flow). Its strokes go to the
+//! and hardness, Ctrl + left drag the flow or its angle). Its strokes go to the
 //! workbench as places on the texture; the workbench paints them flat.
 
 use super::UvEditor;
@@ -65,6 +65,21 @@ impl UvEditor {
             self.use_brush(ui, &response, rect);
             self.brush.read_early = true;
         }
+    }
+
+    /// The brush's shape, if it isn't round, and how far it is turned
+    /// (decision 0349).
+    pub(crate) fn set_brush_shape(
+        &mut self,
+        shape: Option<crate::viewport::BrushShape>,
+        angle: f32,
+    ) {
+        self.brush.capture.set_shape(shape, angle);
+    }
+
+    /// Whether a Ctrl + drag is changing the brush.
+    pub(crate) fn adjusting_brush(&self) -> bool {
+        self.brush.capture.adjusting()
     }
 
     /// Draws the brush this far from the pointer, in points: smoothing

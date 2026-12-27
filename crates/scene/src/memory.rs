@@ -583,7 +583,7 @@ fn stroke_size(stroke: &paint::StrokeRecord) -> usize {
 struct PaintParts {
     /// Tiles (layers' and masks'), each `TILE_BYTES`.
     tiles: std::collections::HashSet<usize>,
-    /// Stroke records and their sizes.
+    /// Stroke records and their tips' pictures, with their sizes.
     strokes: std::collections::HashMap<usize, usize>,
     /// The layers' own sizes and names.
     layers: usize,
@@ -630,6 +630,13 @@ impl PaintParts {
         for stroke in strokes {
             self.strokes
                 .insert(std::sync::Arc::as_ptr(stroke) as usize, stroke_size(stroke));
+            // (One picture for all the strokes painted with it.)
+            if let Some(picture) = &stroke.picture {
+                self.strokes.insert(
+                    std::sync::Arc::as_ptr(picture) as usize,
+                    picture.memory_size(),
+                );
+            }
         }
     }
 

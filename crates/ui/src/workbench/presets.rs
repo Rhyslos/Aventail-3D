@@ -30,7 +30,17 @@ impl Workbench {
                 if self.saved_brushes.is_empty() {
                     return None;
                 }
-                Preset::Brushes(self.saved_brushes.iter().map(recipe_of).collect())
+                // Their own pictures come along, for another computer.
+                let own = self.attributes.sculpt.own_alphas.as_deref();
+                let own = own.unwrap_or_default();
+                let used = |a: &&std::sync::Arc<sculpt::Alpha>| {
+                    let this = Some(fileio::preset::TipRef::of(a));
+                    a.made().is_none() && self.saved_brushes.iter().any(|b| b.picture == this)
+                };
+                Preset::Brushes {
+                    brushes: self.saved_brushes.iter().map(recipe_of).collect(),
+                    pictures: own.iter().filter(used).cloned().collect(),
+                }
             }
             PresetKind::Style => {
                 let material = self.paint_layers.material(&self.document)?;
@@ -57,7 +67,7 @@ impl Workbench {
         };
         let name = match &preset {
             Preset::Style { name, .. } | Preset::Material { name, .. } => name.clone(),
-            Preset::Brushes(_) => kind.fallback_name().to_string(),
+            Preset::Brushes { .. } => kind.fallback_name().to_string(),
         };
         Some((name, fileio::preset::write_preset(&preset)))
     }
@@ -83,7 +93,10 @@ impl Workbench {
         };
         let file = super::files::file_name(path);
         match preset {
-            Preset::Brushes(brushes) => {
+            Preset::Brushes { brushes, pictures } => {
+                for picture in pictures {
+                    self.take_in_picture(&picture);
+                }
                 let mut added = 0;
                 for brush in brushes {
                     let preset = brush_of(brush);
@@ -220,6 +233,8 @@ fn recipe_of(brush: &crate::brush_bar::BrushPreset) -> BrushRecipe {
         alignment: brush.alignment,
         size_curve: brush.size_curve,
         flow_curve: brush.flow_curve,
+        form: brush.form,
+        picture: brush.picture,
     }
 }
 
@@ -237,6 +252,8 @@ fn brush_of(recipe: BrushRecipe) -> crate::brush_bar::BrushPreset {
         alignment: recipe.alignment,
         size_curve: recipe.size_curve,
         flow_curve: recipe.flow_curve,
+        form: recipe.form,
+        picture: recipe.picture,
         leaves_pressure: false,
     }
 }

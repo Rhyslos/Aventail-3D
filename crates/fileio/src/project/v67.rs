@@ -5,6 +5,7 @@
 //! stroke (`v65::StrokeV65::fills`). Files before version 67 hold neither.
 
 use super::v1::Problem;
+use super::v122::Tips;
 use super::v64::{TileV64, image_from, tiles_of};
 use crate::limits::Bounded;
 use paint::Mask;
@@ -38,12 +39,12 @@ pub(crate) fn mask_of(mask: &Mask) -> MaskV67 {
 }
 
 /// The stored mask of a texture set `size` pixels across, checked.
-pub(crate) fn mask_from(stored: MaskV67, size: u32) -> Result<Mask, Problem> {
+pub(crate) fn mask_from(stored: MaskV67, size: u32, tips: &Tips) -> Result<Mask, Problem> {
     Ok(Mask {
         image: image_from(stored.tiles, size)?,
         white: stored.white,
         inverted: stored.inverted,
-        strokes: super::v65::strokes_from(stored.strokes)?,
+        strokes: super::v65::strokes_from(stored.strokes, tips)?,
         smart: stored.smart.map(super::v73::smart_from).transpose()?,
     })
 }

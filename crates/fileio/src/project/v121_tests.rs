@@ -130,7 +130,7 @@ fn a_version_120_file_opens_with_no_colour_changes() {
 fn read(change: impl FnOnce(&mut v64::LayerV64)) -> Result<Layer, v1::Problem> {
     let mut stored = v64::layer_of(&Layer::change("Change", settings()));
     change(&mut stored);
-    v64::layer_from(stored, 64, 0)
+    v64::layer_from(stored, (64, &v122::Tips::default()), 0)
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn fuzz_changed_bytes_open_or_are_refused() {
         let stored: Result<v64::LayerV64, _> = ciborium::from_reader(bytes.as_slice());
         if let Ok(layer) = stored.map_err(|_| ()).and_then(|s| {
             // (A layer that isn't sound is refused with its set.)
-            v64::layer_from(s, 64, 0).map_err(|_| ())
+            v64::layer_from(s, (64, &v122::Tips::default()), 0).map_err(|_| ())
         }) {
             opened += usize::from(layer.is_valid());
         }

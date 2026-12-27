@@ -8,6 +8,7 @@
 //! instead.
 
 use super::v1::Problem;
+use super::v122::Tips;
 use crate::limits::Bounded;
 use paint::{Blend, Content, Image, Layer, PaintStore, TILE_BYTES, TextureSet};
 use scene::Document;
@@ -285,6 +286,7 @@ pub(crate) fn layer_of(layer: &Layer) -> LayerV64 {
 pub(crate) fn with_paint(
     document: Document,
     stored: Option<PaintV64>,
+    tips: &Tips,
 ) -> Result<Document, Problem> {
     let Some(stored) = stored else {
         return Ok(document);
@@ -299,7 +301,7 @@ pub(crate) fn with_paint(
         out.realism = set.realism;
         out.glow_strength = set.glow_strength;
         for layer in set.layers {
-            out.layers.push(layer_from(layer, set.size, 0)?);
+            out.layers.push(layer_from(layer, (set.size, tips), 0)?);
         }
         if !out.is_valid() {
             return Err(damaged());
@@ -315,7 +317,11 @@ pub(crate) fn with_paint(
 /// A stored layer, checked: tiles out of place or twice, a fill, group or
 /// Colour change with tiles, a layer that is two of them, groups nested too deep, or an unknown blend mode, are
 /// refused.
-pub(crate) fn layer_from(layer: LayerV64, size: u32, depth: usize) -> Result<Layer, Problem> {
+pub(crate) fn layer_from(
+    layer: LayerV64,
+    (size, tips): (u32, &Tips),
+    depth: usize,
+) -> Result<Layer, Problem> {
     let damaged = || -> Problem { tr("its painted textures are damaged").into() };
     let blend = Blend::from_index(layer.blend).ok_or_else(|| -> Problem {
         tr(
@@ -345,7 +351,7 @@ pub(crate) fn layer_from(layer: LayerV64, size: u32, depth: usize) -> Result<Lay
             }
             let mut out = Vec::new();
             for child in children {
-                out.push(layer_from(child, size, depth + 1)?);
+                out.push(layer_from(child, (size, tips), depth + 1)?);
             }
             Content::Group(out)
         }
@@ -369,9 +375,9 @@ pub(crate) fn layer_from(layer: LayerV64, size: u32, depth: usize) -> Result<Lay
         content,
         mask: layer
             .mask
-            .map(|m| super::v67::mask_from(m, size))
+            .map(|m| super::v67::mask_from(m, size, tips))
             .transpose()?,
-        strokes: super::v65::strokes_from(layer.strokes)?,
+        strokes: super::v65::strokes_from(layer.strokes, tips)?,
         gradient: layer.gradient.map(super::v72::gradient_from).transpose()?,
         lighting: layer.lighting.map(super::v74::lighting_from).transpose()?,
         material: layer.material.map(super::v80::material_from).transpose()?,

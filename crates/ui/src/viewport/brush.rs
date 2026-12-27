@@ -6,7 +6,8 @@
 //!
 //! The controls are Substance Painter's (the project lead's choice):
 //! **Ctrl + right drag** changes the size (sideways) and the hardness (up
-//! and down); **Ctrl + left drag** changes the flow (sideways). Navigation
+//! and down); **Ctrl + left drag** changes the flow (sideways) or turns the
+//! brush (up and down, decision 0349), whichever way it sets off. Navigation
 //! keeps its own buttons (Alt + drag, right and middle drag in the
 //! schemes that use them).
 
@@ -44,6 +45,8 @@ pub(crate) enum BrushEvent<P = ViewPointer> {
         hardness: f32,
         /// Added to the flow.
         flow: f32,
+        /// Turned by this many degrees, anticlockwise.
+        turn: f32,
     },
 }
 
@@ -74,6 +77,22 @@ fn is_covered(ctx: &egui::Context, response: &Response, at: Pos2) -> bool {
 /// of its range, in points.
 const ADJUST_RANGE: f32 = 300.0;
 
+/// How far a Ctrl + left drag goes before it is told whether it changes the
+/// flow or turns the brush, in points.
+const SETS_OFF: f32 = 4.0;
+
+/// How many degrees the brush turns for each point it goes up or down.
+const TURN_A_POINT: f32 = 0.5;
+
+/// A brush that isn't round, as it is drawn on a flat view.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct BrushShape {
+    /// Its outline round its middle, in its radii.
+    pub(crate) outline: std::sync::Arc<Vec<glam::Vec2>>,
+    /// Whether it has a hard part to draw (a picture hasn't).
+    pub(crate) has_core: bool,
+}
+
 /// The brush's state in the views.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct BrushCapture {
@@ -89,6 +108,13 @@ pub(crate) struct BrushCapture {
     pulled: Vec2,
     /// Where an adjustment began, to draw the brush there.
     adjust_origin: Option<Pos2>,
+    /// Whether the Ctrl + left drag under way turns the brush, once it has
+    /// set off.
+    turning: Option<bool>,
+    /// The brush's shape, if it isn't round.
+    shape: Option<BrushShape>,
+    /// How far it is turned, in degrees, to say while it is being turned.
+    angle: f32,
     /// Whether a Ctrl + left drag strokes (Sculpt mode inverts the brush
     /// with Ctrl, decision 0304) instead of changing the flow.
     ctrl_strokes: bool,
@@ -98,6 +124,12 @@ impl BrushCapture {
     /// Lets a Ctrl + left drag stroke (Sculpt mode) or change the flow.
     pub(crate) fn set_ctrl_strokes(&mut self, on: bool) {
         self.ctrl_strokes = on;
+    }
+
+    /// The brush's shape, if it isn't round, and how far it is turned.
+    pub(crate) fn set_shape(&mut self, shape: Option<BrushShape>, angle: f32) {
+        self.shape = shape;
+        self.angle = angle;
     }
 
     /// Draws the brush `pulled` points from the pointer, on the string
@@ -164,22 +196,40 @@ impl BrushCapture {
             if let Some(at) = ui.input(|i| i.pointer.press_origin()) {
                 self.adjusting = Some((button, at));
                 self.adjust_origin = Some(at);
+                self.turning = None;
             }
         }
         if let Some((button, last)) = self.adjusting {
             match response.interact_pointer_pos() {
                 Some(now) if response.dragged_by(button) => {
                     let d = now - last;
+                    // Either the flow or the turn, by which way the drag
+                    // set off: a brush turned mustn't lose its flow.
+                    if self.turning.is_none() {
+                        let gone = now - self.adjust_origin.unwrap_or(last);
+                        if button == PointerButton::Primary && gone.length() < SETS_OFF {
+                            return;
+                        }
+                        self.turning = Some(gone.y.abs() > gone.x.abs());
+                    }
                     let event = match button {
                         PointerButton::Secondary => BrushEvent::Adjust {
                             size: (d.x / 150.0).exp(),
                             hardness: -d.y / ADJUST_RANGE,
                             flow: 0.0,
+                            turn: 0.0,
+                        },
+                        _ if self.turning == Some(true) => BrushEvent::Adjust {
+                            size: 1.0,
+                            hardness: 0.0,
+                            flow: 0.0,
+                            turn: -d.y * TURN_A_POINT,
                         },
                         _ => BrushEvent::Adjust {
                             size: 1.0,
                             hardness: 0.0,
                             flow: d.x / ADJUST_RANGE,
+                            turn: 0.0,
                         },
                     };
                     if d != egui::Vec2::ZERO {
@@ -190,6 +240,7 @@ impl BrushCapture {
                 _ => {
                     self.adjusting = None;
                     self.adjust_origin = None;
+                    self.turning = None;
                 }
             }
             return;
@@ -238,6 +289,15 @@ impl BrushCapture {
             }
             return;
         }
+        if self.turning == Some(true) && matches!(self.adjusting, Some((PointerButton::Primary, _)))
+        {
+            self.say_the_angle(&painter, at, radius);
+        }
+        if let Some(shape) = &self.shape {
+            shape.paint(&painter, at, radius, hardness);
+            painter.circle_filled(at, 1.0, light);
+            return;
+        }
         painter.circle_stroke(
             at,
             radius + 1.0,
@@ -253,6 +313,74 @@ impl BrushCapture {
             );
         }
         painter.circle_filled(at, 1.0, light);
+    }
+}
+
+impl BrushCapture {
+    /// Writes how far the brush is turned beside it, drawn at `at` with
+    /// `radius`, while it is being turned.
+    fn say_the_angle(&self, painter: &egui::Painter, at: Pos2, radius: f32) {
+        let text = angle_text(self.angle);
+        let place = at + egui::vec2(radius.min(160.0) * 1.1 + 14.0, 0.0);
+        let galley = painter.layout_no_wrap(
+            text,
+            egui::FontId::proportional(14.0),
+            theme::TEXT_STRONG,
+        );
+        let mut area =
+            Rect::from_min_size(place - egui::vec2(0.0, galley.size().y * 0.5), galley.size());
+        // On the brush's other side where the view ends.
+        if area.right() + 8.0 > painter.clip_rect().right() {
+            area = area.translate(egui::vec2(
+                -2.0 * (place.x - at.x) - galley.size().x,
+                0.0,
+            ));
+        }
+        painter.rect_filled(area.expand2(egui::vec2(6.0, 3.0)), 4.0, theme::PALETTE);
+        painter.galley(area.min, galley, theme::TEXT_STRONG);
+    }
+}
+
+/// A brush's angle in words: "45°".
+pub(crate) fn angle_text(angle: f32) -> String {
+    // (Never "-0°".)
+    format!("{}°", angle.round() as i32)
+}
+
+impl BrushShape {
+    /// `brush`'s shape lying `angle` (radians) on a flat view, with its
+    /// tip's `picture`; `None` for a round one.
+    pub(crate) fn of(
+        brush: &paint::Brush,
+        angle: f32,
+        picture: Option<&paint::TipPicture>,
+    ) -> Option<Self> {
+        let outline = paint::form::flat_outline(brush, angle, picture)?;
+        Some(Self {
+            outline: std::sync::Arc::new(outline),
+            has_core: brush.tip != paint::Tip::Picture,
+        })
+    }
+
+    /// Draws the outline at `at`, `radius` points across, with where its
+    /// hard part ends.
+    fn paint(&self, painter: &egui::Painter, at: Pos2, radius: f32, hardness: f32) {
+        let line = |share: f32| -> Vec<Pos2> {
+            (self.outline.iter())
+                .map(|p| at + egui::vec2(p.x, p.y) * radius * share)
+                .collect()
+        };
+        for (width, colour) in [
+            (3.0, Color32::from_black_alpha(130)),
+            (1.0, Color32::from_white_alpha(220)),
+        ] {
+            painter.add(egui::Shape::line(line(1.0), Stroke::new(width, colour)));
+        }
+        let inner = radius * hardness.clamp(0.0, 1.0);
+        if self.has_core && inner > 2.0 && inner < radius - 2.0 {
+            let stroke = Stroke::new(1.0, theme::TEXT_WEAK.gamma_multiply(0.8));
+            painter.add(egui::Shape::line(line(hardness), stroke));
+        }
     }
 }
 

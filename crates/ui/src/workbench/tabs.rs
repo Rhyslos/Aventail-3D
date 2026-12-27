@@ -268,7 +268,10 @@ impl TabViewer for PanelViewer<'_> {
                             self.colours_tab(ui);
                             return;
                         }
-                        ShelfTab::Materials | ShelfTab::SmartMasks | ShelfTab::Stencils => {
+                        ShelfTab::Tips
+                        | ShelfTab::Materials
+                        | ShelfTab::SmartMasks
+                        | ShelfTab::Stencils => {
                             self.shelf_cards_tab(ui);
                             return;
                         }
@@ -278,6 +281,10 @@ impl TabViewer for PanelViewer<'_> {
                         ui,
                         &mut self.attributes.brush,
                         self.saved_brushes,
+                        (
+                            &mut self.attributes.brush_pictures,
+                            (self.attributes.sculpt.own_alphas.as_deref()).unwrap_or_default(),
+                        ),
                         |ui| crate::colour_shelf::tabs(ui, tab),
                     );
                     match change {
@@ -421,6 +428,12 @@ impl PanelViewer<'_> {
                     self.paint_layers
                         .apply_shelf(ui.ctx(), self.document, ask, self.note);
                 }
+            }
+            ShelfTab::Tips => {
+                let attributes = &mut *self.attributes;
+                shelf_cards::tips(ui, &mut attributes.brush, &mut attributes.sculpt, |ui| {
+                    crate::colour_shelf::tabs(ui, tab)
+                });
             }
             ShelfTab::Stencils => {
                 let attributes = &mut *self.attributes;
