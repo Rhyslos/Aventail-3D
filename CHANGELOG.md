@@ -23,9 +23,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Quick strokes, big paintings** (the texture painter's overhaul, milestone 3's second half; [decision 0338](docs/decisions/0338-quick-strokes-big-paintings.md)):
   - **Painting on a low layer is as quick as on the top one.** With 20 layers on a 4096 texture, each move of the brush could take up to a second, and so could undo.
   - **A stroke with a huge brush** no longer shows the whole painting blurred for a moment, and no longer stutters as it starts.
-  - **Dense shapes start a stroke sooner**, and the brush keeps up in the UV Editor on them.
+  - **Dense shapes start a stroke a little sooner**, and painting on them in the UV Editor is four times quicker.
   - **Long projects stay quick:** painting no longer gets slower with every stroke you have ever made.
-  - **Much less memory** on big textures with many layers.
+  - **The memory kept for quick mixing has a limit**; on big textures with many layers it used to grow without end.
   - **Many see-through layers show their exact colour.** Each was rounded on its own, which could put the sum up to 5 levels (of 255) off. Paintings with several see-through layers may change by a level or so, in the views and in exports.
   - **A new texture size** stops when you press **Stop**, shows how far it is, and is quicker.
 - **Exported textures spread their colours 16 pixels past the UV pieces** as standard instead of 8 ([decision 0339](docs/decisions/0339-more-padding-in-exports.md)), so small things far away show no lines along their seams in a game. It never runs into a neighbouring piece, and exporting textures is quicker than before. **If you have used the app before, your 8 is kept:** change **Padding** in the Export window to 16.
