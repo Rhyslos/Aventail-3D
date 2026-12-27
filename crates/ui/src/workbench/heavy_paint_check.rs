@@ -716,9 +716,10 @@ fn versions_of_a_finished_painting_are_kept_beside_the_work() {
 }
 
 /// Pictures as tips and dabs that vary on a big painting (decision 0349): a
-/// 200-point leaf, and leaves of 60 points scattered two widths wide, and
-/// growing from the stroke, in colours of their own, beside the round brush of the same size. Prints a
-/// table and fails if a target is missed.
+/// 200-point leaf, and leaves of 60 points in colours of their own, scattered
+/// two widths wide and growing from the stroke (decision 0351), beside the
+/// round brush of the same size. Prints a table and fails if a target is
+/// missed.
 #[test]
 #[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
 fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
