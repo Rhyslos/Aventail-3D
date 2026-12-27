@@ -2054,6 +2054,8 @@ mod uv_sets_tests;
 mod uv_texture;
 pub use recipes::AppRecipe;
 #[cfg(test)]
+mod growing_tests;
+#[cfg(test)]
 mod line_tests;
 mod seam_preferences;
 mod seam_tools;

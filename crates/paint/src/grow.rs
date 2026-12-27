@@ -228,9 +228,7 @@ impl Brush {
             Sprout::None => return by,
             Sprout::Left => lean + varies,
             Sprout::Right => -lean + varies,
-            Sprout::Over => {
-                (hash(self.seed ^ 0x746F_7021, dab) * 2.0 - 1.0) * A_LITTLE + varies
-            }
+            Sprout::Over => (hash(self.seed ^ 0x746F_7021, dab) * 2.0 - 1.0) * A_LITTLE + varies,
             Sprout::End => 0.0,
         };
         let turn = points - self.foot.turned;

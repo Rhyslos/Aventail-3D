@@ -152,10 +152,7 @@ fn one_on_top_is_laid_once_those_under_it_are_and_nothing_changes_after() {
     let mut laid = Vec::new();
     (0..5).for_each(|n| order.found(&plain, n, &mut laid));
     order.end(None, &mut laid);
-    assert_eq!(
-        laid,
-        (0..5).map(|n| (n, Sprout::None)).collect::<Vec<_>>()
-    );
+    assert_eq!(laid, (0..5).map(|n| (n, Sprout::None)).collect::<Vec<_>>());
 }
 
 /// Where the foot of a dab lies, from the stroke, along it and down across
@@ -310,7 +307,10 @@ fn painted_places(canvas: &StrokeCanvas, surface: &PaintSurface) -> Vec<Vec3> {
             if image.pixel(x, y)[3] < 128 {
                 continue;
             }
-            let uv = Vec2::new((x as f32 + 0.5) / n as f32, 1.0 - (y as f32 + 0.5) / n as f32);
+            let uv = Vec2::new(
+                (x as f32 + 0.5) / n as f32,
+                1.0 - (y as f32 + 0.5) / n as f32,
+            );
             let Some(i) = crate::flat::triangle_at(surface, uv) else {
                 continue;
             };
@@ -349,7 +349,12 @@ fn a_leaf_on_a_shape_begins_at_the_stroke_and_leans_its_way() {
                 let mut canvas = StrokeCanvas::new(Image::new(1024).unwrap());
                 canvas.set_laying(Laying::Fine, 3);
                 canvas.set_tip(Some(leaf()));
-                dabs(&mut canvas, (&surface, &view), &brush, &[(at, way, sprout, false)]);
+                dabs(
+                    &mut canvas,
+                    (&surface, &view),
+                    &brush,
+                    &[(at, way, sprout, false)],
+                );
                 let places = painted_places(&canvas, &surface);
                 let what = format!("{alignment:?} {way} {sprout:?}");
                 assert!(places.len() > 300, "{what}: {}", places.len());
@@ -364,7 +369,10 @@ fn a_leaf_on_a_shape_begins_at_the_stroke_and_leans_its_way() {
                     assert!((6.0..13.0).contains(&out), "{what}: {out} out");
                 }
                 // Nothing behind its foot.
-                let behind = places.iter().map(|p| (*p - at).dot(way)).fold(1e9, f32::min);
+                let behind = places
+                    .iter()
+                    .map(|p| (*p - at).dot(way))
+                    .fold(1e9, f32::min);
                 assert!(behind > -2.0, "{what}: {behind}");
             }
         }
@@ -390,7 +398,12 @@ fn leaves_grow_over_an_edge_with_their_feet_on_the_stroke() {
     let mut canvas = StrokeCanvas::new(Image::new(1024).unwrap());
     canvas.set_laying(Laying::Fine, 3);
     canvas.set_tip(Some(leaf()));
-    dabs(&mut canvas, (&surface, &view), &through, &[(at, up, Sprout::Right, false)]);
+    dabs(
+        &mut canvas,
+        (&surface, &view),
+        &through,
+        &[(at, up, Sprout::Right, false)],
+    );
     let places = painted_places(&canvas, &surface);
     let near = places.iter().map(|p| p.distance(at)).fold(1e9, f32::min);
     assert!(near < 0.5, "{near}");
@@ -490,7 +503,10 @@ fn gaps_vary_along_the_stroke_and_the_same_way_however_it_is_cut_up() {
     let gaps: Vec<f32> = whole.windows(2).map(|p| p[1].x - p[0].x).collect();
     let least = gaps.iter().copied().fold(f32::MAX, f32::min);
     let most = gaps.iter().copied().fold(0.0, f32::max);
-    assert!((2.3..6.0).contains(&least) && (18.0..21.7).contains(&most), "{least} {most}");
+    assert!(
+        (2.3..6.0).contains(&least) && (18.0..21.7).contains(&most),
+        "{least} {most}"
+    );
     assert!(whole.iter().all(|p| p.y == 7.0), "never off it");
     for (a, b) in whole.iter().zip(line(37)) {
         assert!(a.distance(b) < 0.05, "{a} {b}");

@@ -201,6 +201,43 @@ fn a_brush_brings_its_form_and_its_picture() {
 }
 
 #[test]
+fn a_brush_that_grows_is_kept_and_refused_by_older_apps() {
+    let (mut brush, own) = formed();
+    let grow = paint::Grow {
+        side: paint::Side::Right,
+        lean: 35.0,
+        over: 0.5,
+    };
+    let mut form = brush.form.unwrap().form().unwrap();
+    form.grow = Some(grow);
+    brush.form = Some(BrushForm::of(&form));
+    let preset = Preset::Brushes {
+        brushes: vec![brush],
+        pictures: vec![own],
+    };
+    let text = write_preset(&preset);
+    assert!(text.contains("\"format\": 4"));
+    let read = read_preset(text.as_bytes(), 256).unwrap();
+    assert_eq!(read, preset);
+    let Preset::Brushes { brushes, .. } = read else {
+        panic!("brushes");
+    };
+    let back = brushes[0].form.unwrap().form().unwrap();
+    assert_eq!(back.grow, Some(grow));
+    // A side no version knows, or a lean out of range: no form.
+    for (was, bad) in [
+        ("\"side\": 2", "\"side\": 9"),
+        ("\"lean\": 35.0", "\"lean\": 350.0"),
+    ] {
+        let changed = text.replace(was, bad);
+        assert_ne!(changed, text);
+        if let Ok(Preset::Brushes { brushes, .. }) = read_preset(changed.as_bytes(), 256) {
+            assert!(brushes[0].form.unwrap().form().is_none(), "{bad}");
+        }
+    }
+}
+
+#[test]
 fn a_damaged_or_huge_picture_in_a_brush_file_is_refused() {
     let (brush, own) = formed();
     let text = write_preset(&Preset::Brushes {
