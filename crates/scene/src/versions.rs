@@ -16,11 +16,12 @@
 //! Versions share what they hold with the scene until it is put away on
 //! another thread ([`UvVersion::put_away`]), so keeping one takes no time.
 
-use crate::{ObjectId, ObjectKind, Operation, Scene, TextureSet};
+use crate::{ObjectId, ObjectKind, Operation, Scene};
 use mesh::Mesh;
 use mesh::kept::{FlatShape, KeptShape, same_faces};
 use mesh::uv_sets::{SetChange, active_name};
 use mesh::uvs::UvLayout;
+use paint::TextureSet;
 use paint::kept::{KeptPaint, Packed};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;

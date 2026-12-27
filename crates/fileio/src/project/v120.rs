@@ -248,7 +248,7 @@ fn own_strokes(document: &Document) -> Vec<Arc<StrokeRecord>> {
         for layer in layers {
             out.extend(layer.strokes.iter().cloned());
             out.extend(layer.mask.iter().flat_map(|m| m.strokes.iter().cloned()));
-            of(layer.children().unwrap_or_default(), out);
+            of(layer.children().map_or(&[], Vec::as_slice), out);
         }
     }
     let mut out = Vec::new();
@@ -308,7 +308,8 @@ impl Gathered {
         stroke_lists(&mut bare.layers, &mut lists);
         let mut strokes = Vec::new();
         for list in lists {
-            let numbers = std::mem::take(list).iter().map(|stroke| {
+            let own = std::mem::take(list);
+            let numbers = own.iter().map(|stroke| {
                 let next = (self.own_strokes + self.strokes.len()) as u32;
                 *self.known.entry(Arc::as_ptr(stroke)).or_insert_with(|| {
                     self.strokes.push(Arc::clone(stroke));

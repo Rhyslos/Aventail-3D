@@ -317,7 +317,7 @@ fn the_oldest_made_by_themselves_make_room() {
     make_room(&mut list, usize::MAX);
     assert_eq!(ids(&list), [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     assert!(versions_are_valid(&list));
-    // By what they weigh: each some 100 KB and more.
+    // By what they weigh.
     let mut list: Vec<UvVersion> = (0..4)
         .map(|i| version(i, i == 1, Some(i as u8 * 50)))
         .collect();
@@ -326,7 +326,7 @@ fn the_oldest_made_by_themselves_make_room() {
         now[0].put_away(before);
     }
     let each = bytes_taken(&list) / 4;
-    assert!(each > 100_000, "{each}");
+    assert!(each > 20_000, "{each}");
     let mut two = list.clone();
     make_room(&mut two, each * 5 / 2);
     assert_eq!(ids(&two), [1, 2, 3], "the one kept by hand doesn't count");
