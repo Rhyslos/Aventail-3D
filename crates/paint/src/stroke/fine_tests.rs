@@ -4,6 +4,7 @@
 use super::tests::{cube, front_view};
 use super::*;
 use crate::Tip;
+use crate::tip::TipDab;
 
 /// A stroke across the cube's front from `from` to `to` (world x and z),
 /// `radius` world units, on a texture `size` across.

@@ -809,13 +809,14 @@ mod tests {
 
     #[test]
     fn the_weave_fits_beside_itself() {
-        let weave = made(Made::Weave);
-        for v in [-0.9f32, -0.31, 0.12, 0.77] {
-            // As much at one side as just past the other.
-            let (left, right) = (weave.at(-0.999, v), weave.at(0.999, v));
-            assert!((left - right).abs() < 0.12, "{v}: {left} {right}");
-            let (low, high) = (weave.at(v, -0.999), weave.at(v, 0.999));
-            assert!((low - high).abs() < 0.12, "{v}: {low} {high}");
+        // Past one side it goes on as it began at the other.
+        for i in 0..200 {
+            let (x, y) = (i as f32 * 0.0097 - 0.95, i as f32 * 0.0061 - 0.7);
+            let here = Made::Weave.value(x, y);
+            for (across, up) in [(2.0, 0.0), (0.0, 2.0)] {
+                let next = Made::Weave.value(x + across, y + up);
+                assert!((here - next).abs() < 1e-3, "{x} {y}: {here} {next}");
+            }
         }
     }
 

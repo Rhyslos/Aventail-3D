@@ -16,7 +16,7 @@ use crate::brush::{Alignment, Brush, BrushKind, Laying};
 use crate::form::Stamp;
 use crate::image::Image;
 use crate::surface::PaintSurface;
-use crate::tip::{TipDab, TipTexel};
+use crate::tip::TipTexel;
 use crate::tip_picture::TipPicture;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use std::collections::BTreeSet;
@@ -498,16 +498,15 @@ impl Band<'_> {
         else {
             return;
         };
-        let cover = self.cover_of(tile);
+        let before = self.cover_of(tile)[at];
         let mut w = weight.min(1.0);
         let mut color = color;
         if self.tints.is_empty() || brush.kind != BrushKind::Paint {
-            if w <= cover[at] {
+            if w <= before {
                 return;
             }
         } else {
             // Dabs of different colours: the last lies on top.
-            let before = cover[at];
             let tints = self.tints[tile].get_or_insert_with(|| {
                 vec![[0.0; 3]; (crate::TILE * crate::TILE) as usize].into()
             });

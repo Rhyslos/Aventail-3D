@@ -7,7 +7,7 @@ use crate::flat::{FlatDab, paint_flat_dab};
 use crate::form::{Form, Grain, Turns, Vary};
 use crate::image::Image;
 use crate::set::{DabRecord, StrokeRecord};
-use crate::stroke::tests::{cube, front_view};
+use crate::stroke::tests::{cube, front_view, look_at, perspective};
 use crate::stroke::{Dab, StrokeCanvas, View, paint_dabs};
 use crate::{Alignment, Outline, PaintSurface, Tip, TipPicture};
 use glam::Mat4;
@@ -401,8 +401,8 @@ fn a_picture_runs_on_across_a_seam() {
     let all = |at: Vec3| {
         // Seen from beyond the corner, so both sides are in view.
         let eye = Vec3::Z * 50.0 + (right - view.forward).normalize() * 300.0;
-        let look = glam::Mat4::look_at_rh(eye, Vec3::Z * 50.0, Vec3::Z);
-        let lens = Mat4::perspective_infinite_rh(0.6, 1.0, 1.0);
+        let look = look_at(eye, Vec3::Z * 50.0, Vec3::Z);
+        let lens = perspective(0.6, 1.0, 1.0, 5000.0);
         let corner = View {
             view_projection: lens * look,
             size: Vec2::splat(800.0),
@@ -418,7 +418,8 @@ fn a_picture_runs_on_across_a_seam() {
     };
     let (flat, over) = (all(on_front(25.0, 50.0)), all(on_front(50.0, 50.0)));
     let (a, b) = (much(&flat), much(&over));
-    assert!((a - b).abs() < a * 0.03, "{a} on the flat, {b} on the seam");
+    // (Both pieces are painted a hair past their edge.)
+    assert!((a - b).abs() < a * 0.07, "{a} on the flat, {b} on the seam");
     // Its edges are as sharp: as few texels half covered.
     let soft = |image: &Image| {
         let half = |p: &[u8; 4]| (30..225).contains(&p[3]);

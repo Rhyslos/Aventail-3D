@@ -23,7 +23,7 @@ fn outline(kind: PrimitiveKind, degrees: f32, at: Vec3, radius: f32, by: Alignme
         dab: sized_on(&view, at, radius),
         laying: Laying::Along,
     };
-    Outline::of(&job, 1024, false)
+    Outline::of(&job, 1024, false, None)
 }
 
 /// How long `lines` are together.

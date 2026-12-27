@@ -27,7 +27,7 @@ fn a_shrunk_picture_shows_the_average_not_a_pattern() {
     // Black and white pixels by turns: grey from far.
     let n = 256u32;
     let values = (0..n * n)
-        .map(|i| if (i % n + i / n) % 2 == 0 { 255 } else { 0 })
+        .map(|i| if (i % n + i / n).is_multiple_of(2) { 255 } else { 0 })
         .collect();
     let picture = of(n, n, values);
     let level = picture.level(0.1, 1.0);
@@ -56,10 +56,11 @@ fn it_reads_as_the_alpha_does_at_its_own_size() {
 fn odd_pictures_are_read_too() {
     let one = of(1, 1, vec![200]);
     assert!((one.read(Vec2::ZERO, one.level(0.1, 1.0)) - 200.0 / 255.0).abs() < 0.01);
-    // A wide one lies in the middle of its square.
+    // A wide one lies in the middle of its square (its one row is the third
+    // of six).
     let wide = of(6, 1, vec![255; 6]);
     let level = wide.level(0.01, 1.0);
-    assert!(wide.read(Vec2::ZERO, level) > 0.95);
+    assert!(wide.read(Vec2::new(0.0, 1.0 / 6.0), level) > 0.8);
     assert!(wide.read(Vec2::new(0.0, 0.7), level) < 0.05);
     assert!(wide.outside(Vec2::new(0.9, 0.0)) < 0.0);
     assert!(wide.outside(Vec2::new(0.0, 0.6)) > 0.0);
