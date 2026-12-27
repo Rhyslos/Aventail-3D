@@ -62,8 +62,11 @@ pub fn stroke(
     };
     canvas.set_tip(picture.cloned());
     let (w, h) = (wide as f32, high as f32);
-    // Smaller for one whose dabs land beside the stroke, so they still show.
-    let radius = ((h * 0.3).min(w * 0.11) / (1.0 + brush.form.vary.place)).max(1.0);
+    // Smaller for one whose dabs land beside the stroke, so they still show,
+    // and larger for one that lays many of them smaller.
+    let vary = &brush.form.vary;
+    let room = (1.0 + 0.7 * vary.size) / (1.0 + vary.place);
+    let radius = ((h * 0.3).min(w * 0.11) * room).max(1.0);
     let brush = painting(brush, radius, canvas.image().size());
     let point = |t: f32| {
         let margin = radius * 1.1;

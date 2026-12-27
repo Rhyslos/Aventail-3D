@@ -643,25 +643,51 @@ fn threads(x: f32, y: f32) -> f32 {
 }
 
 fn splatter(x: f32, y: f32) -> f32 {
-    let p = Vec2::new(x, y);
-    // The splash's middle, its rim drawn out unevenly.
+    /// Where the drop landed, and which way it was thrown.
+    const DROP: Vec2 = Vec2::new(-0.24, -0.16);
+    const THROWN: f32 = 0.55;
+    let p = Vec2::new(x, y) - DROP;
+    // One uneven drop, its rim in a few long waves (short ones look like
+    // toes), drawn out the way it was thrown.
     let angle = p.to_angle();
-    let rim = 0.27
-        + 0.06 * (angle * 3.0 + 0.8).sin()
-        + 0.045 * (angle * 7.0 + 2.1).sin()
-        + 0.03 * (angle * 11.0).sin();
+    let rim = 0.225
+        + 0.045 * (angle - THROWN).cos()
+        + 0.026 * (angle * 2.0 + 0.9).sin()
+        + 0.017 * (angle * 3.0 + 2.4).sin()
+        + 0.007 * (angle * 5.0 + 0.4).sin();
     let mut off = p.length() - rim;
-    for i in 0..34 {
+    // Thin streaks out of it to that side, each drawn out to nothing.
+    for (turn, long, wide) in [
+        (-0.44, 0.46, 0.016),
+        (-0.12, 0.92, 0.026),
+        (0.03, 0.55, 0.014),
+        (0.36, 0.66, 0.019),
+    ] {
+        let way = Vec2::from_angle(THROWN + turn);
+        let along = p.dot(way);
+        let t = (along / long).clamp(0.0, 1.0);
+        let nearest = way * (t * long);
+        let streak = p.distance(nearest) - wide * (1.0 - t).powf(0.7) - 0.003;
+        // Run together with the drop where they leave it.
+        let near = (0.5 + 0.5 * (off - streak) / 0.035).clamp(0.0, 1.0);
+        off = off + (streak - off) * near - 0.035 * near * (1.0 - near);
+    }
+    // Specks further out, most to that side, a few big and many tiny.
+    for i in 0..110 {
         let of = |k: i32| hash(i, k, 61);
-        let way = of(1) * std::f32::consts::TAU;
-        let far = 0.33 + 0.55 * of(2);
-        let size = (0.085 * (1.0 - of(3)).powi(2) + 0.014) * (1.25 - far);
-        let at = Vec2::from_angle(way) * far;
-        // Longer the way it flew.
-        let d = p - at;
-        let along = d.dot(Vec2::from_angle(way));
-        let across = d.perp_dot(Vec2::from_angle(way));
-        off = off.min(Vec2::new(along / 1.5, across).length() - size);
+        let turn = 2.0 * of(1) - 1.0;
+        let way = Vec2::from_angle(THROWN + turn * turn.abs().sqrt() * std::f32::consts::PI);
+        let aside = turn.abs();
+        let far = 0.32 + (0.9 - 0.45 * aside) * of(2);
+        let size = 0.005 + 0.045 * of(3).powi(11) + 0.008 * of(4).powi(2);
+        // (None is cut off at the picture's edge.)
+        if (way * far + DROP).abs().max_element() > 0.9 {
+            continue;
+        }
+        let d = p - way * far;
+        // Longer the way it flew, each by its own share.
+        let long = 1.0 + 1.6 * of(5) * (1.0 - aside);
+        off = off.min(Vec2::new(d.dot(way) / long, d.perp_dot(way)).length() - size);
     }
     inside(off)
 }
