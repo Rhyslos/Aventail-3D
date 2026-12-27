@@ -54,15 +54,15 @@ pub(super) fn press(harness: &mut H, label: &str) {
     // (decision 0227): open it first.
     if harness.query_by_label(label).is_none()
         && harness
-            .query_by_label(crate::paint_layers::MORE_LABEL)
+            .query_by_label(crate::paint_layers::more_menu::MORE_LABEL)
             .is_some()
     {
         harness
-            .get_by_label(crate::paint_layers::MORE_LABEL)
+            .get_by_label(crate::paint_layers::more_menu::MORE_LABEL)
             .scroll_to_me();
         harness.run();
         harness
-            .get_by_label(crate::paint_layers::MORE_LABEL)
+            .get_by_label(crate::paint_layers::more_menu::MORE_LABEL)
             .click();
         harness.run();
     }

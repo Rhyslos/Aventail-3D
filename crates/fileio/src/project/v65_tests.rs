@@ -41,6 +41,7 @@ fn a_stroke() -> StrokeRecord {
         laying: paint::Laying::Straight,
         grain: 0.0,
         seed: 0,
+        locked: false,
     }
 }
 

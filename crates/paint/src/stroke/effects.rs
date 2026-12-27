@@ -441,14 +441,17 @@ impl Band<'_> {
         let Some((tile, i)) = self.place(at) else {
             return;
         };
+        let was = self.base.pixel(at.0, at.1);
+        let Some(base) = self.under(was) else {
+            return;
+        };
         let cover = self.cover_of(tile);
         if much <= cover[i] {
             return;
         }
         cover[i] = much;
-        let base = self.base.pixel(at.0, at.1);
         let to = premultiplied(base).lerp(soft, much * brush.flow.clamp(0.0, 1.0));
-        let to = settle(base, straight(to), self.noise(at));
+        let to = settle(was, self.kept(was, straight(to)), self.noise(at));
         self.set(tile, i, to);
     }
 
@@ -458,18 +461,21 @@ impl Band<'_> {
         let Some((tile, i)) = self.place(at) else {
             return;
         };
+        let now = self.tiles[tile].as_ref().map_or([0; 4], |t| {
+            [t[i * 4], t[i * 4 + 1], t[i * 4 + 2], t[i * 4 + 3]]
+        });
+        let Some(under) = self.under(now) else {
+            return;
+        };
         let cover = self.cover_of(tile);
         if cover[i] == number {
             return;
         }
         cover[i] = number;
-        let now = self.tiles[tile].as_ref().map_or([0; 4], |t| {
-            [t[i * 4], t[i * 4 + 1], t[i * 4 + 2], t[i * 4 + 3]]
-        });
-        let to = premultiplied(now).lerp(carried, much);
+        let to = premultiplied(under).lerp(carried, much);
         // (Dithered afresh each dab, or it would lean one way.)
         let noise = super::noise(self.noise(at), number as u32, 0);
-        self.set(tile, i, settle(now, straight(to), noise));
+        self.set(tile, i, settle(now, self.kept(now, straight(to)), noise));
     }
 }
 

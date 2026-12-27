@@ -373,10 +373,20 @@ impl Workbench {
                 self.note = None;
             }
         }
-        // (A smudge that hasn't gone anywhere hasn't changed anything.)
-        if session.kind == BrushKind::Smudge && !session.canvas.has_changed() {
+        // (A smudge that hasn't gone anywhere hasn't changed anything, nor
+        // has a stroke past the paint of a layer whose see-through part is
+        // locked.)
+        let unchanged = !session.canvas.has_changed()
+            && session.channels.iter().all(|(_, c, _)| !c.has_changed());
+        if unchanged && (session.kind == BrushKind::Smudge || session.record.locked) {
             session.painted = false;
+            if session.record.locked {
+                self.note = Some(super::shown::nothing_painted_there().to_string());
+            }
             return;
+        }
+        if self.note.as_deref() == Some(super::shown::nothing_painted_there()) {
+            self.note = None;
         }
         let label = session_label(session);
         let now = self.document.scene().paint().set(&session.material);

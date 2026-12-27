@@ -5,7 +5,8 @@
 
 use super::paint_layers_tests::{names, paint_front, painting_the_cube, press, set};
 use crate::layout;
-use crate::paint_layers::{MORE_LABEL, kind_text};
+use crate::paint_layers::kind_text;
+use crate::paint_layers::more_menu::MORE_LABEL;
 use crate::panel::Panel;
 use egui_dock::{DockState, NodeIndex};
 use egui_kittest::kittest::Queryable;

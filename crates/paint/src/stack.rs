@@ -169,21 +169,6 @@ impl TextureSet {
         self.insert_layer(copy, Some(path))
     }
 
-    /// Moves the layer at `path` one place up (`up`) or down among its
-    /// group's layers. Returns its new path.
-    pub fn move_layer(&mut self, path: &[usize], up: bool) -> Option<LayerPath> {
-        let (list, index) = self.siblings_mut(path)?;
-        let to = if up {
-            (index + 1 < list.len()).then_some(index + 1)?
-        } else {
-            index.checked_sub(1)?
-        };
-        list.swap(index, to);
-        let mut out = path.to_vec();
-        *out.last_mut()? = to;
-        Some(out)
-    }
-
     /// Puts the layer at `path` in a new group called `name`, in its
     /// place. Returns the group's path.
     pub fn group_layer(&mut self, path: &[usize], name: &str) -> Option<LayerPath> {
@@ -288,6 +273,7 @@ impl TextureSet {
         merged.blend = lower.blend;
         merged.clipped = lower.clipped;
         merged.visible = lower.visible;
+        merged.locked = lower.locked;
         list.remove(index);
         list[below] = merged;
         let mut out = path.to_vec();

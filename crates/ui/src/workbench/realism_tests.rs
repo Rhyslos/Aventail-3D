@@ -240,7 +240,7 @@ fn the_realism_masks_add_dirt_wear_and_rust_in_one_step_each() {
     }
     // Hand-painted sets don't offer them (in the ⋯ menu, decision 0227).
     let mut harness = painting_the_cube();
-    press(&mut harness, crate::paint_layers::MORE_LABEL);
+    press(&mut harness, crate::paint_layers::more_menu::MORE_LABEL);
     assert!(harness.query_by_label("+ Wear").is_none());
     assert!(
         harness.query_by_label("+ Gradient").is_some(),

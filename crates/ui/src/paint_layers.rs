@@ -2,17 +2,23 @@
 //! the layers of one material's texture set, top first as Substance
 //! Painter and other paint programs list them, and what can be done with
 //! them: add paint and fill layers and groups, show and hide, rename,
-//! reorder, set opacity and blend mode, clip to the layer below, merge
-//! down, group and ungroup, duplicate and delete; give a layer a mask,
-//! invert it and choose it to paint on (decision 0182).
+//! drag to reorder and into groups, set opacity and blend mode, clip to the
+//! layer below, lock the see-through part, show one alone, merge down,
+//! group and ungroup, duplicate, copy to another material and delete; give
+//! a layer a mask, invert it and choose it to paint on (decision 0182).
 //!
 //! Every change gives the material a new texture set through
 //! `Command::SetTextureSet`, one undo step each (a slider's drag is one).
 //! The chosen layer is where the brush paints.
 
+pub(crate) mod alone;
 pub(crate) mod bakes;
 pub(crate) mod channel_rows;
+mod copying;
+mod dragging;
 pub(crate) mod graph_rows;
+mod mask_row;
+pub(crate) mod more_menu;
 pub(crate) mod own_texture;
 pub(crate) mod presets;
 pub(crate) mod seam_rows;
@@ -37,9 +43,6 @@ pub(crate) const LAYER_LIST_LABEL: &str = crate::text!("Paint layer list");
 
 /// The switch that makes a fill layer lay its colour or not.
 pub(crate) const FILL_COLOUR_SWITCH: &str = crate::text!("Fill lays colour");
-
-/// The button under the list with everything else (decision 0227).
-pub(crate) const MORE_LABEL: &str = crate::text!("···");
 
 /// Merge keys of the panel's slider drags: apart from every other drag's.
 const PANEL_KEYS: u64 = 0x504C_4159_0000_0000;
@@ -69,10 +72,15 @@ pub(crate) struct PaintLayersPanel {
     /// Whether the chosen layer's mask is chosen, to paint on, rather
     /// than the layer.
     mask: bool,
-    /// Which toolbar buttons can be used, worked out for one layout of
-    /// layers and chosen layer: trying each on a copy of a big set every
-    /// frame is slow (decision 0188).
-    buttons: Option<(Vec<LayoutEntry>, LayerPath, Vec<bool>)>,
+    /// The one layer shown, if only one is (decision 0341).
+    alone: Option<alone::Alone>,
+    /// The layer being dragged in the list (decision 0340).
+    dragged: Option<dragging::Dragged>,
+    /// A layer to bring into sight in the list.
+    scroll_to: Option<LayerPath>,
+    /// + Picture… was clicked: the workbench asks for a file for this
+    /// material.
+    pub(crate) picture_asked: Option<String>,
     /// The Bakes section (decision 0192), filled in by the workbench.
     pub(crate) bakes: bakes::BakesSection,
     /// Materials whose gradient layers need making again (decision 0194):
@@ -123,43 +131,17 @@ pub(crate) struct PaintLayersPanel {
     footer_height: f32,
 }
 
-/// One layer's place and what the toolbar's buttons depend on: what it
-/// holds (paint, fill or group), whether it is clipped, whether it has
-/// a mask, whether it is shown.
-type LayoutEntry = (LayerPath, u8, bool, bool, bool);
-
 /// What the panel's parts (the list, the buttons under it and the
 /// chosen layer's settings) are drawn from this frame.
 struct Parts<'a> {
     set: &'a TextureSet,
-    shared: &'a Arc<TextureSet>,
     active: Option<&'a [usize]>,
     mask_chosen: bool,
     material: &'a str,
+    /// The project's other materials.
+    others: &'a [String],
     graphs: &'a matgraph::GraphStore,
     cards: &'a [crate::shelf_cards::GraphCard],
-}
-
-/// How `set`'s layers are laid out, for the toolbar.
-fn layout_of(set: &TextureSet) -> Vec<LayoutEntry> {
-    set.listed(true)
-        .into_iter()
-        .filter_map(|(path, _)| {
-            let layer = set.layer(&path)?;
-            let kind = match layer.content {
-                paint::Content::Paint(_) => 0,
-                paint::Content::Fill(_) => 1,
-                paint::Content::Group(_) => 2,
-            };
-            Some((
-                path,
-                kind,
-                layer.clipped,
-                layer.mask.is_some(),
-                layer.visible,
-            ))
-        })
-        .collect()
 }
 
 /// The undo steps for deleting a layer and removing a mask, from ··· or
@@ -204,6 +186,13 @@ enum Change {
         /// Whether a gradient layer is new or changed, to be made again.
         remake: bool,
     },
+    /// Put the layer at the path, as it was dragged or stepped, in its new
+    /// place, chosen.
+    Moved(TextureSet, LayerPath),
+    /// Copy the layer at the path to another material.
+    CopyTo(LayerPath, String),
+    /// Show only the layer at the path, or (`None`) all of them.
+    Alone(Option<LayerPath>),
     /// Choose a layer, or its mask (`true`).
     Choose(LayerPath, bool),
     /// Show another material.
@@ -240,6 +229,21 @@ impl PaintLayersPanel {
         }
         if self.material.as_deref() == Some(material) {
             self.material = Some(name.to_string());
+        }
+        if let Some(alone) = self.alone.as_mut().filter(|a| a.material == material) {
+            alone.material = name.to_string();
+        }
+    }
+
+    /// `material`'s paint has a copy of its own called `name`, painted from
+    /// now on: the same layer is chosen there, and shown alone if it was.
+    pub(crate) fn material_copied(&mut self, material: &str, name: &str) {
+        self.show_material(name);
+        if let Some(path) = self.active.get(material).cloned() {
+            self.active.insert(name.to_string(), path);
+        }
+        if let Some(alone) = self.alone.as_mut().filter(|a| a.material == material) {
+            alone.material = name.to_string();
         }
     }
 
@@ -382,6 +386,7 @@ impl PaintLayersPanel {
         // The project's graphs, for graph fills (decision 0261).
         let graphs = doc.scene().graphs().clone();
         let cards = crate::shelf_cards::graph_cards(doc);
+        let others = other_materials(doc, &material);
         material_row(ui, &materials, &material, &mut changes);
         if let Some(shared) = &self.shared
             && let Some(fix) = shared_note::show(ui, shared, &material)
@@ -389,6 +394,7 @@ impl PaintLayersPanel {
             self.shared_fix = Some(fix);
         }
         ui.add_space(4.0);
+        self.alone_row(ui, &material);
         if set.layers.is_empty()
             && let Some(start) = presets::start_row(ui)
         {
@@ -427,10 +433,10 @@ impl PaintLayersPanel {
         let room = ui.available_height() - self.footer_height;
         let parts = Parts {
             set,
-            shared: &shared,
             active: active.as_deref(),
             mask_chosen,
             material: &material,
+            others: &others,
             graphs: &graphs,
             cards: &cards,
         };
@@ -459,17 +465,29 @@ impl PaintLayersPanel {
         self.apply(ui.ctx(), doc, &material, changes, note);
     }
 
-    /// The layer list.
+    /// The layer list, and the layer dragged in it.
     fn list_part(&mut self, ui: &mut Ui, parts: &Parts<'_>, changes: &mut Vec<Change>) {
-        layer_list(
-            ui,
-            parts.set,
-            parts.active,
-            parts.mask_chosen,
-            &mut self.thumbs,
-            parts.material,
-            changes,
-        );
+        let look = ListLook {
+            active: parts.active,
+            mask_chosen: parts.mask_chosen,
+            alone: (self.alone.as_ref()).filter(|a| a.material == parts.material),
+            scroll_to: self.scroll_to.take(),
+        };
+        let (set, material) = (parts.set, parts.material);
+        let (rows, begun) = layer_list(ui, set, &look, &mut self.thumbs, material, changes);
+        if let Some(path) = begun {
+            self.begin_drag(material, set, &path);
+        }
+        if let Some((from, spot)) = self.follow_drag(ui, set, &rows) {
+            let mut set = set.clone();
+            if let Some(path) = set.move_to(&from, &spot) {
+                // Seen where it went, in a closed group too.
+                if let Some(group) = set.layer_mut(&path[..path.len() - 1]) {
+                    group.expanded = true;
+                }
+                changes.push(Change::Moved(set, path));
+            }
+        }
     }
 
     /// The buttons under the list, and the line under them; its height is
@@ -478,7 +496,7 @@ impl PaintLayersPanel {
         let top = ui.cursor().top();
         ui.add_space(4.0);
         // Under the list, as in the mockup (decision 0227).
-        if let Some(asked) = self.footer(ui, parts.shared, parts.active, parts.cards, changes) {
+        if let Some(asked) = self.footer(ui, parts, changes) {
             self.preset_asked = Some(asked);
         }
         ui.add_space(6.0);
@@ -533,17 +551,14 @@ impl PaintLayersPanel {
         // material, shared with another shape, goes to its own copy
         // (decision 0232).
         let mut material = material.to_string();
-        if changes.iter().any(|c| matches!(c, Change::Set { .. }))
+        if (changes.iter()).any(|c| matches!(c, Change::Set { .. } | Change::Moved(..)))
             && let [owner] = doc.selection().as_slice()
         {
             let owner = *owner;
             let key = OWN_KEY | doc.revision();
             let own = own_texture::own_if_shared(doc, owner, &material, key, note);
             if own != material {
-                self.show_material(&own);
-                if let Some(path) = self.active.get(&material).cloned() {
-                    self.active.insert(own.clone(), path);
-                }
+                self.material_copied(&material, &own);
                 material = own;
             }
         }
@@ -552,6 +567,27 @@ impl PaintLayersPanel {
             match change {
                 Change::Choose(path, mask) => self.choose(material, path, mask),
                 Change::Material(m) => self.material = Some(m),
+                Change::Alone(None) => self.show_all(),
+                Change::Alone(Some(path)) => {
+                    if let Some(set) = doc.scene().paint().set(material).cloned() {
+                        self.show_only(material, &path, &set);
+                        *note = self.alone.as_ref().map(|alone| {
+                            crate::trf!(
+                                "Only {} is shown. The other layers are as they were, and \
+                                 exports still have them.",
+                                alone.name
+                            )
+                        });
+                    }
+                }
+                Change::Moved(set, path) => {
+                    // What was painted on, the layer or its mask, still is.
+                    let mask = self.mask && set.layer(&path).is_some_and(|l| l.mask.is_some());
+                    self.choose(material, path.clone(), mask);
+                    self.scroll_to = Some(path);
+                    put_set(doc, material, set, (crate::text!("Move a paint layer"), None), note);
+                }
+                Change::CopyTo(path, to) => self.copy_layer(doc, (material, &path), &to, note),
                 Change::Set {
                     set,
                     label,
@@ -578,16 +614,10 @@ impl PaintLayersPanel {
                                 .layer(&path)
                                 .and_then(|l| l.mask.as_ref())
                                 .is_some_and(|m| m.smart.is_none());
+                        self.scroll_to = Some(path.clone());
                         self.choose(material, path, mask);
                     }
-                    let set = (!set.layers.is_empty() || set.realism).then_some(set);
-                    let command = Command::SetTextureSet {
-                        material: material.to_string(),
-                        set,
-                    };
-                    if let Err(why) = doc.execute_labelled(command, tr(label), key) {
-                        *note = Some(crate::trf!("Couldn't change the layers: {}.", why));
-                    }
+                    put_set(doc, material, set, (label, key), note);
                 }
             }
         }
@@ -602,23 +632,10 @@ impl PaintLayersPanel {
         ask: ShelfAsk,
         note: &mut Option<String>,
     ) {
-        let Some(material) = self.material(doc) else {
+        let Some((material, mut set, active)) = self.shown_set(doc) else {
             *note = Some(tr("Select an object to paint first.").to_string());
             return;
         };
-        let size = doc.scene().texture().size;
-        let Some(mut set) = doc
-            .scene()
-            .paint()
-            .set(&material)
-            .map(|s| (**s).clone())
-            .or_else(|| TextureSet::new(size))
-        else {
-            return;
-        };
-        let active = self
-            .active(&material, &set)
-            .or_else(|| set.listed(false).first().map(|(p, _)| p.clone()));
         let change = match ask {
             ShelfAsk::Material(kind) => {
                 let Some(image) = paint::Image::new(set.size) else {
@@ -696,406 +713,6 @@ impl PaintLayersPanel {
         }
     }
 
-    /// The buttons under the list (decision 0227): the paint, fill and
-    /// group adds, and ··· with the rest (the other kinds of layer, what
-    /// can be done to the chosen one, the realism channels and presets).
-    fn footer(
-        &mut self,
-        ui: &mut Ui,
-        shared: &Arc<TextureSet>,
-        active: Option<&[usize]>,
-        graphs: &[crate::shelf_cards::GraphCard],
-        out: &mut Vec<Change>,
-    ) -> Option<presets::PresetAsk> {
-        let set: &TextureSet = shared;
-        let mut asked = None;
-        ui.horizontal_wrapped(|ui| {
-            if let Some(image) = paint::Image::new(set.size) {
-                add_button(
-                    ui,
-                    set,
-                    active,
-                    out,
-                    crate::text!("+ Paint"),
-                    crate::text!("A new paint layer above the chosen one, to paint on"),
-                    crate::text!("Add a paint layer"),
-                    Layer::paint(tr("Paint"), image),
-                );
-            }
-            add_button(
-                ui,
-                set,
-                active,
-                out,
-                crate::text!("+ Fill"),
-                crate::text!(
-                    "A new fill layer above the chosen one: one colour everywhere. Clip it to \
-                     the layer below to colour only what that layer covers"
-                ),
-                crate::text!("Add a fill layer"),
-                Layer::fill(tr("Fill"), [128, 128, 128, 255]),
-            );
-            add_button(
-                ui,
-                set,
-                active,
-                out,
-                crate::text!("+ Group"),
-                crate::text!("A new empty group above the chosen layer"),
-                crate::text!("Add a paint layer group"),
-                Layer::group(tr("Group"), Vec::new()),
-            );
-            ui.menu_button(tr(MORE_LABEL), |ui| {
-                ui.set_min_width(220.0);
-                ui.label(egui::RichText::new(tr("Add")).small().color(theme::TEXT_WEAK));
-                    if let Some(image) = paint::Image::new(set.size) {
-                        let layer = presets::gradient_layer(image);
-                        add_button(
-                            ui,
-                            set,
-                            active,
-                            out,
-                            crate::text!("+ Gradient"),
-                            crate::text!(
-                                "A new gradient above the chosen layer: dark at the bottom of the object \
-                                 to light at the top, to give it form. Change its colours and direction \
-                                 in its settings"
-                            ),
-                            crate::text!("Add a gradient layer"),
-                            layer,
-                        );
-                    }
-                    if let Some(layer) = presets::light_and_shade(set.size) {
-                        add_button(
-                            ui,
-                            set,
-                            active,
-                            out,
-                            crate::text!("+ Light and shade"),
-                            crate::text!(
-                                "A new layer above the chosen one with soft light and shade from a sun: \
-                                 warm where the sun reaches, cool in the shade, as a start to paint \
-                                 over. Hide it with its eye to paint without lighting"
-                            ),
-                            crate::text!("Add a light and shade layer"),
-                            layer,
-                        );
-                    }
-                    if let Some(layer) = presets::edge_highlight(set.size) {
-                        add_button(
-                            ui,
-                            set,
-                            active,
-                            out,
-                            crate::text!("+ Edge highlight"),
-                            crate::text!(
-                                "A new layer above the chosen one that catches the light along the \
-                                 object's outer edges, as hand-painted textures do. Change its colour, \
-                                 and the edges' width and breakup in its smart mask"
-                            ),
-                            crate::text!("Add an edge highlight"),
-                            layer,
-                        );
-                    }
-                    if let Some(image) = paint::Image::new(set.size) {
-                        // Named by its kind, as from the shelf.
-                        let kind = paint::MaterialKind::Metal;
-                        let mut layer = Layer::paint(material_kind_name(kind), image);
-                        layer.material = Some(paint::MaterialFill::of(kind));
-                        add_button(
-                            ui,
-                            set,
-                            active,
-                            out,
-                            crate::text!("+ Material"),
-                            crate::text!(
-                                "A new material layer above the chosen one: brushed metal, wood, stone \
-                                 or a coat of paint, laid on from every side of the object so it needs \
-                                 no particular UVs. Choose which and its colours in its settings"
-                            ),
-                            crate::text!("Add a material layer"),
-                            layer,
-                        );
-                    }
-                    // A graph fill (decision 0261): one of the project's
-                    // material graphs, worked out on the model.
-                    ui.menu_button(tr(GRAPH_FILL_MENU), |ui| {
-                        ui.set_min_width(200.0);
-                        if graphs.is_empty() {
-                            ui.add_enabled(false, egui::Button::new(tr("No graphs yet")))
-                                .on_disabled_hover_text(tr(
-                                    "Make a material graph in the Material mode first (the \
-                                     palette's Material), then lay it on here",
-                                ));
-                        }
-                        for graph in graphs {
-                            let Some(layer) = graph_layer(&graph.name, graph.id, set.size) else {
-                                continue;
-                            };
-                            let hint = if graph.follows_model {
-                                tr("A new graph fill above the chosen layer, running this graph on the model: it follows the model's edges, crevices and the like")
-                            } else {
-                                tr("A new graph fill above the chosen layer, running this graph: its material laid over the object at its real-world size")
-                            };
-                            let mut set = set.clone();
-                            if ui.button(&graph.name).on_hover_text(hint).clicked()
-                                && let Some(path) = set.insert_layer(layer, active)
-                            {
-                                out.push(Change::Set {
-                                    set,
-                                    label: crate::text!("Add a graph fill"),
-                                    key: None,
-                                    choose: Some(path),
-                                    remake: true,
-                                });
-                                ui.close();
-                            }
-                        }
-                    })
-                    .response
-                    .on_hover_text(tr(
-                        "A new layer made by one of the project's material graphs, worked out \
-                         on the model: graphs using the From the model boxes follow its edges \
-                         and crevices",
-                    ));
-                    // Ready-made realism masks (decision 0209), with the realism
-                    // channels on.
-                    if set.realism {
-                        for (kind, text, hint, label) in [
-                            (
-                                paint::SmartKind::Dirt,
-                                crate::text!("+ Dirt"),
-                                crate::text!(
-                                    "Rough, dark grime in the creases and over the lower part of the \
-                                     object, through a Dirt smart mask"
-                                ),
-                                crate::text!("Add dirt"),
-                            ),
-                            (
-                                paint::SmartKind::Wear,
-                                crate::text!("+ Wear"),
-                                crate::text!(
-                                    "Bare, shiny metal showing through on worn, chipped edges, through \
-                                     a Wear smart mask. Put it above the paint it wears through"
-                                ),
-                                crate::text!("Add wear"),
-                            ),
-                            (
-                                paint::SmartKind::Rust,
-                                crate::text!("+ Rust"),
-                                crate::text!(
-                                    "Rough orange-brown rust spreading from edges and creases, with \
-                                     streaks running down, through a Rust smart mask"
-                                ),
-                                crate::text!("Add rust"),
-                            ),
-                        ] {
-                            if let Some(layer) = presets::realism_mask_layer(kind, set.size) {
-                                add_button(ui, set, active, out, text, hint, label, layer);
-                            }
-                        }
-                    }
-                if let Some(path) = active
-                    && let Some(layer) = set.layer(path)
-                {
-                    ui.separator();
-                    ui.label(
-                        egui::RichText::new(crate::trf!("{} {}", tr("Layer"), layer.name))
-                            .small()
-                            .color(theme::TEXT_WEAK),
-                    );
-                    self.layer_ops(ui, set, path, layer, out);
-                }
-                ui.separator();
-                realism_row(ui, set, out);
-                ui.separator();
-                if let Some(ask) = presets::presets_row(ui, set, active.is_some()) {
-                    asked = Some(ask);
-                }
-            })
-            .response
-            .on_hover_text(tr(
-                "More: other kinds of layer (gradient, light and shade, edge highlight, \
-                 material), moving, grouping, masking and deleting the chosen layer, the \
-                 realism channels and presets",
-            ));
-        });
-        asked
-    }
-
-    /// What can be done to the chosen layer at `path`: move it, copy it,
-    /// merge it down, group it, give it a mask, delete it.
-    fn layer_ops(
-        &mut self,
-        ui: &mut Ui,
-        set: &TextureSet,
-        path: &[usize],
-        layer: &Layer,
-        out: &mut Vec<Change>,
-    ) {
-        // The buttons' states from last frame, if the layers are laid out
-        // the same and the same one is chosen (painting changes only
-        // pixels).
-        let layout = layout_of(set);
-        let known = match &self.buttons {
-            Some((was, at, enabled)) if *was == layout && at == path => Some(enabled.clone()),
-            _ => None,
-        };
-        let mut enabled_now = Vec::new();
-        ui.vertical(|ui| {
-            type Op = fn(&mut TextureSet, &[usize]) -> Option<LayerPath>;
-            let mut run = |ui: &mut Ui,
-                           text: &'static str,
-                           hint: &'static str,
-                           label: &'static str,
-                           op: Op,
-                           quick: Option<(bool, &'static str)>| {
-                // Whether it can be done: `quick` if given, with why not
-                // (Merge down's try would mix two whole layers every
-                // frame, decision 0188), else tried on a copy.
-                let enabled = match known.as_ref().and_then(|k| k.get(enabled_now.len())) {
-                    Some(enabled) => *enabled,
-                    None => quick.map_or_else(|| op(&mut set.clone(), path).is_some(), |q| q.0),
-                };
-                enabled_now.push(enabled);
-                let response = ui
-                    .add_enabled(enabled, egui::Button::new(tr(text)))
-                    .on_hover_text(tr(hint))
-                    .on_disabled_hover_text(tr(quick.map_or(hint, |q| q.1)));
-                if response.clicked() {
-                    let mut set = set.clone();
-                    let choose = op(&mut set, path);
-                    // A new smart mask is made on the shape (decision 0195).
-                    let remake = set
-                        .layer(path)
-                        .and_then(|l| l.mask.as_ref())
-                        .is_some_and(|m| m.smart.is_some());
-                    out.push(Change::Set {
-                        set,
-                        label,
-                        key: None,
-                        choose,
-                        remake,
-                    });
-                }
-            };
-            run(
-                ui,
-                crate::text!("Up"),
-                crate::text!("Move the chosen layer up one place, over the one above it"),
-                crate::text!("Move a paint layer"),
-                |s, p| s.move_layer(p, true),
-                None,
-            );
-            run(
-                ui,
-                crate::text!("Down"),
-                crate::text!("Move the chosen layer down one place"),
-                crate::text!("Move a paint layer"),
-                |s, p| s.move_layer(p, false),
-                None,
-            );
-            run(
-                ui,
-                crate::text!("Duplicate"),
-                crate::text!("A copy of the chosen layer just above it"),
-                crate::text!("Duplicate a paint layer"),
-                |s, p| s.duplicate_layer(p),
-                None,
-            );
-            run(
-                ui,
-                crate::text!("Merge down"),
-                crate::text!(
-                    "Mix the chosen layer into the one under it, as you see them, into one \
-                     paint layer"
-                ),
-                crate::text!("Merge paint layers"),
-                |s, p| s.merge_down(p),
-                Some((
-                    set.can_merge_down(path),
-                    crate::text!(
-                        "Merging would change what you see, or there is no layer to merge into. \
-                         The layer under it must be a single layer (not a group), shown and not \
-                         clipped, and no layer may be clipped to this one"
-                    ),
-                )),
-            );
-            if layer.children().is_some() {
-                run(
-                    ui,
-                    crate::text!("Ungroup"),
-                    crate::text!("Take the group's layers out of it and remove the group"),
-                    crate::text!("Ungroup paint layers"),
-                    |s, p| s.ungroup(p),
-                    None,
-                );
-            } else {
-                run(
-                    ui,
-                    crate::text!("Group"),
-                    crate::text!("Put the chosen layer in a new group"),
-                    crate::text!("Group a paint layer"),
-                    |s, p| s.group_layer(p, tr("Group")),
-                    None,
-                );
-            }
-            if layer.mask.is_none() {
-                run(
-                    ui,
-                    crate::text!("Add white mask"),
-                    crate::text!(
-                        "A mask that shows all of the layer: paint black on it to hide parts"
-                    ),
-                    crate::text!("Add a mask"),
-                    |s, p| add_mask(s, p, true),
-                    None,
-                );
-                run(
-                    ui,
-                    crate::text!("Add black mask"),
-                    crate::text!(
-                        "A mask that hides all of the layer: paint white on it, or fill \
-                         polygons, to show parts"
-                    ),
-                    crate::text!("Add a mask"),
-                    |s, p| add_mask(s, p, false),
-                    None,
-                );
-                run(
-                    ui,
-                    crate::text!("Add smart mask"),
-                    crate::text!(
-                        "A mask made from the shape: the layer shows on its outer edges to \
-                         start with. Choose edges, cavities, facing up or height in its \
-                         settings, and break it up with noise"
-                    ),
-                    crate::text!("Add a smart mask"),
-                    add_smart_mask,
-                    None,
-                );
-            } else {
-                run(
-                    ui,
-                    crate::text!("Remove mask"),
-                    crate::text!("Remove the chosen layer's mask: all of the layer shows again"),
-                    REMOVE_MASK_LABEL,
-                    remove_mask,
-                    None,
-                );
-            }
-            run(
-                ui,
-                crate::text!("Delete"),
-                crate::text!("Delete the chosen layer"),
-                DELETE_LABEL,
-                delete_layer,
-                None,
-            );
-        });
-        self.buttons = Some((layout, path.to_vec(), enabled_now));
-    }
-
     /// The chosen layer's name, opacity, blend mode, clipping and (for a
     /// fill layer) colour.
     fn settings(
@@ -1153,7 +770,11 @@ impl PaintLayersPanel {
                 egui::ComboBox::from_id_salt("paint_layer_blend")
                     .selected_text(tr(blend_name(changed.blend)))
                     .show_ui(ui, |ui| {
-                        for blend in Blend::ALL {
+                        for (n, blend) in blends_listed() {
+                            // A line between those that do alike.
+                            if n == 0 && blend != Blend::Normal {
+                                ui.separator();
+                            }
                             if ui
                                 .selectable_label(changed.blend == blend, tr(blend_name(blend)))
                                 .on_hover_text(tr(blend_hint(blend)))
@@ -1184,20 +805,25 @@ impl PaintLayersPanel {
                 }
                 ui.end_row();
 
-                if let Some(mask) = &mut changed.mask {
+                // Strokes land on paint layers alone.
+                if layer.image().is_some() && !layer.is_made() {
                     crate::fitting::blank_cell(ui);
-                    let mut inverted = mask.inverted;
                     if ui
-                        .checkbox(&mut inverted, tr("Invert mask"))
+                        .checkbox(&mut changed.locked, tr(LOCK_LABEL))
                         .on_hover_text(tr(
-                            "Swap what the mask shows and hides: white hides, black shows",
+                            "Strokes change the colours of what is painted on this layer and \
+                             nothing else: soft edges stay soft, and paint never lands where \
+                             there is none. The eraser does nothing",
                         ))
                         .changed()
                     {
-                        mask.inverted = inverted;
-                        label = Some((crate::text!("Invert a mask"), None));
+                        label = Some((crate::text!("Lock a layer's see-through part"), None));
                     }
                     ui.end_row();
+                }
+
+                if mask_row::show(ui, set, path, &mut changed, out) {
+                    label = Some((crate::text!("Invert a mask"), None));
                 }
 
                 if let Some(smart) = changed.mask.as_mut().and_then(|m| m.smart.as_mut())
@@ -1421,36 +1047,48 @@ pub(crate) const GLOW_STRENGTH_LABEL: &str = crate::text!("Glow strength");
 /// The undo key a glow strength drag merges under.
 const GLOW_KEY: u64 = 1 << 57;
 
-/// A button adding `layer` above the chosen one (`active`), chosen.
-#[allow(clippy::too_many_arguments)]
-fn add_button(
-    ui: &mut Ui,
-    set: &TextureSet,
-    active: Option<&[usize]>,
-    out: &mut Vec<Change>,
-    text: &'static str,
-    hint: &'static str,
-    label: &'static str,
-    layer: Layer,
-) {
-    if ui.button(tr(text)).on_hover_text(tr(hint)).clicked() {
-        let mut set = set.clone();
-        // Made on the shape: a gradient, light and shade, or a smart mask.
-        let remake = layer.is_made() || layer.mask.as_ref().is_some_and(|m| m.smart.is_some());
-        if let Some(path) = set.insert_layer(layer, active) {
-            out.push(Change::Set {
-                set,
-                label,
-                key: None,
-                choose: Some(path),
-                remake,
-            });
-        }
-    }
+/// Every blend mode as listed, each with its place among those that do
+/// alike.
+fn blends_listed() -> impl Iterator<Item = (usize, Blend)> {
+    (Blend::LISTED.into_iter()).flat_map(|alike| alike.iter().copied().enumerate())
 }
+
+/// The switch that locks a paint layer's see-through part (decision 0342).
+pub(crate) const LOCK_LABEL: &str = crate::text!("Lock see-through part");
 
 /// The realism switch's name (decision 0207).
 pub(crate) const REALISM_LABEL: &str = crate::text!("Realism channels");
+
+/// Gives `material` the layers of `set` as the undo step `label`, merged
+/// under its key if it has one; `note` says why it couldn't.
+fn put_set(
+    doc: &mut Document,
+    material: &str,
+    set: TextureSet,
+    (label, key): (&'static str, Option<u64>),
+    note: &mut Option<String>,
+) {
+    let set = (!set.layers.is_empty() || set.realism).then_some(set);
+    let command = Command::SetTextureSet {
+        material: material.to_string(),
+        set,
+    };
+    if let Err(why) = doc.execute_labelled(command, tr(label), key) {
+        *note = Some(crate::trf!("Couldn't change the layers: {}.", why));
+    }
+}
+
+/// Every material in the project but `this`, by name.
+fn other_materials(doc: &Document, this: &str) -> Vec<String> {
+    let scene = doc.scene();
+    let on_objects = (scene.walk().into_iter())
+        .filter(|(id, _)| scene.object(*id).is_some_and(|o| o.kind.has_shape()))
+        .flat_map(|(id, _)| scene.material_list(id))
+        .map(|m| m.name.clone());
+    let painted = scene.paint().sets().map(|(name, _)| name.to_string());
+    let all: std::collections::BTreeSet<String> = on_objects.chain(painted).collect();
+    all.into_iter().filter(|name| name != this).collect()
+}
 
 /// The materials of the selected objects with a shape, then those with
 /// a texture set, each once.
@@ -1507,19 +1145,30 @@ fn material_row(ui: &mut Ui, materials: &[String], shown: &str, out: &mut Vec<Ch
     });
 }
 
+/// What the list shows besides the layers themselves.
+struct ListLook<'a> {
+    active: Option<&'a [usize]>,
+    mask_chosen: bool,
+    /// The one layer shown, if only one is.
+    alone: Option<&'a alone::Alone>,
+    /// The layer to bring into sight.
+    scroll_to: Option<LayerPath>,
+}
+
 /// The layers, top first, each with its eye, its pictures, its name and
-/// kind, and its blend mode and opacity (decision 0227).
-#[allow(clippy::too_many_arguments)]
+/// kind, and its blend mode and opacity (decision 0227). Gives the rows as
+/// they lie, and the layer a drag began on.
 fn layer_list(
     ui: &mut Ui,
     set: &TextureSet,
-    active: Option<&[usize]>,
-    mask_chosen: bool,
+    look: &ListLook<'_>,
     thumbs: &mut thumbs::Thumbs,
     material: &str,
     out: &mut Vec<Change>,
-) {
+) -> (Vec<dragging::RowAt>, Option<LayerPath>) {
     let listed = set.listed(false);
+    let mut rows = Vec::with_capacity(listed.len());
+    let mut begun = None;
     let response = ui
         .vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -1535,15 +1184,29 @@ fn layer_list(
                 let Some(layer) = set.layer(path) else {
                     continue;
                 };
-                let chosen = (active == Some(path)).then_some(mask_chosen);
                 let row = Row {
                     set,
                     path,
                     depth: *depth,
                     layer,
-                    chosen,
+                    chosen: (look.active == Some(path)).then_some(look.mask_chosen),
+                    alone: look.alone.map(|alone| {
+                        let it = alone.path == *path;
+                        (alone.shows(path), it)
+                    }),
                 };
-                layer_row(ui, &row, thumbs, material, out);
+                let (rect, dragged) = layer_row(ui, &row, thumbs, material, out);
+                if dragged {
+                    begun = Some(path.clone());
+                }
+                if look.scroll_to.as_ref() == Some(path) {
+                    ui.scroll_to_rect(rect, None);
+                }
+                rows.push(dragging::RowAt {
+                    path: path.clone(),
+                    rect,
+                    group: (layer.children().is_some()).then_some(layer.expanded),
+                });
             }
         })
         .response;
@@ -1551,6 +1214,7 @@ fn layer_list(
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Other, true, tr(LAYER_LIST_LABEL))
     });
+    (rows, begun)
 }
 
 /// One row of the list: the layer at `path` of `set`, `depth` groups
@@ -1561,6 +1225,9 @@ struct Row<'a> {
     depth: usize,
     layer: &'a Layer,
     chosen: Option<bool>,
+    /// With only one layer shown: whether this one is seen, and whether it
+    /// is that one.
+    alone: Option<(bool, bool)>,
 }
 
 /// What a layer is, in a few words, as its row says under its name.
@@ -1587,6 +1254,9 @@ pub(crate) fn kind_text(layer: &Layer) -> String {
     if layer.clipped {
         text = format!("{text} · {}", tr("clipped"));
     }
+    if layer.locked {
+        text = format!("{text} · {}", tr("locked"));
+    }
     text
 }
 
@@ -1596,16 +1266,17 @@ fn layer_row(
     thumbs: &mut thumbs::Thumbs,
     material: &str,
     out: &mut Vec<Change>,
-) {
+) -> (Rect, bool) {
     let Row {
         set,
         path,
         depth,
         layer,
         chosen,
+        alone,
     } = *row_of;
     let width = ui.available_width().max(160.0);
-    let (rect, row) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::click());
+    let (rect, row) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::click_and_drag());
     let painter = ui.painter_at(rect);
     let accent = theme::accent(ui.ctx()).colors();
     if chosen == Some(false) {
@@ -1637,18 +1308,30 @@ fn layer_row(
     icons::paint(
         &painter,
         Rect::from_center_size(eye.center(), vec2(15.0, 15.0)),
-        if layer.visible {
+        if alone.map_or(layer.visible, |(seen, it)| it || (seen && layer.visible)) {
             Icon::Shown
         } else {
             Icon::Hidden
         },
         if eye_response.hovered() {
             theme::TEXT_STRONG
+        } else if alone.is_some_and(|(_, it)| it) {
+            accent.light
         } else {
             theme::TEXT_WEAK
         },
     );
-    if eye_response.clicked() {
+    let eye_clicked = eye_response.clicked();
+    eye_response.on_hover_text(if alone.is_some() {
+        tr("Only one layer is shown: click any eye to show them all again, as they were")
+    } else {
+        tr("Show or hide the layer. Alt + click shows only this one, and again shows all")
+    });
+    if eye_clicked && alone.is_some() {
+        out.push(Change::Alone(None));
+    } else if eye_clicked && crate::selecting::click_modifiers(ui.ctx()).alt {
+        out.push(Change::Alone(Some(path.to_vec())));
+    } else if eye_clicked {
         let mut changed = set.clone();
         if let Some(l) = changed.layer_mut(path) {
             l.visible = !l.visible;
@@ -1828,7 +1511,7 @@ fn layer_row(
     let room = blend.left().min(opacity.left()) - 6.0 - x;
     let words =
         painter.with_clip_rect(Rect::from_x_y_ranges(x..=(x + room).max(x), rect.y_range()));
-    let name_color = if layer.visible {
+    let name_color = if alone.map_or(layer.visible, |(seen, _)| seen) {
         theme::TEXT
     } else {
         theme::TEXT_WEAK
@@ -1858,13 +1541,15 @@ fn layer_row(
         )
     });
     let clicked = row.clicked();
+    let dragged = row.drag_started_by(egui::PointerButton::Primary);
     if name_cut {
         // The whole name when it doesn't fit.
         row.on_hover_text(&layer.name);
     }
-    if clicked && !eye_response.clicked() && !mask_clicked && !toggled {
+    if clicked && !eye_clicked && !mask_clicked && !toggled {
         out.push(Change::Choose(path.to_vec(), false));
     }
+    (rect, dragged)
 }
 
 /// A smart mask kind's name, as listed.
@@ -1949,6 +1634,10 @@ pub(crate) fn blend_name(blend: Blend) -> &'static str {
         Blend::Subtract => crate::text!("Subtract"),
         Blend::Colour => crate::text!("Colour"),
         Blend::Hue => crate::text!("Hue"),
+        Blend::SoftLight => crate::text!("Soft light"),
+        Blend::Darken => crate::text!("Darken"),
+        Blend::Lighten => crate::text!("Lighten"),
+        Blend::ColourDodge => crate::text!("Colour dodge"),
     }
 }
 
@@ -1969,6 +1658,15 @@ fn blend_hint(blend: Blend) -> &'static str {
             crate::text!("Tints: its colour with the lightness under it, keeping the shading")
         }
         Blend::Hue => crate::text!("Changes the hue only, keeping saturation and lightness"),
+        Blend::SoftLight => crate::text!(
+            "A gentler Overlay: a dark layer darkens a little, a light one lightens a little \
+             (half grey does nothing)"
+        ),
+        Blend::Darken => crate::text!("Shows only where it is darker than what's under it"),
+        Blend::Lighten => crate::text!("Shows only where it is lighter than what's under it"),
+        Blend::ColourDodge => {
+            crate::text!("Burns bright: strong, saturated light and glints (black does nothing)")
+        }
     }
 }
 

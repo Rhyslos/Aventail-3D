@@ -33,6 +33,7 @@ fn stroke(kind: BrushKind, dabs: Vec<DabRecord>, fills: Vec<FillRecord>) -> Arc<
         laying: Default::default(),
         grain: 0.0,
         seed: 0,
+        locked: false,
     })
 }
 
@@ -461,4 +462,44 @@ fn told_to_stop_it_stops() {
         assert!(resized(&set, 512, &[shape]).is_none());
     });
     assert!(resized(&set, 512, &[shape]).is_some());
+}
+
+/// Strokes on a locked layer keep it crisp at another size too, and a
+/// locked fill hides nothing painted before it.
+#[test]
+fn strokes_on_a_locked_layer_are_painted_again_as_they_were() {
+    let s = cube();
+    let front = s.triangles()[0].face;
+    // In the middle of a UV piece.
+    let [a, b, c] = s.triangles()[0].uvs;
+    let long = [(a, b), (b, c), (c, a)].into_iter();
+    let (a, b) = long
+        .max_by(|p, q| p.0.distance(p.1).total_cmp(&q.0.distance(q.1)))
+        .unwrap();
+    let middle = (a + b) * 0.5;
+    let dab = DabRecord::flat(middle, 0.05, 1.0);
+    let at = |size: u32| {
+        let at = |v: f32| (v * size as f32) as u32;
+        (at(middle.x), at(1.0 - middle.y))
+    };
+    let first = stroke(BrushKind::Paint, vec![dab], Vec::new());
+    let everywhere = FillRecord {
+        face: front,
+        by: FillBy::Material,
+    };
+    let mut fill = (*stroke(BrushKind::Paint, Vec::new(), vec![everywhere])).clone();
+    fill.color = [20, 30, 200, 255];
+    fill.locked = true;
+    let mut set = TextureSet::new(128).unwrap();
+    set.layers = vec![painted_layer(vec![first, Arc::new(fill)], 128, &s)];
+    let image = set.layers[0].image().unwrap();
+    let (x, y) = at(128);
+    assert_eq!(image.pixel(x, y), [20, 30, 200, 255]);
+    assert_eq!(image.pixel(x + 12, y)[3], 0, "only where the dab was");
+    let bigger = resized(&set, 512, &[shape(&s)]).unwrap();
+    let image = bigger.layers[0].image().unwrap();
+    let (x, y) = at(512);
+    assert_eq!(image.pixel(x, y), [20, 30, 200, 255]);
+    let (sharp, _) = hard_steps(image, y);
+    assert_eq!(sharp, 2, "crisp on both sides");
 }

@@ -88,12 +88,34 @@ pub(crate) struct Guide {
     pub(crate) blend: paint::Blend,
 }
 
-/// The guides shown, by material, and a number that goes up whenever
-/// they change (so the views know to show them again).
+/// The guides shown, by material, the one layer shown if only one is
+/// (decision 0341), and a number that goes up whenever they change (so the
+/// views know to show them again).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Guides {
     pub(crate) revision: u64,
     pub(crate) by_material: HashMap<String, Guide>,
+    /// The material and layer.
+    pub(crate) only: Option<(String, paint::LayerPath)>,
+}
+
+impl Guides {
+    /// Shows only `layer` of its material, or every layer.
+    pub(crate) fn show_only(&mut self, layer: Option<(String, paint::LayerPath)>) {
+        if self.only != layer {
+            self.only = layer;
+            self.revision += 1;
+        }
+    }
+}
+
+/// A texture set as only one of its layers shows it, and what that was
+/// made from: the same picture while neither changes.
+#[derive(Debug)]
+struct OnlyOne {
+    of: Arc<TextureSet>,
+    path: paint::LayerPath,
+    set: Arc<TextureSet>,
 }
 
 /// How a texture set lies on the shapes shown with it.
@@ -150,6 +172,8 @@ const LEFT_ALONE: Duration = Duration::from_millis(120);
 #[derive(Debug)]
 pub(crate) struct Composites {
     sets: HashMap<String, Shown>,
+    /// The set shown with one layer alone.
+    only: Option<OnlyOne>,
     /// The most mixed at once ([`AT_ONCE`]). Tests of everything else mix
     /// it all.
     pub(crate) at_once: usize,
@@ -159,6 +183,7 @@ impl Default for Composites {
     fn default() -> Self {
         Self {
             sets: HashMap::new(),
+            only: None,
             at_once: if cfg!(test) { usize::MAX } else { AT_ONCE },
         }
     }
@@ -356,6 +381,17 @@ impl Composites {
     ) -> Vec<PaintedTexture> {
         self.sets
             .retain(|material, _| paint.set(material).is_some() && !unused.contains(material));
+        self.only = (guides.only.as_ref()).and_then(|(material, path)| {
+            let of = paint.set(material)?;
+            let kept = (self.only.take()).filter(|o| Arc::ptr_eq(&o.of, of) && o.path == *path);
+            kept.or_else(|| {
+                Some(OnlyOne {
+                    of: Arc::clone(of),
+                    path: path.clone(),
+                    set: Arc::new(of.only(path)?),
+                })
+            })
+        });
         let mut out = Vec::new();
         let usual = OnShapes::default();
         for (material, set) in paint.sets() {
@@ -366,8 +402,9 @@ impl Composites {
             let shown = self.sets.entry(material.to_string()).or_default();
             let shapes = on.get(material).unwrap_or(&usual);
             let guide = guides.by_material.get(material);
+            let alone = (self.only.as_ref()).filter(|only| Arc::ptr_eq(&only.of, set));
             let wanted = Wanted {
-                set: Arc::clone(set),
+                set: Arc::clone(alone.map_or(set, |only| &only.set)),
                 guide: guide.map(|g| (guides.revision, g.clone())),
                 colours: shapes.colours.clone(),
                 cover: shapes.cover.clone(),

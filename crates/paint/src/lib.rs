@@ -4,6 +4,7 @@
 //! undo, files, the GPU or the interface.
 
 pub mod advice;
+pub mod arrange;
 pub mod blend;
 pub mod brush;
 pub mod channel;
@@ -37,6 +38,7 @@ pub mod tip;
 pub mod trail;
 pub mod wrap;
 
+pub use arrange::LayerSpot;
 pub use blend::Blend;
 pub use brush::{Alignment, Brush, BrushKind, Laying};
 pub use channel::{Channel, ChannelPart, Channels};

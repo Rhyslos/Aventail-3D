@@ -42,6 +42,7 @@ fn old_stroke(laying: Laying, alignment: Alignment, tip: Tip) -> Arc<StrokeRecor
         laying,
         grain: 0.0,
         seed: 0,
+        locked: false,
     })
 }
 

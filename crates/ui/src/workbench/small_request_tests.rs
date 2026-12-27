@@ -106,7 +106,7 @@ fn the_glow_strength_shows_with_realism_and_is_kept() {
     let mut harness = painting_the_cube();
     press(&mut harness, "+ Fill");
     harness
-        .get_by_label(crate::paint_layers::MORE_LABEL)
+        .get_by_label(crate::paint_layers::more_menu::MORE_LABEL)
         .click();
     harness.run();
     assert!(
