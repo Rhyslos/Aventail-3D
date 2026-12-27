@@ -183,11 +183,39 @@ pub(crate) fn hash(a: u32, b: u32) -> f32 {
 
 /// How bristles lie in brushes from decision 0337 on.
 const BRISTLES: f32 = 9.0;
+const DRY_BRISTLES: f32 = 14.0;
 
 /// How far a pen may lean before its bristles take notice, and where they
 /// lean fully (0 upright, 1 flat): a pen held to write leans about a third
 /// of the way over, and paints as an upright one.
 const LEANS: (f32, f32) = (0.4, 0.75);
+
+/// How long a dry bristle's streaks and gaps are, in the brush's radii: many
+/// times a bristle's width, so they read as lines along the stroke.
+const STREAK: f32 = 1.1;
+
+/// How far before and behind its middle a dry brush touches in full, in its
+/// radii.
+const STRIP: f32 = 0.3;
+
+/// A line that wanders between 0 and 1, evenly random at whole places, for
+/// bristle `which`.
+fn wander(at: f32, which: u32, salt: u32) -> f32 {
+    let whole = at.floor();
+    let t = at - whole;
+    let t = t * t * (3.0 - 2.0 * t);
+    let height = |i: f32| hash(which.wrapping_mul(31).wrapping_add(salt), i as i32 as u32);
+    height(whole) + (height(whole + 1.0) - height(whole)) * t
+}
+
+/// How far a stroke has gone at its next dab, in the brush's radii: `gone`
+/// at the last one, at `last` with its radius, and the next at `at`.
+pub fn gone_on(gone: f32, last: Option<(glam::Vec3, f32)>, at: glam::Vec3, radius: f32) -> f32 {
+    let by = last.map_or(0.0, |(place, was)| {
+        place.distance(at) / ((radius + was) * 0.5).max(1e-6)
+    });
+    if by.is_finite() { gone + by } else { gone }
+}
 
 /// A dab as its tip lays it.
 #[derive(Debug, Clone, Copy)]
@@ -201,6 +229,8 @@ pub(crate) struct TipDab {
     pub(crate) stroke: u32,
     /// How the pen leans, along the stroke and across it.
     pub(crate) lean: Vec2,
+    /// How far the stroke had gone when it was laid, in its radii.
+    pub(crate) gone: f32,
     /// Whether across lies the other way round (mirror painting's other
     /// side, flat on the texture).
     pub(crate) flipped: bool,
@@ -222,7 +252,7 @@ pub(crate) struct TipTexel {
 impl Tip {
     /// Whether it catches on the grain.
     pub fn has_grain(self) -> bool {
-        matches!(self, Self::Chalk | Self::DryBrush)
+        self == Self::Chalk
     }
 
     /// How much of a texel the tip lays, 0 to 1, for strokes from decision
@@ -248,7 +278,12 @@ impl Tip {
                 if dab.flipped {
                     across = -across;
                 }
-                let place = (across * 0.5 + 0.5) * BRISTLES;
+                let many = if self == Self::DryBrush {
+                    DRY_BRISTLES
+                } else {
+                    BRISTLES
+                };
+                let place = (across * 0.5 + 0.5) * many;
                 let which = (place.floor().max(0.0) as u32).wrapping_add(dab.stroke << 5);
                 // Each bristle a soft line somewhere in its share, with its
                 // own width and strength.
@@ -257,7 +292,7 @@ impl Tip {
                 let within = (place - place.floor() - middle) / wide;
                 let line = (1.0 - within * within).max(0.0);
                 // Too fine for the texels: an even tone.
-                let texels = dab.radius * 2.0 / BRISTLES / texel.size.max(1e-9);
+                let texels = dab.radius * 2.0 / many / texel.size.max(1e-9);
                 let line = 0.5 + (line - 0.5) * ((texels - 1.0) * 0.5).clamp(0.0, 1.0);
                 let mut out = round * line * (0.55 + 0.45 * hash(which, 17));
                 // A leaning pen presses the bristles on the side it leans to
@@ -270,10 +305,24 @@ impl Tip {
                     out *= 1.0 - leans * to_side.abs() * away * (2.0 - away);
                 }
                 if self == Self::DryBrush {
-                    // Bristles skip where the grain lies low, a brush on its
-                    // side more often.
-                    let dry = 0.22 * hash(which, 29) - 0.11;
-                    out *= above(0.3 + dry + 0.2 * leans);
+                    let along = (texel.offset.x * cos + texel.offset.y * sin) / dab.radius;
+                    // Only a strip across the stroke touches the surface at
+                    // once, so on a bend the streaks bend along with it. (The
+                    // first dab is whole: a tap shows the brush.)
+                    if dab.seed > 0 {
+                        let t = ((along.abs() - STRIP) / STRIP).clamp(0.0, 1.0);
+                        out *= 1.0 - t * t * (3.0 - 2.0 * t);
+                    }
+                    // Each bristle runs dry and picks up again as it goes: a
+                    // long streak, a shorter gap, and its ends a little
+                    // ragged. A brush on its side skips more.
+                    let gone = dab.gone + along;
+                    let load = wander(gone / STREAK, which, 41) * 0.75
+                        + wander(gone / STREAK * 3.7, which, 43) * 0.25;
+                    let dry = 0.33 + 0.16 * (hash(which, 29) - 0.5) + 0.15 * leans;
+                    let soft = (texel.size / dab.radius / STREAK).clamp(0.05, 0.5);
+                    let t = ((load - dry) / soft * 0.5 + 0.5).clamp(0.0, 1.0);
+                    out *= t * t * (3.0 - 2.0 * t);
                 }
                 out
             }

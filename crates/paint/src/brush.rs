@@ -161,7 +161,7 @@ pub struct Brush {
     pub hue_shift: f32,
     /// How its dabs are laid on the surface (decision 0217).
     pub alignment: Alignment,
-    /// How wide the grain is that chalk and dry brush catch on, in the
+    /// How wide the grain is that chalk catches on, in the
     /// shape's own units ([`crate::grain::width`], fixed for a stroke as
     /// it begins).
     pub grain: f32,

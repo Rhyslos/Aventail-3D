@@ -33,6 +33,9 @@ pub struct FlatDab {
     pub lean: Vec2,
     /// Whether it is mirror painting's other side.
     pub mirrored: bool,
+    /// How far the stroke had gone, in the brush's radii
+    /// ([`crate::tip::gone_on`]).
+    pub gone: f32,
 }
 
 impl FlatDab {
@@ -46,6 +49,7 @@ impl FlatDab {
             seed: 0,
             lean: Vec2::ZERO,
             mirrored: false,
+            gone: 0.0,
         }
     }
 
@@ -206,6 +210,7 @@ fn weight(fine: bool, brush: &Brush, dab: &FlatDab, t: &Texel, of_grain: f32) ->
             seed: dab.seed,
             stroke: brush.seed,
             lean: dab.lean,
+            gone: dab.gone,
             flipped: dab.mirrored,
         };
         let texel = TipTexel {

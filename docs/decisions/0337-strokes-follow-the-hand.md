@@ -30,7 +30,9 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 
 **Weak paint moves some texels by a whole level** where the change is too small for all of them: as many as make it up on average, others each stroke. Nothing is random: it goes by the texel and the stroke's own number.
 
-**Grain belongs to the shape** (`paint::grain`): a noise through the object's own space, about a sixth of the brush's radius wide, in steps of two so that brushes of about the same size share the same paper, and never under two texels. It is the same on both sides of each axis, so mirror painting matches. Bristles get places and widths of their own each stroke.
+**Grain belongs to the shape** (`paint::grain`): a noise through the object's own space, about a sixth of the brush's radius wide, in steps of two so that brushes of about the same size share the same paper, and never under two texels. It is the same on both sides of each axis, so mirror painting matches. Chalk catches on it.
+
+**Dry brush runs dry along the stroke.** Each of its bristles skips and picks up again by how far the stroke has gone, measured in the brush's radius, so its streaks and gaps are many times longer along the stroke than across it, on bends and at every texture size. (With the grain the gaps came out as blocks.) Bristles get places and widths of their own each stroke.
 
 **The hand** (`ui::viewport::brush::hand`):
 
@@ -60,6 +62,6 @@ No new keys, mouse actions or settings.
 ## Consequences
 
 - Clone still copies on the texture, and Smudge and Clone still don't mirror.
-- Chalk and Dry brush look rougher at 1024 pixels and up than they did, and a little softer at 512.
+- Chalk looks rougher at 1024 pixels and up than it did, and a little softer at 512. Dry brush has more and finer hairs, with clean gaps instead of dust.
 - A mouse pressed while a pen lies near the tablet starts painting one picture later.
 - Nobody has tried this with a real pen yet: the tablet's part is Windows code, tested up to where the tablet hands over its readings.

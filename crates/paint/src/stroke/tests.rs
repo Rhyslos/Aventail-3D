@@ -100,6 +100,7 @@ fn dab_at(view: &View, world: Vec3, radius: f32) -> Dab {
         world_radius: radius * per_point,
         lean: Vec2::ZERO,
         mirrored: false,
+        gone: 0.0,
     }
 }
 
@@ -584,6 +585,7 @@ pub(super) fn sized_on(view: &View, world: Vec3, world_radius: f32) -> Dab {
         world_radius,
         lean: Vec2::ZERO,
         mirrored: false,
+        gone: 0.0,
     }
 }
 

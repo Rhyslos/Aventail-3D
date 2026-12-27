@@ -279,6 +279,8 @@ struct BrushSession {
     press_harder: bool,
     /// How the pen leans, along the stroke and across it.
     lean: Vec2,
+    /// How far the stroke has gone, in the brush's radii.
+    gone: f32,
     /// Dabs on the model found this frame, to lay together.
     waiting: Vec<on_the_model::Laid>,
     /// Whether there is something new to give the document.
@@ -1526,6 +1528,7 @@ impl Workbench {
             follow: Follow::begin(at, pen.map(|p| p.pressure)),
             press_harder: false,
             lean: Vec2::ZERO,
+            gone: 0.0,
             waiting: Vec::new(),
             to_give: false,
             angle: 0.0,
@@ -1577,6 +1580,7 @@ fn flat_dabs(
         // Both sides have one number, so tips that scatter match.
         let seed = session.seed;
         session.seed += 1;
+        session.gone = (session.record).gone_on(session.gone, uv.extend(0.0), radius);
         for (n, (uv, centre, angle)) in sides.into_iter().enumerate() {
             let dab = paint::flat::FlatDab {
                 centre,
@@ -1586,6 +1590,7 @@ fn flat_dabs(
                 seed,
                 lean: session.lean,
                 mirrored: n > 0,
+                gone: session.gone,
             };
             for (surface, slots) in targets {
                 paint::flat::paint_flat_dab(&mut session.canvas, surface, slots, &brush, &dab);

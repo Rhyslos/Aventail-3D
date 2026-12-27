@@ -355,14 +355,14 @@ fn repaint_dabs(
 ) {
     let size = canvas.image().size() as f32;
     let mut on_shape = Vec::new();
-    for (seed, dab) in stroke.seeds().zip(&stroke.dabs) {
+    for ((seed, gone), dab) in stroke.seeds().zip(stroke.gone()).zip(&stroke.dabs) {
         let Some(uv) = dab.flat_uv() else {
             // Seen straight on from the way the camera was, one point a
             // unit.
             let reach = (dab.radius * 4.0).max(1.0);
             let view = flat_view(dab.at, dab.toward, reach, dab.mirrored);
             if let Some((screen, _)) = view.screen(dab.at) {
-                on_shape.push((view, screen, dab, seed));
+                on_shape.push((view, screen, dab, (seed, gone)));
             }
             continue;
         };
@@ -377,12 +377,13 @@ fn repaint_dabs(
             seed,
             lean: dab.lean,
             mirrored: dab.mirrored,
+            gone,
         };
         crate::flat::paint_flat_dab(canvas, shape.surface, shape.slots, &brush, &dab);
     }
     let jobs: Vec<DabJob<'_>> = on_shape
         .iter()
-        .map(|(view, screen, dab, seed)| DabJob {
+        .map(|(view, screen, dab, (seed, gone))| DabJob {
             target: Target {
                 surface: shape.surface,
                 slots: shape.slots,
@@ -405,6 +406,7 @@ fn repaint_dabs(
                 seed: *seed,
                 lean: dab.lean,
                 mirrored: dab.mirrored,
+                gone: *gone,
             },
             laying: stroke.laying,
         })

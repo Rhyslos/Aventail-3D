@@ -96,6 +96,7 @@ impl Workbench {
                     seed: 0,
                     lean: Vec2::ZERO,
                     mirrored: false,
+                    gone: 0.0,
                 },
                 laying: paint::Laying::Fine,
             };
@@ -540,6 +541,8 @@ pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, 
         // Both sides have one number, so tips that scatter match.
         let seed = session.seed;
         session.seed += 1;
+        session.gone =
+            (session.record).gone_on(session.gone, found.local, radius * per_point / scale);
         for (local, view, depth, way, mirrored) in sides {
             let world = model.transform_point3(local);
             // The seams near the dab readied first (decision 0294).
@@ -569,6 +572,7 @@ pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, 
                     seed,
                     lean: laid.lean,
                     mirrored,
+                    gone: session.gone,
                 },
                 laying: paint::Laying::Fine,
             };

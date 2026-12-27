@@ -173,7 +173,7 @@ The **shelf** along the bottom of the Paint layout holds ready-made brushes, eac
 | **Hard round** | Clean shapes and crisp edges |
 | **Chalk** | A broken, grainy edge, like chalk on rough paper. The grain belongs to the model: it stays put as you paint over it again, looks the same at any texture size, and is coarser under a bigger brush |
 | **Bristle** | Visible brush strokes: separate bristle lines along the stroke, whichever way it goes on the model. Each stroke has bristles of its own |
-| **Dry brush** | Bristles that skip over the low spots of the same grain, for scuffs, worn wood and stone |
+| **Dry brush** | Bristles that run dry and pick up again, leaving broken streaks along the stroke, for scuffs, worn wood and stone |
 | **Spatter** | Scattered specks, for dirt and chips |
 
 - **All / Built in / Effects / Saved**, after the tabs, filter the cards; **Search**, on the right, finds a brush by name. In a small window the search box gets narrower, and if that isn't enough, the search and the buttons beside it move to a line of their own under the filters.
