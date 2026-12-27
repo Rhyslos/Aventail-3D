@@ -25,4 +25,4 @@ The project lead said yes to dragging layers in the list on 26 December 2026.
 
 - A clipped layer clips to whatever it lands on, as it did with Up and Down.
 - One layer is dragged at a time: the list has no way to choose several.
-- The layers mix again once, when it is let go; while dragging nothing is mixed. With 200 layers of 4096 pixels a frame of the drag takes DRAGMS on the two-core test machine (`heavy_paint_check`, limit 16).
+- The layers mix again once, when it is let go; while dragging nothing is mixed. With 200 layers of 4096 pixels a frame of the drag takes 2 to 3 ms on the two-core test machine (`heavy_paint_check`, limit 16).

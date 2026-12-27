@@ -174,6 +174,9 @@ pub(crate) struct Composites {
     sets: HashMap<String, Shown>,
     /// The set shown with one layer alone.
     only: Option<OnlyOne>,
+    /// Its material, and its whole mix as it was, kept to be there at once
+    /// when all its layers show again.
+    aside: Option<(String, Shown)>,
     /// The most mixed at once ([`AT_ONCE`]). Tests of everything else mix
     /// it all.
     pub(crate) at_once: usize,
@@ -184,6 +187,7 @@ impl Default for Composites {
         Self {
             sets: HashMap::new(),
             only: None,
+            aside: None,
             at_once: if cfg!(test) { usize::MAX } else { AT_ONCE },
         }
     }
@@ -330,6 +334,7 @@ impl Composites {
     pub(crate) fn memory_size(&self) -> u64 {
         self.sets
             .values()
+            .chain(self.aside.iter().map(|(_, whole)| whole))
             .map(|shown| {
                 let whole = shown.whole.as_ref().map_or(0, Mix::memory_size);
                 let small = shown
@@ -369,6 +374,24 @@ impl Composites {
         any
     }
 
+    /// Puts the mix of the material with one layer shown alone aside, or
+    /// takes it back.
+    fn put_aside(&mut self, guides: &Guides) {
+        let alone = (guides.only.as_ref())
+            .filter(|_| self.only.is_some())
+            .map(|(material, _)| material);
+        if self.aside.as_ref().map(|(material, _)| material) == alone {
+            return;
+        }
+        if let Some((material, whole)) = self.aside.take() {
+            self.sets.insert(material, whole);
+        }
+        if let Some(material) = alone {
+            let whole = self.sets.remove(material).unwrap_or_default();
+            self.aside = Some((material.clone(), whole));
+        }
+    }
+
     /// The pictures of `paint`'s texture sets as they lie `on` their
     /// shapes, updated from what they were, with `guides` laid over; none
     /// for the materials `unused` by any object.
@@ -392,6 +415,7 @@ impl Composites {
                 })
             })
         });
+        self.put_aside(guides);
         let mut out = Vec::new();
         let usual = OnShapes::default();
         for (material, set) in paint.sets() {
