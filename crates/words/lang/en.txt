@@ -140,6 +140,7 @@ A bake fills only the texture square: parts outside get nothing, or wrap round o
 A ball 1 m across made of even triangles, with no poles: subdivides and bends evenly
 A ball 1 m across, resting on the ground
 A ball made of hexagons and 12 pentagons, like a football
+A band of woven cloth, for strokes with 25% spacing: straps, sacks, hems
 A base colour, dirt in the cavities, worn edges, dust on what faces up, and a layer to paint on: a start for realistic textures
 A base colour, light and shade, highlights along the edges, and a layer to paint on: a start for stylised, hand-painted textures
 A bent extrude goes out its own way: set the bend's Angle to 0 for these.
@@ -1979,6 +1980,7 @@ Grab, Elastic grab, Snake hook: pull the surface
 Gradient
 Gradient map
 Grain
+Grain amount
 Grain size
 Graph
 Graph fill
@@ -2117,7 +2119,7 @@ How bright the preview is, in stops: each step up doubles the light, each step d
 How bright the preview is, in stops: each step up doubles the light, each step down halves it, as a camera's exposure does
 How carefully occlusion and thickness are worked out: Best is smoothest and slowest
 How close points must be to weld: those nearer than this become one
-How coarse the grain is
+How coarse the brush is: small for fine paper or many thin hairs, large for rough stone or few thick ones
 How deep each tooth is, from its tip to the gap between teeth
 How deep it is (along Y)
 How deep the bumps look: how far from black to white, as a share (in hundredths) of the texture's width.
@@ -2346,9 +2348,9 @@ How much noise breaks its border up, so wear and dirt look natural
 How much of Top shows.
 How much of a circle: 90° for a quarter
 How much of each repeat the shape fills, across.
+How much of its grain shows: 0% paints whole, 50% is the standard, 100% leaves most of the surface bare
 How much of the brush paints at full strength: 100% has a crisp edge, 0% fades from the middle. Ctrl + right drag (up and down) changes it
 How much of the colour under a stroke shows through: 0 is flat dabs.
-How much of the grain shows
 How much of the light and shadow is taken out: 0 none, 1 all.
 How much of the paint shows: 0 none, 1 all of it.
 How much of the picture the square part takes: 1 is the biggest square that fits (the picture's shorter side), 0.5 half that.
@@ -2382,7 +2384,6 @@ How often: how likely each copy is to pick this stamp. 2 is twice as likely as 1
 How open each part is to the light around it: dark in corners and creases
 How open the model's surface is to the sky: white where it is open, darker in crevices and corners that light hardly reaches. Use it for dirt, moss or shade gathering where the model is enclosed. In the Material mode it shows a stand-in of rounded bumps; in the painter it follows the model.
 How ragged the wear is: 0 follows the edges evenly.
-How rough the brush is. The first number is how coarse: small for fine paper or many thin hairs, large for rough stone or few thick ones. The second is how much of it shows: 0% paints whole, 50% is the standard, 100% leaves most of the surface bare
 How rough the dirt is: 1 is fully matt.
 How rough the dust is: 1 is fully matt.
 How rough the filling is, for a material: 1 is fully matt.
@@ -5945,7 +5946,6 @@ World-align the UVs of
 World-aligned
 Worn edges broken into chips and scratches, where paint wears off to the material under it
 Worn metal
-Woven cloth whose sides fit each other: sacks, sails, clothes
 Wrap
 Wrap every point again
 Wrap only the points selected now

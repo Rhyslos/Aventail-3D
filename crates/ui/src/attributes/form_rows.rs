@@ -160,32 +160,30 @@ pub(super) fn form_rows(ui: &mut Ui, settings: &mut BrushSettings, sculpt: &mut 
     });
     ui.end_row();
     if matches!(settings.brush.tip, Tip::Chalk | Tip::DryBrush) {
-        grain_row(ui, settings);
+        grain_rows(ui, settings);
     }
 }
 
 /// How coarse a chalk or dry brush is, and how much of that shows.
-fn grain_row(ui: &mut Ui, settings: &mut BrushSettings) {
-    label(
-        ui,
-        tr("Grain"),
-        tr(
-            "How rough the brush is. The first number is how coarse: small for fine paper or \
-             many thin hairs, large for rough stone or few thick ones. The second is how much of \
-             it shows: 0% paints whole, 50% is the standard, 100% leaves most of the surface bare",
-        ),
-    );
+fn grain_rows(ui: &mut Ui, settings: &mut BrushSettings) {
     let Grain { coarse, much } = &mut settings.brush.form.grain;
-    ui.horizontal(|ui| {
-        let eased = Shown {
-            eased: true,
-            ..PERCENT
-        };
-        fill_field(ui, tr(COARSE), coarse, Grain::COARSE, eased)
-            .on_hover_text(tr("How coarse the grain is"));
-        fill_field(ui, tr(MUCH), much, (0.0, 1.0), PERCENT)
-            .on_hover_text(tr("How much of the grain shows"));
-    });
+    let help = tr(
+        "How coarse the brush is: small for fine paper or many thin hairs, large for rough stone \
+         or few thick ones",
+    );
+    label(ui, tr("Grain size"), help);
+    let eased = Shown {
+        eased: true,
+        ..PERCENT
+    };
+    fill_field(ui, tr(COARSE), coarse, Grain::COARSE, eased).on_hover_text(help);
+    ui.end_row();
+    let help = tr(
+        "How much of its grain shows: 0% paints whole, 50% is the standard, 100% leaves most of \
+         the surface bare",
+    );
+    label(ui, tr("Grain amount"), help);
+    fill_field(ui, tr(MUCH), much, (0.0, 1.0), PERCENT).on_hover_text(help);
     ui.end_row();
 }
 

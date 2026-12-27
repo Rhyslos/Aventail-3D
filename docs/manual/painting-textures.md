@@ -200,7 +200,8 @@ Look closely at a hand-painted game texture and you'll see broad, plain strokes 
 | **Roundness** | How high the tip is beside its width. 100% is as high as wide; 20% is a flat brush. It works on every shape, a picture too. |
 | **Angle** | Turns the tip, anticlockwise. `Ctrl` + left drag **up or down** turns it as well, and shows the angle beside the brush. |
 | **Turns** | **With the stroke** (standard): the brush turns as you go, so it always paints with its whole width, and leaves lie along the branch. **Stays as it is**: it keeps its place on screen, so strokes are thick one way and thin the other, as with a broad pen. **With the pen**: it points where your pen leans (with a mouse, it goes with the stroke). |
-| **Grain** (Chalk and Dry brush) | How rough the brush is. The first number is how **coarse**: small for fine paper or thin hairs, large for rough stone or thick ones. The second is **how much** of it shows: 0% paints whole, 50% is the standard, 100% leaves most of the surface bare. |
+| **Grain size** (Chalk and Dry brush) | How coarse the brush is: small for fine paper or thin hairs, large for rough stone or thick ones. |
+| **Grain amount** (the same two) | How much of that shows: 0% paints whole, 50% is the standard, 100% leaves most of the surface bare. |
 
 `Ctrl` + left drag does one thing at a time, by which way you set off: sideways changes the flow, up or down turns the brush. A round brush looks the same however it is turned, so there it does nothing and says so.
 
