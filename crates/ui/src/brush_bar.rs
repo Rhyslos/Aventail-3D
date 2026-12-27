@@ -10,15 +10,19 @@
 //! with the app (decision 0337).
 
 use crate::attributes::BrushSettings;
+use crate::brush_pictures::{BrushPictures, CARD_PICTURE};
 use crate::icons::Icon;
 use crate::pen::Curve;
 use crate::text::tr;
 use crate::theme;
-use egui::{Color32, Rect, Ui};
-use paint::BrushKind;
+use egui::{Rect, Ui};
+use fileio::preset::{BrushForm, TipRef};
 use paint::tip::Tip;
+use paint::{BrushKind, Form, Grain, Turns, Vary};
+use sculpt::Alpha;
+use sculpt::alpha::Made;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Accessible name of the bar's row of brushes, and the label tests look
 /// for.
@@ -64,6 +68,13 @@ pub struct BrushPreset {
     /// The same for the flow.
     #[serde(default)]
     pub flow_curve: Option<u8>,
+    /// How flat it is, which way it lies and how its dabs vary (decision
+    /// 0349); none for a plain one, as every brush kept before is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<BrushForm>,
+    /// The picture its tip is, if it is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<TipRef>,
     /// Whether it leaves how the pen's pressure works as it is: the
     /// brushes that come with the app do.
     #[serde(skip)]
@@ -84,7 +95,26 @@ impl BrushPreset {
             alignment: None,
             size_curve: None,
             flow_curve: None,
+            form: None,
+            picture: None,
             leaves_pressure: true,
+        }
+    }
+
+    /// The same with `form`.
+    fn formed(self, form: Form) -> Self {
+        Self {
+            form: Some(BrushForm::of(&form)),
+            ..self
+        }
+    }
+
+    /// A brush that stamps `picture`, its dabs `spacing` apart and laid as
+    /// `form` says.
+    fn stamping(name: &str, picture: Made, spacing: f32, form: Form) -> Self {
+        Self {
+            picture: Some(TipRef::Made(picture.index())),
+            ..Self::new(name, Tip::Picture, 1.0, spacing, 1.0).formed(form)
         }
     }
 
@@ -122,6 +152,9 @@ impl BrushPreset {
             alignment: Some(settings.brush.alignment.index()),
             size_curve: Some(settings.size_pressure.curve.index()),
             flow_curve: Some(settings.flow_pressure.curve.index()),
+            form: (settings.brush.form != Form::default())
+                .then(|| BrushForm::of(&settings.brush.form)),
+            picture: (settings.picture).filter(|_| settings.brush.tip == Tip::Picture),
             leaves_pressure: false,
         }
     }
@@ -136,12 +169,31 @@ impl BrushPreset {
         Tip::from_index(self.tip).unwrap_or_default()
     }
 
+    /// Its form: a plain one when it has none of its own.
+    pub(crate) fn form(&self) -> Form {
+        self.form.and_then(|f| f.form()).unwrap_or_default()
+    }
+
+    /// It as a brush, but for its size and colour.
+    pub(crate) fn brush(&self) -> paint::Brush {
+        paint::Brush {
+            tip: self.tip(),
+            hardness: self.hardness,
+            spacing: self.spacing,
+            flow: self.flow,
+            form: self.form(),
+            ..paint::Brush::default()
+        }
+    }
+
     /// Takes it up in `settings`, keeping their size and colour.
     pub(crate) fn apply(&self, settings: &mut BrushSettings) {
         settings.brush.tip = self.tip();
         settings.brush.hardness = self.hardness;
         settings.brush.spacing = self.spacing;
         settings.brush.flow = self.flow;
+        settings.brush.form = self.form();
+        settings.picture = self.picture.or(settings.picture);
         if !self.leaves_pressure {
             for (now, least, curve) in [
                 (
@@ -181,6 +233,8 @@ impl BrushPreset {
             && close(now.hardness, self.hardness)
             && close(now.spacing, self.spacing)
             && close(now.flow, self.flow)
+            && self.form() == settings.brush.form
+            && (self.tip() != Tip::Picture || self.picture == settings.picture)
             && self.alignment.is_none_or(|a| now.alignment == Some(a))
             && (self.leaves_pressure || self.presses_as(&now))
     }
@@ -214,6 +268,12 @@ impl BrushPreset {
             && self.size_pressure.is_none_or(unit)
             && self.flow_pressure.is_none_or(unit)
             && BrushKind::from_index(self.kind).is_some()
+            && self.form.is_none_or(|f| f.form().is_some())
+            && self.picture.is_none_or(|p| match p {
+                TipRef::Made(made) => Made::from_index(made).is_some(),
+                TipRef::Own(_) => true,
+            })
+            && (self.picture.is_some() || self.tip() != Tip::Picture)
             && self
                 .alignment
                 .is_none_or(|a| paint::Alignment::from_index(a).is_some())
@@ -224,15 +284,88 @@ impl BrushPreset {
     }
 }
 
-/// The brushes that come with the app: the stylised set.
+/// The brushes that come with the app: those that lay paint in the order a
+/// hand-painted texture is made, from broad to fine to the details stamped
+/// on (decision 0349), then those that change it.
 pub(crate) fn built_in() -> Vec<BrushPreset> {
+    let flat = |roundness: f32| Form {
+        roundness,
+        ..Form::default()
+    };
+    let varied = |vary: Vary| Form {
+        vary,
+        ..Form::default()
+    };
     vec![
         BrushPreset::new(tr("Soft round"), Tip::Round, 0.0, 0.08, 0.6),
         BrushPreset::new(tr("Hard round"), Tip::Round, 0.95, 0.08, 1.0),
+        BrushPreset::new(tr("Block-in"), Tip::Square, 0.9, 0.03, 1.0).formed(flat(0.55)),
+        // Broad one way and thin the other, and turned by hand.
+        BrushPreset::new(tr("Flat"), Tip::Square, 0.85, 0.02, 1.0).formed(Form {
+            angle: 45.0,
+            turns: Turns::Fixed,
+            ..flat(0.2)
+        }),
+        BrushPreset::new(tr("Soft shading"), Tip::Round, 0.0, 0.06, 0.15),
+        BrushPreset::new(tr("Edges"), Tip::Chalk, 0.95, 0.05, 1.0).formed(Form {
+            grain: Grain {
+                coarse: 0.5,
+                much: 0.5,
+            },
+            ..Form::default()
+        }),
         BrushPreset::new(tr("Chalk"), Tip::Chalk, 0.6, 0.1, 0.9),
         BrushPreset::new(tr("Bristle"), Tip::Bristle, 0.7, 0.05, 0.8),
         BrushPreset::new(tr("Dry brush"), Tip::DryBrush, 0.8, 0.05, 0.9),
-        BrushPreset::new(tr("Spatter"), Tip::Spatter, 1.0, 0.6, 1.0),
+        BrushPreset::stamping(
+            tr("Splatter"),
+            Made::Splatter,
+            0.45,
+            varied(Vary {
+                size: 0.65,
+                angle: 1.0,
+                place: 0.35,
+                ..Vary::default()
+            }),
+        ),
+        BrushPreset::stamping(
+            tr("Chips"),
+            Made::Chip,
+            0.4,
+            varied(Vary {
+                size: 0.75,
+                angle: 1.0,
+                place: 0.5,
+                ..Vary::default()
+            }),
+        ),
+        BrushPreset::stamping(
+            tr("Leaves"),
+            Made::Leaf,
+            0.3,
+            varied(Vary {
+                size: 0.4,
+                angle: 0.4,
+                place: 0.45,
+                hue: 0.04,
+                saturation: 0.12,
+                lightness: 0.14,
+                ..Vary::default()
+            }),
+        ),
+        // The glint on each stays up, however the row of them goes.
+        BrushPreset::stamping(
+            tr("Rivets"),
+            Made::Rivet,
+            1.8,
+            Form {
+                turns: Turns::Fixed,
+                ..Form::default()
+            },
+        ),
+        // A strip of cloth: each dab is a band of it a quarter as deep as
+        // wide, laid right after the last.
+        BrushPreset::stamping(tr("Fabric"), Made::Weave, 0.25, Form::default()),
         BrushPreset::effect(tr("Smudge"), BrushKind::Smudge, 0.4, 0.8),
         BrushPreset::effect(tr("Blend"), BrushKind::Blend, 0.2, 0.5),
         BrushPreset::effect(tr("Blur"), BrushKind::Blur, 0.3, 0.6),
@@ -279,8 +412,6 @@ pub(crate) struct BrushBar {
     search: String,
     /// The name typed for a brush being kept, while + is open.
     naming: Option<String>,
-    /// Each card's sample stroke, by tip and hardness.
-    previews: HashMap<(u8, u32), egui::TextureHandle>,
 }
 
 impl std::fmt::Debug for BrushBar {
@@ -312,18 +443,15 @@ const SEARCH_MOST: f32 = 160.0;
 const SEARCH_LEAST: f32 = 60.0;
 
 impl BrushBar {
-    /// Lets go of the cards' pictures; they are made again when next shown.
-    pub(crate) fn forget_pictures(&mut self) {
-        self.previews.clear();
-    }
-
-    /// Draws the bar; choosing a brush changes `settings`. Changes to the
+    /// Draws the bar; choosing a brush changes `settings`. `pictures` are
+    /// the brushes' and the person's `own` tips'. Changes to the
     /// person's own brushes are returned.
     pub(crate) fn show(
         &mut self,
         ui: &mut Ui,
         settings: &mut BrushSettings,
         saved: &[BrushPreset],
+        (pictures, own): (&mut BrushPictures, &[Arc<Alpha>]),
         lead: impl FnOnce(&mut Ui),
     ) -> Option<SavedChange> {
         let mut change = None;
@@ -392,7 +520,7 @@ impl BrushBar {
                     }
                     for (saved_at, preset) in &cards {
                         let chosen = preset.matches(settings);
-                        let card = self.card(ui, preset, chosen);
+                        let card = card(ui, preset, chosen, (&mut *pictures, own));
                         if card.clicked() {
                             preset.apply(settings);
                         }
@@ -445,15 +573,24 @@ impl BrushBar {
                         tr("Search brushes"),
                     )
                 });
-                if ui
-                    .button(tr("Load brushes…"))
+                // (Short on screen, where the tab says of what; whole to
+                // whoever has them read out.)
+                let load = ui.button(tr("Load…"));
+                load.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tr("Load brushes…"))
+                });
+                if load
                     .on_hover_text(tr("Add the brushes in a preset file to your own"))
                     .clicked()
                 {
                     *change = Some(SavedChange::LoadFile);
                 }
-                if ui
-                    .add_enabled(!saved.is_empty(), egui::Button::new(tr("Save brushes…")))
+                let any = !saved.is_empty();
+                let save = ui.add_enabled(any, egui::Button::new(tr("Save…")));
+                save.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, any, tr("Save brushes…"))
+                });
+                if save
                     .on_disabled_hover_text(tr(
                         "You have no brushes of your own yet: + keeps the brush as it is set now",
                     ))
@@ -524,56 +661,36 @@ impl BrushBar {
             ui.ctx().request_repaint();
         }
     }
+}
 
-    /// One brush's card (decision 0229): a square picture of it, a dab
-    /// for a round tip and a short stroke for the others, with its name
-    /// under it.
-    fn card(&mut self, ui: &mut Ui, preset: &BrushPreset, chosen: bool) -> egui::Response {
-        let key = (preset.tip, (preset.hardness * 100.0).round() as u32);
-        let texture = (preset.tip() != Tip::Round).then(|| {
-            self.previews
-                .entry(key)
-                .or_insert_with(|| {
-                    let side = crate::shelf_cards::PICTURE as u32;
-                    let pixels = paint::tip::preview(preset.tip(), preset.hardness, side, side);
-                    ui.ctx().load_texture(
-                        format!("brush_preview_{}_{}", key.0, key.1),
-                        egui::ColorImage::from_rgba_unmultiplied(
-                            [side as usize, side as usize],
-                            &pixels,
-                        ),
-                        egui::TextureOptions::LINEAR,
-                    )
-                })
-                .id()
-        });
-        let hardness = preset.hardness;
-        let effect = effect_icon(preset.kind());
-        crate::shelf_cards::card(
-            ui,
-            &preset.name,
-            crate::trf!("{} {}", tr("Brush"), preset.name),
-            chosen,
-            |painter, rect| match (effect, texture) {
-                // A brush that changes what is painted: what it does tells
-                // more than its tip, which is round for nearly all.
-                (Some(icon), _) => {
-                    let side = rect.width() * 0.62;
-                    let at = Rect::from_center_size(rect.center(), egui::Vec2::splat(side));
-                    crate::icons::paint(painter, at, icon, theme::TEXT_STRONG);
-                }
-                (None, Some(id)) => {
-                    painter.image(
-                        id,
-                        rect,
-                        Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-                        Color32::WHITE,
-                    );
-                }
-                (None, None) => {
-                    crate::paint_bar::dab(painter, rect.center(), rect.width() * 0.36, hardness)
-                }
-            },
-        )
-    }
+/// One brush's card (decision 0229): a stroke painted with it, with its name
+/// under it.
+fn card(
+    ui: &mut Ui,
+    preset: &BrushPreset,
+    chosen: bool,
+    (pictures, own): (&mut BrushPictures, &[Arc<Alpha>]),
+) -> egui::Response {
+    let effect = effect_icon(preset.kind());
+    let stroke = effect
+        .is_none()
+        .then(|| pictures.stroke(ui.ctx(), &preset.brush(), (preset.picture, own)));
+    crate::shelf_cards::card_with(
+        ui,
+        (&preset.name, crate::trf!("{} {}", tr("Brush"), preset.name)),
+        chosen,
+        CARD_PICTURE,
+        |painter, rect| {
+            if let Some(stroke) = stroke {
+                crate::brush_pictures::draw(painter, stroke, rect);
+            }
+            // A brush that changes what is painted: what it does tells more
+            // than its tip, which is round for nearly all.
+            if let Some(icon) = effect {
+                let side = rect.height() * 0.62;
+                let at = Rect::from_center_size(rect.center(), egui::Vec2::splat(side));
+                crate::icons::paint(painter, at, icon, theme::TEXT_STRONG);
+            }
+        },
+    )
 }

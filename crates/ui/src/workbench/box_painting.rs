@@ -21,7 +21,7 @@
 //! use instead.
 
 use super::Workbench;
-use super::brushing::{Follow, stroke_label};
+use super::brushing::{A_WAY, Follow, stroke_label};
 use crate::attributes::PaintTool;
 use crate::material::paint_canvas::PaintPointer;
 use crate::text::tr;
@@ -59,6 +59,8 @@ pub(crate) struct BoxStroke {
     mirror: bool,
     /// Whether anything has been painted yet.
     painted: bool,
+    /// Whether its first dab waits until the stroke has a way.
+    waits: bool,
     /// How far it has gone, in the brush's radii, and its last dab's place
     /// and radius.
     gone: f32,
@@ -116,6 +118,15 @@ impl Workbench {
         self.attributes.brush_bar_shown = true;
         self.attributes.realism = false;
         self.attributes.pen = self.pen_near();
+        let picture = self.tip_picture();
+        let look = self.attributes.brush.brush;
+        let angle = if look.form.turns == paint::Turns::Fixed {
+            0.0
+        } else {
+            (self.brushing.box_stroke.as_ref())
+                .map_or(-std::f32::consts::FRAC_PI_2, |stroke| stroke.angle)
+        };
+        let shape = crate::viewport::BrushShape::of(&look, angle, picture.as_deref());
         let size = self
             .material
             .painting_image(&self.document)
@@ -130,6 +141,7 @@ impl Workbench {
         let live = self.brushing.box_stroke.as_ref().map(|s| s.image().clone());
         if let Some(p) = self.material.paint.as_mut() {
             p.brush = Some((radius, hardness));
+            p.capture.set_shape(shape, look.form.angle);
             p.live = live;
         }
     }
@@ -236,7 +248,8 @@ impl Workbench {
                     size,
                     hardness,
                     flow,
-                } => self.adjust_brush(size, hardness, flow),
+                    turn,
+                } => self.adjust_brush((size, hardness, flow, turn)),
             }
         }
     }
@@ -299,7 +312,9 @@ impl Workbench {
             [r, g, b]
         };
         let size = canvas.image().size();
-        let grain = paint::grain::width(self.painted_radius(zoom, size), 1.0 / size as f32);
+        let grain = paint::grain::width(self.painted_radius(zoom, size), 1.0 / size as f32)
+            * settings.brush.form.grain.coarse;
+        canvas.set_tip(self.tip_picture());
         self.brushing.strokes += 1;
         let seed = self.brushing.strokes as u32;
         canvas.set_laying(paint::Laying::Fine, seed);
@@ -317,6 +332,7 @@ impl Workbench {
             zoom,
             mirror: settings.mirror_on,
             painted: false,
+            waits: settings.brush.waits_for_a_way(),
             gone: 0.0,
             last_dab: None,
             dabs: 0,
@@ -330,10 +346,10 @@ impl Workbench {
 
     /// The bucket: the whole painting covered with the brush's colour.
     fn fill_box_painting(&mut self) {
-        let mut brush = self.attributes.brush.brush;
+        let mut brush = self.attributes.brush.filling();
+        brush.flow = self.attributes.brush.brush.flow;
         brush.color = self.attributes.stroke_colour();
         brush.kind = BrushKind::Paint;
-        brush.hardness = 1.0;
         let Some(stroke) = self.brushing.box_stroke.as_mut() else {
             return;
         };
@@ -379,9 +395,13 @@ impl Workbench {
     fn catch_up_box_stroke(&mut self) {
         if self.attributes.brush.tool != PaintTool::Fill
             && let Some(stroke) = self.brushing.box_stroke.as_mut()
-            && let Some((at, pressure)) = stroke.follow.catch_up()
         {
-            self.box_stroke_on(at, pressure);
+            // The first dab, if it still waits for a way: a tap.
+            stroke.waits = false;
+            let last = (!stroke.painted).then_some((stroke.follow.brush, stroke.pressure));
+            if let Some((at, pressure)) = stroke.follow.catch_up().or(last) {
+                self.box_stroke_on(at, pressure);
+            }
         }
     }
 
@@ -412,6 +432,11 @@ impl Workbench {
         let Some(stroke) = self.brushing.box_stroke.as_mut() else {
             return;
         };
+        if stroke.waits && stroke.last.distance(at) < A_WAY {
+            stroke.pressure = pressure;
+            return;
+        }
+        stroke.waits = false;
         let mut brush = settings.brush;
         brush.kind = stroke.kind;
         brush.color = colour;
@@ -422,12 +447,19 @@ impl Workbench {
         let from = stroke.last;
         let spots = paint::stroke::dabs_along(from, at, step, &mut stroke.since);
         let length = (at - from).length();
-        let way = at - from;
-        if way.length() > 1e-3 {
-            stroke.angle = way.y.atan2(way.x);
-        }
+        let over = if stroke.painted {
+            brush.turns_over() * brush.radius
+        } else {
+            0.0
+        };
+        let bend = paint::Bend::new((from, at), stroke.angle, over);
+        // (A brush that doesn't turn lies across the texture.)
+        let turns = brush.form.turns != paint::Turns::Fixed;
         let n = size as f32;
         for spot in spots {
+            if turns {
+                stroke.angle = bend.at(spot);
+            }
             let t = if length > 1e-6 {
                 ((spot - from).length() / length).clamp(0.0, 1.0)
             } else {
@@ -464,6 +496,9 @@ impl Workbench {
             }
             stroke.dabs += 1;
             stroke.painted = true;
+        }
+        if turns {
+            stroke.angle = bend.at(at);
         }
         stroke.last = at;
         stroke.pressure = pressure;

@@ -28,12 +28,17 @@ pub(crate) const STENCILS_TAB: &str = crate::text!("Show the stencils");
 /// The + button's accessible name.
 pub(crate) const ADD_LABEL: &str = crate::text!("Add the brush's colour to the palette");
 
+/// Accessible name of the Tips tab's button.
+pub(crate) const TIPS_TAB: &str = crate::text!("Show the brush tips");
+
 /// Which tab of the shelf is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum ShelfTab {
     /// The brush cards.
     #[default]
     Brushes,
+    /// The pictures a brush can stamp (decision 0349).
+    Tips,
     /// The colours.
     Colours,
     /// Ready-made materials to lay over the object (decision 0229).
@@ -48,6 +53,7 @@ pub(crate) enum ShelfTab {
 pub(crate) fn tabs(ui: &mut Ui, tab: &mut ShelfTab) {
     for (which, label, name) in [
         (ShelfTab::Brushes, tr("Brushes"), tr(BRUSHES_TAB)),
+        (ShelfTab::Tips, tr("Tips"), tr(TIPS_TAB)),
         (ShelfTab::Colours, tr("Colours"), tr(COLOURS_TAB)),
         (ShelfTab::Materials, tr("Materials"), tr(MATERIALS_TAB)),
         (ShelfTab::SmartMasks, tr("Smart masks"), tr(SMART_MASKS_TAB)),

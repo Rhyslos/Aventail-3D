@@ -83,6 +83,36 @@ fn timed_stroke(
     step(harness);
 }
 
+/// The same with a brush that follows the stroke, whose first dab waits
+/// until the stroke has gone somewhere: its start is its first
+/// [`WAITING`] frames, one of which shows that dab.
+fn timed_following_stroke(
+    harness: &mut H,
+    report: &mut Report,
+    radius: f32,
+    what: [&'static str; 3],
+    targets_ms: [u64; 3],
+) {
+    let from = on_screen(harness, Vec3::new(-40.0, -50.0, 50.0));
+    let to = on_screen(harness, Vec3::new(40.0, -50.0, 50.0));
+    let along = |i: usize| from + (to - from) * (i as f32 / 20.0);
+    harness.state_mut().workbench.attributes.brush.brush.radius = radius;
+    pointer(harness, from, None, Modifiers::NONE);
+    step(harness);
+    pointer(harness, from, Some(true), Modifiers::NONE);
+    step(harness);
+    report.frames(harness, what[0], targets_ms[0], WAITING, |h, i| {
+        pointer(h, along(i + 1), None, Modifiers::NONE);
+    });
+    report.frames(harness, what[1], targets_ms[1], 20 - WAITING, |h, i| {
+        pointer(h, along(WAITING + i + 1), None, Modifiers::NONE);
+    });
+    report.frames(harness, what[2], targets_ms[2], 1, |h, _| {
+        pointer(h, to, Some(false), Modifiers::NONE);
+    });
+    step(harness);
+}
+
 /// The heavy painting check. Prints a table and fails if a target is
 /// missed.
 #[test]
@@ -684,3 +714,121 @@ fn versions_of_a_finished_painting_are_kept_beside_the_work() {
     crate::background::ANSWER_WAIT.set(Duration::from_secs(600));
     assert!(ok, "some steps missed their targets (marked SLOW)");
 }
+
+/// Pictures as tips and dabs that vary on a big painting (decision 0349): a
+/// 200-point leaf, and leaves of 60 points scattered two widths wide in
+/// colours of their own, beside the round brush of the same size. Prints a
+/// table and fails if a target is missed.
+#[test]
+#[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
+fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
+    use crate::brush_bar::built_in;
+    let number = |name: &str, standard: usize| {
+        let read = std::env::var(name).ok().and_then(|v| v.parse().ok());
+        read.unwrap_or(standard)
+    };
+    let size = number("HEAVY_TEXTURE", 4096) as u32;
+    let layers = number("HEAVY_LAYERS", 20);
+    let mut report = Report::default();
+    let mut harness = painting();
+    let cube = harness.state().workbench.document().scene().walk()[0].0;
+    (harness.state_mut().workbench.drawing).mix_as_the_app_does();
+    {
+        let doc = harness.state_mut().workbench.document_mut();
+        doc.set_selection([cube]);
+        let mut texture = doc.scene().texture();
+        texture.size = size;
+        doc.execute(scene::Command::SetTexture(texture)).unwrap();
+        doc.execute(scene::Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(worked_set(size, layers)),
+        })
+        .unwrap();
+    }
+    for _ in 0..40 {
+        step(&mut harness);
+    }
+    let take = |h: &mut H, name: &str, change: &dyn Fn(&mut crate::attributes::BrushSettings)| {
+        let settings = &mut h.state_mut().workbench.attributes.brush;
+        let preset = built_in().into_iter().find(|b| b.name == name);
+        preset.expect("a ready brush").apply(settings);
+        change(settings);
+        for _ in 0..40 {
+            step(h);
+        }
+    };
+    take(&mut harness, "Hard round", &|_| {});
+    timed_stroke(
+        &mut harness,
+        &mut report,
+        60.0,
+        [
+            "Hard round, 60 points: start",
+            "Paint with it (each frame)",
+            "Finish",
+        ],
+        [250, 100, 50],
+    );
+    take(&mut harness, "Leaves", &|s| {
+        s.brush.form.vary = Default::default();
+    });
+    timed_following_stroke(
+        &mut harness,
+        &mut report,
+        200.0,
+        [
+            "A leaf of 200 points: its first dab",
+            "Paint with it (each frame)",
+            "Finish",
+        ],
+        PICTURE_MS,
+    );
+    // Close together: every texel read again and again.
+    take(&mut harness, "Leaves", &|s| {
+        s.brush.form.vary = Default::default();
+        s.brush.spacing = 0.1;
+    });
+    timed_following_stroke(
+        &mut harness,
+        &mut report,
+        200.0,
+        [
+            "The same, 10% apart: its first dab",
+            "Paint with it (each frame)",
+            "Finish",
+        ],
+        PICTURE_MS,
+    );
+    take(&mut harness, "Leaves", &|s| {
+        s.brush.form.vary.place = paint::Vary::MOST_PLACE;
+        s.brush.spacing = 0.15;
+    });
+    timed_following_stroke(
+        &mut harness,
+        &mut report,
+        60.0,
+        [
+            "Scattered leaves of 60 points: the first",
+            "Paint with them (each frame)",
+            "Finish",
+        ],
+        SCATTER_MS,
+    );
+    report.frames(&mut harness, "Undo that", 150, 1, |h, _| {
+        h.state_mut().workbench.document_mut().undo();
+    });
+    let ok = report.print_titled(&format!(
+        "Heavy painting check: picture tips and scatter, {size} px, {layers} layers"
+    ));
+    assert!(ok, "some steps missed their targets (marked SLOW)");
+}
+
+/// How many frames a brush that follows the stroke has to show its first
+/// dab.
+const WAITING: usize = 4;
+/// What a 200-point picture tip may take on a two-core machine: its start,
+/// each frame and its end. Every leaf lands on texels the stroke hasn't
+/// touched yet, so a frame that lays one costs up to half a start.
+const PICTURE_MS: [u64; 3] = [500, 250, 50];
+/// And leaves of 60 points scattered wide, for the same reason.
+const SCATTER_MS: [u64; 3] = [250, 200, 50];

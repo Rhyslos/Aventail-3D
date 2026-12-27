@@ -165,8 +165,12 @@ pub struct Brush {
     /// shape's own units ([`crate::grain::width`], fixed for a stroke as
     /// it begins).
     pub grain: f32,
-    /// The stroke's own number: its bristles, and how it rounds colours.
+    /// The stroke's own number: its bristles, how it rounds colours and how
+    /// its dabs vary.
     pub seed: u32,
+    /// How flat its tip is, which way it lies and how its dabs vary
+    /// ([decision 0349](../../../docs/decisions/0349-better-brushes.md)).
+    pub form: crate::Form,
 }
 
 impl Default for Brush {
@@ -184,6 +188,7 @@ impl Default for Brush {
             alignment: Alignment::default(),
             grain: 1.0,
             seed: 0,
+            form: crate::Form::default(),
         }
     }
 }
@@ -268,6 +273,7 @@ impl Brush {
             } else {
                 0.0
             },
+            form: self.form.clamped(),
             ..self
         }
     }

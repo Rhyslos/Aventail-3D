@@ -41,7 +41,7 @@ Either is one step to undo. Shapes that are meant to share a spot, such as [inst
 ## Painting on the model
 
 1. Click **Paint** on the mode palette (the brush, under UV), or the **Paint** layout button on the right of the menu bar (from the Paint page, the other layout buttons there take you back). The window switches to the **Paint layout**: the viewport and the [UV Editor](uv-editor.md) side by side; on the right, the **Paint layers** at the top (with **Objects** as a tab beside them), and the **Paint** tab with the brush's settings under them (with **Attributes**, the selected object's own settings, as a tab beside it). Keeping the brush in its own tab means Attributes stays about the object, and the brush's settings don't push the object's out of sight. Over the top of the viewport floats the **brush bar** (see [The brush bar](#the-brush-bar) below). The viewport shows **Display → Surface → Painted**, and the modifiers column steps aside.
-2. Move the mouse over a shape: a ring lies on its surface where the paint will land, with a fainter ring inside it where full strength ends. It turns and bends with the surface, so on a side turned away from you it looks narrow: that is how a round dab there looks from where you are.
+2. Move the mouse over a shape: a ring lies on its surface where the paint will land, with a fainter ring inside it where full strength ends. It turns and bends with the surface, so on a side turned away from you it looks narrow: that is how a round dab there looks from where you are. A flat brush or a leaf has its own shape there, lying the way you move the mouse.
 3. **Press the left button and drag** to paint. You can start beside the model: the stroke begins where the brush reaches it, as in other painting programs. The brush's middle needn't be on the model either: along an edge or a thin part, whatever the ring's rim covers is painted. The paint goes onto the texture set of the material under the brush, into the layer chosen in the **Paint layers** panel (the top paint layer if you haven't chosen one; a layer called *Paint* is made the first time, and the texture set too, at the project's texture size).
 4. Let go: the whole stroke is one step to undo (**Ctrl + Z**).
 5. Press **Esc** (or click another layout button, top right) to leave Paint mode. If a menu is open, Esc closes the menu first. Entering Paint mode puts down a modelling tool (Extrude, Bevel and so on) and goes back to selecting, so it doesn't get in the brush's way. The window goes back to the layout you were in, and the viewport to the surface it showed before.
@@ -72,7 +72,8 @@ The **Paint** tab (under the Paint layers in the Paint layout) holds everything 
 
 | Section | What's in it |
 |---|---|
-| **Tip** (open to start with) | A picture of a dab as it lands, the tip's **Shape**, **Size space**, **Alignment** and **Paint on**. |
+| **Tip** (open to start with) | A picture of a dab as it lands, the tip's **Shape**, how flat it is and which way it lies ([Flat brushes](#flat-brushes-and-turning-the-brush)), **Size space**, **Alignment** and **Paint on**. |
+| **Varies from dab to dab** | How much the dabs differ from each other: see [Leaves, chips and gravel](#leaves-chips-and-gravel-dabs-that-vary). It says what varies, or "off". |
 | **Lays down** (with the realism channels) | The roughness, metal and glow the brush lays down besides its colour. |
 | **Pen and smoothing** | How the pen's pressure changes the size and flow, and smoothing. |
 | **Symmetry and trim** | Mirror painting, and the trim row a stroke stays in when the project has a trim sheet. |
@@ -142,7 +143,7 @@ If you'd rather keep the view clear, **Edit → Settings → Interface → Paint
 | Mirror painting on and off | `L` |
 | Brush smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Size (sideways) and hardness (up and down) | `Ctrl` + right drag |
-| Flow (sideways) | `Ctrl` + left drag |
+| Flow (sideways) or the brush's angle (up and down) | `Ctrl` + left drag |
 | Leave Paint mode | `Esc` |
 
 In Paint mode, `1` to `9` pick the tool instead of switching modes, `V` + click sets the clone source, and `P` picks a colour instead of switching the view between perspective and orthographic (that stays in the **3D** list), and `L` turns mirror painting on and off. The view still turns, pans and zooms as usual (Alt + drag, and the right and middle buttons in your navigation scheme).
@@ -167,20 +168,71 @@ Clicks in the UV Editor paint in Paint mode instead of selecting. **Measure** (i
 
 ## Choosing a brush
 
-The **shelf** along the bottom of the Paint layout holds ready-made brushes, each card a small square picture of the brush (a dab for the round ones, a short stroke for the textured ones, a sign of what it does for those that change what is painted) with its name under it; the brush in use is outlined. Click one to use it: it changes the brush's tip and feel, and keeps your size and colour. The pen's settings stay as you have them when you pick a brush that comes with the app; one you kept yourself brings its own.
+The **shelf** along the bottom of the Paint layout holds ready-made brushes, each card showing a stroke painted with the brush (or a sign of what it does, for those that change what is painted) with its name under it; the brush in use is outlined. Click one to use it: it changes the brush's tip and feel, and keeps your size and colour. The pen's settings stay as you have them when you pick a brush that comes with the app; one you kept yourself brings its own.
 
 | Brush | Good for |
 |---|---|
 | **Soft round** | Blocking in colour and soft gradients |
 | **Hard round** | Clean shapes and crisp edges |
+| **Block-in** | A broad square brush for the first big areas of colour, with the flat, plain strokes a hand-painted look is made of |
+| **Flat** | A thin, slanting flat brush that keeps its place: broad strokes one way, fine lines the other. Turn it with `Ctrl` + left drag |
+| **Soft shading** | A very soft, weak round: stroke over stroke for shadows and glow |
+| **Edges** | A crisp line, a little broken: a light edge along a plank or a stone. Use it small |
 | **Chalk** | A broken, grainy edge, like chalk on rough paper. The grain belongs to the model: it stays put as you paint over it again, looks the same at any texture size, and is coarser under a bigger brush |
 | **Bristle** | Visible brush strokes: separate bristle lines along the stroke, whichever way it goes on the model. Each stroke has bristles of its own |
 | **Dry brush** | Bristles that run dry and pick up again, leaving broken streaks along the stroke, for scuffs, worn wood and stone |
-| **Spatter** | Scattered specks, for dirt and chips |
+| **Splatter** | Splashes and drops, every one different: mud, blood, spilt paint |
+| **Chips** | Sharp little chips beside the stroke: worn paint, broken stone edges, gravel |
+| **Leaves** | Leaves along a branch, each with its own size, angle and shade of your green |
+| **Rivets** | A row of rivets, evenly apart, each lit from the upper left |
+| **Fabric** | A strip of woven cloth, for straps, hems and bandages |
+
+![Strokes of nine ready brushes: Block-in, Flat, Edges, Dry brush, Splatter, Chips, Leaves, Rivets and Fabric](../screenshots/2026-12-27-ready-brushes.png)
 
 - **All / Built in / Effects / Saved**, after the tabs, filter the cards; **Search**, on the right, finds a brush by name. In a small window the search box gets narrower, and if that isn't enough, the search and the buttons beside it move to a line of their own under the filters.
-- **+** keeps the brush as it's set now (its tip, hardness, spacing, flow, alignment and pen settings) under a name you type. Your own brushes are kept by the app, for every project. Right click one of your brushes to delete it.
-- **Shape**, in the **Paint** tab's **Tip** section, changes just the tip.
+- **+** keeps the brush as it's set now (its tip and picture, how it is turned and varies, hardness, spacing, flow, alignment and pen settings) under a name you type. Your own brushes are kept by the app, for every project. Right click one of your brushes to delete it.
+- **Shape**, in the **Paint** tab's **Tip** section, changes just the tip: Round, Square, Chalk, Bristle, Dry brush, Spatter (scattered specks) or a **Picture**.
+
+### Flat brushes, and turning the brush
+
+Look closely at a hand-painted game texture and you'll see broad, plain strokes laid side by side, each a little lighter or darker than the next. They come from a **flat brush**: wide one way, thin the other. A round brush smooths them away.
+
+| Setting (Paint tab → **Tip**) | What it does |
+|---|---|
+| **Roundness** | How high the tip is beside its width. 100% is as high as wide; 20% is a flat brush. It works on every shape, a picture too. |
+| **Angle** | Turns the tip, anticlockwise. `Ctrl` + left drag **up or down** turns it as well, and shows the angle beside the brush. |
+| **Turns** | **With the stroke** (standard): the brush turns as you go, so it always paints with its whole width, and leaves lie along the branch. **Stays as it is**: it keeps its place on screen, so strokes are thick one way and thin the other, as with a broad pen. **With the pen**: it points where your pen leans (with a mouse, it goes with the stroke). |
+| **Grain size** (Chalk and Dry brush) | How coarse the brush is: small for fine paper or thin hairs, large for rough stone or thick ones. |
+| **Grain amount** (the same two) | How much of that shows: 0% paints whole, 50% is the standard, 100% leaves most of the surface bare. |
+
+`Ctrl` + left drag does one thing at a time, by which way you set off: sideways changes the flow, up or down turns the brush. A round brush looks the same however it is turned, so there it does nothing and says so.
+
+### Pictures as brush tips
+
+The shelf's **Tips** tab holds pictures the brush can stamp: a leaf, grass, a chip, a crack, a rivet, woven cloth, a splatter, stipple, and the ones [sculpting](sculpt-brushes.md#strokes-alphas-and-pens) uses. Where the picture is white it lays your colour, where it's black nothing, and grey lays some. Click one and paint.
+
+- **Your own:** click **Add…** and choose a picture (PNG, JPEG, TGA or BMP). Draw it white on black, or on nothing (see-through counts as black). It's kept for every project, and is on Sculpt mode's **Alphas** tab too. Right click one of yours to take it out; what you've painted with it stays.
+- **Spacing matters.** Close together, stamps run into a line. The first time you take up a picture the brush sets them apart; change **Spacing** on the brush bar as you like. For one stamp, just click. (**Weave** is one band of cloth, so it is laid close: stroke along and it becomes a strip.)
+- **Hardness** fades the picture towards the brush's rim: at 100% you get all of it, lower for a texture that melts into what's around it.
+- A picture lies on the surface like any other dab: it isn't stretched on a side turned away, and runs on across a UV seam. It stays smooth when it is bigger than it was drawn.
+
+### Leaves, chips and gravel: dabs that vary
+
+Stamp the same leaf forty times and it looks like wallpaper. Open **Varies from dab to dab** in the **Paint** tab to make each dab a little different. Everything there is 0% to start with, which means not at all.
+
+| Setting | What it does |
+|---|---|
+| **Size** | Some dabs are smaller, down to almost nothing at 100%. The biggest are the brush's own size, which the ring shows. |
+| **Angle** | Dabs are turned either way; at 100% they lie every way. |
+| **Place** | Dabs land beside the stroke, up to this many of the brush's widths away. |
+| **Strength** | Some dabs are weaker. |
+| **Hue**, **Saturation**, **Lightness** | Each dab's colour is a little off yours. Try 5% hue and 15% lightness: one green becomes a hedge. Later dabs lie on top of earlier ones. |
+
+The dabs are chosen by chance, but only once: undo and redo, save and open, or change the texture's size, and it is the same stroke with the same leaves. **All to 0** makes every dab like the brush again.
+
+> **Tip:** when you have a brush you like, keep it with **+** on the shelf. It remembers all of this.
+
+**Works everywhere:** on the model and in the UV Editor, with [mirror painting](#mirror-painting) (the other side is a true mirror image), on masks, with the eraser, and with the realism channels. Smudge, Blend and Blur take the brush's shape as well. When you paint [vertex colours](#vertex-colours) the brush is always round: there is one colour a corner, too few to show a leaf.
 
 Coordinates is a tab behind the shelf in the Paint layout, if you need it.
 
@@ -227,7 +279,7 @@ A pen tablet makes painting feel like painting: press lightly for thin, faint st
 
 The line under them shows the pen's pressure as you paint, so you can see the tablet is being read. Turn the pen round and its **eraser end** rubs paint out, without changing your brush.
 
-**Leaning the pen:** with **Bristle** and **Dry brush**, lean a tablet pen well over to one side of the stroke: the bristles on that side press down, and those on the other lift off. Held as for writing, the pen paints as if upright. (It needs a tablet that tells how the pen leans.)
+**Leaning the pen:** set **Turns** to **With the pen** (Paint tab → **Tip**) and a flat brush or a picture points where your pen leans. With **Bristle** and **Dry brush**, lean a tablet pen well over to one side of the stroke: the bristles on that side press down, and those on the other lift off. Held as for writing, the pen paints as if upright. (It needs a tablet that tells how the pen leans.)
 
 **Straight lines:** paint a dot or a stroke, then hold `Shift` and click somewhere else: a straight line joins them. Keep holding the button to carry on from there.
 
@@ -377,7 +429,7 @@ A **preset** keeps a look or your brushes in a small file, so you can use it in 
 - **Save material…** keeps the material's colour and all its layers.
 - **Load preset…** reads a preset file. A style is added above the chosen layer; a material replaces this material's colour and layers; brushes join your own. Each is one undo step.
 
-The shelf has **Save brushes…** and **Load brushes…** for your own brushes.
+The shelf has **Save…** and **Load…**, beside **+**, for your own brushes.
 
 Presets keep **recipes, not pixels** ([paint preset](concepts.md#uvs-and-texturing)): fill colours, gradients, light and shade, blend modes, opacity and [smart masks](#smart-masks) come with them and are made again on the model you load them onto, at its texture size. What you painted by hand doesn't come along, because it was painted for one model's [UVs](concepts.md#uvs-and-texturing). Preset files end in `.paintpreset`; they are plain text you can open in any text editor.
 

@@ -4,10 +4,13 @@
 use super::effects::{self, EffectDab, Texels, Under};
 use super::{
     Band, DabJob, Frame, Piece, StrokeCanvas, TEXELS_A_THREAD, along, frame_of, paint_piece,
-    pieces_of, visit,
+    pieces_of, varied, visit,
 };
-use crate::brush::Alignment;
-use crate::wrap::{Laid, Unfolder};
+use crate::brush::{Alignment, BrushKind};
+use crate::form::tinted;
+use crate::tip::TipDab;
+use crate::wrap::{Laid, Unfolder, facing_of, land};
+use glam::Vec3;
 
 /// Fewer triangles than this under a frame's dabs aren't worth starting
 /// threads for.
@@ -15,13 +18,20 @@ const TRIANGLES_A_THREAD: usize = 2_000;
 
 /// A dab with what it reaches.
 pub(super) struct Ready<'a> {
-    pub(super) job: &'a DabJob<'a>,
+    /// The dab as it is laid, varied from the others of its stroke.
+    pub(super) job: DabJob<'a>,
     pub(super) pieces: Vec<Piece>,
     /// The ways to the pieces laid along the surface.
     pub(super) ways: Vec<Laid>,
     pub(super) frame: Frame,
     /// Which way the stroke goes in the frame, in radians.
     pub(super) angle: f32,
+    /// Whether it lies the other way round there (its down is up).
+    pub(super) flipped: bool,
+    /// How much further its tip is turned than the brush's, in radians, and
+    /// the colour it lays (0 to 255 each).
+    pub(super) turn: f32,
+    pub(super) color: [f32; 4],
     /// How far the dab reaches from its middle, in the world.
     pub(super) reach: f32,
     /// From the world into the shape's own space, and how much smaller
@@ -66,6 +76,21 @@ fn texels_in(p: &Piece) -> u64 {
 }
 
 impl Ready<'_> {
+    /// How its tip lies, its radius `radius` in the units of a texel's
+    /// offset.
+    pub(super) fn tip(&self, radius: f32) -> TipDab {
+        let (brush, dab) = (&self.job.brush, &self.job.dab);
+        TipDab {
+            radius,
+            turn: self.angle.sin_cos(),
+            seed: dab.seed,
+            stroke: brush.seed,
+            lean: dab.lean,
+            gone: dab.gone,
+            flipped: self.flipped && brush.has_form(),
+        }
+    }
+
     /// Its radius in texels, on average over what it reaches.
     fn texels(&self) -> f32 {
         let (mut sum, mut count) = (0.0f64, 0.0f64);
@@ -94,42 +119,83 @@ impl std::fmt::Debug for ReadyDabs<'_> {
     }
 }
 
-pub(super) fn ready<'a>(job: &'a DabJob<'a>, size: f32, unfolder: &mut Unfolder) -> Ready<'a> {
+/// Which way `way`, along the shape in the world, goes in `job`'s frame, in
+/// radians: for a smudge, whose frame keeps its way up, so that what it
+/// carries does.
+fn angle_in(job: &DabJob<'_>, frame: &Frame, way: Vec3) -> f32 {
+    let (target, dab) = (&job.target, &job.dab);
+    let axes = match *frame {
+        Frame::Surface { across, down, .. } => Some((across, down)),
+        Frame::Along => {
+            let toward = target.view.toward_camera(dab.world);
+            land(
+                target.surface,
+                target.model,
+                dab.world,
+                dab.world_radius,
+                toward,
+            )
+            .and_then(|(triangle, _)| {
+                let world = target.surface.triangles()[triangle]
+                    .points
+                    .map(|p| target.model.transform_point3(p));
+                along::axes(job, facing_of(&world, target.model))
+            })
+        }
+        Frame::Camera | Frame::Uv { .. } => None,
+    };
+    axes.map_or(dab.angle, |(across, down)| {
+        way.dot(down).atan2(way.dot(across))
+    })
+}
+
+pub(super) fn ready<'a>(job: &DabJob<'a>, size: f32, unfolder: &mut Unfolder) -> Ready<'a> {
+    let (mut job, by) = varied::varied(job);
+    let drags = job.brush.kind == BrushKind::Smudge && job.dab.way != Vec3::ZERO;
+    let way = job.dab.way;
+    if drags {
+        job.dab.way = Vec3::ZERO;
+    }
+    let job = &job;
     let brush = &job.brush;
+    let color = if super::has_tints(brush) {
+        tinted(brush.color, by.colour)
+    } else {
+        brush.color.map(f32::from)
+    };
     // Painting through reaches what lies behind too, which the surface
     // doesn't lead to: measured straight through space.
     let inverse = job.target.model.inverse();
-    let shrunk = inverse.transform_vector3(glam::Vec3::ONE).length() / 3f32.sqrt();
-    if job.laying.is_along() && brush.alignment == Alignment::Wrap && !brush.through {
-        let (pieces, ways, reach) = along::pieces_along(job, size, unfolder).unwrap_or_default();
-        return Ready {
-            job,
-            pieces,
-            ways,
-            frame: Frame::Along,
-            // Across is along the stroke already, if its way is known.
-            angle: if job.dab.way == glam::Vec3::ZERO {
-                job.dab.angle
-            } else {
-                0.0
-            },
-            reach,
-            inverse,
-            shrunk,
-        };
-    }
-    let (pieces, reach) = pieces_of(job, size);
-    let (frame, angle) = frame_of(job, &pieces);
-    Ready {
-        job,
-        pieces,
+    let shrunk = inverse.transform_vector3(Vec3::ONE).length() / 3f32.sqrt();
+    let mut out = Ready {
+        job: *job,
+        pieces: Vec::new(),
         ways: Vec::new(),
-        frame,
-        angle,
-        reach,
+        frame: Frame::Along,
+        // Across is along the stroke already, if its way is known.
+        angle: if job.dab.way == Vec3::ZERO {
+            job.dab.angle
+        } else {
+            0.0
+        },
+        flipped: false,
+        turn: by.turn,
+        color,
+        reach: 0.0,
         inverse,
         shrunk,
+    };
+    if job.laying.is_along() && brush.alignment == Alignment::Wrap && !brush.through {
+        (out.pieces, out.ways, out.reach) =
+            along::pieces_along(job, size, unfolder).unwrap_or_default();
+    } else {
+        (out.pieces, out.reach) = pieces_of(job, size);
+        (out.frame, out.angle, out.flipped) = frame_of(job, &out.pieces);
     }
+    if drags {
+        out.angle = angle_in(job, &out.frame, way);
+    }
+    out
 }
 
 impl<'a> ReadyDabs<'a> {
@@ -201,12 +267,19 @@ impl<'a> ReadyDabs<'a> {
                     strength: dab.strength,
                     mirrored: dab.mirrored,
                     by_piece: matches!(ready.frame, Frame::Uv { .. }),
+                    tip: ready.tip(1.0),
+                    turn: ready.turn,
                 };
                 effects::lay(canvas, brush, &effect, ready, self.cores);
             }
         }
         if !plain {
             return;
+        }
+        if color.is_none() {
+            for ready in &self.dabs {
+                canvas.ready_for(&ready.job.brush);
+            }
         }
         let all = || self.dabs.iter().flat_map(|d| &d.pieces);
         let Some(first_row) = all().map(|p| p.rows.0).min() else {
@@ -223,10 +296,10 @@ impl<'a> ReadyDabs<'a> {
             .max(1);
         let paint_all = |band: &mut Band<'_>| {
             for ready in &self.dabs {
-                let mut brush = ready.job.brush;
-                brush.color = color.unwrap_or(brush.color);
+                let brush = &ready.job.brush;
+                let color = color.map_or(ready.color, |c| c.map(f32::from));
                 for piece in &ready.pieces {
-                    paint_piece(band, piece, ready, &brush);
+                    paint_piece(band, piece, ready, (brush, color));
                 }
             }
         };

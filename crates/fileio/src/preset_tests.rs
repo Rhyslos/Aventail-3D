@@ -128,12 +128,108 @@ fn brushes_round_trip() {
         alignment: Some(2),
         size_curve: Some(2),
         flow_curve: None,
+        form: None,
+        picture: None,
     };
-    let preset = Preset::Brushes(vec![brush.clone(), brush]);
-    assert_eq!(
-        read_preset(write_preset(&preset).as_bytes(), 256).unwrap(),
-        preset
-    );
+    let preset = Preset::Brushes {
+        brushes: vec![brush.clone(), brush],
+        pictures: Vec::new(),
+    };
+    let text = write_preset(&preset);
+    // Nothing new about them: older apps read the file too.
+    assert!(text.contains("\"format\": 1") && !text.contains("form\":"));
+    assert_eq!(read_preset(text.as_bytes(), 256).unwrap(), preset);
+}
+
+/// A brush with everything decision 0349 brought, and its own picture.
+fn formed() -> (BrushRecipe, Arc<Alpha>) {
+    let own = Alpha::new(5, 3, (0..15).map(|v| v * 17).collect(), "My moss").unwrap();
+    let form = paint::Form {
+        roundness: 0.5,
+        angle: -30.0,
+        turns: paint::Turns::Pen,
+        vary: paint::Vary::from_array([0.1, 0.2, 1.5, 0.4, 0.05, 0.25, 0.125]),
+        grain: paint::Grain {
+            coarse: 2.0,
+            much: 0.75,
+        },
+    };
+    let brush = BrushRecipe {
+        name: "Moss".into(),
+        tip: paint::Tip::Picture.index(),
+        hardness: 1.0,
+        spacing: 0.6,
+        flow: 1.0,
+        size_pressure: None,
+        flow_pressure: None,
+        kind: 0,
+        alignment: None,
+        size_curve: None,
+        flow_curve: None,
+        form: Some(BrushForm::of(&form)),
+        picture: Some(TipRef::of(&own)),
+    };
+    assert_eq!(brush.form.unwrap().form(), Some(form));
+    (brush, Arc::new(own))
+}
+
+#[test]
+fn a_brush_brings_its_form_and_its_picture() {
+    let (brush, own) = formed();
+    let leaf = BrushRecipe {
+        picture: Some(TipRef::Made(sculpt::alpha::Made::Leaf.index())),
+        ..brush.clone()
+    };
+    let preset = Preset::Brushes {
+        brushes: vec![brush, leaf],
+        pictures: vec![Arc::clone(&own)],
+    };
+    let text = write_preset(&preset);
+    assert!(text.contains("\"format\": 3"));
+    let read = read_preset(text.as_bytes(), 256).unwrap();
+    assert_eq!(read, preset);
+    let Preset::Brushes { brushes, pictures } = read else {
+        panic!("brushes");
+    };
+    let found = brushes[0].picture.unwrap().find(&pictures).unwrap();
+    assert_eq!((found.values(), found.name()), (own.values(), "My moss"));
+    let leaf = brushes[1].picture.unwrap().find(&[]).unwrap();
+    assert_eq!(leaf.made(), Some(sculpt::alpha::Made::Leaf));
+    assert!(TipRef::Own(7).find(&pictures).is_none());
+    assert!(TipRef::Made(200).find(&pictures).is_none());
+}
+
+#[test]
+fn a_damaged_or_huge_picture_in_a_brush_file_is_refused() {
+    let (brush, own) = formed();
+    let text = write_preset(&Preset::Brushes {
+        brushes: vec![brush],
+        pictures: vec![own],
+    });
+    for (was, bad) in [
+        ("\"width\": 5", "\"width\": 6"),
+        ("\"width\": 5", "\"width\": 0"),
+        ("\"width\": 5", "\"width\": 4000000000"),
+        ("\"packed\": \"", "\"packed\": \"AAAA"),
+    ] {
+        let changed = text.replace(was, bad);
+        assert_ne!(changed, text);
+        assert!(read_preset(changed.as_bytes(), 256).is_err(), "{bad}");
+    }
+    // Changed bytes anywhere open or are refused, never a panic.
+    let mut n = 7u32;
+    let mut next = move |most: usize| {
+        n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (n >> 8) as usize % most
+    };
+    for _ in 0..2000 {
+        let mut bytes = text.clone().into_bytes();
+        for _ in 0..1 + next(3) {
+            let at = next(bytes.len());
+            bytes[at] = 32 + next(95) as u8;
+        }
+        let _ = read_preset(&bytes, 64);
+    }
 }
 
 #[test]
@@ -154,7 +250,10 @@ fn newer_damaged_and_wrong_files_are_refused_with_a_reason() {
         );
     }
     // A size that isn't a texture size.
-    let fine = write_preset(&Preset::Brushes(Vec::new()));
+    let fine = write_preset(&Preset::Brushes {
+        brushes: Vec::new(),
+        pictures: Vec::new(),
+    });
     assert!(read_preset(fine.as_bytes(), 8).is_err());
     // Too large.
     let huge = vec![b' '; MAX_PRESET_FILE as usize + 1];

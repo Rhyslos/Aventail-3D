@@ -186,45 +186,32 @@ fn name_group(
         ui.label(RichText::new(name).color(theme::TEXT))
             .on_hover_text(tr("The tool in use"));
     } else {
-        brush_list(ui, &mut attributes.brush, presets);
+        brush_list(ui, attributes, presets);
     }
 }
 
-/// A soft round dab of `radius` at `centre`, as hard as `hardness`: the
-/// brush's picture.
-pub(crate) fn dab(painter: &egui::Painter, centre: Pos2, radius: f32, hardness: f32) {
-    let steps = 8;
-    for i in (0..steps).rev() {
-        let t = (i + 1) as f32 / steps as f32;
-        let edge = hardness.clamp(0.0, 1.0);
-        let alpha = if t <= edge.max(0.05) {
-            1.0
-        } else {
-            let s = 1.0 - (t - edge) / (1.0 - edge).max(1e-3);
-            s * s * (3.0 - 2.0 * s)
-        };
-        painter.circle_filled(
-            centre,
-            radius * t,
-            Color32::from_white_alpha((alpha * 255.0 / steps as f32 * 2.0).min(255.0) as u8),
-        );
-    }
-}
-
-/// A brush's small picture: its dab (radius and hardness), or what it does
-/// for one that changes what is painted.
+/// A brush's small picture: its dab, or what it does for one that changes
+/// what is painted.
 fn picture(
-    painter: &egui::Painter,
+    ui: &Ui,
     centre: Pos2,
-    kind: paint::BrushKind,
-    (radius, hardness): (f32, f32),
+    (kind, brush): (paint::BrushKind, &paint::Brush),
+    tip: Option<fileio::preset::TipRef>,
+    (pictures, own): (
+        &mut crate::brush_pictures::BrushPictures,
+        &[std::sync::Arc<sculpt::Alpha>],
+    ),
 ) {
     match crate::brush_bar::effect_icon(kind) {
         Some(icon) => {
             let at = Rect::from_center_size(centre, vec2(16.0, 16.0));
-            crate::icons::paint(painter, at, icon, theme::TEXT);
+            crate::icons::paint(ui.painter(), at, icon, theme::TEXT);
         }
-        None => dab(painter, centre, radius, hardness),
+        None => {
+            let dab = pictures.dab(ui.ctx(), brush, (tip, own));
+            let at = Rect::from_center_size(centre, vec2(20.0, 20.0));
+            crate::brush_pictures::draw(ui.painter(), dab, at);
+        }
     }
 }
 
@@ -232,15 +219,17 @@ fn picture(
 /// name) and a drop-down of the ready-made and kept brushes.
 fn brush_list(
     ui: &mut Ui,
-    settings: &mut BrushSettings,
+    attributes: &mut AttributesPanel,
     presets: &[crate::brush_bar::BrushPreset],
 ) {
+    let settings = &mut attributes.brush;
+    let pictures = &mut attributes.brush_pictures;
+    let own = attributes.sculpt.own_alphas.as_deref().unwrap_or_default();
     let chosen = presets.iter().find(|p| p.matches(settings));
     let name = chosen.map_or_else(
         || crate::attributes::kind_name(settings.brush.kind).to_string(),
         |p| p.name.clone(),
     );
-    let hardness = settings.brush.hardness;
     let response = ui
         .add(egui::Button::new(
             RichText::new(format!("      {name}  ⏷")).color(theme::TEXT),
@@ -251,7 +240,8 @@ fn brush_list(
         ));
     response.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, tr(BRUSH_LIST_LABEL)));
     let at = response.rect.left_center() + vec2(14.0, 0.0);
-    picture(ui.painter(), at, settings.brush.kind, (8.0, hardness));
+    let shown = (settings.brush.kind, &settings.brush);
+    picture(ui, at, shown, settings.picture, (&mut *pictures, own));
     Popup::from_toggle_button_response(&response)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .align(RectAlign::BOTTOM_START)
@@ -269,7 +259,7 @@ fn brush_list(
             ui.set_width(LIST_WIDTH - 12.0);
             egui::ScrollArea::vertical()
                 // (Room for all that come with the app.)
-                .max_height(400.0)
+                .max_height(560.0)
                 .show(ui, |ui| {
                     for preset in presets {
                         let on = preset.matches(settings);
@@ -278,7 +268,8 @@ fn brush_list(
                                 .min_size(vec2(LIST_WIDTH - 24.0, 24.0)),
                         );
                         let at = row.rect.left_center() + vec2(14.0, 0.0);
-                        picture(ui.painter(), at, preset.kind(), (7.0, preset.hardness));
+                        let shown = (preset.kind(), &preset.brush());
+                        picture(ui, at, shown, preset.picture, (&mut *pictures, own));
                         if row.clicked() {
                             preset.apply(settings);
                             ui.close();
@@ -650,7 +641,10 @@ fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
             tr("Brush flow"),
             &mut brush.flow,
             (0.0, 1.0),
-            tr("How much paint one stroke lays on. Ctrl + left drag (sideways) changes it"),
+            tr(
+                "How much paint one stroke lays on. Ctrl + left drag (sideways) changes it; up \
+                and down it turns the brush",
+            ),
         ),
         (
             tr("Hardness"),

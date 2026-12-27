@@ -6,7 +6,9 @@
 use super::along::Lay;
 use super::ready::{Ready, ready};
 use super::{DabJob, Frame, Piece, offset_in};
+use crate::form::Rim;
 use crate::surface::barycentric;
+use crate::tip_picture::TipPicture;
 use crate::wrap::Unfolder;
 use glam::{Vec2, Vec3};
 
@@ -49,9 +51,15 @@ struct Ring {
 impl Outline {
     /// The outline of `job`'s dab on a texture `size` texels across. Only
     /// the parts the camera sees, unless `all`.
-    pub fn of(job: &DabJob<'_>, size: u32, all: bool) -> Self {
+    /// `picture` is its tip's, if it is one.
+    pub fn of(job: &DabJob<'_>, size: u32, all: bool, picture: Option<&TipPicture>) -> Self {
         let mut unfolder = Unfolder::default();
+        // The brush itself, not one dab of it.
+        let mut whole = *job;
+        whole.brush.form.vary = crate::Vary::default();
+        let job = &whole;
         let ready = ready(job, size as f32, &mut unfolder);
+        let rim = Rim::of(&job.brush, &ready.tip(1.0), picture);
         let hard = job.brush.hardness.clamp(0.0, 1.0);
         let lines = |level: f32| {
             let mut out = Vec::new();
@@ -61,7 +69,12 @@ impl Outline {
                 if n > 0 && ready.pieces[n - 1].world == piece.world {
                     continue;
                 }
-                lines_on(&ready, piece, level, &mut out);
+                match &rim {
+                    None => lines_on(&ready, piece, level, &mut out),
+                    Some(rim) => {
+                        shaped_lines_on(&ready, piece, (rim, level), WHOLE, 0, &mut out);
+                    }
+                }
             }
             if !all {
                 out.retain(|line| seen(job, line));
@@ -79,7 +92,8 @@ impl Outline {
         };
         Self {
             edge: lines(1.0),
-            core: if (0.05..0.95).contains(&hard) {
+            // (A picture is as strong as it is.)
+            core: if (0.05..0.95).contains(&hard) && job.brush.tip != crate::Tip::Picture {
                 lines(hard)
             } else {
                 Vec::new()
@@ -88,16 +102,81 @@ impl Outline {
     }
 }
 
+/// A whole triangle, by its corners' weights.
+const WHOLE: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+/// A triangle under a dab with a shape of its own is looked at in parts
+/// this small beside the radius.
+const PART: f32 = 0.09;
+
+/// How often a triangle is halved for that, at most.
+const HALVED: u32 = 48;
+
+/// The lines of the edge of a dab with a shape of its own on the part of
+/// `piece` between `corners`, into `out`: parts the edge can run through are
+/// halved until they are small, then it goes straight across them.
+fn shaped_lines_on(
+    ready: &Ready<'_>,
+    piece: &Piece,
+    (rim, level): (&Rim<'_>, f32),
+    corners: [[f32; 3]; 3],
+    halved: u32,
+    out: &mut Vec<[Vec3; 2]>,
+) {
+    let [a, b, c] = piece.world;
+    let place = |w: [f32; 3]| a * w[0] + b * w[1] + c * w[2];
+    let between = |p: [f32; 3], q: [f32; 3], t: f32| [0, 1, 2].map(|k| p[k] + (q[k] - p[k]) * t);
+    let at = corners.map(place);
+    let radius = ready.job.dab.world_radius.max(1e-9);
+    let sides = [(0, 1), (1, 2), (2, 0)].map(|(i, j)| at[i].distance(at[j]) / radius);
+    let longest = sides.iter().copied().fold(0.0, f32::max);
+    let off = |w: [f32; 3]| rim.outside(offset(ready, piece, w).0, level);
+    if longest > PART && halved < HALVED {
+        let middle = [0, 1, 2].map(|k| (corners[0][k] + corners[1][k] + corners[2][k]) / 3.0);
+        if off(middle).abs() > longest * 2.0 {
+            return;
+        }
+        // Halved across its longest side.
+        let k = (0..3).find(|k| sides[*k] == longest).unwrap_or(0);
+        let (p, q, r) = (corners[k], corners[(k + 1) % 3], corners[(k + 2) % 3]);
+        let half = between(p, q, 0.5);
+        for part in [[p, half, r], [half, q, r]] {
+            shaped_lines_on(ready, piece, (rim, level), part, halved + 1, out);
+        }
+        return;
+    }
+    let offs = corners.map(off);
+    let mut ends = Vec::new();
+    for k in 0..3 {
+        let next = (k + 1) % 3;
+        if (offs[k] < 0.0) != (offs[next] < 0.0) {
+            let t = offs[k] / (offs[k] - offs[next]);
+            ends.push(between(corners[k], corners[next], t));
+        }
+    }
+    if let [p, q] = ends[..]
+        && offset(ready, piece, between(p, q, 0.5)).1 >= 0.5
+    {
+        out.push([place(p), place(q)]);
+    }
+}
+
 /// How far a place of a piece is from the dab's middle, as a share of its
 /// radius, and how much of the paint stays there.
 fn share(ready: &Ready<'_>, piece: &Piece, weights: [f32; 3]) -> (f32, f32) {
+    let (offset, kept) = offset(ready, piece, weights);
+    (offset.length(), kept)
+}
+
+/// The same, with which way it lies.
+fn offset(ready: &Ready<'_>, piece: &Piece, weights: [f32; 3]) -> (Vec2, f32) {
     let dab = &ready.job.dab;
     let [a, b, c] = piece.world;
     let at = a * weights[0] + b * weights[1] + c * weights[2];
     if let Some(Lay { ways, .. }) = piece.lay {
         let ways = &ready.ways[ways.0 as usize..(ways.0 + ways.1) as usize];
         let offset = super::offset_along(ways, weights);
-        return (offset.length() / dab.world_radius.max(1e-9), 1.0);
+        return (offset / dab.world_radius.max(1e-9), 1.0);
     }
     let texel =
         piece.texel[0] * weights[0] + piece.texel[1] * weights[1] + piece.texel[2] * weights[2];
@@ -108,7 +187,7 @@ fn share(ready: &Ready<'_>, piece: &Piece, weights: [f32; 3]) -> (f32, f32) {
         .screen(at)
         .map_or(Vec2::INFINITY, |s| s.0);
     let (offset, radius, kept) = offset_in(&ready.frame, texel, (at, piece.normal), screen, dab);
-    (offset.length() / radius.max(1e-9), kept)
+    (offset / radius.max(1e-9), kept)
 }
 
 /// The circles a dab's edge at `level` of its radius follows on `piece`.

@@ -114,6 +114,9 @@ pub(crate) struct ProjectV43 {
     /// paint's (`v120`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) history: Option<super::v120::HistoryV120>,
+    /// The pictures its strokes' tips were (version 122).
+    #[serde(default = "Bounded::new")]
+    pub(crate) tips: Bounded<super::v122::TipV122>,
 }
 
 /// One object's modifiers, first to last.
@@ -563,6 +566,7 @@ impl ProjectV43 {
             scripts: super::v113::scripts_of(document),
             places: super::v116::edits_of(document),
             history: None,
+            tips: super::v122::tips_in(document),
         }
     }
 
@@ -572,14 +576,29 @@ impl ProjectV43 {
         self.into_document_noting(&mut Vec::new())
     }
 
-    /// [`Self::into_document`], adding to `notes` what was left out so the
+    /// [`Self::into_document_with`] its own tips' pictures.
+    #[cfg(test)]
+    pub(crate) fn into_document_noting(
+        mut self,
+        notes: &mut Vec<String>,
+    ) -> Result<Document, Problem> {
+        let tips = super::v122::tips_from(std::mem::replace(&mut self.tips, Bounded::new()))?;
+        self.into_document_with(&tips, notes)
+    }
+
+    /// The document this file model describes, after checking every value,
+    /// its strokes' tips among `tips`; adding to `notes` what was left out so the
     /// rest could open: a modifier reading an object of a kind it can't
     /// read (a curve baked into a mesh by an older app) is taken off.
-    pub(crate) fn into_document_noting(self, notes: &mut Vec<String>) -> Result<Document, Problem> {
+    pub(crate) fn into_document_with(
+        self,
+        tips: &super::v122::Tips,
+        notes: &mut Vec<String>,
+    ) -> Result<Document, Problem> {
         let document = self.project.into_document()?;
         let document = super::v116::with_edits(document, self.places)?;
         let document = super::v61::with_kit_grid(document, self.kit_grid)?;
-        let document = super::v64::with_paint(document, self.paint)?;
+        let document = super::v64::with_paint(document, self.paint, tips)?;
         let document = super::v91::with_recipes(document, self.recipes)?;
         let document = super::v94::with_bake(document, self.bake)?;
         let document = super::v95::with_graphs(document, self.graphs)?;

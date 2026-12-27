@@ -10,8 +10,13 @@
 
 use crate::limits::Bounded;
 use crate::project::v64::{LayerV64, layer_from, layer_of};
+pub use crate::project::v122::BrushForm;
+use crate::project::v122::{TipV122, Tips, tips_from, tips_of};
 use paint::Layer;
+use sculpt::Alpha;
+use sculpt::alpha::Made;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use words::tr;
 
 /// The extension of preset files, without the dot. Generic on purpose:
@@ -19,14 +24,18 @@ use words::tr;
 pub const PRESET_EXTENSION: &str = "paintpreset";
 
 /// The largest preset file read, in bytes.
-pub const MAX_PRESET_FILE: u64 = 4 << 20;
+/// Brushes may bring the pictures of their tips.
+pub const MAX_PRESET_FILE: u64 = 64 << 20;
 
 /// The version of the preset format written. Newer files are refused
 /// with a message rather than read wrongly.
 ///
 /// Format 2 is format 1 with Colour change layers (decision 0348). A file
 /// without one is still written as 1, so older apps read it.
-pub const PRESET_FORMAT: u32 = 2;
+///
+/// Format 3 has brushes with a form or a picture for a tip (decision 0349),
+/// which an older app would take for plain ones.
+pub const PRESET_FORMAT: u32 = 3;
 
 /// The most brushes one file holds.
 pub const MAX_BRUSHES: usize = 200;
@@ -35,7 +44,12 @@ pub const MAX_BRUSHES: usize = 200;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Preset {
     /// Brushes, as the brush bar keeps them.
-    Brushes(Vec<BrushRecipe>),
+    Brushes {
+        /// The brushes.
+        brushes: Vec<BrushRecipe>,
+        /// The person's own pictures their tips are.
+        pictures: Vec<Arc<Alpha>>,
+    },
     /// One layer or group, made at the size asked for.
     Style {
         /// The style's name.
@@ -88,6 +102,41 @@ pub struct BrushRecipe {
     /// The same for the flow.
     #[serde(default)]
     pub flow_curve: Option<u8>,
+    /// How flat it is, which way it lies and how its dabs vary (decision
+    /// 0349); none for a plain one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<BrushForm>,
+    /// The picture its tip is, if it is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<TipRef>,
+}
+
+/// Which picture a brush's tip is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TipRef {
+    /// One made in code, by its number (`sculpt::alpha::Made::index`).
+    Made(u8),
+    /// One of the person's own, by its key (`sculpt::Alpha::key`).
+    Own(u64),
+}
+
+impl TipRef {
+    /// How to name `picture`.
+    pub fn of(picture: &Alpha) -> Self {
+        match picture.made() {
+            Some(made) => Self::Made(made.index()),
+            None => Self::Own(picture.key()),
+        }
+    }
+
+    /// The picture named, made in code or among `own`.
+    pub fn find<'a>(self, own: impl IntoIterator<Item = &'a Arc<Alpha>>) -> Option<Arc<Alpha>> {
+        match self {
+            Self::Made(index) => Made::from_index(index).map(sculpt::alpha::made),
+            Self::Own(key) => own.into_iter().find(|a| a.key() == key).cloned(),
+        }
+    }
 }
 
 /// The file as stored.
@@ -105,6 +154,8 @@ struct PresetFile {
 enum Stored {
     Brushes {
         brushes: Bounded<BrushRecipe>,
+        #[serde(default = "Bounded::new", skip_serializing_if = "is_empty")]
+        pictures: Bounded<TipV122>,
     },
     Style {
         name: String,
@@ -115,6 +166,10 @@ enum Stored {
         colour: [f32; 3],
         layers: Bounded<LayerV64>,
     },
+}
+
+fn is_empty(pictures: &Bounded<TipV122>) -> bool {
+    pictures.is_empty()
 }
 
 /// `layer` as a recipe: its settings, without painted pixels or the
@@ -166,8 +221,9 @@ fn has_change(layer: &LayerV64) -> bool {
 /// The text of a preset file holding `preset`.
 pub fn write_preset(preset: &Preset) -> String {
     let content = match preset {
-        Preset::Brushes(brushes) => Stored::Brushes {
+        Preset::Brushes { brushes, pictures } => Stored::Brushes {
             brushes: Bounded(brushes.clone()),
+            pictures: tips_of(pictures),
         },
         Preset::Style { name, layer } => Stored::Style {
             name: name.clone(),
@@ -183,15 +239,16 @@ pub fn write_preset(preset: &Preset) -> String {
             layers: Bounded(layers.iter().map(recipe_of).collect()),
         },
     };
-    let changes = match &content {
-        Stored::Brushes { .. } => false,
-        Stored::Style { layer, .. } => has_change(layer),
-        Stored::Material { layers, .. } => layers.0.iter().any(has_change),
+    let changes = |some: bool| if some { 2 } else { 1 };
+    let format = match &content {
+        Stored::Brushes { brushes, .. } => {
+            let formed = |b: &BrushRecipe| b.form.is_some() || b.picture.is_some();
+            if brushes.iter().any(formed) { 3 } else { 1 }
+        }
+        Stored::Style { layer, .. } => changes(has_change(layer)),
+        Stored::Material { layers, .. } => changes(layers.0.iter().any(has_change)),
     };
-    let file = PresetFile {
-        format: if changes { PRESET_FORMAT } else { 1 },
-        content,
-    };
+    let file = PresetFile { format, content };
     serde_json::to_string_pretty(&file).unwrap_or_default()
 }
 
@@ -223,7 +280,7 @@ pub fn read_preset(bytes: &[u8], size: u32) -> Result<Preset, String> {
             }
         })?;
     let layer = |stored: LayerV64| -> Result<Layer, String> {
-        let layer = layer_from(stored, size, 0)?;
+        let layer = layer_from(stored, (size, &Tips::default()), 0)?;
         if layer.is_valid() && layer.depth() < paint::set::MAX_DEPTH {
             Ok(layer)
         } else {
@@ -232,11 +289,15 @@ pub fn read_preset(bytes: &[u8], size: u32) -> Result<Preset, String> {
     };
     let name_ok = |name: &str| name.chars().count() <= paint::set::MAX_NAME;
     match file.content {
-        Stored::Brushes { brushes } => {
+        Stored::Brushes { brushes, pictures } => {
             if brushes.0.len() > MAX_BRUSHES || brushes.0.iter().any(|b| !name_ok(&b.name)) {
                 return Err(unreadable());
             }
-            Ok(Preset::Brushes(brushes.0))
+            let pictures = tips_from(pictures)?.into_pictures().collect();
+            Ok(Preset::Brushes {
+                brushes: brushes.0,
+                pictures,
+            })
         }
         Stored::Style {
             name,

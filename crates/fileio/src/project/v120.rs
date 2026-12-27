@@ -19,6 +19,7 @@ use super::v38::{LayoutV38, layout_from_file, layout_to_file};
 use super::v64::{LayerV64, TilePixels, TileV64, image_from, layer_from, layer_of};
 use super::v65::{StrokeV65, strokes_from, strokes_of};
 use super::v107::PackedBytes;
+use super::v122::Tips;
 use crate::limits::Bounded;
 use glam::{Vec2, Vec3};
 use mesh::kept::{FlatShape, Form, KeptShape};
@@ -244,19 +245,22 @@ fn stroke_lists<'a>(layers: &'a mut [Layer], out: &mut Vec<&'a mut Strokes>) {
 
 /// Every stroke on the project's own layers, in the order of
 /// [`stroke_lists`], material by material.
-fn own_strokes(document: &Document) -> Vec<Arc<StrokeRecord>> {
-    fn of(layers: &[Layer], out: &mut Vec<Arc<StrokeRecord>>) {
-        for layer in layers {
-            out.extend(layer.strokes.iter().cloned());
-            out.extend(layer.mask.iter().flat_map(|m| m.strokes.iter().cloned()));
-            of(layer.children().map_or(&[], Vec::as_slice), out);
-        }
-    }
+pub(crate) fn own_strokes(document: &Document) -> Vec<Arc<StrokeRecord>> {
     let mut out = Vec::new();
     for (_, set) in document.scene().paint().sets() {
-        of(&set.layers, &mut out);
+        strokes_on(&set.layers, &mut out);
     }
     out
+}
+
+/// Every stroke on `layers`, on their masks and on those in them, into
+/// `out`.
+pub(crate) fn strokes_on(layers: &[Layer], out: &mut Vec<Arc<StrokeRecord>>) {
+    for layer in layers {
+        out.extend(layer.strokes.iter().cloned());
+        out.extend(layer.mask.iter().flat_map(|m| m.strokes.iter().cloned()));
+        strokes_on(layer.children().map_or(&[], Vec::as_slice), out);
+    }
 }
 
 // --------------------------------------------------------------- saving ---
@@ -431,6 +435,7 @@ pub(crate) fn with_history(
     stored: Option<HistoryV120>,
     from: u32,
     kept: &[PackedTile],
+    tips: &Tips,
 ) -> Result<Document, Problem> {
     let Some(stored) = stored else {
         return Ok(document);
@@ -455,7 +460,7 @@ pub(crate) fn with_history(
     }
     // The strokes as they were numbered.
     let mut strokes = own_strokes(&document);
-    strokes.extend(strokes_from(stored.strokes)?);
+    strokes.extend(strokes_from(stored.strokes, tips)?);
     let mut paintings = Vec::new();
     for p in stored.paintings {
         paintings.push(Arc::new(painting_from(p, &strokes, from, kept)?));
@@ -528,7 +533,8 @@ fn painting_from(
     bare.realism = stored.realism;
     bare.glow_strength = stored.glow_strength;
     for layer in stored.layers {
-        bare.layers.push(layer_from(layer, stored.size, 0)?);
+        bare.layers
+            .push(layer_from(layer, (stored.size, &Tips::default()), 0)?);
     }
     let mut lists = Vec::new();
     stroke_lists(&mut bare.layers, &mut lists);

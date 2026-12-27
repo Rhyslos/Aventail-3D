@@ -25,8 +25,8 @@ pub(crate) struct FineV118 {
 impl FineV118 {
     /// What to store of `stroke`: nothing for one laid as before.
     pub(crate) fn of(stroke: &StrokeRecord) -> Option<Self> {
-        let leans =
-            stroke.tip.follows_stroke() && stroke.dabs.iter().any(|d| d.lean != glam::Vec2::ZERO);
+        let leans = stroke.brush().minds_the_lean()
+            && stroke.dabs.iter().any(|d| d.lean != glam::Vec2::ZERO);
         stroke.laying.is_fine().then(|| Self {
             grain: stroke.grain,
             seed: stroke.seed,

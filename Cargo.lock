@@ -2748,6 +2748,7 @@ dependencies = [
  "glam",
  "matgraph",
  "mesh",
+ "sculpt",
  "words",
  "zstd",
 ]

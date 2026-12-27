@@ -6,6 +6,7 @@
 //! before version 65 hold none.
 
 use super::v1::Problem;
+use super::v122::Tips;
 use crate::limits::Bounded;
 use paint::{BrushKind, DabRecord, FillBy, FillRecord, StrokeRecord};
 use serde::{Deserialize, Serialize};
@@ -62,6 +63,10 @@ pub(crate) struct StrokeV65 {
     /// Whether its layer's see-through part was locked (version 119).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) locked: bool,
+    /// How its dabs were shaped, lay and varied (version 122): none for the
+    /// ones from before, and for strokes with nothing of that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) form: Option<super::v122::StrokeFormV122>,
 }
 
 /// The strokes to store for a layer.
@@ -94,6 +99,7 @@ pub(crate) fn strokes_of(strokes: &[Arc<StrokeRecord>]) -> Bounded<StrokeV65> {
             ways: super::v117::ways_of(s),
             fine: super::v118::FineV118::of(s),
             locked: s.locked,
+            form: super::v122::form_of(s),
             strengths: if s.dabs.iter().all(|d| d.strength == 1.0) {
                 Bounded::new()
             } else {
@@ -112,8 +118,12 @@ fn fill_by_index(by: FillBy) -> u8 {
 }
 
 /// The stored strokes, checked: an unknown kind is refused (made by a
-/// newer version), numbers out of range are damage.
-pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeRecord>>, Problem> {
+/// newer version), numbers out of range are damage. `tips` are the pictures
+/// their tips name.
+pub(crate) fn strokes_from(
+    stored: Bounded<StrokeV65>,
+    tips: &Tips,
+) -> Result<Vec<Arc<StrokeRecord>>, Problem> {
     let mut out = Vec::new();
     for s in stored {
         let kind = BrushKind::from_index(s.kind).ok_or_else(|| -> Problem {
@@ -142,6 +152,7 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
             )
             .into()
         })?;
+        let (form, picture) = tips.form(s.form, tip)?;
         let alignment = paint::Alignment::from_index(s.alignment).ok_or_else(|| -> Problem {
             tr(
                 "it has a brush stroke laid on the surface in a way this version doesn't know \
@@ -162,6 +173,8 @@ pub(crate) fn strokes_from(stored: Bounded<StrokeV65>) -> Result<Vec<Arc<StrokeR
             laying,
             grain: fine.grain,
             seed: fine.seed,
+            form,
+            picture,
             locked: s.locked,
             kind,
             color: s.color,

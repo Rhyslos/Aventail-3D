@@ -9,6 +9,8 @@
 
 use super::{Band, StrokeCanvas, TEXELS_A_THREAD, premultiplied, settle, straight};
 use crate::brush::{Brush, BrushKind};
+use crate::form::Stamp;
+use crate::tip::{Tip, TipDab, TipTexel};
 use crate::{Image, PieceMap, TILE};
 use glam::{Vec2, Vec4};
 use std::ops::Range;
@@ -45,9 +47,9 @@ pub(crate) fn looks_under(kind: BrushKind) -> bool {
     matches!(kind, BrushKind::Smudge | BrushKind::Blur | BrushKind::Blend)
 }
 
-/// How far from its middle a dab of `kind` looks, in its radii.
-pub(crate) fn looks_to(kind: BrushKind, texels: f32) -> f32 {
-    1.0 + softening(kind, texels).map_or(0.0, |s| s * 2.0)
+/// How far from its middle a dab of `brush` looks, in its radii.
+pub(crate) fn looks_to(brush: &Brush, texels: f32) -> f32 {
+    brush.spread() + softening(brush.kind, texels).map_or(0.0, |s| s * 2.0)
 }
 
 /// A texel under a dab.
@@ -80,6 +82,10 @@ pub(crate) struct EffectDab {
     pub(crate) mirrored: bool,
     /// Whether it lies on the texture, where each UV piece is on its own.
     pub(crate) by_piece: bool,
+    /// How its tip lies, measured in its radii, and how much further it is
+    /// turned than the brush.
+    pub(crate) tip: TipDab,
+    pub(crate) turn: f32,
 }
 
 /// What lies under a dab, in cells across it: colour multiplied by its
@@ -264,7 +270,7 @@ pub(crate) fn lay(
         .max(1);
     let bounds = shares(first, last, parts, tile_rows);
     let soft = softening(brush.kind, dab.texels);
-    let reach = looks_to(brush.kind, dab.texels) + 1.0 / dab.texels.max(0.5);
+    let reach = looks_to(brush, dab.texels) + 1.0 / dab.texels.max(0.5);
     let across = match soft {
         Some(by) => 2.0 * reach / by * CELLS_A_REACH,
         None => 2.0 * reach * dab.texels,
@@ -278,6 +284,18 @@ pub(crate) fn lay(
     };
     let pieces = canvas.pieces.clone();
     let pieces = pieces.as_deref();
+    // A round, square or picture tip has its shape here too; the others'
+    // hairs and grain have nothing to say to what is there already.
+    let shaped = Brush {
+        tip: match brush.tip {
+            tip @ (Tip::Square | Tip::Picture) => tip,
+            _ => Tip::Round,
+        },
+        ..*brush
+    };
+    let picture = canvas.tip.clone();
+    let texel = 1.0 / dab.texels.max(1e-6);
+    let stamp = Stamp::new(&shaped, dab.tip, dab.turn, picture.as_deref(), texel);
     let of_piece = pieces.filter(|_| dab.by_piece);
     let key = |x: u32, y: u32| of_piece.map_or(0, |p| p.at(x, y));
     // Read every so many texels, each the average of those round it, so
@@ -349,8 +367,13 @@ pub(crate) fn lay(
     let lay = |band: &mut Band<'_>| {
         let rows = band.rows.clone();
         texels.each(rows, 1, &mut |t| {
-            let round = brush.cover(t.place.length(), 1.0, 1.0 / dab.texels.max(1e-6));
-            let much = round * t.share;
+            let texel = TipTexel {
+                offset: t.place,
+                size: texel,
+                round: 0.0,
+                of_grain: 0.0,
+            };
+            let much = stamp.lays(&texel, || 0.5) * t.share;
             if much <= 0.0 {
                 return;
             }

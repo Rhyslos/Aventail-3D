@@ -13,9 +13,11 @@
 //! when the stroke began, with the brush's flow.
 
 use crate::brush::{Alignment, Brush, BrushKind, Laying};
+use crate::form::Stamp;
 use crate::image::Image;
 use crate::surface::PaintSurface;
-use crate::tip::{TipDab, TipTexel};
+use crate::tip::TipTexel;
+use crate::tip_picture::TipPicture;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use std::collections::BTreeSet;
 
@@ -25,6 +27,7 @@ pub(crate) mod effects;
 mod outline;
 mod picture;
 mod ready;
+mod varied;
 
 pub use depth::DepthMap;
 pub use outline::Outline;
@@ -141,7 +144,15 @@ pub struct StrokeCanvas {
     /// The UV pieces its texels lie on, for brushes that mix a texel with
     /// those round it.
     pieces: Option<std::sync::Arc<crate::PieceMap>>,
+    /// The picture a [`crate::Tip::Picture`] brush paints with.
+    tip: Option<std::sync::Arc<TipPicture>>,
+    /// The stroke's own colour at each texel it covers, tile by tile, for
+    /// one whose dabs have colours of their own; empty for any other.
+    tints: Vec<Option<Tints>>,
 }
+
+/// A tile's texels' own colours, 0 to 255 each.
+type Tints = Box<[[f32; 3]]>;
 
 impl StrokeCanvas {
     /// A stroke on `image` as it is now.
@@ -159,6 +170,8 @@ impl StrokeCanvas {
             locked: false,
             seams: None,
             pieces: None,
+            tip: None,
+            tints: Vec::new(),
         }
     }
 
@@ -184,6 +197,20 @@ impl StrokeCanvas {
     /// A map of another size is ignored.
     pub fn set_pieces(&mut self, pieces: std::sync::Arc<crate::PieceMap>) {
         self.pieces = Some(pieces).filter(|p| p.size() == self.base.size());
+    }
+
+    /// Sets the picture a [`crate::Tip::Picture`] brush paints with; without
+    /// one it paints round ([decision 0349](../../../docs/decisions/0349-better-brushes.md)).
+    pub fn set_tip(&mut self, tip: Option<std::sync::Arc<TipPicture>>) {
+        self.tip = tip;
+    }
+
+    /// Readies it for dabs of `brush`: those with colours of their own need
+    /// room to keep them.
+    fn ready_for(&mut self, brush: &Brush) {
+        if self.tints.is_empty() && has_tints(brush) {
+            self.tints = vec![None; self.base.tile_count()];
+        }
     }
 
     /// Gives a seam blend stroke the shape it paints, with its seams
@@ -238,6 +265,26 @@ impl StrokeCanvas {
         self.cover_at(x, y, weight, brush, None);
     }
 
+    /// [`cover`](Self::cover) in `color` (0 to 255 each) in place of the
+    /// brush's own.
+    pub(crate) fn cover_in(
+        &mut self,
+        (x, y): (u32, u32),
+        weight: f32,
+        brush: &Brush,
+        color: [f32; 4],
+    ) {
+        let rows = self.out.tiles_across();
+        self.ready_for(brush);
+        self.band(0..rows)
+            .cover_at(x, y, weight, (brush, color), None);
+    }
+
+    /// The picture its brush paints with.
+    pub(crate) fn tip_picture(&self) -> Option<std::sync::Arc<TipPicture>> {
+        self.tip.clone()
+    }
+
     /// [`cover`](Self::cover) for a texel seen at `screen` (for
     /// projection; `None` when painting flat).
     /// At `screen`: where it is, and how many screen points across.
@@ -250,7 +297,10 @@ impl StrokeCanvas {
         screen: Option<(Vec2, f32)>,
     ) {
         let rows = self.out.tiles_across();
-        self.band(0..rows).cover_at(x, y, weight, brush, screen);
+        self.ready_for(brush);
+        let color = brush.color.map(f32::from);
+        self.band(0..rows)
+            .cover_at(x, y, weight, (brush, color), screen);
     }
 
     /// Tile rows `rows` of the canvas, to change on their own.
@@ -263,6 +313,11 @@ impl StrokeCanvas {
             first,
             tiles: &mut self.out.tiles_mut()[first..end],
             coverage: &mut self.coverage[first..end],
+            tints: match self.tints.is_empty() {
+                true => &mut [],
+                false => &mut self.tints[first..end],
+            },
+            tip: self.tip.as_deref(),
             base: &self.base,
             source: &self.source,
             rounding: self.laying.is_fine().then_some(self.seed),
@@ -283,6 +338,7 @@ impl StrokeCanvas {
         let size = self.out.size();
         let mut tiles = self.out.tiles_mut();
         let mut coverage = self.coverage.as_mut_slice();
+        let mut tints = self.tints.as_mut_slice();
         let mut out = Vec::new();
         for pair in bounds.windows(2) {
             let rows = pair[1].saturating_sub(pair[0]) as usize;
@@ -291,10 +347,15 @@ impl StrokeCanvas {
             tiles = rest;
             let (c, rest) = std::mem::take(&mut coverage).split_at_mut(count);
             coverage = rest;
+            let own = count.min(tints.len());
+            let (own, rest) = std::mem::take(&mut tints).split_at_mut(own);
+            tints = rest;
             out.push(Band {
                 first: pair[0] as usize * across,
                 tiles: t,
                 coverage: c,
+                tints: own,
+                tip: self.tip.as_deref(),
                 base: &self.base,
                 source: &self.source,
                 rounding: self.laying.is_fine().then_some(self.seed),
@@ -316,6 +377,10 @@ struct Band<'a> {
     first: usize,
     tiles: &'a mut [Option<crate::Tile>],
     coverage: &'a mut [Option<Box<[f32]>>],
+    /// The stroke's own colours, if its dabs have any; else empty.
+    tints: &'a mut [Option<Tints>],
+    /// The tip's picture.
+    tip: Option<&'a TipPicture>,
     base: &'a Image,
     source: &'a Source,
     /// The stroke's number, when weak paint gets to its colour (decision
@@ -407,7 +472,7 @@ impl Band<'_> {
         x: u32,
         y: u32,
         weight: f32,
-        brush: &Brush,
+        (brush, color): (&Brush, [f32; 4]),
         screen: Option<(Vec2, f32)>,
     ) {
         let size = self.size;
@@ -433,16 +498,29 @@ impl Band<'_> {
         else {
             return;
         };
-        let cover = self.cover_of(tile);
-        let w = weight.min(1.0);
-        if w <= cover[at] {
-            return;
+        let before = self.cover_of(tile)[at];
+        let mut w = weight.min(1.0);
+        let mut color = color;
+        if self.tints.is_empty() || brush.kind != BrushKind::Paint {
+            if w <= before {
+                return;
+            }
+        } else {
+            // Dabs of different colours: the last lies on top.
+            let tints = self.tints[tile]
+                .get_or_insert_with(|| vec![[0.0; 3]; (crate::TILE * crate::TILE) as usize].into());
+            let left = before * (1.0 - w);
+            for (c, tint) in tints[at].iter_mut().enumerate() {
+                *tint = (*tint * left + color[c] * w) / (left + w);
+                color[c] = *tint;
+            }
+            w = w.max(before);
         }
-        cover[at] = w;
+        self.cover_of(tile)[at] = w;
         let amount = w * brush.flow.clamp(0.0, 1.0);
         let size_f = size as f32;
         let pixel = match brush.kind {
-            BrushKind::Paint => over(base, brush.color, amount),
+            BrushKind::Paint => over(base, color, amount),
             BrushKind::Erase => {
                 let [r, g, b, a] = base.map(f32::from);
                 [r, g, b, a * (1.0 - amount)]
@@ -465,7 +543,7 @@ impl Band<'_> {
                     }
                     _ => [0; 4],
                 };
-                over(base, colour, amount)
+                over(base, colour.map(f32::from), amount)
             }
             BrushKind::Clone => match self.source {
                 Source::Offset(dx, dy) => {
@@ -489,6 +567,11 @@ impl Band<'_> {
         };
         self.set(tile, at, pixel);
     }
+}
+
+/// Whether the dabs of `brush` have colours of their own.
+pub(crate) fn has_tints(brush: &Brush) -> bool {
+    brush.kind == BrushKind::Paint && brush.form.vary.has_colours()
 }
 
 /// A steady number for texel (`x`, `y`) and a stroke.
@@ -562,8 +645,8 @@ fn mix(base: [u8; 4], target: [u8; 4], amount: f32) -> [f32; 4] {
 }
 
 /// `color` laid over `base` by `amount` (straight alpha).
-fn over(base: [u8; 4], color: [u8; 4], amount: f32) -> [f32; 4] {
-    let sa = color[3] as f32 / 255.0 * amount.clamp(0.0, 1.0);
+fn over(base: [u8; 4], color: [f32; 4], amount: f32) -> [f32; 4] {
+    let sa = color[3] / 255.0 * amount.clamp(0.0, 1.0);
     let da = base[3] as f32 / 255.0;
     let out_a = sa + da * (1.0 - sa);
     if out_a <= 0.0 {
@@ -571,7 +654,7 @@ fn over(base: [u8; 4], color: [u8; 4], amount: f32) -> [f32; 4] {
     }
     let mut out = [0.0; 4];
     for c in 0..3 {
-        out[c] = (color[c] as f32 * sa + base[c] as f32 * da * (1.0 - sa)) / out_a;
+        out[c] = (color[c] * sa + base[c] as f32 * da * (1.0 - sa)) / out_a;
     }
     out[3] = out_a * 255.0;
     out
@@ -867,27 +950,28 @@ enum Frame {
     Uv { centre: Vec2, radius: f32 },
 }
 
-/// The frame for `job`'s dab, from the triangles it reaches, and which
-/// way the stroke goes in it, in radians.
-fn frame_of(job: &DabJob<'_>, pieces: &[Piece]) -> (Frame, f32) {
+/// The frame for `job`'s dab, from the triangles it reaches, which way the
+/// stroke goes in it, in radians, and whether it lies there the other way
+/// round (on a UV piece laid out in mirror image).
+fn frame_of(job: &DabJob<'_>, pieces: &[Piece]) -> (Frame, f32, bool) {
     let dab = &job.dab;
     // Tips follow the stroke on the surface (decision 0333).
     let follows = job.laying.is_along() && dab.way != Vec3::ZERO;
-    let seen = (Frame::Camera, dab.angle);
+    let seen = (Frame::Camera, seen_angle(job), false);
     match job.brush.alignment {
         Alignment::Camera => seen,
         Alignment::Wrap | Alignment::Planar => {
             match surface_frame(job, pieces, job.brush.alignment == Alignment::Wrap) {
                 // Across is along the stroke.
-                Some(frame) if follows => (frame, 0.0),
-                Some(frame) => (frame, dab.angle),
+                Some(frame) if follows => (frame, 0.0, false),
+                Some(frame) => (frame, dab.angle, false),
                 None => seen,
             }
         }
         Alignment::Uv => {
             // The triangle the middle lies on (the nearest), and how many
             // texels a world unit spans there.
-            let mut best: Option<(f32, Vec2, f32, f32)> = None;
+            let mut best: Option<(f32, Vec2, f32, f32, bool)> = None;
             for piece in pieces {
                 let Some((weights, gap)) = on_triangle(&piece.world, dab.world) else {
                     continue;
@@ -904,19 +988,41 @@ fn frame_of(job: &DabJob<'_>, pieces: &[Piece]) -> (Frame, f32) {
                     Some(way) => way.to_angle(),
                     None => dab.angle,
                 };
-                best = Some((score, middle, texels_per_unit(&piece.world, &texel), angle));
+                // Down in the dab, square to the way it goes on the shape.
+                let down = dab.way.cross(piece.normal) * if dab.mirrored { -1.0 } else { 1.0 };
+                let flipped = way
+                    .zip(texel_way(&piece.world, &texel, down))
+                    .is_some_and(|(way, down)| way.perp().dot(down) < 0.0);
+                let per_unit = texels_per_unit(&piece.world, &texel);
+                best = Some((score, middle, per_unit, angle, flipped));
             }
             match best {
-                Some((_, centre, per_unit, angle)) if per_unit > 0.0 => (
+                Some((_, centre, per_unit, angle, flipped)) if per_unit > 0.0 => (
                     Frame::Uv {
                         centre,
                         radius: dab.world_radius * per_unit,
                     },
                     angle,
+                    flipped,
                 ),
                 _ => seen,
             }
         }
+    }
+}
+
+/// Which way a dab seen from the camera lies on screen, in radians: as its
+/// way along the shape is seen, for one that keeps it.
+fn seen_angle(job: &DabJob<'_>) -> f32 {
+    let (dab, view) = (&job.dab, job.target.view);
+    if dab.way == Vec3::ZERO || !job.brush.has_form() {
+        return dab.angle;
+    }
+    let at = |p: Vec3| view.screen(p).map(|s| s.0);
+    let to = dab.world + dab.way * (dab.world_radius * 0.1).max(1e-4);
+    match at(dab.world).zip(at(to)).map(|(a, b)| b - a) {
+        Some(by) if by != Vec2::ZERO && by.is_finite() => by.to_angle(),
+        _ => dab.angle,
     }
 }
 
@@ -1137,12 +1243,7 @@ fn visit<C>(
         let (from, count) = (lay.ways.0 as usize, lay.ways.1 as usize);
         ready.ways.get(from..from + count).unwrap_or_default()
     });
-    // How wide a texel is, in the frame's units.
-    let texel_size = match frame {
-        Frame::Camera => piece.texel_size * dab.radius / dab.world_radius.max(1e-9),
-        Frame::Uv { .. } => 1.0,
-        _ => piece.texel_size,
-    };
+    let texel_size = scale_on(piece, ready).0;
     // With a stride, the middle texel of each block.
     let taken = |v: u32| stride <= 1 || v % stride == stride / 2;
     for y in first..=last {
@@ -1242,27 +1343,41 @@ fn visit<C>(
     }
 }
 
+/// How wide a texel of `piece` is, and the radius of `ready`'s dab, in the
+/// units of the dab's frame.
+fn scale_on(piece: &Piece, ready: &Ready<'_>) -> (f32, f32) {
+    let dab = &ready.job.dab;
+    match ready.frame {
+        Frame::Camera => (
+            piece.texel_size * dab.radius / dab.world_radius.max(1e-9),
+            dab.radius,
+        ),
+        Frame::Uv { radius, .. } => (1.0, radius),
+        _ => (piece.texel_size, dab.world_radius),
+    }
+}
+
 /// Paints the part of `piece` within `band`.
-fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Brush) {
+fn paint_piece(
+    band: &mut Band<'_>,
+    piece: &Piece,
+    ready: &Ready<'_>,
+    (brush, color): (&Brush, [f32; 4]),
+) {
     let dab = &ready.job.dab;
     // The most this dab can cover a texel: where the stroke has covered
-    // it that much already, there's nothing to work out.
+    // it that much already, there's nothing to work out (but its colour, if
+    // it has one of its own).
     let most = dab.strength.clamp(0.0, 1.0);
     let fine = ready.job.laying.is_fine();
+    let tinted = !band.tints.is_empty();
     let rows = (band.rows.clone(), 1);
-    let skip = |band: &Band<'_>, x: u32, y: u32| band.covered(x, y) >= most;
+    let skip = |band: &Band<'_>, x: u32, y: u32| !tinted && band.covered(x, y) >= most;
     // How many screen points a world unit is where the dab lies.
     let points = dab.radius / dab.world_radius.max(1e-9);
     let grains = fine && brush.tip.has_grain();
-    let tip = TipDab {
-        radius: dab.world_radius,
-        turn: ready.angle.sin_cos(),
-        seed: dab.seed,
-        stroke: brush.seed,
-        lean: dab.lean,
-        gone: dab.gone,
-        flipped: false,
-    };
+    let (size, radius) = scale_on(piece, ready);
+    let stamp = Stamp::new(brush, ready.tip(radius), ready.turn, band.tip, size);
     // How much of the grain's width a texel is.
     let of_grain = if grains {
         piece.texel_size * ready.shrunk / brush.grain.max(1e-9)
@@ -1272,19 +1387,14 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
     visit(band, rows, piece, ready, skip, |band, t| {
         let place = (t.x, t.y);
         let weight = if fine {
-            let round = brush.cover(t.offset.length(), t.radius, t.size);
-            let tip = TipDab {
-                radius: t.radius,
-                ..tip
-            };
             let texel = TipTexel {
                 offset: t.offset,
                 size: t.size,
-                round,
+                round: 0.0,
                 of_grain,
             };
             let grain = || crate::grain::at(ready.inverse.transform_point3(t.at), brush.grain);
-            brush.tip.lays(&tip, &texel, grain)
+            stamp.lays(&texel, grain)
         } else {
             let round = brush.falloff(t.offset.length(), t.radius);
             (brush.tip).weight(t.offset, t.radius, ready.angle, dab.seed, place, round)
@@ -1292,7 +1402,7 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
         let weight = weight * t.share;
         if weight > 0.0 {
             let screen = (t.screen, piece.texel_size * points);
-            band.cover_at(t.x, t.y, weight * most, brush, Some(screen));
+            band.cover_at(t.x, t.y, weight * most, (brush, color), Some(screen));
         }
     });
 }
@@ -1320,7 +1430,7 @@ fn reach_of(job: &DabJob<'_>, texel: f32) -> f32 {
     if !job.laying.is_fine() || radius <= 0.0 {
         return radius;
     }
-    let looks = effects::looks_to(job.brush.kind, radius / texel.max(1e-9));
+    let looks = effects::looks_to(&job.brush, radius / texel.max(1e-9));
     radius * looks.min(4.0) + texel * 0.5
 }
 

@@ -34,6 +34,8 @@ fn stroke(kind: BrushKind, dabs: Vec<DabRecord>, fills: Vec<FillRecord>) -> Arc<
         grain: 0.0,
         seed: 0,
         locked: false,
+        form: Default::default(),
+        picture: None,
     })
 }
 

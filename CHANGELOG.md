@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Better brushes** (the texture painter's overhaul, milestone 7; [decision 0349](docs/decisions/0349-better-brushes.md)):
+  - **Flat and square brushes.** In the Paint tab, **Roundness** flattens any tip and **Angle** turns it. A brush turns with your stroke, stays as it is, or goes where your pen leans.
+  - **Ctrl + left drag up and down turns the brush**, and shows its angle. Sideways still changes the flow.
+  - **Pictures as brush tips:** leaf, grass, chip, crack, rivet, weave, splatter, stipple and sculpting's seven, and your own pictures, on the shelf's new **Tips** tab. Paint and Sculpt mode share them.
+  - **Dabs that vary** in size, angle, place, strength and colour, under **Varies from dab to dab**. Undo a stroke, save it or change the texture's size: the dabs stay the same.
+  - **Grain** for Chalk and Dry brush: how coarse, and how much.
+  - **New brushes on the shelf:** Block-in, Flat, Soft shading, Edges, Splatter, Chips, Leaves, Rivets and Fabric. Each card shows a stroke painted with the brush.
+  - The ring under the mouse shows the brush's true shape on the surface.
+  - Paintings and brushes from before stay exactly as they were. Projects are saved in file format 122; older ones open as before.
 - **Colour change layers** (the texture painter's overhaul, milestone 6; [decision 0348](docs/decisions/0348-colour-change-layers.md)): change the colours of a painting at the end without painting over anything. In Paint layers, **···** → **+ Colour change**.
   - It works on every layer under it, or, clipped, only on the layer below. A mask says where, its opacity how much, its eye shows before and after.
   - **Sliders** for hue, saturation, lightness, contrast, warmth, dark parts and light parts. Shades never run together into flat patches, and a hue doesn't change with the light.

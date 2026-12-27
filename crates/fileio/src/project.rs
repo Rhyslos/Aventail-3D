@@ -46,6 +46,7 @@ mod v118;
 mod v12;
 mod v120;
 mod v121;
+pub(crate) mod v122;
 mod v13;
 mod v14;
 mod v15;
@@ -385,7 +386,10 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 ///
 /// Version 121 (decision 0348) is version 120 with Colour change layers
 /// (see `v121`).
-pub const FORMAT_VERSION: u32 = 121;
+///
+/// Version 122 (decision 0349) is version 121 with how a stroke's dabs were
+/// shaped, lay and varied, and the pictures its tip was (see `v122`).
+pub const FORMAT_VERSION: u32 = 122;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -786,6 +790,11 @@ fn decode_modifiers(
         v115::put_back(paint, &tiles.own).map_err(ProjectError::Damaged)?;
     }
     let history = model.history.take();
+    let tips = v122::tips_from(std::mem::replace(
+        &mut model.tips,
+        crate::limits::Bounded::new(),
+    ))
+    .map_err(ProjectError::Damaged)?;
     let kept = tiles.kept;
     model
         .project
@@ -806,13 +815,14 @@ fn decode_modifiers(
         .check_limits()
         .map_err(ProjectError::Damaged)?;
     let document = model
-        .into_document_noting(notes)
+        .into_document_with(&tips, notes)
         .map_err(ProjectError::Damaged)?;
     v120::with_history(
         document,
         history,
         kept_from.min(u32::MAX as usize) as u32,
         &kept,
+        &tips,
     )
     .map_err(ProjectError::Damaged)
 }
@@ -1397,6 +1407,8 @@ mod v119_tests;
 mod v120_tests;
 #[cfg(test)]
 mod v121_tests;
+#[cfg(test)]
+mod v122_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

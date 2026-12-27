@@ -8,7 +8,7 @@ use super::{BrushSession, Hit, StrokePlace};
 use crate::attributes::{BrushSettings, PaintTool};
 use crate::drawing::SceneDrawing;
 use glam::{Mat4, Vec2, Vec3};
-use paint::{BrushKind, Dab, PaintSurface, StrokeCanvas, Target, View};
+use paint::{BrushKind, Dab, PaintSurface, StrokeCanvas, Target, Turns, View};
 
 impl Workbench {
     /// What the brush reaches at `at` (screen points in a view of `size`
@@ -72,10 +72,30 @@ impl Workbench {
         let view = view_of(&pointer.camera, pointer.size);
         let slot = hit.surface.triangles()[hit.triangle].slot;
         let slots = self.slots_of(hit.id, &self.material_at(hit.id, slot));
+        let picture = self.attributes.tip_picture.as_deref();
+        let picture = picture.filter(|_| settings.brush.tip == paint::Tip::Picture);
+        // How it lies under the mouse: as the mouse goes, or across the
+        // view. (Vertex colours take no notice of the brush's form.)
+        let mut brush = settings.brush;
+        if on_vertices {
+            (brush.tip, brush.form) = (paint::Tip::Round, Default::default());
+        }
+        let way = if brush.is_round() {
+            Vec3::ZERO
+        } else {
+            let normal = facing(&hit.surface.triangles()[hit.triangle], &hit.model);
+            let on_screen = self.way_on_screen(&brush);
+            across_the_screen(
+                (&pointer.camera, pointer.size),
+                (pointer.at, on_screen),
+                hit.world,
+                normal,
+            )
+        };
         // The texture's size only matters for a dab laid on it.
         let size = self.texture_size().filter(|_| texels.is_some());
         let size = size.unwrap_or(self.document.scene().texture().size as f32) as u32;
-        let outline = |world: Vec3, view: &View, all: bool| {
+        let outline = |(world, way): (Vec3, Vec3), view: &View, mirrored: bool| {
             let job = paint::DabJob {
                 target: Target {
                     surface: &hit.surface,
@@ -84,7 +104,7 @@ impl Workbench {
                     view,
                     depth: None,
                 },
-                brush: settings.brush,
+                brush,
                 dab: Dab {
                     screen: pointer.at,
                     world,
@@ -92,18 +112,19 @@ impl Workbench {
                     world_radius: radius,
                     strength: 1.0,
                     angle: 0.0,
-                    way: Vec3::ZERO,
+                    way,
                     seed: 0,
                     lean: Vec2::ZERO,
-                    mirrored: false,
+                    mirrored,
                     gone: 0.0,
                 },
                 laying: paint::Laying::Fine,
             };
-            paint::Outline::of(&job, size, all)
+            // (The other side may be out of sight.)
+            paint::Outline::of(&job, size, mirrored, picture)
         };
         let middle = beside.unwrap_or(hit.world);
-        let ring = outline(middle, &view, false);
+        let ring = outline((middle, way), &view, false);
         if ring.edge.is_empty() {
             // Too small to show on the shape.
             return None;
@@ -112,7 +133,8 @@ impl Workbench {
         let mirrored = self.mirroring().then(|| {
             let world = hit.model * settings.mirror_axis.reflection() * hit.model.inverse();
             let view = mirroring::reflected_view(&view, world);
-            outline(world.transform_point3(middle), &view, true).edge
+            let there = (world.transform_point3(middle), world.transform_vector3(way));
+            outline(there, &view, true).edge
         });
         Some(crate::viewport::PaintRing {
             edge: ring.edge,
@@ -235,20 +257,30 @@ fn under(
     })
 }
 
-/// Which way the screen's right lies on the surface at `place`, seen at
-/// `spot`, facing `normal`.
+/// Which way the screen's `way` (unit length) lies on the surface at
+/// `place`, seen at `spot`, facing `normal`.
 fn across_the_screen(
     (camera, size): (&tools::Camera, Vec2),
-    spot: Vec2,
+    (spot, way): (Vec2, Vec2),
     place: Vec3,
     normal: Vec3,
 ) -> Vec3 {
-    let ray = camera.ray_through(spot + Vec2::X, size);
+    let by = facing_the_camera((camera, size), (spot, way), place);
+    (by - normal * by.dot(normal)).normalize_or_zero()
+}
+
+/// Where the screen's `way` leads from `place`, seen at `spot`, staying as
+/// deep as it is.
+fn facing_the_camera(
+    (camera, size): (&tools::Camera, Vec2),
+    (spot, way): (Vec2, Vec2),
+    place: Vec3,
+) -> Vec3 {
+    let ray = camera.ray_through(spot + way, size);
     let forward = camera.forward();
     let deep = ray.direction.dot(forward).max(1e-6);
     let beside = ray.origin + ray.direction * ((place - ray.origin).dot(forward) / deep);
-    let by = beside - place;
-    (by - normal * by.dot(normal)).normalize_or_zero()
+    beside - place
 }
 
 /// Which way `triangle` faces in the world, placed by `model`.
@@ -362,7 +394,11 @@ pub(super) fn surface_dabs(
             way: Vec3::ZERO,
         })
     };
-    let mut trail = session.trail;
+    // How far the brush reaches in the world, as at the stroke's last place
+    // (before it has one, there is no way to turn from).
+    let reach = settings.screen_radius(session.scale.0, session.scale.1) * session.scale.0;
+    let over = settings.brush.turns_over() * if session.painted { reach } else { 0.0 };
+    let mut trail = session.trail.steadied(over);
     let spots = if on_texture {
         let apart = paint::trail::on_the_texture(surface, *model, texture);
         trail.go(line, &mut find, &apart)
@@ -378,11 +414,13 @@ pub(super) fn surface_dabs(
             let pressure = pressure_along(pressure.0, pressure.1, s.along);
             let view = (camera, *size);
             let found = at_place(shape, view, texture, s.screen, s.world, s.triangle);
-            // Before it has gone anywhere, a tip that has a way lies across
-            // the screen; kept, so it is painted again the same.
-            let way = if s.way == Vec3::ZERO && settings.brush.tip.needs_a_way() {
+            // Before it has gone anywhere, and for a brush that doesn't turn
+            // with its stroke, a tip that has a way lies across the screen;
+            // kept, so it is painted again the same.
+            let still = settings.brush.form.turns == Turns::Fixed;
+            let way = if (still || s.way == Vec3::ZERO) && settings.brush.needs_a_way() {
                 let normal = facing(&surface.triangles()[s.triangle], model);
-                across_the_screen(view, s.screen, s.world, normal)
+                across_the_screen(view, (s.screen, Vec2::X), s.world, normal)
             } else {
                 s.way
             };
@@ -408,6 +446,7 @@ pub(super) fn model_dabs(
     session: &mut BrushSession,
     settings: &BrushSettings,
     spots: &[(Vec2, Option<f32>)],
+    bend: &paint::Bend,
 ) -> bool {
     let StrokePlace::Model {
         surface,
@@ -425,7 +464,10 @@ pub(super) fn model_dabs(
     let texture = session.canvas.image().size() as f32;
     let shape = (&**surface, model, &inverse);
     let mut last = session.scale;
-    let (angle, lean) = (session.angle, session.lean);
+    let still = settings.brush.form.turns == Turns::Fixed;
+    let lean = session.lean;
+    // How it lies is kept, for the brushes that vary or aren't round.
+    let kept = settings.brush.has_form() && settings.brush.needs_a_way();
     let mut step = session.step;
     let spots: Vec<_> = spots
         .iter()
@@ -440,11 +482,18 @@ pub(super) fn model_dabs(
             brush.radius = settings.screen_radius(found.per_point, found.texels)
                 * settings.size_pressure.share(*pressure);
             step = Some(brush.step());
+            let angle = if still { 0.0 } else { bend.at(*spot) };
+            let way = if kept {
+                let along = Vec2::from_angle(angle);
+                facing_the_camera((camera, *size), (*spot, along), found.world)
+            } else {
+                Vec3::ZERO
+            };
             Some(Laid {
                 spot: *spot,
                 found,
                 pressure: *pressure,
-                way: Vec3::ZERO,
+                way: way.normalize_or_zero(),
                 angle,
                 lean,
             })
@@ -505,9 +554,10 @@ pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, 
             pressure,
             ..
         } = *laid;
-        // What a smudge carries keeps its way up, whichever way it goes.
+        // What a smudge carries keeps its way up, whichever way it goes
+        // (its tip's own way is told apart from that where it is laid).
         let way = match session.kind {
-            BrushKind::Smudge => Vec3::ZERO,
+            BrushKind::Smudge if settings.brush.is_round() => Vec3::ZERO,
             _ => laid.way,
         };
         let per_point = found.per_point;

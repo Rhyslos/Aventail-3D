@@ -22,10 +22,10 @@ impl WayV117 {
     }
 }
 
-/// The ways of `stroke`'s dabs to store: none when its tip looks the same
-/// whichever way it goes.
+/// The ways of `stroke`'s dabs to store: none when its dabs look the
+/// same whichever way it goes.
 pub(crate) fn ways_of(stroke: &StrokeRecord) -> crate::limits::Bounded<WayV117> {
-    if stroke.tip.needs_a_way() {
+    if stroke.brush().needs_a_way() {
         stroke.dabs.iter().map(WayV117::of).collect()
     } else {
         crate::limits::Bounded::new()

@@ -226,9 +226,7 @@ impl Workbench {
             live.live.set_symmetry(symmetry);
         }
         self.attributes.sculpt.pen = self.pen_near().map(|p| p.pressure);
-        if self.attributes.sculpt.own_alphas.is_none() {
-            self.read_alpha_library();
-        }
+        self.read_alphas();
         self.drawing.sculpting = self.sculpting.sculpted();
         self.keep_remeshing(ctx);
         self.attributes.sculpt.status = self.sculpt_status();
@@ -1018,7 +1016,7 @@ impl Workbench {
     }
 
     /// Reads your own alphas from the alpha library (decision 0308), once.
-    fn read_alpha_library(&mut self) {
+    pub(super) fn read_alpha_library(&mut self) {
         let (alphas, broken) = match &self.info.alpha_library {
             Some(folder) => fileio::alphas::library(folder),
             None => (Vec::new(), Vec::new()),
@@ -1050,6 +1048,30 @@ impl Workbench {
             None => read.alpha,
         };
         let alpha = Arc::new(alpha);
+        // Its place is with the brush that asked for it.
+        let painting = self.mode == Mode::Paint
+            || (self.mode == Mode::Material && self.material.paint.is_some());
+        if painting {
+            self.read_alphas();
+            let own = self
+                .attributes
+                .sculpt
+                .own_alphas
+                .get_or_insert_with(Vec::new);
+            // (Just read from the library, it may be there already.)
+            if !own.iter().any(|a| a.name() == alpha.name()) {
+                own.push(Arc::clone(&alpha));
+            }
+            let tip = fileio::preset::TipRef::of(&alpha);
+            self.attributes.brush.take_picture(tip);
+            self.shelf_tab = crate::colour_shelf::ShelfTab::Tips;
+            self.note = Some(crate::trf!(
+                "Added the picture {}: the brush stamps it now, and it is kept on the shelf's Tips \
+                 tab for every project.",
+                alpha.name()
+            ));
+            return;
+        }
         let settings = &mut self.attributes.sculpt;
         settings
             .own_alphas
@@ -1063,8 +1085,41 @@ impl Workbench {
         ));
     }
 
+    /// Keeps `picture`, which came with a brush, among your own, unless it
+    /// is there already.
+    pub(super) fn take_in_picture(&mut self, picture: &Arc<sculpt::Alpha>) {
+        self.read_alphas();
+        let own = self
+            .attributes
+            .sculpt
+            .own_alphas
+            .get_or_insert_with(Vec::new);
+        if picture.made().is_some() || own.iter().any(|a| a.key() == picture.key()) {
+            return;
+        }
+        let kept = match (&self.info.alpha_library, fileio::alphas::packed(picture)) {
+            (Some(folder), Some(read)) => fileio::alphas::keep(folder, &read).ok(),
+            _ => None,
+        };
+        // (Where it can't be kept, it stays while the app is open.)
+        own.push(kept.map_or_else(|| Arc::clone(picture), Arc::new));
+    }
+
     /// Takes your own alpha `name` out of the alpha library.
     pub(super) fn forget_alpha(&mut self, name: &str) {
+        // The kept brushes that paint with it, to be told of.
+        let own = self.attributes.sculpt.own_alphas.iter().flatten();
+        let this = own
+            .into_iter()
+            .find(|a| a.name() == name)
+            .map(|a| fileio::preset::TipRef::of(a));
+        let miss: Vec<&str> = self
+            .saved_brushes
+            .iter()
+            .filter(|b| this.is_some() && b.picture == this)
+            .map(|b| b.name.as_str())
+            .collect();
+        let miss = miss.join(", ");
         let settings = &mut self.attributes.sculpt;
         if let Some(own) = &mut settings.own_alphas {
             own.retain(|a| a.name() != name);
@@ -1081,6 +1136,11 @@ impl Workbench {
             None => Ok(()),
         };
         self.note = Some(match result {
+            Ok(()) if !miss.is_empty() => crate::trf!(
+                "Took the picture {} out of your own. These brushes paint round without it: {}.",
+                name,
+                miss
+            ),
             Ok(()) => crate::trf!("Took the alpha {} out of your alphas.", name),
             Err(why) => crate::trf!("Couldn't take the alpha {} out: {}.", name, why),
         });

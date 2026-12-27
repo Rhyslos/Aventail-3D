@@ -369,6 +369,7 @@ Planned with the project lead on 28 October ([decision 0177](docs/decisions/0177
 - [x] Layers, and hidden things made easy to find: layers dragged in the list and into groups, one layer shown alone, a lock on the see-through part, four more blend modes, a layer copied to another material, masks and pictures added where you look for them, the painter in command search ([0340](docs/decisions/0340-layers-are-dragged.md) to [0344](docs/decisions/0344-hidden-things-in-the-painter.md))
 - [x] Unwrap History: a version of the unwrap and its painting kept by itself before each big change, looked at beside how it is now, and gone back to with today's paint or the old
 - [x] Colours changed at the end: a layer that makes everything under it warmer, stronger or darker, or turns one colour into another, without touching the paint ([decision 0348](docs/decisions/0348-colour-change-layers.md))
+- [x] Better brushes: flat brushes that turn, pictures as brush tips, dabs that vary in size, place, angle and colour, and ready brushes for leaves, chips, rivets, cloth and more ([decision 0349](docs/decisions/0349-better-brushes.md))
 
 ### Phase 12 · Materials with a node graph (now) — 30 of 30
 
@@ -502,6 +503,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-27 | Texture painter overhaul, milestone 7: **better brushes**: flat and square brushes, turned with Ctrl + left drag or by the stroke or the pen; pictures as tips, shared with sculpting; dabs that vary in size, angle, place, strength and colour; grain as a setting; 14 ready brushes for hand painting, each card a true stroke ([decision 0349](docs/decisions/0349-better-brushes.md)) |
 | 2026-12-27 | Texture painter overhaul, milestone 6: **colours changed at the end**: Colour change layers, over everything or one layer, with sliders, one colour into another with its shades, a run of colours from dark to light and ready looks; the paint itself never changes ([decision 0348](docs/decisions/0348-colour-change-layers.md)) |
 | 2026-12-27 | Texture painter overhaul, milestone 5: **Unwrap History** in place of layout snapshots: versions of the unwrap and its painting, kept by themselves before each big change, seen side by side or on top of each other, gone back to with today's paint or the old one; the status bar says what paint couldn't be kept |
 | 2026-12-27 | Texture painter overhaul, milestone 4: **layers, and hidden things made easy to find**: layers dragged between others and into groups, Alt + click on an eye to show one alone, nothing painted out of sight, a lock on the see-through part, Soft light, Darken, Lighten and Colour dodge, a layer copied to another material, an effect brush's settings and a layer's mask where you look for them, a picture brought in from the panel, the painter in command search ([0340](docs/decisions/0340-layers-are-dragged.md) to [0344](docs/decisions/0344-hidden-things-in-the-painter.md)) |

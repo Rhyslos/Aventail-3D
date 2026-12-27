@@ -4,6 +4,7 @@
 //! use, above the selection's own.
 
 use super::folds::fold;
+use super::form_rows::{form_rows, vary_section};
 use super::{AttributesPanel, label, section, stepper};
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
@@ -86,6 +87,8 @@ pub(crate) struct BrushSettings {
     pub(crate) bucket: bool,
     /// The brush.
     pub(crate) brush: Brush,
+    /// Which picture its tip is, when it is one (decision 0349).
+    pub(crate) picture: Option<fileio::preset::TipRef>,
     /// In which space its size is measured (decision 0217): on screen
     /// (points), on the object (centimetres) or on the texture (texels).
     pub(crate) size_space: SizeSpace,
@@ -231,6 +234,7 @@ impl Default for BrushSettings {
             second_color: [40, 40, 40, 255],
             bucket: false,
             brush: Brush::default(),
+            picture: None,
             size_space: SizeSpace::Viewport,
             surface_radius: 5.0,
             texture_radius: 16.0,
@@ -595,12 +599,16 @@ impl AttributesPanel {
         {
             let from_texture = &mut self.vertex_from_texture;
             let settings = &mut self.brush;
+            let sculpt = &mut self.sculpt;
+            let pictures = &mut self.brush_pictures;
             fold(ui, "tip", crate::text!("Tip"), &tip_aside, true, |ui| {
                 ui.horizontal_top(|ui| {
                     // The tip's picture: a dab as it lands.
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(44.0, 44.0), egui::Sense::hover());
                     ui.painter().rect_filled(rect, 4.0, ui.visuals().extreme_bg_color);
-                    crate::paint_bar::dab(ui.painter(), rect.center(), 17.0, settings.brush.hardness);
+                    let own = sculpt.own_alphas.as_deref().unwrap_or_default();
+                    let dab = pictures.dab(ui.ctx(), &settings.brush, (settings.picture, own));
+                    crate::brush_pictures::draw(ui.painter(), dab, rect.shrink(3.0));
                     crate::fitting::settings_grid(ui, "attributes_brush", (egui::vec2(8.0, 6.0), 200.0), |ui| {
                             label(
                                 ui,
@@ -611,11 +619,14 @@ impl AttributesPanel {
                             egui::ComboBox::from_id_salt("brush_tip")
                                 .selected_text(tip_name(settings.brush.tip))
                                 .show_ui(ui, |ui| {
-                                    for tip in paint::Tip::ALL {
+                                    for tip in paint::Tip::SHOWN {
                                         ui.selectable_value(&mut settings.brush.tip, tip, tip_name(tip));
                                     }
                                 });
                             ui.end_row();
+                            if settings.paint_on == PaintOn::Texture {
+                                form_rows(ui, settings, sculpt);
+                            }
                             if !bar {
                                 label(
                                     ui,
@@ -678,6 +689,9 @@ impl AttributesPanel {
                     },
                 );
             });
+        }
+        if self.brush.paint_on == PaintOn::Texture {
+            vary_section(ui, &mut self.brush);
         }
         // The eraser takes every channel away: nothing to choose.
         let kind = self.brush.brush.kind;
@@ -1243,7 +1257,10 @@ const BRUSH_KEYS: &[(&str, &str)] = &[
     ("P", crate::text!("Pick a colour")),
     ("Q W R S", crate::text!("Select, move, rotate, scale")),
     ("[ ]", crate::text!("Smaller, bigger")),
-    ("Ctrl + drag", crate::text!("Size, hardness and flow")),
+    (
+        "Ctrl + drag",
+        crate::text!("Size, hardness, flow and angle"),
+    ),
     (
         "Shift + click",
         crate::text!("A straight line from the last stroke"),
@@ -1319,6 +1336,8 @@ pub(crate) fn tip_name(tip: paint::Tip) -> &'static str {
         paint::Tip::Bristle => tr("Bristle"),
         paint::Tip::DryBrush => tr("Dry brush"),
         paint::Tip::Spatter => tr("Spatter"),
+        paint::Tip::Square => tr("Square"),
+        paint::Tip::Picture => tr("Picture"),
     }
 }
 

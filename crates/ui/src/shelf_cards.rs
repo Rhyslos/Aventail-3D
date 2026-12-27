@@ -23,6 +23,18 @@ pub(crate) fn card(
     chosen: bool,
     draw: impl FnOnce(&Painter, Rect),
 ) -> Response {
+    card_with(ui, (name, label), chosen, vec2(PICTURE, PICTURE), draw)
+}
+
+/// A [`card`] called `name` (accessible as `label`) whose picture is
+/// `size`.
+pub(crate) fn card_with(
+    ui: &mut Ui,
+    (name, label): (&str, String),
+    chosen: bool,
+    size: egui::Vec2,
+    draw: impl FnOnce(&Painter, Rect),
+) -> Response {
     let (rect, response) = ui.allocate_exact_size(CARD, Sense::click());
     response.widget_info(|| {
         egui::WidgetInfo::selected(
@@ -38,8 +50,8 @@ pub(crate) fn card(
         painter.rect_filled(rect, 4.0, theme::TEXT_WEAK.gamma_multiply(0.12));
     }
     let picture = Rect::from_center_size(
-        egui::pos2(rect.center().x, rect.top() + 4.0 + PICTURE / 2.0),
-        vec2(PICTURE, PICTURE),
+        egui::pos2(rect.center().x, rect.top() + 4.0 + size.y / 2.0),
+        size,
     );
     painter.rect_filled(picture, 4.0, ui.visuals().extreme_bg_color);
     draw(&painter.with_clip_rect(picture), picture);
@@ -366,6 +378,86 @@ pub(crate) fn smart_picture(painter: &Painter, rect: Rect, kind: SmartKind) {
         }
     }
 }
+
+/// The Tips tab ([decision 0349](../../../docs/decisions/0349-better-brushes.md)):
+/// the pictures a brush can stamp, those made in code and the person's own
+/// (right-click to take one out), and a card to add one. A click paints with
+/// it.
+pub(crate) fn tips(
+    ui: &mut Ui,
+    settings: &mut crate::attributes::BrushSettings,
+    sculpt: &mut crate::sculpt_tab::SculptSettings,
+    lead: impl FnOnce(&mut Ui),
+) {
+    use fileio::preset::TipRef;
+    let all = crate::attributes::form_rows::every_picture(sculpt);
+    let stamping = settings.brush.tip == paint::Tip::Picture;
+    let chosen = settings.picture.filter(|_| stamping);
+    ui.horizontal_wrapped(|ui| {
+        lead(ui);
+        let of = chosen.and_then(|p| p.find(&all));
+        let text = match of.as_deref() {
+            Some(alpha) => crate::trf!(
+                "{}: {}",
+                crate::sculpt_tab::alpha_name(alpha),
+                crate::sculpt_tab::alpha_help(alpha)
+            ),
+            None => tr(
+                "Click a picture to stamp it with the brush: white lays paint, black none. Roundness, \
+                 Angle and Varies from dab to dab, in the Paint tab, do the rest",
+            )
+            .to_string(),
+        };
+        note(ui, &text);
+    });
+    row(ui, "shelf_tips", |ui| {
+        // First, so it is in sight however many there are.
+        let add = card(ui, tr("Add…"), tr(ADD_TIP).to_string(), false, |p, r| {
+            p.text(
+                r.center(),
+                egui::Align2::CENTER_CENTER,
+                "+",
+                egui::FontId::proportional(24.0),
+                theme::TEXT_WEAK,
+            );
+        })
+        .on_hover_text(tr(
+            "Add a picture of your own (PNG, JPEG, TGA or BMP): its light parts lay paint, its \
+             dark and see-through parts none. It's kept for every project, and is on Sculpt \
+             mode's Alphas tab too",
+        ));
+        if add.clicked() {
+            sculpt.alpha_asked = true;
+        }
+        for alpha in &all {
+            let this = TipRef::of(alpha);
+            let name = crate::sculpt_tab::alpha_name(alpha).to_string();
+            let texture = crate::sculpt_tab::alpha_picture(ui.ctx(), alpha);
+            let response = card(
+                ui,
+                &name,
+                crate::trf!("{} {}", tr("Tip"), name),
+                chosen == Some(this),
+                |p, r| crate::brush_pictures::draw(p, texture, r.shrink(2.0)),
+            )
+            .on_hover_text(crate::sculpt_tab::alpha_help(alpha));
+            if response.clicked() {
+                settings.take_picture(this);
+            }
+            if alpha.made().is_none() {
+                response.context_menu(|ui| {
+                    if ui.button(tr("Take out of your pictures")).clicked() {
+                        sculpt.alpha_forget = Some(alpha.name().to_string());
+                        ui.close();
+                    }
+                });
+            }
+        }
+    });
+}
+
+/// The accessible name of the Tips tab's card that adds one.
+pub(crate) const ADD_TIP: &str = crate::text!("Add a brush tip of your own");
 
 /// What a click in the Stencils tab asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

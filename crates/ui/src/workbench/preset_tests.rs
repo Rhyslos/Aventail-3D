@@ -181,12 +181,17 @@ fn brushes_go_out_and_come_back_without_doubles() {
         alignment: Some(paint::Alignment::Uv.index()),
         size_curve: Some(2),
         flow_curve: None,
+        form: None,
+        picture: None,
     };
     let bad = BrushRecipe {
         hardness: 9.0,
         ..brush.clone()
     };
-    let text = fileio::preset::write_preset(&Preset::Brushes(vec![brush.clone(), bad]));
+    let text = fileio::preset::write_preset(&Preset::Brushes {
+        brushes: vec![brush.clone(), bad],
+        pictures: Vec::new(),
+    });
     let bench = &mut harness.state_mut().workbench;
     bench.load_preset(Path::new("b.paintpreset"), text.as_bytes());
     assert_eq!(bench.saved_brushes.len(), 1, "the bad one is left out");
@@ -195,7 +200,10 @@ fn brushes_go_out_and_come_back_without_doubles() {
     let (_, out) = bench.preset_file(PresetKind::Brushes).unwrap();
     assert_eq!(
         fileio::preset::read_preset(out.as_bytes(), 256).unwrap(),
-        Preset::Brushes(vec![brush])
+        Preset::Brushes {
+            brushes: vec![brush],
+            pictures: Vec::new(),
+        }
     );
 }
 

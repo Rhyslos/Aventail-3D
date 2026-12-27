@@ -228,7 +228,7 @@ impl Workbench {
         self.brushing.session.as_ref().is_some_and(|s| {
             self.attributes.brush.tool == PaintTool::Brush
                 && !s.painted
-                && s.record.tip.follows_stroke()
+                && s.record.brush().waits_for_a_way()
                 && s.last.distance(at) < A_WAY
         })
     }
@@ -276,13 +276,15 @@ impl Workbench {
         };
         settings.brush.grain = session.record.grain;
         settings.brush.seed = session.record.seed;
+        settings.brush.form = session.record.form;
         let from = session.last;
         // Laid on the surface or the texture, dabs are spaced along it
         // (decision 0333); seen from the camera, across the screen.
         let on_the_surface = matches!(session.place, StrokePlace::Model { .. })
             && settings.tool == PaintTool::Brush
             && settings.brush.alignment != paint::Alignment::Camera;
-        let step = match &session.place {
+        let over = settings.brush.turns_over();
+        let (step, radius) = match &session.place {
             // Flat, the brush's size is known up front (texture widths,
             // shown `zoom` points a texture width).
             StrokePlace::Flat {
@@ -291,9 +293,12 @@ impl Workbench {
                 let size = session.canvas.image().size() as f32;
                 let mut brush = settings.brush;
                 brush.radius = settings.flat_radius(*zoom, *units_per_uv, Some(size)) * zoom;
-                brush.step()
+                (brush.step(), brush.radius)
             }
-            StrokePlace::Model { .. } => session.step.unwrap_or(settings.brush.step()),
+            StrokePlace::Model { .. } => (
+                session.step.unwrap_or(settings.brush.step()),
+                settings.screen_radius(session.scale.0, session.scale.1),
+            ),
         };
         let harder = std::mem::take(&mut session.press_harder);
         let before = if harder { pressure } else { session.pressure };
@@ -320,13 +325,14 @@ impl Workbench {
         session.last = at;
         session.pressure = pressure;
         // Which way the stroke goes, for tips that follow it.
-        let way = at - from;
-        if way.length() > 1e-3 {
-            session.angle = way.y.atan2(way.x);
-        }
+        let over = if session.painted { over * radius } else { 0.0 };
+        let bend = paint::Bend::new((from, at), session.angle, over);
+        session.angle = bend.at(at);
         // How the pen leans, as the stroke goes on screen (up on the
         // texture is up in the UV Editor).
         let on_screen = match session.place {
+            // A brush that doesn't turn lies across the view.
+            _ if settings.brush.form.turns == paint::Turns::Fixed => 0.0,
             StrokePlace::Model { .. } => session.angle,
             StrokePlace::Flat { .. } => -session.angle,
         };
@@ -343,8 +349,12 @@ impl Workbench {
                 }
                 laid
             }
-            (StrokePlace::Model { .. }, PaintTool::Brush) => model_dabs(session, &settings, &spots),
-            (StrokePlace::Flat { .. }, PaintTool::Brush) => flat_dabs(session, &settings, &spots),
+            (StrokePlace::Model { .. }, PaintTool::Brush) => {
+                model_dabs(session, &settings, &spots, &bend)
+            }
+            (StrokePlace::Flat { .. }, PaintTool::Brush) => {
+                flat_dabs(session, &settings, &spots, &bend)
+            }
         };
         session.painted |= painted;
         session.to_give |= painted;
@@ -360,6 +370,7 @@ impl Workbench {
         };
         settings.brush.grain = session.record.grain;
         settings.brush.seed = session.record.seed;
+        settings.brush.form = session.record.form;
         if !std::mem::take(&mut session.to_give) {
             return;
         }

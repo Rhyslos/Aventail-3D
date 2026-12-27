@@ -20,6 +20,7 @@ mod displace_rows;
 mod edits;
 mod fields;
 pub(crate) mod folds;
+pub(crate) mod form_rows;
 mod last_edit;
 mod lattice_rows;
 mod level_rows;
@@ -212,6 +213,12 @@ pub(crate) struct AttributesPanel {
     pub(crate) projection: brush_rows::ProjectionSettings,
     /// The picture projection paints, by its file's name, once chosen.
     pub(crate) stencil_name: Option<String>,
+    /// The picture the brush's tip is, ready to paint with, kept by the
+    /// workbench (decision 0349).
+    pub(crate) tip_picture: Option<std::sync::Arc<paint::TipPicture>>,
+    /// The pictures of brushes shown on the shelf, in the brush list and in
+    /// the Paint tab.
+    pub(crate) brush_pictures: crate::brush_pictures::BrushPictures,
     /// Picture… was clicked: the workbench asks which.
     pub(crate) choose_stencil: bool,
     /// Whether a clone source is set.

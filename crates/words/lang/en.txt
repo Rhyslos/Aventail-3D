@@ -80,6 +80,7 @@
 0 is shiny, 1 is matt. Used when nothing is plugged into Roughness.
 0 is the picture itself. Each level is half as sharp: how a game shows the texture from further and further away, so you can see whether small details, thin lines and pieces close together still read
 0 to 1
+0% is not at all
 1 GB
 1 edit
 1 edit found its points again on the changed shape
@@ -139,6 +140,7 @@ A bake fills only the texture square: parts outside get nothing, or wrap round o
 A ball 1 m across made of even triangles, with no poles: subdivides and bends evenly
 A ball 1 m across, resting on the ground
 A ball made of hexagons and 12 pentagons, like a football
+A band of woven cloth, for strokes with 25% spacing: straps, sacks, hems
 A base colour, dirt in the cavities, worn edges, dust on what faces up, and a layer to paint on: a start for realistic textures
 A base colour, light and shade, highlights along the edges, and a layer to paint on: a start for stylised, hand-painted textures
 A bent extrude goes out its own way: set the bend's Angle to 0 for these.
@@ -266,6 +268,7 @@ A right-click in the viewport opens four short lists around the mouse: what to s
 A ring (doughnut) 1 m across, lying on the ground
 A ring instead of a loop, with a double-click
 A rough, ragged edge, like torn paper or a nibbled leaf.
+A round brush looks the same however it is turned
 A round curve 1 m across, lying on the ground
 A script is already running: stop it first (Esc).
 A script is already running: stop it first (Esc, or Stop in the status bar).
@@ -291,6 +294,7 @@ A small map of the whole graph in the canvas's corner: on or off
 A soft highlight where the light reflects towards you
 A soft shadow on the ground under each object
 A solid flight of 6 stairs, 1 m wide and 1 m high
+A splash with drops round it: mud, blood, spilt paint
 A stamp, sized and turned by the drag (Stroke: Drag a stamp)
 A start: it sets the sliders, to go on from
 A starter graph's tags are fixed; open a copy, or keep one in your library, to tag it your way.
@@ -307,6 +311,7 @@ A texture per material
 A texture per object
 A tool's count (segments, cuts)
 A trim sheet is laid once across the texture, so its strips stay on the trim rows: Tiling doesn't change it.
+A tuft of grass: meadows, moss edges, fur
 A way of looking: the other layers are still there, as they were, and saving and exports have all of them
 A wire can bend through {} reroute dots at most; remove one first.
 A woven pattern made only from smooth stripes: Gradient boxes, a chequer from two sets of stripes, and Blend.
@@ -325,6 +330,7 @@ Add a box
 Add a box and connect it
 Add a box someone shared (a box file) to your library
 Add a box: the box search, at the pointer
+Add a brush tip of your own
 Add a colour
 Add a colour change
 Add a colour to a palette
@@ -345,6 +351,8 @@ Add a paint layer group
 Add a palette
 Add a picture as a paint layer
 Add a picture of your own (PNG, JPEG, TGA or BMP) as an alpha: its light parts work, its dark and see-through parts don't. It is kept for every project
+Add a picture of your own (PNG, JPEG, TGA or BMP): its light parts lay paint, its dark and see-through parts none. It's kept for every project, and is on Sculpt mode's Alphas tab too
+Add a picture…
 Add a point
 Add a point to a curve, keeping its shape
 Add a reroute dot
@@ -407,6 +415,7 @@ Added a reroute dot: drag it to steer the wire; Delete removes it.
 Added the alpha {}: it is chosen, and kept on the shelf's Alphas tab for every project.
 Added the boxes turning the picture into a material, in a comment frame. Each has its own settings and a picture showing what it did.
 Added the boxes turning the picture into a material, in a comment frame. Material out already has a material: connect Material from height to it to use this one.
+Added the picture {}: the brush stamps it now, and it is kept on the shelf's Tips tab for every project.
 Added {} brushes from {}.
 Added {} to your library: it is on the shelf in the Material mode; click it to place it.
 Adds a bumpy ball of 3 million polygons, like a detailed model you might import, to see how your computer copes with heavy shapes. Undo takes it away again.
@@ -441,6 +450,7 @@ All four views
 All points
 All settings…
 All three: the objects' placement back to none, the shapes where they were
+All to 0
 All to the middle
 Allow
 Allow and run
@@ -494,6 +504,7 @@ An ordinary 3D view: far things look smaller
 An upright cylinder, 1 m across and 1 m tall
 And {} more like these.
 Angle
+Angle varies
 Angle ±
 Another curve
 Another graph
@@ -676,6 +687,7 @@ Blend width
 Blending…
 Blends 1 seam edge.
 Blends {} seam edges.
+Block-in
 Blotchy orange-brown rust eating into metal, starting at edges and in crevices where water sits, then spreading in patches. Where it is, the material turns rough and stops being metal, and the rust stands up a little in flakes. Plug a whole material into Material. In the painter it follows the model's edges and crevices; in the Material mode it shows on the stand-in of rounded bumps. Rust gives where the rust is (Water streaks can start from it); a shape in Only where keeps it there.
 Blue
 Blur
@@ -745,12 +757,16 @@ Broken
 Broken handles
 Brought {} graphs and {} own boxes into your library: they are in the Library window, in every project.
 Brush
+Brush angle
 Brush bar
 Brush bigger
 Brush cards
 Brush colour
 Brush flow
+Brush grain amount
+Brush grain coarseness
 Brush hardness
+Brush roundness
 Brush size (sideways) and hardness (up and down)
 Brush size (sideways) and strength (up and down)
 Brush size on screen
@@ -920,6 +936,7 @@ Checking for unsaved work from last time…
 Checking the mesh…
 Checking the shapes…
 Checking…
+Chip
 Chip size
 Chips
 Choose
@@ -989,6 +1006,7 @@ Click a card to see it here; double-click to open it. Ctrl + click chooses more,
 Click a colour on the model…
 Click a face, edge or corner; Ctrl + click: the opposite side
 Click a layer to change it
+Click a picture to stamp it with the brush: white lays paint, black none. Roundness, Angle and Varies from dab to dab, in the Paint tab, do the rest
 Click a seam on the model or in the UV Editor to blend the texture smoothly across it; Shift + click marks more. The blend goes in a Seam blend layer on top
 Click a seam on the model or in the UV Editor: a Seam blend layer is made on top to hold the blend.
 Click a shape to sculpt it instead; nothing is sculpted
@@ -1223,6 +1241,7 @@ Count Z
 Counted from the first change since the last copy.
 Counting what goes out… You can export without waiting for it.
 Covers what's under it
+Crack
 Cracks
 Crease
 Crease (4)
@@ -1627,6 +1646,7 @@ Every 50 cm (quarters)
 Every UV command and setting, as in the UV menu at the top
 Every brush, in a ring at the mouse
 Every copy gets its own size, angle, colour and teeth, so no two match, even linked ones
+Every dab like the brush again
 Every graph and own box, of this project and your library, with pictures
 Every graph and own box: this project's, your library's and the starters, with pictures, tags and search; share them as packs
 Every hard edge gets a seam: a normal-map bake needs the UVs split wherever the shading breaks. Off: only corners and what pieces need to lie flat.
@@ -1960,6 +1980,7 @@ Grab, Elastic grab, Snake hook: pull the surface
 Gradient
 Gradient map
 Grain
+Grain amount
 Grain size
 Graph
 Graph fill
@@ -1967,6 +1988,7 @@ Graphics: {} ({})
 Graphs
 Graphs and own boxes
 Graph…
+Grass
 Green down (DirectX)
 Green up (OpenGL)
 Grey tiles with a white border; the highlighted one fills with the accent colour
@@ -2097,6 +2119,7 @@ How bright the preview is, in stops: each step up doubles the light, each step d
 How bright the preview is, in stops: each step up doubles the light, each step down halves it, as a camera's exposure does
 How carefully occlusion and thickness are worked out: Best is smoothest and slowest
 How close points must be to weld: those nearer than this become one
+How coarse the brush is: small for fine paper or many thin hairs, large for rough stone or few thick ones
 How deep each tooth is, from its tip to the gap between teeth
 How deep it is (along Y)
 How deep the bumps look: how far from black to white, as a share (in hundredths) of the texture's width.
@@ -2122,6 +2145,9 @@ How far apart the grid the shape is rebuilt on is: about the size of the new pol
 How far apart the ground grid's lines are
 How far apart the scratches are, in centimetres: about one in each square this wide.
 How far apart the stamps are, in centimetres: at random, about one stamp in each square this wide.
+How far dabs are turned either way: at 100% they lie every way
+How far dabs land beside the stroke, in the brush's own widths: scattered leaves, drops and gravel
+How far dabs' colours go round the colour wheel, either way. A little (5%) makes one green a hedge
 How far down a chip cuts the height: 1 is right to the bottom.
 How far each cell's middle moves at random: 0 is a neat grid.
 How far each copy is from the one before, as a share of the shape's size: 1 touches, more leaves a gap. Up and along at once makes stairs
@@ -2179,6 +2205,7 @@ How far the shape bends over in all, between the limits: 90° lays its far end o
 How far the shape is turned, in degrees.
 How far the softening reaches, in centimetres.
 How far the streaks run down, in centimetres.
+How far the tip is turned from where it points. Ctrl + left drag up and down turns it too
 How far the worn parts sink: the paint's thickness.
 How far things move, in centimetres.
 How far things smear, in centimetres.
@@ -2200,6 +2227,7 @@ How high the straight sides go before the round top starts: zero for a half ring
 How high the sun is, in degrees: 0 on the horizon, 90 overhead.
 How high the sun is: 0° on the horizon, 90° straight overhead
 How high the surface stands: above 50% raises it (rivets, welds, embossing), below sinks it (cracks, grooves, dents). It catches the light like real bumps and goes out as a normal map
+How high the tip is beside its width: 100% as high as wide, 20% a flat brush. Flat brushes leave the broad, plain strokes hand-painted textures are blocked in with
 How high the top of the shape is: 1 is white.
 How high the top step is
 How it is now is kept in Unwrap History first, and Ctrl + Z takes all of it back.
@@ -2310,6 +2338,7 @@ How much higher or lower the filling comes in patches.
 How much it takes in: how wide along edges, how far from straight up, or the height it starts at
 How much less light passes where the material is thick (high in the Thickness, or in its own height): veins and stems stay darker.
 How much light passes through the thinnest parts from behind: 0 none (no translucency map), 1 most.
+How much lighter or darker dabs' colours are
 How much lighter or darker the dirt is in patches.
 How much lighter or darker the filling is in patches.
 How much lighter, darker or tinted each stroke is, at random.
@@ -2319,18 +2348,21 @@ How much noise breaks its border up, so wear and dirt look natural
 How much of Top shows.
 How much of a circle: 90° for a quarter
 How much of each repeat the shape fills, across.
+How much of its grain shows: 0% paints whole, 50% is the standard, 100% leaves most of the surface bare
 How much of the brush paints at full strength: 100% has a crisp edge, 0% fades from the middle. Ctrl + right drag (up and down) changes it
 How much of the colour under a stroke shows through: 0 is flat dabs.
 How much of the light and shadow is taken out: 0 none, 1 all.
 How much of the paint shows: 0 none, 1 all of it.
 How much of the picture the square part takes: 1 is the biggest square that fits (the picture's shorter side), 0.5 half that.
 How much of the plain lightness is added back, so large light parts (whole stones) stand up as a whole: 0 none, 1 as much as the detail.
-How much paint one stroke lays on. Ctrl + left drag (sideways) changes it
+How much paint one stroke lays on. Ctrl + left drag (sideways) changes it; up and down it turns the brush
 How much paint one stroke lays on. Within a stroke paint doesn't pile up; stroke again to build it up. Ctrl + left drag (sideways) changes it
 How much shorter a scratch may be, at random.
 How much smaller a copy may be, at random: 0.5 is down to half size.
 How much smaller a stamp may be, at random: 0.5 is down to half size.
 How much smaller a stroke may be, at random.
+How much smaller some dabs are: the biggest are the brush's own size
+How much stronger or greyer dabs' colours are
 How much texture these pieces get when packed, against the rest: 2× is twice as wide (four times the pixels), for a face or a logo seen up close; 0.5× for parts hardly seen. Select a whole object for a scale per object.
 How much the biggest polygon at a point wins over the smaller ones. 0%: each counts by its weight alone; 100%: only the biggest counts, so big faces shade perfectly flat
 How much the cracks wander: 0 is straight lines.
@@ -2344,6 +2376,7 @@ How much the rust stands up in flakes and pits.
 How much the streaks fade toward their ends: 0 is not at all.
 How much the streaks wander from side to side as they run.
 How much thicker the dust lies in some places than others.
+How much weaker some dabs are
 How much wider the shape gets towards the far end of the limits: -50% makes it half as wide there, -100% a point, 100% twice as wide. The centre keeps its size.
 How near
 How often
@@ -2449,6 +2482,7 @@ Hue
 Hue and saturation
 Hue shift
 Hue shift stroke
+Hue varies
 I know what I'm doing, proceed
 ID
 Icosphere
@@ -2719,6 +2753,7 @@ Lays down
 Lays one whole material (Top) over another (Bottom), mixing every map at once: colour, height, roughness and the rest. By shape: Top shows where the shape in Where is white (everywhere, with nothing there). By height: Top shows where it stands higher than Bottom, as moss fills cracks or snow sits on stones; Rise lifts it. Amount sets how much of Top shows.
 Lays square-edged strips of clay on the surface, filling the hollows first: the main brush for building forms. Hold Ctrl to carve strips away
 Lays the new surface back on the old one, so the sculpting the voxels can hold stays sharp. Off: the new surface is a little softer
+Leaf
 Leaf sheet
 Leaf sheet: how far apart the cards are, a share of the texture (half as much to its edges). A gap keeps one card's edge from bleeding into the next when a game shows it far away.
 Leaf sheet: let cards be turned to fit more tightly. Off keeps every card the way up it was drawn.
@@ -2793,6 +2828,7 @@ Lightmap size
 Lightness
 Lightness only
 Lightness only: each colour keeps its hue, only how light it is is cut into steps. Each channel: red, green and blue are each cut, for a poster look.
+Lightness varies
 Lightness {:.0}%
 Like Keep shapes, but the angles are first evened out over the whole piece, so curved pieces (a head, a dome) drift less. A little slower.
 Limit from
@@ -2835,6 +2871,7 @@ Load preset…
 Load the material {}
 Load theirs
 Loaded {} onto {}.
+Load…
 Lock X
 Lock Y
 Lock Z
@@ -2944,6 +2981,7 @@ Makes the mask's soft edge harder
 Makes {}.
 Making it on the model…
 Making the paint layers from their settings
+Many small dots: rough stone, rust, skin, soft shading
 Marine green
 Mark a setting to change in the game
 Mark as seams
@@ -3425,13 +3463,17 @@ On: the ends meet in a point in the middle, with triangles around it. Off: the m
 On: the gizmo follows the object's own axes. Off: the world's.
 One colour becomes another
 One colour everywhere: plug it into Material from height's Colour to colour a whole material.
+One crack with branches: old wood, plaster, dry earth
 One even middle grey behind the shape, in the studio's light: nothing around it to throw your eye off when judging colours
 One face on each of these edges points inwards (a flipped normal); it will shade and bake wrongly. Mesh → Shading → Fix normals turns them the right way.
+One leaf: trees, hedges, ivy, a forest floor
 One newer copy is left out: restoring it closed the app last time.
 One of your own boxes
 One picture split down a line: drag on the picture to move the line
 One repeat covers {} cm: {} pixels a metre (the project aims for {}).
 One repeat covers {} cm: {} pixels a metre, each pixel {} cm across. Give every pixel-art material the same pixels a metre (Pixels and Real-world size together) so their pixels match in the game.
+One rivet's head: a row of them along a plate or a strap
+One sharp chip: worn paint, broken stone edges, gravel
 One smooth grey gradient from top to bottom, a clear grid, and shapes lit from the camera so their fronts read bright: the standard
 One solid band split by thin lines, like a dial; the highlighted slice lights up
 Only a paint layer has a see-through part to lock
@@ -3746,8 +3788,10 @@ Pixelate
 Pixelate is in the graph, but {} comes between it and Material out, so the material isn't treated as pixel art: it is exported at the texture size and shown smooth, and boxes after Pixelate can blur or shift its squares. Plug Pixelate straight into Material out, with everything else before it.
 Pixels
 Pixels between pieces in the lightmap, so baked light doesn't bleed from one to the next (4 standard)
+Place
 Place it
 Place on
+Place varies
 Place your own box
 Place, turn and size the selected UVs by typing numbers
 Placed {}.
@@ -4032,6 +4076,7 @@ Ring segments
 Rings
 Rise
 Rise per turn
+Rivet
 Rivets
 Roll a box's seed
 Roll its seed
@@ -4096,6 +4141,7 @@ STL is always triangles with Z up, as slicers read it; its units are chosen unde
 SVG pictures
 Same as the model
 Saturation
+Saturation varies
 Save
 Save As…
 Save a copy of it as a file of its own, to give to someone: they install it with Scripts → Install a script…
@@ -4130,6 +4176,7 @@ Saved the preset {}.
 Saved with the project; every edit is worked out again.
 Saved {}
 Saved {}.
+Save…
 Saving {}…
 Saw teeth leaning one way, like a rose or elm leaf.
 Scale
@@ -4456,6 +4503,7 @@ Show the Scripts panel, or put it away
 Show the UV Editor beside the viewport, or put it away
 Show the UV Editor beside the viewport, or put it away. The UV Edit layout (top right) always has it.
 Show the alphas
+Show the brush tips
 Show the brushes
 Show the cage
 Show the colours
@@ -4530,7 +4578,7 @@ Size to kit grid
 Size to kit grid: {}.
 Size varies
 Size ±
-Size, hardness and flow
+Size, hardness, flow and angle
 Skew
 Skip this version
 Skipped: it would make the shape too large.
@@ -4614,6 +4662,7 @@ Soft corners
 Soft edge
 Soft light
 Soft round
+Soft shading
 Soft shadows
 Soft, even waves along the outline.
 Soften
@@ -4650,6 +4699,7 @@ Sphere
 Spike
 Spin angle
 Spiral
+Splatter
 Split curve
 Split off
 Split off 1 polygon
@@ -4694,6 +4744,7 @@ Starting the graphics…
 Starts
 Starts at edges
 Stay in the row
+Stays as it is
 Stays in Sculpt mode
 Steady frame rate
 Stencil
@@ -4703,6 +4754,7 @@ Steps
 Steps: each band of greys one swatch. Smooth: blended between swatches. Nearest: each colour snapped to the closest swatch (plug a colour in).
 Still in the Material editor: Tab doesn't leave it. Choose the Standard tab or another mode to go back to modelling.
 Still painting: Tab doesn't leave the texture painter. Choose the Standard tab or another mode to go back to modelling.
+Stipple
 Stitch
 Stitch & cut
 Stitch the selected edges (over the UV Editor)
@@ -4900,6 +4952,7 @@ Take out of its group
 Take out of the selection, with a click or drag (the standard keys)
 Take out of this project
 Take out of your alphas
+Take out of your pictures
 Take out unused paint
 Take paint away from what is clicked instead of filling it
 Take paint off the chosen layer
@@ -5097,6 +5150,7 @@ The graphics card keeps stopping, so {} had to close. Restarting the computer or
 The graphics card refused something, so a view may look wrong. Your project isn't harmed. Please report this: {}
 The graphics card stopped answering (its driver was updated or restarted, perhaps), so the window was opened again. Nothing is lost.
 The greys are used as a colour.
+The greyscale picture each dab stamps: white lays paint fully, black none. The shelf's Tips tab shows them all, and takes pictures of your own
 The grid's step, as a part of the square: 0.1 is ten across
 The group is empty
 The health check looks at the whole material: go back out of your own box (Tab) to see it.
@@ -5174,6 +5228,7 @@ The painting's own colours, with no light: how most hand-painted games show it, 
 The palette {} has no colours yet. Add some in the Paint mode's colour picker (+), or choose another.
 The palette {} isn't in this project: it was deleted or renamed, or the box came from another project. Choose one this project has.
 The picture couldn't be scaled.
+The picture this brush paints with isn't among your own any more, so it paints round. Choose another on the shelf's Tips tab.
 The piece needed a cut to lie flat, and you preferred a seam here (UV → Seams → Prefer seams here).
 The pieces holding the selection (or whole objects) keep these settings for every unwrap
 The pieces holding the selection (or whole objects) keep this budget: Suggest seams and Unwrap cut them further until they are within it
@@ -5274,6 +5329,9 @@ The texture picture is cleared.
 The texture size changed since the maps were baked: bake them again.
 The texture size is out of range.
 The texture's middle
+The tip's top points the way you stroke, so a flat brush always paints with its whole width, and leaves lie along a branch
+The tip's top points up the view however you stroke: thick and thin lines, as with a broad pen
+The tip's top points where your pen leans. With a mouse, or a pen held upright, it goes with the stroke
 The tool in use
 The top and bottom of each row of the trim sheet
 The triangles a game engine cuts the faces into: the usual measure of how heavy a model is
@@ -5340,6 +5398,7 @@ This box ({}) is from a newer version of the app, which this one doesn't know.
 This box comes from a newer version of the app, which this one doesn't know. It is kept as it is, and doesn't run.
 This box has no seed: nothing random in it
 This box of your own isn't in the project any more, so it can't be opened.
+This brush is round, so turning it changes nothing. Lower its Roundness in the Paint tab, or take the Flat brush or a picture from the shelf.
 This colour
 This command has no settings. Ctrl + Z takes its changes back.
 This copy isn't installed, so it doesn't update itself: run the setup program from the Releases page once, and the installed app keeps itself up to date.
@@ -5407,6 +5466,7 @@ Tints: its colour with the lightness under it, keeping the shading
 Tip
 Tip: B for the basic shapes, Alt + B for the rest and the curves
 Tip: press E for the tool menu
+Tips
 Title
 To
 To change it: select the edge (Edges mode, 2) and choose UV → Seams → Clear seams, or Never seams here so suggestions avoid it. Prefer seams here on other edges draws cuts there instead.
@@ -5418,6 +5478,7 @@ Too small: past {} million polygons remeshing is refused. Make the voxel size bi
 Took a new picture of it.
 Took out the paint of {}. Ctrl + Z brings it back.
 Took the alpha {} out of your alphas.
+Took the picture {} out of your own. These brushes paint round without it: {}.
 Took {} out of your library.
 Tool menu
 Tool menu: 
@@ -5649,6 +5710,7 @@ Value check
 Variation
 Variation {}
 Variations
+Varies from dab to dab
 Vary
 Vary copies
 Vein
@@ -5688,6 +5750,7 @@ Weaker colours, the dark parts gone pale: old cloth and paint
 Wear
 Wear down
 Weathering
+Weave
 Weight by
 Weighted normals
 Weld
@@ -5801,6 +5864,7 @@ Whether the height's bumps cast shadows, which fall into the darkest band.
 Whether the last point joins the first, making a loop
 Whether the material is metal (with the realism channels)
 Whether the surface is metal: 100% for bare metal, 0% for everything else (paint, rust, wood, stone). In between only for a soft change at an edge
+Whether the tip turns as you paint, and with what
 Whether these pieces, when they're strips of square quads, come out as straight grids
 Which camera the view looks through: 3D (perspective), or flat from the top, front or side
 Which edges a Live bevel set to Marked edges bevels, and how wide: 0 not at all, 1 its full width, 0.5 half of it
@@ -5850,6 +5914,8 @@ With Limit to a palette, mixes neighbouring colours in a checked pattern of big 
 With Shift: slide points along their edges, dragging the Move gizmo
 With a trim sheet (UV → Trim sheet), a row here keeps the brush inside one strip of it.
 With chosen points, how far from them the push fades out, measured along the surface. 0 gives a sharp edge. Every point is pushed fully when none are chosen.
+With the pen
+With the stroke
 With the wheel: a tool's count (segments, cuts) while using it; otherwise grow or shrink the selection
 With two points selected, select the edges between them by the shortest way in the texture, never across a seam
 With {}'s
@@ -5968,6 +6034,7 @@ a boolean can't be used: {}
 a box
 a box is out of place
 a box's kind or settings are damaged
+a brush tip's picture in it is damaged
 a cage point would go more than 10 km away
 a cage point would go to a place that isn't a number
 a cage push that isn't a number

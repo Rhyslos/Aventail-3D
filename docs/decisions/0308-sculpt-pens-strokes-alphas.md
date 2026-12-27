@@ -1,6 +1,6 @@
 # 0308. Pens, strokes and alphas for sculpting (Phase 17a, milestone 3)
 
-- **Status:** Accepted, built while the project lead was away; the plan's choices and the new ones below wait for review in [docs/plans/phase-17.md](../plans/phase-17.md#choices-to-review) (36 to 41 new)
+- **Status:** Accepted, built while the project lead was away; the plan's choices and the new ones below wait for review in [docs/plans/phase-17.md](../plans/phase-17.md#choices-to-review) (36 to 41 new); the paint brush shares its pictures since [0349](0349-better-brushes.md)
 - **Date:** 2026-11-18
 - **Follows:** [0300](0300-sculpting-plan.md) (the sculpting plan), [0304](0304-sculpt-mode-and-layers.md) (Sculpt mode), [0306](0306-sculpt-brushes-for-forms.md) (the brushes for forms), [0184](0184-brush-feel.md) (the painter's pen and smoothing)
 

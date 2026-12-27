@@ -454,7 +454,7 @@ pub(crate) fn alpha_name(alpha: &Alpha) -> &str {
 }
 
 /// What an alpha is good for, in plain words.
-fn alpha_help(alpha: &Alpha) -> String {
+pub(crate) fn alpha_help(alpha: &Alpha) -> String {
     match alpha.made() {
         Some(kind) => tr(kind.explanation()).to_string(),
         None => crate::trf!("Your own alpha, {}", alpha.name()),
@@ -898,7 +898,7 @@ struct AlphaPictures(HashMap<u64, egui::TextureHandle>);
 const PICTURE_SIDE: usize = 92;
 
 /// The picture of `alpha` for the shelf: made once, then kept.
-fn alpha_picture(ctx: &egui::Context, alpha: &Alpha) -> egui::TextureId {
+pub(crate) fn alpha_picture(ctx: &egui::Context, alpha: &Alpha) -> egui::TextureId {
     let id = egui::Id::new("sculpt_alpha_pictures");
     let kept = ctx.data(|d| {
         d.get_temp::<AlphaPictures>(id)
@@ -960,6 +960,29 @@ fn alpha_shelf(ui: &mut Ui, settings: &mut SculptSettings) {
         if none.clicked() {
             settings.alpha = None;
         }
+        // Before them all, so it is in sight however many there are.
+        let add = crate::shelf_cards::card(
+            ui,
+            tr("Add…"),
+            tr(ADD_ALPHA).to_string(),
+            false,
+            |p, r| {
+                p.text(
+                    r.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "+",
+                    egui::FontId::proportional(24.0),
+                    theme::TEXT_WEAK,
+                );
+            },
+        )
+        .on_hover_text(tr(
+            "Add a picture of your own (PNG, JPEG, TGA or BMP) as an alpha: its light parts \
+             work, its dark and see-through parts don't. It is kept for every project",
+        ));
+        if add.clicked() {
+            settings.alpha_asked = true;
+        }
         for alpha in all {
             let texture = alpha_picture(ui.ctx(), &alpha);
             let chosen = settings.alpha.as_deref() == Some(&*alpha);
@@ -990,28 +1013,6 @@ fn alpha_shelf(ui: &mut Ui, settings: &mut SculptSettings) {
                     }
                 });
             }
-        }
-        let add = crate::shelf_cards::card(
-            ui,
-            tr("Add…"),
-            tr(ADD_ALPHA).to_string(),
-            false,
-            |p, r| {
-                p.text(
-                    r.center(),
-                    egui::Align2::CENTER_CENTER,
-                    "+",
-                    egui::FontId::proportional(24.0),
-                    theme::TEXT_WEAK,
-                );
-            },
-        )
-        .on_hover_text(tr(
-            "Add a picture of your own (PNG, JPEG, TGA or BMP) as an alpha: its light parts \
-             work, its dark and see-through parts don't. It is kept for every project",
-        ));
-        if add.clicked() {
-            settings.alpha_asked = true;
         }
     });
 }
