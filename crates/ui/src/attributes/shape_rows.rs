@@ -232,6 +232,7 @@ impl AttributesPanel {
             });
             ui.add_space(4.0);
         }
+        let erase = &mut self.brush.brush.kind;
         let shape = &mut self.brush.shape;
         fold(
             ui,
@@ -244,7 +245,10 @@ impl AttributesPanel {
                     ui,
                     "attributes_shape",
                     (egui::vec2(8.0, 6.0), crate::fitting::NARROW),
-                    |ui| shape_rows(ui, shape),
+                    |ui| {
+                        shape_rows(ui, shape);
+                        erase_row(ui, erase);
+                    },
                 );
             },
         );
@@ -280,6 +284,24 @@ impl AttributesPanel {
             );
         });
     }
+}
+
+/// The Erase row, as the fill tool has it.
+fn erase_row(ui: &mut Ui, kind: &mut BrushKind) {
+    label(
+        ui,
+        tr("Erase"),
+        tr("Take paint away in the shape instead of laying it"),
+    );
+    let mut erase = *kind == BrushKind::Erase;
+    if ui.checkbox(&mut erase, "").changed() {
+        *kind = if erase {
+            BrushKind::Erase
+        } else {
+            BrushKind::Paint
+        };
+    }
+    ui.end_row();
 }
 
 fn shape_rows(ui: &mut Ui, shape: &mut ShapeSettings) {
