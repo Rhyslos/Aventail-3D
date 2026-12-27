@@ -45,7 +45,7 @@ pub struct Document {
 mod batch;
 mod working;
 pub use batch::{Change, Refused};
-pub use working::{Protected, StepId};
+pub use working::{Protected, Recorded, StepId};
 
 impl Document {
     /// An empty document.
@@ -155,11 +155,11 @@ impl Document {
         true
     }
 
-    /// The same document with layout snapshots `snapshots`, for a project
-    /// being opened (not a step to undo: use [`Command::SetSnapshots`]).
+    /// The same document with the Unwrap History `versions`, for a project
+    /// being opened (not a step to undo: use [`Command::SetVersions`]).
     #[must_use]
-    pub fn with_snapshots(mut self, snapshots: Vec<crate::UvSnapshot>) -> Self {
-        self.scene = std::mem::take(&mut self.scene).with_snapshots(snapshots);
+    pub fn with_versions(mut self, versions: Vec<crate::UvVersion>) -> Self {
+        self.scene = std::mem::take(&mut self.scene).with_versions(versions);
         self
     }
 

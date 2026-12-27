@@ -461,10 +461,10 @@ pub enum Operation {
         anchors: Option<Anchors>,
     },
     /// Puts a saved UV layout back (decision 0114): the UVs of the
-    /// polygons it knows and the seams between them, as a layout snapshot
+    /// polygons it knows and the seams between them, as a version of the unwrap
     /// held them. See `mesh::uvs::restore_layout`.
     RestoreUvs {
-        /// The layout (shared with the snapshot it came from).
+        /// The layout (shared with the version it came from).
         layout: std::sync::Arc<mesh::uvs::UvLayout>,
     },
     /// Evens out the UVs of these polygons (decision 0099).

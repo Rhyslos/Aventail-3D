@@ -581,11 +581,17 @@ pub const UV_SEAM_PREFER: Color32 = Color32::from_rgb(0xff, 0xc8, 0x5a);
 pub const UV_SEAM_NEVER: Color32 = Color32::from_rgb(0x4d, 0xa6, 0xff);
 /// Locked pieces in the UV Editor (decision 0112): faint grey stripes.
 pub const UV_LOCKED: Color32 = Color32::from_rgba_premultiplied(0x30, 0x30, 0x34, 0x50);
-/// A compared layout snapshot's outlines in the UV Editor (decision 0114):
-/// faint teal, under the current UVs and apart from every other colour.
-pub const UV_SNAPSHOT: Color32 = Color32::from_rgba_premultiplied(0x2a, 0x6e, 0x5c, 0x80);
-/// The note saying which snapshot is compared.
-pub const UV_SNAPSHOT_TEXT: Color32 = Color32::from_rgb(0x6c, 0xc8, 0xaa);
+/// How the unwrap was, beside how it is now ([decision 0346](../../../docs/decisions/0346-unwrap-history.md)):
+/// the outlines of the version looked at, in a green no other mark uses.
+pub const HISTORY_LINE: Color32 = Color32::from_rgb(0x4f, 0xd8, 0xb0);
+/// The band that says something is only looked at.
+pub const HISTORY_BAND: Color32 = Color32::from_rgb(0x1d, 0x4d, 0x40);
+/// The version chosen in the list.
+pub const HISTORY_CHOSEN: Color32 = Color32::from_rgb(0x24, 0x40, 0x39);
+/// A piece in a small picture without a painting.
+pub const HISTORY_PIECE: Color32 = Color32::from_rgb(0x5a, 0x5a, 0x5a);
+/// Words about the version looked at.
+pub const HISTORY_TEXT: Color32 = Color32::from_rgb(0x6c, 0xc8, 0xaa);
 /// Polygons of overlapping pieces in the UV Editor (decision 0115): a
 /// red tint.
 pub const UV_OVERLAP: Color32 = Color32::from_rgba_premultiplied(0x70, 0x14, 0x14, 0x70);

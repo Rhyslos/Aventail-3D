@@ -155,7 +155,7 @@ impl Things {
             | Edit::SetPalettes { .. }
             | Edit::SetRecipes { .. }
             | Edit::SetScripts { .. }
-            | Edit::SetSnapshots { .. } => Some(Thing::Project(kind)),
+            | Edit::SetVersions { .. } => Some(Thing::Project(kind)),
             Edit::SetTextureSet { material, .. } => Some(Thing::TextureSet(material.clone())),
             Edit::SetGraph { id, .. } => Some(Thing::Graph(*id)),
             Edit::SetOwnBox { id, .. } => Some(Thing::OwnBox(id.clone())),
@@ -260,7 +260,7 @@ fn ends_as(earlier: &mut Edit, later: &Edit) -> bool {
         SetPalettes,
         SetRecipes,
         SetScripts,
-        SetSnapshots,
+        SetVersions,
         SetTextureSet,
         SetGraph,
         SetOwnBox,

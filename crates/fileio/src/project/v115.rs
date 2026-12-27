@@ -23,11 +23,16 @@
 //! paint twice: saving packs the document's own tiles, and checking the
 //! saved copy unpacks one tile at a time to compare it with the one it was
 //! made from.
+//!
+//! From version 120 the tiles of Unwrap History's paintings come after the
+//! others in the same part. They are packed already, in the same way, and
+//! stay packed when the project opens (`v120`).
 
 use super::v1::Problem;
 use super::v64::{LayerV64, PaintV64, TilePixels, TileV64};
 use crate::limits::{Bounded, MAX_UNPACKED};
 use paint::TILE_BYTES;
+use paint::kept::{PackedTile, Packer};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
@@ -38,8 +43,6 @@ pub(super) const FIRST: u32 = 115;
 /// A tile's pixels, shared with the document's images.
 pub(super) type Tile = Arc<Vec<u8>>;
 
-/// How hard zstd works on a tile: quick, as saving waits for it.
-const PACK_LEVEL: i32 = 1;
 /// In place of a tile's length: the tile is just like an earlier one.
 const SAME: u16 = u16::MAX;
 /// How many times larger than its packed tiles a file's paint may be,
@@ -157,57 +160,82 @@ fn side_by_side<T: Sync, R: Send>(items: &[T], work: impl Fn(usize, &[T]) -> R +
     })
 }
 
-/// One tile packed: its own bytes if that is no smaller, or if packing
-/// fails.
-fn packed(packer: Option<&mut zstd::bulk::Compressor<'_>>, tile: &[u8]) -> Vec<u8> {
-    packer
-        .and_then(|p| p.compress(tile).ok())
-        .filter(|p| p.len() < TILE_BYTES)
-        .unwrap_or_else(|| tile.to_vec())
+/// The tiles of a file: those of its paint, and those kept packed after
+/// them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(super) struct Tiles {
+    /// The paint's.
+    pub(super) own: Vec<Tile>,
+    /// Unwrap History's (version 120).
+    pub(super) kept: Vec<PackedTile>,
 }
 
 /// Adds the part of the file holding `tiles` to `out`: nothing at all
 /// when there are none.
-pub(super) fn write_tiles(tiles: &[Tile], out: &mut Vec<u8>) {
+pub(super) fn write_tiles(tiles: &Tiles, out: &mut Vec<u8>) {
     write_within(tiles, out, MAX_UNPACKED);
+}
+
+/// The records written so far, to find one just like another.
+#[derive(Default)]
+struct Written {
+    /// Where each different tile's bytes are, by what they come to: its
+    /// number and place in the file.
+    seen: HashMap<u64, (u32, std::ops::Range<usize>)>,
+    count: u32,
+    different: usize,
+}
+
+impl Written {
+    /// Adds a tile's packed `bytes`, or the number of one just like it.
+    fn add(&mut self, bytes: &[u8], out: &mut Vec<u8>) {
+        let mut hash = DefaultHasher::new();
+        bytes.hash(&mut hash);
+        let hash = hash.finish();
+        let number = self.count;
+        self.count += 1;
+        // (Tiles alike pack to the same bytes, and only they do.)
+        if let Some((first, place)) = self.seen.get(&hash)
+            && out[place.clone()] == *bytes
+        {
+            out.extend_from_slice(&SAME.to_le_bytes());
+            out.extend_from_slice(&first.to_le_bytes());
+            return;
+        }
+        self.different += 1;
+        out.extend_from_slice(&(bytes.len() as u16).to_le_bytes());
+        let start = out.len();
+        out.extend_from_slice(bytes);
+        self.seen.entry(hash).or_insert((number, start..out.len()));
+    }
 }
 
 /// [`write_tiles`], for a reader that allows `free` bytes of paint in any
 /// file (as tests do, with less).
-pub(super) fn write_within(tiles: &[Tile], out: &mut Vec<u8>, free: u64) {
-    if tiles.is_empty() {
+pub(super) fn write_within(tiles: &Tiles, out: &mut Vec<u8>, free: u64) {
+    let Tiles { own, kept } = tiles;
+    if own.is_empty() && kept.is_empty() {
         return;
     }
     let start = out.len();
-    out.extend_from_slice(&(tiles.len() as u32).to_le_bytes());
-    // Each different tile's number, by what its bytes come to.
-    let mut seen: HashMap<u64, u32> = HashMap::new();
-    let mut different = 0;
-    for (batch, run) in tiles.chunks(BATCH).enumerate() {
+    out.extend_from_slice(&((own.len() + kept.len()) as u32).to_le_bytes());
+    let mut written = Written::default();
+    for run in own.chunks(BATCH) {
         let done = side_by_side(run, |_, run| {
-            let mut packer = zstd::bulk::Compressor::new(PACK_LEVEL).ok();
-            run.iter()
-                .map(|tile| packed(packer.as_mut(), tile))
-                .collect::<Vec<_>>()
+            let mut packer = Packer::default();
+            run.iter().map(|tile| packer.pack(tile)).collect::<Vec<_>>()
         });
-        for (i, bytes) in done.into_iter().flatten().enumerate() {
-            let number = batch * BATCH + i;
-            let mut hash = DefaultHasher::new();
-            bytes.hash(&mut hash);
-            let first = *seen.entry(hash.finish()).or_insert(number as u32);
-            if first as usize != number && tiles[first as usize] == tiles[number] {
-                out.extend_from_slice(&SAME.to_le_bytes());
-                out.extend_from_slice(&first.to_le_bytes());
-            } else {
-                different += 1;
-                out.extend_from_slice(&(bytes.len() as u16).to_le_bytes());
-                out.extend_from_slice(&bytes);
-            }
+        for bytes in done.into_iter().flatten() {
+            written.add(&bytes, out);
         }
+    }
+    for tile in kept {
+        written.add(tile, out);
     }
     // Paint that packs better than a file may unpack is given room, so
     // whatever can be painted can be saved.
-    let short = paint_in(different).saturating_sub(paint_allowed(out.len() - start, free));
+    let allowed = paint_allowed(out.len() - start, free);
+    let short = paint_in(written.different).saturating_sub(allowed);
     out.resize(out.len() + short.div_ceil(GROWTH) as usize, 0);
 }
 
@@ -266,38 +294,69 @@ fn unpack(
     bytes: &[u8],
     pixels: &mut Vec<u8>,
 ) -> Result<(), Problem> {
-    pixels.clear();
-    pixels.reserve_exact(TILE_BYTES);
-    if bytes.len() == TILE_BYTES {
-        pixels.extend_from_slice(bytes);
-        return Ok(());
-    }
-    // Never more than the room there is: a tile that would unpack to more
-    // is an error.
-    let length = unpacker
-        .decompress_to_buffer(bytes, pixels)
-        .map_err(|_| damaged())?;
-    if length == TILE_BYTES && pixels.len() == TILE_BYTES {
-        Ok(())
-    } else {
-        Err(damaged())
-    }
+    paint::kept::unpack(unpacker, bytes, pixels).ok_or_else(damaged)
 }
 
-/// The tiles in `part`, the part of a file after its scene.
+/// The tiles in `part`, the part of a file after its scene. Those from
+/// number `kept_from` on stay packed.
 ///
 /// With `made_from` (the tiles the part was just made from, when checking
-/// a save), each is unpacked only to be compared with the one it was made
-/// from, and that one is given back.
-pub(super) fn read_tiles(part: &[u8], made_from: Option<&[Tile]>) -> Result<Vec<Tile>, Problem> {
+/// a save), each is only compared with the one it was made from, and that
+/// one is given back.
+pub(super) fn read_tiles(
+    part: &[u8],
+    kept_from: usize,
+    made_from: Option<&Tiles>,
+) -> Result<Tiles, Problem> {
     if part.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Tiles::default());
     }
     let records = records(part, MAX_UNPACKED)?;
-    if made_from.is_some_and(|tiles| tiles.len() != records.len()) {
+    let (own, kept) = records.split_at(kept_from.min(records.len()));
+    if made_from.is_some_and(|t| t.own.len() != own.len() || t.kept.len() != kept.len()) {
         return Err(damaged());
     }
-    let runs = side_by_side(&records, |start, run| {
+    Ok(Tiles {
+        own: read_own(own, made_from.map(|t| t.own.as_slice()))?,
+        kept: read_kept(&records, own.len(), made_from.map(|t| t.kept.as_slice()))?,
+    })
+}
+
+/// The tiles from number `from` on, packed as they are; one like another
+/// shares it.
+fn read_kept(
+    records: &[Record<'_>],
+    from: usize,
+    made_from: Option<&[PackedTile]>,
+) -> Result<Vec<PackedTile>, Problem> {
+    let mut shared: HashMap<usize, PackedTile> = HashMap::new();
+    let mut out = Vec::with_capacity(records.len() - from);
+    for (i, record) in records.iter().enumerate().skip(from) {
+        let (number, bytes) = match record {
+            Record::Bytes(bytes) => (i, *bytes),
+            Record::Same(first) => match records.get(*first as usize) {
+                Some(Record::Bytes(bytes)) => (*first as usize, *bytes),
+                _ => return Err(damaged()),
+            },
+        };
+        if let Some(known) = made_from.and_then(|t| t.get(i - from)) {
+            if known.as_slice() != bytes {
+                return Err(damaged());
+            }
+            out.push(Arc::clone(known));
+            continue;
+        }
+        let tile = shared
+            .entry(number)
+            .or_insert_with(|| Arc::new(bytes.to_vec()));
+        out.push(Arc::clone(tile));
+    }
+    Ok(out)
+}
+
+/// The tiles `records` hold, unpacked.
+fn read_own(records: &[Record<'_>], made_from: Option<&[Tile]>) -> Result<Vec<Tile>, Problem> {
+    let runs = side_by_side(records, |start, run| {
         let mut unpacker = zstd::bulk::Decompressor::new().map_err(|_| damaged())?;
         let mut scratch = Vec::new();
         run.iter()

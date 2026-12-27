@@ -1,6 +1,6 @@
 # 0114. Layout snapshots
 
-- **Status:** Accepted
+- **Status:** Replaced by [0346](0346-unwrap-history.md) (Unwrap History)
 - **Date:** 2026-10-16
 - **Follows:** [0108](0108-uv-powerhouse-and-baking.md) (the Phase 8 plan), [0110](0110-controllable-automation.md) (edits replay the same), [0113](0113-uv-menu-in-groups.md) (the UV menu in groups)
 

@@ -8,7 +8,7 @@ Usually one [UV map](concepts.md#uvs-and-texturing) per object is enough. A seco
 
 - the object needs a **lightmap** for Godot's baked lighting: a layout where no two pieces share pixels and every piece has room around it, which the painted texture's layout (with stacked or mirrored pieces) can't be;
 - a **big model** wants a second, more detailed texture for one part;
-- you want to try **another layout** without losing the one you have (a [layout snapshot](layout-snapshots.md) is another way).
+- you want to try **another layout** without losing the one you have ([Unwrap History](unwrap-history.md) is another way).
 
 ## How to use it
 
@@ -61,6 +61,6 @@ It's one undo step, saved with the project and recorded on the edit list, so it'
 ## Related
 
 - [The UV Editor](uv-editor.md)
-- [Layout snapshots](layout-snapshots.md)
+- [Unwrap History](unwrap-history.md)
 - [Export and import](export-and-import.md)
 - [Concepts: UV map](concepts.md#uvs-and-texturing)

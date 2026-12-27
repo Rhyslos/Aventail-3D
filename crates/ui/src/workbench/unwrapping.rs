@@ -471,10 +471,16 @@ impl Workbench {
 
     /// The selected objects with a shape of their own (not instances).
     pub(super) fn own_shapes(&self) -> Vec<(ObjectId, std::sync::Arc<scene::Mesh>)> {
+        self.own_shapes_of(self.document.selection())
+    }
+
+    /// Those of `ids` with a shape of their own (not instances).
+    pub(super) fn own_shapes_of(
+        &self,
+        ids: Vec<ObjectId>,
+    ) -> Vec<(ObjectId, std::sync::Arc<scene::Mesh>)> {
         let scene = self.document.scene();
-        self.document
-            .selection()
-            .into_iter()
+        ids.into_iter()
             .filter(|id| {
                 scene.object(*id).is_some_and(|o| {
                     matches!(o.kind, ObjectKind::Primitive(_) | ObjectKind::Mesh(_))
@@ -549,7 +555,7 @@ impl Workbench {
 
     /// Unwrap, Relax or Straighten on what is selected, as one undo step.
     pub(crate) fn run_uv_tool(&mut self, tool: UvTool) {
-        self.do_away(tool.name(), move |w| w.uv_tool_here(tool));
+        self.do_beside_others(tool.name(), move |w| w.uv_tool_here(tool));
     }
 
     pub(super) fn uv_tool_here(&mut self, tool: UvTool) {
@@ -688,7 +694,7 @@ impl Workbench {
     /// into the texture square, as one undo step: all together, or each
     /// material's (and each object's) on a texture of their own.
     pub(crate) fn run_pack(&mut self) {
-        self.do_away(tr("Pack"), Self::pack_here);
+        self.do_beside_others(tr("Pack"), Self::pack_here);
     }
 
     pub(super) fn pack_here(&mut self) {
@@ -697,17 +703,19 @@ impl Workbench {
             self.note = Some(tr("Pack: select the objects first.").into());
             return;
         }
-        self.pack_shapes(shapes, false, None);
+        self.pack_shapes(shapes, false, None, None);
     }
 
     /// Packs `shapes`' pieces: all of each when `whole`, else those
     /// holding the selection (whole objects without one); as part of the
-    /// undo step `key` if given, else as a step of its own.
+    /// undo step `key` if given, else as a step of its own, which is
+    /// `called` that if it isn't Pack.
     pub(crate) fn pack_shapes(
         &mut self,
         shapes: Vec<(ObjectId, std::sync::Arc<scene::Mesh>)>,
         whole: bool,
         key: Option<u64>,
+        called: Option<&str>,
     ) -> bool {
         let settings = self.uv_settings;
         let texture = self.document.scene().texture();
@@ -869,7 +877,7 @@ impl Workbench {
             .collect();
         let label = counted(tr("Pack"), islands, tr("piece"));
         let key = key.unwrap_or_else(|| self.new_step_key());
-        let done = self.record_each_in(&label, ops, key);
+        let done = self.record_each_in(called.unwrap_or(&label), ops, key);
         if done {
             let kept = if locked > 0 {
                 crate::trf!(

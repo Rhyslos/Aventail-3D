@@ -26,7 +26,7 @@ use egui::{Align2, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, WidgetInfo, 
 use glam::Vec2;
 pub(crate) use menus::{density_text, texture_menu, trim_menu};
 pub(crate) use navigation::UvFrame;
-use painting::{GridTexture, add_line, add_polygon, stretch_note};
+use painting::{GridTexture, add_polygon, stretch_note};
 pub(crate) use picking::element_kind;
 use picking::{Hit, PICK_DISTANCE};
 use scene::{Combine, Document, Element, ElementKind, ObjectId, ObjectKind};
@@ -43,8 +43,10 @@ pub(crate) const UV_POLYGONS_UP_TO: usize = 300_000;
 
 pub(crate) mod brushing;
 pub(crate) mod checking;
+pub(crate) mod comparing;
 pub(crate) mod explain;
 pub(crate) mod gizmo;
+pub(crate) mod history;
 mod kept;
 mod menus;
 mod navigation;
@@ -55,7 +57,6 @@ pub(crate) mod placing;
 mod player;
 pub(crate) mod seam_lines;
 mod shape;
-pub(crate) mod snapshots;
 
 /// A drag in the editor.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -89,6 +90,8 @@ pub(crate) struct UvEditor {
     zoom: f32,
     /// Whether the view has been fitted to the panel yet.
     fitted: bool,
+    /// How its place is shared with Unwrap History, and the UVs' part of it.
+    arranged: Option<(navigation::Arranged, Rect)>,
     /// Where it was drawn last frame, to tell whether the mouse is over it.
     rect: Option<Rect>,
     drag: Option<EditorDrag>,
@@ -131,11 +134,8 @@ pub(crate) struct UvEditor {
     on_paint: bool,
     /// The next one, while it is being made.
     painted_next: painted::NextPicture,
-    /// The layout snapshot drawn faintly under the UVs, by name
-    /// (decision 0114).
-    compare: Option<String>,
-    /// What the Snapshots menu last did, to say in it.
-    note: Option<String>,
+    /// The Unwrap History panel (decision 0346).
+    history: history::HistoryPanel,
     /// Whether numbers are written on pieces (decision 0115).
     numbers: bool,
     /// Whether polygons are coloured by texels per screen pixel (decision
@@ -197,6 +197,7 @@ impl Default for UvEditor {
             centre: Vec2::splat(0.5),
             zoom: 300.0,
             fitted: false,
+            arranged: None,
             rect: None,
             drag: None,
             cache: HashMap::new(),
@@ -216,8 +217,7 @@ impl Default for UvEditor {
             painted: None,
             on_paint: false,
             painted_next: Default::default(),
-            compare: None,
-            note: None,
+            history: Default::default(),
             numbers: false,
             plain: false,
             title: None,
@@ -310,6 +310,7 @@ impl UvEditor {
         self.picture = None;
         self.painted = None;
         self.painted_next = Default::default();
+        self.history.forget_pictures();
     }
 
     /// Lets go of what it worked out from the shapes shown (their UVs,
@@ -660,7 +661,14 @@ impl UvEditor {
     /// straight to the document, as one undo step each, like the
     /// viewport's.
     pub(crate) fn show(&mut self, ui: &mut Ui, doc: &mut Document, cx: &UvContext<'_>) {
-        let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        let (full, whole) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        let (rect, panel) = self.split_for_history(full);
+        let response = if let Some(panel) = panel {
+            self.show_history(ui, panel, doc);
+            ui.interact(rect, ui.id().with("uv_editor"), Sense::click_and_drag())
+        } else {
+            whole
+        };
         response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(UV_EDITOR_LABEL)));
         self.rect = Some(rect);
         self.notes = [None, None];
@@ -673,6 +681,13 @@ impl UvEditor {
             self.fit(rect, Vec2::ZERO, Vec2::ONE);
             self.fitted = true;
         }
+        // Looking at a version: nothing is worked on meanwhile.
+        if self.show_comparing(ui, &response, rect, doc, cx.navigation) {
+            self.cancel_gizmo(doc);
+            self.brush.hover = None;
+            return;
+        }
+        self.keep_square_in(rect, navigation::Arranged::Working(panel.is_some()));
         let shapes = self.shapes(doc);
         self.frame_from_request(rect, &shapes, doc);
         // Ctrl + drag changes the paint brush instead of moving the view.
@@ -711,7 +726,6 @@ impl UvEditor {
         self.on_paint = cx.painted.is_some() && image.is_some();
         self.paint_square(&painter, rect, doc.scene().texture().size, image, dim);
         self.paint_trim(&painter, rect, doc.scene().trim());
-        self.paint_compared(&painter, rect, doc);
         let accent = theme::accent(ui.ctx()).colors();
         let kind = element_kind(cx.mode);
         let own = response

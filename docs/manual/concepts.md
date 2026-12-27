@@ -313,7 +313,7 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 
 **Overlapping pieces** — UV pieces lying over each other in one texture, so they share pixels: paint and bakes on one show on the other. The UV Editor tints them red. See [Seeing and checking UVs](seeing-and-checking.md).
 
-**Layout snapshot** — A named copy of the UV layout (every polygon's UVs and the seams) kept in the project, to put back in one step or see faintly under the current one. See [Layout snapshots](layout-snapshots.md).
+**Version** (of the unwrap) — How the UV layout and the painting on it were at one moment, kept in the project by itself before each big change of the unwrap, or by hand. You can look at one beside the unwrap now, and go back to it. See [Unwrap History](unwrap-history.md).
 
 **Mirrored piece** — A UV piece lying flipped in the texture, so anything painted on it reads backwards on the model. The UV Editor tints it purple. See [Seeing and checking UVs](seeing-and-checking.md).
 

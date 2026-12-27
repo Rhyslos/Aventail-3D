@@ -111,7 +111,8 @@ fn write_other(mesh: &mut Mesh, name: &str, values: Vec<Vec2>) -> bool {
     .is_ok()
 }
 
-fn set_active_name(mesh: &mut Mesh, name: &str) {
+/// Calls the active set `name`.
+pub(crate) fn name_active(mesh: &mut Mesh, name: &str) {
     let old: Vec<String> = mesh
         .attributes()
         .filter(|(n, _, _)| n.starts_with(NAME_PREFIX))
@@ -251,7 +252,7 @@ pub fn change(mesh: &mut Mesh, change: &SetChange) -> Outcome {
                 return skipped;
             }
             if *from == active {
-                set_active_name(mesh, to);
+                name_active(mesh, to);
                 return done;
             }
             let Some(uv) = values(mesh, from) else {
@@ -283,7 +284,7 @@ pub fn change(mesh: &mut Mesh, change: &SetChange) -> Outcome {
             if !crate::uvs::set_uvs(mesh, uv) {
                 return skipped;
             }
-            set_active_name(mesh, &next);
+            name_active(mesh, &next);
             done
         }
         SetChange::MakeActive(name) => {
@@ -297,7 +298,7 @@ pub fn change(mesh: &mut Mesh, change: &SetChange) -> Outcome {
             if !write_other(mesh, &active, ours) || !crate::uvs::set_uvs(mesh, theirs) {
                 return skipped;
             }
-            set_active_name(mesh, name);
+            name_active(mesh, name);
             done
         }
     }

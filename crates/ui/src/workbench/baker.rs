@@ -156,6 +156,10 @@ pub(crate) struct Baker {
     pub(crate) last: Option<String>,
     /// The live preview on the model (decision 0252).
     pub(crate) preview: Preview,
+    /// What was last baked into a folder, while the project is open.
+    files: Option<BakedFiles>,
+    /// The objects baked again, in place of those selected.
+    again: Option<Vec<ObjectId>>,
 }
 
 /// What the live preview shows.
@@ -291,8 +295,28 @@ impl Default for Baker {
             job: None,
             last: None,
             preview: Preview::default(),
+            files: None,
+            again: None,
         }
     }
+}
+
+/// What was baked into a folder.
+#[derive(Debug, Clone)]
+pub(crate) struct BakedFiles {
+    folder: PathBuf,
+    /// The objects selected for it, and their shapes as they were.
+    objects: Vec<ObjectId>,
+    shapes: Vec<(ObjectId, Arc<scene::Mesh>)>,
+}
+
+/// Whether two shapes' UVs are the same, corner by corner.
+fn same_uvs(a: &scene::Mesh, b: &scene::Mesh) -> bool {
+    let uvs = |m: &scene::Mesh| {
+        let corners = m.face_layout().1.len();
+        mesh::uvs::Uvs::of(m).map(|u| u.into_values(corners))
+    };
+    a.face_layout().1.len() == b.face_layout().1.len() && uvs(a) == uvs(b)
 }
 
 /// A bake on another thread.
@@ -306,6 +330,7 @@ struct Job {
     /// What was baked from what ("crate_low from crate_high, …"), for the
     /// message when it's done; empty when baking from itself.
     sources: Vec<String>,
+    files: BakedFiles,
     handle: std::thread::JoinHandle<Result<Vec<PathBuf>, String>>,
 }
 
@@ -453,9 +478,54 @@ pub(crate) fn godot_path(file: &Path) -> String {
 impl Workbench {
     /// The object the bake is onto: the first selected with a shape.
     fn bake_target(&self) -> Option<(ObjectId, Arc<scene::Mesh>)> {
-        self.own_shapes()
+        self.own_shapes_of(self.baked_objects())
             .into_iter()
             .find(|(_, m)| m.face_count() > 0)
+    }
+
+    /// The objects a bake is of: those selected, or, when baking the same
+    /// again, those it was of.
+    fn baked_objects(&self) -> Vec<ObjectId> {
+        let again = self.baker.again.clone();
+        again.unwrap_or_else(|| self.document.selection())
+    }
+
+    /// Another project: what was baked for the last isn't its.
+    pub(super) fn forget_baked_files(&mut self) {
+        self.baker.files = None;
+    }
+
+    /// Bakes what was last baked into a folder again, as it is now, into
+    /// the same folder (its unwrap changed since, decision 0346).
+    pub(super) fn bake_into_again(&mut self) {
+        let Some(files) = self.baker.files.clone() else {
+            return;
+        };
+        self.baker.again = Some(files.objects);
+        self.baker.last = None;
+        self.bake_into(files.folder);
+        self.baker.again = None;
+        self.note = self.baker.last.clone().or(self.note.take());
+    }
+
+    /// The folder last baked into, when an unwrap baked for has changed
+    /// since.
+    pub(super) fn stale_bake_folder(&self) -> Option<&Path> {
+        if self.baker.job.is_some() {
+            return None;
+        }
+        let files = self.baker.files.as_ref()?;
+        let scene = self.document.scene();
+        files
+            .shapes
+            .iter()
+            .any(|(id, was)| {
+                scene.contains(*id)
+                    && scene.evaluated(*id).is_some_and(|now| {
+                        !Arc::ptr_eq(was, &now.mesh) && !same_uvs(was, &now.mesh)
+                    })
+            })
+            .then_some(files.folder.as_path())
     }
 
     /// Objects with a shape a bake can come from, besides `low`.
@@ -478,7 +548,7 @@ impl Workbench {
     pub(crate) fn bake_orders(&self) -> Result<Vec<BakeOrder>, String> {
         if !self.baker.by_name {
             let shapes: Vec<ObjectId> = self
-                .own_shapes()
+                .own_shapes_of(self.baked_objects())
                 .into_iter()
                 .filter(|(_, m)| m.face_count() > 0)
                 .map(|(id, _)| id)
@@ -496,7 +566,7 @@ impl Workbench {
             return Ok(with_unique_names(orders));
         }
         let scene = self.document.scene();
-        let pairs = name_pairs(scene, &self.document.selection());
+        let pairs = name_pairs(scene, &self.baked_objects());
         if pairs.is_empty() {
             return Err(tr(
                 "Matched by name: select objects whose names end in _low, with partners whose \
@@ -647,6 +717,12 @@ impl Workbench {
             .filter(|o| !o.high_names.is_empty())
             .map(|o| crate::trf!("{} from {}", o.name, o.high_names.join(", ")))
             .collect();
+        let objects = self.baked_objects();
+        let files = BakedFiles {
+            folder: folder.clone(),
+            shapes: self.own_shapes_of(objects.clone()),
+            objects,
+        };
         let (p, s) = (Arc::clone(&progress), Arc::clone(&step));
         let handle = std::thread::spawn(move || {
             let mut written = Vec::new();
@@ -664,6 +740,7 @@ impl Workbench {
             count,
             godot,
             sources,
+            files,
             handle,
         });
         self.baker.last = None;
@@ -690,6 +767,7 @@ impl Workbench {
         };
         let said = match job.handle.join() {
             Ok(Ok(files)) => {
+                self.baker.files = Some(job.files);
                 let folder = files
                     .first()
                     .and_then(|f| f.parent())

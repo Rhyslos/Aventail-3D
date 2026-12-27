@@ -32,6 +32,7 @@ pub mod groove;
 pub mod hardness;
 pub mod hull;
 pub mod join;
+pub mod kept;
 pub mod lattice;
 pub mod live_bevel;
 pub mod loopcut;

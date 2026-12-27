@@ -486,6 +486,8 @@ pub struct Workbench {
     sculpting: sculpting::Sculpting,
     /// Paint following the model (decision 0189).
     following: paint_following::Following,
+    /// What Unwrap History keeps by itself (decision 0346).
+    unwrap_history: unwrap_history::UnwrapHistory,
     /// Long work done away from the interface thread (decision 0330).
     long_work: long_work::LongWork,
     /// Layers being made from their settings.
@@ -769,6 +771,7 @@ impl Workbench {
             brushing: brushing::Brushing::default(),
             sculpting: sculpting::Sculpting::default(),
             following: Default::default(),
+            unwrap_history: Default::default(),
             long_work: Default::default(),
             making: Default::default(),
             edges_switch: Default::default(),
@@ -1309,6 +1312,7 @@ impl Workbench {
             crate::attributes::colour_picker::deliver_swatch_pick(ui.ctx(), colour);
         }
         let button_down = ui.input(|i| i.pointer.any_down());
+        self.take_history_ask();
         if self.follow_paint(&summary.drawing, button_down) {
             ui.ctx().request_repaint();
         }
@@ -1692,6 +1696,7 @@ impl Workbench {
         held_keys.give_back(ui.ctx());
         self.dissolve_question_window(ui.ctx());
         self.material_name_window(ui.ctx());
+        self.go_back_window(ui.ctx());
         self.sculpt_question_window(ui.ctx());
         self.remesh_windows(ui.ctx());
         self.update_window(ui.ctx(), &mut actions);
@@ -2057,6 +2062,7 @@ mod shared_paint;
 mod shared_paint_tests;
 #[cfg(test)]
 mod shelf_tests;
+pub(crate) mod unwrap_history;
 mod unwrapping;
 #[cfg(test)]
 mod uv_brushing_tests;
@@ -2080,14 +2086,14 @@ mod connected_tests;
 #[cfg(test)]
 mod density_tests;
 #[cfg(test)]
+mod kept_paint_tests;
+#[cfg(test)]
 mod pack_tests;
 mod piece_settings;
 #[cfg(test)]
 mod piece_settings_tests;
 #[cfg(test)]
 mod pinning_tests;
-#[cfg(test)]
-mod snapshot_tests;
 #[cfg(test)]
 mod trim_tests;
 #[cfg(test)]

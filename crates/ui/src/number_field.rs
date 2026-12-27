@@ -420,6 +420,11 @@ impl<'a> NumberSlider<'a> {
         self
     }
 
+    /// Without its number: words at its ends say it instead.
+    pub(crate) fn without_number(self) -> Self {
+        self.with(|s| s.show_value(false))
+    }
+
     /// The most decimals shown.
     pub(crate) fn max_decimals(self, decimals: usize) -> Self {
         self.with(|s| s.max_decimals(decimals))

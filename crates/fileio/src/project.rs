@@ -44,6 +44,7 @@ mod v116;
 mod v117;
 mod v118;
 mod v12;
+mod v120;
 mod v13;
 mod v14;
 mod v15;
@@ -376,7 +377,11 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 /// Version 119 (decisions 0342 and 0343) is version 118 with layers whose
 /// see-through part is locked (`v64::LayerV64::locked`), strokes painted on
 /// one (`v65::StrokeV65::locked`), and four more ways of mixing layers.
-pub const FORMAT_VERSION: u32 = 119;
+///
+/// Version 120 (decision 0346) is version 119 with Unwrap History:
+/// versions of the unwrap with the painting on it, in place of layout
+/// snapshots (see `v120`).
+pub const FORMAT_VERSION: u32 = 120;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -496,13 +501,17 @@ fn edit_counts(document: &Document) -> usize {
 
 /// The project file's bytes for `document`, unchecked, and the painted
 /// tiles in them.
-fn encode(document: &Document) -> Result<(Vec<u8>, Vec<v115::Tile>), ProjectError> {
+fn encode(document: &Document) -> Result<(Vec<u8>, v115::Tiles), ProjectError> {
     let mut model = v43::ProjectV43::from_document(document);
-    let tiles = model
+    let own = model
         .paint
         .as_mut()
         .map(v115::take_tiles)
         .unwrap_or_default();
+    let history = v120::history_of(document, own.len());
+    let (history, kept) = history.map_or((None, Vec::new()), |(h, kept)| (Some(h), kept));
+    model.history = history;
+    let tiles = v115::Tiles { own, kept };
     let stored: usize = model
         .project
         .project
@@ -611,7 +620,7 @@ fn header_of(bytes: &[u8], size: u64) -> Result<Header, ProjectError> {
 /// were just made from, when checking a save (see [`v115::read_tiles`]).
 fn read_back(
     bytes: &[u8],
-    made_from: Option<&[v115::Tile]>,
+    made_from: Option<&v115::Tiles>,
 ) -> Result<(Document, Vec<String>), ProjectError> {
     let mut notes = Vec::new();
     let Header {
@@ -759,16 +768,21 @@ fn decode_curves(encoded: &[u8]) -> Result<Document, ProjectError> {
 /// `tiles` after it and what they were made from (see [`read_back`]).
 fn decode_modifiers(
     encoded: &[u8],
-    (tiles, made_from): (&[u8], Option<&[v115::Tile]>),
+    (tiles, made_from): (&[u8], Option<&v115::Tiles>),
     notes: &mut Vec<String>,
 ) -> Result<Document, ProjectError> {
     let mut model = crate::limits::within_budget(|| v43::decode(encoded))
         .map_err(|e| ProjectError::Damaged(trf!("its scene can't be read ({})", e)))?;
-    let tiles = v115::read_tiles(tiles, made_from).map_err(ProjectError::Damaged)?;
+    let kept_from = model
+        .history
+        .as_ref()
+        .map_or(usize::MAX, |h| h.tiles_from as usize);
+    let tiles = v115::read_tiles(tiles, kept_from, made_from).map_err(ProjectError::Damaged)?;
     if let Some(paint) = &mut model.paint {
-        v115::put_back(paint, &tiles).map_err(ProjectError::Damaged)?;
+        v115::put_back(paint, &tiles.own).map_err(ProjectError::Damaged)?;
     }
-    drop(tiles);
+    let history = model.history.take();
+    let kept = tiles.kept;
     model
         .project
         .project
@@ -787,9 +801,16 @@ fn decode_modifiers(
         .project
         .check_limits()
         .map_err(ProjectError::Damaged)?;
-    model
+    let document = model
         .into_document_noting(notes)
-        .map_err(ProjectError::Damaged)
+        .map_err(ProjectError::Damaged)?;
+    v120::with_history(
+        document,
+        history,
+        kept_from.min(u32::MAX as usize) as u32,
+        &kept,
+    )
+    .map_err(ProjectError::Damaged)
 }
 
 /// The document a body of version 18 or later holds.
@@ -1368,6 +1389,8 @@ mod v117_tests;
 mod v118_tests;
 #[cfg(test)]
 mod v119_tests;
+#[cfg(test)]
+mod v120_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

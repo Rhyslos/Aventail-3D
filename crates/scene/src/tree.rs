@@ -239,10 +239,10 @@ pub(crate) enum Edit {
         before: std::sync::Arc<[crate::ProjectScript]>,
         after: std::sync::Arc<[crate::ProjectScript]>,
     },
-    /// Changes the project's layout snapshots.
-    SetSnapshots {
-        before: Vec<crate::UvSnapshot>,
-        after: Vec<crate::UvSnapshot>,
+    /// Changes the project's Unwrap History.
+    SetVersions {
+        before: Vec<crate::UvVersion>,
+        after: Vec<crate::UvVersion>,
     },
     /// Changes an object's live mirror.
     SetMirror {
@@ -361,7 +361,7 @@ impl Edit {
             Self::SetTrim { before, after } => before == after,
             Self::SetTextureSet { before, after, .. } => before == after,
             Self::SetPalettes { before, after } => before == after,
-            Self::SetSnapshots { before, after } => before == after,
+            Self::SetVersions { before, after } => before == after,
             Self::SetRecipes { before, after } => before == after,
             Self::SetScripts { before, after } => before == after,
             Self::SetGraph { before, after, .. } => before == after,
@@ -439,7 +439,7 @@ impl Edit {
                 before: after.clone(),
                 after: before.clone(),
             },
-            Self::SetSnapshots { before, after } => Self::SetSnapshots {
+            Self::SetVersions { before, after } => Self::SetVersions {
                 before: after,
                 after: before,
             },
@@ -589,8 +589,8 @@ pub struct Scene {
     paint: paint::PaintStore,
     /// How the project's edits mend UVs (decision 0110).
     mending: crate::MendOptions,
-    /// The project's layout snapshots (decision 0114).
-    snapshots: Vec<crate::UvSnapshot>,
+    /// The project's Unwrap History (decision 0346), oldest first.
+    versions: Vec<crate::UvVersion>,
     /// The project's unwrap recipes (decision 0246).
     recipes: Vec<crate::UnwrapRecipe>,
     /// The scripts kept with the project (decision 0307), shared so a
@@ -894,17 +894,17 @@ impl Scene {
         self
     }
 
-    /// The project's layout snapshots (decision 0114), oldest first.
-    pub fn snapshots(&self) -> &[crate::UvSnapshot] {
-        &self.snapshots
+    /// The project's Unwrap History (decision 0346), oldest first.
+    pub fn versions(&self) -> &[crate::UvVersion] {
+        &self.versions
     }
 
-    /// The same scene with layout snapshots `snapshots`, for a project
+    /// The same scene with the Unwrap History `versions`, for a project
     /// being opened (not a step to undo: use
-    /// [`crate::Command::SetSnapshots`]).
+    /// [`crate::Command::SetVersions`]).
     #[must_use]
-    pub fn with_snapshots(mut self, snapshots: Vec<crate::UvSnapshot>) -> Self {
-        self.snapshots = snapshots;
+    pub fn with_versions(mut self, versions: Vec<crate::UvVersion>) -> Self {
+        self.versions = versions;
         self
     }
 
@@ -1903,13 +1903,13 @@ impl Scene {
                 self.scripts = after.clone();
                 Ok(())
             }
-            Edit::SetSnapshots { before, after } => {
-                if self.snapshots != *before {
+            Edit::SetVersions { before, after } => {
+                if self.versions != *before {
                     return Err(SceneError::History(text!(
-                        "the project's layout snapshots have changed"
+                        "the project's Unwrap History has changed"
                     )));
                 }
-                self.snapshots.clone_from(after);
+                self.versions.clone_from(after);
                 Ok(())
             }
             Edit::SetTextureSet {

@@ -15,11 +15,30 @@ use crate::history::{History, HistoryLimit, Step};
 use crate::object::ObjectId;
 use crate::tree::{Edit, SceneError};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// One of the document's undo steps, known again after others were made,
 /// undone and redone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StepId(u64);
+
+/// An edit recorded on an object by one of the document's steps.
+#[derive(Debug, Clone)]
+pub struct Recorded<'a> {
+    /// The object.
+    pub id: ObjectId,
+    /// Which of its edits.
+    pub edit: crate::EditId,
+    /// What was recorded.
+    pub operation: Arc<crate::Operation>,
+    /// Whether it was there before, and a setting of it was changed.
+    pub again: bool,
+    /// What the step is called.
+    pub step: &'a str,
+    /// The key the step was made with, for steps that go on
+    /// ([`Document::execute_merging`]).
+    pub key: Option<u64>,
+}
 
 /// What must stay as it is while something is worked out from it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -57,7 +76,7 @@ impl Protected {
             | Edit::SetOwnBox { .. }
             | Edit::SetRecipes { .. }
             | Edit::SetScripts { .. }
-            | Edit::SetSnapshots { .. } => false,
+            | Edit::SetVersions { .. } => false,
             Edit::SetTextureSet { material, .. } => self.paint.contains(material),
             Edit::SetTransform { id, .. }
             | Edit::SetOffset { id, .. }
@@ -185,6 +204,32 @@ impl Document {
     /// to.
     pub fn last_change(&self) -> Option<StepId> {
         self.history.last_change().map(StepId)
+    }
+
+    /// The edits recorded on objects by the steps made after `step` (the
+    /// last step alone when that one is gone), oldest first.
+    pub fn recorded_after(&self, step: Option<StepId>) -> impl Iterator<Item = Recorded<'_>> {
+        self.history.after(step.map(|s| s.0)).flat_map(|step| {
+            step.edits.iter().enumerate().flat_map(move |(at, edit)| {
+                let (id, entries) = match edit {
+                    Edit::InsertLayer { id, layer, .. } => (*id, layer.entries.as_slice()),
+                    Edit::InsertEntry { id, entry, .. } => (*id, std::slice::from_ref(entry)),
+                    _ => return Vec::new(),
+                };
+                // Taken out just before: a setting of it changed.
+                let was = at.checked_sub(1).and_then(|before| step.edits.get(before));
+                let made = |entry: &crate::stack::Entry| Recorded {
+                    id,
+                    edit: entry.id,
+                    operation: Arc::clone(&entry.operation),
+                    again: matches!(was, Some(Edit::RemoveEntry { id: other, entry: old, .. })
+                        if *other == id && old.id == entry.id),
+                    step: &step.label,
+                    key: step.merge_key,
+                };
+                entries.iter().map(made).collect::<Vec<_>>()
+            })
+        })
     }
 
     /// Whether `step` is among those that can be undone.

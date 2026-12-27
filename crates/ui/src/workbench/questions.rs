@@ -68,6 +68,7 @@ impl Workbench {
             || self.file.changed.is_some()
             || self.dissolve_question.is_some()
             || self.material_name_taken.is_some()
+            || self.unwrap_history.asking.is_some()
             || self.sculpting.asking.is_some()
             || self.sculpting.remeshing.asking.is_some()
             || self.path_entry.is_some()

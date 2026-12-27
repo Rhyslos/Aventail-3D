@@ -234,6 +234,14 @@ impl History {
             .map(|k| k.step.number.0)
     }
 
+    /// The steps that can be undone made after step `number`, oldest first:
+    /// the last alone when that one isn't among them.
+    pub(crate) fn after(&self, number: Option<u64>) -> impl Iterator<Item = &Step> {
+        let at = number.and_then(|n| self.undo.iter().rposition(|k| k.step.number.0 == n));
+        let from = at.map_or(self.undo.len().saturating_sub(1), |at| at + 1);
+        self.undo.iter().skip(from).map(|k| &k.step)
+    }
+
     /// Whether step `number` is among those that can be undone.
     pub(crate) fn has(&self, number: u64) -> bool {
         self.undo.iter().rev().any(|k| k.step.number.0 == number)

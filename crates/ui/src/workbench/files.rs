@@ -321,6 +321,8 @@ impl Workbench {
         self.uv_editor.sleep();
         // Paint follows the new project's own changes.
         self.following = Default::default();
+        self.unwrap_history = Default::default();
+        self.uv_editor.history_mut().stop_looking();
         self.components.forget_collision();
         self.hidden.faces.clear();
         self.hidden.revision += 1;
@@ -330,6 +332,7 @@ impl Workbench {
         // Maps baked for the last project aren't this one's.
         self.cancel_bake();
         self.bakes = Default::default();
+        self.forget_baked_files();
         // Nor is a layer shown on its own.
         self.paint_layers.show_all();
         self.graph_fills.cancel();

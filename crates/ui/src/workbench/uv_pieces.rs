@@ -517,6 +517,7 @@ impl Workbench {
             .collect();
         let key = drag.key;
         self.document.abandon(key);
+        self.unwrap_history.pulling = Some(key);
         self.record_each_in(tr(LATTICE_LABEL), ops, key);
     }
 
@@ -611,7 +612,11 @@ impl Workbench {
         {
             l.undone.clear();
         }
-        let Some(rect) = self.uv_editor.drawn() else {
+        let Some(rect) = self
+            .uv_editor
+            .drawn()
+            .filter(|_| !self.uv_editor.only_looking())
+        else {
             return;
         };
         let accent = crate::theme::accent(ui.ctx()).colors();

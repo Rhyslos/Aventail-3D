@@ -109,6 +109,11 @@ pub(crate) struct ProjectV43 {
     /// More about where each edit's elements were (version 116).
     #[serde(default = "Bounded::new")]
     pub(crate) places: Bounded<super::v116::EditV116>,
+    /// The project's Unwrap History (version 120), when it has any: put in
+    /// and taken out by itself, as its tiles are numbered after the
+    /// paint's (`v120`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) history: Option<super::v120::HistoryV120>,
 }
 
 /// One object's modifiers, first to last.
@@ -557,6 +562,7 @@ impl ProjectV43 {
             graphs: super::v95::graphs_of(document),
             scripts: super::v113::scripts_of(document),
             places: super::v116::edits_of(document),
+            history: None,
         }
     }
 

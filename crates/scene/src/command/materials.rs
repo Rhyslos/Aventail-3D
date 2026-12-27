@@ -86,18 +86,39 @@ impl Run<'_> {
         let paint = self.scene.paint().set(&old).cloned();
         if let Some(paint) = paint.filter(|_| !rename.taken) {
             self.edit(Edit::SetTextureSet {
-                material: name,
+                material: name.clone(),
                 before: None,
                 after: Some(paint.clone()),
             })?;
             if !rename.kept_by_others {
                 self.edit(Edit::SetTextureSet {
-                    material: old,
+                    material: old.clone(),
                     before: Some(paint),
                     after: None,
                 })?;
+                self.rename_in_versions(&old, &name)?;
             }
         }
         Ok(())
+    }
+
+    /// The Unwrap History's paintings follow their material to its new name
+    /// (decision 0346), so going back finds them.
+    fn rename_in_versions(&mut self, old: &str, name: &str) -> Result<(), SceneError> {
+        let before = self.scene.versions().to_vec();
+        let known = |v: &crate::UvVersion| {
+            let names = v.objects.iter().flat_map(|o| &o.materials);
+            names
+                .chain(v.paint.iter().map(|p| &p.material))
+                .any(|m| m == old)
+        };
+        if !before.iter().any(known) {
+            return Ok(());
+        }
+        let after = before
+            .iter()
+            .map(|v| v.with_material_renamed(old, name))
+            .collect();
+        self.edit(Edit::SetVersions { before, after })
     }
 }

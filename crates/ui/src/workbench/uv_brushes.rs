@@ -185,6 +185,10 @@ impl Workbench {
         let Some(rect) = self.uv_editor.drawn() else {
             return;
         };
+        // A version is only looked at (decision 0346).
+        if self.uv_editor.only_looking() {
+            return;
+        }
         if !self.uv_editor.hovered(ui.ctx())
             && self
                 .uv_brushing
@@ -329,6 +333,7 @@ impl Workbench {
             })
             .collect();
         self.document.abandon(key);
+        self.unwrap_history.pulling = Some(key);
         let label = crate::trf!("{} stroke", kind.name());
         self.record_each_in(&label, ops, key);
     }

@@ -327,12 +327,12 @@ pub enum Command {
     /// Gives the project the colour palettes `palettes` (decision 0183).
     /// Too many palettes or colours, or too long a name, is refused.
     SetPalettes(Vec<paint::palette::Palette>),
-    /// Changes the project's layout snapshots (decision 0114): takes,
-    /// renames, replaces or removes them. A list that isn't valid
-    /// (`snapshot::snapshots_are_valid`) is refused. The UVs don't change:
-    /// putting a snapshot back is a recorded edit on each object
-    /// (`UvSnapshot::restore`).
-    SetSnapshots(Vec<crate::UvSnapshot>),
+    /// Changes the project's Unwrap History (decision 0346): keeps, names
+    /// or deletes versions. A list that isn't valid
+    /// (`versions::versions_are_valid`) is refused. The UVs don't change:
+    /// going back to a version is recorded edits on each object
+    /// (`UvVersion::restore`).
+    SetVersions(Vec<crate::UvVersion>),
     /// Adds a material graph (decision 0257), as the project's graph
     /// `Scene::graphs().next_id()`. A graph that isn't sound is refused.
     AddGraph(matgraph::Graph),
@@ -725,7 +725,7 @@ impl Command {
             Self::SetTrim(_) => tr("Change the trim sheet").to_string(),
             Self::SetTextureSet { .. } => tr("Change a texture set").to_string(),
             Self::SetPalettes(_) => tr("Change the palettes").to_string(),
-            Self::SetSnapshots(_) => tr("Change the layout snapshots").to_string(),
+            Self::SetVersions(_) => tr("Change the Unwrap History").to_string(),
             Self::SetRecipes(_) => tr("Change the unwrap recipes").to_string(),
             Self::SetScripts(_) => tr("Change the project's scripts").to_string(),
             Self::AddGraph(_) => tr("Add a material graph").to_string(),
@@ -1971,13 +1971,13 @@ impl Run<'_> {
                 }
                 Ok(None)
             }
-            Command::SetSnapshots(list) => {
-                if !crate::snapshot::snapshots_are_valid(list) {
+            Command::SetVersions(list) => {
+                if !crate::versions::versions_are_valid(list) {
                     return Err(SceneError::NotANumber);
                 }
-                let before = self.scene.snapshots().to_vec();
+                let before = self.scene.versions().to_vec();
                 if before != *list {
-                    self.edit(Edit::SetSnapshots {
+                    self.edit(Edit::SetVersions {
                         before,
                         after: list.clone(),
                     })?;

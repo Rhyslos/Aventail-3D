@@ -220,17 +220,31 @@ fn plain_tiles(count: u32) -> Vec<v115::Tile> {
         .collect()
 }
 
+/// `tiles` as a project's own paint.
+fn own(tiles: &[v115::Tile]) -> v115::Tiles {
+    v115::Tiles {
+        own: tiles.to_vec(),
+        kept: Vec::new(),
+    }
+}
+
+/// The tiles of a part holding only a project's own paint.
+fn read(part: &[u8], from: Option<&[v115::Tile]>) -> Result<Vec<v115::Tile>, v1::Problem> {
+    let from = from.map(own);
+    v115::read_tiles(part, usize::MAX, from.as_ref()).map(|t| t.own)
+}
+
 #[test]
 fn a_small_file_cannot_claim_gigabytes() {
     // A megabyte of tiles, each saying it is unlike the others, that would
     // unpack to 730 MB: refused, before any of it is.
     let mut one = Vec::new();
-    v115::write_tiles(&plain_tiles(1), &mut one);
+    v115::write_tiles(&own(&plain_tiles(1)), &mut one);
     let mut bomb = 45_000u32.to_le_bytes().to_vec();
     bomb.extend(one[4..].repeat(45_000));
     assert!(bomb.len() < 1_500_000);
     let start = std::time::Instant::now();
-    let why = v115::read_tiles(&bomb, None).unwrap_err();
+    let why = read(&bomb, None).unwrap_err();
     assert!(why.contains("a limit was reached"), "{why}");
     assert!(start.elapsed().as_millis() < 500, "at once");
 }
@@ -243,16 +257,16 @@ fn paint_that_packs_to_almost_nothing_is_given_room() {
     let free = 1 << 20;
     let tiles = plain_tiles(200);
     let mut part = Vec::new();
-    v115::write_within(&tiles, &mut part, free);
+    v115::write_within(&own(&tiles), &mut part, free);
     assert_eq!(v115::records(&part, free).unwrap().len(), 200);
-    assert_eq!(v115::read_tiles(&part, None).unwrap(), tiles);
+    assert_eq!(read(&part, None).unwrap(), tiles);
     assert!(part.len() < 20_000, "{} bytes", part.len());
     // One byte less and it would be refused: no more room than needed.
     let why = v115::records(&part[..part.len() - 1], free).unwrap_err();
     assert!(why.contains("a limit was reached"), "{why}");
     // Paint that packs as paint does needs none.
     let mut plain = Vec::new();
-    v115::write_tiles(&tiles, &mut plain);
+    v115::write_tiles(&own(&tiles), &mut plain);
     assert!(plain.len() < part.len());
 }
 
@@ -260,15 +274,15 @@ fn paint_that_packs_to_almost_nothing_is_given_room() {
 fn damaged_tiles_are_refused() {
     let tiles = plain_tiles(3);
     let mut good = Vec::new();
-    v115::write_tiles(&tiles, &mut good);
-    assert_eq!(v115::read_tiles(&good, None).unwrap(), tiles);
-    assert_eq!(v115::read_tiles(&good, Some(&tiles)).unwrap(), tiles);
+    v115::write_tiles(&own(&tiles), &mut good);
+    assert_eq!(read(&good, None).unwrap(), tiles);
+    assert_eq!(read(&good, Some(&tiles)).unwrap(), tiles);
     // Checked against other tiles than it was made from.
     let mut other = tiles.clone();
     other[1] = Arc::new(vec![7; TILE_BYTES]);
-    assert!(v115::read_tiles(&good, Some(&other)).is_err());
-    assert!(v115::read_tiles(&good, Some(&tiles[..2])).is_err());
-    let bad = |part: &[u8]| assert!(v115::read_tiles(part, None).is_err(), "{part:?}");
+    assert!(read(&good, Some(&other)).is_err());
+    assert!(read(&good, Some(&tiles[..2])).is_err());
+    let bad = |part: &[u8]| assert!(read(part, None).is_err(), "{part:?}");
     // Cut short anywhere, or with something after it.
     for cut in 1..good.len() {
         bad(&good[..cut]);

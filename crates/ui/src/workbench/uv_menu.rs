@@ -76,6 +76,11 @@ impl Workbench {
         .response
         .on_hover_text(tr(uv_texture::TEXTURE_PICTURE_HELP));
         self.bake_entry(ui);
+        ui.menu_button(tr(crate::uv_editor::history::HISTORY_TITLE), |ui| {
+            self.unwrap_history_entries(ui)
+        })
+        .response
+        .on_hover_text(tr(super::tabs::UNWRAP_HISTORY_HELP));
         ui.separator();
         ui.menu_button(tr(UV_SETTINGS_MENU), |ui| self.automation_menus(ui))
             .response

@@ -80,6 +80,8 @@ pub(super) struct Bakes {
     guides_made: Option<(String, BakeKind, u32, u64)>,
     /// Goes up with every bake, so guides know to follow.
     bakes_made: u64,
+    /// Whether the shown material's maps no longer fit its shapes.
+    stale_maps: bool,
     /// The layout key of a material's shapes, and the drawing it was
     /// worked out for.
     layout: Option<(u64, String, u64)>,
@@ -124,6 +126,7 @@ impl Workbench {
         }
         self.collect_bakes();
         self.update_guide(material.as_deref());
+        self.say_stale_bakes(material.as_deref(), drawing);
         // What the panel shows for its material.
         let section = &mut self.paint_layers.bakes;
         section.busy = self.bakes.job.is_some();
@@ -164,6 +167,43 @@ impl Workbench {
             } else {
                 crate::trf!("Baked at {} px.", baked_size)
             };
+        }
+    }
+
+    /// Notes baked maps that no longer fit the unwrap, in the Paint layers
+    /// panel and in Unwrap History, whose button bakes them again (decision
+    /// 0346).
+    fn say_stale_bakes(&mut self, material: Option<&str>, drawing: &SceneDrawing) {
+        let maps = material
+            .filter(|_| self.bakes.job.is_none())
+            .and_then(|m| Some((m, self.bakes.baked.get(m)?.key)))
+            .map(|(m, key)| (m.to_string(), key))
+            .is_some_and(|(m, key)| self.layout_key(&m, drawing) != key);
+        let words = if maps {
+            Some(
+                tr("The baked maps no longer fit: the unwrap or the model changed since.")
+                    .to_string(),
+            )
+        } else {
+            self.stale_bake_folder().map(|folder| {
+                let folder = folder.file_name().unwrap_or(folder.as_os_str());
+                crate::trf!(
+                    "The maps baked into {} no longer fit: the unwrap changed since.",
+                    folder.to_string_lossy()
+                )
+            })
+        };
+        self.bakes.stale_maps = maps;
+        self.uv_editor.history_mut().stale_bakes.clone_from(&words);
+        self.paint_layers.stale_bakes = words;
+    }
+
+    /// Bakes the maps that no longer fit again.
+    pub(super) fn bake_again(&mut self) {
+        if self.bakes.stale_maps {
+            self.paint_layers.bakes.asked = true;
+        } else {
+            self.bake_into_again();
         }
     }
 

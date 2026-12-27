@@ -127,6 +127,11 @@ impl Workbench {
         (1 << 57) | self.sessions
     }
 
+    /// The key [`Self::new_step_key`] gave last.
+    pub(super) fn last_step_key(&self) -> u64 {
+        (1 << 57) | self.sessions
+    }
+
     /// Records each edit on its object as part of the undo step `key`
     /// (edits recorded with the same key are taken back together).
     pub(super) fn record_each_in(

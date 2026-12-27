@@ -13,6 +13,7 @@ use crate::paint_layers::own_texture::{self, materials_of, paints};
 use crate::paint_layers::shared_note::{SharedFix, SharedPaint};
 use crate::text::tr;
 use scene::{FaceId, ObjectId};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// How finely UVs are compared, in cells across the texture: fine enough
@@ -123,6 +124,94 @@ impl Workbench {
         self.do_away_on(shapes, tr("Pack"), move |w| w.pack_shared_here(&ids));
     }
 
+    /// [`Workbench::do_away`] for a tool that lays the selected shapes'
+    /// pieces out anew over all of their texture. Where that lies over the
+    /// painted pieces of other shapes on the same texture, all of them are
+    /// packed side by side in the same undo step, so that every shape keeps
+    /// its paint (decision 0347).
+    pub(super) fn do_beside_others(
+        &mut self,
+        name: impl Into<String>,
+        run: impl FnOnce(&mut Workbench) + Send + 'static,
+    ) {
+        let selected = self.document.selection();
+        let scene = self.document.scene();
+        let mut beside = BTreeSet::new();
+        for id in &selected {
+            let painted = scene.material_list(*id).into_iter().map(|m| m.name);
+            for name in painted.filter(|name| scene.paint().set(name).is_some()) {
+                let with = scene.walk().into_iter().map(|(id, _)| id);
+                beside.extend(with.filter(|o| {
+                    let list = scene.material_list(*o);
+                    !selected.contains(o) && list.iter().any(|m| m.name == name)
+                }));
+            }
+        }
+        if beside.is_empty() {
+            self.do_away(name, run);
+            return;
+        }
+        let all = selected.iter().copied().chain(beside).collect();
+        let ids = selected;
+        self.do_away_on(all, name, move |w| {
+            // Those that lay over one of the selected already are left alone.
+            let scene = w.document.scene();
+            let before: BTreeSet<(ObjectId, ObjectId)> = ids
+                .iter()
+                .filter_map(|id| Some((*id, shared_paint(scene, *id)?)))
+                .flat_map(|(id, shared)| shared.others.into_iter().map(move |(o, _)| (id, o)))
+                .collect();
+            let step = w.document.last_change();
+            run(w);
+            if w.document.last_change() == step || mesh::watch::stopped() {
+                return;
+            }
+            let mut together: BTreeSet<ObjectId> = BTreeSet::new();
+            for id in &ids {
+                let Some(shared) = shared_paint(w.document.scene(), *id) else {
+                    continue;
+                };
+                let painted = w.document.scene().paint().set(&shared.material).is_some();
+                let others = shared.others.iter().map(|(other, _)| *other);
+                let anew = others.filter(|other| !before.contains(&(*id, *other)));
+                if painted && anew.count() > 0 {
+                    // All with that material, or they'd lie over the rest.
+                    let scene = w.document.scene();
+                    let with = scene.walk().into_iter().map(|(id, _)| id);
+                    together.extend(with.filter(|o| {
+                        let list = scene.material_list(*o);
+                        list.iter().any(|m| m.name == shared.material)
+                    }));
+                }
+            }
+            if !together.is_empty() {
+                w.pack_beside(together);
+            }
+        });
+    }
+
+    /// Packs `ids` side by side as part of the step just made.
+    fn pack_beside(&mut self, ids: BTreeSet<ObjectId>) {
+        let shapes = self.own_shapes_of(ids.into_iter().collect());
+        let label = self.document.undo_label().map(str::to_string);
+        let (note, kept) = (self.note.clone(), self.uv_settings);
+        self.uv_settings.per_object = false;
+        self.uv_settings.per_material = true;
+        self.uv_settings.pack_region = None;
+        // (The key of the step just made.)
+        let key = self.last_step_key();
+        let done = self.pack_shapes(shapes, true, Some(key), label.as_deref());
+        self.uv_settings = kept;
+        self.note = note;
+        if done {
+            let packed = tr(
+                "The other shapes painted on this texture were packed along, so that all keep \
+                 their paint. Ctrl + Z takes it back.",
+            );
+            self.note = Some(packed.to_string());
+        }
+    }
+
     fn pack_shared_here(&mut self, ids: &[ObjectId]) {
         let scene = self.document.scene();
         let shapes: Vec<(ObjectId, Arc<scene::Mesh>)> = ids
@@ -134,7 +223,7 @@ impl Workbench {
         let kept = self.uv_settings;
         self.uv_settings.per_object = false;
         self.uv_settings.per_material = true;
-        let done = self.pack_shapes(shapes, true, None);
+        let done = self.pack_shapes(shapes, true, None, None);
         self.uv_settings = kept;
         if done {
             self.note = Some(

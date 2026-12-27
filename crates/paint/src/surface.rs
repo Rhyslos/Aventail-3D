@@ -551,8 +551,8 @@ pub fn tile_shifts(texel: &[Vec2; 3], size: f32) -> Vec<Vec2> {
     }
     let span = |a: f32, b: f32| {
         let first = (a / size).floor() as i64;
-        let last = ((b / size).ceil() as i64 - 1).max(first);
-        (first, last.min(first + MAX_TILES - 1))
+        let last = ((b / size).ceil() as i64).saturating_sub(1).max(first);
+        (first, last.min(first.saturating_add(MAX_TILES - 1)))
     };
     let (x0, x1) = span(lo.x, hi.x);
     let (y0, y1) = span(lo.y, hi.y);

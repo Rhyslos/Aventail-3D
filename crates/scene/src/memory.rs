@@ -344,24 +344,17 @@ pub(crate) fn edit(edit: &Edit) -> usize {
                 .chain(after)
                 .map(|r| r.name.len() + r.settings.len())
                 .sum(),
-            Edit::SetSnapshots { before, after } => {
-                // Layouts are shared: only those one side has cost memory.
-                let only = |a: &[crate::UvSnapshot], b: &[crate::UvSnapshot]| -> usize {
+            Edit::SetVersions { before, after } => {
+                // What a version holds is shared: only those one side has
+                // cost memory.
+                let only = |a: &[crate::UvVersion], b: &[crate::UvVersion]| -> usize {
+                    let there = |v: &crate::UvVersion| b.iter().any(|w| w.id == v.id);
                     a.iter()
-                        .flat_map(|s| s.objects.iter())
-                        .filter(|(_, l)| {
-                            !b.iter()
-                                .flat_map(|s| s.objects.iter())
-                                .any(|(_, m)| std::sync::Arc::ptr_eq(l, m))
-                        })
-                        .map(|(_, l)| l.memory_size())
+                        .filter(|v| !there(v))
+                        .map(|v| v.memory_size())
                         .sum()
                 };
-                [before, after]
-                    .iter()
-                    .flat_map(|list| list.iter())
-                    .map(|s| s.name.len() + s.objects.len() * size_of::<(crate::ObjectId, usize)>())
-                    .sum::<usize>()
+                (before.len() + after.len()) * size_of::<crate::UvVersion>()
                     + only(before, after)
                     + only(after, before)
             }
