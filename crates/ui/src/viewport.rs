@@ -40,7 +40,9 @@ use crate::components::ViewPointer;
 use crate::drawing::SceneSummary;
 use crate::selecting::{BRUSH_RADIUS, Gesture, SelectTool};
 use crate::theme;
-pub(crate) use brush::{BrushCapture, BrushEvent, BrushShape, PaintRing, SurfaceCircle, SurfaceGrid};
+pub(crate) use brush::{
+    BrushCapture, BrushEvent, BrushShape, PaintRing, SurfaceCircle, SurfaceGrid,
+};
 
 /// The picture projection paints, as laid over each view (decision 0186).
 #[derive(Debug, Clone, Copy, PartialEq)]

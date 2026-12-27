@@ -18,8 +18,8 @@ use crate::follow::Shape;
 use crate::image::{Image, TILE, TILE_BYTES};
 use crate::reading::{Place, average, covered_by, sample};
 use crate::set::{Content, FillRecord, Layer, StrokeRecord, TextureSet};
-use crate::tip_picture::TipPicture;
 use crate::stroke::{Dab, DabJob, StrokeCanvas, Target, View};
+use crate::tip_picture::TipPicture;
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
 

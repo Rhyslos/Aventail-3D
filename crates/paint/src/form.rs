@@ -148,7 +148,11 @@ impl Vary {
         let mut all = self.to_array();
         for (i, v) in all.iter_mut().enumerate() {
             let most = if i == 2 { Self::MOST_PLACE } else { 1.0 };
-            *v = if v.is_finite() { v.clamp(0.0, most) } else { 0.0 };
+            *v = if v.is_finite() {
+                v.clamp(0.0, most)
+            } else {
+                0.0
+            };
         }
         Self::from_array(all)
     }
@@ -250,7 +254,11 @@ impl Form {
     /// The same, its numbers kept in range.
     pub fn clamped(&self) -> Self {
         let within = |v: f32, (low, high): (f32, f32), else_: f32| {
-            if v.is_finite() { v.clamp(low, high) } else { else_ }
+            if v.is_finite() {
+                v.clamp(low, high)
+            } else {
+                else_
+            }
         };
         Self {
             roundness: within(self.roundness, (Self::FLATTEST, 1.0), 1.0),
@@ -351,10 +359,7 @@ pub(crate) struct Stamp<'a> {
 /// How the pen leans in a tip whose top lies at `top` (its sine and cosine)
 /// from the stroke's way.
 fn leaning(lean: Vec2, (sin, cos): (f32, f32)) -> Vec2 {
-    Vec2::new(
-        lean.x * cos + lean.y * sin,
-        -lean.x * sin + lean.y * cos,
-    )
+    Vec2::new(lean.x * cos + lean.y * sin, -lean.x * sin + lean.y * cos)
 }
 
 /// Which way the top of `brush`'s tip lies in a dab, as an angle from the
@@ -419,7 +424,9 @@ impl<'a> Stamp<'a> {
         let (brush, radius) = (self.brush, self.dab.radius);
         let Some(into) = self.into else {
             let round = brush.cover(texel.offset.length(), radius, texel.size);
-            return brush.tip.lays(&self.dab, &TipTexel { round, ..*texel }, grain);
+            return brush
+                .tip
+                .lays(&self.dab, &TipTexel { round, ..*texel }, grain);
         };
         let place = into * texel.offset;
         let tip = brush.tip;

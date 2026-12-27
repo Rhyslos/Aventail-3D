@@ -446,7 +446,15 @@ fn dabs_of_their_own_colours_lie_on_top_of_each_other() {
             },
         )
     };
-    let dab = |x: f32, seed| job(&surface, &view, brush, (on_front(x, 50.0), right), (10.0, seed));
+    let dab = |x: f32, seed| {
+        job(
+            &surface,
+            &view,
+            brush,
+            (on_front(x, 50.0), right),
+            (10.0, seed),
+        )
+    };
     let first = painted(&[dab(-6.0, 0)], None, SIZE);
     let last = painted(&[dab(6.0, 1)], None, SIZE);
     let both = painted(&[dab(-6.0, 0), dab(6.0, 1)], None, SIZE);
@@ -477,7 +485,11 @@ fn dabs_of_their_own_colours_lie_on_top_of_each_other() {
     canvas.set_laying(Laying::Fine, 4);
     let ready = crate::ReadyDabs::new(&jobs, SIZE);
     ready.paint(&mut canvas, Some([90, 90, 90, 255]));
-    assert!(texels(canvas.image()).iter().all(|(.., p)| p[..3] == [90; 3]));
+    assert!(
+        texels(canvas.image())
+            .iter()
+            .all(|(.., p)| p[..3] == [90; 3])
+    );
 }
 
 #[test]
@@ -491,7 +503,13 @@ fn many_threads_give_what_one_does() {
     let jobs: Vec<_> = (0..20)
         .map(|i| {
             let at = on_front(-30.0 + i as f32 * 3.0, 50.0);
-            job(&surface, &view, hard(Tip::Picture, form), (at, right), (15.0, i))
+            job(
+                &surface,
+                &view,
+                hard(Tip::Picture, form),
+                (at, right),
+                (15.0, i),
+            )
         })
         .collect();
     let on = |cores| {
@@ -673,7 +691,13 @@ fn grain_can_be_coarser_and_finer() {
             ..hard(Tip::Chalk, form(much))
         };
         painted(
-            &[job(&surface, &view, brush, (on_front(0.0, 50.0), right), (14.0, 0))],
+            &[job(
+                &surface,
+                &view,
+                brush,
+                (on_front(0.0, 50.0), right),
+                (14.0, 0),
+            )],
             None,
             SIZE,
         )

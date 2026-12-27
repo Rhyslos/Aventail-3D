@@ -5,8 +5,8 @@
 //! stroke (`v65::StrokeV65::fills`). Files before version 67 hold neither.
 
 use super::v1::Problem;
-use super::v122::Tips;
 use super::v64::{TileV64, image_from, tiles_of};
+use super::v122::Tips;
 use crate::limits::Bounded;
 use paint::Mask;
 use serde::{Deserialize, Serialize};

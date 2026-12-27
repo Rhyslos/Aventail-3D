@@ -242,13 +242,16 @@ pub(super) fn vary_section(ui: &mut Ui, settings: &mut BrushSettings) {
     let mut all = settings.brush.form.vary.to_array();
     // Colours are for brushes that lay one.
     let shown = if paints { 7 } else { 4 };
-    let on: Vec<String> = all
+    let mut on: Vec<String> = all[..4]
         .iter()
         .zip(VARIES)
-        .take(shown)
         .filter(|(v, _)| **v > 0.0)
         .map(|(_, (name, ..))| tr(name).to_lowercase())
         .collect();
+    // One word for the three, or the line is too long for the panel.
+    if all[4..shown].iter().any(|v| *v > 0.0) {
+        on.push(tr("Colour").to_lowercase());
+    }
     let aside = if on.is_empty() {
         tr("off").to_string()
     } else {

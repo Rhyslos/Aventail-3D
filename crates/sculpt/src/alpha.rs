@@ -378,7 +378,9 @@ impl Made {
             Self::Rivet => text!("One rivet's head: a row of them along a plate or a strap"),
             Self::Crack => text!("One crack with branches: old wood, plaster, dry earth"),
             Self::Grass => text!("A tuft of grass: meadows, moss edges, fur"),
-            Self::Weave => text!("A band of woven cloth, for strokes with 25% spacing: straps, sacks, hems"),
+            Self::Weave => {
+                text!("A band of woven cloth, for strokes with 25% spacing: straps, sacks, hems")
+            }
             Self::Splatter => text!("A splash with drops round it: mud, blood, spilt paint"),
             Self::Stipple => text!("Many small dots: rough stone, rust, skin, soft shading"),
         }
@@ -491,7 +493,11 @@ fn leaf(x: f32, y: f32) -> f32 {
     let x = x - bend;
     let blade = if (0.0..=1.0).contains(&t) {
         // Widest a third of the way up, drawn out to a point.
-        let half = 0.46 * (std::f32::consts::PI * t.powf(0.72)).sin().max(0.0).powf(0.85);
+        let half = 0.46
+            * (std::f32::consts::PI * t.powf(0.72))
+                .sin()
+                .max(0.0)
+                .powf(0.85);
         inside(x.abs() - half)
     } else {
         0.0
@@ -531,7 +537,10 @@ fn chip(x: f32, y: f32) -> f32 {
 
 fn rivet(x: f32, y: f32) -> f32 {
     let d = Vec2::new(x, y).length();
-    let glint = Vec2::new((x + 0.3) * 0.8 + (y - 0.36) * 0.6, (y - 0.36) * 0.8 - (x + 0.3) * 0.6);
+    let glint = Vec2::new(
+        (x + 0.3) * 0.8 + (y - 0.36) * 0.6,
+        (y - 0.36) * 0.8 - (x + 0.3) * 0.6,
+    );
     let glint = 1.0 - smoothstep(0.06, 0.24, Vec2::new(glint.x * 0.55, glint.y).length());
     // A head, with a thin line of shade round it.
     let head = inside(d - 0.74) * (1.0 - 0.8 * glint);

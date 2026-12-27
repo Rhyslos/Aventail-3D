@@ -78,7 +78,10 @@ fn ctrl_and_a_left_drag_up_turns_the_brush_and_sideways_still_changes_the_flow()
     drag(&mut harness, vec2(20.0, -90.0));
     let turned = now(&mut harness);
     assert_eq!(turned.0, 45.0);
-    assert_eq!((turned.1, turned.2, turned.3), (before.1, before.2, before.3));
+    assert_eq!(
+        (turned.1, turned.2, turned.3),
+        (before.1, before.2, before.3)
+    );
     drag(&mut harness, vec2(0.0, 30.0));
     assert_eq!(now(&mut harness).0, 30.0);
     // Sideways, a little up: the flow, and no turn.
@@ -99,7 +102,13 @@ fn turning_a_round_brush_says_why_nothing_happens() {
     let mut harness = painting();
     let at = on_screen(&harness, Vec3::new(0.0, -50.0, 50.0));
     let up = at - vec2(0.0, 80.0);
-    stroke(&mut harness, at, up, Modifiers::COMMAND, PointerButton::Primary);
+    stroke(
+        &mut harness,
+        at,
+        up,
+        Modifiers::COMMAND,
+        PointerButton::Primary,
+    );
     assert_eq!(brush(&mut harness).brush.form.angle, 0.0);
     assert!(note(&harness).contains("round"), "{}", note(&harness));
 }
@@ -233,7 +242,13 @@ fn a_formed_stroke_in_the_uv_editor_is_kept_too() {
     let middle = (t.uvs[0] + t.uvs[1] + t.uvs[2]) / 3.0;
     let from = on_editor(&harness, middle);
     let to = from + vec2(24.0, 14.0);
-    stroke(&mut harness, from, to, Modifiers::NONE, PointerButton::Primary);
+    stroke(
+        &mut harness,
+        from,
+        to,
+        Modifiers::NONE,
+        PointerButton::Primary,
+    );
     let was = layer(&harness);
     assert!(painted(&was) > 200, "{}", painted(&was));
     let strokes = set(&harness).layers.last().unwrap().strokes.clone();
@@ -258,7 +273,13 @@ fn a_flat_brush_waits_until_it_knows_the_way_and_a_tap_still_paints() {
     // Straight up: every dab lies level, the first too.
     let from = on_screen(&harness, Vec3::new(0.0, -50.0, 40.0));
     let to = on_screen(&harness, Vec3::new(0.0, -50.0, 60.0));
-    stroke(&mut harness, from, to, Modifiers::NONE, PointerButton::Primary);
+    stroke(
+        &mut harness,
+        from,
+        to,
+        Modifiers::NONE,
+        PointerButton::Primary,
+    );
     let dabs = set(&harness).layers[0].strokes[0].dabs.clone();
     assert!(dabs.len() > 3);
     for dab in &dabs {
@@ -266,7 +287,13 @@ fn a_flat_brush_waits_until_it_knows_the_way_and_a_tap_still_paints() {
     }
     // A tap lays one dab.
     let at = on_screen(&harness, Vec3::new(20.0, -50.0, 40.0));
-    stroke(&mut harness, at, at, Modifiers::NONE, PointerButton::Primary);
+    stroke(
+        &mut harness,
+        at,
+        at,
+        Modifiers::NONE,
+        PointerButton::Primary,
+    );
     assert_eq!(set(&harness).layers[0].strokes[1].dabs.len(), 1);
 }
 
@@ -341,7 +368,10 @@ fn the_tips_tab_stamps_a_picture_and_the_paint_tab_shows_its_rows() {
     press(&mut harness, crate::colour_shelf::TIPS_TAB);
     press(&mut harness, "Tip Leaf");
     let settings = *brush(&mut harness);
-    assert_eq!((settings.brush.tip, settings.picture), (Tip::Picture, Some(LEAF)));
+    assert_eq!(
+        (settings.brush.tip, settings.picture),
+        (Tip::Picture, Some(LEAF))
+    );
     assert!(settings.brush.spacing >= 0.6, "leaves, not a line");
     // Another picture keeps the spacing one has chosen.
     brush(&mut harness).brush.spacing = 0.25;
@@ -460,7 +490,13 @@ fn a_picture_of_ones_own_is_brought_in_kept_and_missed() {
     let kept = set(&harness).layers[0].strokes[0].picture.clone();
     assert_eq!(kept.unwrap().name(), "moss");
     // Sculpting has it too.
-    let own = harness.state().workbench.attributes.sculpt.own_alphas.clone();
+    let own = harness
+        .state()
+        .workbench
+        .attributes
+        .sculpt
+        .own_alphas
+        .clone();
     assert_eq!(own.unwrap().len(), 1);
     // A brush kept with it, taken to another computer in a file.
     let mine = BrushPreset::of("Moss", brush(&mut harness));
@@ -485,7 +521,10 @@ fn a_picture_of_ones_own_is_brought_in_kept_and_missed() {
     // Loaded again, it isn't there twice.
     let bench = &mut other.state_mut().workbench;
     bench.load_preset(std::path::Path::new("mine.paintpreset"), text.as_bytes());
-    assert_eq!(bench.attributes.sculpt.own_alphas.as_ref().unwrap().len(), 1);
+    assert_eq!(
+        bench.attributes.sculpt.own_alphas.as_ref().unwrap().len(),
+        1
+    );
     assert_eq!(bench.saved_brushes().len(), 1);
     // Taken out: which brushes miss it is said, they paint round, and the
     // strokes keep theirs.
@@ -493,7 +532,11 @@ fn a_picture_of_ones_own_is_brought_in_kept_and_missed() {
     assert!(note(&harness).contains("Moss"), "{}", note(&harness));
     harness.state_mut().workbench.attributes.tip_picture = None;
     harness.run();
-    assert!(note(&harness).contains("paints round"), "{}", note(&harness));
+    assert!(
+        note(&harness).contains("paints round"),
+        "{}",
+        note(&harness)
+    );
     across(&mut harness, 60.0);
     let strokes = &set(&harness).layers[0].strokes;
     assert!(strokes[0].picture.is_some() && strokes[1].picture.is_none());
@@ -524,7 +567,13 @@ fn a_painted_box_takes_the_brushes_form() {
     );
     stroke(&mut harness, a, b, Modifiers::NONE, PointerButton::Primary);
     let tap = at(&mut harness, Vec2::new(0.5, 0.2));
-    stroke(&mut harness, tap, tap, Modifiers::NONE, PointerButton::Primary);
+    stroke(
+        &mut harness,
+        tap,
+        tap,
+        Modifiers::NONE,
+        PointerButton::Primary,
+    );
     let bench = &mut harness.state_mut().workbench;
     let document = bench.document().clone();
     let image = bench.material().painting_image(&document).unwrap();

@@ -9,8 +9,8 @@
 //! are made again on whatever model the preset is used on.
 
 use crate::limits::Bounded;
-pub use crate::project::v122::BrushForm;
 use crate::project::v64::{LayerV64, layer_from, layer_of};
+pub use crate::project::v122::BrushForm;
 use crate::project::v122::{TipV122, Tips, tips_from, tips_of};
 use paint::Layer;
 use sculpt::Alpha;
@@ -248,10 +248,7 @@ pub fn write_preset(preset: &Preset) -> String {
         Stored::Style { layer, .. } => changes(has_change(layer)),
         Stored::Material { layers, .. } => changes(layers.0.iter().any(has_change)),
     };
-    let file = PresetFile {
-        format,
-        content,
-    };
+    let file = PresetFile { format, content };
     serde_json::to_string_pretty(&file).unwrap_or_default()
 }
 

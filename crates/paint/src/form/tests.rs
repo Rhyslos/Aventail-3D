@@ -332,10 +332,7 @@ fn grain_goes_from_whole_to_nearly_bare() {
             tip,
             hardness: 0.6,
             form: Form {
-                grain: Grain {
-                    coarse: 1.0,
-                    much,
-                },
+                grain: Grain { coarse: 1.0, much },
                 ..Form::default()
             },
             ..Brush::default()
@@ -430,7 +427,12 @@ fn an_outline_runs_where_the_paint_ends() {
 #[test]
 fn a_picture_faces_the_right_way() {
     // Bright at the top right only.
-    let alpha = sculpt::Alpha::new(4, 4, vec![0, 0, 9, 255, 0, 0, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0], "corner");
+    let alpha = sculpt::Alpha::new(
+        4,
+        4,
+        vec![0, 0, 9, 255, 0, 0, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0],
+        "corner",
+    );
     let picture = TipPicture::new(Arc::new(alpha.unwrap()));
     let brush = Brush {
         tip: Tip::Picture,

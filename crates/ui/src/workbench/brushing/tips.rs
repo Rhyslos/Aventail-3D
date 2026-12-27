@@ -174,7 +174,8 @@ impl Workbench {
             if settings.brush.is_round() {
                 self.note = Some(tr(TURNS_THE_SAME).to_string());
             } else {
-                settings.brush.form.angle = paint::form::turned_to(settings.brush.form.angle + turn);
+                settings.brush.form.angle =
+                    paint::form::turned_to(settings.brush.form.angle + turn);
             }
         }
         settings.brush = settings.brush.clamped();

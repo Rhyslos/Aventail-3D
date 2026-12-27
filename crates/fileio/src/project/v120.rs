@@ -533,7 +533,8 @@ fn painting_from(
     bare.realism = stored.realism;
     bare.glow_strength = stored.glow_strength;
     for layer in stored.layers {
-        bare.layers.push(layer_from(layer, (stored.size, &Tips::default()), 0)?);
+        bare.layers
+            .push(layer_from(layer, (stored.size, &Tips::default()), 0)?);
     }
     let mut lists = Vec::new();
     stroke_lists(&mut bare.layers, &mut lists);

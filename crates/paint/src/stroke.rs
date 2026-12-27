@@ -507,9 +507,8 @@ impl Band<'_> {
             }
         } else {
             // Dabs of different colours: the last lies on top.
-            let tints = self.tints[tile].get_or_insert_with(|| {
-                vec![[0.0; 3]; (crate::TILE * crate::TILE) as usize].into()
-            });
+            let tints = self.tints[tile]
+                .get_or_insert_with(|| vec![[0.0; 3]; (crate::TILE * crate::TILE) as usize].into());
             let left = before * (1.0 - w);
             for (c, tint) in tints[at].iter_mut().enumerate() {
                 *tint = (*tint * left + color[c] * w) / (left + w);

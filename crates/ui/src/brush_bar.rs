@@ -677,10 +677,7 @@ fn card(
         .then(|| pictures.stroke(ui.ctx(), &preset.brush(), (preset.picture, own)));
     crate::shelf_cards::card_with(
         ui,
-        (
-            &preset.name,
-            crate::trf!("{} {}", tr("Brush"), preset.name),
-        ),
+        (&preset.name, crate::trf!("{} {}", tr("Brush"), preset.name)),
         chosen,
         CARD_PICTURE,
         |painter, rect| {

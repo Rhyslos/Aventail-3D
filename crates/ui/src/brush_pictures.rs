@@ -117,10 +117,7 @@ impl BrushPictures {
                     size,
                 )
             }
-            Which::Dab => (
-                paint::tip_preview::dab(&brush, tip.as_ref(), 88),
-                [88, 88],
-            ),
+            Which::Dab => (paint::tip_preview::dab(&brush, tip.as_ref(), 88), [88, 88]),
         };
         let size = size.map(|v| v as usize);
         let made = ctx.load_texture(

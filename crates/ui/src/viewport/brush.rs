@@ -322,19 +322,15 @@ impl BrushCapture {
     fn say_the_angle(&self, painter: &egui::Painter, at: Pos2, radius: f32) {
         let text = angle_text(self.angle);
         let place = at + egui::vec2(radius.min(160.0) * 1.1 + 14.0, 0.0);
-        let galley = painter.layout_no_wrap(
-            text,
-            egui::FontId::proportional(14.0),
-            theme::TEXT_STRONG,
+        let galley =
+            painter.layout_no_wrap(text, egui::FontId::proportional(14.0), theme::TEXT_STRONG);
+        let mut area = Rect::from_min_size(
+            place - egui::vec2(0.0, galley.size().y * 0.5),
+            galley.size(),
         );
-        let mut area =
-            Rect::from_min_size(place - egui::vec2(0.0, galley.size().y * 0.5), galley.size());
         // On the brush's other side where the view ends.
         if area.right() + 8.0 > painter.clip_rect().right() {
-            area = area.translate(egui::vec2(
-                -2.0 * (place.x - at.x) - galley.size().x,
-                0.0,
-            ));
+            area = area.translate(egui::vec2(-2.0 * (place.x - at.x) - galley.size().x, 0.0));
         }
         painter.rect_filled(area.expand2(egui::vec2(6.0, 3.0)), 4.0, theme::PALETTE);
         painter.galley(area.min, galley, theme::TEXT_STRONG);

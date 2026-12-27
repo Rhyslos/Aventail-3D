@@ -79,7 +79,9 @@ pub(super) fn rich_document_v122() -> Document {
         Arc::new(one)
     };
     let flat = stroke(Tip::Square, form(), None);
-    set.layers[0].strokes.extend([leaf, mine(12), mine(13), flat]);
+    set.layers[0]
+        .strokes
+        .extend([leaf, mine(12), mine(13), flat]);
     let mut masked = paint::Layer::fill("Masked", [1, 2, 3, 255]);
     let mut mask = Mask::new(set.size, false).unwrap();
     mask.strokes.push(mine(14));
@@ -161,7 +163,11 @@ fn a_file_saved_by_format_version_122_opens_with_its_strokes() {
         assert_eq!((a.form, a.tip, &a.dabs), (b.form, b.tip, &b.dabs));
         let look = |s: &StrokeRecord| {
             let picture = s.picture.as_ref()?;
-            Some((picture.name().to_string(), picture.width(), picture.height()))
+            Some((
+                picture.name().to_string(),
+                picture.width(),
+                picture.height(),
+            ))
         };
         assert_eq!(look(a), look(b));
     }
@@ -261,10 +267,7 @@ fn fuzz_changed_bytes_open_or_are_refused() {
             let at = next(most.min(bytes.len()));
             bytes[at] = next(256) as u8;
         }
-        type Stored = (
-            v65::StrokeV65,
-            crate::limits::Bounded<v122::TipV122>,
-        );
+        type Stored = (v65::StrokeV65, crate::limits::Bounded<v122::TipV122>);
         let read: Result<Stored, _> =
             crate::limits::within(8 << 20, || ciborium::from_reader(bytes.as_slice()));
         let Ok((stroke, tips)) = read else { continue };

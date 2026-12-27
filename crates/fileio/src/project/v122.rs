@@ -136,9 +136,7 @@ pub(crate) fn tip_of(picture: &Alpha) -> TipV122 {
         name: picture.name().to_string(),
         width: picture.width(),
         height: picture.height(),
-        packed: PackedBytes(
-            zstd::bulk::compress(picture.values(), PACK_LEVEL).unwrap_or_default(),
-        ),
+        packed: PackedBytes(zstd::bulk::compress(picture.values(), PACK_LEVEL).unwrap_or_default()),
     }
 }
 
@@ -190,10 +188,7 @@ pub(crate) fn tips_from(stored: Bounded<TipV122>) -> Result<Tips, Problem> {
             .into_iter()
             .map(sculpt::alpha::made)
             .find(|m| m.key() == picture.key());
-        tips.insert(
-            picture.key(),
-            made.unwrap_or_else(|| Arc::new(picture)),
-        );
+        tips.insert(picture.key(), made.unwrap_or_else(|| Arc::new(picture)));
     }
     Ok(Tips(tips))
 }

@@ -27,7 +27,13 @@ fn a_shrunk_picture_shows_the_average_not_a_pattern() {
     // Black and white pixels by turns: grey from far.
     let n = 256u32;
     let values = (0..n * n)
-        .map(|i| if (i % n + i / n).is_multiple_of(2) { 255 } else { 0 })
+        .map(|i| {
+            if (i % n + i / n).is_multiple_of(2) {
+                255
+            } else {
+                0
+            }
+        })
         .collect();
     let picture = of(n, n, values);
     let level = picture.level(0.1, 1.0);

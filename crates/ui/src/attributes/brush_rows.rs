@@ -1257,7 +1257,10 @@ const BRUSH_KEYS: &[(&str, &str)] = &[
     ("P", crate::text!("Pick a colour")),
     ("Q W R S", crate::text!("Select, move, rotate, scale")),
     ("[ ]", crate::text!("Smaller, bigger")),
-    ("Ctrl + drag", crate::text!("Size, hardness, flow and angle")),
+    (
+        "Ctrl + drag",
+        crate::text!("Size, hardness, flow and angle"),
+    ),
     (
         "Shift + click",
         crate::text!("A straight line from the last stroke"),

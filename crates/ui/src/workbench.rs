@@ -1800,9 +1800,9 @@ mod box_painting;
 mod box_painting_tests;
 #[cfg(test)]
 mod brush_bar_tests;
-mod brush_surfaces;
 #[cfg(test)]
 mod brush_form_tests;
+mod brush_surfaces;
 #[cfg(test)]
 mod brush_surfaces_tests;
 mod brushing;

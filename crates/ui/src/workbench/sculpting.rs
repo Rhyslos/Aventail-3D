@@ -1053,7 +1053,11 @@ impl Workbench {
             || (self.mode == Mode::Material && self.material.paint.is_some());
         if painting {
             self.read_alphas();
-            let own = self.attributes.sculpt.own_alphas.get_or_insert_with(Vec::new);
+            let own = self
+                .attributes
+                .sculpt
+                .own_alphas
+                .get_or_insert_with(Vec::new);
             // (Just read from the library, it may be there already.)
             if !own.iter().any(|a| a.name() == alpha.name()) {
                 own.push(Arc::clone(&alpha));
@@ -1085,7 +1089,11 @@ impl Workbench {
     /// is there already.
     pub(super) fn take_in_picture(&mut self, picture: &Arc<sculpt::Alpha>) {
         self.read_alphas();
-        let own = self.attributes.sculpt.own_alphas.get_or_insert_with(Vec::new);
+        let own = self
+            .attributes
+            .sculpt
+            .own_alphas
+            .get_or_insert_with(Vec::new);
         if picture.made().is_some() || own.iter().any(|a| a.key() == picture.key()) {
             return;
         }
