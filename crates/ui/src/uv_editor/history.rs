@@ -453,8 +453,14 @@ impl UvEditor {
                 pos2(rect.right() - 22.0, rect.top() + 4.0),
                 vec2(18.0, 18.0),
             );
-            let delete = ui
-                .put(at, egui::Button::new("×").small().frame(false))
+            // (`Ui::put` would have the next row start under the button.)
+            let mut corner = ui.new_child(
+                egui::UiBuilder::new()
+                    .id_salt(("delete", row.id))
+                    .max_rect(at),
+            );
+            let delete = corner
+                .add(egui::Button::new("×").small().frame(false))
                 .on_hover_text(crate::trf!(
                     "Delete “{}”. The unwrap doesn't change",
                     row.name

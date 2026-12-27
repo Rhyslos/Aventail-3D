@@ -103,7 +103,8 @@ pub(super) fn painted_pair() -> (H, [ObjectId; 2]) {
     }
     w.document_mut().set_selection(ids.clone());
     w.uv_settings.padding = 8;
-    w.run_pack();
+    harness.run();
+    harness.state_mut().workbench.run_pack();
     harness.run();
     let shapes: Vec<(u32, Arc<PaintSurface>)> = ids
         .iter()
@@ -455,6 +456,7 @@ const LAID_OVER: &[&str] = &[
     "the project's density",
     "put on a trim row",
     "align",
+    "spread",
     "copy to like pieces",
     "stitch",
     "orient by an edge",
@@ -531,7 +533,8 @@ fn one_change_after_another_keeps_the_paint_and_going_back_loses_nothing() {
     assert!(most <= 24.0, "five moves later: {most}");
     // The first version kept by itself has it all as it was.
     let w = &harness.state().workbench;
-    let first = w.document().scene().versions()[0].clone();
+    let list = w.document().scene().versions();
+    let first = list.iter().find(|v| !v.paint.is_empty()).unwrap().clone();
     let kept = first.paint.iter().find(|p| p.material == WOOD).unwrap();
     assert_eq!(*kept.paint.whole().unwrap(), *painting);
     let id = first.id;

@@ -33,9 +33,8 @@ fn layout(harness: &H, id: ObjectId) -> UvLayout {
 }
 
 fn settle(harness: &mut H) {
-    for _ in 0..4 {
-        harness.run();
-    }
+    // (The panel's small pictures are made one a frame.)
+    harness.run_steps(8);
 }
 
 fn unwrap(harness: &mut H) {
@@ -67,12 +66,12 @@ fn put_away(harness: &mut H) {
 fn a_big_change_keeps_how_it_was_in_its_own_step() {
     let (mut harness, [cube, cylinder]) = painted_pair();
     let painting = set_of(&harness);
-    let was = layout(&harness, cube);
+    let was = layout(&harness, cylinder);
     assert_eq!(names(&harness), ["Before Pack"], "the pack before painting");
     assert!(versions(&harness)[0].paint.is_empty());
     let steps = w(&mut harness).document().undo_steps();
-    // Only the cube is unwrapped; the cylinder shares its texture.
-    w(&mut harness).document_mut().set_selection([cube]);
+    // Only the cylinder is unwrapped; the cube shares its texture.
+    w(&mut harness).document_mut().set_selection([cylinder]);
     unwrap(&mut harness);
     assert_eq!(names(&harness), ["Before Pack", "Before Unwrap"]);
     let version = versions(&harness).pop().unwrap();
@@ -80,7 +79,7 @@ fn a_big_change_keeps_how_it_was_in_its_own_step() {
     let ids: Vec<ObjectId> = version.objects.iter().map(|o| o.id).collect();
     assert_eq!(ids, [cube, cylinder]);
     let doc = w(&mut harness).document();
-    let mesh = version.object(cube).unwrap().mesh(doc.scene()).unwrap();
+    let mesh = version.object(cylinder).unwrap().mesh(doc.scene()).unwrap();
     assert_eq!(UvLayout::of(&mesh).unwrap(), was);
     let kept = version.painting(WOOD).unwrap();
     assert_eq!(*kept.whole().unwrap(), *painting);
@@ -206,7 +205,7 @@ fn a_whole_recipe_is_one_version_and_so_is_live_unwrapping() {
     w(&mut harness).run_auto_unwrap();
     settle(&mut harness);
     assert_eq!(versions(&harness).len(), count + 1);
-    assert!(names(&harness).last().unwrap().starts_with("Before Auto"));
+    assert_eq!(names(&harness).last().unwrap(), "Before Unwrap");
     // Seams marked one after the other, each unwrapping at once.
     let count = versions(&harness).len();
     w(&mut harness).uv_settings.live_unwrap = true;
@@ -559,12 +558,13 @@ fn the_newest_ten_stay_and_those_kept_by_hand() {
     unwrap(&mut harness);
     let kept = versions(&harness)[1].id;
     w(&mut harness).keep_for_good(kept);
+    settle(&mut harness);
     w(&mut harness).keep_now();
     settle(&mut harness);
     assert_eq!(versions(&harness).last().unwrap().name, "Version 2");
     let mine = versions(&harness).last().unwrap().id;
     for i in 0..13 {
-        w(&mut harness).uv_settings.padding = 4 + i * 3;
+        w(&mut harness).uv_settings.padding = 4 + (i % 2) * 40;
         w(&mut harness).run_pack();
         settle(&mut harness);
     }
@@ -607,6 +607,18 @@ fn the_panel_looks_at_a_version_and_stops_and_changes_nothing() {
     let revision = w(&mut harness).document().revision();
     let now = layout(&harness, cube);
     assert!(harness.get_by_label(GO_BACK).accesskit_node().is_disabled());
+    // The rows lie one under the other.
+    let rows: Vec<egui::Rect> = [NOW, "Before Unwrap", "Before Pack"]
+        .map(|name| {
+            let label = format!("{name}, ");
+            let row = harness.get_by_label_contains(&label);
+            row.rect()
+        })
+        .into();
+    assert!(
+        rows.windows(2).all(|r| r[0].bottom() <= r[1].top()),
+        "{rows:?}"
+    );
     click_row(&mut harness, "Before Unwrap");
     let editor = |harness: &H| harness.state().workbench.uv_editor.history().clone();
     assert_eq!(

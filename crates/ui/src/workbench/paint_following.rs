@@ -550,6 +550,13 @@ fn catch_up(
         let (before, after) = (layout(&from), layout(&to));
         if before != after && !mesh::watch::stopped() {
             mesh::watch::stage(tr("moving"), 0.1, 0.5);
+            // What didn't move is there too: something may lie over it now.
+            for shape in &mut shapes {
+                if !to.iter().any(|t| t.id == shape.id) {
+                    shape.surface();
+                    to.push(shape.clone());
+                }
+            }
             let moved = back
                 .filter(|(layout, _)| *layout == after)
                 .map(|(_, before)| (*before).clone())

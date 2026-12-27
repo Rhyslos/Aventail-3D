@@ -26,8 +26,7 @@ use glam::Vec2;
 use mesh::Mesh;
 use mesh::kept::same_faces;
 use scene::versions::{
-    AUTOMATIC_ROOM, MAX_KEPT_BY_HAND, big_change, fit_name, make_room, next_id,
-    painting,
+    AUTOMATIC_ROOM, MAX_KEPT_BY_HAND, big_change, fit_name, make_room, next_id, painting,
 };
 use scene::{
     Command, Document, FaceId, Fit, KeptObject, ObjectId, ObjectKind, Operation, StepId, UvVersion,
@@ -55,9 +54,11 @@ pub(super) struct UnwrapHistory {
     revision: Option<u64>,
     /// Each object's own shape as it was then, for those with UVs.
     shapes: HashMap<ObjectId, Arc<Mesh>>,
-    /// The step that last had to do with a version made by itself: settings
-    /// changed over and over right after it make no more.
+    /// The step that last had to do with a version made by itself, and what
+    /// it was about: the same tried over and over right after it makes no
+    /// more.
     kept_in: Option<StepId>,
+    kept_for: Tried,
     /// The undo merge key of a stroke or drag that pulls UVs about.
     pub(super) pulling: Option<u64>,
     /// The version being gone back to.
@@ -70,6 +71,15 @@ pub(super) struct UnwrapHistory {
     putting_away: Option<Task<()>>,
     /// Those that couldn't be, not tried again.
     left_out: BTreeSet<u64>,
+}
+
+/// What a big change was about.
+#[derive(Debug, Default, PartialEq)]
+struct Tried {
+    /// The recorded edits it made, or changed a setting of.
+    edits: BTreeSet<(ObjectId, scene::EditId)>,
+    /// Whether it marked seams with live unwrapping.
+    live: bool,
 }
 
 /// Going back to a version, until it has landed.
@@ -223,7 +233,7 @@ impl Workbench {
         let mut ids = BTreeSet::new();
         let mut again = true;
         let mut seams = false;
-        let mut called = "";
+        let mut edits = BTreeSet::new();
         for recorded in self.document.recorded_after(before) {
             seams |= matches!(&*recorded.operation, Operation::SetSeams { .. });
             let name = match &*recorded.operation {
@@ -237,22 +247,22 @@ impl Workbench {
                 continue;
             };
             ids.insert(recorded.id);
+            edits.insert((recorded.id, recorded.edit));
             again &= recorded.again;
-            called = recorded.step;
             if !names.contains(&name) {
                 names.push(name);
             }
         }
-        let name = match names.as_slice() {
-            [] => return None,
-            [one] => one.clone(),
-            _ => tool_name(called),
-        };
+        // Several at once (Auto-unwrap, a script): the first says it best.
+        let name = names.first()?.clone();
         // A setting tried over and over, or seams marked one after the other
         // with live unwrapping: the version before the first says it all.
         let live = seams && names.len() == 1 && name == tr("Unwrap");
-        if (again || live) && before.is_some() && self.unwrap_history.kept_in == before {
-            self.unwrap_history.kept_in = self.document.last_change();
+        let history = &mut self.unwrap_history;
+        let was = std::mem::replace(&mut history.kept_for, Tried { edits, live });
+        let same = (live && was.live) || (again && history.kept_for.edits.is_subset(&was.edits));
+        if same && before.is_some() && history.kept_in == before {
+            history.kept_in = self.document.last_change();
             return None;
         }
         Some((name, ids))
@@ -265,9 +275,9 @@ impl Workbench {
             let Some(was) = self.unwrap_history.shapes.get(id) else {
                 return false;
             };
-            scene.evaluated(*id).is_none_or(|now| {
-                !Arc::ptr_eq(was, &now.mesh) && corner_uvs(was) != corner_uvs(&now.mesh)
-            })
+            scene
+                .evaluated(*id)
+                .is_none_or(|now| !Arc::ptr_eq(was, &now.mesh) && !lies_alike(was, &now.mesh))
         })
     }
 
@@ -793,10 +803,19 @@ fn name_of(scene: &scene::Scene, id: ObjectId) -> String {
     scene.object(id).map(|o| o.name.clone()).unwrap_or_default()
 }
 
-/// `mesh`'s UVs, a corner after the other.
-fn corner_uvs(mesh: &Mesh) -> Option<Vec<Vec2>> {
-    let corners = mesh.face_layout().1.len();
-    Some(mesh::uvs::Uvs::of(mesh)?.into_values(corners))
+/// How far a UV may be from where it was and still count as there: packing
+/// the same again rounds a little.
+const STILL_THERE: f32 = 1e-4;
+
+/// Whether two shapes' UVs are the same, corner by corner.
+fn lies_alike(a: &Mesh, b: &Mesh) -> bool {
+    let corners = |m: &Mesh| m.face_layout().1.len();
+    let uvs = |m: &Mesh| Some(mesh::uvs::Uvs::of(m)?.into_values(corners(m)));
+    corners(a) == corners(b)
+        && uvs(a).zip(uvs(b)).is_some_and(|(a, b)| {
+            let mut each = a.iter().zip(&b);
+            each.all(|(a, b)| a.distance(*b) <= STILL_THERE)
+        })
 }
 
 fn room_by_hand() -> String {

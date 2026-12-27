@@ -27,6 +27,8 @@ pub struct StepId(u64);
 pub struct Recorded<'a> {
     /// The object.
     pub id: ObjectId,
+    /// Which of its edits.
+    pub edit: crate::EditId,
     /// What was recorded.
     pub operation: Arc<crate::Operation>,
     /// Whether it was there before, and a setting of it was changed.
@@ -218,6 +220,7 @@ impl Document {
                 let was = at.checked_sub(1).and_then(|before| step.edits.get(before));
                 let made = |entry: &crate::stack::Entry| Recorded {
                     id,
+                    edit: entry.id,
                     operation: Arc::clone(&entry.operation),
                     again: matches!(was, Some(Edit::RemoveEntry { id: other, entry: old, .. })
                         if *other == id && old.id == entry.id),

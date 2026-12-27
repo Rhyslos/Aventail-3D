@@ -391,7 +391,8 @@ fn finished_set(size: u32, layers: usize) -> TextureSet {
             }
             image.set_tile(index as usize, Some(Arc::new(tile)));
         }
-        set.layers.push(paint::Layer::paint(format!("Layer {n}"), image));
+        set.layers
+            .push(paint::Layer::paint(format!("Layer {n}"), image));
     }
     set
 }
