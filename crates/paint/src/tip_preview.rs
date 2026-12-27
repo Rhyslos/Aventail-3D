@@ -69,7 +69,7 @@ pub fn stroke(
     let radius = ((h * 0.3).min(w * 0.11) * room).max(1.0);
     let brush = painting(brush, radius, canvas.image().size());
     let point = |t: f32| {
-        let margin = radius * 1.1;
+        let margin = radius * (1.1 + brush.form.vary.place);
         corner
             + Vec2::new(
                 margin + t * (w - 2.0 * margin),

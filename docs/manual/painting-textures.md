@@ -184,8 +184,10 @@ The **shelf** along the bottom of the Paint layout holds ready-made brushes, eac
 | **Splatter** | Splashes and drops, every one different: mud, blood, spilt paint |
 | **Chips** | Sharp little chips beside the stroke: worn paint, broken stone edges, gravel |
 | **Leaves** | Leaves along a branch, each with its own size, angle and shade of your green |
-| **Rivets** | A row of rivets, evenly apart, the glint on each at the top |
+| **Rivets** | A row of rivets, evenly apart, each lit from the upper left |
 | **Fabric** | A strip of woven cloth, for straps, hems and bandages |
+
+![Strokes of nine ready brushes: Block-in, Flat, Edges, Dry brush, Splatter, Chips, Leaves, Rivets and Fabric](../screenshots/2026-12-27-ready-brushes.png)
 
 - **All / Built in / Effects / Saved**, after the tabs, filter the cards; **Search**, on the right, finds a brush by name. In a small window the search box gets narrower, and if that isn't enough, the search and the buttons beside it move to a line of their own under the filters.
 - **+** keeps the brush as it's set now (its tip and picture, how it is turned and varies, hardness, spacing, flow, alignment and pen settings) under a name you type. Your own brushes are kept by the app, for every project. Right click one of your brushes to delete it.
