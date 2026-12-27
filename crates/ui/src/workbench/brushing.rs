@@ -110,6 +110,8 @@ pub(super) struct Brushing {
     /// What the camera saw at the last stroke's start, for the next one
     /// from the same place.
     seen: Option<seeing::Seen>,
+    /// The same of mirror painting's other side.
+    other_side: Option<mirroring::OtherSide>,
     /// The vertex colour stroke under way (decision 0205).
     pub(super) vertex: Option<super::vertex_painting::VertexSession>,
     /// Strokes made so far, for their undo merge keys.
@@ -223,6 +225,7 @@ impl Brushing {
     pub(super) fn forget_pictures(&mut self) {
         self.stencil_texture = None;
         self.seen = None;
+        self.other_side = None;
     }
 
     /// Whether a stroke is under way.
@@ -1179,7 +1182,8 @@ impl Workbench {
         let depth = self.depth_seen(drawing, &hit, &view, reach);
         let mirror = self.mirroring().then(|| {
             let axis = self.attributes.brush.mirror_axis;
-            ModelMirror::new(axis, &hit.surface, hit.model, &view, reach)
+            let shape = (&hit.surface, hit.model);
+            ModelMirror::new(axis, shape, &view, reach, &mut self.brushing.other_side)
         });
         let triangle = hit.surface.triangles()[hit.triangle];
         let start_uv = uv_at(&triangle, hit.model.inverse().transform_point3(hit.world));

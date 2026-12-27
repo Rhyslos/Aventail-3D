@@ -585,7 +585,7 @@ pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, 
                 let way = model.transform_vector3(
                     (mirror.reflect).transform_vector3(inverse.transform_vector3(way)),
                 );
-                sides.push((across, &mirror.view, &mirror.depth, way, true));
+                sides.push((across, &mirror.view, &*mirror.depth, way, true));
             }
         }
         // Both sides have one number, so tips that scatter match.
