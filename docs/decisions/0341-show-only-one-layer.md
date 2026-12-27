@@ -27,5 +27,5 @@ The project lead said yes to Alt + click on a layer's eye on 26 December 2026.
 
 - Painting on a hidden layer used to work and doesn't any more. Paint programs mostly refuse it too.
 - A blend mode shows as the layer's own colour while it is alone, as nothing lies under it.
-- The mix of all the layers is kept while one shows alone, so they are back at once, however many there are (about 100 MB for a painted 4096 texture, counted, and let go of when all show).
+- The mix of all the layers is kept while one shows alone, so they are back at once, however many there are (up to some 180 MB for a 4096 texture painted all over; it counts as memory in use).
 - Seam blend layers go on being made from all the layers under them.
