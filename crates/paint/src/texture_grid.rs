@@ -112,7 +112,9 @@ mod tests {
             let reach = 0.002 * i as f32;
             let near = grid.near(uv, reach);
             assert!(near.windows(2).all(|w| w[0] < w[1]));
-            for (n, t) in triangles.iter().enumerate() {
+            // (One with a UV that is no number lies nowhere.)
+            let real = |t: &PaintTriangle| t.uvs.iter().all(|uv| uv.is_finite());
+            for (n, t) in triangles.iter().enumerate().filter(|(_, t)| real(t)) {
                 let lo = t.uvs[0].min(t.uvs[1]).min(t.uvs[2]);
                 let hi = t.uvs[0].max(t.uvs[1]).max(t.uvs[2]);
                 let by = Vec2::splat(reach);
