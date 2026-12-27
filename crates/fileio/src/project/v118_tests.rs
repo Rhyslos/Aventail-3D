@@ -24,6 +24,7 @@ pub(super) fn rich_document_v118() -> Document {
     set.layers[0].strokes.push(Arc::new(StrokeRecord {
         dabs: vec![dab(-10.0, 0.5), dab(-9.0, 0.625)],
         fills: Vec::new(),
+            figures: Vec::new(),
         tip: Tip::DryBrush,
         alignment: paint::Alignment::Wrap,
         laying: Laying::Fine,

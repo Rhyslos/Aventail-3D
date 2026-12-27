@@ -11,6 +11,7 @@ pub mod channel;
 pub mod colour_change;
 pub mod composite;
 pub mod coverage;
+pub mod figure;
 pub mod fill;
 pub mod flat;
 pub mod follow;
@@ -50,6 +51,7 @@ pub use channel::{Channel, ChannelPart, Channels};
 pub use colour_change::{ColourChange, ColourLook, ColourSwap, SharedChange};
 pub use composite::{Composite, MixWork};
 pub use coverage::Coverage;
+pub use figure::{Figure, FigureKind, ReadyFigure};
 pub use fill::FillBy;
 pub use form::{Form, Grain, Turns, Vary};
 pub use gradient::{Gradient, GradientAxis, GradientSpan};
@@ -64,14 +66,14 @@ pub use seam_blend::SeamBlend;
 pub use seam_brush::SeamBrushShape;
 pub use seams::SeamId;
 pub use set::{
-    Content, DabRecord, FillRecord, Layer, MAX_GLOW_STRENGTH, Mask, PaintStore, StrokeRecord,
+    Content, DabRecord, FigureRecord, FillRecord, Layer, MAX_GLOW_STRENGTH, Mask, PaintStore, StrokeRecord,
     TextureSet,
 };
 pub use smart::{SmartKind, SmartMask};
 pub use stack::LayerPath;
 pub use stroke::{
-    Dab, DabJob, DepthMap, Outline, ReadyDabs, Source, Stencil, StrokeCanvas, Target, View,
-    paint_dab, paint_dabs,
+    Dab, DabJob, DepthMap, FigureOn, Outline, ReadyDabs, Source, Stencil, StrokeCanvas, Target, View,
+    paint_dab, paint_dabs, paint_figure,
 };
 pub use surface::PaintSurface;
 pub use tip::Tip;

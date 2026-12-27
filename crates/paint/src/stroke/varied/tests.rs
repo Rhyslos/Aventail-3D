@@ -197,6 +197,7 @@ fn kept_and_painted(brush: Brush, alignment: Alignment) -> (Arc<StrokeRecord>, I
             })
             .collect(),
         fills: Vec::new(),
+            figures: Vec::new(),
         tip: brush.tip,
         alignment,
         laying: Laying::Fine,

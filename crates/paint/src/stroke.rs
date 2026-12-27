@@ -24,12 +24,14 @@ use std::collections::BTreeSet;
 mod along;
 mod depth;
 pub(crate) mod effects;
+mod figures;
 mod outline;
 mod picture;
 mod ready;
 mod varied;
 
 pub use depth::DepthMap;
+pub use figures::{FigureOn, paint_figure};
 pub use outline::Outline;
 pub use picture::Stencil;
 use ready::Ready;
@@ -82,6 +84,34 @@ impl View {
         );
         let world = inverse * ndc.extend(1.0);
         (world.w.abs() > 1e-12).then(|| world.truncate() / world.w)
+    }
+
+    /// The same view with `room` points more on every side: what it shows at
+    /// a spot, that shows as much further across and down.
+    pub fn with_room(&self, room: Vec2) -> Self {
+        let size = self.size + room * 2.0;
+        let less = self.size / size;
+        let squeezed = Mat4::from_scale(Vec3::new(less.x, less.y, 1.0));
+        Self {
+            view_projection: squeezed * self.view_projection,
+            size,
+            ..*self
+        }
+    }
+
+    /// The view as it looks in the space of a shape placed by `model`: what
+    /// it sees of the shape there is what this sees of it in the world.
+    /// `None` for a shape squeezed flat.
+    pub fn in_space_of(&self, model: &Mat4) -> Option<Self> {
+        let inverse = model.inverse();
+        Some(Self {
+            view_projection: self.view_projection * *model,
+            size: self.size,
+            eye: inverse.transform_point3(self.eye),
+            forward: inverse.transform_vector3(self.forward).try_normalize()?,
+            flat: self.flat,
+        })
+        .filter(|v| v.view_projection.is_finite() && v.eye.is_finite())
     }
 
     /// How far `world` is from the camera along the way it looks.

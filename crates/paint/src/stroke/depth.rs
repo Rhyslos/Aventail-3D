@@ -22,7 +22,12 @@ pub struct DepthMap {
     /// How wide one of its spots is in the world: this much for each unit
     /// of distance (0 for a flat view), and this much more.
     spot: (f32, f32),
+    /// How far past the view's edges it goes, in points.
+    room: Vec2,
 }
+
+/// The furthest past its edges a view is looked at, in its own sizes.
+const MOST_ROOM: f32 = 2.0;
 
 /// The larger of two depths. (Quicker than `f32::max`, which looks for what
 /// isn't a number: there is none here.)
@@ -145,6 +150,7 @@ impl DepthMap {
             depth: vec![f32::INFINITY; width * height],
             farthest: Vec::new(),
             spot: spot_size(view, width as f32),
+            room: Vec2::ZERO,
         };
         // Where everything lies on the map first, then the map itself, over
         // the processor's cores (the painter's review, R9: a stroke's first
@@ -187,6 +193,32 @@ impl DepthMap {
         map.farthest = window_max(&depth, width, height, cores);
         map.depth = depth;
         map
+    }
+
+    /// [`Self::among`], going on past the view's edges where what is painted
+    /// between the places `lo` and `hi` on it does: a line from a place
+    /// that has left the view is hidden by what stands there as well.
+    pub fn reaching(
+        surface: &PaintSurface,
+        model: Mat4,
+        view: &View,
+        others: &[(&mesh::Mesh, Mat4)],
+        (lo, hi): (Vec2, Vec2),
+    ) -> Self {
+        let room = Self::room_for(view, (lo, hi));
+        Self {
+            room,
+            ..Self::among(surface, model, &view.with_room(room), others)
+        }
+    }
+
+    /// How far past `view`'s edges a map for what is painted between `lo`
+    /// and `hi` goes, in steps, so that it is rarely made anew.
+    pub fn room_for(view: &View, (lo, hi): (Vec2, Vec2)) -> Vec2 {
+        const STEP: f32 = 256.0;
+        let past = (-lo).max(hi - view.size).max(Vec2::ZERO);
+        let past = if past.is_finite() { past } else { Vec2::ZERO };
+        ((past / STEP).ceil() * STEP).min(view.size * MOST_ROOM)
     }
 
     /// Some of the painted shape's own triangles on the map, the box of
@@ -302,7 +334,7 @@ impl DepthMap {
     /// there: a distance on the model, so a part a little behind another
     /// is left alone however far away the camera is, and in flat views.
     pub fn visible(&self, screen: Vec2, distance: f32) -> bool {
-        let p = screen * self.scale;
+        let p = (screen + self.room) * self.scale;
         let (cx, cy) = (p.x.floor() as i64, p.y.floor() as i64);
         // The farthest of the neighbouring spots: the map is coarser than
         // the texels, so edges are given the benefit of the doubt. Just

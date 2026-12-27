@@ -17,8 +17,10 @@ use crate::fill::FillBy;
 use crate::follow::Shape;
 use crate::image::{Image, TILE, TILE_BYTES};
 use crate::reading::{Place, average, covered_by, sample};
-use crate::set::{Content, FillRecord, Layer, StrokeRecord, TextureSet};
-use crate::stroke::{Dab, DabJob, StrokeCanvas, Target, View};
+use crate::set::{Content, FigureRecord, FillRecord, Layer, StrokeRecord, TextureSet};
+use crate::stroke::{
+    Dab, DabJob, DepthMap, FigureOn, StrokeCanvas, Target, View, paint_figure,
+};
 use crate::tip_picture::TipPicture;
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
@@ -293,6 +295,7 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
     // What a fill of the whole material covered doesn't show any more.
     let first = strokes.iter().rposition(|s| covers_all(s, shape));
     let mut picture: Option<Arc<TipPicture>> = None;
+    let mut seen = None;
     for stroke in &strokes[first.unwrap_or(0)..] {
         // (Nobody waits for the rest: Stop, or another change since.)
         if mesh::watch::stopped() {
@@ -326,6 +329,9 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
             };
             crate::fill::fill_triangles(&mut canvas, shape.surface, &area, &full);
         }
+        for record in &stroke.figures {
+            repaint_figure(&mut canvas, shape, &brush, record, &mut seen);
+        }
         repaint_dabs(&mut canvas, shape, brush, stroke);
         image = canvas.image().clone();
         mesh::watch::step(1);
@@ -343,6 +349,40 @@ fn covers_all(stroke: &StrokeRecord, shape: &Shape<'_>) -> bool {
     };
     let covers = stroke.kind == BrushKind::Paint && stroke.color[3] == 255 && !stroke.locked;
     covers && stroke.fills.iter().any(whole)
+}
+
+/// What a view sees of the shape, kept from one figure to the next.
+type Seen = Option<(View, Vec2, DepthMap)>;
+
+/// A clean shape laid again: as clean at this size as it was at its own.
+/// What the shape itself hid from its view stays bare; what other objects
+/// hid isn't known.
+fn repaint_figure(
+    canvas: &mut StrokeCanvas,
+    shape: &Shape<'_>,
+    brush: &Brush,
+    record: &FigureRecord,
+    seen: &mut Seen,
+) {
+    let bounds = record.figure.bounds();
+    let ready = (&record.figure.ready(), bounds);
+    let Some(view) = &record.view else {
+        let on = FigureOn::Texture(shape.surface, shape.slots);
+        return paint_figure(canvas, &on, ready, brush, brush.color);
+    };
+    let room = DepthMap::room_for(view, bounds);
+    if !brush.through && !matches!(seen, Some((v, r, _)) if v == view && *r == room) {
+        let depth = DepthMap::reaching(shape.surface, Mat4::IDENTITY, view, &[], bounds);
+        *seen = Some((*view, room, depth));
+    }
+    let on = FigureOn::Model(Target {
+        surface: shape.surface,
+        slots: shape.slots,
+        model: Mat4::IDENTITY,
+        view,
+        depth: seen.as_ref().map(|s| &s.2).filter(|_| !brush.through),
+    });
+    paint_figure(canvas, &on, ready, brush, brush.color);
 }
 
 /// A stroke's kept dabs painted again: those on the shape together, shared

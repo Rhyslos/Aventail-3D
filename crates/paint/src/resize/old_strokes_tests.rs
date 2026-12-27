@@ -37,6 +37,7 @@ fn old_stroke(laying: Laying, alignment: Alignment, tip: Tip) -> Arc<StrokeRecor
         through: false,
         dabs: dabs.chain(flat).collect(),
         fills: Vec::new(),
+            figures: Vec::new(),
         tip,
         alignment,
         laying,

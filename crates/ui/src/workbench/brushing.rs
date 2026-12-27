@@ -1559,6 +1559,7 @@ impl Workbench {
             through: brush.through,
             dabs: Vec::new(),
             fills: Vec::new(),
+            figures: Vec::new(),
             tip: brush.tip,
             alignment: brush.alignment,
             laying: paint::Laying::Fine,

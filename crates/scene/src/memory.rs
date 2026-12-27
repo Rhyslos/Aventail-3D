@@ -576,6 +576,15 @@ fn stroke_size(stroke: &paint::StrokeRecord) -> usize {
     size_of::<paint::StrokeRecord>()
         + size_of_val(stroke.dabs.as_slice())
         + size_of_val(stroke.fills.as_slice())
+        + (stroke.figures.iter())
+            .map(|f| {
+                size_of_val(f)
+                    + match &f.figure.kind {
+                        paint::FigureKind::Polygon(corners) => size_of_val(corners.as_slice()),
+                        _ => 0,
+                    }
+            })
+            .sum::<usize>()
 }
 
 /// What a texture set holds, by the address of each shared part.
@@ -762,6 +771,7 @@ mod tests {
                 through: false,
                 dabs: vec![paint::DabRecord::flat(glam::Vec2::ZERO, 0.1, 1.0); 100],
                 fills: Vec::new(),
+            figures: Vec::new(),
                 tip: paint::Tip::Round,
                 alignment: Default::default(),
                 laying: Default::default(),
