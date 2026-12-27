@@ -15,7 +15,7 @@
 //!
 //! A Colour change layer lays nothing: it changes the colours mixed so far
 //! ([decision 0348](../../../docs/decisions/0348-colour-change-layers.md),
-//! [`changing`]).
+//! `changing`).
 
 mod changing;
 
