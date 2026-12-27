@@ -40,7 +40,7 @@ Going back is [decision 0347](0347-going-back-to-an-unwrap.md).
 
 ## Consequences
 
-MEASURED
+- **Measured** on a slow two-core machine (`heavy_paint_check`), with grainy paint, which packs badly: keeping a version takes the window 1 to 3 ms, and packing it away 0.3 s (2048 px, 10 layers) to 0.5 s (4096 px, 4 layers) on another thread. One weighs about 15 MB at 2048 px with 10 layers, a third of what the project weighs without versions (44 MB); seven of those fit in the 100 MB, and saving goes from 0.4 to 0.6 s. A small painted project (1024 px, 3 layers) goes from 4 to 15 MB with ten versions.
 - Projects saved now need this version of the app.
 - No new keys or mouse actions: only clicks in the panel, and the UV Editor's own panning and zooming.
 - An unwrap changed by a modelling tool (a bevel mending its UVs, say) makes no version: those are the model's changes, and undo has them.

@@ -620,6 +620,9 @@ fn the_panel_looks_at_a_version_and_stops_and_changes_nothing() {
         "{rows:?}"
     );
     click_row(&mut harness, "Before Unwrap");
+    // They stay where they are when one is clicked.
+    let last = harness.get_by_label_contains("Before Pack, ").rect();
+    assert_eq!(last, rows[2]);
     let editor = |harness: &H| harness.state().workbench.uv_editor.history().clone();
     assert_eq!(
         editor(&harness).looking_at(),
