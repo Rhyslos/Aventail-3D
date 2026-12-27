@@ -344,7 +344,8 @@ fn polygons_laid_over_each_other_are_told_when_their_paint_differs() {
     };
     // Moved to a free place: nothing is lost.
     let unkept = noted(&before, &pair(B, OTHER, 0.2), &set);
-    assert_eq!(unkept, Unkept::default());
+    assert_eq!(unkept.shared, 0);
+    assert!((unkept.scale - 1.0).abs() < 1e-4, "{unkept:?}");
     // Onto one that stays, and both onto one place.
     let texels = (0.2f32 * 128.0).powi(2) as usize;
     for (to, other) in [(OTHER, OTHER), (B, B)] {

@@ -63,18 +63,36 @@ struct SideShape {
 /// A version beside the unwrap now.
 #[derive(Debug, Default)]
 pub(super) struct Compared {
+    /// The version it is of.
+    version: u64,
     then: Side,
     now: Side,
     pub(super) fit: Fit,
 }
 
-/// What [`Compared`] was worked out for: the version, and the shapes now
-/// by where they are.
-type ShapesKey = (u64, Vec<(ObjectId, usize)>);
+/// Something shared, the same only as itself: held on to, so that nothing
+/// new can lie where it was and be taken for it.
+#[derive(Debug)]
+struct Itself<T>(Arc<T>);
 
-/// What a picture is of: the painting by where it is, the shapes it is on,
-/// and the material's colour.
-type PictureKey = (usize, ShapesKey, [u32; 3]);
+impl<T> Clone for Itself<T> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<T> PartialEq for Itself<T> {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// What [`Compared`] was worked out for: the version, and the shapes now.
+type ShapesKey = (u64, Vec<(ObjectId, Option<Itself<Mesh>>)>);
+
+/// What a picture is of: the painting, the shapes it is on, and the
+/// material's colour.
+type PictureKey = (Painting, ShapesKey, [u32; 3]);
 
 /// A picture of a painting, shown until another is ready.
 #[derive(Default)]
@@ -94,11 +112,12 @@ type Drawn = Option<(DrawnFor, Arc<egui::Mesh>)>;
 
 #[derive(Debug, Clone, PartialEq)]
 struct DrawnFor {
-    compared: usize,
+    compared: Itself<Compared>,
     rect: Rect,
     centre: Vec2,
     zoom: f32,
     on_top: bool,
+    painted: bool,
 }
 
 /// Looking at a version.
@@ -276,9 +295,10 @@ fn compare(objects: &[KeptObject], now: &[Option<Arc<Mesh>>]) -> Compared {
 }
 
 /// The painting of a side.
+#[derive(Debug, Clone, PartialEq)]
 enum Painting {
-    Kept(Arc<KeptPaint>),
-    Now(Arc<paint::TextureSet>),
+    Kept(Itself<KeptPaint>),
+    Now(Itself<paint::TextureSet>),
 }
 
 /// `painting` as the shapes with it show it, over the material's colour,
@@ -290,8 +310,8 @@ fn picture(
     most: u32,
 ) -> Option<ColorImage> {
     let set = match painting {
-        Painting::Kept(kept) => kept.whole()?,
-        Painting::Now(set) => Arc::clone(set),
+        Painting::Kept(kept) => kept.0.whole()?,
+        Painting::Now(set) => Arc::clone(&set.0),
     };
     let mut cover = paint::Coverage::new(set.size);
     for (mesh, slots) in shapes {
@@ -452,16 +472,15 @@ impl UvEditor {
     ) -> Option<Arc<Compared>> {
         let (objects, now, key) = self.compared_with(version, doc);
         let id = version.id;
-        let ready = comparing
-            .compared
-            .to(ctx, &key, || move || Arc::new(compare(&objects, &now)))
-            .cloned();
-        if ready.is_none() {
-            // One of another version says nothing about this one.
-            return None;
-        }
-        debug_assert_eq!(key.0, id);
-        ready
+        let work = move || {
+            let mut compared = compare(&objects, &now);
+            compared.version = id;
+            Arc::new(compared)
+        };
+        comparing.compared.to(ctx, &key, || work);
+        // One of another version says nothing about this one.
+        let last = comparing.compared.last().filter(|c| c.version == id);
+        last.cloned()
     }
 
     /// The objects of `version` shown: those with the material shown now
@@ -490,8 +509,8 @@ impl UvEditor {
                 Some(scene.evaluated(o.id)?.mesh)
             })
             .collect();
-        let place = |mesh: &Option<Arc<Mesh>>| mesh.as_ref().map_or(0, |m| Arc::as_ptr(m) as usize);
-        let key = objects.iter().map(|o| o.id).zip(now.iter().map(place));
+        let itself = |mesh: &Option<Arc<Mesh>>| mesh.clone().map(Itself);
+        let key = objects.iter().map(|o| o.id).zip(now.iter().map(itself));
         let key = (version.id, key.collect());
         (objects, now, key)
     }
@@ -526,8 +545,8 @@ impl UvEditor {
         let most = most.min(PICTURE_UP_TO);
         let then = version.painting(&material).and_then(|kept| {
             // The version never changes: only another shows another.
-            let key = (Arc::as_ptr(kept) as usize, (version.id, Vec::new()), bits);
-            let painting = Painting::Kept(Arc::clone(kept));
+            let painting = Painting::Kept(Itself(Arc::clone(kept)));
+            let key = (painting.clone(), (version.id, Vec::new()), bits);
             let (objects, now, material) = (objects.clone(), now.clone(), material.clone());
             comparing.then_picture.show(ctx, &key, move || {
                 let shapes: Vec<_> = objects
@@ -543,8 +562,8 @@ impl UvEditor {
         });
         let scene = doc.scene();
         let now = scene.paint().set(&material).and_then(|set| {
-            let key = (Arc::as_ptr(set) as usize, shapes_now, bits);
-            let painting = Painting::Now(Arc::clone(set));
+            let painting = Painting::Now(Itself(Arc::clone(set)));
+            let key = (painting.clone(), shapes_now, bits);
             let slots = |id: ObjectId| {
                 let list = scene.material_list(id).into_iter().enumerate();
                 let with = list.filter(|(_, m)| m.name == material);
@@ -629,16 +648,17 @@ impl UvEditor {
                 if which != Pane::Both && which != side_of {
                     continue;
                 }
+                let painted = [then, now][i].is_some();
                 let drawn_for = DrawnFor {
-                    compared: Arc::as_ptr(compared) as usize,
+                    compared: Itself(Arc::clone(compared)),
                     rect: pane,
                     centre: self.centre,
                     zoom: self.zoom,
                     on_top: which == Pane::Both,
+                    painted,
                 };
                 let kept = &mut comparing.drawn[i];
                 if kept.as_ref().is_none_or(|(f, _)| *f != drawn_for) {
-                    let painted = [then, now][i].is_some();
                     let lines = self.side_lines(pane, side, side_of, which == Pane::Both, painted);
                     *kept = Some((drawn_for, Arc::new(lines)));
                 }

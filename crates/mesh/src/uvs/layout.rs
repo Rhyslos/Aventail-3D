@@ -1,7 +1,8 @@
 //! A saved UV layout ([decision 0114](../../../../docs/decisions/0114-layout-snapshots.md)):
 //! every polygon's corner UVs and the seams, kept to put back later.
 //!
-//! A layout snapshot (in the `scene` crate) holds one of these per object.
+//! Versions of the unwrap from older projects (in the `scene` crate) hold one
+//! of these per object.
 //! Putting it back sets the UVs of the polygons it knows, in the order
 //! their corners had, and the seams between them. Polygons made since,
 //! or whose number of corners changed, are left as they are.

@@ -12,7 +12,7 @@ fn painting_shows_the_uv_editor_plain() {
     assert_eq!(uv.plain_title(), Some("UV · Cube"));
     assert_eq!(uv.bottom_notes(), [None, None], "no notes");
     assert!(
-        harness.query_by_label("Snapshots").is_none(),
+        harness.query_by_label("Unwrap History").is_none(),
         "no menu line"
     );
     assert!(harness.query_by_label("Trim").is_none());
@@ -46,7 +46,7 @@ fn elsewhere_it_keeps_its_menus_and_notes() {
     let uv = &harness.state().workbench.uv_editor;
     assert_eq!(uv.plain_title(), None);
     assert!(uv.bottom_notes()[1].is_some());
-    assert!(harness.query_by_label("Snapshots").is_some());
+    assert!(harness.query_by_label("Unwrap History").is_some());
 }
 
 #[test]

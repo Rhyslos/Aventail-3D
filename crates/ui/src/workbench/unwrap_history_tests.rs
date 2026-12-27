@@ -632,10 +632,10 @@ fn the_panel_looks_at_a_version_and_stops_and_changes_nothing() {
     );
     let rect = harness.state().workbench.uv_editor.drawn().unwrap();
     // Which moved, and a piece lit in both by a click in the one now.
-    let comparing = |harness: &H| {
+    fn comparing(harness: &H) -> &crate::uv_editor::comparing::Comparing {
         let history = harness.state().workbench.uv_editor.history();
-        history.comparing().unwrap().clone()
-    };
+        history.comparing().unwrap()
+    }
     let (then, moved) = comparing(&harness).moved().unwrap();
     assert!(then > 0 && moved > 0, "{then} {moved}");
     assert_eq!(comparing(&harness).pictures(), (true, true));

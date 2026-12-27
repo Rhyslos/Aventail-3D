@@ -186,7 +186,6 @@ fn every_menu() -> Vec<Entry> {
         ("Snap", 0),
         ("Pivot", 0),
         ("Exact", 0),
-        ("Snapshots", 0),
         ("View", 1),
         ("View", 2),
     ] {
@@ -435,7 +434,7 @@ fn the_words_people_try_find_what_they_mean() {
         ("recipe", "Auto-unwrap"),
         ("lightmap", "Make lightmap UVs"),
         ("export kit", "Export kit…"),
-        ("snapshot", "Snapshots"),
+        ("snapshot", "Unwrap History"),
         ("reset", "Reset panel layout"),
         ("layout", "Paint layout"),
         ("tab", "New"),
