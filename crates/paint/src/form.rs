@@ -314,6 +314,19 @@ impl Brush {
         self.form.turns != Turns::Fixed && !self.is_round() && !plain_specks
     }
 
+    /// Over how much of its radius the brush turns with its stroke: a flat
+    /// one or a picture takes a while, or its corners leave notches as the
+    /// mouse goes from pixel to pixel. Bristle and Dry brush turn at once,
+    /// as they always did.
+    pub fn turns_over(&self) -> f32 {
+        let new = matches!(self.tip, Tip::Square | Tip::Picture) || self.form.roundness < 1.0;
+        if self.waits_for_a_way() && new {
+            0.5
+        } else {
+            0.0
+        }
+    }
+
     /// Whether how the pen leans changes its dabs.
     pub fn minds_the_lean(&self) -> bool {
         self.tip.follows_stroke() || (self.form.turns == Turns::Pen && !self.is_round())

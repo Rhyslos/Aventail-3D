@@ -1601,6 +1601,7 @@ fn flat_dabs(
     session: &mut BrushSession,
     settings: &BrushSettings,
     spots: &[(Vec2, Option<f32>)],
+    bend: &paint::Bend,
 ) -> bool {
     let StrokePlace::Flat {
         targets,
@@ -1626,7 +1627,7 @@ fn flat_dabs(
         brush.radius = radius * size;
         // In texels, row 0 at the top: the other way up from the UVs. A
         // brush that doesn't turn lies across the texture.
-        let angle = if still { 0.0 } else { -session.angle };
+        let angle = if still { 0.0 } else { -bend.at(spot) };
         // The dab, then flipped left and right when mirroring (decision
         // 0187), its tip turned the mirrored way.
         let mut sides = vec![(uv, centre, angle)];

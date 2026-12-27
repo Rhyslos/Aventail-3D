@@ -447,13 +447,19 @@ impl Workbench {
         let from = stroke.last;
         let spots = paint::stroke::dabs_along(from, at, step, &mut stroke.since);
         let length = (at - from).length();
-        let way = at - from;
+        let over = if stroke.painted {
+            brush.turns_over() * brush.radius
+        } else {
+            0.0
+        };
+        let bend = paint::Bend::new((from, at), stroke.angle, over);
         // (A brush that doesn't turn lies across the texture.)
-        if way.length() > 1e-3 && brush.form.turns != paint::Turns::Fixed {
-            stroke.angle = way.y.atan2(way.x);
-        }
+        let turns = brush.form.turns != paint::Turns::Fixed;
         let n = size as f32;
         for spot in spots {
+            if turns {
+                stroke.angle = bend.at(spot);
+            }
             let t = if length > 1e-6 {
                 ((spot - from).length() / length).clamp(0.0, 1.0)
             } else {
@@ -490,6 +496,9 @@ impl Workbench {
             }
             stroke.dabs += 1;
             stroke.painted = true;
+        }
+        if turns {
+            stroke.angle = bend.at(at);
         }
         stroke.last = at;
         stroke.pressure = pressure;

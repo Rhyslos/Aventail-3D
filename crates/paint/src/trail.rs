@@ -38,6 +38,9 @@ pub struct Trail {
     gone: Option<f32>,
     /// Which way it went last.
     way: Vec3,
+    /// The way turns over about this length, in the world: see
+    /// [`Trail::steadied`].
+    over: f32,
 }
 
 /// The mouse's way is looked at at least this often, in screen points, so
@@ -63,7 +66,63 @@ const END: f32 = 0.5;
 /// screen needs, so only broken numbers meet it.
 const MOST: usize = 20_000;
 
+/// `was`, turned towards `now` as far as a stroke does that has gone `gone`
+/// of the length it turns over. Turned right round where they lie opposite.
+fn eased(was: Vec3, now: Vec3, gone: f32) -> Vec3 {
+    let share = 1.0 - (-gone.max(0.0)).exp();
+    was.lerp(now, share).try_normalize().unwrap_or(now)
+}
+
+/// Which way a stroke lies along one straight move across the screen or
+/// the texture, for dabs that aren't followed on the surface.
+#[derive(Debug, Clone, Copy)]
+pub struct Bend {
+    from: Vec2,
+    /// The angles before and now, and the length it turns over.
+    was: f32,
+    now: f32,
+    over: f32,
+}
+
+impl Bend {
+    /// A move from `from` to `to` by a stroke that lay at `was`, turning
+    /// over the length `over`: 0 turns at once.
+    pub fn new((from, to): (Vec2, Vec2), was: f32, over: f32) -> Self {
+        let way = to - from;
+        let now = if way.length() > 1e-3 {
+            way.y.atan2(way.x)
+        } else {
+            was
+        };
+        Self {
+            from,
+            was,
+            now,
+            over,
+        }
+    }
+
+    /// The angle at `spot`, on the way between them.
+    pub fn at(&self, spot: Vec2) -> f32 {
+        // (Not above 0: broken numbers turn at once too.)
+        if self.over.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+            return self.now;
+        }
+        let [was, now] = [self.was, self.now].map(|a| Vec2::from_angle(a).extend(0.0));
+        let way = eased(was, now, spot.distance(self.from) / self.over);
+        way.y.atan2(way.x)
+    }
+}
+
 impl Trail {
+    /// The same, its way turning over about `over` in the world rather than
+    /// at once: a mouse goes in steps of whole pixels, so its way jumps
+    /// about, and a wide flat brush would leave notches along every curve.
+    pub fn steadied(self, over: f32) -> Self {
+        let over = if over.is_finite() { over.max(0.0) } else { 0.0 };
+        Self { over, ..self }
+    }
+
     /// The dabs of a move of the mouse from `from` to `to`, in screen
     /// points. `find` gives the place under a spot of the screen (how far
     /// along the move it is also given), and `apart` how far apart two
@@ -150,8 +209,13 @@ impl Trail {
         look: &mut dyn FnMut(f32) -> (f32, Option<Spot>),
         out: &mut Vec<Spot>,
     ) {
-        if let Some(way) = (b.world - a.world).try_normalize() {
-            self.way = way;
+        let by = b.world - a.world;
+        if let Some(way) = by.try_normalize() {
+            self.way = if self.over > 0.0 && self.way != Vec3::ZERO {
+                eased(self.way, way, by.length() / self.over)
+            } else {
+                way
+            };
         }
         let steps = steps(a, b, apart);
         let gone = self.gone.unwrap_or(1.0);
@@ -412,6 +476,59 @@ mod tests {
             go(&mut trail, 5.0, 5.0, &mut on(|_| Some(0.0), 1.0)).len(),
             0
         );
+    }
+
+    #[test]
+    fn a_steadied_way_is_calm_on_a_staircase_and_still_gets_round_a_corner() {
+        // A mouse on a slope of 1 in 3: two pixels along, one up and along.
+        let way = Vec2::new(3.0, 1.0).normalize();
+        let steps = [Vec2::X, Vec2::X, Vec2::new(1.0, 1.0)];
+        let stroke = |over: f32| {
+            let mut trail = Trail::default().steadied(over);
+            let mut at = Vec2::ZERO;
+            let mut out = Vec::new();
+            for n in 0..120 {
+                let to = at + steps[n % 3];
+                let mut find = |screen: Vec2, along| {
+                    Some(Spot {
+                        screen,
+                        along,
+                        world: screen.extend(0.0),
+                        triangle: 0,
+                        gap: 0.5,
+                        way: Vec3::ZERO,
+                    })
+                };
+                out.extend(trail.go((at, to), &mut find, &in_the_world));
+                at = to;
+            }
+            out[60..]
+                .iter()
+                .map(|s| s.way.truncate().angle_to(way).to_degrees().abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(stroke(0.0) > 15.0, "the mouse's own steps");
+        assert!(stroke(10.0) < 5.0, "{}", stroke(10.0));
+        // Straight up at once, the way follows within a few lengths.
+        let corner = Bend::new((Vec2::ZERO, Vec2::Y * 50.0), 0.0, 10.0);
+        let turned = |up: f32| corner.at(Vec2::Y * up).to_degrees();
+        assert_eq!(turned(0.0), 0.0);
+        assert!((5.0..80.0).contains(&turned(8.0)), "{}", turned(8.0));
+        assert!(turned(50.0) > 88.0, "{}", turned(50.0));
+    }
+
+    #[test]
+    fn a_bend_turns_at_once_without_a_length_and_right_round_when_opposite() {
+        let up = (Vec2::ZERO, Vec2::Y);
+        let quarter = std::f32::consts::FRAC_PI_2;
+        for over in [0.0, -1.0, f32::NAN] {
+            assert_eq!(Bend::new(up, 0.3, over).at(Vec2::ZERO), quarter);
+        }
+        // Gone nowhere: as it lay.
+        let still = Bend::new((Vec2::ONE, Vec2::ONE), 0.3, 5.0);
+        assert!((still.at(Vec2::ONE) - 0.3).abs() < 1e-6);
+        let back = Bend::new((Vec2::ZERO, -Vec2::X * 100.0), 0.0, 5.0);
+        assert!(back.at(-Vec2::X * 90.0).cos() < -0.99);
     }
 
     #[test]

@@ -394,7 +394,11 @@ pub(super) fn surface_dabs(
             way: Vec3::ZERO,
         })
     };
-    let mut trail = session.trail;
+    // How far the brush reaches in the world, as at the stroke's last place
+    // (before it has one, there is no way to turn from).
+    let reach = settings.screen_radius(session.scale.0, session.scale.1) * session.scale.0;
+    let over = settings.brush.turns_over() * if session.painted { reach } else { 0.0 };
+    let mut trail = session.trail.steadied(over);
     let spots = if on_texture {
         let apart = paint::trail::on_the_texture(surface, *model, texture);
         trail.go(line, &mut find, &apart)
@@ -442,6 +446,7 @@ pub(super) fn model_dabs(
     session: &mut BrushSession,
     settings: &BrushSettings,
     spots: &[(Vec2, Option<f32>)],
+    bend: &paint::Bend,
 ) -> bool {
     let StrokePlace::Model {
         surface,
@@ -460,7 +465,6 @@ pub(super) fn model_dabs(
     let shape = (&**surface, model, &inverse);
     let mut last = session.scale;
     let still = settings.brush.form.turns == Turns::Fixed;
-    let angle = if still { 0.0 } else { session.angle };
     let lean = session.lean;
     // How it lies is kept, for the brushes that vary or aren't round.
     let kept = settings.brush.has_form() && settings.brush.needs_a_way();
@@ -478,6 +482,7 @@ pub(super) fn model_dabs(
             brush.radius = settings.screen_radius(found.per_point, found.texels)
                 * settings.size_pressure.share(*pressure);
             step = Some(brush.step());
+            let angle = if still { 0.0 } else { bend.at(*spot) };
             let way = if kept {
                 let along = Vec2::from_angle(angle);
                 facing_the_camera((camera, *size), (*spot, along), found.world)

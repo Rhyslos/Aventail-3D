@@ -76,4 +76,4 @@ pub use stroke::{
 pub use surface::PaintSurface;
 pub use tip::Tip;
 pub use tip_picture::TipPicture;
-pub use trail::{Spot, Trail};
+pub use trail::{Bend, Spot, Trail};

@@ -46,6 +46,8 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 
 **The shelf has 14 brushes that lay paint** and the 7 that change it. New: Block-in, Flat, Soft shading, Edges, Splatter (in Spatter's place), Chips, Leaves, Rivets and Fabric. Each card shows a stroke painted with the brush itself. Grass, cracks, stipple and the rest are one click away on the Tips tab, so the shelf stays short enough to look over.
 
+**The brush turns steadily.** A mouse goes in steps of whole pixels, so its way jumps about, and a wide flat brush left notches along every curve. Square, flattened and picture tips turn over about half the brush's radius instead of at once. Bristle and Dry brush turn as they did.
+
 **Kept:** with each stroke its form, with the project each picture used once (format 122), in a kept brush everything (one from before opens as the plain brush it was), and in a brush file the person's own pictures too (preset format 3, only for files that need it).
 
 **Old strokes, and brushes with nothing of this set, come out as before to the pixel:** they go the way they went, and a test holds them to it.

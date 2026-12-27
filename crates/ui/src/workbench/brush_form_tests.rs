@@ -624,3 +624,70 @@ fn the_cursor_has_the_brushs_shape() {
     let most = radii.iter().copied().fold(0.0, f32::max);
     assert!(radii.iter().all(|r| *r > most * 0.9));
 }
+
+/// The ways of a stroke's dabs, after the first ones, for a mouse that goes
+/// up a slope pixel by pixel from `from`: two along, one along and up.
+fn ways_up_a_staircase(harness: &mut H, from: Pos2) -> Vec<Vec3> {
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let mut at = from;
+    harness.event(Event::PointerMoved(at));
+    harness.step();
+    harness.event(button(at, true));
+    harness.step();
+    for n in 0..66 {
+        at += vec2(1.0, if n % 3 == 2 { -1.0 } else { 0.0 });
+        harness.event(Event::PointerMoved(at));
+        harness.step();
+    }
+    harness.event(button(at, false));
+    harness.step();
+    harness.step();
+    let set = set(harness);
+    let stroke = set.layers.last().unwrap().strokes.last().unwrap();
+    let from = stroke.dabs.len() / 2;
+    stroke.dabs[from..].iter().map(|d| d.way).collect()
+}
+
+#[test]
+fn a_wide_flat_brush_takes_no_notice_of_the_mouses_pixels() {
+    let spread = |ways: &[Vec3]| {
+        let middle = ways.iter().copied().sum::<Vec3>().normalize();
+        let off = |w: &Vec3| w.angle_between(middle).to_degrees();
+        ways.iter().map(off).fold(0.0, f32::max)
+    };
+    let flat = |s: &mut BrushSettings| {
+        s.brush.tip = Tip::Square;
+        s.brush.radius = 20.0;
+        s.brush.spacing = 0.03;
+    };
+    for alignment in [paint::Alignment::Wrap, paint::Alignment::Camera] {
+        let mut harness = painting();
+        // Near enough for the stroke to stay on the cube's front.
+        let near = crate::viewport::Frame::Selected;
+        harness.state_mut().workbench.viewport.frame(near);
+        harness.run_steps(60);
+        flat(brush(&mut harness));
+        brush(&mut harness).brush.alignment = alignment;
+        let from = on_screen(&harness, Vec3::new(-25.0, -50.0, 40.0));
+        let ways = ways_up_a_staircase(&mut harness, from);
+        assert!(ways.len() > 10);
+        assert!(spread(&ways) < 6.0, "{alignment:?}: {}", spread(&ways));
+        if alignment == paint::Alignment::Camera {
+            continue;
+        }
+        // Bristle's own stripes go as they always did.
+        brush(&mut harness).brush.tip = Tip::Bristle;
+        let ways = ways_up_a_staircase(&mut harness, from);
+        assert!(spread(&ways) > 15.0, "{}", spread(&ways));
+    }
+    let mut harness = painting_in_the_editor();
+    flat(brush(&mut harness));
+    let from = on_editor(&harness, Vec2::new(0.3, 0.5));
+    let ways = ways_up_a_staircase(&mut harness, from);
+    assert!(spread(&ways) < 6.0, "in the UV Editor: {}", spread(&ways));
+}

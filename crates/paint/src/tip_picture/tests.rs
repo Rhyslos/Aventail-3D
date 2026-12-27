@@ -68,7 +68,7 @@ fn odd_pictures_are_read_too() {
     let level = wide.level(0.01, 1.0);
     assert!(wide.read(Vec2::new(0.0, 1.0 / 6.0), level) > 0.8);
     assert!(wide.read(Vec2::new(0.0, 0.7), level) < 0.05);
-    assert!(wide.outside(Vec2::new(0.9, 0.0)) < 0.0);
+    assert!(wide.outside(Vec2::new(0.9, 1.0 / 6.0)) < 0.0);
     assert!(wide.outside(Vec2::new(0.0, 0.6)) > 0.0);
     // Broken numbers read something, never crash.
     for v in [f32::NAN, f32::INFINITY, -1e30] {

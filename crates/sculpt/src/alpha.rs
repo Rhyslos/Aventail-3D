@@ -537,15 +537,14 @@ fn chip(x: f32, y: f32) -> f32 {
 
 fn rivet(x: f32, y: f32) -> f32 {
     let d = Vec2::new(x, y).length();
-    let glint = Vec2::new(
-        (x + 0.3) * 0.8 + (y - 0.36) * 0.6,
-        (y - 0.36) * 0.8 - (x + 0.3) * 0.6,
-    );
-    let glint = 1.0 - smoothstep(0.06, 0.24, Vec2::new(glint.x * 0.55, glint.y).length());
-    // A head, with a thin line of shade round it.
-    let head = inside(d - 0.74) * (1.0 - 0.8 * glint);
+    // A head lit from the upper left: whole paint where the light falls,
+    // thinner round the other side, so what lies under it shades it.
+    let from_light = Vec2::new(x + 0.28, y - 0.32).length();
+    let light = 1.0 - 0.62 * smoothstep(0.12, 1.15, from_light);
+    let head = inside(d - 0.74) * light;
+    // And the rim of its seat, a thin line of shade between them.
     let ring = inside((d - 0.88).abs() - 0.055);
-    head.max(ring * 0.75)
+    head.max(ring * 0.3)
 }
 
 /// The corners of a crack's line from `from`, `steps` of `step` long,
