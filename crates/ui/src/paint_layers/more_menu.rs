@@ -8,8 +8,8 @@ use super::{Change, GRAPH_FILL_MENU, PaintLayersPanel, Parts};
 use super::{add_mask, add_smart_mask, delete_layer, graph_layer, presets, remove_mask};
 use crate::text::tr;
 use crate::theme;
-use egui::containers::menu::{MenuButton, MenuConfig};
-use egui::{PopupCloseBehavior, Ui};
+use egui::containers::menu::MenuConfig;
+use egui::{Popup, PopupCloseBehavior, RectAlign, Ui, UiKind, UiStackInfo};
 use paint::{Layer, LayerPath, SmartKind, TextureSet};
 
 /// The button under the list with everything else (decision 0227).
@@ -228,11 +228,7 @@ impl LayerOp {
         } else {
             Self::Group
         });
-        if layer.mask.is_none() {
-            out.extend(Self::MASKS);
-        } else {
-            out.push(Self::RemoveMask);
-        }
+        // (Its mask is among its settings, under the list.)
         out.push(Self::Delete);
         out
     }
@@ -439,13 +435,32 @@ impl PaintLayersPanel {
             // It stays open for Up and Down, to go on moving; the others
             // close it themselves.
             let stays = MenuConfig::new().close_behavior(PopupCloseBehavior::CloseOnClickOutside);
-            let (button, _) = MenuButton::new(tr(MORE_LABEL)).config(stays).ui(ui, |ui| {
-                asked = self.more_menu(ui, parts, out);
-            });
+            let button = ui.button(tr(MORE_LABEL));
+            // Beside the panel, not over it: moving a layer shows in the
+            // list.
+            let beside = egui::Rect::from_x_y_ranges(
+                ui.clip_rect().left() - 8.0..=button.rect.right(),
+                button.rect.y_range(),
+            );
+            Popup::menu(&button)
+                .anchor(beside)
+                .align(RectAlign::LEFT_START)
+                .align_alternatives(&[
+                    RectAlign::LEFT,
+                    RectAlign::LEFT_END,
+                    RectAlign::RIGHT_START,
+                    RectAlign::BOTTOM_START,
+                ])
+                .close_behavior(stays.close_behavior)
+                .info(
+                    UiStackInfo::new(UiKind::Menu)
+                        .with_tag_value(MenuConfig::MENU_CONFIG_TAG, stays),
+                )
+                .show(|ui| asked = self.more_menu(ui, parts, out));
             button.on_hover_text(tr(
                 "More: other kinds of layer (gradient, light and shade, edge highlight, \
-                 material, a picture), moving, grouping, masking and deleting the chosen \
-                 layer, the realism channels and presets",
+                 material, a picture), moving, copying, grouping and deleting the \
+                 chosen layer, the realism channels and presets",
             ));
         });
         asked
@@ -460,9 +475,12 @@ impl PaintLayersPanel {
     ) -> Option<presets::PresetAsk> {
         let set = parts.set;
         ui.set_min_width(220.0);
+        // As tall as it is, scrolling only in a window too low for it.
+        let most = (ui.ctx().content_rect().height() - 24.0).max(200.0);
+        ui.set_max_height(most);
         crate::fitting::side_scroll("paint_more_menu")
             .auto_shrink([true, true])
-            .max_height((ui.ctx().content_rect().height() - 40.0).max(200.0))
+            .max_height(most)
             .show(ui, |ui| {
                 self.add_entries(ui, parts, out);
                 if let Some(path) = parts.active

@@ -294,7 +294,8 @@ pub(crate) fn start_row(ui: &mut Ui) -> Option<Start> {
 /// or load a preset file.
 pub(crate) fn presets_row(ui: &mut Ui, set: &TextureSet, chosen: bool) -> Option<PresetAsk> {
     let mut asked = None;
-    ui.vertical(|ui| {
+    // Rows as wide as the menu, to click anywhere on.
+    ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
         ui.label(
             egui::RichText::new(tr("Presets"))
                 .small()

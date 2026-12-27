@@ -66,6 +66,21 @@ pub(super) fn press(harness: &mut H, label: &str) {
             .click();
         harness.run();
     }
+    // A mask is given and taken among the layer's settings (decision 0344).
+    let on_mask = crate::paint_layers::mask_row::ADD_MASK_LABEL;
+    let label = if label == "Remove mask" {
+        "Remove"
+    } else {
+        label
+    };
+    if harness.query_by_label(label).is_none() && harness.query_by_label(on_mask).is_some() {
+        harness.key_press(egui::Key::Escape);
+        harness.run();
+        harness.get_by_label(on_mask).scroll_to_me();
+        harness.run();
+        harness.get_by_label(on_mask).click();
+        harness.run();
+    }
     harness.get_by_label(label).scroll_to_me();
     harness.run();
     harness.get_by_label(label).click();

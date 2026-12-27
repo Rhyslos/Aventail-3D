@@ -176,7 +176,7 @@ impl PaintLayersPanel {
         }
         if let Some(at) = at {
             carried(ui, at, &dragged.name);
-            scroll_at_the_ends(ui, seen, at);
+            scroll_at_the_ends(ui, seen, at, rows);
         }
         None
     }
@@ -238,12 +238,17 @@ fn carried(ui: &Ui, at: Pos2, name: &str) {
     painter.galley(rect.min + vec2(8.0, 4.0), words, theme::TEXT_STRONG);
 }
 
-/// Scrolls the list while the pointer is near its top or bottom, quicker
-/// the nearer.
-fn scroll_at_the_ends(ui: &Ui, seen: Rect, at: Pos2) {
-    let pull = if at.y < seen.top() + EDGE {
+/// Scrolls the list while the pointer is near its top or bottom and there
+/// is more of it that way, quicker the nearer.
+fn scroll_at_the_ends(ui: &Ui, seen: Rect, at: Pos2, rows: &[RowAt]) {
+    let (Some(first), Some(last)) = (rows.first(), rows.last()) else {
+        return;
+    };
+    let more_over = first.rect.top() < seen.top() - 1.0;
+    let more_under = last.rect.bottom() > seen.bottom() + 1.0;
+    let pull = if at.y < seen.top() + EDGE && more_over {
         (seen.top() + EDGE - at.y) / EDGE
-    } else if at.y > seen.bottom() - EDGE {
+    } else if at.y > seen.bottom() - EDGE && more_under {
         (seen.bottom() - EDGE - at.y) / EDGE
     } else {
         return;

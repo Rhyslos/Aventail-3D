@@ -1722,8 +1722,8 @@ pub(crate) fn set_smart_mask(
         }
         Some(_) => {
             return Err(tr(
-                "The chosen layer has a mask painted by hand: remove it first (··· → Remove \
-                 mask) to give it a smart mask, or add a new layer.",
+                "The chosen layer has a mask painted by hand: remove it first (Remove, beside \
+                 Invert mask) to give it a smart mask, or add a new layer.",
             ));
         }
         None => {

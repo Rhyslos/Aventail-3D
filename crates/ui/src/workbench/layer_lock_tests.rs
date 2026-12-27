@@ -89,12 +89,12 @@ fn the_eraser_and_strokes_beside_the_paint_say_why_nothing_happens() {
     let mut empty = TextureSet::new(64).unwrap();
     empty.layers = vec![Layer::paint("Empty", Image::new(64).unwrap())];
     empty.layers[0].locked = true;
-    give(&mut harness, empty.clone());
+    give(&mut harness, empty);
     harness.state_mut().workbench.attributes.brush.brush.kind = BrushKind::Paint;
-    let revision = harness.state().workbench.document().revision();
     paint_front(&mut harness);
-    assert_eq!(set(&harness), empty);
-    assert_eq!(harness.state().workbench.document().revision(), revision);
+    // (Painting gives the texture the project's size first.)
+    let after = set(&harness).layers;
+    assert!(after.len() == 1 && after[0].strokes.is_empty() && image(&harness).is_empty());
     assert!(note(&harness).starts_with("Nothing changed: this layer has no paint there"));
 }
 

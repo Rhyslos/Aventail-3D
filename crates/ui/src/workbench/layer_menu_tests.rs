@@ -109,13 +109,13 @@ fn a_layer_is_copied_on_top_of_another_material() {
     let before = hilt(&harness);
     let mine = set(&harness);
     open_more(&mut harness);
-    harness.get_by_label(COPY_TO_LABEL).click();
+    harness.get_by_label_contains(COPY_TO_LABEL).click();
     harness.run();
     harness.get_by_label("Hilt").click();
     harness.run();
     let after = hilt(&harness);
     assert_eq!(after.layers.len(), 2);
-    assert_eq!(after.size, 64, "at that texture's size");
+    assert_eq!(after.size, before.size, "at that texture's size");
     assert!(!after.layers[1].image().unwrap().is_empty());
     assert_eq!(set(&harness), mine, "this material is as it was");
     let note = harness.state().workbench.note.clone().unwrap();

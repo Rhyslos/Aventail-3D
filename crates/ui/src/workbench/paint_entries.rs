@@ -157,10 +157,14 @@ impl Workbench {
             let (text, help, step) = op.info();
             // By what they are called where a layer is meant, or by the
             // undo step, which says so.
-            let plain = [LayerOp::ShowOnly, LayerOp::WhiteMask, LayerOp::BlackMask];
-            let name = if plain.contains(&op) { text } else { step };
+            let name = match op {
+                LayerOp::ShowOnly | LayerOp::WhiteMask | LayerOp::BlackMask => tr(text),
+                LayerOp::Up => tr("Move a paint layer up"),
+                LayerOp::Down => tr("Move a paint layer down"),
+                _ => tr(step),
+            };
             let words = format!("{words} {}", tr(text));
-            add(tr(name), layers, tr(help), &words, PaintEntry::Layer(op));
+            add(name, layers, tr(help), &words, PaintEntry::Layer(op));
         }
         add(
             tr(LOCK_LABEL),

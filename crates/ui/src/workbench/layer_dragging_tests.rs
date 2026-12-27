@@ -204,8 +204,8 @@ fn the_list_scrolls_near_its_ends_while_dragging() {
     let mut harness = with((0..40).map(|i| fill(&format!("L{i}"))).collect());
     let list = |h: &H| h.get_by_label(LAYER_LIST_LABEL).rect();
     let top = list(&harness).top();
-    // The first row seen, and the bottom of what is seen of the list.
-    let bottom = harness.get_by_label("+ Paint").rect().top() - 10.0;
+    // The bottom of what is seen of the list: over the tabs under it.
+    let bottom = harness.get_by_label("Show in the views").rect().top() - 66.0;
     let to = egui::pos2(list(&harness).left() + 130.0, bottom);
     hold(&mut harness, "L39", to);
     harness.run_steps(200);

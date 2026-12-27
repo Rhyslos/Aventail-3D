@@ -1,5 +1,5 @@
 //! The Paint tab in folding sections (decision 0228): Tip, Lays down,
-//! Pen and smoothing, Symmetry and trim, Paint through and effects, and
+//! Pen and smoothing, Symmetry and trim, Hidden parts, and
 //! Keys, with what's set inside named on the right; channel buttons with
 //! coloured dots.
 
@@ -20,7 +20,7 @@ fn the_brush_settings_are_in_sections_with_tip_open_to_start_with() {
         "Tip",
         "Pen and smoothing",
         "Symmetry and trim",
-        "Paint through and effects",
+        "Hidden parts",
         "Keys for painting",
     ] {
         assert!(harness.query_by_label(title).is_some(), "{title}");
@@ -38,12 +38,12 @@ fn the_brush_settings_are_in_sections_with_tip_open_to_start_with() {
 fn a_click_on_a_section_opens_and_closes_it_and_it_stays_so() {
     let mut harness = painting_the_cube();
     assert!(!shows(&harness, "Paint through"));
-    press(&mut harness, "Paint through and effects");
+    press(&mut harness, "Hidden parts");
     assert!(shows(&harness, "Paint through"));
     harness.run();
     harness.run();
     assert!(shows(&harness, "Paint through"), "kept open");
-    press(&mut harness, "Paint through and effects");
+    press(&mut harness, "Hidden parts");
     assert!(!shows(&harness, "Paint through"));
     press(&mut harness, "Tip");
     assert!(harness.query_by_label("Size space").is_none(), "Tip closed");
