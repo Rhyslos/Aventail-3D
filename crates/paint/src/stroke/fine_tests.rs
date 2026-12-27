@@ -46,6 +46,7 @@ fn across_the_front(size: u32, brush: Brush, radius: f32, line: [(f32, f32); 2])
                     seed: i,
                     lean: Vec2::ZERO,
                     mirrored: false,
+                    gone: i as f32 * a.distance(b) / count.max(1) as f32 / radius,
                 },
                 laying: Laying::Fine,
             }
@@ -243,6 +244,36 @@ fn grain_is_the_same_on_every_size_of_texture() {
     }
 }
 
+/// A dry brush's gaps lie along the stroke, not in blocks: the runs of paint
+/// and of nothing along it are many times those across it.
+#[test]
+fn dry_brush_streaks_along_the_stroke() {
+    let brush = Brush {
+        tip: Tip::DryBrush,
+        hardness: 0.8,
+        spacing: 0.05,
+        ..Brush::default()
+    };
+    // Level, and upright: whichever way the texels run.
+    for line in [[(-35.0, 50.0), (35.0, 50.0)], [(0.0, 15.0), (0.0, 85.0)]] {
+        for size in [1024u32, 2048] {
+            let image = across_the_front(size, brush, 9.0, line);
+            let on = |x: u32, y: u32| image.pixel(x, y)[3] > 60;
+            let (mut across, mut down) = (0u32, 0u32);
+            for i in 1..size {
+                for j in 0..size {
+                    across += u32::from(on(i, j) != on(i - 1, j));
+                    down += u32::from(on(j, i) != on(j, i - 1));
+                }
+            }
+            let (long, short) = (across.min(down), across.max(down));
+            assert!(short > long * 4, "{line:?} at {size}: {across} {down}");
+            // And there are gaps in it.
+            assert!(long > size / 40, "{line:?} at {size}: {across} {down}");
+        }
+    }
+}
+
 #[test]
 fn a_leaning_pen_presses_the_bristles_on_its_side() {
     let lays = |tip: Tip, lean: Vec2, across: f32| -> f32 {
@@ -252,6 +283,7 @@ fn a_leaning_pen_presses_the_bristles_on_its_side() {
             seed: 1,
             stroke: 4,
             lean,
+            gone: 0.0,
             flipped: false,
         };
         // Over a bristle's width, on high ground.

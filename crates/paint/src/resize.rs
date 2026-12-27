@@ -307,8 +307,14 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
             };
             crate::fill::fill_triangles(&mut canvas, shape.surface, &area, &full);
         }
-        for (seed, dab) in stroke.seeds().zip(&stroke.dabs) {
-            repaint_dab(&mut canvas, shape, (brush, stroke.laying), dab, seed);
+        for ((seed, gone), dab) in stroke.seeds().zip(stroke.gone()).zip(&stroke.dabs) {
+            repaint_dab(
+                &mut canvas,
+                shape,
+                (brush, stroke.laying),
+                dab,
+                (seed, gone),
+            );
         }
         image = canvas.image().clone();
     }
@@ -321,7 +327,7 @@ fn repaint_dab(
     shape: &Shape<'_>,
     (brush, laying): (Brush, Laying),
     dab: &DabRecord,
-    seed: u32,
+    (seed, gone): (u32, f32),
 ) {
     let size = canvas.image().size() as f32;
     if let Some(uv) = dab.flat_uv() {
@@ -336,6 +342,7 @@ fn repaint_dab(
             seed,
             lean: dab.lean,
             mirrored: dab.mirrored,
+            gone,
         };
         crate::flat::paint_flat_dab(canvas, shape.surface, shape.slots, &brush, &dab);
         return;
@@ -370,6 +377,7 @@ fn repaint_dab(
             seed,
             lean: dab.lean,
             mirrored: dab.mirrored,
+            gone,
         },
         laying,
     };

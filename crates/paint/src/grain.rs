@@ -1,4 +1,4 @@
-//! The grain chalk and dry brush catch on ([decision 0337](../../../docs/decisions/0337-strokes-follow-the-hand.md)):
+//! The grain chalk catches on ([decision 0337](../../../docs/decisions/0337-strokes-follow-the-hand.md)):
 //! rough paper that belongs to the shape, not to its texture. It is a noise
 //! through the shape's own space, so it looks the same whatever the
 //! texture's size, runs on across UV seams, and is the same however often a

@@ -117,6 +117,7 @@ impl<'a> Painter<'a> {
             seed,
             lean: Vec2::ZERO,
             mirrored: false,
+            gone: 0.0,
         }
     }
 

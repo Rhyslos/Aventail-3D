@@ -821,6 +821,9 @@ pub struct Dab {
     pub lean: Vec2,
     /// Whether it is mirror painting's other side.
     pub mirrored: bool,
+    /// How far the stroke had gone, in the brush's radii
+    /// ([`crate::tip::gone_on`]), for a dry brush's streaks.
+    pub gone: f32,
 }
 
 /// What a dab paints on: the shape's surface, which of its material slots
@@ -1472,6 +1475,7 @@ fn paint_piece(band: &mut Band<'_>, piece: &Piece, ready: &Ready<'_>, brush: &Br
         seed: dab.seed,
         stroke: brush.seed,
         lean: dab.lean,
+        gone: dab.gone,
         flipped: false,
     };
     // How much of the grain's width a texel is.

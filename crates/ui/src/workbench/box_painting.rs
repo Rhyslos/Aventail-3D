@@ -59,6 +59,10 @@ pub(crate) struct BoxStroke {
     mirror: bool,
     /// Whether anything has been painted yet.
     painted: bool,
+    /// How far it has gone, in the brush's radii, and its last dab's place
+    /// and radius.
+    gone: f32,
+    last_dab: Option<(glam::Vec3, f32)>,
     /// Dabs painted so far: each dab's number, for tips that vary.
     dabs: u32,
 }
@@ -313,6 +317,8 @@ impl Workbench {
             zoom,
             mirror: settings.mirror_on,
             painted: false,
+            gone: 0.0,
+            last_dab: None,
             dabs: 0,
         });
         if settings.tool == PaintTool::Fill {
@@ -439,6 +445,9 @@ impl Workbench {
                 let flipped = Vec2::new(n - place.x * n, place.y * n);
                 sides.push((flipped, std::f32::consts::PI - stroke.angle));
             }
+            let there = (place * n).extend(0.0);
+            stroke.gone = paint::tip::gone_on(stroke.gone, stroke.last_dab, there, r);
+            stroke.last_dab = Some((there, r));
             // (Both sides have one number, so tips that scatter match.)
             for (n, (centre, angle)) in sides.into_iter().enumerate() {
                 let dab = paint::flat::FlatDab {
@@ -449,6 +458,7 @@ impl Workbench {
                     seed: stroke.dabs,
                     lean: pen.map_or(Vec2::ZERO, |pen| pen.lean(stroke.angle)),
                     mirrored: n > 0,
+                    gone: stroke.gone,
                 };
                 paint::flat::paint_wrapped_dab(&mut stroke.canvas, &brush, &dab);
             }

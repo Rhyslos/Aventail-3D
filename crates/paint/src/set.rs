@@ -150,6 +150,27 @@ impl StrokeRecord {
         })
     }
 
+    /// How far it will have gone at its next dab, at `at` and of `radius`,
+    /// having gone `gone` at its last ([`Self::gone`] says the same).
+    pub fn gone_on(&self, gone: f32, at: glam::Vec3, radius: f32) -> f32 {
+        let last = self.dabs.iter().rev().find(|d| !d.mirrored);
+        crate::tip::gone_on(gone, last.map(|d| (d.at, d.radius)), at, radius)
+    }
+
+    /// How far it had gone at each of its dabs, in the brush's radii
+    /// ([`crate::tip::gone_on`]); at mirror painting's other dab as far as at
+    /// its own.
+    pub fn gone(&self) -> impl Iterator<Item = f32> + '_ {
+        let (mut gone, mut last) = (0.0, None);
+        self.dabs.iter().map(move |dab| {
+            if !dab.mirrored {
+                gone = crate::tip::gone_on(gone, last, dab.at, dab.radius);
+                last = Some((dab.at, dab.radius));
+            }
+            gone
+        })
+    }
+
     /// Whether its numbers are real and in range.
     pub fn is_valid(&self) -> bool {
         (0.0..=1.0).contains(&self.hardness)
