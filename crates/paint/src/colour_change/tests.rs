@@ -119,9 +119,10 @@ fn a_slider_only_just_moved_only_just_changes_a_colour() {
         for c in colours() {
             let c = levels(c);
             let to = settings.changed(c);
-            for k in 0..3 {
-                assert!((to[k] - c[k]).abs() < 0.016, "{n}: {c:?} became {to:?}");
-            }
+            // (By how different they look: in the strongest colours a hair's
+            // breadth can be many levels of a channel that hardly shows.)
+            let [was, is] = [c, to].map(|c| glam::Vec3::from(oklab(c)));
+            assert!(was.distance(is) < 0.006, "{n}: {c:?} became {to:?}");
         }
     }
 }
