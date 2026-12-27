@@ -53,7 +53,12 @@ pub(super) fn from(old: &[Input], new: &[Layer], first: usize) -> usize {
         let mut chain = list[base + 1..].iter().take_while(|l| clipped(l));
         if chain.any(changes) { base } else { first }
     }
-    let was = of(old, first, |i| i.clipped, |i| matches!(i.source, Source::Change(_)));
+    let was = of(
+        old,
+        first,
+        |i| i.clipped,
+        |i| matches!(i.source, Source::Change(_)),
+    );
     let is = of(new, first, |l| l.clipped, |l| l.colour_change().is_some());
     was.min(is)
 }

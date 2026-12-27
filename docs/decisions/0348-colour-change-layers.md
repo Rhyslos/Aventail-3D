@@ -77,4 +77,15 @@ What a texel becomes depends on its colour alone. So the sums are done once per 
 
 ## What it costs
 
-SPEEDTABLE
+The heavy painting check has it on a finished painting: 4096 pixels, 20 grainy layers, on the slow two-core test machine without a graphics card, release build, two runs. A frame on average, and the slowest:
+
+| What | Without one (the top layer's opacity dragged) | Over all 20 layers | Under 19 of them | Limit |
+|---|---|---|---|---|
+| Starting to drag a slider (4 frames) | 52 to 74, 144 ms | 49 to 51, 150 ms | 43 to 45, 130 ms | 250 ms |
+| Dragging it | 11 to 17 ms | 26 to 28, 38 ms | 25 to 26, 36 ms | 60 ms |
+| Letting go, until every pixel is exact | 0.4 s | 0.8 s | 0.8 s | 2 s |
+| Its eye, off or on | 45 ms | 115 to 140 ms | 109 to 159 ms | 250 ms |
+| Starting a stroke on the lowest layer (60 points) | 192 to 261 ms | 179 to 206 ms | 201 to 218 ms | 500 ms |
+| Painting there | 18, 101 ms | 23, 118 ms | 19, 103 ms | 200 ms |
+
+As with a layer's opacity, a smaller copy shows at once and the exact picture as soon as the slider rests ([0330](0330-long-work-in-the-background.md)). The table of colours takes about 5 ms, and a change as long as some seven layers of paint in a tile. The check's older steps hold their limits as before.

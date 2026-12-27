@@ -392,7 +392,10 @@ fn merging_it_down_is_greyed_with_the_reason_or_shows_the_same() {
     let before = seen(&harness);
     press(&mut harness, crate::paint_layers::more_menu::MORE_LABEL);
     let entry = harness.get_by_label("Merge down");
-    assert!(entry.accesskit_node().is_disabled(), "it changes two layers");
+    assert!(
+        entry.accesskit_node().is_disabled(),
+        "it changes two layers"
+    );
     harness.key_press(Key::Escape);
     harness.run();
     let mut one = set(&harness);
@@ -446,7 +449,10 @@ fn a_big_texture_shows_the_change_at_once() {
     let shown = |h: &H| {
         let drawing = &h.state().workbench.drawing.summary().drawing;
         let image = &drawing.textures[0].image;
-        (image.size(), image.pixel(image.size() / 2, image.size() / 2))
+        (
+            image.size(),
+            image.pixel(image.size() / 2, image.size() / 2),
+        )
     };
     assert_eq!(shown(&harness).0, 2048);
     let mut other = set(&harness);

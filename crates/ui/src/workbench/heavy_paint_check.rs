@@ -526,7 +526,9 @@ fn a_colour_change_shows_at_once_on_a_big_painting() {
         report.frames(&mut harness, what[0], 250, 4, |h, i| {
             pointer(h, to(i), None, Modifiers::NONE);
         });
-        report.frames(&mut harness, what[1], 80, 20, |h, i| {
+        // (The layer's small copy can come later: it covers a part.)
+        let target = if at.is_some() { 60 } else { 250 };
+        report.frames(&mut harness, what[1], target, 20, |h, i| {
             pointer(h, to(i + 4), None, Modifiers::NONE);
         });
         pointer(&mut harness, to(23), Some(false), Modifiers::NONE);

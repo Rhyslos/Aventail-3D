@@ -180,7 +180,9 @@ impl Swap {
         // From a colour, by turning and scaling; from a grey, which has no
         // way to turn from, by moving.
         let by = if self.from.colour.length_squared() > 1e-8 {
-            self.to.colour.rotate(Vec2::new(self.from.colour.x, -self.from.colour.y))
+            self.to
+                .colour
+                .rotate(Vec2::new(self.from.colour.x, -self.from.colour.y))
                 / self.from.colour.length_squared()
         } else {
             Vec2::X
@@ -305,7 +307,11 @@ impl<'a> Sums<'a> {
             p = Self::lit(p, |l| 1.0 - dark_parts(1.0 - l, self.highlights));
         }
         let c = shown(p);
-        if of.warmth == 0.0 { c } else { warmed(c, p.light, of.warmth) }
+        if of.warmth == 0.0 {
+            c
+        } else {
+            warmed(c, p.light, of.warmth)
+        }
     }
 }
 

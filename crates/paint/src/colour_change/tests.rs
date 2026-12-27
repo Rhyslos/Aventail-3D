@@ -208,7 +208,12 @@ fn stronger_colours_stay_apart_and_greys_stay_grey() {
 #[test]
 fn warmth_goes_towards_orange_as_light_as_before() {
     let of = |v: f32| with(|s| s.warmth = v);
-    for c in [[128, 128, 128], [150, 88, 46], [110, 124, 146], [176, 34, 44]] {
+    for c in [
+        [128, 128, 128],
+        [150, 88, 46],
+        [110, 124, 146],
+        [176, 34, 44],
+    ] {
         let (light, was) = seen(levels(c));
         let (warm, to_warm) = seen(of(0.6).changed(levels(c)));
         let (cool, to_cool) = seen(of(-0.6).changed(levels(c)));
@@ -236,7 +241,12 @@ fn a_swapped_colour_becomes_the_other_and_takes_its_shades_along() {
             assert!(off < 2.0, "{from:?} should be {to:?}, is {is:?}");
         }
     }
-    let settings = with(|s| s.swaps = vec![ColourSwap { from: red, to: blue }]);
+    let settings = with(|s| {
+        s.swaps = vec![ColourSwap {
+            from: red,
+            to: blue,
+        }]
+    });
     // Its shades: blue too, and as far apart in light as they were.
     let mut last = 0.0;
     for shade in [[120, 30, 34], [160, 42, 40], [200, 55, 50], [226, 80, 70]] {
@@ -247,7 +257,11 @@ fn a_swapped_colour_becomes_the_other_and_takes_its_shades_along() {
     }
     // Wood, metal and white: exactly as they were.
     for other in [[180, 140, 84], [110, 124, 146], [255; 3], [60, 120, 60]] {
-        assert_eq!(settings.changed(levels(other)), levels_again(other), "{other:?}");
+        assert_eq!(
+            settings.changed(levels(other)),
+            levels_again(other),
+            "{other:?}"
+        );
     }
     // Nearer takes in less, further more.
     let near = |near: f32, c: [u8; 3]| {

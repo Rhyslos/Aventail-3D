@@ -170,12 +170,7 @@ fn look_row(ui: &mut Ui, change: &mut ColourChange, did: &mut Option<Did>) {
     ui.end_row();
 }
 
-fn slider_rows(
-    ui: &mut Ui,
-    change: &mut ColourChange,
-    dragging: &mut bool,
-    did: &mut Option<Did>,
-) {
+fn slider_rows(ui: &mut Ui, change: &mut ColourChange, dragging: &mut bool, did: &mut Option<Did>) {
     let mut row = |ui: &mut Ui, (name, hint): (&str, &str), value: &mut f32, most: f32, unit| {
         ui.label(name).on_hover_text(hint);
         // Whole numbers, so the slider's rounding isn't taken as a change.
@@ -254,11 +249,10 @@ fn swap_rows(
     did: &mut Option<Did>,
 ) {
     ui.add_space(4.0);
-    ui.label(tr("One colour becomes another"))
-        .on_hover_text(tr(
-            "Pick a colour on the model, then choose what it should be. Its lighter and darker \
+    ui.label(tr("One colour becomes another")).on_hover_text(tr(
+        "Pick a colour on the model, then choose what it should be. Its lighter and darker \
              shades, and what else is near it, go along",
-        ));
+    ));
     let mut gone = None;
     for (n, swap) in change.swaps.iter_mut().enumerate() {
         ui.horizontal(|ui| {
