@@ -101,36 +101,58 @@ fn painted(doc: &Document) -> Arc<TextureSet> {
 /// Checks `back` has the versions of `doc`, down to every texel.
 fn same_versions(doc: &Document, back: &Document) {
     let (a, b) = (doc.scene().versions(), back.scene().versions());
-    assert_eq!(a.len(), b.len());
+    assert_eq!(a, b);
+    same_paintings(a, b);
+}
+
+fn same_paintings(a: &[UvVersion], b: &[UvVersion]) {
     for (a, b) in a.iter().zip(b) {
-        // Worked out on another computer than the sample was: the last bits
-        // of a sine may differ (as for `tests::assert_same`), so they are
-        // never asked to be equal, here or there. A file's paintings come
-        // back packed, those of now aren't yet.
-        let text = |v: &UvVersion| format!("{v:?}").replace("packed: false", "packed: true");
-        assert_alike(&text(a), &text(b));
-        for (a, b) in a.objects.iter().zip(&b.objects) {
-            assert_eq!(a.shapes().count(), b.shapes().count());
-            for (x, y) in a.shapes().zip(b.shapes()) {
-                let all = |s: &mesh::kept::KeptShape| {
-                    let mesh = s.mesh().unwrap();
-                    let points: Vec<_> = mesh.vertices().collect();
-                    let faces: Vec<_> = mesh.faces().collect();
-                    let mut seams: Vec<_> = mesh::uvs::seams(&mesh)
-                        .into_iter()
-                        .map(|e| e.ends())
-                        .collect();
-                    seams.sort_unstable();
-                    let layout = scene::UvLayout::of(&mesh).unwrap();
-                    format!("{points:?} {faces:?} {seams:?} {layout:?}")
-                };
-                assert_alike(&all(x), &all(y));
-            }
-        }
+        assert_eq!(a.paint.len(), b.paint.len(), "{}", a.name);
         for (x, y) in a.paint.iter().zip(&b.paint) {
             assert_eq!(x.paint.whole().unwrap(), y.paint.whole().unwrap());
         }
     }
+}
+
+/// Checks the sample `back`, whose shapes were worked out on another
+/// computer, has the versions of `doc`, worked out on this one. The last
+/// bits of a sine may differ, and with them whether an edge right at a
+/// limit is a seam. Everything else is the same, the paintings to the
+/// last texel.
+fn same_versions_from_another_computer(doc: &Document, back: &Document) {
+    let (a, b) = (doc.scene().versions(), back.scene().versions());
+    assert_eq!(a.len(), b.len());
+    for (a, b) in a.iter().zip(b) {
+        // A file's paintings come back packed, those of now aren't yet.
+        let text = |v: &UvVersion| format!("{v:?}").replace("packed: false", "packed: true");
+        assert_alike(&text(a), &text(b));
+        for (at, (x, y)) in a.objects.iter().zip(&b.objects).enumerate() {
+            let place = format!("{}, object {at}", a.name);
+            assert_eq!(x.shapes().count(), y.shapes().count(), "{place}");
+            for (x, y) in x.shapes().zip(y.shapes()) {
+                let (x, y) = (x.mesh().unwrap(), y.mesh().unwrap());
+                let all = |mesh: &mesh::Mesh| {
+                    let points: Vec<_> = mesh.vertices().collect();
+                    let faces: Vec<_> = mesh.faces().collect();
+                    let layout = scene::UvLayout::of(mesh).unwrap();
+                    format!("{points:?} {faces:?} {:?}", layout.faces)
+                };
+                assert_alike(&all(&x), &all(&y));
+                let seams = |mesh: &mesh::Mesh| -> std::collections::BTreeSet<_> {
+                    mesh::uvs::seams(mesh).into_iter().collect()
+                };
+                let (x, y) = (seams(&x), seams(&y));
+                let other: Vec<_> = x.symmetric_difference(&y).collect();
+                assert!(
+                    other.len() <= 1 + x.len().max(y.len()) / 50,
+                    "{place}: {} and {} seams, not both: {other:?}",
+                    x.len(),
+                    y.len()
+                );
+            }
+        }
+    }
+    same_paintings(a, b);
 }
 
 /// Checks two texts are the same but for the last digits of their numbers.
@@ -236,7 +258,7 @@ const SAMPLE_V120: &[u8] = include_bytes!("../../tests/data/sample-v120.avtl");
 #[test]
 fn a_file_saved_by_format_version_120_opens_with_its_versions() {
     let doc = from_bytes(SAMPLE_V120).expect("the version 120 sample opens");
-    same_versions(&rich_document_v120(), &doc);
+    same_versions_from_another_computer(&rich_document_v120(), &doc);
 }
 
 #[test]
