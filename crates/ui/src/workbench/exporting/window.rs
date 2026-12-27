@@ -502,7 +502,7 @@ fn packing_row(ui: &mut Ui, choice: &mut ExportChoice) {
     let hint = |p: ChannelPacking| match p {
         ChannelPacking::Standard => tr(
             "Only the file's own: a glTF holds roughness and metal in its own map (an ORM, \
-             which Godot, Unreal, Blender and Solis read); an OBJ gets an ORM beside it",
+             which Godot, Unreal and Blender read); an OBJ gets an ORM beside it",
         ),
         ChannelPacking::Orm => tr(
             "An ORM file beside the model too: occlusion, roughness and metal in red, green \
@@ -797,7 +797,7 @@ fn game_project_note(ui: &mut Ui, game: GameProjectView<'_>) -> bool {
             dialog::help(
                 ui,
                 tr(
-                    "Pick a folder inside your Godot, Unity, Unreal Engine or Solis project, and every \
+                    "Pick a folder inside your Godot, Unity or Unreal Engine project, and every \
                  save exports the model into it too, so the engine picks up the change by \
                  itself.",
                 ),
@@ -844,7 +844,7 @@ fn game_project(
     dialog::help(
         ui,
         tr(
-            "Export straight into a Godot, Unity, Unreal Engine or Solis project: pick the folder inside \
+            "Export straight into a Godot, Unity or Unreal Engine project: pick the folder inside \
          it that your models go in. Every save then exports the model there too, named after \
          the project, so the engine picks up the change by itself.",
         ),
@@ -869,7 +869,7 @@ fn game_project(
                         engine.preset().settings().format.name()
                     ),
                     None => crate::trf!(
-                        "Not inside a Godot, Unity, Unreal Engine or Solis project: exported with \
+                        "Not inside a Godot, Unity or Unreal Engine project: exported with \
                          {}'s settings (Made for picks which).",
                         fallback.name()
                     ),

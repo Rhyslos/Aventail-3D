@@ -88,7 +88,6 @@ fn every_engine_gets_its_own_packing() {
     };
     use TextureMap::*;
     assert_eq!(maps(ExportPreset::Godot), vec![Colour, Orm, Normal, Height]);
-    assert_eq!(maps(ExportPreset::Solis), vec![Colour, Orm, Normal, Height]);
     assert_eq!(
         maps(ExportPreset::UnrealEngine),
         vec![Colour, Orm, Normal, Height]
