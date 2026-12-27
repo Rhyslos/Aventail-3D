@@ -60,37 +60,47 @@ impl Table {
     /// alone.
     #[inline]
     pub(crate) fn read(&self, c: Vec4) -> Vec4 {
-        let at = (c / STEP).clamp(Vec4::ZERO, Vec4::splat((SIDE - 1) as f32));
-        let low = at.min(Vec4::splat((SIDE - 2) as f32)).floor();
-        let part = at - low;
-        const R: usize = SIDE * SIDE;
-        const G: usize = SIDE;
-        const B: usize = 1;
-        let (r, g, b) = (part.x, part.y, part.z);
-        let first = low.x as usize * R + low.y as usize * G + low.z as usize;
-        // The furthest first.
-        let (steps, parts) = if r >= g {
-            if g >= b {
-                ([R, G], [r, g, b])
-            } else if r >= b {
-                ([R, B], [r, b, g])
-            } else {
-                ([B, R], [b, r, g])
-            }
-        } else if r >= b {
-            ([G, R], [g, r, b])
-        } else if g >= b {
-            ([G, B], [g, b, r])
-        } else {
-            ([B, G], [b, g, r])
+        let most = Vec4::splat((SIDE - 1) as f32);
+        let at = (c * (1.0 / STEP)).clamp(Vec4::ZERO, most);
+        let low = at.min(most - 1.0).as_ivec4();
+        let part = at - low.as_vec4();
+        let first = (low.x * (RED as i32) + low.y * (GREEN as i32) + low.z) as usize;
+        let Some(cell) = self.0.get(first..=first + ACROSS) else {
+            return c;
         };
-        let corner = |step: usize| self.0.get(first + step).copied().unwrap_or(c);
-        corner(0) * (1.0 - parts[0])
-            + corner(steps[0]) * (parts[0] - parts[1])
-            + corner(steps[0] + steps[1]) * (parts[1] - parts[2])
-            + corner(R + G + B) * parts[2]
+        // Along the edge of the colour that is furthest on, then the next.
+        // (Picked without branches: which it is changes from texel to texel.)
+        let (r, g, b) = (part.x, part.y, part.z);
+        let (red_green, green_blue, red_blue) = (r >= g, g >= b, r >= b);
+        let furthest = if red_green & red_blue {
+            RED
+        } else if green_blue & !red_green {
+            GREEN
+        } else {
+            BLUE
+        };
+        let least = if !red_green & !red_blue {
+            RED
+        } else if !green_blue & red_green {
+            GREEN
+        } else {
+            BLUE
+        };
+        let (high, small) = (r.max(g).max(b), r.min(g).min(b));
+        let middle = r + g + b - high - small;
+        cell[0] * (1.0 - high)
+            + cell[furthest] * (high - middle)
+            + cell[ACROSS - least] * (middle - small)
+            + cell[ACROSS] * small
     }
 }
+
+/// How far apart in the table two colours are that are a step of the grid
+/// apart in one of red, green and blue, and in all three.
+const RED: usize = SIDE * SIDE;
+const GREEN: usize = SIDE;
+const BLUE: usize = 1;
+const ACROSS: usize = RED + GREEN + BLUE;
 
 impl std::fmt::Debug for Table {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

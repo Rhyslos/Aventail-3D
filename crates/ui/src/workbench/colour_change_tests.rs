@@ -133,6 +133,8 @@ fn a_new_one_goes_over_the_chosen_layer_and_changes_nothing_yet() {
 fn a_look_sets_the_sliders_and_the_middle_takes_it_back() {
     let mut harness = with_change(ColourChange::default());
     let before = seen(&harness);
+    harness.get_by_label(MIDDLE_LABEL).scroll_to_me();
+    harness.run();
     let combo = harness
         .query_all_by_role(Role::ComboBox)
         .find(|n| n.accesskit_node().value().as_deref() == Some(LOOK_LABEL))
@@ -297,7 +299,7 @@ fn painting_under_one_lays_the_colour_chosen_and_says_so_once() {
     let mut harness = sample();
     let mut layers = set(&harness);
     layers.layers = vec![
-        Layer::paint("Strokes", paint::Image::new(64).unwrap()),
+        Layer::paint("Strokes", paint::Image::new(layers.size).unwrap()),
         Layer::change("Faded sun", grey()),
     ];
     give(&mut harness, layers);
@@ -311,7 +313,8 @@ fn painting_under_one_lays_the_colour_chosen_and_says_so_once() {
     let set = set(&harness);
     let image = set.layers[0].image().unwrap();
     let mut laid = 0;
-    for (x, y) in (0..64).flat_map(|y| (0..64).map(move |x| (x, y))) {
+    let size = image.size();
+    for (x, y) in (0..size).flat_map(|y| (0..size).map(move |x| (x, y))) {
         let p = image.pixel(x, y);
         if p[3] > 200 {
             assert!((0..3).all(|k| p[k].abs_diff(RED[k]) <= 1), "{p:?}");
