@@ -36,6 +36,10 @@ impl TextureFormat {
     }
 }
 
+/// Texels of padding as standard: enough to keep seams closed in the smaller
+/// copies games show from far away
+/// ([decision 0339](../../../../docs/decisions/0339-more-padding-in-exports.md)).
+pub const STANDARD_PADDING: u32 = 16;
 /// The most texels of padding.
 pub const MAX_PADDING: u32 = 64;
 
@@ -732,49 +736,61 @@ pub(crate) fn coverage(objects: &[ExportedObject], material: &str, size: u32) ->
 /// Spreads covered texels' colours `padding` texels outward, ring by
 /// ring: each uncovered texel next to covered ones takes their average.
 /// The texture repeats, so a piece at one edge spreads in from the other
-/// side too: engines smooth across there.
+/// side too: engines smooth across there. Covered texels stay as they are,
+/// so between pieces closer than twice the padding the colours meet midway.
 pub(crate) fn pad(rgba: &mut [u8], covered: &mut [bool], size: u32, padding: u32) {
-    let s = size as i64;
+    if padding == 0 || size == 0 {
+        return;
+    }
+    let s = size as usize;
+    // The eight texels round one.
+    let around = |i: usize| {
+        let (x, y) = (i % s, i / s);
+        let (left, right) = ((x + s - 1) % s, (x + 1) % s);
+        let (above, below) = ((y + s - 1) % s * s, (y + 1) % s * s);
+        let here = y * s;
+        [
+            here + left,
+            here + right,
+            above + x,
+            below + x,
+            above + left,
+            below + right,
+            below + left,
+            above + right,
+        ]
+    };
+    // Only the texels beside the last ring can be in the next one.
+    let mut beside: Vec<usize> = (0..covered.len())
+        .filter(|i| !covered[*i] && around(*i).iter().any(|n| covered[*n]))
+        .collect();
     for _ in 0..padding {
-        let mut ring = Vec::new();
-        for y in 0..s {
-            for x in 0..s {
-                if covered[(y * s + x) as usize] {
-                    continue;
-                }
-                let mut sum = [0u32; 3];
-                let mut n = 0;
-                for (dx, dy) in [
-                    (-1, 0),
-                    (1, 0),
-                    (0, -1),
-                    (0, 1),
-                    (-1, -1),
-                    (1, 1),
-                    (-1, 1),
-                    (1, -1),
-                ] {
-                    let (nx, ny) = ((x + dx).rem_euclid(s), (y + dy).rem_euclid(s));
-                    let i = (ny * s + nx) as usize;
-                    if covered[i] {
-                        for c in 0..3 {
-                            sum[c] += u32::from(rgba[i * 4 + c]);
-                        }
-                        n += 1;
-                    }
-                }
-                if n > 0 {
-                    ring.push(((y * s + x) as usize, sum.map(|v| (v / n) as u8)));
-                }
-            }
-        }
-        if ring.is_empty() {
+        if beside.is_empty() {
             break;
         }
-        for (i, c) in ring {
+        let ring: Vec<[u8; 3]> = beside
+            .iter()
+            .map(|i| {
+                let (mut sum, mut n) = ([0u32; 3], 0);
+                for near in around(*i).into_iter().filter(|near| covered[*near]) {
+                    for (sum, c) in sum.iter_mut().zip(&rgba[near * 4..]) {
+                        *sum += u32::from(*c);
+                    }
+                    n += 1;
+                }
+                sum.map(|v| (v / n.max(1)) as u8)
+            })
+            .collect();
+        for (i, c) in beside.iter().zip(ring) {
             rgba[i * 4..i * 4 + 3].copy_from_slice(&c);
-            covered[i] = true;
+            covered[*i] = true;
         }
+        let mut next: Vec<usize> = (beside.iter().flat_map(|i| around(*i)))
+            .filter(|i| !covered[*i])
+            .collect();
+        next.sort_unstable();
+        next.dedup();
+        beside = next;
     }
 }
 
@@ -817,6 +833,86 @@ mod tests {
         pad(&mut rgba, &mut covered, size, 1);
         assert!(covered[7] && covered[63] && covered[9] && !covered[6]);
         assert_eq!(rgba[63 * 4], 255);
+    }
+
+    /// Pieces packed closer than the padding keep their own colours, and
+    /// each fills its own half of the room between them.
+    #[test]
+    fn padding_never_runs_into_a_piece_close_by() {
+        let size = 64;
+        let (red, green) = ([255, 0, 0, 255], [0, 255, 0, 255]);
+        let mut rgba = vec![0u8; 64 * 64 * 4];
+        let mut covered = vec![false; 64 * 64];
+        // Two pieces with six texels between them.
+        let piece = |x: usize| match x {
+            10..=28 => Some(red),
+            35..=50 => Some(green),
+            _ => None,
+        };
+        for y in 20..40 {
+            for x in 0..64 {
+                if let Some(colour) = piece(x) {
+                    covered[y * 64 + x] = true;
+                    rgba[(y * 64 + x) * 4..][..4].copy_from_slice(&colour);
+                }
+            }
+        }
+        let own = covered.clone();
+        let before = rgba.clone();
+        pad(&mut rgba, &mut covered, size, STANDARD_PADDING);
+        for i in (0..64 * 64).filter(|i| own[*i]) {
+            assert_eq!(rgba[i * 4..][..4], before[i * 4..][..4]);
+        }
+        for x in 29..35 {
+            let half = if x < 32 { red } else { green };
+            assert_eq!(rgba[(30 * 64 + x) * 4..][..3], half[..3], "{x}");
+        }
+    }
+
+    /// Looking only beside the last ring gives what looking everywhere
+    /// did, over pieces of any shape, across the texture's edges too.
+    #[test]
+    fn padding_is_the_same_as_looking_at_every_texel() {
+        fn everywhere(rgba: &mut [u8], covered: &mut [bool], s: i64, padding: u32) {
+            for _ in 0..padding {
+                let mut ring = Vec::new();
+                for i in (0..s * s).filter(|i| !covered[*i as usize]) {
+                    let (mut sum, mut n) = ([0u32; 3], 0);
+                    for near in 0..9 {
+                        let (x, y) = (i % s + near % 3 - 1, i / s + near / 3 - 1);
+                        let at = (y.rem_euclid(s) * s + x.rem_euclid(s)) as usize;
+                        if covered[at] {
+                            (0..3).for_each(|c| sum[c] += u32::from(rgba[at * 4 + c]));
+                            n += 1;
+                        }
+                    }
+                    if n > 0 {
+                        ring.push((i as usize, sum.map(|v| (v / n) as u8)));
+                    }
+                }
+                for (i, c) in ring {
+                    rgba[i * 4..i * 4 + 3].copy_from_slice(&c);
+                    covered[i] = true;
+                }
+            }
+        }
+        for seed in 1..6u32 {
+            let s = 40;
+            let odd = |i: u32| (i.wrapping_mul(2_654_435_761 ^ seed) >> 13) as u8;
+            let mut rgba: Vec<u8> = (0..s * s * 4).map(odd).collect();
+            let mut covered: Vec<bool> = (0..s * s)
+                .map(|i| odd(i / 5 % 8 + i / (s * 5) * 8 + 77) < 40)
+                .collect();
+            let (mut rgba2, mut covered2) = (rgba.clone(), covered.clone());
+            pad(&mut rgba, &mut covered, s, 7);
+            everywhere(&mut rgba2, &mut covered2, i64::from(s), 7);
+            assert!(rgba == rgba2 && covered == covered2, "seed {seed}");
+        }
+        // Nothing covered, no padding and no texture at all.
+        let (mut rgba, mut covered) = (vec![9u8; 64], vec![false; 16]);
+        pad(&mut rgba, &mut covered, 4, 16);
+        assert!(rgba.iter().all(|v| *v == 9) && !covered.contains(&true));
+        pad(&mut [], &mut [], 0, 16);
     }
 
     /// A slope on a leaning, stretched triangle is the one its raised

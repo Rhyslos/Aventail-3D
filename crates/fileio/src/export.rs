@@ -134,7 +134,7 @@ impl Default for ExportOptions {
             godot_names: false,
             lod_levels: false,
             textures: TextureFormat::Png,
-            padding: 8,
+            padding: textures::STANDARD_PADDING,
             packing: ChannelPacking::Standard,
             green_down: false,
             crisp: false,

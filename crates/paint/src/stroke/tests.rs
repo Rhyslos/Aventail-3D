@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::brush::Brush;
-use crate::surface::PaintSurface;
+use crate::surface::{PaintSurface, barycentric};
 use mesh::PrimitiveKind;
 
 /// A right-handed view matrix looking from `eye` at `target`.

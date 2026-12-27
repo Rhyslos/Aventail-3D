@@ -41,11 +41,11 @@ impl TextureGrid {
         let across = ((triangles.len() as f32).sqrt() as usize).clamp(1, MOST_CELLS);
         let mut cells = vec![Vec::new(); across * across];
         for (i, t) in triangles.iter().enumerate() {
-            let lo = t.uvs[0].min(t.uvs[1]).min(t.uvs[2]);
-            let hi = t.uvs[0].max(t.uvs[1]).max(t.uvs[2]);
-            if !lo.is_finite() || !hi.is_finite() {
+            if !t.uvs.iter().all(|uv| uv.is_finite()) {
                 continue;
             }
+            let lo = t.uvs[0].min(t.uvs[1]).min(t.uvs[2]);
+            let hi = t.uvs[0].max(t.uvs[1]).max(t.uvs[2]);
             let columns = cells_of(lo.x, hi.x, across);
             for y in cells_of(lo.y, hi.y, across) {
                 for x in columns.clone() {

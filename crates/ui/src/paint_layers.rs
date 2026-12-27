@@ -17,8 +17,8 @@ pub(crate) mod own_texture;
 pub(crate) mod presets;
 pub(crate) mod seam_rows;
 pub(crate) mod shared_note;
-pub(crate) mod unused_note;
 pub(crate) mod thumbs;
+pub(crate) mod unused_note;
 
 use crate::attributes::colour_picker::swatch;
 use crate::icons::{self, Icon};
@@ -343,7 +343,10 @@ impl PaintLayersPanel {
         };
         *note = Some(
             match doc.execute_labelled(command, tr("Take out unused paint"), None) {
-                Ok(_) => crate::trf!("Took out the paint of {}. Ctrl + Z brings it back.", material),
+                Ok(_) => crate::trf!(
+                    "Took out the paint of {}. Ctrl + Z brings it back.",
+                    material
+                ),
                 Err(why) => crate::trf!("Couldn't take it out: {}.", why),
             },
         );

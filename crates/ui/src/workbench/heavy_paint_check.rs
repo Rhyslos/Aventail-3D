@@ -51,9 +51,7 @@ fn worked_set(size: u32, layers: usize) -> TextureSet {
 /// Paints on layer `index` from now on.
 fn choose_layer(harness: &mut H, index: usize) {
     let bench = &mut harness.state_mut().workbench;
-    bench
-        .paint_layers
-        .choose("Default", vec![index], false);
+    bench.paint_layers.choose("Default", vec![index], false);
     step(harness);
 }
 

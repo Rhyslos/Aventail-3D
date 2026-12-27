@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::fill::FillBy;
+use crate::set::DabRecord;
 use crate::set::FillRecord;
 use crate::surface::PaintSurface;
 use mesh::PrimitiveKind;
@@ -430,7 +431,11 @@ fn what_a_whole_fill_covered_is_left_out() {
     let under = stroke(BrushKind::Paint, vec![dab], vec![]);
     let blur = stroke(BrushKind::Blur, vec![dab], vec![]);
     let whole = fill(FillBy::Material, [10, 200, 60, 255]);
-    let over = stroke(BrushKind::Paint, vec![DabRecord::flat(Vec2::new(0.3, 0.4), 0.05, 1.0)], vec![]);
+    let over = stroke(
+        BrushKind::Paint,
+        vec![DabRecord::flat(Vec2::new(0.3, 0.4), 0.05, 1.0)],
+        vec![],
+    );
     let all = |strokes: &[Arc<StrokeRecord>]| repaint(strokes, 256, &shape);
     let short = all(&[Arc::clone(&whole), Arc::clone(&over)]).unwrap();
     let long = all(&[Arc::clone(&under), blur.clone(), whole, over.clone()]).unwrap();

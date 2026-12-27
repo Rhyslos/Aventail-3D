@@ -1844,8 +1844,6 @@ mod graph_giving;
 mod graph_giving_tests;
 #[cfg(test)]
 mod hand_tests;
-#[cfg(test)]
-mod unused_paint_tests;
 mod hardness;
 #[cfg(test)]
 mod hardness_tests;
@@ -2006,6 +2004,8 @@ mod seam_picking;
 mod seam_uv_tests;
 #[cfg(test)]
 mod side_panel_fit_tests;
+#[cfg(test)]
+mod unused_paint_tests;
 pub(crate) use cage::cage_lines;
 pub(crate) use intents::intent_words;
 mod box_files;

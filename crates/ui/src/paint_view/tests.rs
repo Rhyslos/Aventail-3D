@@ -5,7 +5,7 @@ use paint::{Composite, Layer};
 impl Composites {
     /// [`Self::update`] on materials of the usual colour.
     fn shown(&mut self, paint: &PaintStore, guides: &Guides) -> Vec<PaintedTexture> {
-        self.update(paint, guides, &HashMap::new())
+        self.update(paint, guides, &HashMap::new(), &[])
     }
 }
 
@@ -313,7 +313,8 @@ fn paint_no_object_shows_is_neither_mixed_nor_kept() {
     let mut store = PaintStore::default();
     for name in ["Wood", "Gone"] {
         let mut set = TextureSet::new(256).unwrap();
-        set.layers.push(paint::Layer::fill("Fill", [200, 10, 10, 255]));
+        set.layers
+            .push(paint::Layer::fill("Fill", [200, 10, 10, 255]));
         store.put(name, Some(Arc::new(set)));
     }
     let mut composites = Composites::default();

@@ -88,7 +88,7 @@ impl ExportChoice {
             lod_levels: false,
             lod_chosen: false,
             textures: TextureFormat::Png,
-            padding: 8,
+            padding: fileio::export::textures::STANDARD_PADDING,
             packing: ChannelPacking::Standard,
             green_down: false,
             crisp: false,

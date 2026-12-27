@@ -17,7 +17,7 @@ use crate::fill::FillBy;
 use crate::follow::Shape;
 use crate::image::{Image, TILE, TILE_BYTES};
 use crate::reading::{Place, average, covered_by, sample};
-use crate::set::{Content, DabRecord, FillRecord, Layer, StrokeRecord, TextureSet};
+use crate::set::{Content, FillRecord, Layer, StrokeRecord, TextureSet};
 use crate::stroke::{Dab, DabJob, StrokeCanvas, Target, View};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
@@ -347,12 +347,7 @@ fn covers_all(stroke: &StrokeRecord, shape: &Shape<'_>) -> bool {
 
 /// A stroke's kept dabs painted again: those on the shape together, shared
 /// out over the processor's cores.
-fn repaint_dabs(
-    canvas: &mut StrokeCanvas,
-    shape: &Shape<'_>,
-    brush: Brush,
-    stroke: &StrokeRecord,
-) {
+fn repaint_dabs(canvas: &mut StrokeCanvas, shape: &Shape<'_>, brush: Brush, stroke: &StrokeRecord) {
     let size = canvas.image().size() as f32;
     let mut on_shape = Vec::new();
     for ((seed, gone), dab) in stroke.seeds().zip(stroke.gone()).zip(&stroke.dabs) {

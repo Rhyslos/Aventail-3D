@@ -398,8 +398,7 @@ const NEAR: f32 = 1e-3;
 /// The triangle (by index) whose UVs cover `uv` on `surface`, if any.
 pub fn triangle_at(surface: &PaintSurface, uv: Vec2) -> Option<usize> {
     let lies_on = |i: &usize| {
-        barycentric(uv, surface.triangles()[*i].uvs)
-            .is_some_and(|w| w.iter().all(|v| *v >= -1e-4))
+        barycentric(uv, surface.triangles()[*i].uvs).is_some_and(|w| w.iter().all(|v| *v >= -1e-4))
     };
     surface
         .on_texture()
@@ -419,16 +418,20 @@ pub fn triangle_shown_at(surface: &PaintSurface, uv: Vec2) -> Option<(usize, Vec
     if !in_the_square {
         return None;
     }
-    surface.on_texture().near(uv, NEAR).into_iter().find_map(|i| {
-        let t = &surface.triangles()[i];
-        // (Whole squares, so up or down makes no difference.)
-        tile_shifts(&t.uvs, 1.0).into_iter().find_map(|shift| {
-            let there = uv - shift;
-            barycentric(there, t.uvs)
-                .is_some_and(|w| w.iter().all(|v| *v >= -1e-4))
-                .then_some((i, -shift))
+    surface
+        .on_texture()
+        .near(uv, NEAR)
+        .into_iter()
+        .find_map(|i| {
+            let t = &surface.triangles()[i];
+            // (Whole squares, so up or down makes no difference.)
+            tile_shifts(&t.uvs, 1.0).into_iter().find_map(|shift| {
+                let there = uv - shift;
+                barycentric(there, t.uvs)
+                    .is_some_and(|w| w.iter().all(|v| *v >= -1e-4))
+                    .then_some((i, -shift))
+            })
         })
-    })
 }
 
 /// The material slot of the piece under `uv` on `surface`, if any.

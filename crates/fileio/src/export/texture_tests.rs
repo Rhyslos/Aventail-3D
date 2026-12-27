@@ -168,6 +168,142 @@ fn padding_spreads_each_piece_past_its_edges() {
     assert_eq!(rgba[newly * 4], 200);
 }
 
+/// How far from its paint (levels out of 255) a one-metre cube's colour is
+/// at worst along the edges of its UV pieces, `metres` away in a game: its
+/// 1024 texture read from its smaller copies, as graphics cards make and
+/// mix them, on a side turned `turned` degrees away, 1080 pixels up the
+/// view.
+fn seams_from(metres: f32, turned: f32, padding: u32) -> i32 {
+    const SIDE: usize = 1024;
+    let mut doc = painted_cube();
+    let material = scene::Material::standard().name;
+    let objects = prepare(&doc, &godot());
+    // Painted red, on its UV pieces only.
+    let mut image = paint::Image::new(SIDE as u32).unwrap();
+    let covered = textures::coverage(&objects, &material, SIDE as u32);
+    for i in (0..SIDE * SIDE).filter(|i| covered[*i]) {
+        let (x, y) = ((i % SIDE) as u32, (i / SIDE) as u32);
+        image.set_pixel(x, y, [255, 0, 0, 255]);
+    }
+    let mut set = paint::TextureSet::new(SIDE as u32).unwrap();
+    set.layers.push(paint::Layer::paint("Paint", image));
+    doc.execute(Command::SetTextureSet {
+        material: material.clone(),
+        set: Some(set),
+    })
+    .unwrap();
+    let options = ExportOptions { padding, ..godot() };
+    let png = &textures::make(
+        &doc,
+        &objects,
+        TextureFormat::Png,
+        "crate",
+        true,
+        &options,
+        "App",
+    )[0]
+    .bytes;
+    let full = crate::image_file::read_image(png).unwrap();
+    // The smaller copies, each half the last.
+    let mut copies: Vec<(usize, Vec<[f32; 3]>)> = vec![(
+        SIDE,
+        (full.rgba.chunks_exact(4))
+            .map(|p| [p[0], p[1], p[2]].map(f32::from))
+            .collect(),
+    )];
+    while copies.last().unwrap().0 > 1 {
+        let (from, texels) = copies.last().unwrap();
+        let side = from / 2;
+        let half = (0..side * side)
+            .map(|i| {
+                let at = (i / side) * 2 * from + (i % side) * 2;
+                let four = [at, at + 1, at + from, at + from + 1];
+                std::array::from_fn(|c| four.iter().map(|t| texels[*t][c]).sum::<f32>() / 4.0)
+            })
+            .collect();
+        copies.push((side, half));
+    }
+    let smooth = |uv: Vec2, copy: usize| -> [f32; 3] {
+        let (side, texels) = &copies[copy.min(copies.len() - 1)];
+        let at = Vec2::new(uv.x, 1.0 - uv.y) * *side as f32 - 0.5;
+        let (low, part) = (at.floor(), at - at.floor());
+        let texel = |x: f32, y: f32| {
+            let wrap = |v: f32| v.rem_euclid(*side as f32) as usize;
+            texels[wrap(low.y + y) * side + wrap(low.x + x)]
+        };
+        let (a, b, c, d) = (
+            texel(0.0, 0.0),
+            texel(1.0, 0.0),
+            texel(0.0, 1.0),
+            texel(1.0, 1.0),
+        );
+        std::array::from_fn(|i| {
+            let (top, low) = (a[i] + (b[i] - a[i]) * part.x, c[i] + (d[i] - c[i]) * part.x);
+            top + (low - top) * part.y
+        })
+    };
+    // How much of the cube one pixel of a 50 degree view stands for.
+    let pixel = 2.0 * metres * 25f32.to_radians().tan() / 1080.0 / turned.to_radians().cos();
+    let mut worst = 0.0f32;
+    for polygon in &objects[0].built().polygons {
+        let uvs: Vec<Vec2> = (polygon.corners.iter())
+            .map(|c| objects[0].built().uvs[c.uv.unwrap() as usize])
+            .collect();
+        for (i, a) in uvs.iter().enumerate() {
+            let b = uvs[(i + 1) % uvs.len()];
+            // A side is a metre long.
+            let copy = ((b - *a).length() * SIDE as f32 * pixel).log2().max(0.0);
+            for step in 0..=200 {
+                let uv = a.lerp(b, step as f32 / 200.0);
+                let (fine, coarse) = (smooth(uv, copy as usize), smooth(uv, copy as usize + 1));
+                for (c, paint) in [255.0, 0.0, 0.0].into_iter().enumerate() {
+                    let mixed = fine[c] + (coarse[c] - fine[c]) * copy.fract();
+                    worst = worst.max((mixed - paint).abs());
+                }
+            }
+        }
+    }
+    worst.round() as i32
+}
+
+#[test]
+fn a_small_cube_far_away_shows_no_seams() {
+    // Seen straight on up to well aslant, from 15 m, with the standard.
+    for (turned, most) in [(0.0, 1), (45.0, 1), (60.0, 4), (70.0, 10)] {
+        let off = seams_from(15.0, turned, textures::STANDARD_PADDING);
+        assert!(off <= most, "{off} levels off, turned {turned}");
+    }
+    // The standard before showed them.
+    assert!(seams_from(15.0, 60.0, 8) > 25);
+}
+
+/// `cargo test -p fileio --lib --release how_long -- --ignored --nocapture`
+#[test]
+#[ignore = "a measurement, not a check"]
+fn how_long_textures_take_to_go_out() {
+    for size in [1024, 2048, 4096] {
+        let mut doc = painted_cube();
+        let mut image = paint::Image::new(size).unwrap();
+        for i in 0..size * size {
+            image.set_pixel(i % size, i / size, [200, (i % 251) as u8, 40, 255]);
+        }
+        let mut set = paint::TextureSet::new(size).unwrap();
+        set.layers.push(paint::Layer::paint("Paint", image));
+        doc.execute(Command::SetTextureSet {
+            material: scene::Material::standard().name,
+            set: Some(set),
+        })
+        .unwrap();
+        for padding in [0, 8, 16] {
+            let options = ExportOptions { padding, ..godot() };
+            let start = std::time::Instant::now();
+            export_bytes(&doc, ExportFormat::Glb, &options, "App 1.0", "crate.glb").unwrap();
+            let took = start.elapsed().as_millis();
+            println!("{size}, padding {padding}: {took} ms");
+        }
+    }
+}
+
 #[test]
 fn painted_vertex_colours_go_out_as_colour_0() {
     let mut doc = Document::new();

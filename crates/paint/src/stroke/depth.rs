@@ -8,8 +8,8 @@ use glam::{Mat4, Vec2, Vec3};
 /// camera, to leave hidden texels alone. Made once when a stroke begins.
 #[derive(Debug, Clone)]
 pub struct DepthMap {
-    width: usize,
-    height: usize,
+    pub(super) width: usize,
+    pub(super) height: usize,
     /// Map pixels per screen point.
     scale: f32,
     /// How far along the camera's look the shape is at each spot, in
@@ -18,11 +18,10 @@ pub struct DepthMap {
     /// For each spot, the farthest depth among it and its neighbours
     /// (infinite if any of them is empty): what [`Self::visible`] tests
     /// against, worked out once (decision 0188).
-    farthest: Vec<f32>,
+    pub(super) farthest: Vec<f32>,
     /// How wide one of its spots is in the world: this much for each unit
     /// of distance (0 for a flat view), and this much more.
     spot: (f32, f32),
-    flat: bool,
 }
 
 /// The larger of two depths. (Quicker than `f32::max`, which looks for what
@@ -121,7 +120,6 @@ impl DepthMap {
             depth: vec![f32::INFINITY; width * height],
             farthest: Vec::new(),
             spot: spot_size(view, width as f32),
-            flat: view.flat,
         };
         // Where everything lies on the map first, then the map itself, over
         // the processor's cores (the painter's review, R9: a stroke's first
@@ -152,7 +150,9 @@ impl DepthMap {
         let flat = view.flat;
         let mut depth = std::mem::take(&mut map.depth);
         in_bands(&mut depth, width, height, cores, &|band, first| {
-            placed.iter().for_each(|t| t.fill(band, (first, width), flat));
+            placed
+                .iter()
+                .for_each(|t| t.fill(band, (first, width), flat));
         });
         map.farthest = window_max(&depth, width, height, cores);
         map.depth = depth;
@@ -222,7 +222,7 @@ impl DepthMap {
 
     /// The farthest depth of spot (`x`, `y`) and its neighbours on the
     /// map; infinite if any is empty, and minus infinity off the map.
-    fn farthest_around(&self, x: i64, y: i64) -> f32 {
+    pub(super) fn farthest_around(&self, x: i64, y: i64) -> f32 {
         let mut farthest = f32::NEG_INFINITY;
         for dy in -1..=1 {
             for dx in -1..=1 {
@@ -344,7 +344,10 @@ impl Placed {
             }
             let (lo, hi) = (lo.ceil() as usize, hi.floor() as usize);
             let at = (y - first) * width;
-            let Some(row) = band.get_mut(at + lo..=at + hi.min(right)).filter(|_| lo <= hi) else {
+            let Some(row) = band
+                .get_mut(at + lo..=at + hi.min(right))
+                .filter(|_| lo <= hi)
+            else {
                 continue;
             };
             let start = even.y * down + even.z;

@@ -5,7 +5,7 @@
 use super::tests::{cube, look_at, painted, perspective, sized_on, texels_on};
 use super::*;
 use crate::set::{DabRecord, StrokeRecord};
-use crate::surface::PaintTriangle;
+use crate::surface::{PaintTriangle, barycentric};
 use crate::trail::{Spot, Trail, in_the_world, on_the_texture};
 use crate::{Alignment, Tip};
 use mesh::PrimitiveKind;

@@ -24,7 +24,15 @@ fn deleted() -> (H, paint::Image) {
     let b = on_screen(&harness, Vec3::new(20.0, -50.0, 60.0));
     stroke(&mut harness, a, b, Modifiers::NONE, PointerButton::Primary);
     let before = painted(&harness).unwrap();
-    assert!(harness.state().workbench.document().scene().unused_paint().is_empty());
+    assert!(
+        harness
+            .state()
+            .workbench
+            .document()
+            .scene()
+            .unused_paint()
+            .is_empty()
+    );
     let cube = harness.state().workbench.document().scene().walk()[0].0;
     let doc = harness.state_mut().workbench.document_mut();
     doc.execute(Command::Delete(vec![cube])).unwrap();
@@ -63,6 +71,14 @@ fn unused_paint_goes_only_when_asked_and_undo_brings_it_back() {
     doc.undo();
     harness.run();
     assert!(painted(&harness) == Some(before));
-    assert!(harness.state().workbench.document().scene().unused_paint().is_empty());
+    assert!(
+        harness
+            .state()
+            .workbench
+            .document()
+            .scene()
+            .unused_paint()
+            .is_empty()
+    );
     assert!(!heading(&harness));
 }

@@ -383,14 +383,12 @@ impl Layer {
             .filter(|m| **m)
             .count()
                 <= 1
-            && self
-                .children()
-                .is_none_or(|c| {
-                    let before = before.and_then(Layer::children);
-                    c.iter()
-                        .enumerate()
-                        .all(|(i, l)| l.is_valid_after(before.and_then(|b| b.get(i))))
-                })
+            && self.children().is_none_or(|c| {
+                let before = before.and_then(Layer::children);
+                c.iter()
+                    .enumerate()
+                    .all(|(i, l)| l.is_valid_after(before.and_then(|b| b.get(i))))
+            })
             && channels_fit(self)
             && self.mask.as_ref().is_none_or(|m| {
                 let before = before.and_then(|b| b.mask.as_ref());
@@ -544,9 +542,7 @@ impl TextureSet {
             && self.layers.iter().map(Layer::count).sum::<usize>() <= MAX_LAYERS
             && self.layers.iter().enumerate().all(|(i, layer)| {
                 let before = before.and_then(|b| b.layers.get(i));
-                layer.is_valid_after(before)
-                    && layer.depth() < MAX_DEPTH
-                    && sized(layer, self.size)
+                layer.is_valid_after(before) && layer.depth() < MAX_DEPTH && sized(layer, self.size)
             })
     }
 

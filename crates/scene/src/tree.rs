@@ -1554,8 +1554,11 @@ impl Scene {
     /// of objects deleted, or of a material taken off its objects. Their
     /// paint stays, as undo brings the objects back.
     pub fn unused_paint(&self) -> Vec<String> {
-        let mut unused: std::collections::BTreeSet<String> =
-            self.paint.sets().map(|(name, _)| name.to_string()).collect();
+        let mut unused: std::collections::BTreeSet<String> = self
+            .paint
+            .sets()
+            .map(|(name, _)| name.to_string())
+            .collect();
         for (id, _) in self.walk() {
             if unused.is_empty() {
                 break;

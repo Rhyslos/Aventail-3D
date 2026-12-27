@@ -895,7 +895,12 @@ mod tests {
                 state.out[0] = premultiplied(under);
                 let mut tile = vec![0; TILE_BYTES];
                 tile[..4].copy_from_slice(&layer);
-                lay_all(&mut state.out, &Pixels::Tile(Arc::new(tile)), |_| opacity, blend);
+                lay_all(
+                    &mut state.out,
+                    &Pixels::Tile(Arc::new(tile)),
+                    |_| opacity,
+                    blend,
+                );
                 let mixed = state.finish().unwrap();
                 for c in 0..4 {
                     assert!(
@@ -924,7 +929,10 @@ mod tests {
             exact += (f64::from(shade) - exact) * f64::from(0.03f32);
         }
         let mixed = Composite::of(&set).unwrap().image().pixel(3, 3);
-        assert!((f64::from(mixed[0]) - exact).abs() <= 0.51, "{mixed:?} {exact}");
+        assert!(
+            (f64::from(mixed[0]) - exact).abs() <= 0.51,
+            "{mixed:?} {exact}"
+        );
         assert_eq!(mixed[3], 255);
     }
 
