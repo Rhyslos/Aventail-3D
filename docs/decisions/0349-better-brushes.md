@@ -73,4 +73,15 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 
 ## What it costs
 
-SPEEDTABLE
+Measured with 4096 px, 20 layers, two cores and no graphics card:
+
+| Brush | First dab | Slowest frame | Average frame | Allowed |
+| --- | --- | --- | --- | --- |
+| Hard round, 60 points | 168 ms | 41 ms | 10 ms | 250 / 100 ms |
+| A leaf of 200 points, one after another | 288 ms | 1 ms | 1 ms | 500 / 250 ms |
+| The same, 10% apart | 273 ms | 151 ms | 11 ms | 500 / 250 ms |
+| Leaves of 60 points, scattered, in many colours | 99 ms | 127 ms | 13 ms | 250 / 200 ms |
+
+A round brush of 200 points takes 227 ms for its first dab. The slowest
+frames are those that lay a whole new leaf: most of the time goes to mixing
+the layers under it, not to the picture.

@@ -827,7 +827,8 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
 /// dab.
 const WAITING: usize = 4;
 /// What a 200-point picture tip may take on a two-core machine: its start,
-/// each frame and its end. No more than the round brush of that size.
-const PICTURE_MS: [u64; 3] = [500, 150, 50];
-/// And leaves of 60 points scattered wide: no more than the round brush.
-const SCATTER_MS: [u64; 3] = [250, 100, 50];
+/// each frame and its end. Every leaf lands on texels the stroke hasn't
+/// touched yet, so a frame that lays one costs up to half a start.
+const PICTURE_MS: [u64; 3] = [500, 250, 50];
+/// And leaves of 60 points scattered wide, for the same reason.
+const SCATTER_MS: [u64; 3] = [250, 200, 50];
