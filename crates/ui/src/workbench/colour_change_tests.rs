@@ -121,12 +121,34 @@ fn a_new_one_goes_over_the_chosen_layer_and_changes_nothing_yet() {
     let mut lowest = after;
     lowest.layers.rotate_right(1);
     give(&mut harness, lowest);
-    harness.get_by_label("Layer Colour change").click();
-    harness.run();
+    press(&mut harness, "Layer Colour change");
     let said = "There is nothing under it to change yet: drag it above the layers it should \
                 change.";
     assert!(harness.query_by_label(said).is_some());
     harness.state_mut().workbench.document_mut().undo();
+}
+
+/// In a low panel its settings would lie out of sight, under the layer's
+/// name, opacity and mask. Choosing it leaves the list where it is.
+#[test]
+fn its_settings_come_into_sight_when_it_is_added() {
+    let mut harness = sample();
+    harness.set_size(egui::vec2(1440.0, 900.0));
+    harness.run();
+    press(&mut harness, "+ Colour change");
+    let seen = |h: &H| {
+        let paint_tab = h.get_by_label("Paint brush").rect().top();
+        let look = h.get_by_label(MIDDLE_LABEL).rect();
+        look.bottom() < paint_tab
+    };
+    assert!(seen(&harness));
+    harness.get_by_label("Layer Wood").scroll_to_me();
+    harness.run();
+    press(&mut harness, "Layer Wood");
+    let row = |h: &H| h.get_by_label("Layer Colour change").rect();
+    let before = row(&harness);
+    press(&mut harness, "Layer Colour change");
+    assert_eq!(row(&harness), before);
 }
 
 #[test]
@@ -197,8 +219,7 @@ fn the_eye_shows_before_and_after() {
     let mut harness = with_change(grey());
     let [r, g, b] = seen(&harness);
     assert!(r.abs_diff(g) <= 1 && g.abs_diff(b) <= 1);
-    harness.get_by_label("Hide Colour change").click();
-    harness.run();
+    press(&mut harness, "Hide Colour change");
     let [r, _, b] = seen(&harness);
     assert!(r > b + 40, "as painted");
 }
@@ -355,6 +376,8 @@ fn shown_alone_it_shows_what_it_changes() {
     let mut over = set(&harness);
     over.layers.push(fill("Over"));
     give(&mut harness, over);
+    harness.get_by_label("Hide Colour change").scroll_to_me();
+    harness.run();
     harness
         .get_by_label("Hide Colour change")
         .click_modifiers(Modifiers::ALT);

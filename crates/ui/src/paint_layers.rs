@@ -134,6 +134,9 @@ pub(crate) struct PaintLayersPanel {
     /// The Colour change layer that waits for a colour to change, picked on
     /// the model: its material and path. What lies under it is picked.
     pub(crate) picks_under: Option<(String, LayerPath)>,
+    /// A Colour change layer was just added: its settings are brought into
+    /// sight.
+    change_added: bool,
     /// How tall the buttons under the list were last frame (they wrap onto
     /// more lines in a narrow panel), to share out the rest of the height.
     footer_height: f32,
@@ -621,6 +624,10 @@ impl PaintLayersPanel {
                         ctx.request_repaint();
                     }
                     if let Some(path) = choose {
+                        let before = doc.scene().paint().set(material);
+                        let added = before.map_or(0, |b| b.layer_count()) < set.layer_count();
+                        let chosen = set.layer(&path).and_then(Layer::colour_change);
+                        self.change_added = added && chosen.is_some();
                         // A new painted mask is chosen at once, to paint
                         // on: told from the layers themselves, not the
                         // undo label (a review found that fragile).
@@ -958,7 +965,18 @@ impl PaintLayersPanel {
                 path,
                 id: egui::Id::new(("colour_change", material, path)),
             };
+            let top = ui.cursor().top();
             let did = change_rows::show(ui, &mut settings, &about, &mut self.dragging);
+            // Just added, what it does is what is looked for: in a low panel
+            // it would lie below the layer's name, opacity and mask. (Not
+            // when it is chosen: the list stays under the mouse.)
+            if std::mem::take(&mut self.change_added) {
+                let bottom = ui.cursor().top();
+                if bottom > ui.clip_rect().bottom() {
+                    let rows = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=bottom);
+                    ui.scroll_to_rect(rows, Some(egui::Align::Min));
+                }
+            }
             if change_rows::picks_from_under(ui.ctx(), about.id) {
                 self.picks_under = Some((material.to_string(), path.to_vec()));
             }
