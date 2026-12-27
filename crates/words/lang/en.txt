@@ -5101,6 +5101,7 @@ The object was
 The object's own axes: X mirrors left and right, Y front and back, Z top and bottom, across the faint red planes in the viewport.
 The old painting can still be laid on the model as it is now, each place taking the paint nearest to it.
 The one colour that marks what's active: the current mode, the chosen option, the selection.
+The other shapes painted on this texture were packed along, so that all keep their paint. Ctrl + Z takes it back.
 The outline as you drew it.
 The outline's colour: near black reads as ink
 The outline's colour; with Limit to a palette, the palette's closest.

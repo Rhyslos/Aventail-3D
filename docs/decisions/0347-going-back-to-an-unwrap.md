@@ -23,6 +23,10 @@ He also asked that the paint stays with its pieces whatever is done to the unwra
 - **An object that came to the texture later** isn't in the old painting. It gets a material of its own with a copy of today's painting, so it looks as it does now.
 - The work runs on another thread with a **Stop**, like every long command (0330).
 
+**Shapes that share a painted texture**
+
+- **Shapes sharing a painted texture stay beside each other.** Unwrap, Unfold, Pack and Auto-unwrap lay the selected shapes out over the whole texture. Where that would now lie over the painted pieces of another shape with the same material, all shapes with that material are packed side by side in the same undo step (`Workbench::do_beside_others`), and the status bar says so. Before, the other shape's paint was lost under it. Shapes that lay over each other already (a trim sheet, copies on purpose) are left alone, and so are textures without paint.
+
 **What couldn't be kept is said** in the status bar after paint moves (`paint::follow::Unkept`):
 
 - pieces laid over each other want different paint in one place: "Some paint couldn't be kept";
@@ -34,6 +38,6 @@ Both name Unwrap History, which has it as it was.
 
 ## Consequences
 
-- A test paints a pattern in every kind of layer on two shapes with one texture, changes the unwrap in every way there is, and compares the model's look: 39 ways, each undone again texel for texel. Where a way can't keep the paint (pieces projected or stacked onto each other), the test checks that the app says so.
+- A test paints a pattern in every kind of layer on two shapes with one texture, changes the unwrap in every way there is, and compares the model's look: 42 ways, each undone again texel for texel. Where a way can't keep the paint (pieces projected or stacked onto each other), the test checks that the app says so.
 - Fill layers made from a material graph lie by the texture square, not by the pieces: their pattern is made again on the new unwrap.
 - Maps baked in the Bake window are only known while the project is open.

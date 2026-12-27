@@ -302,6 +302,19 @@ const WAYS: &[Way] = &[
         w.uv_settings.straighten_strips = true;
         unwrap_with(w, UnwrapWay::Automatic);
     }),
+    ("unwrap one of the two", |w, [first, _]| {
+        w.document_mut().set_selection([first]);
+        unwrap_with(w, UnwrapWay::KeepShapes);
+    }),
+    ("pack one of the two", |w, [_, second]| {
+        w.document_mut().set_selection([second]);
+        w.uv_settings.padding = 4;
+        w.run_pack();
+    }),
+    ("auto-unwrap one of the two", |w, [first, _]| {
+        w.document_mut().set_selection([first]);
+        w.run_auto_unwrap();
+    }),
     ("unfold across", |w, _| {
         w.run_uv_tool(UvTool::Unfold(scene::UnfoldAxis::Across))
     }),

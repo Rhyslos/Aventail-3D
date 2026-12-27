@@ -800,7 +800,7 @@ impl Workbench {
         let done = match fix {
             Fix::Pack => {
                 let shapes = sharing(self);
-                self.pack_shapes(shapes, true, Some(key))
+                self.pack_shapes(shapes, true, Some(key), None)
             }
             fix => {
                 let Some(mesh) = self.document.scene().evaluated(problem.id).map(|e| e.mesh) else {
@@ -815,7 +815,7 @@ impl Workbench {
                 // step.
                 if done && first_uvs {
                     let shapes = sharing(self);
-                    self.pack_shapes(shapes, true, Some(key));
+                    self.pack_shapes(shapes, true, Some(key), None);
                 }
                 done
             }
