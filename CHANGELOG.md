@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **Go back to this** asks what to bring back: only the unwrap, with today's paint on its pieces, or the old painting too. How it is now is kept first, and one undo takes it all back.
   - On a model you've changed since, polygons that are still the same go back, and those made since are moved aside and never show the wrong paint.
   - Snapshots in your projects are versions you keep now. Nothing is lost.
+  - **Unwrapping or packing one of several shapes on a painted texture** no longer lays it over the others' paint: they are packed along, side by side, and all look as they did.
   - **The status bar says when paint couldn't be kept** (pieces laid over each other), or got softer (pieces much smaller on the texture).
   - **Baked maps that no longer fit the unwrap say so**, with a **Bake again** button.
   - Projects are saved in file format 120; older projects open as before.

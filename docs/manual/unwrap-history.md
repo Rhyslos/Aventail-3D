@@ -39,9 +39,9 @@ Either way it's one step: `Ctrl + Z` takes all of it back.
 
 ### Your paint stays with its pieces
 
-You don't need to go back to keep your paint. Whenever pieces move on the texture, their paint moves with them, on every layer and mask, and the model looks the same. The status bar tells you when something couldn't be kept:
+You don't need to go back to keep your paint. Whenever pieces move on the texture, their paint moves with them, on every layer and mask, and the model looks the same. Several objects on one painted texture stay side by side: when you unwrap or pack one of them and it would lie over the others, they are all packed along. The status bar tells you when something couldn't be kept:
 
-- **Pieces lie over each other** and had different paint: there's only one picture under both, so both show the same. Lay them apart, or go back.
+- **Pieces lie over each other** (projected, stitched or moved onto one another) and had different paint: there's only one picture under both, so both show the same. Lay them apart, or go back.
 - **Pieces are much smaller on the texture** than before: fine paint on them is softer, since there are fewer [texels](concepts.md#uvs-and-texturing) for it.
 
 If you baked maps before, they no longer fit when the unwrap changes. A note in the panel, and in Paint layers, has a **Bake again** button.

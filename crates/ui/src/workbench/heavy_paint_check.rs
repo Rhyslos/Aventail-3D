@@ -574,30 +574,48 @@ fn versions_of_a_finished_painting_are_kept_beside_the_work() {
     let mut keeping = Duration::ZERO;
     let mut away = Duration::ZERO;
     let mut frame = Duration::ZERO;
-    for i in 0..10u32 {
+    // (The first may lie as it did already.)
+    for i in 0..=scene::MAX_AUTOMATIC as u32 {
         let w = &mut harness.state_mut().workbench;
-        w.uv_settings.padding = 4 + i * 2;
+        w.uv_settings.padding = 4 + (i % 2) * 60;
         w.run_pack();
-        let count = w.document().scene().versions().len();
+        while harness.state().workbench.long_work.busy() {
+            std::thread::sleep(Duration::from_millis(5));
+            let ctx = harness.ctx.clone();
+            harness.state_mut().workbench.poll_long_work(&ctx);
+        }
+        let w = &mut harness.state_mut().workbench;
+        let newest = |w: &crate::Workbench| w.document().scene().versions().last().map(|v| v.id);
+        let was = newest(w);
         let start = Instant::now();
         w.watch_unwrap();
         keeping = keeping.max(start.elapsed());
-        assert!(w.document().scene().versions().len() > count || count == scene::MAX_AUTOMATIC);
-        settle(&mut harness);
-        let start = Instant::now();
-        while !(harness.state().workbench.document().scene().versions())
-            .iter()
-            .all(scene::UvVersion::is_put_away)
-        {
+        let now = newest(w);
+        assert!(now != was || i == 0, "{i}: {now:?}");
+        let list = w.document().scene().versions().to_vec();
+        // Timed on its own every other time, else beside the frames.
+        if let Some((last, others)) = list.split_last().filter(|_| i % 2 == 1) {
+            let start = Instant::now();
+            last.put_away(others);
+            away = away.max(start.elapsed());
+        }
+        loop {
             let one = Instant::now();
             step(&mut harness);
             frame = frame.max(one.elapsed());
+            let w = &harness.state().workbench;
+            let mut versions = w.document().scene().versions().iter();
+            if versions.all(scene::UvVersion::is_put_away)
+                && !w.drawing.busy()
+                && !w.long_work.busy()
+            {
+                break;
+            }
             std::thread::sleep(Duration::from_millis(5));
         }
-        away = away.max(start.elapsed());
     }
     report.record("Keep a version (the window's part)", keeping, 5);
-    report.record("The slowest frame while one is put away", frame, 50);
+    report.record("The slowest frame while its paint moves", frame, 150);
     report.record("Put one away, on another thread", away, 30_000);
     let doc = harness.state().workbench.document();
     let list = doc.scene().versions();

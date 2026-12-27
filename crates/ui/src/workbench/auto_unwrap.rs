@@ -196,7 +196,7 @@ impl Workbench {
     /// Runs the chosen steps on every selected object as one undo step,
     /// in a new edit layer, and opens the window listing them.
     pub(crate) fn run_auto_unwrap(&mut self) {
-        self.do_away(tr(AUTO_UNWRAP_LABEL), |w| {
+        self.do_beside_others(tr(AUTO_UNWRAP_LABEL), |w| {
             w.auto_unwrap_at(None);
         });
     }
@@ -393,7 +393,7 @@ impl Workbench {
             }
             AutoStep::Pack => {
                 let shapes = self.own_shapes();
-                if self.pack_shapes(shapes, true, Some(key)) {
+                if self.pack_shapes(shapes, true, Some(key), None) {
                     if self.uv_settings.auto_steps.density {
                         self.keep_packed_density(label, key);
                     }

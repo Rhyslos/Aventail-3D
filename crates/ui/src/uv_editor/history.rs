@@ -62,6 +62,8 @@ pub(crate) struct HistoryPanel {
     pictures: Pictures,
     /// How many bytes the versions take, and what that was worked out for.
     taken: Option<((u64, usize), usize)>,
+    /// How tall the part under the list was last.
+    below: f32,
 }
 
 /// Where a small picture comes from: a version, or the unwrap at a
@@ -209,9 +211,16 @@ impl UvEditor {
         {
             self.history.ask(HistoryAsk::BakeAgain);
         }
-        self.chosen(ui, doc);
+        // The list first, so that its rows stay where they are when one is
+        // clicked; what can be done with it below, with the room it took
+        // last.
+        let room = ui.available_height();
+        let list = (room - self.history.below - 12.0).max(room * 0.3);
+        self.list(ui, doc, list);
         ui.separator();
-        self.list(ui, doc);
+        let top = ui.cursor().top();
+        self.chosen(ui, doc);
+        self.history.below = ui.min_rect().bottom() - top;
     }
 
     /// What is looked at, and what can be done with it.
@@ -306,8 +315,8 @@ impl UvEditor {
         }
     }
 
-    /// The list: Now, then the versions, newest first.
-    fn list(&mut self, ui: &mut Ui, doc: &Document) {
+    /// The list: Now, then the versions, newest first, in `height` at most.
+    fn list(&mut self, ui: &mut Ui, doc: &Document, height: f32) {
         let versions = doc.scene().versions();
         self.make_pictures(ui.ctx(), doc);
         let looking = self.history.looking_at();
@@ -315,7 +324,8 @@ impl UvEditor {
         let now = seconds_now();
         egui::ScrollArea::vertical()
             .id_salt("unwrap history list")
-            .auto_shrink([false, false])
+            .auto_shrink([false, true])
+            .max_height(height)
             .show(ui, |ui| {
                 let row = Row {
                     id: None,
