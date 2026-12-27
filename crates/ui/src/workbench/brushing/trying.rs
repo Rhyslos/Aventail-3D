@@ -4,8 +4,7 @@
 //! there is nothing to undo. What is then laid is that very paint.
 //!
 //! The painting is done on a thread of its own, and a frame waits a moment
-//! for it ([`PATIENCE`]). (How much of it that is enough for isn't measured
-//! yet.)
+//! for it ([`PATIENCE`]) before it shows the last one instead.
 
 use super::lines::Straight;
 use super::{BrushSession, Workbench};
