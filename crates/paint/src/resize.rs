@@ -11,12 +11,13 @@
 //! rest of the layer is resized as a picture, texel by texel, so a resize
 //! never shows what wasn't there ([decision 0335](../../../docs/decisions/0335-paint-is-never-lost.md)).
 
-use crate::brush::{Brush, BrushKind, Laying};
+use crate::brush::{Brush, BrushKind};
 use crate::coverage::Coverage;
+use crate::fill::FillBy;
 use crate::follow::Shape;
 use crate::image::{Image, TILE, TILE_BYTES};
 use crate::reading::{Place, average, covered_by, sample};
-use crate::set::{Content, DabRecord, Layer, StrokeRecord, TextureSet};
+use crate::set::{Content, FillRecord, Layer, StrokeRecord, TextureSet};
 use crate::stroke::{Dab, DabJob, StrokeCanvas, Target, View};
 use glam::{Mat4, Vec2, Vec3};
 use std::sync::Arc;
@@ -40,6 +41,8 @@ pub fn resized(set: &TextureSet, size: u32, shapes: &[Shape<'_>]) -> Option<Text
         shapes,
         cover: covered_by(shapes, *was),
     };
+    // Each stroke is painted twice: at the old size and at the new.
+    mesh::watch::expect(layers.iter().map(strokes_on).sum::<usize>() * 2);
     Some(TextureSet {
         size: empty.size,
         layers: layers
@@ -49,6 +52,13 @@ pub fn resized(set: &TextureSet, size: u32, shapes: &[Shape<'_>]) -> Option<Text
         realism: *realism,
         glow_strength: *glow_strength,
     })
+}
+
+/// How many strokes `layer` and what is in it keep.
+fn strokes_on(layer: &Layer) -> usize {
+    let mask = layer.mask.as_ref().map_or(0, |m| m.strokes.len());
+    let children = layer.children().into_iter().flatten().map(strokes_on);
+    layer.strokes.len() + mask + children.sum::<usize>()
 }
 
 /// What a set is resized to, and what it lies on.
@@ -89,6 +99,9 @@ impl To<'_> {
     fn image(&self, image: &Image, strokes: &[Arc<StrokeRecord>]) -> Option<Image> {
         if image.size() == self.size {
             return Some(image.clone());
+        }
+        if mesh::watch::stopped() {
+            return None;
         }
         let cover = self.cover.as_ref().filter(|c| c.size() == image.size());
         let again = self.painted_again(image, strokes);
@@ -272,10 +285,17 @@ fn differ(p: &[u8], q: &[u8]) -> bool {
 
 /// `strokes` painted on an empty image `size` pixels across, on `shape`;
 /// `None` if one of them can't be painted again (projection, clone,
-/// smudge, blur, blend and hue shift depend on more than is kept).
+/// smudge, blur, blend and hue shift depend on more than is kept), or when
+/// told to stop.
 pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> Option<Image> {
     let mut image = Image::new(size)?;
-    for stroke in strokes {
+    // What a fill of the whole material covered doesn't show any more.
+    let first = strokes.iter().rposition(|s| covers_all(s, shape));
+    for stroke in &strokes[first.unwrap_or(0)..] {
+        // (Nobody waits for the rest: Stop, or another change since.)
+        if mesh::watch::stopped() {
+            return None;
+        }
         if !matches!(stroke.kind, BrushKind::Paint | BrushKind::Erase) {
             return None;
         }
@@ -307,30 +327,40 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
             };
             crate::fill::fill_triangles(&mut canvas, shape.surface, &area, &full);
         }
-        for ((seed, gone), dab) in stroke.seeds().zip(stroke.gone()).zip(&stroke.dabs) {
-            repaint_dab(
-                &mut canvas,
-                shape,
-                (brush, stroke.laying),
-                dab,
-                (seed, gone),
-            );
-        }
+        repaint_dabs(&mut canvas, shape, brush, stroke);
         image = canvas.image().clone();
+        mesh::watch::step(1);
     }
     Some(image)
 }
 
-/// One kept dab painted again.
-fn repaint_dab(
-    canvas: &mut StrokeCanvas,
-    shape: &Shape<'_>,
-    (brush, laying): (Brush, Laying),
-    dab: &DabRecord,
-    (seed, gone): (u32, f32),
-) {
+/// Whether `stroke` filled the whole material of `shape` with an opaque
+/// colour: everything painted before is under it.
+fn covers_all(stroke: &StrokeRecord, shape: &Shape<'_>) -> bool {
+    let whole = |fill: &FillRecord| {
+        fill.by == FillBy::Material
+            && (shape.surface.triangles().iter())
+                .any(|t| t.face == fill.face && shape.slots.contains(&t.slot))
+    };
+    stroke.kind == BrushKind::Paint && stroke.color[3] == 255 && stroke.fills.iter().any(whole)
+}
+
+/// A stroke's kept dabs painted again: those on the shape together, shared
+/// out over the processor's cores.
+fn repaint_dabs(canvas: &mut StrokeCanvas, shape: &Shape<'_>, brush: Brush, stroke: &StrokeRecord) {
     let size = canvas.image().size() as f32;
-    if let Some(uv) = dab.flat_uv() {
+    let mut on_shape = Vec::new();
+    for ((seed, gone), dab) in stroke.seeds().zip(stroke.gone()).zip(&stroke.dabs) {
+        let Some(uv) = dab.flat_uv() else {
+            // Seen straight on from the way the camera was, one point a
+            // unit.
+            let reach = (dab.radius * 4.0).max(1.0);
+            let view = flat_view(dab.at, dab.toward, reach, dab.mirrored);
+            if let Some((screen, _)) = view.screen(dab.at) {
+                on_shape.push((view, screen, dab, (seed, gone)));
+            }
+            continue;
+        };
         let centre = Vec2::new(uv.x * size, (1.0 - uv.y) * size);
         let radius = dab.radius * size;
         let brush = Brush { radius, ..brush };
@@ -345,43 +375,38 @@ fn repaint_dab(
             gone,
         };
         crate::flat::paint_flat_dab(canvas, shape.surface, shape.slots, &brush, &dab);
-        return;
     }
-    // Seen straight on from the way the camera was, one point a unit.
-    let reach = (dab.radius * 4.0).max(1.0);
-    let view = flat_view(dab.at, dab.toward, reach, dab.mirrored);
-    let Some((screen, _)) = view.screen(dab.at) else {
-        return;
-    };
-    let brush = Brush {
-        radius: dab.radius,
-        ..brush
-    };
-    let job = DabJob {
-        target: Target {
-            surface: shape.surface,
-            slots: shape.slots,
-            model: Mat4::IDENTITY,
-            view: &view,
-            depth: None,
-        },
-        brush,
-        dab: Dab {
-            screen,
-            world: dab.at,
-            radius: dab.radius,
-            world_radius: dab.radius,
-            strength: dab.strength,
-            angle: 0.0,
-            way: dab.way,
-            seed,
-            lean: dab.lean,
-            mirrored: dab.mirrored,
-            gone,
-        },
-        laying,
-    };
-    crate::stroke::paint_dabs(canvas, &[job]);
+    let jobs: Vec<DabJob<'_>> = on_shape
+        .iter()
+        .map(|(view, screen, dab, (seed, gone))| DabJob {
+            target: Target {
+                surface: shape.surface,
+                slots: shape.slots,
+                model: Mat4::IDENTITY,
+                view,
+                depth: None,
+            },
+            brush: Brush {
+                radius: dab.radius,
+                ..brush
+            },
+            dab: Dab {
+                screen: *screen,
+                world: dab.at,
+                radius: dab.radius,
+                world_radius: dab.radius,
+                strength: dab.strength,
+                angle: 0.0,
+                way: dab.way,
+                seed: *seed,
+                lean: dab.lean,
+                mirrored: dab.mirrored,
+                gone: *gone,
+            },
+            laying: stroke.laying,
+        })
+        .collect();
+    crate::stroke::paint_dabs(canvas, &jobs);
 }
 
 /// An orthographic view looking at `at` from along `toward`, one screen

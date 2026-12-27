@@ -675,6 +675,10 @@ fn damaged_remembered_settings_fall_back_safely() {
     // Nothing, or a part, gives the standard for the rest.
     let empty: ExportSettings = ron::from_str("()").unwrap();
     assert_eq!(empty, ExportSettings::default());
+    assert_eq!(empty.choice().padding, 16, "decision 0339's standard");
+    // Padding kept from before stays: 8 may have been chosen.
+    let kept: ExportSettings = ron::from_str("(padding: 8)").unwrap();
+    assert_eq!(kept.choice().padding, 8);
     let part: ExportSettings = ron::from_str("(preset: Some(Solis))").unwrap();
     assert_eq!(part.choice().preset, Some(ExportPreset::Solis));
     // A preset's own settings win over settings that disagree with it.

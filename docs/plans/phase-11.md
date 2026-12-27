@@ -67,6 +67,7 @@ The project lead asked for a review and overhaul of the painter: how the brushes
 | 1 | Even strokes: paint laid along the surface | [0333](../decisions/0333-even-strokes.md) | 117 |
 | 2 | True colours, and no lost paint | [0334](../decisions/0334-paint-has-one-colour-everywhere.md), [0335](../decisions/0335-paint-is-never-lost.md), [0336](../decisions/0336-what-stands-in-front-blocks-the-brush.md) | 117, unchanged |
 | 3 | Strokes that follow the hand | [0337](../decisions/0337-strokes-follow-the-hand.md) | 118 |
+| 3b | Quick strokes, big paintings | [0338](../decisions/0338-quick-strokes-big-paintings.md), [0339](../decisions/0339-more-padding-in-exports.md) | none |
 
 **Choices to review** (made by Claude; each is easy to change):
 

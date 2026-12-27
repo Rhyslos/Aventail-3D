@@ -1159,6 +1159,7 @@ Couldn't show them: {}.
 Couldn't size to the kit grid: {}.
 Couldn't snap: {}.
 Couldn't split that off: {}.
+Couldn't take it out: {}.
 Couldn't take it: {}.
 Couldn't take the alpha {} out: {}.
 Couldn't take the graph back: {}.
@@ -3455,6 +3456,7 @@ Paint layer list
 Paint layer opacity
 Paint layers
 Paint mode
+Paint nothing uses
 Paint on
 Paint on a Painted box
 Paint on a shape with UVs: drag onto one and the stroke starts there.
@@ -3480,6 +3482,7 @@ Paint vertex colours
 Paint with this picture (the projection brush)
 Painted
 Painted at {} pixels across ({} of {} squares hold paint).
+Painted for objects you have deleted, or for a material no object has any more. It stays in the project so that undoing brings it back, and giving an object a material of that name shows it again.
 Painted highlight
 Painting on a Painted box: brush bigger
 Painting on a Painted box: brush smaller
@@ -4748,6 +4751,7 @@ Take back the last step
 Take back the stroke under way, else leave Sculpt mode
 Take back what you allowed: it's asked again when it next runs
 Take it off the command palette
+Take it out
 Take it out of this project (Ctrl + Z puts it back)
 Take its key away
 Take its picture again
@@ -4758,6 +4762,7 @@ Take out of its group
 Take out of the selection, with a click or drag (the standard keys)
 Take out of this project
 Take out of your alphas
+Take out unused paint
 Take paint away from what is clicked instead of filling it
 Take points, edges or polygons away
 Take the graph back from {}
@@ -4777,6 +4782,7 @@ Take this edit out. The edits after it are made again without it (Ctrl + Z bring
 Take this edit out; the edits after it are made again without it
 Take this level's change away: the modifier is as the model has it
 Take this modifier away (Ctrl + Z brings it back)
+Take this paint out of the project, to make its file smaller. Ctrl + Z brings it back
 Take this slider off the box
 Take this stamp off the box (undo puts it back)
 Take this tag off
@@ -5237,6 +5243,7 @@ Too big for the graphics card to draw: {}. Something simpler stands in its place
 Too few points to sculpt: a brush only moves the points a shape has. Remesh (Ctrl + R) gives it an even surface of many.
 Too small: past {} million polygons remeshing is refused. Make the voxel size bigger.
 Took a new picture of it.
+Took out the paint of {}. Ctrl + Z brings it back.
 Took the alpha {} out of your alphas.
 Took {} out of your library.
 Took “{}” of {} {}.
@@ -6645,6 +6652,7 @@ two of its own boxes share an id
 two variations share an id, or one's id is out of range
 two wires go into one plug
 typing and closing windows
+under 0.1 MB
 undo memory
 units
 unlocked
@@ -6700,6 +6708,7 @@ zoom fit
 {} Its backup copies are kept.
 {} KB
 {} LOD{}
+{} MB
 {} On Linux, install the missing library with your package manager (for example libxkbcommon-x11-0 and mesa-vulkan-drivers on Ubuntu).
 {} Stopped.
 {} The app closes when it's done.

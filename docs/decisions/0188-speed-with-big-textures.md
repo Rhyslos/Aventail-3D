@@ -1,6 +1,6 @@
 # 0188. Speed with big textures
 
-- **Status:** Accepted
+- **Status:** Accepted; since [0338](0338-quick-strokes-big-paintings.md) tiles are mixed in fractions, and what lies under a layer is kept for the last 768 only
 - **Date:** 2026-10-28
 
 ## Problem

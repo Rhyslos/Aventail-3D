@@ -3,7 +3,8 @@
 //! ([decision 0337](../../../../docs/decisions/0337-strokes-follow-the-hand.md)).
 
 use super::*;
-use crate::{Alignment, PaintSurface, Tip};
+use crate::set::DabRecord;
+use crate::{Alignment, Laying, PaintSurface, Tip};
 use mesh::PrimitiveKind;
 
 /// A stroke round a shape's side, with dabs flat in the UV Editor after.

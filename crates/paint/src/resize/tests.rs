@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::fill::FillBy;
+use crate::set::DabRecord;
 use crate::set::FillRecord;
 use crate::surface::PaintSurface;
 use mesh::PrimitiveKind;
@@ -411,4 +412,53 @@ fn pieces_resized_as_a_picture_stay_whole_at_their_edges() {
             }
         }
     }
+}
+
+/// The painter's review (R14): what a fill of the whole material covered
+/// was painted again under it, and a layer blurred before one couldn't be.
+#[test]
+fn what_a_whole_fill_covered_is_left_out() {
+    let surface = PaintSurface::of(&mesh::PrimitiveKind::Cube.standard().mesh());
+    let shape = shape(&surface);
+    let dab = DabRecord::flat(Vec2::new(0.5, 0.5), 0.05, 1.0);
+    let fill = |by, colour: [u8; 4]| {
+        let fill = FillRecord { face: 0, by };
+        Arc::new(StrokeRecord {
+            color: colour,
+            ..(*stroke(BrushKind::Paint, vec![], vec![fill])).clone()
+        })
+    };
+    let under = stroke(BrushKind::Paint, vec![dab], vec![]);
+    let blur = stroke(BrushKind::Blur, vec![dab], vec![]);
+    let whole = fill(FillBy::Material, [10, 200, 60, 255]);
+    let over = stroke(
+        BrushKind::Paint,
+        vec![DabRecord::flat(Vec2::new(0.3, 0.4), 0.05, 1.0)],
+        vec![],
+    );
+    let all = |strokes: &[Arc<StrokeRecord>]| repaint(strokes, 256, &shape);
+    let short = all(&[Arc::clone(&whole), Arc::clone(&over)]).unwrap();
+    let long = all(&[Arc::clone(&under), blur.clone(), whole, over.clone()]).unwrap();
+    assert!(short == long);
+    // Not one that shows what is under it, nor one of a single polygon.
+    assert!(all(&[blur.clone(), fill(FillBy::Material, [10, 200, 60, 90])]).is_none());
+    assert!(all(&[blur, fill(FillBy::Polygon, [10, 200, 60, 255]), over]).is_none());
+}
+
+/// Stop asked between strokes ends it (R14: it worked on to the end).
+#[test]
+fn told_to_stop_it_stops() {
+    let surface = PaintSurface::of(&mesh::PrimitiveKind::Cube.standard().mesh());
+    let shape = shape(&surface);
+    let dab = DabRecord::flat(Vec2::new(0.5, 0.5), 0.05, 1.0);
+    let strokes = vec![stroke(BrushKind::Paint, vec![dab], vec![]); 50];
+    let mut set = TextureSet::new(256).unwrap();
+    set.layers = vec![painted_layer(strokes.clone(), 256, &surface)];
+    let watch = Arc::new(mesh::watch::Watch::default());
+    watch.stop();
+    mesh::watch::watched(&watch, || {
+        assert!(repaint(&strokes, 256, &shape).is_none());
+        assert!(resized(&set, 512, &[shape]).is_none());
+    });
+    assert!(resized(&set, 512, &[shape]).is_some());
 }

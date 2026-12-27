@@ -1550,6 +1550,30 @@ impl Scene {
             .unwrap_or_else(|| base.to_string())
     }
 
+    /// The materials that are painted and that no object has: what is left
+    /// of objects deleted, or of a material taken off its objects. Their
+    /// paint stays, as undo brings the objects back.
+    pub fn unused_paint(&self) -> Vec<String> {
+        let mut unused: std::collections::BTreeSet<String> = self
+            .paint
+            .sets()
+            .map(|(name, _)| name.to_string())
+            .collect();
+        for (id, _) in self.walk() {
+            if unused.is_empty() {
+                break;
+            }
+            // (A group has no surface to show a material on.)
+            if (self.object(id)).is_some_and(|o| matches!(o.kind, crate::ObjectKind::Group)) {
+                continue;
+            }
+            for material in self.material_list(id) {
+                unused.remove(&material.name);
+            }
+        }
+        unused.into_iter().collect()
+    }
+
     /// `base`, or `base` numbered ("Sphere 2"), as a material name no
     /// object's materials use and no texture set has.
     pub fn unused_material_name(&self, base: &str) -> String {

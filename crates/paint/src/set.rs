@@ -137,6 +137,12 @@ pub struct StrokeRecord {
     pub seed: u32,
 }
 
+// Its numbers are real ones ([`StrokeRecord::is_valid`]), so it equals
+// itself. Saying so lets shared strokes be told the same without comparing
+// their dabs: a long project has a million, compared several times a frame
+// (the painter's review, R11).
+impl Eq for StrokeRecord {}
+
 impl StrokeRecord {
     /// The number of each of its dabs, for the tips that scatter: mirror
     /// painting's other dab has its own dab's, so the two sides match.
@@ -240,6 +246,14 @@ pub struct Layer {
     pub stencil: bool,
 }
 
+/// Whether `strokes` are valid, those that were there `before` taken for it.
+fn strokes_valid(strokes: &[Arc<StrokeRecord>], before: Option<&[Arc<StrokeRecord>]>) -> bool {
+    strokes.iter().enumerate().all(|(i, stroke)| {
+        let there = before.and_then(|b| b.get(i));
+        there.is_some_and(|b| Arc::ptr_eq(b, stroke)) || stroke.is_valid()
+    })
+}
+
 impl Layer {
     /// A visible paint layer called `name` holding `image`, fully opaque.
     pub fn paint(name: impl Into<String>, image: Image) -> Self {
@@ -338,10 +352,15 @@ impl Layer {
     /// Whether its numbers are real and in range and its name is
     /// reasonable (its layers too, for a group).
     pub fn is_valid(&self) -> bool {
+        self.is_valid_after(None)
+    }
+
+    /// [`Self::is_valid`] for a layer that was `before`, which was.
+    fn is_valid_after(&self, before: Option<&Layer>) -> bool {
         self.opacity.is_finite()
             && (0.0..=1.0).contains(&self.opacity)
             && self.name.chars().count() <= MAX_NAME
-            && self.strokes.iter().all(|s| s.is_valid())
+            && strokes_valid(&self.strokes, before.map(|b| &b.strokes[..]))
             && self.gradient.as_ref().is_none_or(crate::Gradient::is_valid)
             && self.lighting.as_ref().is_none_or(crate::Lighting::is_valid)
             && self
@@ -364,12 +383,16 @@ impl Layer {
             .filter(|m| **m)
             .count()
                 <= 1
-            && self
-                .children()
-                .is_none_or(|c| c.iter().all(Layer::is_valid))
+            && self.children().is_none_or(|c| {
+                let before = before.and_then(Layer::children);
+                c.iter()
+                    .enumerate()
+                    .all(|(i, l)| l.is_valid_after(before.and_then(|b| b.get(i))))
+            })
             && channels_fit(self)
             && self.mask.as_ref().is_none_or(|m| {
-                m.strokes.iter().all(|s| s.is_valid())
+                let before = before.and_then(|b| b.mask.as_ref());
+                strokes_valid(&m.strokes, before.map(|b| &b.strokes[..]))
                     && m.smart.as_ref().is_none_or(crate::SmartMask::is_valid)
             })
     }
@@ -496,6 +519,12 @@ impl TextureSet {
     /// Whether it is sound: a size in range, not too many layers or
     /// groups too deep, each valid and with images of the set's size.
     pub fn is_valid(&self) -> bool {
+        self.is_valid_after(None)
+    }
+
+    /// [`Self::is_valid`] for a set that was `before`, which was: the
+    /// strokes it shares with that one aren't looked through again.
+    pub fn is_valid_after(&self, before: Option<&TextureSet>) -> bool {
         if !(self.glow_strength.is_finite()
             && (1.0..=MAX_GLOW_STRENGTH).contains(&self.glow_strength))
         {
@@ -511,8 +540,9 @@ impl TextureSet {
         }
         crate::image::SIZES.contains(&self.size)
             && self.layers.iter().map(Layer::count).sum::<usize>() <= MAX_LAYERS
-            && self.layers.iter().all(|layer| {
-                layer.is_valid() && layer.depth() < MAX_DEPTH && sized(layer, self.size)
+            && self.layers.iter().enumerate().all(|(i, layer)| {
+                let before = before.and_then(|b| b.layers.get(i));
+                layer.is_valid_after(before) && layer.depth() < MAX_DEPTH && sized(layer, self.size)
             })
     }
 

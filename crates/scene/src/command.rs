@@ -1873,7 +1873,11 @@ impl Run<'_> {
                 if material.trim().is_empty() {
                     return Err(SceneError::EmptyName);
                 }
-                if set.as_ref().is_some_and(|s| !s.is_valid()) {
+                // (Against the set as it is, whose strokes were checked: a
+                // long project has too many to look through on every move
+                // of the brush.)
+                let now = self.scene.paint().set(material).map(|s| &**s);
+                if set.as_ref().is_some_and(|s| !s.is_valid_after(now)) {
                     return Err(SceneError::Paint(text!(
                         "a texture set's size or layers are out of range"
                     )));
