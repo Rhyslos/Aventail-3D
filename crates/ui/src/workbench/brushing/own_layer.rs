@@ -9,7 +9,7 @@ use paint::{Image, Layer, LayerPath, StrokeRecord, TextureSet};
 use std::sync::Arc;
 
 /// The layer a stroke paints on.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) struct OwnLayer {
     /// Where it is among the set's layers.
     path: LayerPath,
@@ -46,6 +46,11 @@ impl OwnLayer {
             left: image,
             new,
         }
+    }
+
+    /// Where the layer was when last looked for.
+    pub(super) fn path(&self) -> &LayerPath {
+        &self.path
     }
 
     /// Where the layer is in `set`, as it is now: where it was, or where
@@ -111,6 +116,7 @@ impl BrushSession {
                 (Some(mask), true) => &mut mask.strokes,
                 _ => &mut layer.strokes,
             };
+            strokes.extend(self.finished.iter().cloned().map(Arc::new));
             strokes.push(Arc::new(self.record.clone()));
         }
         Some(set)

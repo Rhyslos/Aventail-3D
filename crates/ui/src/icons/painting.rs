@@ -120,6 +120,45 @@ pub(super) fn draw(pen: &mut Pen, icon: Icon) {
             );
             pen.stroke(&[(12.0, 3.0), (12.0, 21.0)], false, Ink::Dashed);
         }
+        Icon::PaintShapes => {
+            // A filled square, and a ring over its corner.
+            pen.shape(
+                &[(3.5, 3.5), (15.0, 3.5), (15.0, 15.0), (3.5, 15.0)],
+                Paint::Solid,
+            );
+            pen.ellipse((15.5, 15.5), (5.5, 5.5));
+        }
+        Icon::PaintRectangle => {
+            pen.polygon(&[(3.0, 6.0), (21.0, 6.0), (21.0, 18.0), (3.0, 18.0)]);
+        }
+        Icon::PaintEllipse => pen.ellipse((12.0, 12.0), (9.0, 7.0)),
+        Icon::PaintPolygon => {
+            // Its corners marked.
+            let corners = [(4.0, 9.0), (13.0, 4.0), (20.0, 12.0), (15.0, 20.0), (6.0, 18.0)];
+            pen.polygon(&corners);
+            for corner in corners {
+                pen.disc(corner, 1.8, Paint::Solid);
+            }
+        }
+        Icon::PaintLasso => {
+            // A freehand loop, its rope's end hanging.
+            pen.polygon(&[
+                (4.0, 9.0),
+                (6.5, 5.5),
+                (11.5, 4.0),
+                (17.0, 4.8),
+                (20.5, 8.0),
+                (19.5, 11.8),
+                (15.0, 14.0),
+                (9.5, 14.0),
+                (5.5, 12.4),
+            ]);
+            pen.stroke(
+                &[(8.0, 13.8), (7.0, 17.0), (9.0, 19.0), (7.5, 21.5)],
+                false,
+                Ink::Line,
+            );
+        }
         Icon::PaintBlend => {
             // Two rounds of paint, one toned and one not, solid where they
             // run into each other.

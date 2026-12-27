@@ -395,7 +395,10 @@ impl PanelViewer<'_> {
             // paint a colour have.
             let brush = &mut attributes.brush;
             if brush.tool == crate::attributes::PaintTool::Seams
-                || (brush.tool != crate::attributes::PaintTool::Fill
+                || (!matches!(
+                    brush.tool,
+                    crate::attributes::PaintTool::Fill | crate::attributes::PaintTool::Shapes
+                )
                     && brush.brush.kind != paint::BrushKind::Paint)
             {
                 brush.tool = crate::attributes::PaintTool::Brush;

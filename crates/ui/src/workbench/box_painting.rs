@@ -283,7 +283,7 @@ impl Workbench {
         let settings = self.attributes.brush;
         let mut kind = settings.brush.kind;
         if (settings.tool == PaintTool::Fill && !settings.bucket)
-            || settings.tool == PaintTool::Seams
+            || matches!(settings.tool, PaintTool::Seams | PaintTool::Shapes)
         {
             self.note = Some(tr(NOT_ON_A_PAINTING).to_string());
             return;

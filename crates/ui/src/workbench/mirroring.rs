@@ -31,10 +31,17 @@ pub(super) struct ModelMirror {
 impl ModelMirror {
     /// The other side of a stroke painted on `surface` (placed by
     /// `model`) through `view`, reflected across the object's `axis`.
-    pub(super) fn new(axis: MirrorAxis, surface: &PaintSurface, model: Mat4, view: &View) -> Self {
+    /// `reach` is the box of the view it may paint in.
+    pub(super) fn new(
+        axis: MirrorAxis,
+        surface: &PaintSurface,
+        model: Mat4,
+        view: &View,
+        reach: (Vec2, Vec2),
+    ) -> Self {
         let reflect = axis.reflection();
         let view = reflected_view(view, model * reflect * model.inverse());
-        let depth = DepthMap::of(surface, model, &view);
+        let depth = DepthMap::reaching(surface, model, &view, &[], reach);
         Self {
             reflect,
             view,

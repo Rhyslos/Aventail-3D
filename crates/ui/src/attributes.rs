@@ -37,6 +37,7 @@ mod quadify_rows;
 mod scatter_rows;
 mod script_rows;
 mod seam_section;
+pub(crate) mod shape_rows;
 mod shell_rows;
 pub(crate) mod stepper;
 mod struts_rows;
@@ -69,6 +70,7 @@ pub(crate) use lods_pointer::OPEN_LEVELS;
 use mesh_check::{MeshChecker, mesh_section};
 use object_rows::{collision_row, heading, primitive_of, smoothing_row};
 use scene::{Command, Document, EditId, Grouping, ObjectId, ObjectKind, Primitive};
+pub(crate) use shape_rows::{ShapeAsk, ShapeKind, ShapeLays, ShapeSettings};
 pub(crate) use tool_section::{BevelLook, GrooveLook, HardAngle, JoinLook, LoopLook};
 // The tests reach these through `crate::attributes::`, as when they were
 // defined here.
@@ -190,6 +192,10 @@ pub(crate) struct AttributesPanel {
     /// workbench each frame (decision 0293): its material and the layer's
     /// state.
     pub(crate) seam_tool: (String, crate::paint_layers::seam_rows::SeamView),
+    /// Whether a shape waits to be laid, set by the workbench, and what its
+    /// buttons asked.
+    pub(crate) shape_waits: bool,
+    pub(crate) shape_asked: Option<ShapeAsk>,
     /// What the Blend seams section asked for, for the workbench.
     pub(crate) seam_asked: Option<crate::paint_layers::seam_rows::SeamAsk>,
     /// Whether the Blend seams section's width is being dragged or typed.

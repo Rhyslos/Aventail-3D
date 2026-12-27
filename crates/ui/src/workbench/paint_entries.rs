@@ -18,6 +18,8 @@ use crate::text::tr;
 pub(crate) enum PaintEntry {
     /// A paint tool, as in the tool row.
     Tool(PaintToolButton),
+    /// The Shapes tool, drawing this.
+    Shape(crate::attributes::ShapeKind),
     /// Mirror painting on or off (L).
     Mirror,
     /// Smoothing on or off (D).
@@ -40,11 +42,12 @@ pub(crate) enum PaintEntry {
 }
 
 /// The paint tools, without those the other modes have too.
-const TOOLS: [PaintToolButton; 10] = [
+const TOOLS: [PaintToolButton; 11] = [
     PaintToolButton::Brush,
     PaintToolButton::Eraser,
     PaintToolButton::Projection,
     PaintToolButton::PolygonFill,
+    PaintToolButton::Shapes,
     PaintToolButton::Smudge,
     PaintToolButton::Blur,
     PaintToolButton::Clone,
@@ -105,6 +108,15 @@ impl Workbench {
                 PaintEntry::Tool(tool),
             );
             keys.push((at, key.trim_end_matches(')').to_string()));
+        }
+        for kind in crate::attributes::ShapeKind::ALL {
+            add(
+                &crate::trf!("Paint shape: {}", kind.name()),
+                page,
+                kind.help(),
+                tr("shapes box square circle line plank rivet panel badge paint tool"),
+                PaintEntry::Shape(kind),
+            );
         }
         let at = add(
             tr("Mirror painting"),
@@ -256,6 +268,12 @@ impl Workbench {
             PaintEntry::Tool(tool) => {
                 let mut hands = self.paint_hands();
                 tool.choose(&mut self.attributes.brush, &mut hands);
+                self.set_paint_hands(hands);
+            }
+            PaintEntry::Shape(kind) => {
+                let mut hands = self.paint_hands();
+                PaintToolButton::Shapes.choose(&mut self.attributes.brush, &mut hands);
+                self.attributes.brush.shape.kind = kind;
                 self.set_paint_hands(hands);
             }
             PaintEntry::Mirror => {
