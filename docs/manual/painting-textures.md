@@ -282,22 +282,23 @@ Click on the model, or inside a piece in the UV Editor. Drag to fill each part y
 Like layers in Photoshop or Substance Painter, layers let you keep parts of the painting apart: a base colour, shading on top, details on top of that. You can change or hide one without touching the others. The **Paint layers** panel (at the top right of the Paint layout) shows the layers of one material's texture set, **top first**, as paint programs list them.
 
 - **Material:** which material's layers are shown: the selected objects' materials. Painting on a material shows its layers.
-- **The list:** each layer on a row with its **eye** (click to hide or show it; `Alt` + click to [show only that layer](#showing-only-one-layer)); a **small picture** of what it holds (what's painted on it, over a dark checker where it's clear; a fill's colour; stacked squares for a group, with an arrow before them to open or close it); its **mask's picture** beside it if it has one (white shows the layer, black hides it); its **name**, with **what kind** of layer it is under it (Paint, Fill, Gradient, Group, and "mask", "clipped" or "locked" when it is so); and on the right its **blend mode** over its **opacity**. The pictures change as you paint, so you can find a layer at a glance, as in Photoshop or Substance Painter. Layers inside a group are indented, and **↳** marks a clipped layer. **Click a layer to choose it:** the brush paints on the chosen layer. **Drag a layer** to [move it](#moving-layers).
+- **The list:** each layer on a row with its **eye** (click to hide or show it; `Alt` + click to [show only that layer](#showing-only-one-layer)); a **small picture** of what it holds (what's painted on it, over a dark checker where it's clear; a fill's colour; stacked squares for a group, with an arrow before them to open or close it); its **mask's picture** beside it if it has one (white shows the layer, black hides it); its **name**, with **what kind** of layer it is under it (Paint, Fill, Gradient, Colour change, Group, and "mask", "clipped" or "locked" when it is so); and on the right its **blend mode** over its **opacity**. The pictures change as you paint, so you can find a layer at a glance, as in Photoshop or Substance Painter. Layers inside a group are indented, and **↳** marks a clipped layer. **Click a layer to choose it:** the brush paints on the chosen layer. **Drag a layer** to [move it](#moving-layers).
 - **Name, Opacity, Blend, Clip to the layer below, Lock see-through part** (paint layers), **Mask** and (for a fill) **Colour**, under the list, change the chosen layer. They sit under it so that choosing a layer never moves the list under your mouse.
 
-Under the list are the three buttons you use most, **+ Paint**, **+ Fill** and **+ Group**, and **···** with the rest: the other kinds of layer (+ Gradient, + Light and shade, + Edge highlight, + Material, + Dirt, + Wear, + Rust, + Graph fill and + Picture…), what you can do to the chosen layer (show only it, move, copy, merge, group, delete), the **Realism channels** switch and the **Presets**. Keeping the rarer ones in one menu leaves the panel short, so the list and the brush's settings both fit on the screen. The menu opens beside the panel, so you see the list change. An entry you can't use now is greyed; point at it to read why. All of it is in [command search](command-search.md) too: press `Space` and type *edge highlight* or *smart mask*. The layer list and the chosen layer's settings under it scroll separately: a long list scrolls in its own box (up to about half the panel), and the settings have the rest of the panel, so tuning a sun, gradient or mask doesn't push the list away. When the panel is too short for both (a smaller screen, or the panel dragged smaller), the whole panel scrolls as one instead, so every setting can still be reached: scroll down past the list to the chosen layer's settings. A layer name too long for its row ends in "…"; point at the row to read all of it.
+Under the list are the three buttons you use most, **+ Paint**, **+ Fill** and **+ Group**, and **···** with the rest: the other kinds of layer (+ Gradient, + Light and shade, + Edge highlight, + Material, + Colour change, + Dirt, + Wear, + Rust, + Graph fill and + Picture…), what you can do to the chosen layer (show only it, move, copy, merge, group, delete), the **Realism channels** switch and the **Presets**. Keeping the rarer ones in one menu leaves the panel short, so the list and the brush's settings both fit on the screen. The menu opens beside the panel, so you see the list change. An entry you can't use now is greyed; point at it to read why. All of it is in [command search](command-search.md) too: press `Space` and type *edge highlight* or *smart mask*. The layer list and the chosen layer's settings under it scroll separately: a long list scrolls in its own box (up to about half the panel), and the settings have the rest of the panel, so tuning a sun, gradient or mask doesn't push the list away. When the panel is too short for both (a smaller screen, or the panel dragged smaller), the whole panel scrolls as one instead, so every setting can still be reached: scroll down past the list to the chosen layer's settings. A layer name too long for its row ends in "…"; point at the row to read all of it.
 
 | Button | What it does |
 |---|---|
 | **+ Paint** | A new, empty paint layer above the chosen one. |
 | **+ Fill** | A **fill layer** above the chosen one: one colour over the whole texture. On its own it covers everything; clip it to the layer below to colour only what that layer covers, or give it a [mask](#masks). |
 | **+ Group** | A new empty group above the chosen layer. Drag layers onto it to put them in. |
+| **+ Colour change** (in ···) | A layer that changes the colours under it: warmer, stronger, darker, or one colour into another. See [Changing colours at the end](#changing-colours-at-the-end). |
 | **+ Picture…** (in ···) | Brings in a picture file as a new layer above the chosen one, stretched over the whole texture. See [Bringing in a picture](#bringing-in-a-picture). |
 | **Show only this layer** (in ···) | Hides the others for now. See [Showing only one layer](#showing-only-one-layer). |
 | **Up**, **Down** (in ···) | Move the chosen layer one place: past the one beside it, into an open group, or out of its own. The menu stays open, so you can click again. |
 | **Duplicate** (in ···) | A copy of the chosen layer just above it. |
 | **Copy to material** (in ···) | A copy on top of another material's layers, for the same look on a sword's blade and its hilt. Paint and painted masks land at the same places of the texture, so they fit best where the two materials' UVs are alike; gradients, smart masks and other made layers are made again on that material's shapes. |
-| **Merge down** (in ···) | Mixes the chosen layer into the one under it, as you see them, into one paint layer. The result can't be split again (Ctrl + Z can undo it). It's greyed out where one layer couldn't look the same: when the layer under it is hidden, clipped or a group, or a layer clipped above them would change. |
+| **Merge down** (in ···) | Mixes the chosen layer into the one under it, as you see them, into one paint layer. The result can't be split again (Ctrl + Z can undo it). It's greyed out where one layer couldn't look the same: when the layer under it is hidden, clipped, a group or a colour change, or a layer clipped above them would change. |
 | **Group** / **Ungroup** (in ···) | Puts the chosen layer in a new group, or takes a group's layers out and removes the group. |
 | **Delete** (in ···, or the `Delete` key) | Removes the chosen layer; with its mask chosen, the mask first. A material keeps at least one paint layer. The key never deletes the model on this page. |
 
@@ -493,6 +494,39 @@ The mask is made from its settings on the shape, so it stays right as you keep m
 **Why edges and cavities?** They come from the shape's [curvature](concepts.md#uvs-and-texturing): where the surface turns outward (an edge that gets knocked) or inward (a crease that collects dirt). They follow the model's [smoothing](concepts.md#shading-and-normals): the edges between the sides of a smooth cylinder or sphere aren't edges here (unless sharper than 60°), so you don't get stripes down a round shape, while its rims and any hard edges are. On a very low-poly shape the bands are wide and soft; a [bevel](bevel.md) on the edges you want worn gives a crisper result.
 
 **Ready-made dirt, wear and rust.** With the [realism channels](#realism-channels) on, the panel's **···** menu has **+ Dirt**, **+ Wear** and **+ Rust** (greyed without them, as they lay roughness and metal): each a fill layer of the usual colour, roughness and metal (rough dark grime; bare, shiny metal; rough orange-brown rust) shown through its smart mask. Put **+ Wear** above the paint it should wear through. Change any of it in the layer's settings.
+
+### Changing colours at the end
+
+A **Colour change** layer changes the colours of what lies under it, and never the paint itself. It's for the last day: all the wood a little warmer, the shadows deeper, the red cloth blue after all. Hide it with its eye and your painting is as you painted it.
+
+1. Choose the layer to put it above (the top one, to change everything). Click **···**, then **+ Colour change**. Nothing looks different yet: everything stands in the middle.
+2. Under **Look**, choose one to start from (**Warmer**, **Cooler**, **Stronger**, **Faded**, **Darker shadows** or **Night**), or go straight to the sliders. A look only sets the sliders, so you can go on from there.
+3. Click its **eye** to compare before and after. Its **Opacity** says how much of it you want.
+
+**What it changes** stands in a line above its settings:
+
+- **Every layer under it,** if it isn't clipped. In a group, those under it in that group.
+- **One layer only:** put it right above that layer and tick **Clip to the layer below**.
+- **Only in some places:** give it a [mask](#masks). A smart mask works too: Darker shadows with a **Cavities** mask deepens the creases alone.
+
+| Slider | What it does |
+|---|---|
+| **Hue** | Turns every colour round the colour wheel. 180° is the opposite colour. |
+| **Saturation** | Stronger or weaker colours. -100% is grey. |
+| **Lightness** | Lighter or darker. Black and white stay. |
+| **Contrast** | Light and dark further apart, or closer together. |
+| **Warmth** | Towards orange, or towards blue under 0, as light as before. |
+| **Dark parts**, **Light parts** | Only the dark, or only the light parts, lighter or darker. |
+
+**All to the middle** puts every slider back to 0. The sliders never make two shades into one, so your brushwork stays even at their ends. Small numbers do a lot: 10 to 20% is often enough.
+
+**One colour becomes another.** Click **+ Pick on the model**, then click the colour on the model or in the UV Editor. A pair of colours appears with a colour picker: choose what it should become. Its lighter and darker shades go along, so folds stay folds. **How near** says how alike a colour has to be to go along: raise it if some shades stay behind, lower it if something else changes too. A layer can change four colours; click a pair's colours to change them, or **×** to leave that colour as it was.
+
+**Dark to light becomes these colours** repaints the whole range: the darkest parts take the first colour, the lightest the last. Use it for a sepia look, a sunset, or to pull a painting of many colours into one scheme. Lower the layer's opacity to let the old colours through.
+
+**Painting under one:** the brush lays the colour you choose, and the Colour change makes it look different on the model. The Paint tab shows both, and the status bar says so at your first stroke. `P` picks the colour you see. To paint with the colour as it is, hide the Colour change while you paint, or paint on a layer above it.
+
+It changes colour and nothing else: with the [realism channels](#realism-channels), roughness, metal, glow and height stay as they are. Where nothing is painted, the material's own colour shows, unchanged.
 
 ### Edge highlights
 
@@ -780,6 +814,7 @@ The app never takes paint out by itself.
 | **Paint on** (the Paint tab) | **Texture** (standard): the brush paints the material's texture. **Vertex colours**: it paints the colours on the shape's polygon corners. |
 | **Lock see-through part** (Paint layers, a paint layer's settings) | Strokes change the colours of what is painted on the layer, and nothing else. |
 | **+ Material** (Paint layers, in ···) | A material layer: brushed metal, wood, stone or a paint coat, laid on from three sides, made again as the shape changes. |
+| **+ Colour change** (Paint layers, in ···) | A layer that changes the colours under it, or of the layer it's clipped to: sliders, one colour into another, a run of colours, ready looks. |
 | **Realism channels** (Paint layers, in ···) | Paint roughness, metal and glow besides the colour; the brush, fill tool and fill layers get their rows. |
 | **Roughness**, **Metal**, **Glow** (the Paint tab; fill layers) | Whether each is painted (or changed by the fill layer), and its value. |
 | **Turn the light** (Paint preview → Realistic) | Turns the realistic preview's sun round the model, 0–360°. Remembered. |
@@ -809,6 +844,8 @@ The app never takes paint out by itself.
 - **Problem:** the picture is squashed or repeats oddly. **Why:** it was stretched to a square texture, or the UVs don't fill the square the way the picture expects. **Fix:** use a square picture painted for these UVs, or change the UVs.
 - **Problem:** the eraser does nothing, and the status bar says *Nothing to erase here*. **Why:** the chosen layer is a fill or a layer made from its settings (a gradient, light and shade, a material): there's no painted paint on it to take away. **Fix:** choose a paint layer; to see less of a fill, lower its opacity or paint its mask.
 - **Problem:** my strokes don't show. **Why:** the chosen layer is at 0% opacity, clipped to an empty layer, or under an opaque layer. **Fix:** check its opacity and ↳ mark in the Paint layers panel, or drag it up.
+- **Problem:** my paint has another colour than the brush. **Why:** a [Colour change](#changing-colours-at-the-end) layer lies over the layer you paint on, or it has a blend mode. **Fix:** hide the Colour change with its eye to see the paint as it is, or paint on a layer above it.
+- **Problem:** a Colour change does nothing. **Why:** its sliders are in the middle, nothing is painted under it, or it's clipped to a layer that's hidden or empty. **Fix:** read the line above its settings, which says what it changes. The colour of a material without paint is in Attributes → Materials.
 - **Problem:** the status bar says *Nothing painted* and that a layer is hidden. **Why:** the brush would paint where you can't see it: the layer's eye (or its group's) is off, or only one other layer is shown. **Fix:** click its eye, or **Show all** under the list; or choose the layer you see.
 - **Problem:** the status bar says *Nothing changed: this layer has no paint there*. **Why:** its see-through part is locked, and the stroke met no paint. **Fix:** untick **Lock see-through part** in the layer's settings, or stroke over what is painted.
 - **Problem:** the mirrored paint lands in the wrong place. **Why:** the object's pivot isn't on its middle line, or the axis is the wrong one. **Fix:** move the pivot to the middle ([Pivots](pivots.md)), or choose another axis beside **Mirror**.

@@ -2132,6 +2132,8 @@ mod layer_alone_tests;
 #[cfg(test)]
 mod layer_dragging_tests;
 #[cfg(test)]
+mod colour_change_tests;
+#[cfg(test)]
 mod layer_lock_tests;
 #[cfg(test)]
 mod layer_menu_tests;

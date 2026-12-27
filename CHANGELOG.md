@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Colour change layers** (the texture painter's overhaul, milestone 6; [decision 0348](docs/decisions/0348-colour-change-layers.md)): change the colours of a painting at the end without painting over anything. In Paint layers, **···** → **+ Colour change**.
+  - It works on every layer under it, or, clipped, only on the layer below. A mask says where, its opacity how much, its eye shows before and after.
+  - **Sliders** for hue, saturation, lightness, contrast, warmth, dark parts and light parts. Shades never run together into flat patches, and a hue doesn't change with the light.
+  - **One colour becomes another:** pick a colour on the model and choose what it should be. Its lighter and darker shades go along.
+  - **Dark to light becomes a run of colours** you choose: sepia, a sunset, one scheme over everything.
+  - **Ready looks** to start from: Warmer, Cooler, Stronger, Faded, Darker shadows and Night.
+  - It changes colour only: roughness, metal, glow and height stay as painted.
+  - Paint under one is laid in the colour you chose. The Paint tab shows what it will look like, and the status bar says so.
+  - Projects are saved in file format 121; older projects open as before.
+
 ### Changed
 
 - **Unwrap History, in place of the Snapshots menu** (the texture painter's overhaul, milestone 5; decisions [0346](docs/decisions/0346-unwrap-history.md) and [0347](docs/decisions/0347-going-back-to-an-unwrap.md)):
