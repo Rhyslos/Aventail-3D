@@ -73,8 +73,8 @@ pub(super) fn works_on(set: &TextureSet, path: &[usize]) -> String {
     };
     let at = |index: usize| [group, &[index]].concat();
     if set.layer(path).is_some_and(|l| l.clipped) {
-        let under = (0..*index).rev().map(at);
-        let base = { under }.find(|p| set.layer(p).is_some_and(|l| !l.clipped));
+        let mut under = (0..*index).rev().map(at);
+        let base = under.find(|p| set.layer(p).is_some_and(|l| !l.clipped));
         return match base {
             Some(base) => crate::trf!("Changes the colours of {} only.", name(&base)),
             None => tr("Clipped, but there is no layer under it to change.").to_string(),
