@@ -319,7 +319,10 @@ fn swap_rows(
     };
     let full = change.swaps.len() >= MAX_SWAPS;
     if ui
-        .add_enabled(!full, egui::Button::selectable(waits, words))
+        .add_enabled(
+            !full,
+            egui::Button::selectable(waits, words).frame_when_inactive(true),
+        )
         .on_hover_text(tr(
             "Then click the colour on the model or in the UV Editor, and choose what it becomes",
         ))

@@ -468,8 +468,10 @@ fn a_colour_change_shows_at_once_on_a_big_painting() {
         choose_layer(&mut harness, at);
         settle(&mut harness);
         harness.get_by_label("Warmth").scroll_to_me();
-        step(&mut harness);
-        step(&mut harness);
+        // (It scrolls there over some frames.)
+        for _ in 0..40 {
+            step(&mut harness);
+        }
         let row = harness.get_by_label("Warmth").rect().center().y;
         let bar = harness
             .query_all_by_role(Role::Slider)
@@ -495,6 +497,10 @@ fn a_colour_change_shows_at_once_on_a_big_painting() {
         assert!(warmth(&harness) > 0.2, "{}", warmth(&harness));
         report.once(what[1], 1_500, || settle(&mut harness));
         for (eye, what) in [("Hide Warmer", what[2]), ("Show Warmer", what[3])] {
+            harness.get_by_label(eye).scroll_to_me();
+            for _ in 0..40 {
+                step(&mut harness);
+            }
             let at = harness.get_by_label(eye).rect().center();
             pointer(&mut harness, at, None, Modifiers::NONE);
             step(&mut harness);
