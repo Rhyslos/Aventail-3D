@@ -1479,8 +1479,7 @@ impl Workbench {
                 None => {
                     self.note = Some(
                         tr(
-                            "Choose a picture to project first: Attributes → Projection → \
-                            Picture…",
+                            "Choose a picture to project first: Picture…, at the top of the Paint tab.",
                         )
                         .to_string(),
                     );

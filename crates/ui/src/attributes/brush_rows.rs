@@ -572,13 +572,22 @@ impl AttributesPanel {
 
     /// The round brush's settings, in folding sections as the mockup has
     /// them (decision 0228): Tip, Lays down, Pen and smoothing, Symmetry
-    /// and trim, Paint through and effects, and the keys.
+    /// and trim, Hidden parts, and the keys. An effect brush's own settings
+    /// come first of all.
     fn round_brush_section(&mut self, ui: &mut Ui) {
         // Size, flow, hardness, spacing and mirror are on the floating
         // brush bar when it shows (decision 0213).
         let bar = self.brush_bar_shown;
         let realism = self.realism && self.brush.paint_on == PaintOn::Texture;
         section(ui, kind_name(self.brush.brush.kind));
+        // An effect brush's own settings first: Projection's picture was in
+        // a closed section at the bottom, and nobody found it (decision
+        // 0344).
+        let own = self.brush.brush.kind;
+        if own.is_effect() || own == BrushKind::Projection {
+            self.effect_rows(ui);
+            ui.add_space(4.0);
+        }
         let tip_aside = tip_name(self.brush.brush.tip).to_string();
         {
             let from_texture = &mut self.vertex_from_texture;
@@ -675,16 +684,12 @@ impl AttributesPanel {
         self.pen_rows(ui);
         self.symmetry_rows(ui);
         let through = self.brush.brush.through;
-        let effects_aside = match (through, kind.is_effect() || kind == BrushKind::Projection) {
-            (true, _) => tr("paints through"),
-            (false, true) => kind_name(kind),
-            (false, false) => "",
-        };
+        let aside = if through { tr("on") } else { tr("off") };
         fold(
             ui,
             "through",
-            crate::text!("Paint through and effects"),
-            effects_aside,
+            crate::text!("Hidden parts"),
+            aside,
             false,
             |ui| {
                 ui.horizontal(|ui| {
@@ -695,7 +700,6 @@ impl AttributesPanel {
                     );
                     ui.checkbox(&mut self.brush.brush.through, "");
                 });
-                self.effect_rows(ui);
             },
         );
         self.brush.brush = self.brush.brush.clamped();

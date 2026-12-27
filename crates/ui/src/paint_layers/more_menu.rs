@@ -337,9 +337,7 @@ impl LayerOp {
                  layer under it must be a single layer (not a group), shown and not clipped, \
                  and no layer may be clipped to this one"
             ),
-            Self::Duplicate
-                if set.layer_count() + layer.count() > paint::set::MAX_LAYERS =>
-            {
+            Self::Duplicate if set.layer_count() + layer.count() > paint::set::MAX_LAYERS => {
                 crate::text!("The material has as many layers as it can hold")
             }
             Self::Group if !room => {
@@ -440,8 +438,7 @@ impl PaintLayersPanel {
             }
             // It stays open for Up and Down, to go on moving; the others
             // close it themselves.
-            let stays =
-                MenuConfig::new().close_behavior(PopupCloseBehavior::CloseOnClickOutside);
+            let stays = MenuConfig::new().close_behavior(PopupCloseBehavior::CloseOnClickOutside);
             let (button, _) = MenuButton::new(tr(MORE_LABEL)).config(stays).ui(ui, |ui| {
                 asked = self.more_menu(ui, parts, out);
             });
@@ -577,6 +574,28 @@ impl PaintLayersPanel {
     ) {
         let alone = self.alone.is_some();
         self.search_change(ctx, doc, note, |set, active| op.change(set, active?, alone));
+    }
+
+    /// Locks the chosen layer's see-through part, or unlocks it (command
+    /// search).
+    pub(crate) fn toggle_lock(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &mut scene::Document,
+        note: &mut Option<String>,
+    ) {
+        self.search_change(ctx, doc, note, |set, active| {
+            let mut set = set.clone();
+            let layer = set.layer_mut(active?)?;
+            layer.locked = !layer.locked;
+            Some(Change::Set {
+                set,
+                label: super::LOCK_STEP,
+                key: None,
+                choose: None,
+                remake: false,
+            })
+        });
     }
 
     fn search_change(

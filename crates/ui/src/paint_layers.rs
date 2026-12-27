@@ -17,7 +17,7 @@ pub(crate) mod channel_rows;
 mod copying;
 mod dragging;
 pub(crate) mod graph_rows;
-mod mask_row;
+pub(crate) mod mask_row;
 pub(crate) mod more_menu;
 pub(crate) mod own_texture;
 pub(crate) mod presets;
@@ -585,7 +585,13 @@ impl PaintLayersPanel {
                     let mask = self.mask && set.layer(&path).is_some_and(|l| l.mask.is_some());
                     self.choose(material, path.clone(), mask);
                     self.scroll_to = Some(path);
-                    put_set(doc, material, set, (crate::text!("Move a paint layer"), None), note);
+                    put_set(
+                        doc,
+                        material,
+                        set,
+                        (crate::text!("Move a paint layer"), None),
+                        note,
+                    );
                 }
                 Change::CopyTo(path, to) => self.copy_layer(doc, (material, &path), &to, note),
                 Change::Set {
@@ -817,7 +823,7 @@ impl PaintLayersPanel {
                         ))
                         .changed()
                     {
-                        label = Some((crate::text!("Lock a layer's see-through part"), None));
+                        label = Some((LOCK_STEP, None));
                     }
                     ui.end_row();
                 }
@@ -1052,6 +1058,9 @@ const GLOW_KEY: u64 = 1 << 57;
 fn blends_listed() -> impl Iterator<Item = (usize, Blend)> {
     (Blend::LISTED.into_iter()).flat_map(|alike| alike.iter().copied().enumerate())
 }
+
+/// The undo step of locking a layer, or unlocking it.
+const LOCK_STEP: &str = crate::text!("Lock a layer's see-through part");
 
 /// The switch that locks a paint layer's see-through part (decision 0342).
 pub(crate) const LOCK_LABEL: &str = crate::text!("Lock see-through part");

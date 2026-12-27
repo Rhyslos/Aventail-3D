@@ -1948,6 +1948,7 @@ mod paint_aware_tests;
 mod paint_bakes;
 #[cfg(test)]
 mod paint_bar_tests;
+pub(crate) mod paint_entries;
 mod paint_following;
 mod paint_gradients;
 mod paint_graphs;
@@ -2120,6 +2121,14 @@ mod displace_tests;
 mod id_clash_tests;
 #[cfg(test)]
 mod lattice_tests;
+#[cfg(test)]
+mod layer_alone_tests;
+#[cfg(test)]
+mod layer_dragging_tests;
+#[cfg(test)]
+mod layer_lock_tests;
+#[cfg(test)]
+mod layer_menu_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]

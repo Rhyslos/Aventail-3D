@@ -133,7 +133,9 @@ impl PaintLayersPanel {
         rows: &[RowAt],
     ) -> Option<(LayerPath, LayerSpot)> {
         let dragged = self.dragged.as_ref()?;
-        let gone = set.layer(&dragged.path).is_none_or(|l| l.name != dragged.name);
+        let gone = set
+            .layer(&dragged.path)
+            .is_none_or(|l| l.name != dragged.name);
         if gone {
             self.dragged = None;
             return None;
@@ -163,10 +165,11 @@ impl PaintLayersPanel {
         let into_itself = landing
             .as_ref()
             .is_none_or(|l| l.spot.group.starts_with(&dragged.path));
-        ui.ctx().set_cursor_icon(match can.is_none() && into_itself {
-            true => CursorIcon::NoDrop,
-            false => CursorIcon::Grabbing,
-        });
+        ui.ctx()
+            .set_cursor_icon(match can.is_none() && into_itself {
+                true => CursorIcon::NoDrop,
+                false => CursorIcon::Grabbing,
+            });
         dim(ui, rows, &dragged.path);
         if let Some(landing) = can {
             show_landing(ui, rows, landing);
@@ -202,7 +205,10 @@ fn show_landing(ui: &Ui, rows: &[RowAt], landing: &Landing) {
     if let (Some(y), Some(row)) = (landing.line, rows.first()) {
         // Within what is seen of the list, at its very ends too.
         let seen = ui.clip_rect();
-        let y = y.clamp(seen.top() + 2.0, (seen.bottom() - 2.0).max(seen.top() + 2.0));
+        let y = y.clamp(
+            seen.top() + 2.0,
+            (seen.bottom() - 2.0).max(seen.top() + 2.0),
+        );
         let left = row.rect.left() + indent(landing.spot.group.len());
         painter.hline((left + 3.0)..=row.rect.right(), y, stroke);
         painter.circle(egui::pos2(left, y), 3.0, theme::PANEL, stroke);

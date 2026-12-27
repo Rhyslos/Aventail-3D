@@ -10,6 +10,7 @@
 //! with the app (decision 0337).
 
 use crate::attributes::BrushSettings;
+use crate::icons::Icon;
 use crate::pen::Curve;
 use crate::text::tr;
 use crate::theme;
@@ -240,6 +241,21 @@ pub(crate) fn built_in() -> Vec<BrushPreset> {
         BrushPreset::effect(tr("Clone"), BrushKind::Clone, 0.6, 1.0),
         BrushPreset::effect(tr("Seam blend"), BrushKind::SeamBlend, 0.5, 1.0),
     ]
+}
+
+/// The picture of a brush that changes what is painted, the same as its
+/// tool's where it has one; `None` for one that lays paint.
+fn effect_icon(kind: BrushKind) -> Option<Icon> {
+    Some(match kind {
+        BrushKind::Paint | BrushKind::Erase => return None,
+        BrushKind::Smudge => Icon::PaintSmudge,
+        BrushKind::Blend => Icon::PaintBlend,
+        BrushKind::Blur => Icon::PaintBlur,
+        BrushKind::HueShift => Icon::PaintHueShift,
+        BrushKind::Projection => Icon::PaintProjection,
+        BrushKind::Clone => Icon::PaintClone,
+        BrushKind::SeamBlend => Icon::PaintSeams,
+    })
 }
 
 /// Which brushes the bar shows.
@@ -529,13 +545,21 @@ impl BrushBar {
                 .id()
         });
         let hardness = preset.hardness;
+        let effect = effect_icon(preset.kind());
         crate::shelf_cards::card(
             ui,
             &preset.name,
             crate::trf!("{} {}", tr("Brush"), preset.name),
             chosen,
-            |painter, rect| match texture {
-                Some(id) => {
+            |painter, rect| match (effect, texture) {
+                // A brush that changes what is painted: what it does tells
+                // more than its tip, which is round for nearly all.
+                (Some(icon), _) => {
+                    let side = rect.width() * 0.62;
+                    let at = Rect::from_center_size(rect.center(), egui::Vec2::splat(side));
+                    crate::icons::paint(painter, at, icon, theme::TEXT_STRONG);
+                }
+                (None, Some(id)) => {
                     painter.image(
                         id,
                         rect,
@@ -543,7 +567,7 @@ impl BrushBar {
                         Color32::WHITE,
                     );
                 }
-                None => {
+                (None, None) => {
                     crate::paint_bar::dab(painter, rect.center(), rect.width() * 0.36, hardness)
                 }
             },

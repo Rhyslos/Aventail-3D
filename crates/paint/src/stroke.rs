@@ -427,7 +427,9 @@ impl Band<'_> {
             _ => None,
         };
         let was = self.base.pixel(x, y);
-        let Some(base) = self.under(was).filter(|_| !self.locked || brush.kind != BrushKind::Erase)
+        let Some(base) = self
+            .under(was)
+            .filter(|_| !self.locked || brush.kind != BrushKind::Erase)
         else {
             return;
         };
@@ -1432,10 +1434,10 @@ pub fn dabs_along(from: Vec2, to: Vec2, step: f32, since: &mut Option<f32>) -> V
 }
 
 #[cfg(test)]
-mod lock_tests;
-#[cfg(test)]
 mod even_tests;
 #[cfg(test)]
 mod fine_tests;
+#[cfg(test)]
+mod lock_tests;
 #[cfg(test)]
 mod tests;
