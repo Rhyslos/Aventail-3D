@@ -1,7 +1,7 @@
 //! What a stroke's camera sees of the shape, to leave hidden texels alone.
 
 use super::View;
-use crate::surface::PaintSurface;
+use crate::surface::{PaintSurface, PaintTriangle};
 use glam::{Mat4, Vec2, Vec3};
 
 /// How deep the shape is at each spot of the screen, seen from a stroke's
@@ -83,6 +83,31 @@ fn in_bands(
     });
 }
 
+/// The fewest triangles worth a thread of their own.
+const SOME_TRIANGLES: usize = 4096;
+
+/// What `work` makes of each of `parts`, in their order, each on a thread
+/// of its own when there are several.
+fn each<P: Send, T: Send>(mut parts: Vec<P>, work: &(dyn Fn(P) -> T + Sync)) -> Vec<T> {
+    let Some(last) = parts.pop() else {
+        return Vec::new();
+    };
+    std::thread::scope(|scope| {
+        let others: Vec<_> = (parts.into_iter())
+            .map(|part| scope.spawn(move || work(part)))
+            .collect();
+        let last = work(last);
+        let mut out: Vec<T> = (others.into_iter())
+            .map(|thread| match thread.join() {
+                Ok(made) => made,
+                Err(panic) => std::panic::resume_unwind(panic),
+            })
+            .collect();
+        out.push(last);
+        out
+    })
+}
+
 /// How wide one of `width` spots across `view` is in the world: for each
 /// unit of distance, and besides.
 fn spot_size(view: &View, width: f32) -> (f32, f32) {
@@ -124,14 +149,61 @@ impl DepthMap {
         // Where everything lies on the map first, then the map itself, over
         // the processor's cores (the painter's review, R9: a stroke's first
         // frame on a dense shape took a quarter of a second).
-        let mut placed: Vec<Placed> = Vec::with_capacity(surface.triangles().len());
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
         // Where the shape shows, and how far away it reaches.
         let whole = Vec2::new(width as f32 - 1.0, height as f32 - 1.0);
         let mut shows = (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY));
         let mut deepest = f32::NEG_INFINITY;
-        for t in surface.triangles() {
-            let Some(corners) = map.corners(view, t.points.map(|p| model.transform_point3(p)))
-            else {
+        let triangles = surface.triangles();
+        let some = triangles.len().div_ceil(cores).max(SOME_TRIANGLES);
+        let mut placed: Vec<Vec<Placed>> = Vec::new();
+        for (list, (lo, hi), deep) in each(triangles.chunks(some).collect(), &|part| {
+            map.own(part, model, view, whole)
+        }) {
+            placed.push(list);
+            shows = (shows.0.min(lo), shows.1.max(hi));
+            deepest = deepest.max(deep);
+        }
+        let shows = ((shows.0 - 2.0).max(Vec2::ZERO), (shows.1 + 2.0).min(whole));
+        if shows.0.cmple(shows.1).all() {
+            // (The objects shared out so that each core has as many.)
+            let shares = (0..cores.min(others.len()))
+                .map(|core| others.iter().skip(core).step_by(cores))
+                .collect();
+            placed.extend(each(shares, &|share| {
+                let mut placed = Vec::new();
+                for (mesh, model) in share {
+                    map.stand(mesh, *model, view, (shows, deepest), &mut placed);
+                }
+                placed
+            }));
+        }
+        let flat = view.flat;
+        let mut depth = std::mem::take(&mut map.depth);
+        in_bands(&mut depth, width, height, cores, &|band, first| {
+            let all = placed.iter().flatten();
+            all.for_each(|t| t.fill(band, (first, width), flat));
+        });
+        map.farthest = window_max(&depth, width, height, cores);
+        map.depth = depth;
+        map
+    }
+
+    /// Some of the painted shape's own triangles on the map, the box of
+    /// spots they lie in and how far away they reach.
+    fn own(
+        &self,
+        triangles: &[PaintTriangle],
+        model: Mat4,
+        view: &View,
+        whole: Vec2,
+    ) -> (Vec<Placed>, (Vec2, Vec2), f32) {
+        let mut placed = Vec::with_capacity(triangles.len());
+        let mut shows = (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY));
+        let mut deepest = f32::NEG_INFINITY;
+        for t in triangles {
+            let world = t.points.map(|p| model.transform_point3(p));
+            let Some(corners) = self.corners(view, world) else {
                 continue;
             };
             for (at, distance) in corners {
@@ -140,23 +212,7 @@ impl DepthMap {
             }
             placed.extend(Placed::of(corners, (Vec2::ZERO, whole)));
         }
-        let shows = ((shows.0 - 2.0).max(Vec2::ZERO), (shows.1 + 2.0).min(whole));
-        if shows.0.cmple(shows.1).all() {
-            for (mesh, model) in others {
-                map.stand(mesh, *model, view, (shows, deepest), &mut placed);
-            }
-        }
-        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-        let flat = view.flat;
-        let mut depth = std::mem::take(&mut map.depth);
-        in_bands(&mut depth, width, height, cores, &|band, first| {
-            placed
-                .iter()
-                .for_each(|t| t.fill(band, (first, width), flat));
-        });
-        map.farthest = window_max(&depth, width, height, cores);
-        map.depth = depth;
-        map
+        (placed, shows, deepest)
     }
 
     /// A triangle's corners on the map with their distances; `None` when
