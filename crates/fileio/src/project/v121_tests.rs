@@ -1,7 +1,9 @@
 //! Tests for version 121: version 120 with Colour change layers (decision
 //! 0348).
 
-use super::v120_tests::rich_document_v120;
+use super::v120_tests::{
+    rich_document_v120, same_versions, same_versions_from_another_computer,
+};
 use super::*;
 use paint::{ColourChange, ColourSwap, Content, Layer, Mask, TextureSet};
 use scene::versions::{next_id, painting};
@@ -73,36 +75,41 @@ fn painted(doc: &Document) -> Arc<TextureSet> {
     Arc::clone(doc.scene().paint().set("Default").unwrap())
 }
 
-fn is_as_saved(back: &Document) {
-    let doc = rich_document_v121();
-    assert_eq!(painted(back), painted(&doc));
+/// Checks the painting of `back` is that of `doc`, to the last texel and
+/// setting.
+fn same_painting(doc: &Document, back: &Document) {
+    assert_eq!(painted(back), painted(doc));
     let set = painted(back);
     assert_eq!(set.layers[1].colour_change(), Some(&settings()));
     assert_eq!(
         set.layers[1].mask.as_ref().unwrap().image.pixel(7, 9)[3],
         255
     );
-    let last = |doc: &Document| doc.scene().versions().last().unwrap().paint[0].clone();
-    assert_eq!(
-        last(back).paint.whole().unwrap(),
-        last(&doc).paint.whole().unwrap()
-    );
+    let last = back.scene().versions().last().unwrap().paint[0].clone();
+    let last = last.paint.whole().unwrap();
+    assert_eq!(last.layers[1].colour_change(), Some(&settings()));
 }
 
 #[test]
 fn colour_changes_survive_a_round_trip_in_the_painting_and_in_versions() {
     let doc = rich_document_v121();
     let back = from_bytes(&to_bytes(&doc).unwrap()).unwrap();
-    is_as_saved(&back);
+    same_painting(&doc, &back);
+    same_versions(&doc, &back);
     // Again, from what was opened.
-    is_as_saved(&from_bytes(&to_bytes(&back).unwrap()).unwrap());
+    let again = from_bytes(&to_bytes(&back).unwrap()).unwrap();
+    same_painting(&doc, &again);
+    same_versions(&doc, &again);
 }
 
 const SAMPLE_V121: &[u8] = include_bytes!("../../tests/data/sample-v121.avtl");
 
 #[test]
 fn a_file_saved_by_format_version_121_opens_with_its_colour_changes() {
-    is_as_saved(&from_bytes(SAMPLE_V121).expect("the version 121 sample opens"));
+    let back = from_bytes(SAMPLE_V121).expect("the version 121 sample opens");
+    let doc = rich_document_v121();
+    same_painting(&doc, &back);
+    same_versions_from_another_computer(&doc, &back);
 }
 
 #[test]

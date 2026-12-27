@@ -99,7 +99,7 @@ fn painted(doc: &Document) -> Arc<TextureSet> {
 }
 
 /// Checks `back` has the versions of `doc`, down to every texel.
-fn same_versions(doc: &Document, back: &Document) {
+pub(super) fn same_versions(doc: &Document, back: &Document) {
     let (a, b) = (doc.scene().versions(), back.scene().versions());
     assert_eq!(a, b);
     same_paintings(a, b);
@@ -119,7 +119,7 @@ fn same_paintings(a: &[UvVersion], b: &[UvVersion]) {
 /// bits of a sine may differ, and with them whether an edge right at a
 /// limit is a seam. Everything else is the same, the paintings to the
 /// last texel.
-fn same_versions_from_another_computer(doc: &Document, back: &Document) {
+pub(super) fn same_versions_from_another_computer(doc: &Document, back: &Document) {
     let (a, b) = (doc.scene().versions(), back.scene().versions());
     assert_eq!(a.len(), b.len());
     for (a, b) in a.iter().zip(b) {
