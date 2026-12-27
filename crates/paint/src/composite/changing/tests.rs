@@ -588,7 +588,7 @@ fn change_in_the_mix_speed() {
     more.layers.push(Layer::paint("Softer", grainy(2, 90)));
     println!("a layer of paint: {:.1} µs a tile", time(&more) - two);
     let look = crate::ColourLook::Stronger.on(&ColourChange::default());
-    let mut with = |what: &str, change: &dyn Fn(&mut Layer)| {
+    let with = |what: &str, change: &dyn Fn(&mut Layer)| {
         let mut set = set.clone();
         let mut layer = Layer::change("Change", look.clone());
         change(&mut layer);

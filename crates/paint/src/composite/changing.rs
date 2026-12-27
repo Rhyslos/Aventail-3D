@@ -93,10 +93,6 @@ impl MixState {
         // a layer with paint covers is in the share already.)
         let through = (self.base.as_ref()).filter(|_| input.clipped && others.is_none());
         let all = |out: Vec4, _: usize| out;
-        let theirs = |others: &'_ [Vec4]| {
-            let others = others.to_vec();
-            move |out: Vec4, i: usize| out - others[i]
-        };
         // (Each on its own, so that the usual ones ask nothing of a texel
         // that is the same for all.)
         match (through, others, input.mask.is_some()) {
@@ -110,11 +106,13 @@ impl MixState {
                 change_each(&mut self.out, all, |i| opacity * input.masked(i), becomes);
             }
             (None, Some(others), false) => {
-                change_each(&mut self.out, theirs(others), |_| opacity, becomes);
+                let theirs = |out: Vec4, i: usize| out - others[i];
+                change_each(&mut self.out, theirs, |_| opacity, becomes);
             }
             (None, Some(others), true) => {
+                let theirs = |out: Vec4, i: usize| out - others[i];
                 let strength = |i: usize| opacity * input.masked(i);
-                change_each(&mut self.out, theirs(others), strength, becomes);
+                change_each(&mut self.out, theirs, strength, becomes);
             }
         }
     }
