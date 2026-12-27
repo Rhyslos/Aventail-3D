@@ -499,6 +499,8 @@ The mask is made from its settings on the shape, so it stays right as you keep m
 
 A **Colour change** layer changes the colours of what lies under it, and never the paint itself. It's for the last day: all the wood a little warmer, the shadows deeper, the red cloth blue after all. Hide it with its eye and your painting is as you painted it.
 
+![A painted chest as it is, with only its wood warmer, with its red cloth turned blue, and with the look Night](../screenshots/2026-12-27-colour-change.png)
+
 1. Choose the layer to put it above (the top one, to change everything). Click **···**, then **+ Colour change**. Nothing looks different yet: everything stands in the middle.
 2. Under **Look**, choose one to start from (**Warmer**, **Cooler**, **Stronger**, **Faded**, **Darker shadows** or **Night**), or go straight to the sliders. A look only sets the sliders, so you can go on from there.
 3. Click its **eye** to compare before and after. Its **Opacity** says how much of it you want.
@@ -520,7 +522,7 @@ A **Colour change** layer changes the colours of what lies under it, and never t
 
 **All to the middle** puts every slider back to 0. The sliders never make two shades into one, so your brushwork stays even at their ends. Small numbers do a lot: 10 to 20% is often enough.
 
-**One colour becomes another.** Click **+ Pick on the model**, then click the colour on the model or in the UV Editor. A pair of colours appears with a colour picker: choose what it should become. Its lighter and darker shades go along, so folds stay folds. **How near** says how alike a colour has to be to go along: raise it if some shades stay behind, lower it if something else changes too. A layer can change four colours; click a pair's colours to change them, or **×** to leave that colour as it was.
+**One colour becomes another.** Click **+ Pick on the model**, then click the colour on the model or in the UV Editor. The colour appears with an arrow to another, and a colour picker opens: choose what it should become. Its lighter and darker shades go along, so folds stay folds. **How near** says how alike a colour has to be to go along: raise it if some shades stay behind, lower it if something else changes too. A layer can change four colours; click a pair's colours to change them, or **×** to leave that colour as it was.
 
 **Dark to light becomes these colours** repaints the whole range: the darkest parts take the first colour, the lightest the last. Use it for a sepia look, a sunset, or to pull a painting of many colours into one scheme. Lower the layer's opacity to let the old colours through.
 
