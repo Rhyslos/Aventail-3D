@@ -22,6 +22,7 @@ fn form() -> Form {
             coarse: 2.5,
             much: 0.875,
         },
+        grow: None,
     }
 }
 
@@ -40,6 +41,7 @@ fn stroke(tip: Tip, form: Form, picture: Option<Arc<Alpha>>) -> Arc<StrokeRecord
         way: glam::Vec3::X,
         mirrored: false,
         lean: glam::Vec2::new(0.125, 0.5),
+        sprout: paint::Sprout::None,
     };
     Arc::new(StrokeRecord {
         kind: paint::BrushKind::Paint,

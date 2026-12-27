@@ -21,6 +21,7 @@ pub(super) fn rich_document_v117() -> Document {
         way: glam::Vec3::new(if mirrored { -0.6 } else { 0.6 }, 0.0, 0.8),
         mirrored,
         lean: glam::Vec2::ZERO,
+        sprout: paint::Sprout::None,
     };
     set.layers[0].strokes.push(Arc::new(StrokeRecord {
         dabs: vec![dab(10.0, false), dab(-10.0, true)],

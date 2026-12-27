@@ -7,8 +7,10 @@
 //! picture is drawn out to a bigger one first, along smooth curves, so its
 //! pixels don't show.
 
+use crate::grow::Foot;
 use glam::Vec2;
 use sculpt::Alpha;
+use sculpt::alpha::Made;
 use std::sync::Arc;
 
 /// A picture is drawn out to at least this many pixels across.
@@ -150,6 +152,17 @@ impl TipPicture {
         Self { alpha, sizes, far }
     }
 
+    /// Where it is held by when it grows from a stroke: a leaf's stalk, the
+    /// root of a tuft of grass or of a crack, the drop a splash was thrown
+    /// from. For any other, the middle of the bottom of what is in it.
+    pub fn foot(&self) -> Foot {
+        let made = self.alpha.made().and_then(own_foot);
+        made.unwrap_or_else(|| Foot {
+            at: Vec2::new(0.0, -self.far[WAYS * 3 / 4]),
+            turned: 0.0,
+        })
+    }
+
     /// The picture it was made from.
     pub fn alpha(&self) -> &Arc<Alpha> {
         &self.alpha
@@ -188,6 +201,20 @@ impl TipPicture {
             .map(|(far, way)| place.dot(way) - far)
             .fold(f32::MIN, f32::max)
     }
+}
+
+/// Where a picture made in code is held by, if it is of something that
+/// grows: by how it is drawn (`sculpt::alpha`).
+pub fn own_foot(made: Made) -> Option<Foot> {
+    let (at, turned) = match made {
+        Made::Leaf => (Vec2::new(-0.036, -0.94), 0.0),
+        Made::Grass => (Vec2::new(0.0, -0.93), 0.0),
+        Made::Crack => (Vec2::new(0.03, -0.92), 0.0),
+        // Thrown up to the right.
+        Made::Splatter => (Vec2::new(-0.24, -0.16), 0.55 - std::f32::consts::FRAC_PI_2),
+        _ => return None,
+    };
+    Some(Foot { at, turned })
 }
 
 fn ways() -> impl Iterator<Item = Vec2> {

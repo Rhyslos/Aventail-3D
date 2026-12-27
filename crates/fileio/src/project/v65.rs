@@ -70,6 +70,10 @@ pub(crate) struct StrokeV65 {
     /// The clean shapes it laid (version 123): none in files from before.
     #[serde(default = "Bounded::new", skip_serializing_if = "Bounded::is_empty")]
     pub(crate) figures: Bounded<super::v123::FigureV123>,
+    /// How each dab grew from the stroke, by number (version 124): none for
+    /// a stroke whose dabs didn't, and in files from before.
+    #[serde(default = "Bounded::new", skip_serializing_if = "Bounded::is_empty")]
+    pub(crate) sprouts: Bounded<u8>,
 }
 
 /// The strokes to store for a layer.
@@ -104,6 +108,7 @@ pub(crate) fn strokes_of(strokes: &[Arc<StrokeRecord>]) -> Bounded<StrokeV65> {
             locked: s.locked,
             form: super::v122::form_of(s),
             figures: super::v123::figures_of(s),
+            sprouts: super::v124::sprouts_of(s),
             strengths: if s.dabs.iter().all(|d| d.strength == 1.0) {
                 Bounded::new()
             } else {
@@ -138,12 +143,18 @@ pub(crate) fn strokes_from(
             .into()
         })?;
         let fine = s.fine.unwrap_or_default();
-        if [s.strengths.len(), s.ways.len(), fine.leans.len()]
-            .iter()
-            .any(|n| *n != 0 && *n != s.dabs.len())
+        if [
+            s.strengths.len(),
+            s.ways.len(),
+            fine.leans.len(),
+            s.sprouts.len(),
+        ]
+        .iter()
+        .any(|n| *n != 0 && *n != s.dabs.len())
         {
             return Err(tr("its painted textures are damaged").into());
         }
+        let sprouts = super::v124::sprouts_from(&s.sprouts)?;
         let strength = |i: usize| s.strengths.get(i).copied().unwrap_or(1.0);
         let way = |i: usize| {
             let way = s.ways.get(i);
@@ -198,6 +209,7 @@ pub(crate) fn strokes_from(
                     way: way(i).0,
                     mirrored: way(i).1,
                     lean: fine.leans.get(i).map_or(glam::Vec2::ZERO, |l| (*l).into()),
+                    sprout: sprouts.get(i).copied().unwrap_or_default(),
                 })
                 .collect(),
             fills: s

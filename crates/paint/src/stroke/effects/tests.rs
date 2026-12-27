@@ -255,6 +255,7 @@ fn they_work_across_seams_on_the_model() {
                     lean: Vec2::ZERO,
                     mirrored: false,
                     gone: 0.0,
+                    sprout: crate::Sprout::None,
                 }
             })
             .collect();

@@ -296,12 +296,19 @@ fn numbers_out_of_range_are_brought_in() {
             coarse: 90.0,
             much: f32::NAN,
         },
+        grow: Some(crate::Grow {
+            side: crate::Side::Left,
+            lean: 400.0,
+            over: f32::NAN,
+        }),
     };
     assert!(!wild.is_valid());
     let fine = wild.clamped();
     assert!(fine.is_valid());
     assert_eq!(fine.roundness, Form::FLATTEST);
     assert_eq!(fine.angle, -80.0);
+    let grow = fine.grow.unwrap();
+    assert_eq!((grow.lean, grow.over), (90.0, 0.25));
     assert_eq!(fine.vary.to_array(), [0.0, 1.0, 2.0, 0.0, 0.5, 0.0, 0.1]);
     assert_eq!((fine.grain.coarse, fine.grain.much), (4.0, 0.5));
     for turns in Turns::ALL {
@@ -402,9 +409,11 @@ fn an_outline_runs_where_the_paint_ends() {
     ] {
         let brush = flat(tip);
         let line = flat_outline(&brush, 0.4, picture).expect("an outline");
+        assert_eq!(line.len(), 1);
+        let line = &line[0];
         assert_eq!(line.first(), line.last(), "closed");
         let stamp = Stamp::new(&brush, dab(0.4, 0), 0.0, picture, 1.0);
-        for p in line {
+        for &p in line {
             // Nothing is laid outside it.
             let out = p * 20.0 + p.normalize_or_zero() * 1.6;
             // (A picture's rim is soft, more so where it is flattened.)
@@ -418,6 +427,7 @@ fn an_outline_runs_where_the_paint_ends() {
         ..Brush::default()
     };
     let line = flat_outline(&whole, -std::f32::consts::FRAC_PI_2, Some(&leaf)).unwrap();
+    let line = &line[0];
     let top = line.iter().map(|p| -p.y).fold(0.0, f32::max);
     let wide = line.iter().map(|p| p.x).fold(0.0, f32::max);
     assert!((0.85..1.0).contains(&top), "{top}");

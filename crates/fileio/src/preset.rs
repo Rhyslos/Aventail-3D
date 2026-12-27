@@ -12,6 +12,7 @@ use crate::limits::Bounded;
 use crate::project::v64::{LayerV64, layer_from, layer_of};
 pub use crate::project::v122::BrushForm;
 use crate::project::v122::{TipV122, Tips, tips_from, tips_of};
+pub use crate::project::v124::BrushGrow;
 use paint::Layer;
 use sculpt::Alpha;
 use sculpt::alpha::Made;
@@ -35,7 +36,10 @@ pub const MAX_PRESET_FILE: u64 = 64 << 20;
 ///
 /// Format 3 has brushes with a form or a picture for a tip (decision 0349),
 /// which an older app would take for plain ones.
-pub const PRESET_FORMAT: u32 = 3;
+///
+/// Format 4 has brushes whose dabs grow from the stroke (decision 0351),
+/// which an older app would lay on it.
+pub const PRESET_FORMAT: u32 = 4;
 
 /// The most brushes one file holds.
 pub const MAX_BRUSHES: usize = 200;
@@ -243,7 +247,12 @@ pub fn write_preset(preset: &Preset) -> String {
     let format = match &content {
         Stored::Brushes { brushes, .. } => {
             let formed = |b: &BrushRecipe| b.form.is_some() || b.picture.is_some();
-            if brushes.iter().any(formed) { 3 } else { 1 }
+            let grows = |b: &BrushRecipe| b.form.is_some_and(|f| f.grow.is_some());
+            match brushes.iter().any(formed) {
+                _ if brushes.iter().any(grows) => 4,
+                true => 3,
+                false => 1,
+            }
         }
         Stored::Style { layer, .. } => changes(has_change(layer)),
         Stored::Material { layers, .. } => changes(layers.0.iter().any(has_change)),

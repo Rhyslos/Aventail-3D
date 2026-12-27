@@ -23,7 +23,7 @@ mod shown;
 mod tips;
 mod trying;
 
-pub(super) use following::Follow;
+pub(super) use following::{Follow, far_enough, steadied};
 pub(super) use on_the_model::view_of;
 pub(super) use seeing::is_solid;
 
@@ -82,7 +82,7 @@ const LAYER_GONE: &str =
 
 /// How far a stroke goes, in points, before a tip that follows it knows
 /// which way it lies.
-pub(super) const A_WAY: f32 = 3.0;
+const A_WAY: f32 = 3.0;
 
 /// How much [ and ] change the brush's size.
 pub(super) const SIZE_STEP: f32 = 1.15;
@@ -311,6 +311,15 @@ struct BrushSession {
     gone: f32,
     /// Dabs on the model found this frame, to lay together.
     waiting: Vec<on_the_model::Laid>,
+    /// The growing dabs that lie on top wait here until those under them are
+    /// laid ([decision 0351](../../../../docs/decisions/0351-leaves-that-grow.md)):
+    /// on the model, and flat.
+    order: paint::Order<on_the_model::Laid>,
+    flat_order: paint::Order<FlatSpot>,
+    /// How far apart its dabs lie across the screen or the texture.
+    gaps: paint::Gaps,
+    /// Whether its last dab is laid: until it goes on.
+    ended: bool,
     /// Whether there is something new to give the document.
     to_give: bool,
     /// Which way the stroke goes, in radians, in the same points as
@@ -1066,6 +1075,7 @@ impl Workbench {
     /// strokes (decision 0179), in the stroke's own undo step. Returns
     /// the ended stroke.
     fn end_stroke(&mut self) -> Option<BrushSession> {
+        self.finish_growing();
         self.give_stroke();
         let mut session = self.brushing.session.take()?;
         if !session.painted {
@@ -1645,6 +1655,10 @@ impl Workbench {
         } else {
             0.0
         };
+        // (Growing is a picture's: nothing of it stays with another tip.)
+        if brush.tip != paint::Tip::Picture {
+            brush.form.grow = None;
+        }
         let record = paint::StrokeRecord {
             form: brush.form,
             picture: picture.map(|p| Arc::clone(p.alpha())),
@@ -1688,6 +1702,10 @@ impl Workbench {
             lean: Vec2::ZERO,
             gone: 0.0,
             waiting: Vec::new(),
+            order: Default::default(),
+            flat_order: Default::default(),
+            gaps: Default::default(),
+            ended: false,
             to_give: false,
             angle: 0.0,
             channels,
@@ -1697,6 +1715,11 @@ impl Workbench {
     }
 }
 
+/// A dab found flat on the texture: its place there times the zoom, the pen's
+/// pressure, which way the stroke goes in the same points, in radians, and
+/// how the pen leans.
+type FlatSpot = (Vec2, Option<f32>, f32, Vec2);
+
 /// Paints `spots` (places on the texture times the zoom) flat on the
 /// texture. Whether any dab landed.
 fn flat_dabs(
@@ -1705,6 +1728,22 @@ fn flat_dabs(
     spots: &[(Vec2, Option<f32>)],
     bend: &paint::Bend,
 ) -> bool {
+    let brush = session.own_brush(settings);
+    let mut dabs = Vec::new();
+    for &(spot, pressure) in spots {
+        let dab = (spot, pressure, bend.at(spot), session.lean);
+        session.flat_order.found(&brush, dab, &mut dabs);
+    }
+    lay_flat(session, settings, &dabs);
+    !spots.is_empty()
+}
+
+/// Lays `dabs` flat on the texture, in order.
+fn lay_flat(
+    session: &mut BrushSession,
+    settings: &BrushSettings,
+    dabs: &[(FlatSpot, paint::Sprout)],
+) {
     let StrokePlace::Flat {
         targets,
         zoom,
@@ -1713,15 +1752,15 @@ fn flat_dabs(
         away,
     } = &session.place
     else {
-        return false;
+        return;
     };
     // The brush's radius in texture widths.
     let size = session.canvas.image().size() as f32;
     let radius = settings.flat_radius(*zoom, *units_per_uv, Some(size));
     let mut brush = settings.brush;
     brush.kind = session.kind;
-    let still = brush.form.turns == paint::Turns::Fixed;
-    for &(spot, pressure) in spots {
+    let still = brush.turns() == paint::Turns::Fixed;
+    for &((spot, pressure, way, lean), sprout) in dabs {
         let uv = spot / *zoom + *away;
         let centre = Vec2::new(uv.x * size, (1.0 - uv.y) * size);
         let radius = radius * settings.size_pressure.share(pressure);
@@ -1729,7 +1768,7 @@ fn flat_dabs(
         brush.radius = radius * size;
         // In texels, row 0 at the top: the other way up from the UVs. A
         // brush that doesn't turn lies across the texture.
-        let angle = if still { 0.0 } else { -bend.at(spot) };
+        let angle = if still { 0.0 } else { -way };
         // The dab, then flipped left and right when mirroring (decision
         // 0187), its tip turned the mirrored way.
         let mut sides = vec![(uv, centre, angle)];
@@ -1749,9 +1788,10 @@ fn flat_dabs(
                 strength,
                 angle,
                 seed,
-                lean: session.lean,
+                lean,
                 mirrored: n > 0,
                 gone: session.gone,
+                sprout,
             };
             for (surface, slots) in targets {
                 paint::flat::paint_flat_dab(&mut session.canvas, surface, slots, &brush, &dab);
@@ -1764,12 +1804,12 @@ fn flat_dabs(
             }
             session.record.dabs.push(paint::DabRecord {
                 mirrored: n > 0,
-                lean: session.lean,
+                lean,
+                sprout,
                 ..paint::DabRecord::flat(uv, radius, strength).turned(angle)
             });
         }
     }
-    !spots.is_empty()
 }
 
 /// The polygon fill tool at `at` (screen points in the stroke's view, or

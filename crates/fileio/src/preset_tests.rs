@@ -153,6 +153,7 @@ fn formed() -> (BrushRecipe, Arc<Alpha>) {
             coarse: 2.0,
             much: 0.75,
         },
+        grow: None,
     };
     let brush = BrushRecipe {
         name: "Moss".into(),

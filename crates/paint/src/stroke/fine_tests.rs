@@ -48,6 +48,7 @@ fn across_the_front(size: u32, brush: Brush, radius: f32, line: [(f32, f32); 2])
                     lean: Vec2::ZERO,
                     mirrored: false,
                     gone: i as f32 * a.distance(b) / count.max(1) as f32 / radius,
+                    sprout: crate::Sprout::None,
                 },
                 laying: Laying::Fine,
             }

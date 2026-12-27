@@ -53,6 +53,8 @@ fn look(brush: &Brush, picture: Option<&Alpha>) -> u64 {
     brush.tip.hash(&mut hash);
     form.turns.hash(&mut hash);
     picture.map(Alpha::key).hash(&mut hash);
+    let grow = brush.growing();
+    grow.map(|g| g.side).hash(&mut hash);
     let numbers = [
         brush.hardness,
         brush.spacing,
@@ -61,6 +63,8 @@ fn look(brush: &Brush, picture: Option<&Alpha>) -> u64 {
         form.angle,
         form.grain.coarse,
         form.grain.much,
+        grow.map_or(0.0, |g| g.lean),
+        grow.map_or(0.0, |g| g.over),
     ];
     for v in numbers.into_iter().chain(form.vary.to_array()) {
         ((v * 1000.0).round() as i32).hash(&mut hash);

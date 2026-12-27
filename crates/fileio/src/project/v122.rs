@@ -41,6 +41,10 @@ pub struct BrushForm {
     pub vary: [f32; 7],
     /// How coarse it is, and how much of that shows.
     pub grain: [f32; 2],
+    /// How its dabs grow from the stroke (version 124): none in files from
+    /// before, and for a brush whose dabs don't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grow: Option<super::v124::BrushGrow>,
 }
 
 impl BrushForm {
@@ -52,6 +56,7 @@ impl BrushForm {
             turns: form.turns.index(),
             vary: form.vary.to_array(),
             grain: [form.grain.coarse, form.grain.much],
+            grow: form.grow.as_ref().map(super::v124::BrushGrow::of),
         }
     }
 
@@ -66,6 +71,10 @@ impl BrushForm {
             grain: Grain {
                 coarse: self.grain[0],
                 much: self.grain[1],
+            },
+            grow: match self.grow {
+                Some(grow) => Some(grow.grow()?),
+                None => None,
             },
         };
         form.is_valid().then_some(form)

@@ -23,6 +23,7 @@ fn old_stroke(laying: Laying, alignment: Alignment, tip: Tip) -> Arc<StrokeRecor
             },
             mirrored: laying != Laying::Straight && i % 4 == 3,
             lean: Vec2::ZERO,
+            sprout: crate::Sprout::None,
         }
     });
     let flat = (0..4u32).map(|i| {

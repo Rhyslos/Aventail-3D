@@ -171,6 +171,7 @@ impl BrushSession {
         let settings = self.own_settings(*settings);
         self.go_evenly(&settings, &[to], now, tilt);
         self.lay_waiting(&settings);
+        self.finish(&settings, false, to - from);
         self.follow = Follow::begin(to, now);
         self.line = Some(laid);
     }
@@ -185,7 +186,10 @@ impl BrushSession {
         pressure: Option<f32>,
         tilt: Option<PenState>,
     ) {
+        let grows = self.own_brush(settings).growing().is_some();
         let gaps = match &self.place {
+            // (Growing dabs keep their gaps: another one ends the line.)
+            _ if grows => 0.0,
             StrokePlace::Flat {
                 zoom, units_per_uv, ..
             } => {
@@ -237,6 +241,8 @@ impl BrushSession {
         self.record.dabs.clear();
         self.waiting.clear();
         self.trail = paint::Trail::default();
+        (self.order, self.flat_order) = Default::default();
+        (self.gaps, self.ended) = Default::default();
         (self.since, self.step) = (None, None);
         (self.seed, self.gone, self.angle) = (0, 0.0, 0.0);
         self.painted = false;

@@ -66,6 +66,9 @@ pub struct DabRecord {
     /// How the pen leant, along the stroke and across it (0 upright, 1
     /// flat), for tips of bristles (decision 0337).
     pub lean: glam::Vec2,
+    /// How it grew from the stroke, for a brush whose dabs do (decision
+    /// 0351).
+    pub sprout: crate::Sprout,
 }
 
 impl DabRecord {
@@ -80,6 +83,7 @@ impl DabRecord {
             way: glam::Vec3::ZERO,
             mirrored: false,
             lean: glam::Vec2::ZERO,
+            sprout: crate::Sprout::None,
         }
     }
 

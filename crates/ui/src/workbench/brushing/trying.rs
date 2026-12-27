@@ -112,8 +112,10 @@ impl Trials {
         mut settings: BrushSettings,
     ) -> (Tried, BrushSettings) {
         let moves = self.line.replace(line) != Some(line);
+        // (Growing dabs would each move to another place.)
+        let grows = settings.brush.growing().is_some();
         let spacing = &mut settings.brush.spacing;
-        self.rough = moves && self.slow && *spacing < APART;
+        self.rough = moves && self.slow && *spacing < APART && !grows;
         if self.rough {
             *spacing = APART;
         }

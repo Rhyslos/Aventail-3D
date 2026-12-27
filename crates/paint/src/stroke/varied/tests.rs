@@ -73,6 +73,7 @@ fn job<'a>(
             lean: Vec2::ZERO,
             mirrored: false,
             gone: seed as f32 * 0.4,
+            sprout: crate::Sprout::None,
         },
         laying: Laying::Fine,
     }
@@ -194,6 +195,7 @@ fn kept_and_painted(brush: Brush, alignment: Alignment) -> (Arc<StrokeRecord>, I
                 way,
                 mirrored: false,
                 lean: Vec2::ZERO,
+                sprout: crate::Sprout::None,
             })
             .collect(),
         fills: Vec::new(),
