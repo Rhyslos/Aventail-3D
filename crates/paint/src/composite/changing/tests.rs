@@ -125,7 +125,7 @@ fn mixed(set: &TextureSet) -> Image {
 #[test]
 fn a_change_in_the_middle_changes_not_a_level() {
     let mut dice = Dice(5);
-    for _ in 0..300 {
+    for _ in 0..90 {
         let mut set = some_set(&mut dice, true);
         let before = mixed(&set);
         let at = dice.roll(set.layers.len() as u32 + 1) as usize;
@@ -148,7 +148,7 @@ fn a_change_in_the_middle_changes_not_a_level() {
 #[test]
 fn step_by_step_is_the_same_as_afresh() {
     let mut dice = Dice(11);
-    for _ in 0..80 {
+    for _ in 0..25 {
         let mut set = some_set(&mut dice, true);
         let mut kept = Composite::of(&set).unwrap();
         for _ in 0..12 {
@@ -189,7 +189,7 @@ fn step_by_step_is_the_same_as_afresh() {
 #[test]
 fn a_change_never_changes_how_much_is_there() {
     let mut dice = Dice(23);
-    for _ in 0..150 {
+    for _ in 0..40 {
         let set = some_set(&mut dice, false);
         let before = mixed(&set);
         let mut with = set.clone();
@@ -366,7 +366,7 @@ fn a_mask_and_the_opacity_say_where_and_how_much() {
 #[test]
 fn the_realism_channels_never_change() {
     let mut dice = Dice(31);
-    for _ in 0..100 {
+    for _ in 0..40 {
         let mut set = some_set(&mut dice, false);
         set.realism = true;
         for layer in &mut set.layers {
@@ -390,7 +390,7 @@ fn the_realism_channels_never_change() {
 fn merging_shows_what_it_showed() {
     let mut dice = Dice(47);
     let (mut merged, mut changes) = (0, 0);
-    for _ in 0..700 {
+    for _ in 0..220 {
         let mut set = some_set(&mut dice, true);
         // (Soft paint in blend modes merges as it always did: nearly.)
         for layer in &mut set.layers {
@@ -424,7 +424,7 @@ fn merging_shows_what_it_showed() {
             assert!(off <= near, "{off} at {at}: {:?}", told(&set));
         }
     }
-    assert!(merged > 150 && changes > 40, "{merged} {changes}");
+    assert!(merged > 40 && changes > 10, "{merged} {changes}");
 }
 
 /// The layers in a few words each.

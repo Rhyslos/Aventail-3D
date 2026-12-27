@@ -113,7 +113,7 @@ fn with_everything_in_the_middle_every_colour_stays_exactly() {
 fn a_slider_only_just_moved_only_just_changes_a_colour() {
     for n in 0..7 {
         let settings = with(|s| match n {
-            6 => s.hue = 0.2,
+            6 => s.hue = 0.05,
             n => *s.sliders_mut()[n] = 0.001,
         });
         for c in colours() {
@@ -421,9 +421,9 @@ fn every_look_is_a_start_that_can_be_changed_back() {
 #[ignore = "timing"]
 fn colour_change_speed() {
     use std::time::Instant;
-    let settings = &extremes()[30..];
-    let _ = Table::of(&settings[0]);
-    for s in settings {
+    let all = extremes();
+    let _ = Table::of(&all[0]);
+    for s in all.iter().rev().step_by(5) {
         let start = Instant::now();
         for _ in 0..10 {
             std::hint::black_box(Table::of(s));

@@ -110,10 +110,23 @@ pub struct GradientStop {
 /// between. The colours are kept in the order they were added (so a list
 /// of them doesn't jump about while one is dragged past another), and
 /// sorted by place when the gradient is read.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 pub struct ColourGradient {
+    /// Its colours; those past `count` are left from how it was made.
     stops: [GradientStop; MAX_STOPS],
     count: u8,
+}
+
+impl PartialEq for ColourGradient {
+    fn eq(&self, other: &Self) -> bool {
+        self.stops() == other.stops()
+    }
+}
+
+impl std::fmt::Debug for ColourGradient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.stops()).finish()
+    }
 }
 
 impl ColourGradient {
