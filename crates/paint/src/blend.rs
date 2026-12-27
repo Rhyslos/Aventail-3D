@@ -142,6 +142,26 @@ pub fn over(dst: &mut [u8], src: &[u8], opacity: f32, blend: Blend) {
     dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
 }
 
+/// [`over`] in fractions: `src` laid onto `dst` with `opacity`, both with
+/// their colour (0 to 255) multiplied by their coverage (0 to 1).
+#[inline]
+pub(crate) fn lay(dst: &mut glam::Vec4, src: glam::Vec4, opacity: f32, blend: Blend) {
+    let sa = src.w * opacity;
+    if sa <= 0.0 {
+        return;
+    }
+    if blend == Blend::Normal || dst.w <= 0.0 {
+        *dst = src * opacity + *dst * (1.0 - sa);
+        return;
+    }
+    let own = |p: glam::Vec4| (p.truncate() / (p.w * 255.0)).to_array();
+    let (s, d, da) = (own(src), own(*dst), dst.w);
+    let mixed = blend.mix(s, d);
+    // Where nothing is under the layer its own colour shows.
+    let shown = glam::Vec3::from(s) * (1.0 - da) + glam::Vec3::from(mixed) * da;
+    *dst = (shown * 255.0).extend(1.0) * sa + *dst * (1.0 - sa);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -17,6 +17,7 @@ pub(crate) mod own_texture;
 pub(crate) mod presets;
 pub(crate) mod seam_rows;
 pub(crate) mod shared_note;
+pub(crate) mod unused_note;
 pub(crate) mod thumbs;
 
 use crate::attributes::colour_picker::swatch;
@@ -91,6 +92,8 @@ pub(crate) struct PaintLayersPanel {
     /// Paint shared by accident with other shapes (decision 0214), found
     /// by the workbench for the shape being painted.
     pub(crate) shared: Option<shared_note::SharedPaint>,
+    /// Paint nothing uses.
+    unused: unused_note::Unused,
     /// What the shared-paint note asked for this frame.
     pub(crate) shared_fix: Option<shared_note::SharedFix>,
     /// The rows' pictures of the layers and their masks.
@@ -329,6 +332,23 @@ impl PaintLayersPanel {
         });
     }
 
+    /// The note about paint nothing uses, and taking it out when asked.
+    fn unused_paint(&mut self, ui: &mut Ui, doc: &mut Document, note: &mut Option<String>) {
+        let Some(material) = self.unused.show(ui, doc) else {
+            return;
+        };
+        let command = scene::Command::SetTextureSet {
+            material: material.clone(),
+            set: None,
+        };
+        *note = Some(
+            match doc.execute_labelled(command, tr("Take out unused paint"), None) {
+                Ok(_) => crate::trf!("Took out the paint of {}. Ctrl + Z brings it back.", material),
+                Err(why) => crate::trf!("Couldn't take it out: {}.", why),
+            },
+        );
+    }
+
     /// Draws the panel; changes go straight to the document.
     pub(crate) fn show(&mut self, ui: &mut Ui, doc: &mut Document, note: &mut Option<String>) {
         let materials = materials(doc);
@@ -337,8 +357,11 @@ impl PaintLayersPanel {
                 egui::RichText::new(tr("Select an object to see its materials' paint layers."))
                     .color(theme::TEXT_WEAK),
             );
+            ui.add_space(4.0);
+            self.unused_paint(ui, doc, note);
             return;
         };
+        self.unused_paint(ui, doc, note);
         let size = doc.scene().texture().size;
         // The set as it is, shared (copying a big set every frame is slow,
         // decision 0188), or an empty one.

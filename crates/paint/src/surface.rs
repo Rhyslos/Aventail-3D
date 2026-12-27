@@ -5,6 +5,7 @@
 //! triangles as drawing, picking and export ([`mesh::face_triangles`]).
 
 use crate::links::Links;
+use crate::texture_grid::TextureGrid;
 use glam::{Vec2, Vec3};
 use mesh::Mesh;
 
@@ -62,6 +63,8 @@ pub struct PaintSurface {
     grid: Vec<Vec<u32>>,
     /// Which triangles touch, worked out when first asked for.
     links: std::sync::OnceLock<Links>,
+    /// Which lie where on the texture, the same.
+    on_texture: std::sync::OnceLock<TextureGrid>,
 }
 
 impl PaintSurface {
@@ -173,7 +176,14 @@ impl PaintSurface {
     /// thread.
     pub fn made_ready(self) -> Self {
         self.links();
+        self.on_texture();
         self
+    }
+
+    /// Which triangles lie where on the texture.
+    pub(crate) fn on_texture(&self) -> &TextureGrid {
+        self.on_texture
+            .get_or_init(|| TextureGrid::of(&self.triangles))
     }
 
     fn build_grid(&mut self) {

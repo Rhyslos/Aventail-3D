@@ -8,11 +8,17 @@
 //! ([`crate::blend`]). A layer clipped to the one below shows only where
 //! that layer (the nearest unclipped one under it) is painted. A group
 //! mixes its own layers first, then lays the result on as one layer.
+//!
+//! A tile is mixed in fractions and rounded to whole levels once, at the
+//! end: rounded layer by layer, many faint layers came out up to 5 levels
+//! off ([decision 0338](../../../docs/decisions/0338-quick-strokes-big-paintings.md)).
 
-use crate::blend::{Blend, over};
+use crate::blend::{Blend, lay};
 use crate::image::{Image, TILE_BYTES, Tile};
 use crate::set::{Content, Layer, TextureSet};
-use std::sync::Arc;
+use glam::Vec4;
+use std::collections::VecDeque;
+use std::sync::{Arc, LazyLock};
 
 /// What one layer gave one tile: its pixels (kept, so the pointer stays a
 /// sound identity), and the settings it was mixed with.
@@ -103,50 +109,91 @@ impl Input {
             && self.stencil == layer.stencil
     }
 
-    /// Whether it adds nothing to a mix: hidden, see-through, with no
-    /// pixels here or only there to clip others.
-    fn adds_nothing(&self) -> bool {
-        !self.visible
-            || self.stencil
-            || self.opacity() <= 0.0
-            || matches!(self.source, Source::Tile(None))
-    }
-
     fn opacity(&self) -> f32 {
         f32::from_bits(self.opacity).clamp(0.0, 1.0)
     }
 
     /// Its pixels in the tile, mixed for a group and shaped by its mask;
     /// `None` if empty.
-    fn pixels(&self) -> Option<Tile> {
-        let pixels = self.unmasked()?;
+    fn pixels(&self) -> Option<Pixels> {
+        let pixels = match &self.source {
+            Source::Tile(tile) => Pixels::Tile(tile.clone()?),
+            Source::Fill(color) if color[3] > 0 => Pixels::Fill(premultiplied(*color)),
+            Source::Fill(_) => return None,
+            Source::Group(inputs) => {
+                let mut state = MixState::new();
+                state.lay(inputs);
+                let some = state.out.iter().any(|p| p.w > 0.0);
+                some.then(|| Pixels::Mixed(Arc::new(state.out)))?
+            }
+        };
         let Some((mask, white, inverted)) = &self.mask else {
             return Some(pixels);
         };
-        let mut out = pixels.to_vec();
-        for (i, px) in out.chunks_exact_mut(4).enumerate() {
+        let shown = |i: usize| {
             let at = mask.as_ref().map_or([0; 4], |m| {
                 [m[i * 4], m[i * 4 + 1], m[i * 4 + 2], m[i * 4 + 3]]
             });
-            let shown = crate::set::amount(at, *white, *inverted);
-            px[3] = (px[3] as f32 * shown).round() as u8;
+            crate::set::amount(at, *white, *inverted)
+        };
+        let mut out = vec![Vec4::ZERO; TEXELS];
+        pixels.each(|i, p| out[i] = p * shown(i));
+        let some = out.iter().any(|p| p.w > 0.0);
+        some.then(|| Pixels::Mixed(Arc::new(out)))
+    }
+}
+
+/// How many texels a tile has.
+const TEXELS: usize = TILE_BYTES / 4;
+
+/// Each whole level of coverage as a fraction.
+static FRACTIONS: LazyLock<[f32; 256]> =
+    LazyLock::new(|| std::array::from_fn(|i| i as f32 / 255.0));
+
+/// A pixel's colour (0 to 255) multiplied by its coverage (0 to 1).
+#[inline]
+fn premultiplied(p: [u8; 4]) -> Vec4 {
+    let a = FRACTIONS[usize::from(p[3])];
+    Vec4::new(f32::from(p[0]), f32::from(p[1]), f32::from(p[2]), 1.0) * a
+}
+
+/// What a layer lays on a tile, its colour multiplied by its coverage.
+#[derive(Clone)]
+enum Pixels {
+    Tile(Tile),
+    Fill(Vec4),
+    Mixed(Arc<Vec<Vec4>>),
+}
+
+impl Pixels {
+    /// Each texel that shows something, by its place in the tile.
+    #[inline]
+    fn each(&self, mut found: impl FnMut(usize, Vec4)) {
+        match self {
+            Self::Tile(tile) => {
+                for (i, p) in tile.chunks_exact(4).enumerate() {
+                    if p[3] > 0 {
+                        found(i, premultiplied([p[0], p[1], p[2], p[3]]));
+                    }
+                }
+            }
+            Self::Fill(p) => (0..TEXELS).for_each(|i| found(i, *p)),
+            Self::Mixed(mixed) => {
+                for (i, p) in mixed.iter().enumerate() {
+                    if p.w > 0.0 {
+                        found(i, *p);
+                    }
+                }
+            }
         }
-        out.iter()
-            .skip(3)
-            .step_by(4)
-            .any(|a| *a != 0)
-            .then(|| Arc::new(out))
     }
 
-    /// Its pixels in the tile before its mask.
-    fn unmasked(&self) -> Option<Tile> {
-        match &self.source {
-            Source::Tile(tile) => tile.clone(),
-            Source::Fill(color) if color[3] > 0 => Some(Arc::new(
-                color.iter().copied().cycle().take(TILE_BYTES).collect(),
-            )),
-            Source::Fill(_) => None,
-            Source::Group(inputs) => mix(inputs),
+    /// How much of each texel it covers.
+    fn covers(&self, i: usize) -> f32 {
+        match self {
+            Self::Tile(tile) => FRACTIONS[usize::from(tile[i * 4 + 3])],
+            Self::Fill(p) => p.w,
+            Self::Mixed(mixed) => mixed[i].w,
         }
     }
 }
@@ -161,9 +208,20 @@ pub struct Composite {
     /// there, and how many layers that is: painting on one layer then
     /// mixes only from it up (decision 0188).
     under: Vec<Option<(usize, MixState)>>,
+    /// The tiles whose `under` was kept last, oldest first, each with how
+    /// many had been kept by then, and that number tile by tile: only the
+    /// last [`KEPT`] are ([decision 0338](../../../docs/decisions/0338-quick-strokes-big-paintings.md)).
+    recent: VecDeque<(usize, u64)>,
+    stamps: Vec<u64>,
+    kept: u64,
     /// Which tiles have been mixed at all.
     mixed: Vec<bool>,
 }
+
+/// For how many tiles the mix of the layers under the painted one is kept:
+/// more than a big brush reaches in a frame, and at 64 KB each no more
+/// than 48 MB.
+const KEPT: usize = 768;
 
 impl std::fmt::Debug for Composite {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -180,6 +238,9 @@ impl Composite {
             image: Image::new(set.size)?,
             inputs: Vec::new(),
             under: Vec::new(),
+            recent: VecDeque::new(),
+            stamps: Vec::new(),
+            kept: 0,
             mixed: Vec::new(),
         };
         composite.update(set);
@@ -193,6 +254,9 @@ impl Composite {
             image: Image::new(size)?,
             inputs: Vec::new(),
             under: Vec::new(),
+            recent: VecDeque::new(),
+            stamps: Vec::new(),
+            kept: 0,
             mixed: Vec::new(),
         })
     }
@@ -223,21 +287,11 @@ impl Composite {
             }
             let work: Vec<Work> = part
                 .iter()
-                .map(|&(index, first)| {
-                    let old = &self.inputs[index];
-                    // When the layers from the first that changed up added
-                    // nothing, the tile shown was the mix of those under
-                    // it: a stroke on an empty part of a layer needn't mix
-                    // them again.
-                    let shown = (first > 0 && old[first..].iter().all(Input::adds_nothing))
-                        .then(|| self.image.tile(index).cloned());
-                    Work {
-                        index,
-                        first,
-                        under: self.under[index].take(),
-                        shown,
-                        inputs: set.layers.iter().map(|l| Input::of(l, index)).collect(),
-                    }
+                .map(|&(index, first)| Work {
+                    index,
+                    first,
+                    under: self.under[index].take(),
+                    inputs: set.layers.iter().map(|l| Input::of(l, index)).collect(),
                 })
                 .collect();
             let mixed = mix_all(&work);
@@ -245,11 +299,46 @@ impl Composite {
                 changed.push(work.index);
                 self.image.set_tile(work.index, tile);
                 self.inputs[work.index] = work.inputs;
-                self.under[work.index] = under;
+                self.keep(work.index, under);
                 self.mixed[work.index] = true;
             }
         }
         changed
+    }
+
+    /// Keeps the mix of the layers under tile `index`'s painted one, and
+    /// lets go of the one kept longest ago when there are many.
+    fn keep(&mut self, index: usize, under: Option<(usize, MixState)>) {
+        let some = under.is_some();
+        self.under[index] = under;
+        if !some {
+            return;
+        }
+        self.kept += 1;
+        self.stamps[index] = self.kept;
+        self.recent.push_back((index, self.kept));
+        while self.recent.len() > KEPT
+            && let Some((old, stamp)) = self.recent.pop_front()
+        {
+            // (Kept again since: it has a later place in the row.)
+            if self.stamps[old] == stamp {
+                self.under[old] = None;
+            }
+        }
+    }
+
+    /// Lets go of what is kept to paint quickly; it is mixed again when it
+    /// is next needed.
+    pub fn rest(&mut self) {
+        self.under.iter_mut().for_each(|u| *u = None);
+        self.recent = VecDeque::new();
+    }
+
+    /// About how many bytes it takes besides its image.
+    pub fn memory_size(&self) -> usize {
+        let under = self.under.iter().flatten().count() * TEXELS * size_of::<Vec4>();
+        let inputs: usize = self.inputs.iter().map(Vec::len).sum();
+        under + inputs * size_of::<Input>()
     }
 
     /// About how much there is to mix to bring it up to `set`.
@@ -286,11 +375,13 @@ impl Composite {
             self.image = image;
             self.inputs.clear();
             self.under.clear();
+            self.recent.clear();
         }
         let count = self.image.tile_count();
         if self.inputs.len() != count {
             self.inputs = vec![Vec::new(); count];
             self.under = vec![None; count];
+            self.stamps = vec![0; count];
             self.mixed = vec![false; count];
         }
     }
@@ -346,13 +437,19 @@ struct Work {
     index: usize,
     first: usize,
     under: Option<(usize, MixState)>,
-    /// The tile as shown before, when it was just the mix of the layers
-    /// under the first that changed.
-    shown: Option<Option<Tile>>,
     inputs: Vec<Input>,
 }
 
 impl Work {
+    /// About how many layers there are to lay on.
+    fn layers(&self) -> usize {
+        let from = match &self.under {
+            Some((kept, _)) if *kept <= self.first => self.first,
+            _ => 0,
+        };
+        self.inputs.len() - from.min(self.inputs.len())
+    }
+
     /// The tile mixed, and the mix of the layers under the first that
     /// changed, to keep for next time (none when all of them changed).
     fn mix(&self) -> Mixed {
@@ -361,14 +458,13 @@ impl Work {
             return (mix(&self.inputs), None);
         }
         // From what was kept, if it is of layers that haven't changed.
-        let mut state = match (&self.under, &self.shown) {
-            (_, Some(shown)) => MixState::shown(shown.as_ref(), &self.inputs[..first]),
-            (Some((kept, state)), None) if *kept <= first => {
+        let mut state = match &self.under {
+            Some((kept, state)) if *kept <= first => {
                 let mut state = state.clone();
                 state.lay(&self.inputs[*kept..first]);
                 state
             }
-            (_, None) => {
+            _ => {
                 let mut state = MixState::new();
                 state.lay(&self.inputs[..first]);
                 state
@@ -384,9 +480,9 @@ impl Work {
 /// ([`Composite::update_while`]): some milliseconds' worth.
 const TILES_AT_A_TIME: usize = 32;
 
-/// Fewer tiles than this are mixed on one thread: starting threads costs
-/// more than it saves.
-const TILES_A_THREAD: usize = 16;
+/// Fewer layers than this, all tiles together, are laid on on one thread:
+/// starting threads costs more than it saves.
+const LAYERS_A_THREAD: usize = 24;
 
 /// Mixes each `(index, layers)` tile, in order, spread over the
 /// processor's cores when there are many (decision 0188): the first
@@ -395,7 +491,8 @@ const TILES_A_THREAD: usize = 16;
 fn mix_all(work: &[Work]) -> Vec<Mixed> {
     let threads = std::thread::available_parallelism()
         .map_or(1, |n| n.get())
-        .min(work.len() / TILES_A_THREAD)
+        .min(work.iter().map(Work::layers).sum::<usize>() / LAYERS_A_THREAD)
+        .min(work.len())
         .max(1);
     if threads == 1 {
         return work.iter().map(Work::mix).collect();
@@ -441,7 +538,6 @@ pub fn flatten_tiles(layers: &[Layer], size: u32, tiles: &[usize]) -> Option<Ima
             index,
             first: 0,
             under: None,
-            shown: None,
             inputs: layers.iter().map(|l| Input::of(l, index)).collect(),
         })
         .collect();
@@ -490,10 +586,11 @@ fn mix(inputs: &[Input]) -> Option<Tile> {
 /// A tile being mixed, layer by layer from the bottom.
 #[derive(Clone)]
 struct MixState {
-    out: Vec<u8>,
+    /// Each texel's colour multiplied by its coverage.
+    out: Vec<Vec4>,
     /// The pixels clipped layers show through (the nearest unclipped
     /// layer below), and its opacity.
-    base: Option<Tile>,
+    base: Option<Pixels>,
     base_opacity: f32,
 }
 
@@ -501,26 +598,10 @@ impl MixState {
     /// Nothing mixed yet.
     fn new() -> Self {
         Self {
-            out: vec![0u8; TILE_BYTES],
+            out: vec![Vec4::ZERO; TEXELS],
             base: None,
             base_opacity: 0.0,
         }
-    }
-
-    /// The state after laying `under` on, when their mix is `shown`
-    /// already: only what clipped layers above would show through is
-    /// worked out.
-    fn shown(shown: Option<&Tile>, under: &[Input]) -> Self {
-        let mut state = Self::new();
-        if let Some(tile) = shown {
-            state.out.copy_from_slice(tile);
-        }
-        if let Some(input) = under.iter().rev().find(|i| !i.clipped) {
-            let shows = input.visible && input.opacity() > 0.0;
-            state.base = if shows { input.pixels() } else { None };
-            state.base_opacity = input.opacity();
-        }
-        state
     }
 
     /// Lays `inputs` on, bottom first.
@@ -531,9 +612,8 @@ impl MixState {
                 self.base = if shows { input.pixels() } else { None };
                 self.base_opacity = input.opacity();
                 if let Some(pixels) = self.base.as_ref().filter(|_| !input.stencil) {
-                    for (dst, src) in self.out.chunks_exact_mut(4).zip(pixels.chunks_exact(4)) {
-                        over(dst, src, self.base_opacity, input.blend);
-                    }
+                    let opacity = self.base_opacity;
+                    lay_all(&mut self.out, pixels, |_| opacity, input.blend);
                 }
                 continue;
             }
@@ -544,25 +624,36 @@ impl MixState {
                 continue;
             };
             let opacity = input.opacity() * self.base_opacity;
-            for ((dst, src), below) in self
-                .out
-                .chunks_exact_mut(4)
-                .zip(pixels.chunks_exact(4))
-                .zip(under.chunks_exact(4))
-            {
-                over(dst, src, opacity * below[3] as f32 / 255.0, input.blend);
-            }
+            let through = |i: usize| opacity * under.covers(i);
+            lay_all(&mut self.out, &pixels, through, input.blend);
         }
     }
 
-    /// The tile mixed, or `None` if nothing shows in it.
+    /// The tile mixed, in whole levels, or `None` if nothing shows in it.
     fn finish(self) -> Option<Tile> {
-        self.out
-            .iter()
-            .skip(3)
-            .step_by(4)
-            .any(|a| *a != 0)
-            .then(|| Arc::new(self.out))
+        let mut out = vec![0u8; TILE_BYTES];
+        let mut some = 0;
+        for (out, p) in out.chunks_exact_mut(4).zip(&self.out) {
+            let a = (p.w * 255.0 + 0.5) as u8;
+            if a > 0 {
+                let c = *p / p.w + 0.5;
+                out.copy_from_slice(&[c.x as u8, c.y as u8, c.z as u8, a]);
+                some |= a;
+            }
+        }
+        (some > 0).then(|| Arc::new(out))
+    }
+}
+
+/// Lays `pixels` on `out`, each by `opacity` of its place.
+fn lay_all(out: &mut [Vec4], pixels: &Pixels, opacity: impl Fn(usize) -> f32, blend: Blend) {
+    match blend {
+        // The common one, on its own to be quick.
+        Blend::Normal => pixels.each(|i, p| {
+            let p = p * opacity(i);
+            out[i] = p + out[i] * (1.0 - p.w);
+        }),
+        _ => pixels.each(|i, p| lay(&mut out[i], p, opacity(i), blend)),
     }
 }
 
@@ -770,7 +861,6 @@ mod tests {
                 index,
                 first: 0,
                 under: None,
-                shown: None,
                 inputs: set.layers.iter().map(|l| Input::of(l, index)).collect(),
             })
             .collect();
@@ -786,28 +876,84 @@ mod tests {
         );
     }
 
+    /// Every mode in fractions against the sums in [`crate::blend::over`],
+    /// one layer over another, and [`lay_all`]'s quick way against the
+    /// full one.
     #[test]
-    fn the_quick_blends_match_the_full_sums() {
-        // Over nothing, and an opaque normal layer: the shortcuts.
-        for (under, layer, opacity) in [
-            ([0, 0, 0, 0], [200, 100, 50, 128], 1.0),
-            ([0, 0, 0, 0], [200, 100, 50, 255], 0.5),
-            ([30, 60, 90, 200], [200, 100, 50, 255], 1.0),
-        ] {
-            let mut quick = under;
-            over(&mut quick, &layer, opacity, Blend::Normal);
-            // The sums by hand.
-            let sa = layer[3] as f32 / 255.0 * opacity;
-            let da = under[3] as f32 / 255.0;
-            let out_a = sa + da * (1.0 - sa);
-            for c in 0..3 {
-                let s = layer[c] as f32 / 255.0;
-                let d = under[c] as f32 / 255.0;
-                let value = (s * sa + d * da * (1.0 - sa)) / out_a;
-                assert_eq!(quick[c], (value * 255.0).round() as u8);
+    fn mixing_in_fractions_matches_the_full_sums() {
+        for blend in Blend::ALL {
+            for (under, layer, opacity) in [
+                ([0, 0, 0, 0], [200, 100, 50, 128], 1.0),
+                ([0, 0, 0, 0], [200, 100, 50, 255], 0.5),
+                ([30, 60, 90, 200], [200, 100, 50, 255], 1.0),
+                ([30, 60, 90, 255], [200, 100, 50, 77], 0.7),
+                ([250, 60, 190, 30], [20, 220, 50, 140], 0.3),
+            ] {
+                let mut whole = under;
+                crate::blend::over(&mut whole, &layer, opacity, blend);
+                let mut state = MixState::new();
+                state.out[0] = premultiplied(under);
+                let mut tile = vec![0; TILE_BYTES];
+                tile[..4].copy_from_slice(&layer);
+                lay_all(&mut state.out, &Pixels::Tile(Arc::new(tile)), |_| opacity, blend);
+                let mixed = state.finish().unwrap();
+                for c in 0..4 {
+                    assert!(
+                        mixed[c].abs_diff(whole[c]) <= 1,
+                        "{blend:?} {under:?} {layer:?}: {:?} {whole:?}",
+                        &mixed[..4]
+                    );
+                }
             }
-            assert_eq!(quick[3], (out_a * 255.0).round() as u8);
         }
+    }
+
+    /// The painter's review (R17): twenty layers at 3% were up to 5 levels
+    /// off, each rounded on its own.
+    #[test]
+    fn many_faint_layers_come_out_right() {
+        let mut set = TextureSet::new(64).unwrap();
+        set.layers
+            .push(Layer::paint("Base", filled(64, [90, 90, 90, 255])));
+        let mut exact = 90.0f64;
+        for i in 0..20 {
+            let shade = if i % 3 == 0 { 100 } else { 140 };
+            let mut faint = Layer::paint("Faint", filled(64, [shade, shade, shade, 255]));
+            faint.opacity = 0.03;
+            set.layers.push(faint);
+            exact += (f64::from(shade) - exact) * f64::from(0.03f32);
+        }
+        let mixed = Composite::of(&set).unwrap().image().pixel(3, 3);
+        assert!((f64::from(mixed[0]) - exact).abs() <= 0.51, "{mixed:?} {exact}");
+        assert_eq!(mixed[3], 255);
+    }
+
+    /// The painter's review (R12): what is kept to paint quickly grew with
+    /// every tile ever changed.
+    #[test]
+    fn what_is_kept_under_the_painted_layer_is_bounded() {
+        let mut set = TextureSet::new(2048).unwrap();
+        for n in 0..3 {
+            set.layers
+                .push(Layer::paint("L", filled(2048, [n * 40, 30, 60, 100])));
+        }
+        let mut composite = Composite::of(&set).unwrap();
+        let before = composite.memory_size();
+        // Every tile of the top layer changed, twice.
+        for shade in [10, 20] {
+            set.layers[2].content = Content::Paint(filled(2048, [shade, 0, 0, 90]));
+            composite.update(&set);
+        }
+        let kept = composite.under.iter().filter(|u| u.is_some()).count();
+        assert_eq!(kept, KEPT);
+        assert!(composite.memory_size() - before <= KEPT * TEXELS * 16);
+        assert!(composite.image() == Composite::of(&set).unwrap().image());
+        // Painting goes on where it was let go of.
+        set.layers[2].image_mut().unwrap().set_pixel(1, 1, [255; 4]);
+        assert_eq!(composite.update(&set), [0]);
+        assert!(composite.image() == Composite::of(&set).unwrap().image());
+        composite.rest();
+        assert!(composite.under.iter().all(Option::is_none));
     }
 
     #[test]

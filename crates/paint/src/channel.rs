@@ -285,6 +285,13 @@ pub fn any_channels(layers: &[Layer]) -> bool {
     })
 }
 
+/// Whether any layer of `layers` (or their groups) changes `channel`.
+pub fn uses(layers: &[Layer], channel: Channel) -> bool {
+    layers.iter().any(|layer| {
+        layer.channels.get(channel).is_some() || layer.children().is_some_and(|c| uses(c, channel))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

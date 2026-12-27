@@ -32,6 +32,7 @@ pub mod smart;
 pub mod stack;
 pub mod stroke;
 pub mod surface;
+mod texture_grid;
 pub mod tip;
 pub mod trail;
 pub mod wrap;

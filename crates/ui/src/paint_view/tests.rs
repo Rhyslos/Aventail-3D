@@ -269,18 +269,18 @@ fn another_colour_or_other_pieces_lay_the_paint_again() {
             assert!(start.elapsed().as_secs() < 120, "never mixed");
             std::thread::sleep(Duration::from_millis(2));
             composites.collect();
-            composites.update(&store, &guides, on);
+            composites.update(&store, &guides, on, &[]);
         }
-        composites.update(&store, &guides, on)
+        composites.update(&store, &guides, on, &[])
     };
     let grey = lies(&[[0.5; 3]], None);
-    composites.update(&store, &guides, &grey);
+    composites.update(&store, &guides, &grey, &[]);
     let before = settle(&mut composites, &grey);
     // Paint half see-through over the material's colour: a drag of that
     // colour shows small at once, and exactly soon after.
     assert_eq!(before[0].image.pixel(5, 5), [64, 64, 164, 255]);
     let red = lies(&[[1.0, 0.0, 0.0]], None);
-    let shown = composites.update(&store, &guides, &red);
+    let shown = composites.update(&store, &guides, &red, &[]);
     assert_eq!((shown[0].image.size(), shown[0].key), (512, before[0].key));
     assert_eq!(shown[0].image.pixel(5, 5), [127, 0, 100, 255]);
     let shown = settle(&mut composites, &red);
@@ -288,7 +288,7 @@ fn another_colour_or_other_pieces_lay_the_paint_again() {
     assert_eq!(shown[0].image.pixel(5, 5), [127, 0, 100, 255]);
     // Two materials of the name, in two colours: a picture each.
     let both = lies(&[[1.0, 0.0, 0.0], [0.5; 3]], None);
-    composites.update(&store, &guides, &both);
+    composites.update(&store, &guides, &both, &[]);
     let shown = settle(&mut composites, &both);
     assert_eq!(shown.len(), 2);
     assert_ne!(shown[0].key, shown[1].key);
@@ -299,9 +299,33 @@ fn another_colour_or_other_pieces_lay_the_paint_again() {
     cover.add([glam::Vec2::ZERO, glam::Vec2::X, glam::Vec2::Y]);
     let cover = Arc::new(cover);
     let some = lies(&[[1.0, 0.0, 0.0]], Some(&cover));
-    let shown = composites.update(&store, &guides, &some);
+    let shown = composites.update(&store, &guides, &some, &[]);
     assert_eq!(shown[0].image.pixel(500, 5)[3], 0);
     let shown = settle(&mut composites, &some);
     assert_eq!(shown[0].image.pixel(2000, 9)[3], 0);
     assert_eq!(shown[0].image.pixel(9, 2000)[3], 255);
+}
+
+/// The painter's review (R16): paint of deleted objects was mixed for the
+/// views for ever.
+#[test]
+fn paint_no_object_shows_is_neither_mixed_nor_kept() {
+    let mut store = PaintStore::default();
+    for name in ["Wood", "Gone"] {
+        let mut set = TextureSet::new(256).unwrap();
+        set.layers.push(paint::Layer::fill("Fill", [200, 10, 10, 255]));
+        store.put(name, Some(Arc::new(set)));
+    }
+    let mut composites = Composites::default();
+    let guides = Guides::default();
+    let on = HashMap::new();
+    let all = composites.update(&store, &guides, &on, &[]);
+    assert_eq!(all.len(), 2);
+    let with_both = composites.memory_size();
+    let shown = composites.update(&store, &guides, &on, &["Gone".to_string()]);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].material, "Wood");
+    assert!(composites.memory_size() < with_both);
+    // Back with its object.
+    assert_eq!(composites.update(&store, &guides, &on, &[]).len(), 2);
 }

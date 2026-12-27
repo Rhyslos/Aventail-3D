@@ -19,7 +19,7 @@ pub(crate) mod covers;
 mod mix;
 mod small;
 
-use mix::{Mix, Wanted};
+use mix::{Mix, Soon, Wanted};
 
 /// A texture set's mixed image, as the views show it.
 #[derive(Debug, Clone, PartialEq)]
@@ -130,11 +130,17 @@ struct Shown {
     behind: Option<Instant>,
     /// The small copy shown meanwhile.
     small: Option<(small::SmallCopies, Mix)>,
+    /// Whether some of a stroke's tiles still wait for the next frame.
+    in_parts: bool,
 }
 
 /// Up to this many layers are laid on, all tiles together, before the
 /// frame is drawn ([`paint::Composite::work_to`]): some 40 ms on a slow computer.
 const AT_ONCE: usize = 350;
+
+/// How long a frame goes on mixing what a stroke changed when it is more
+/// than is quick, before the rest waits for the next.
+const A_PART: Duration = Duration::from_millis(40);
 
 /// How long a set must be left alone before its whole texture is mixed:
 /// while a slider moves, only the small copy is.
@@ -180,9 +186,10 @@ impl Shown {
     /// small.
     fn update(&mut self, wanted: Wanted, at_once: usize) {
         let new = self.wanted.as_ref().is_none_or(|w| !w.is(&wanted));
-        if !new && self.away.is_none() && self.behind.is_none() {
+        if !new && self.away.is_none() && self.behind.is_none() && !self.in_parts {
             return;
         }
+        self.in_parts = false;
         if new && let Some(task) = &self.away {
             // For another set now: it stops after a few tiles.
             task.watch().stop();
@@ -194,9 +201,24 @@ impl Shown {
                 Some(whole) => whole,
                 None => return,
             };
-            // (One too small for a small copy is quick enough as it is.)
-            if small::times_smaller(wanted.set.size).is_none() || whole.is_quick(&wanted, at_once) {
-                whole.update_while(&wanted, &|| true);
+            // (One too small for a small copy is quick enough as it is, and
+            // one shown small already goes on so.)
+            let soon = match small::times_smaller(wanted.set.size) {
+                None => Soon::AtOnce,
+                Some(_) => whole.how_soon(&wanted, at_once),
+            };
+            if soon == Soon::AtOnce || (soon == Soon::InParts && self.small.is_none()) {
+                // What a stroke changed shows where it is mixed already,
+                // and the rest a frame later: better than the whole
+                // painting blurred for a moment.
+                let since = Instant::now();
+                let out_of_time = std::cell::Cell::new(false);
+                whole.update_while(&wanted, &|| {
+                    let on = soon == Soon::AtOnce || since.elapsed() < A_PART;
+                    out_of_time.set(out_of_time.get() | !on);
+                    on
+                });
+                self.in_parts = out_of_time.get();
                 self.whole = Some(whole);
                 self.behind = None;
                 self.small = None;
@@ -304,7 +326,7 @@ impl Composites {
     pub(crate) fn busy(&self) -> bool {
         self.sets
             .values()
-            .any(|s| s.away.is_some() || s.behind.is_some())
+            .any(|s| s.away.is_some() || s.behind.is_some() || s.in_parts)
     }
 
     /// Each frame: takes in the whole textures mixed since, and starts
@@ -313,7 +335,7 @@ impl Composites {
     pub(crate) fn collect(&mut self) -> bool {
         let mut any = false;
         for shown in self.sets.values_mut() {
-            if shown.take_back(Duration::ZERO) {
+            if shown.take_back(Duration::ZERO) || shown.in_parts {
                 any = true;
             } else {
                 shown.send_away();
@@ -323,18 +345,24 @@ impl Composites {
     }
 
     /// The pictures of `paint`'s texture sets as they lie `on` their
-    /// shapes, updated from what they were, with `guides` laid over.
+    /// shapes, updated from what they were, with `guides` laid over; none
+    /// for the materials `unused` by any object.
     pub(crate) fn update(
         &mut self,
         paint: &PaintStore,
         guides: &Guides,
         on: &HashMap<String, OnShapes>,
+        unused: &[String],
     ) -> Vec<PaintedTexture> {
         self.sets
-            .retain(|material, _| paint.set(material).is_some());
+            .retain(|material, _| paint.set(material).is_some() && !unused.contains(material));
         let mut out = Vec::new();
         let usual = OnShapes::default();
         for (material, set) in paint.sets() {
+            // What no object shows takes no time and no room.
+            if unused.iter().any(|u| u == material) {
+                continue;
+            }
             let shown = self.sets.entry(material.to_string()).or_default();
             let shapes = on.get(material).unwrap_or(&usual);
             let guide = guides.by_material.get(material);

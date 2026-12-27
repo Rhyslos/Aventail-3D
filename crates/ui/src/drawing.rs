@@ -743,6 +743,14 @@ impl DrawingCache {
         }
         let version = self.summary.drawing.version + 1;
         let on = painted.on_shapes(scene.paint(), &mut self.covers);
+        // (Looked for only when something painted isn't drawn: hidden, or
+        // left of an object deleted.)
+        let all_drawn = scene.paint().sets().all(|(m, _)| on.contains_key(m));
+        let unused = if all_drawn {
+            Vec::new()
+        } else {
+            scene.unused_paint()
+        };
         let (all, selected) = SceneSummary::framing(scene, &items, &key.1);
         self.summary = SceneSummary {
             drawing: Arc::new(SceneDrawing {
@@ -752,7 +760,7 @@ impl DrawingCache {
                 points: editing == Some(ElementKind::Points),
                 mirrors,
                 texture_size: scene.texture().size,
-                textures: self.composites.update(scene.paint(), guides, &on),
+                textures: self.composites.update(scene.paint(), guides, &on, &unused),
             }),
             all,
             selected,

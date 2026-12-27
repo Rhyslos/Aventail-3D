@@ -1844,6 +1844,8 @@ mod graph_giving;
 mod graph_giving_tests;
 #[cfg(test)]
 mod hand_tests;
+#[cfg(test)]
+mod unused_paint_tests;
 mod hardness;
 #[cfg(test)]
 mod hardness_tests;

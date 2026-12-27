@@ -55,6 +55,14 @@ pub(super) struct Mix {
     channels: Option<ChannelMixes>,
 }
 
+/// How soon a mix can be brought up to date ([`Mix::how_soon`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Soon {
+    AtOnce,
+    InParts,
+    Later,
+}
+
 /// About how many tiles are laid over a colour, and handed to the graphics
 /// card, in the time one layer is mixed in one.
 const LAID_A_LAYER: usize = 2;
@@ -105,12 +113,18 @@ impl Mix {
         work
     }
 
-    /// Whether bringing it up to `wanted` is quick enough to do before the
-    /// frame is drawn: no more than `at_once` layers to lay on, or, as for
-    /// a stroke, only here and there on the texture.
-    pub(super) fn is_quick(&self, wanted: &Wanted, at_once: usize) -> bool {
+    /// How soon it can be brought up to `wanted`: at once with no more than
+    /// `at_once` layers to lay on; a part each frame when, as for a stroke,
+    /// it is only here and there on the texture.
+    pub(super) fn how_soon(&self, wanted: &Wanted, at_once: usize) -> Soon {
         let work = self.work_to(wanted);
-        work.layers <= at_once || work.tiles * 8 <= self.colour.image().tile_count()
+        if work.layers <= at_once {
+            Soon::AtOnce
+        } else if work.tiles * 8 <= self.colour.image().tile_count() {
+            Soon::InParts
+        } else {
+            Soon::Later
+        }
     }
 
     /// Brought up to date with `wanted`, as long as `go_on` says so.
@@ -189,7 +203,8 @@ impl Mix {
         let laid: usize = self.laid.iter().map(Laid::memory_size).sum();
         let guided = self.guided.as_ref().map_or(0, |g| g.image.memory_size());
         let channels = self.channels.as_ref().map_or(0, ChannelMixes::memory_size);
-        self.colour.image().memory_size() + laid + guided + channels
+        let colour = self.colour.image().memory_size() + self.colour.memory_size();
+        colour + laid + guided + channels
     }
 }
 
@@ -245,6 +260,10 @@ impl ChannelMixes {
     fn work_to(&self, set: &TextureSet, cover: Option<&Arc<Coverage>>) -> MixWork {
         let mut all = MixWork::default();
         for (channel, mix) in self.mixes() {
+            // (One no layer paints takes no work, and no room.)
+            if mix.image().is_empty() && !paint::channel::uses(&set.layers, channel) {
+                continue;
+            }
             let work = mix.work_to(&paint::channel::channel_view(set, channel));
             all.tiles = all.tiles.max(work.tiles);
             all.layers += work.layers;
@@ -271,7 +290,17 @@ impl ChannelMixes {
             (Channel::Glow, &mut self.glow),
             (Channel::Height, &mut self.height),
         ] {
+            let used = paint::channel::uses(&set.layers, channel);
+            if !used && mix.image().is_empty() && mix.image().size() == set.size {
+                continue;
+            }
             mix.update_while(&paint::channel::channel_view(set, channel), go_on);
+            if !used
+                && mix.image().is_empty()
+                && let Some(empty) = Composite::empty(set.size)
+            {
+                *mix = empty;
+            }
         }
         let [rough, metal, height] =
             [&self.roughness, &self.metal, &self.height].map(Composite::image);
@@ -289,7 +318,9 @@ impl ChannelMixes {
     }
 
     fn memory_size(&self) -> usize {
-        let mixes = self.mixes().map(|(_, mix)| mix.image().memory_size());
+        let mixes = self
+            .mixes()
+            .map(|(_, mix)| mix.image().memory_size() + mix.memory_size());
         mixes.iter().sum::<usize>() + self.surface.memory_size() + self.light.memory_size()
     }
 }
