@@ -114,11 +114,11 @@ fn same_paintings(a: &[UvVersion], b: &[UvVersion]) {
     }
 }
 
-/// Checks the sample `back`, whose shapes were worked out on another
-/// computer, has the versions of `doc`, worked out on this one. The last
-/// bits of a sine may differ, and with them whether an edge right at a
-/// limit is a seam. Everything else is the same, the paintings to the
-/// last texel.
+/// Checks the versions of a sample, whose shapes were worked out on the
+/// computer that wrote it, against `doc`, worked out on this one:
+/// everything but where the shapes' points and UVs lie, and the pixels. The
+/// last bits of a sine can differ from one computer to the next, and a
+/// whole unwrap with them; [`versions_sum`] is for those.
 pub(super) fn same_versions_from_another_computer(doc: &Document, back: &Document) {
     let (a, b) = (doc.scene().versions(), back.scene().versions());
     assert_eq!(a.len(), b.len());
@@ -126,33 +126,67 @@ pub(super) fn same_versions_from_another_computer(doc: &Document, back: &Documen
         // A file's paintings come back packed, those of now aren't yet.
         let text = |v: &UvVersion| format!("{v:?}").replace("packed: false", "packed: true");
         assert_alike(&text(a), &text(b));
-        for (at, (x, y)) in a.objects.iter().zip(&b.objects).enumerate() {
-            let place = format!("{}, object {at}", a.name);
-            assert_eq!(x.shapes().count(), y.shapes().count(), "{place}");
-            for (x, y) in x.shapes().zip(y.shapes()) {
-                let (x, y) = (x.mesh().unwrap(), y.mesh().unwrap());
-                let all = |mesh: &mesh::Mesh| {
-                    let points: Vec<_> = mesh.vertices().collect();
-                    let faces: Vec<_> = mesh.faces().collect();
-                    let layout = scene::UvLayout::of(mesh).unwrap();
-                    format!("{points:?} {faces:?} {:?}", layout.faces)
-                };
-                assert_alike(&all(&x), &all(&y));
-                let seams = |mesh: &mesh::Mesh| -> std::collections::BTreeSet<_> {
-                    mesh::uvs::seams(mesh).into_iter().collect()
-                };
-                let (x, y) = (seams(&x), seams(&y));
-                let other: Vec<_> = x.symmetric_difference(&y).collect();
-                assert!(
-                    other.len() <= 1 + x.len().max(y.len()) / 50,
-                    "{place}: {} and {} seams, not both: {other:?}",
-                    x.len(),
-                    y.len()
-                );
+        for (x, y) in a.objects.iter().zip(&b.objects) {
+            assert_eq!(x.shapes().count(), y.shapes().count(), "{}", a.name);
+        }
+        assert_eq!(a.paint.len(), b.paint.len(), "{}", a.name);
+        for (x, y) in a.paint.iter().zip(&b.paint) {
+            let packed = |p: &paint::KeptPaint| paint::kept::Packed::of(&p.whole().unwrap());
+            let (x, y) = (packed(&x.paint), packed(&y.paint));
+            assert_eq!(x.images.len(), y.images.len(), "{}", a.name);
+            assert_alike(&format!("{:?}", x.bare), &format!("{:?}", y.bare));
+        }
+    }
+}
+
+/// One number for all the shapes and pictures of `doc`'s versions, down to
+/// the last bit of every point, UV and pixel: a file read right gives the
+/// same on every computer.
+pub(super) fn versions_sum(doc: &Document) -> u64 {
+    let mut sum = 0xcbf2_9ce4_8422_2325_u64;
+    let mut add = |n: u32| {
+        for byte in n.to_le_bytes() {
+            sum = (sum ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    let versions = doc.scene().versions();
+    for shape in versions
+        .iter()
+        .flat_map(|v| &v.objects)
+        .flat_map(|o| o.shapes())
+    {
+        let mesh = shape.mesh().unwrap();
+        for (id, at) in mesh.vertices() {
+            add(id.get());
+            at.to_array().iter().for_each(|x| add(x.to_bits()));
+        }
+        let layout = scene::UvLayout::of(&mesh).unwrap();
+        for ((id, corners), (_, uvs)) in mesh.faces().zip(&layout.faces) {
+            add(id.get());
+            corners.iter().for_each(|v| add(v.get()));
+            uvs.iter().for_each(|uv| {
+                add(uv.x.to_bits());
+                add(uv.y.to_bits());
+            });
+        }
+        for edge in &layout.seams {
+            let (a, b) = edge.ends();
+            add(a.get());
+            add(b.get());
+        }
+    }
+    for paint in versions.iter().flat_map(|v| &v.paint) {
+        let packed = paint::kept::Packed::of(&paint.paint.whole().unwrap());
+        for (at, tile) in packed.images.iter().flatten() {
+            add(*at);
+            // Unpacked, so another way of packing gives the same number.
+            let pixels = zstd::bulk::decompress(tile, 1 << 20).unwrap_or_else(|_| tile.to_vec());
+            for pixel in pixels.as_chunks::<4>().0 {
+                add(u32::from_le_bytes(*pixel));
             }
         }
     }
-    same_paintings(a, b);
+    sum
 }
 
 /// Checks two texts are the same but for the last digits of their numbers.
@@ -259,6 +293,8 @@ const SAMPLE_V120: &[u8] = include_bytes!("../../tests/data/sample-v120.avtl");
 fn a_file_saved_by_format_version_120_opens_with_its_versions() {
     let doc = from_bytes(SAMPLE_V120).expect("the version 120 sample opens");
     same_versions_from_another_computer(&rich_document_v120(), &doc);
+    // As the computer that wrote it had them.
+    assert_eq!(versions_sum(&doc), 0x59d2_7f55_6c08_fad5);
 }
 
 #[test]

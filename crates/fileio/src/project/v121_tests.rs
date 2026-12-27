@@ -2,7 +2,7 @@
 //! 0348).
 
 use super::v120_tests::{
-    rich_document_v120, same_versions, same_versions_from_another_computer,
+    rich_document_v120, same_versions, same_versions_from_another_computer, versions_sum,
 };
 use super::*;
 use paint::{ColourChange, ColourSwap, Content, Layer, Mask, TextureSet};
@@ -110,6 +110,9 @@ fn a_file_saved_by_format_version_121_opens_with_its_colour_changes() {
     let doc = rich_document_v121();
     same_painting(&doc, &back);
     same_versions_from_another_computer(&doc, &back);
+    // Places and pixels as the computer that wrote it had them.
+    // (The document made anew here has the same.)
+    assert_eq!(versions_sum(&back), 0x5f71_68f5_230c_4214);
 }
 
 #[test]

@@ -521,15 +521,15 @@ fn a_colour_change_shows_at_once_on_a_big_painting() {
         step(&mut harness);
         pointer(&mut harness, from, Some(true), Modifiers::NONE);
         step(&mut harness);
-        let to = |i: usize| from + egui::vec2(bar.width() * 0.02 * way * (i + 3) as f32, 0.0);
-        // The first look at the painting made small takes the longest.
-        report.frames(&mut harness, what[0], 250, 1, |h, i| {
+        let to = |i: usize| from + egui::vec2(bar.width() * 0.015 * way * (i + 4) as f32, 0.0);
+        // The first frames make the painting's small copy.
+        report.frames(&mut harness, what[0], 250, 4, |h, i| {
             pointer(h, to(i), None, Modifiers::NONE);
         });
         report.frames(&mut harness, what[1], 80, 20, |h, i| {
-            pointer(h, to(i + 1), None, Modifiers::NONE);
+            pointer(h, to(i + 4), None, Modifiers::NONE);
         });
-        pointer(&mut harness, to(20), Some(false), Modifiers::NONE);
+        pointer(&mut harness, to(23), Some(false), Modifiers::NONE);
         step(&mut harness);
         assert_ne!(layer_now(&harness), before, "{slider} was dragged");
         report.once(what[2], 2_000, || settle(&mut harness));
