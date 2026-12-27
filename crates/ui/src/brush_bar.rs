@@ -243,9 +243,9 @@ pub(crate) fn built_in() -> Vec<BrushPreset> {
     ]
 }
 
-/// The picture of a brush that changes what is painted, the same as its
-/// tool's where it has one; `None` for one that lays paint.
-fn effect_icon(kind: BrushKind) -> Option<Icon> {
+/// The picture of a brush that changes what is painted, for its card and
+/// the brush list, the same as its tool's where it has one; `None` for one that lays paint.
+pub(crate) fn effect_icon(kind: BrushKind) -> Option<Icon> {
     Some(match kind {
         BrushKind::Paint | BrushKind::Erase => return None,
         BrushKind::Smudge => Icon::PaintSmudge,
@@ -454,6 +454,9 @@ impl BrushBar {
                 }
                 if ui
                     .add_enabled(!saved.is_empty(), egui::Button::new(tr("Save brushes…")))
+                    .on_disabled_hover_text(tr(
+                        "You have no brushes of your own yet: + keeps the brush as it is set now",
+                    ))
                     .on_hover_text(tr(
                         "Keep your own brushes in a preset file, to use in another project or on \
                          another computer, or to share",

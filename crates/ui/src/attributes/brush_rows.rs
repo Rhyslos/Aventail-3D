@@ -812,7 +812,10 @@ impl AttributesPanel {
                         .unwrap_or_else(|| tr("No picture yet").to_string());
                     ui.label(RichText::new(name).color(theme::TEXT_WEAK));
                 });
+                // They place the picture: with none there is nothing to place.
+                let some = self.stencil_name.is_some();
                 let projection = &mut self.projection;
+                ui.add_enabled_ui(some, |ui| {
                 crate::fitting::settings_grid(
                     ui,
                     "attributes_projection",
@@ -843,7 +846,7 @@ impl AttributesPanel {
                                     NumberField::new(&mut projection.offset[i])
                                         .range(-5000.0..=5000.0)
                                         .speed(1.0),
-                                );
+                                ).on_hover_text(name);
                                 response.widget_info(|| {
                                     egui::WidgetInfo::labeled(
                                         egui::WidgetType::DragValue,
@@ -871,6 +874,7 @@ impl AttributesPanel {
                         ui.end_row();
                     },
                 );
+                });
             }
             BrushKind::Clone => {
                 ui.label(
@@ -884,11 +888,12 @@ impl AttributesPanel {
                 );
             }
             BrushKind::Smudge | BrushKind::Blend | BrushKind::Blur => {
-                ui.label(
-                    RichText::new(tr("Flow is how strong the effect is."))
-                        .small()
-                        .color(theme::TEXT_WEAK),
-                );
+                let flow = if self.brush.brush.kind == BrushKind::Smudge {
+                    tr("Drags the paint along. Flow is how long it holds on to it.")
+                } else {
+                    tr("Flow is how strong the effect is.")
+                };
+                ui.label(RichText::new(flow).small().color(theme::TEXT_WEAK));
             }
             BrushKind::SeamBlend => {
                 ui.label(

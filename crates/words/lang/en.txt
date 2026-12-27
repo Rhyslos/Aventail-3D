@@ -905,6 +905,7 @@ Choose (shape list, tool menu); Save ("Save changes?")
 Choose a Stamps box first: the picture goes on it.
 Choose a game project folder in the Export window first
 Choose a game project folder in the Export window first; this then exports straight into it
+Choose a layer to keep first
 Choose a layer to put the mask on first.
 Choose a picture file to paint onto the model
 Choose a picture to lay over the views and paint onto the model
@@ -1433,6 +1434,7 @@ Drag to pan the view
 Drag to see any moment of the animation; it plays on from there
 Drag to zoom the view
 Drags a height, a colour or a whole material along as time goes by, each part its own way: lava creeping, a river, slime. Plug what should move into Height, Colour or Material. Without anything else it all flows in Direction; plug a height into Downhill on to make it run down that height's slopes, or a flow map (a colour: red is right, green is up) into Flow map to steer it yourself. To keep it from smearing into streaks, it starts again every Stretch time seconds, fading between two copies so the restart never shows. It moves in the preview while the player plays; exports bake the moment chosen there.
+Drags the paint along. Flow is how long it holds on to it.
 Draw
 Draw (1)
 Draw a curve point by point: click for a sharp corner, press and drag for a smooth bend; Enter or a right click finishes
@@ -3207,6 +3209,7 @@ No seam shows on {}: the paint already matches across every seam.
 No seam under the brush: the seam blend brush only evens out the two sides of a UV seam. Stroke along one (Blend seams, 9, shows them).
 No seam under the mouse: click on one of the faint lines along a piece's edge, where it is cut from the piece it meets on the model.
 No seam under the mouse: click on one of the faint lines, where the model is cut open on the texture.
+No seams are marked yet
 No seams marked yet: click one on the model or in the UV Editor with Blend seams (9).
 No settings shown here yet. In the Material mode, choose a box and tick Shown in the painter for the settings each layer should set its own way.
 No snapshots yet.
@@ -3506,6 +3509,7 @@ Paint on it with the painter's brushes (double-click the box, or its right-click
 Paint on it with the painter's brushes: right-click it and choose Paint on it (or double-click it). Use it for things placed by hand, such as a crack just there or moss in one corner. Kind picks what it paints: a mask, a height or a colour; only that output gives anything. Plug something into the input of that kind to paint over it.
 Paint page
 Paint preview
+Paint roughness, metal, glow and height besides the colour: on or off
 Paint seams: drag over edges of the selected objects to mark them as seams, Ctrl + drag to clear them. [ and ] change the brush's size; Esc goes back to selecting.
 Paint select
 Paint stroke
@@ -5245,6 +5249,7 @@ This graph has no Material out box, so it doesn't make a material yet.
 This graph has no Material out box, so it makes no material to export yet. Add one (Finish group) and plug the material into it.
 This is one of your own boxes, but the project doesn't hold it any more (or it holds itself). Bring its box file in again, or remove it.
 This kind of edit has no settings to change.
+This material has no layers to keep yet
 This material is painted, and so is {}. Materials of one name share one painting, as they do in a game.
 This model has no UVs yet, so there is nothing to lay the material by. Unwrap it in the UV mode, or choose Ball or Cube.
 This piece is closed, loops round or comes to a point, so it can't lie flat without a cut. This is the most hidden way to cut it, as UV → Settings → Seam suggestions → Hide cuts says.
@@ -5785,6 +5790,7 @@ Y up
 You are editing {}'s own shape: the viewport shows it in the object's place.
 You are inside it: changes here change every box of it in the project. Tab or Back out goes back.
 You can switch the warning back on in Settings → Interface.
+You have no brushes of your own yet: + keeps the brush as it is set now
 You left it for another tab
 You left it more than {} ago
 You've selected something else since, so the settings above are for your next use of the tool. Open this edit to change it.
@@ -6508,6 +6514,7 @@ reverse facing
 right side
 rotate mirror
 rotation
+rough shiny metallic emissive bump
 roughness
 s were
 samples learn

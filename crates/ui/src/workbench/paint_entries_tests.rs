@@ -44,6 +44,8 @@ fn what_a_painter_types_finds_the_painters_things() {
     assert_eq!(mask.smart.unwrap().kind, paint::SmartKind::Dirt);
     search(&mut harness, "gradient layer");
     assert_eq!(names(&harness)[0], "Gradient");
+    search(&mut harness, "realism");
+    assert!(set(&harness).realism);
     search(&mut harness, "remove a mask");
     assert_eq!(set(&harness).layers.len(), 2);
 }

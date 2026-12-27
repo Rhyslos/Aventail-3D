@@ -794,6 +794,10 @@ impl Workbench {
     pub(super) fn set_paint_hands(&mut self, hands: crate::paint_tools::Hands) {
         if hands.tool != self.tool {
             self.set_tool(hands.tool);
+            // (Back to painting: what it says of selecting isn't so.)
+            if hands.tool == Tool::Select && !hands.selecting {
+                self.note = None;
+            }
         }
         self.brushing.selecting = hands.selecting;
         self.attributes.picking = hands.picking;
@@ -856,6 +860,7 @@ impl Workbench {
             self.attributes.picking = false;
             if self.tool != Tool::Select {
                 self.set_tool(Tool::Select);
+                self.note = None;
             }
         }
         if pressed(ui, Key::Num1) {

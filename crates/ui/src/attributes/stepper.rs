@@ -140,6 +140,15 @@ pub(super) fn millimetres(
     touched
 }
 
+/// A percentage as it reads best: "100", or "12.5" when it has a tenth.
+fn whole_or_tenth(percent: f64) -> String {
+    if (percent - percent.round()).abs() < 0.05 {
+        format!("{percent:.0}")
+    } else {
+        format!("{percent:.1}")
+    }
+}
+
 /// A share shown as a percentage with step arrows (a percent a step),
 /// kept between `low` and `high` (as shares: 1 is 100%).
 pub(crate) fn percent(
@@ -159,6 +168,7 @@ pub(crate) fn percent(
                 .range(low..=high)
                 .speed(0.5)
                 .max_decimals(1)
+                .custom_formatter(|v, _| whole_or_tenth(v))
                 .suffix("%"),
         );
         touched = touched_by(&response);

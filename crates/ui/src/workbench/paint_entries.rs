@@ -8,7 +8,7 @@ use crate::brush_bar::{BrushPreset, built_in};
 use crate::command_search::{SearchAction, SearchEntry};
 use crate::paint_layers::ShelfAsk;
 use crate::paint_layers::more_menu::{LayerOp, NewLayer, PICTURE_LABEL};
-use crate::paint_layers::{LOCK_LABEL, smart_kind_hint, smart_kind_name};
+use crate::paint_layers::{LOCK_LABEL, REALISM_LABEL, smart_kind_hint, smart_kind_name};
 use crate::paint_tools::PaintToolButton;
 use crate::palette::Mode;
 use crate::text::tr;
@@ -35,6 +35,8 @@ pub(crate) enum PaintEntry {
     Lock,
     /// A smart mask of this kind on it.
     SmartMask(paint::SmartKind),
+    /// The realism channels on or off.
+    Realism,
 }
 
 /// The paint tools, without those the other modes have too.
@@ -173,6 +175,13 @@ impl Workbench {
             &format!("{words} {}", tr("alpha transparency transparent pixels")),
             PaintEntry::Lock,
         );
+        add(
+            tr(REALISM_LABEL),
+            layers,
+            tr("Paint roughness, metal, glow and height besides the colour: on or off"),
+            &format!("{words} {}", tr("rough shiny metallic emissive bump")),
+            PaintEntry::Realism,
+        );
         for kind in paint::SmartKind::ALL {
             add(
                 &crate::trf!("Smart mask: {}", smart_kind_name(kind)),
@@ -209,7 +218,7 @@ impl Workbench {
                 _ if (adds || on_layer) && material.is_none() => {
                     Some(tr("Select an object to paint first."))
                 }
-                PaintEntry::SmartMask(_) if material.is_none() => {
+                PaintEntry::SmartMask(_) | PaintEntry::Realism if material.is_none() => {
                     Some(tr("Select an object to paint first."))
                 }
                 _ if on_layer && layer.is_none() => {
@@ -277,6 +286,9 @@ impl Workbench {
             }
             PaintEntry::Lock => {
                 (self.paint_layers).toggle_lock(ctx, &mut self.document, &mut self.note);
+            }
+            PaintEntry::Realism => {
+                (self.paint_layers).toggle_realism(ctx, &mut self.document, &mut self.note);
             }
             PaintEntry::SmartMask(kind) => {
                 let ask = ShelfAsk::SmartMask(kind);

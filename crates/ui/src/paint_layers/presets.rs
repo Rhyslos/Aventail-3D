@@ -303,6 +303,7 @@ pub(crate) fn presets_row(ui: &mut Ui, set: &TextureSet, chosen: bool) -> Option
         );
         if ui
             .add_enabled(chosen, egui::Button::new(tr("Save style…")))
+            .on_disabled_hover_text(tr("Choose a layer to keep first"))
             .on_hover_text(tr(
                 "Keep the chosen layer or group in a preset file, to add to other materials \
                  and projects. Fills, gradients, light and shade and smart masks are kept; \
@@ -317,6 +318,7 @@ pub(crate) fn presets_row(ui: &mut Ui, set: &TextureSet, chosen: bool) -> Option
                 !set.layers.is_empty(),
                 egui::Button::new(tr("Save material…")),
             )
+            .on_disabled_hover_text(tr("This material has no layers to keep yet"))
             .on_hover_text(tr(
                 "Keep this material's colour and all its layers in a preset file, to use on \
                  other materials and projects (painted pixels aren't kept)",

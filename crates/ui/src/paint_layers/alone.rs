@@ -98,7 +98,7 @@ impl PaintLayersPanel {
         }
     }
 
-    /// The line over the list saying that only one layer is shown, and the
+    /// The line under the list saying that only one layer is shown, and the
     /// button to end it.
     pub(super) fn alone_row(&mut self, ui: &mut Ui, material: &str) {
         let Some(alone) = &self.alone else {

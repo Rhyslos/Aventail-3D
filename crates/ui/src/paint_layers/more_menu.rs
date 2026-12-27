@@ -616,6 +616,18 @@ impl PaintLayersPanel {
         });
     }
 
+    /// Turns the realism channels on or off (command search).
+    pub(crate) fn toggle_realism(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &mut scene::Document,
+        note: &mut Option<String>,
+    ) {
+        self.search_change(ctx, doc, note, |set, _| {
+            Some(super::with_realism(set, !set.realism))
+        });
+    }
+
     fn search_change(
         &mut self,
         ctx: &egui::Context,

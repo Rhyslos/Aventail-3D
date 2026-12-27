@@ -17,6 +17,14 @@ The [review of the texture painter](../reviews/2026-12-26-texture-painter-review
 - **Copy to material** in ··· puts a copy of a layer on top of another material's layers: paint, masks, channels, strokes and all, at that texture's size. Paint lands at the same places of the texture; gradients, smart masks, materials and graph fills are made again on that material's shapes. A Seam blend layer belongs to its own seams and can't be copied.
 - **Command search has the painter in it** (`workbench/paint_entries.rs`): the paint tools with their keys, mirror painting and smoothing, the shelf's brushes and your own, every kind of layer, what can be done with the chosen one, and each smart mask. Choosing one opens the Paint page.
 - **The effect brushes' cards on the shelf show what they do**, with the tool row's pictures and two new ones, for Blend and Hue shift. They all showed the same soft dot.
+- **Going through the page as someone new to it** mended small things of the same kind:
+  - the brush drop-down shows the same pictures as the shelf, and all its brushes at once;
+  - rows of the ☰, 3D, Lit and Show lists are clicked anywhere on their width;
+  - Projection's Scale, Move and Shown are grey until there is a picture;
+  - Save brushes…, Save style…, Save material… and Unmark all say why when they are greyed;
+  - Smudge says what its Flow does (how long it holds on), which isn't "how strong";
+  - whole percentages read 100%, not 100.0%;
+  - the status bar no longer goes on about selecting once you are painting again.
 - Each entry is written once (`NewLayer`, `LayerOp`), for the buttons, the menu and the search alike.
 
 No new keys.

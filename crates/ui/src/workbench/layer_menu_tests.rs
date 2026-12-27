@@ -6,7 +6,7 @@ use super::layer_dragging_tests::{fill, give};
 use super::paint_layers_tests::{names, paint_front, painting_the_cube, press, set};
 use crate::paint_layers::more_menu::{COPY_TO_LABEL, MORE_LABEL, NewLayer, PICTURE_LABEL};
 use crate::paint_layers::{REALISM_LABEL, mask_row::ADD_MASK_LABEL};
-use egui::{Event, Modifiers, PointerButton, vec2};
+use egui::{Event, Key, Modifiers, PointerButton, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use paint::{Blend, Layer, TextureSet};
 
@@ -190,4 +190,35 @@ fn the_later_blend_modes_are_listed_and_change_the_picture() {
         let seen = drawing.textures[0].image.pixel(32, 32)[0];
         assert_eq!(seen, shade, "{name}");
     }
+}
+
+/// Going through the page as someone new to it (decision 0344).
+#[test]
+fn small_things_say_what_they_are() {
+    let mut harness = painting_the_cube();
+    // An effect brush's own settings come first, open.
+    for (key, inside) in [
+        (Key::Num3, "Picture…"),
+        (
+            Key::Num6,
+            "Hold V and click where to copy from, then paint.",
+        ),
+    ] {
+        harness.key_press(key);
+        harness.run();
+        let top = harness.get_by_label(inside).rect().top();
+        assert!(top < harness.get_by_label("Tip").rect().top(), "{inside}");
+    }
+    // A stroke without a picture says where it is.
+    harness.key_press(Key::Num3);
+    harness.run();
+    paint_front(&mut harness);
+    let note = |h: &H| h.state().workbench.note.clone().unwrap_or_default();
+    assert!(note(&harness).contains("at the top of the Paint tab"));
+    // Back from moving the object, nothing is said about selecting.
+    harness.key_press(Key::W);
+    harness.run();
+    harness.key_press(Key::Num1);
+    harness.run();
+    assert!(!note(&harness).starts_with("Select"), "{}", note(&harness));
 }

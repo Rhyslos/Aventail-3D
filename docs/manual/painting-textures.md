@@ -342,7 +342,7 @@ It is one step to undo. **Up** and **Down** in **···** do the same one place 
 
 ### Showing only one layer
 
-`Alt` + click a layer's **eye** (or **···** → **Show only this layer**) to see that layer alone: to find out what it adds, to clean it up, or to paint on it without the others in the way. Do the same again, click any eye, or click **Show all** above the list, and all of them are back as they were.
+`Alt` + click a layer's **eye** (or **···** → **Show only this layer**) to see that layer alone: to find out what it adds, to clean it up, or to paint on it without the others in the way. Do the same again, click any eye, or click **Show all** under the list, and all of them are back as they were.
 
 It is only a way of looking. The painting isn't changed: saving and exports still have every layer, there's nothing to undo, and it ends when you close the project. While it's on, the panel says *Only … is shown*. A layer clipped to the one below still keeps to its shape, and a colour you pick is the one you see.
 
@@ -809,7 +809,7 @@ The app never takes paint out by itself.
 - **Problem:** the picture is squashed or repeats oddly. **Why:** it was stretched to a square texture, or the UVs don't fill the square the way the picture expects. **Fix:** use a square picture painted for these UVs, or change the UVs.
 - **Problem:** the eraser does nothing, and the status bar says *Nothing to erase here*. **Why:** the chosen layer is a fill or a layer made from its settings (a gradient, light and shade, a material): there's no painted paint on it to take away. **Fix:** choose a paint layer; to see less of a fill, lower its opacity or paint its mask.
 - **Problem:** my strokes don't show. **Why:** the chosen layer is at 0% opacity, clipped to an empty layer, or under an opaque layer. **Fix:** check its opacity and ↳ mark in the Paint layers panel, or drag it up.
-- **Problem:** the status bar says *Nothing painted* and that a layer is hidden. **Why:** the brush would paint where you can't see it: the layer's eye (or its group's) is off, or only one other layer is shown. **Fix:** click its eye, or **Show all** above the list; or choose the layer you see.
+- **Problem:** the status bar says *Nothing painted* and that a layer is hidden. **Why:** the brush would paint where you can't see it: the layer's eye (or its group's) is off, or only one other layer is shown. **Fix:** click its eye, or **Show all** under the list; or choose the layer you see.
 - **Problem:** the status bar says *Nothing changed: this layer has no paint there*. **Why:** its see-through part is locked, and the stroke met no paint. **Fix:** untick **Lock see-through part** in the layer's settings, or stroke over what is painted.
 - **Problem:** the mirrored paint lands in the wrong place. **Why:** the object's pivot isn't on its middle line, or the axis is the wrong one. **Fix:** move the pivot to the middle ([Pivots](pivots.md)), or choose another axis beside **Mirror**.
 - **Problem:** painting feels slow on a big texture. **Why:** a very big brush on a 4K or larger texture reaches millions of pixels, and a computer with few cores shares the work out less. **Fix:** use a smaller brush for detail, or paint big areas with a fill layer or the polygon fill tool (`4`).

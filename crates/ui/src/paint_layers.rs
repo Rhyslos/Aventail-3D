@@ -394,7 +394,6 @@ impl PaintLayersPanel {
             self.shared_fix = Some(fix);
         }
         ui.add_space(4.0);
-        self.alone_row(ui, &material);
         if set.layers.is_empty()
             && let Some(start) = presets::start_row(ui)
         {
@@ -495,6 +494,8 @@ impl PaintLayersPanel {
     fn footer_part(&mut self, ui: &mut Ui, parts: &Parts<'_>, changes: &mut Vec<Change>) {
         let top = ui.cursor().top();
         ui.add_space(4.0);
+        // Under the list, so that no row moves from under the mouse.
+        self.alone_row(ui, parts.material);
         // Under the list, as in the mockup (decision 0227).
         if let Some(asked) = self.footer(ui, parts, changes) {
             self.preset_asked = Some(asked);
@@ -774,6 +775,8 @@ impl PaintLayersPanel {
 
                 let blend_label = ui.label(tr("Blend"));
                 egui::ComboBox::from_id_salt("paint_layer_blend")
+                    // All of them at once, no scrolling.
+                    .height(420.0)
                     .selected_text(tr(blend_name(changed.blend)))
                     .show_ui(ui, |ui| {
                         for (n, blend) in blends_listed() {
@@ -986,19 +989,24 @@ fn realism_row(ui: &mut Ui, set: &TextureSet, out: &mut Vec<Change>) {
         ))
         .changed()
     {
-        let mut changed = set.clone();
-        changed.realism = on;
-        out.push(Change::Set {
-            set: changed,
-            label: if on {
-                crate::text!("Turn the realism channels on")
-            } else {
-                crate::text!("Turn the realism channels off")
-            },
-            key: None,
-            choose: None,
-            remake: false,
-        });
+        out.push(with_realism(set, on));
+    }
+}
+
+/// `set` with the realism channels `on` or off.
+fn with_realism(set: &TextureSet, on: bool) -> Change {
+    let mut changed = set.clone();
+    changed.realism = on;
+    Change::Set {
+        set: changed,
+        label: if on {
+            crate::text!("Turn the realism channels on")
+        } else {
+            crate::text!("Turn the realism channels off")
+        },
+        key: None,
+        choose: None,
+        remake: false,
     }
 }
 
