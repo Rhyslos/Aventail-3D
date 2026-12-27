@@ -58,7 +58,8 @@ pub(crate) struct LayerV64 {
     pub(crate) visible: bool,
     /// How much of it shows, 0 to 1.
     pub(crate) opacity: f32,
-    /// How it mixes: 0 normal.
+    /// How it mixes ([`Blend::index`]): 0 normal; from version 119 also 8
+    /// soft light, 9 darken, 10 lighten, 11 colour dodge.
     pub(crate) blend: u8,
     /// Its painted tiles.
     pub(crate) tiles: Bounded<TileV64>,
@@ -102,6 +103,9 @@ pub(crate) struct LayerV64 {
     /// from the layers under it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) seam_blend: Option<super::v111::SeamBlendV111>,
+    /// Whether its see-through part is locked (version 119).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) locked: bool,
 }
 
 /// One painted tile.
@@ -267,6 +271,7 @@ pub(crate) fn layer_of(layer: &Layer) -> LayerV64 {
         material: layer.material.as_ref().map(super::v80::material_of),
         graph: layer.graph.as_ref().map(super::v97::graph_fill_of),
         seam_blend: layer.seam_blend.as_ref().map(super::v111::seam_blend_of),
+        locked: layer.locked,
     }
 }
 
@@ -348,6 +353,7 @@ pub(crate) fn layer_from(layer: LayerV64, size: u32, depth: usize) -> Result<Lay
         opacity: layer.opacity,
         blend,
         clipped: layer.clipped,
+        locked: layer.locked,
         expanded: layer.expanded,
         content,
         mask: layer

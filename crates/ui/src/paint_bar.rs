@@ -211,6 +211,23 @@ pub(crate) fn dab(painter: &egui::Painter, centre: Pos2, radius: f32, hardness: 
     }
 }
 
+/// A brush's small picture: its dab (radius and hardness), or what it does
+/// for one that changes what is painted.
+fn picture(
+    painter: &egui::Painter,
+    centre: Pos2,
+    kind: paint::BrushKind,
+    (radius, hardness): (f32, f32),
+) {
+    match crate::brush_bar::effect_icon(kind) {
+        Some(icon) => {
+            let at = Rect::from_center_size(centre, vec2(16.0, 16.0));
+            crate::icons::paint(painter, at, icon, theme::TEXT);
+        }
+        None => dab(painter, centre, radius, hardness),
+    }
+}
+
 /// The brush: its picture, the ready-made brush it matches (or the tool's
 /// name) and a drop-down of the ready-made and kept brushes.
 fn brush_list(
@@ -233,12 +250,8 @@ fn brush_list(
              are in the shelf under the views too",
         ));
     response.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, tr(BRUSH_LIST_LABEL)));
-    dab(
-        ui.painter(),
-        response.rect.left_center() + vec2(14.0, 0.0),
-        8.0,
-        hardness,
-    );
+    let at = response.rect.left_center() + vec2(14.0, 0.0);
+    picture(ui.painter(), at, settings.brush.kind, (8.0, hardness));
     Popup::from_toggle_button_response(&response)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .align(RectAlign::BOTTOM_START)
@@ -255,7 +268,8 @@ fn brush_list(
         .show(|ui| {
             ui.set_width(LIST_WIDTH - 12.0);
             egui::ScrollArea::vertical()
-                .max_height(320.0)
+                // (Room for all that come with the app.)
+                .max_height(400.0)
                 .show(ui, |ui| {
                     for preset in presets {
                         let on = preset.matches(settings);
@@ -263,12 +277,8 @@ fn brush_list(
                             egui::Button::selectable(on, format!("      {}", preset.name))
                                 .min_size(vec2(LIST_WIDTH - 24.0, 24.0)),
                         );
-                        dab(
-                            ui.painter(),
-                            row.rect.left_center() + vec2(14.0, 0.0),
-                            7.0,
-                            preset.hardness,
-                        );
+                        let at = row.rect.left_center() + vec2(14.0, 0.0);
+                        picture(ui.painter(), at, preset.kind(), (7.0, preset.hardness));
                         if row.clicked() {
                             preset.apply(settings);
                             ui.close();

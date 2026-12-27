@@ -64,6 +64,7 @@
 + Light and shade
 + Material
 + Paint
++ Picture…
 + Rust
 + Wear
 , closed
@@ -129,6 +130,7 @@
 96 × 96
 A 1 m box standing on the ground
 A Godot material (normal map and ORM)
+A Seam blend layer belongs to this material's seams: mark the other material's seams with Blend seams instead
 A Stamps box holds at most 16 stamps: take one off first, or use a second Stamps box.
 A bake fills only the texture square: parts outside get nothing, or wrap round onto other parts. Fix packs the pieces into the square (UV → Lay out → Pack).
 A ball 1 m across made of even triangles, with no poles: subdivides and bends evenly
@@ -181,6 +183,7 @@ A flat view from the right: no perspective, true sizes
 A flat view looking straight down: no perspective, true sizes
 A game shows each level from its distance on. Export with Levels of detail ticked (Export window, Includes) to write them beside the object.
 A gear with 12 teeth and a hole for the axle
+A gentler Overlay: a dark layer darkens a little, a light one lightens a little (half grey does nothing)
 A graph can hold {} boxes; make some into one of your own box, or remove some.
 A graph can hold {} comment frames; remove one first.
 A graph can hold {} variations; delete one first.
@@ -217,7 +220,7 @@ A material graph that follows the model: its curvature, occlusion and the like
 A material graph, laid over the object at its real-world size
 A moment after each change to the painting, export into this folder, so the engine shows it as you paint (Godot picks up changed files by itself). Saving isn't needed
 A new UV set, starting as a copy of the one worked on: for a second layout (a lightmap, a detail texture)
-A new empty group above the chosen layer
+A new empty group above the chosen layer: drag layers onto it to put them in
 A new fill layer above the chosen one: one colour everywhere. Clip it to the layer below to colour only what that layer covers
 A new gradient above the chosen layer: dark at the bottom of the object to light at the top, to give it form. Change its colours and direction in its settings
 A new graph fill above the chosen layer, running this graph on the model: it follows the model's edges, crevices and the like
@@ -298,6 +301,7 @@ A texture per material
 A texture per object
 A tool's count (segments, cuts)
 A trim sheet is laid once across the texture, so its strips stay on the trim rows: Tiling doesn't change it.
+A way of looking: the other layers are still there, as they were, and saving and exports have all of them
 A wire can bend through {} reroute dots at most; remove one first.
 A woven pattern made only from smooth stripes: Gradient boxes, a chequer from two sets of stripes, and Blend.
 A {} box
@@ -332,6 +336,7 @@ Add a pack, a graph file or a box file someone shared to your library
 Add a paint layer
 Add a paint layer group
 Add a palette
+Add a picture as a paint layer
 Add a picture of your own (PNG, JPEG, TGA or BMP) as an alpha: its light parts work, its dark and see-through parts don't. It is kept for every project
 Add a point
 Add a point to a curve, keeping its shape
@@ -366,6 +371,7 @@ Add heavy test shape
 Add lattice
 Add lattice round {} objects
 Add layer
+Add mask
 Add material
 Add rust
 Add smart mask
@@ -453,6 +459,7 @@ Also turn them to match
 Also write an ORM texture (occlusion, roughness and metal in one picture) and a Godot material using it and the normal map. Bake into your Godot project's folder and give the material to the model there.
 Alt
 Alt + M
+Alt + click its eye
 Alt + click the first point
 Alt + left: orbit · Alt + middle: pan · Alt + right or wheel: zoom
 Alt + middle: orbit · Middle drag: pan · Wheel: zoom
@@ -612,6 +619,7 @@ Baking {} of {} maps… {}%
 Ball
 Ball-project onto
 Bands
+Bare, shiny metal showing through on worn, chipped edges, through a Wear smart mask. Put it above the paint it wears through
 Bark
 Base colour
 Basic
@@ -707,6 +715,8 @@ Bring in a box file
 Bring in a box file…
 Bring in a model from an OBJ file
 Bring in a picture
+Bring in a picture file (PNG, JPEG, TGA and others) as a new layer above the chosen one, stretched over the whole texture
+Bring in a picture file as a new layer, stretched over the whole texture
 Bring in a picture…
 Bring in a reference image
 Bring into your library
@@ -754,6 +764,7 @@ Build {} skipped: you'll be asked again when a newer one comes out.
 Built in
 Bulges the middle of the limits out (above 0) or pinches it in (below 0), the ends as they were: a barrel or a waist.
 Bumps
+Burns bright: strong, saturated light and glints (black does nothing)
 Busy parts are shiny and smooth parts rough instead.
 Buttons with pictures
 By
@@ -895,11 +906,12 @@ Choose (shape list, tool menu); Save ("Save changes?")
 Choose a Stamps box first: the picture goes on it.
 Choose a game project folder in the Export window first
 Choose a game project folder in the Export window first; this then exports straight into it
+Choose a layer to keep first
 Choose a layer to put the mask on first.
 Choose a picture file to paint onto the model
 Choose a picture to lay over the views and paint onto the model
 Choose a picture to project
-Choose a picture to project first: Attributes → Projection → Picture…
+Choose a picture to project first: Picture…, at the top of the Paint tab.
 Choose a reference image
 Choose a stencil picture
 Choose a texture picture
@@ -913,6 +925,7 @@ Choose one to open a copy of it in this project, to change as you like. Each is 
 Choose picture…
 Choose the moment to bake
 Choose the steps of Auto-unwrap, run it, and keep them as recipes
+Choose where the layer shows: a mask painted by hand, white shows and black hides, or one made from the shape's edges, creases or height
 Choose which mouse buttons and keys move the view
 Choose…
 Chosen piece
@@ -964,6 +977,7 @@ Click one to lay it over the object, above the chosen layer.
 Click or drag points over the shape. Enter finishes the line, Esc cancels it; click the first point to close it into a loop.
 Click or press Shift+{} to lock it, so moving, rotating and scaling leave {} alone.
 Click points, or drag a box round them; Ctrl adds, Shift takes away
+Click polygons to fill them with the colour: one at a time, their UV piece or their whole material
 Click the end first
 Click the model to fill the chosen layer with the colour, everywhere on that material
 Click the model to take the colour under the mouse
@@ -1024,6 +1038,7 @@ Colour
 Colour ID
 Colour as hex
 Colour before
+Colour dodge
 Colour each polygon by how many texture pixels land on one screen pixel from the player's nearest camera (UV → Settings → Player view): blue looks blurry, green is about right, red wastes texture, grey is never seen
 Colour fill
 Colour pieces
@@ -1072,6 +1087,7 @@ Copy
 Copy UVs to
 Copy UVs to similar pieces
 Copy a UV set as {}
+Copy a paint layer to another material
 Copy a shape's settings and give them to another of its kind
 Copy a shape's settings, then select shapes of the same kind
 Copy and paste settings
@@ -1080,6 +1096,7 @@ Copy it into this project, so it travels with the project file to whoever opens 
 Copy it into your library, to edit it or use it in every project
 Copy objects
 Copy objects (for instances)
+Copy paint from one place to another: hold V and click where to copy from
 Copy settings
 Copy that look's colours and lights here, to change them
 Copy the colour as hex
@@ -1091,6 +1108,7 @@ Copy the selected objects, with their edits, right where they are. Or Ctrl + C, 
 Copy the selected pieces (Ctrl + C)
 Copy the selected shape's settings
 Copy the shape in a line, a grid or a ring: fence posts, stairs, bolts round a wheel. The copies stay live: edit the shape and every copy follows.
+Copy to material
 Copy to your library
 Copy what this level shows into a shape of its own, to model by hand. It no longer follows the model; the viewport shows it while you edit it
 Copy works on whole objects: go back to the Model mode (the top of the left palette) first.
@@ -1275,6 +1293,7 @@ Dark rust
 Dark tiles with a crisp edge; the highlighted one glows
 Dark tiles; the highlighted one gets an accent bar along the edge facing the middle
 Dark to light
+Darken
 Darken hollows
 Darken surfaces a little where they meet and in deep folds, so pieces sit together and a sculpt's forms read. Only how it looks: nothing about the shape changes. Other programs call it ambient occlusion.
 Darken surfaces a little where they meet: on or off
@@ -1407,10 +1426,12 @@ Drag from one open edge to another. With two borders or two polygons selected, C
 Drag into the surface for a groove, out of it for a ridge. Hold Shift for fine steps.
 Drag it in the Objects panel to change the order; right-click it there to duplicate it, bake it into the shape or remove it. Delete removes it.
 Drag its end away from the dot
+Drag its row
 Drag its title / its edges
 Drag over edges to mark them as seams: on or off
 Drag over points to push the cage further out there; Ctrl + drag pulls it in. [ and ] change the size; Esc stops.
 Drag the UVs under the brush along with the mouse, most in the middle: for nudging a bulge or bending a piece into place
+Drag the paint along, like a finger through wet paint
 Drag the title to move the frame with everything inside; drag its edges to size it; double-click the title to rename it. Delete removes the frame, not its boxes.
 Drag to choose between few seams (pieces stretch more) and many (pieces lie flatter), and watch Suggest seams follow on the selected objects. Letting go keeps it; Ctrl + Z takes it back. It sets the corner angle and stretch budget in Settings → Seam suggestions.
 Drag to orbit the view
@@ -1418,6 +1439,7 @@ Drag to pan the view
 Drag to see any moment of the animation; it plays on from there
 Drag to zoom the view
 Drags a height, a colour or a whole material along as time goes by, each part its own way: lava creeping, a river, slime. Plug what should move into Height, Colour or Material. Without anything else it all flows in Direction; plug a height into Downhill on to make it run down that height's slopes, or a flow map (a colour: red is right, green is up) into Flow map to steer it yourself. To keep it from smearing into streaks, it starts again every Stretch time seconds, fading between two copies so the restart never shows. It moves in the preview while the player plays; exports bake the moment chosen there.
+Drags the paint along. Flow is how long it holds on to it.
 Draw
 Draw (1)
 Draw a curve point by point: click for a sharp corner, press and drag for a smooth bend; Enter or a right click finishes
@@ -1976,6 +1998,7 @@ Hex grid
 Hex sphere
 Hexagon size
 Hid
+Hidden parts
 Hide
 Hide a paint layer
 Hide a setting from the painter
@@ -1983,6 +2006,7 @@ Hide cuts
 Hide everything except the selection
 Hide everything except what is selected
 Hide selected
+Hide the other layers for now, to look at this one or paint on it. They stay as they are, and exports still have them. Alt + click on the layer's eye does the same
 Hide the selected objects (or the selected polygons while editing)
 Hide the selection
 Hide what is selected
@@ -2464,6 +2488,11 @@ It doesn't use the model: the same material everywhere, laid on at its real-worl
 It has a mistake, so it has no commands until it's mended: {}
 It has unwrap settings of its own (UV → Pieces → Piece settings), used instead of the app's.
 It is already symmetrical.
+It is at the bottom already
+It is at the top already
+It is in as many groups as a layer can be
+It is the only layer, so it stays. Its eye hides it
+It lays roughness and metal, so it needs the realism channels: tick Realism channels, further down in ··· under the layers, first
 It lies mirrored (purple): UV → Turn and flip → Flip left to right turns it back.
 It overlaps another piece (red): UV → Lay out → Pack moves pieces apart.
 It shows the paint on {} now: materials of one name share their paint.
@@ -2688,6 +2717,7 @@ Light touches already paint well
 Light turned {}°
 Light where the shape is thin, dark where thick
 Light where the shape is thin: for light shining through
+Lighten
 Lightens the raised edges of a height and darkens its hollows, as hand painters pick out the edges of stones, planks and bricks. Plug the height into Height and the colour (or a whole material) to light. Width is how far in from an edge the highlight reaches, in centimetres on the finished material. Edges gives the highlight alone, to use as a shape elsewhere.
 Lightens: good for highlights and glow (black does nothing)
 Lighter
@@ -2742,7 +2772,9 @@ Loaded {} onto {}.
 Lock X
 Lock Y
 Lock Z
+Lock a layer's see-through part
 Lock pieces
+Lock see-through part
 Lock the UVs of
 Lock the {} axis
 Lock {}
@@ -2979,6 +3011,7 @@ Mirror axis
 Mirror line (M)
 Mirror off
 Mirror on or off
+Mirror painting
 Mirror painting off. L turns it on.
 Mirror painting on or off
 Mirror painting on or off (L)
@@ -3019,7 +3052,7 @@ More shapes
 More shapes (icosphere, torus, gear, stairs and the rest)
 More texture where wear is painted
 More than 1: pieces fill tile 1001 (the square) and the tiles to its right (1002, 1003 …), each a texture of its own, for very big models. Never across a tile's side.
-More: other kinds of layer (gradient, light and shade, edge highlight, material), moving, grouping, masking and deleting the chosen layer, the realism channels and presets
+More: other kinds of layer (gradient, light and shade, edge highlight, material, a picture), moving, copying, grouping and deleting the chosen layer, the realism channels and presets
 Mortar
 Mouse
 Mouse only
@@ -3035,6 +3068,8 @@ Move a group down
 Move a group up
 Move a handle
 Move a paint layer
+Move a paint layer down
+Move a paint layer up
 Move a piece down
 Move a piece up
 Move a point
@@ -3052,8 +3087,8 @@ Move pieces
 Move pivot
 Move points at corners further, by the angle there, so the walls stay the same thickness right into sharp corners. Off, corners come out thinner
 Move the UVs of
-Move the chosen layer down one place
-Move the chosen layer up one place, over the one above it
+Move the chosen layer down one place: under the one below it, into an open group, or out of its own
+Move the chosen layer up one place: over the one above it, into an open group, or out of its own
 Move the mirror line
 Move the mirror to
 Move the selected objects onto the object you click next
@@ -3179,6 +3214,7 @@ No seam shows on {}: the paint already matches across every seam.
 No seam under the brush: the seam blend brush only evens out the two sides of a UV seam. Stroke along one (Blend seams, 9, shows them).
 No seam under the mouse: click on one of the faint lines along a piece's edge, where it is cut from the piece it meets on the model.
 No seam under the mouse: click on one of the faint lines, where the model is cut open on the texture.
+No seams are marked yet
 No seams marked yet: click one on the model or in the UV Editor with Blend seams (9).
 No settings shown here yet. In the Material mode, choose a box and tick Shown in the painter for the settings each layer should set its own way.
 No snapshots yet.
@@ -3216,10 +3252,12 @@ Not used.
 Not worked out: {}.
 Note
 Nothing
+Nothing changed: this layer has no paint there, and its see-through part is locked. Untick Lock see-through part, in Paint layers, to paint past its edges.
 Nothing copied yet: select boxes and press Ctrl + C.
 Nothing copied yet: select pieces and press Ctrl + C.
 Nothing drawn yet.
 Nothing drawn yet. P draws with the pen; B adds a basic shape.
+Nothing erased: the see-through part of {} is locked. Untick Lock see-through part, in Paint layers, to erase.
 Nothing exported: no file was chosen.
 Nothing found that looks wrong.
 Nothing found that would spoil a bake.
@@ -3241,6 +3279,10 @@ Nothing is selected
 Nothing kept yet: choose Keep this as before.
 Nothing matches.
 Nothing painted yet.
+Nothing painted: it would need a new layer, hidden while only {} is shown. Show all, in Paint layers, brings the others back.
+Nothing painted: the group {} is hidden. Click its eye in Paint layers to show it.
+Nothing painted: {} is hidden while only {} is shown. Show all, in Paint layers, brings it back.
+Nothing painted: {} is hidden. Click its eye in Paint layers to show it.
 Nothing selected
 Nothing selected: back in the Model mode. Click a shape to select it.
 Nothing shown uses this material: nothing to bake.
@@ -3323,9 +3365,11 @@ One repeat covers {} cm: {} pixels a metre (the project aims for {}).
 One repeat covers {} cm: {} pixels a metre, each pixel {} cm across. Give every pixel-art material the same pixels a metre (Pixels and Real-world size together) so their pixels match in the game.
 One smooth grey gradient from top to bottom, a clear grid, and shapes lit from the camera so their fronts read bright: the standard
 One solid band split by thin lines, like a dial; the highlighted slice lights up
+Only a paint layer has a see-through part to lock
 Only at open borders
 Only its first {} commands are used.
 Only on metal
+Only one layer is shown: click any eye to show them all again, as they were
 Only one project can be opened at a time.
 Only one shape goes out: there is nothing to merge
 Only sections with something to set are listed.
@@ -3344,6 +3388,9 @@ Only the roughness, as greys: white is rough (a dull, spread reflection), black 
 Only where
 Only whether the UVs are too big or too small against the rest of the object (its texel density): green where right, red where twice off. Shape doesn't count.
 Only whether the UVs stretch one way more than the other (their angles are off): green where square, red where twice as long one way. Size doesn't count.
+Only {} is shown
+Only {} is shown. The other layers are as they were, and exports still have them.
+Only {} of {} is shown
 Onto
 Opacity
 Open
@@ -3445,6 +3492,8 @@ Packs, graph files and box files
 Padding
 Paint
 Paint (or any top layer) worn off the outer edges in chips, where things get knocked and handled, showing what is under it: bare metal to start with, or a whole material plugged into Under (wood under paint, stone under plaster). Plug the top material into Material. In the painter it follows the model's own edges; in the Material mode it shows on the stand-in of rounded bumps. Wear gives where it is worn; a shape in Only where keeps it there.
+Paint a picture laid over the views onto the model. Choose it at the top of the Paint tab
+Paint both sides of the model at once: on or off
 Paint brush
 Paint brush (1)
 Paint coat
@@ -3464,18 +3513,20 @@ Paint on a shape: press the left button over one, and drag.
 Paint on it
 Paint on it with the painter's brushes (double-click the box, or its right-click menu, does the same)
 Paint on it with the painter's brushes: right-click it and choose Paint on it (or double-click it). Use it for things placed by hand, such as a crack just there or moss in one corner. Kind picks what it paints: a mask, a height or a colour; only that output gives anything. Plug something into the input of that kind to paint over it.
+Paint page
 Paint preview
+Paint roughness, metal, glow and height besides the colour: on or off
 Paint seams: drag over edges of the selected objects to mark them as seams, Ctrl + drag to clear them. [ and ] change the brush's size; Esc goes back to selecting.
 Paint select
 Paint stroke
 Paint textures on the model and in the UV Editor
 Paint the bake cage at
+Paint the brush's colour on the chosen layer
 Paint the cage
 Paint the cage: select the low-detail object first.
 Paint the other side of the object at the same time, reflected across its own axis through its pivot. L turns it on and off. In the UV Editor it flips left and right across the middle of the texture
 Paint the parts hidden behind others and facing away too
 Paint through
-Paint through and effects
 Paint tools
 Paint tools in the left bar
 Paint vertex colours
@@ -3725,6 +3776,8 @@ Put a Hue and saturation box before {}'s colour, darker
 Put a Hue and saturation box before {}'s colour, lighter
 Put a Make seamless box before Material out
 Put a cage of points round the selected shapes: move the cage's points (press 1) and the shapes inside bend, squash and swell smoothly with them.
+Put a copy of the chosen layer on top of another material's layers, paint, masks and all. Paint lands at the same places of the texture; gradients, smart masks and the like are made again on that material's shapes
+Put a copy on top of the layers of {}
 Put a copy with the same settings just after it
 Put a grid of handles over the selected pieces in the UV Editor: drag the handles to bend the UVs smoothly (each drag one undo step). Esc or Done puts it away.
 Put a {} box between them
@@ -3928,6 +3981,8 @@ Rotation
 Rotation and scale
 Rotation shows for one object, in the Model mode or with Edit pivot on
 Rough
+Rough orange-brown rust spreading from edges and creases, with streaks running down, through a Rust smart mask
+Rough, dark grime in the creases and over the lower part of the object, through a Dirt smart mask
 Roughest
 Roughness
 Roughness only
@@ -4276,6 +4331,7 @@ Sharper than the project needs ({} pixels a metre against {}): {} pixels would m
 Sharpness
 Sheet
 Shelf
+Shelf → Brushes
 Shell
 Shift
 Shift + Alt + drag the Move gizmo
@@ -4293,7 +4349,9 @@ Show a paint layer
 Show a picture of your own on the model and behind the UVs, see it as a game does from far away, and export the UV layout to paint over in another program
 Show a setting in the painter
 Show all
+Show all layers
 Show all that's hidden
+Show all the layers again, as they were. Alt + click on the layer's eye does the same
 Show and hide
 Show and type lengths in metres or centimetres
 Show and type lengths in {}
@@ -4310,8 +4368,11 @@ Show it
 Show keys around the ring
 Show normals
 Show only cards with this tag (click again to stop)
+Show only one paint layer, and all again
 Show only the active view (middle click)
 Show only the pieces holding the selection in the UV Editor, to work on them without the rest in the way. A view setting: nothing changes.
+Show only this layer
+Show or hide the layer. Alt + click shows only this one, and again shows all
 Show or put away the Scripts panel
 Show seams
 Show the Edit layers panel beside Objects, or put it away. It shows by itself once an object has more than one layer.
@@ -4365,6 +4426,8 @@ Shown from
 Shown in the painter
 Shown on the model: {}.
 Shown uncut: {}. Booleans need closed solids.
+Shows only where it is darker than what's under it
+Shows only where it is lighter than what's under it
 Shows the shape of: {}
 Shows {} m of the material across. Zoom out with the wheel to see it as it looks from afar.
 Shrink
@@ -4426,6 +4489,7 @@ Small text tabs, the layout in use underlined: a slimmer menu bar
 Smaller, bigger
 Smallest size
 Smart mask
+Smart mask: {}
 Smart masks
 Smear
 Smear blurs along the slope; Wear down keeps the lowest, eating into what is high; Build up keeps the highest, spreading it.
@@ -4479,6 +4543,7 @@ Soft bevels
 Soft clouds, billowy puffs, or sharp ridges.
 Soft corners
 Soft edge
+Soft light
 Soft round
 Soft shadows
 Soft, even waves along the outline.
@@ -4663,6 +4728,8 @@ Stroke along a UV seam on the model: both sides of it meet in the middle colour,
 Stroke and alpha
 Stroke cancelled.
 Stroke cancelled: the UVs are back as they were.
+Strokes change only what is painted on the chosen layer already: on or off
+Strokes change the colours of what is painted on this layer and nothing else: soft edges stay soft, and paint never lands where there is none. The eraser does nothing
 Struts
 Studio
 Studio clay
@@ -4764,6 +4831,7 @@ Take out of this project
 Take out of your alphas
 Take out unused paint
 Take paint away from what is clicked instead of filling it
+Take paint off the chosen layer
 Take points, edges or polygons away
 Take the graph back from {}
 Take the graph out of the project (undo brings it back)
@@ -4787,6 +4855,7 @@ Take this slider off the box
 Take this stamp off the box (undo puts it back)
 Take this tag off
 Take triangles away automatically as a last step, keeping this share of the level's own triangles (after its changes to the modifiers), with Decimate's work
+Take up this brush on the Paint page
 Take {} off the command palette
 Takes bites out of a shape's edges, as on old bricks, worn tiles or chipped paint. Chip size is how wide a chip is and Reach how far in from the edge the biggest one bites, both in centimetres on the finished material; Amount is how many there are. It gives the chipped shape, a height with the chips cut down (from the height in Height, or the shape itself), and the chips alone. It needs a shape, because only a shape has edges to chip.
 Takes its colour away from what's under it
@@ -4869,6 +4938,7 @@ The bevel's curve: 100% round, 0% a straight slope, -100% hollow (curving inward
 The biggest bumps to find, as a share of the texture's width: about the size of one stone, plank or tuft. Changes of light bigger than this are left out.
 The box
 The box's picture isn't ready yet: try again in a moment.
+The brush follows the mouse on a string, for steadier lines: on or off
 The brush follows the mouse wherever it goes
 The brush follows the pointer on a string, so lines come out steadier and wobbles are left out. D turns it on and off; the number is how long the string is
 The brush follows the pointer on a string, so strokes come out steadier and wobbles are left out. D turns it on and off; the number is how long the string is
@@ -4883,7 +4953,10 @@ The cage has nothing painted on it.
 The camera follows a character at eye height a few metres off (3 m standard): the tops and sides are seen, the bottom never
 The canvas can't hold more pieces or points.
 The cartoon outline is too big for the graphics card to draw, so it is left out in the views: {}.
-The chosen layer has a mask painted by hand: remove it first (··· → Remove mask) to give it a smart mask, or add a new layer.
+The chosen layer has a mask already
+The chosen layer has a mask painted by hand: remove it first (Remove, beside Invert mask) to give it a smart mask, or add a new layer.
+The chosen layer has no mask
+The chosen layer isn't a group
 The chosen layer shows only where this map is light: dirt in the dark corners of occlusion (with Invert), wear on the light edges of curvature
 The collision shape Godot makes for it when you export for Godot: what the player bumps into
 The colour at the high end: the top, right or back
@@ -4951,6 +5024,7 @@ The graphics card refused something, so a view may look wrong. Your project isn'
 The graphics card stopped answering (its driver was updated or restarted, perhaps), so the window was opened again. Nothing is lost.
 The greys are used as a colour.
 The grid's step, as a part of the square: 0.1 is ten across
+The group is empty
 The health check looks at the whole material: go back out of your own box (Tab) to see it.
 The height is used as a shape: light greys count as inside.
 The high-detail object whose bumps and bevels the normal and height maps take. Place it over the low one. The other maps come from the low object itself.
@@ -4976,6 +5050,7 @@ The material can't be laid on this shape.
 The material graph shown: every graph in the project is listed
 The material graph {} can't be brought in: {}.
 The material graph's canvas with its preview, in the Material mode
+The material has as many layers as it can hold
 The material on a 1 m cube, at its real-world size: corners and flat sides
 The material on a ball 1 m across, at its real-world size
 The material on the selected model, by its UVs at the material's real-world size
@@ -5144,7 +5219,9 @@ There is more selected than the graphics card can show, so part of it isn't high
 There is no folder for your scripts
 There is no graph to export.
 There is no layer below to merge into
+There is no other material: give another part one of its own first (Attributes → Materials)
 There is no paint layer to delete. On this page Delete never deletes an object.
+There is no paint layer yet: paint, or add one first
 There is no recipe called {}.
 There is no script to export yet
 There's already a script called {} in your library: choose another name.
@@ -5181,6 +5258,7 @@ This graph has no Material out box, so it doesn't make a material yet.
 This graph has no Material out box, so it makes no material to export yet. Add one (Finish group) and plug the material into it.
 This is one of your own boxes, but the project doesn't hold it any more (or it holds itself). Bring its box file in again, or remove it.
 This kind of edit has no settings to change.
+This material has no layers to keep yet
 This material is painted, and so is {}. Materials of one name share one painting, as they do in a game.
 This model has no UVs yet, so there is nothing to lay the material by. Unwrap it in the UV mode, or choose Ball or Cube.
 This piece is closed, loops round or comes to a point, so it can't lie flat without a cut. This is the most hidden way to cut it, as UV → Settings → Seam suggestions → Hide cuts says.
@@ -5721,6 +5799,7 @@ Y up
 You are editing {}'s own shape: the viewport shows it in the object's place.
 You are inside it: changes here change every box of it in the project. Tab or Back out goes back.
 You can switch the warning back on in Settings → Interface.
+You have no brushes of your own yet: + keeps the brush as it is set now
 You left it for another tab
 You left it more than {} ago
 You've selected something else since, so the settings above are for your next use of the tool. Open this edit to change it.
@@ -5922,6 +6001,7 @@ add a set with this name rename the set worked on delete the set worked on uv ch
 align left align centres across align right align top align middles up and down align bottom spread evenly across spread evenly up distribute
 all settings preferences options layouts tabs autosave backup language keyboard
 alpha card
+alpha transparency transparent pixels
 ambient occlusion ao
 an Edge (with a and b)
 an Image box's picture is damaged: {}
@@ -6040,6 +6120,7 @@ bottom left
 bottom right
 bridged
 brush
+brush paint tip
 budget give the selection this budget clear the selection's budget
 build {} has no download address
 build {} has no setup program yet
@@ -6136,6 +6217,7 @@ have
 height
 hold Shift
 hour
+image import
 in
 in the app
 in this project
@@ -6271,6 +6353,7 @@ kit grid 1 m 2 m 4 m other: increase decrease size to kit grid
 knife cut line
 lattice cage
 layouts page workspace tab switch
+lazy steady stabilise stroke paint brush
 left side
 length
 lies mirrored on the texture, so a texture shows back to front on it. Fix: Unwrap its piece, or flip it back.
@@ -6378,8 +6461,9 @@ own box in your library
 packed bytes are damaged
 packing values out of range
 padding turn pieces to fit stack identical pieces a texture per material a texture per object keep the grain more texture where wear is painted pack into a region udim tiles across fit fast standard best margin rotate
+paint layer texture
 paint over what to select; Ctrl + wheel changes the brush size
-paints through
+paint painting tool texture
 panels windows dock default
 parts missing
 path
@@ -6439,6 +6523,7 @@ reverse facing
 right side
 rotate mirror
 rotation
+rough shiny metallic emissive bump
 roughness
 s were
 samples learn
@@ -6494,6 +6579,7 @@ stretched pixels (up to {}× one way)
 subdivide sharp
 surface show view uv checker numbered checker per object
 switch both layers on before merging them
+symmetry paint brush
 tab project scene start
 table
 take a snapshot compare put back save layout
@@ -6794,6 +6880,7 @@ zoom fit
 {} from {}
 {} goes from {} to {}.
 {} has a copy of the paint so far. The other shapes keep {} and its paint.
+{} has as many layers as it can hold: merge or delete some first.
 {} has booleans, a live mirror or modifiers. They are worked out after its edits, so after anything you sculpt.
 {} has booleans, a mirror or modifiers: answer the question first.
 {} has changed
@@ -6829,6 +6916,7 @@ zoom fit
 {} is bypassed, so it only passes on what is plugged into it, and nothing that could go out of its {} output is plugged in. Plug one in, or switch {} back on.
 {} is bypassed: switched off for now, so what goes in passes straight through and the textures are baked without it. Switch it back on (the switch on its title, or its right-click menu) if that isn't what you want.
 {} is bypassed: what goes in passes straight through. Click the switch on its title to switch it back on.
+{} is copied to {}, on top of its layers. {} is still the one shown here.
 {} is fed by the selected boxes and feeds them too, so your own box would feed itself in a loop. Select {} as well, or leave out the boxes after it.
 {} is free again.
 {} is in your library now, as {}.

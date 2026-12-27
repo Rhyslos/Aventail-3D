@@ -234,6 +234,7 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
             opacity: layer.opacity,
             blend: crate::Blend::Normal,
             clipped: layer.clipped,
+            locked: layer.locked,
             expanded: layer.expanded,
             content,
             mask: layer.mask.clone(),
@@ -244,7 +245,7 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
             graph: None,
             seam_blend: None,
             channels: Channels::default(),
-            stencil,
+            stencil: stencil || layer.stencil,
         }
     }
     // A see-through image (no tiles), shared by every layer that doesn't

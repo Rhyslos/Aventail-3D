@@ -372,7 +372,11 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 ///
 /// Version 118 (decision 0337) is version 117 with a third way strokes
 /// are worked out, and what they go by (see `v118`).
-pub const FORMAT_VERSION: u32 = 118;
+///
+/// Version 119 (decisions 0342 and 0343) is version 118 with layers whose
+/// see-through part is locked (`v64::LayerV64::locked`), strokes painted on
+/// one (`v65::StrokeV65::locked`), and four more ways of mixing layers.
+pub const FORMAT_VERSION: u32 = 119;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -1362,6 +1366,8 @@ mod v116_tests;
 mod v117_tests;
 #[cfg(test)]
 mod v118_tests;
+#[cfg(test)]
+mod v119_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

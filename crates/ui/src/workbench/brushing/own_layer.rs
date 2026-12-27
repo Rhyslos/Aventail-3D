@@ -93,6 +93,11 @@ impl BrushSession {
                     *image = self.own.left.clone();
                 }
                 for (channel, canvas, _) in &self.channels {
+                    // (One it hasn't painted in, on a locked layer, isn't
+                    // made for it.)
+                    if !canvas.has_changed() && layer.channels.get(*channel).is_none() {
+                        continue;
+                    }
                     let painted = paint::ChannelPart::Paint(canvas.image().clone());
                     *layer.channels.get_mut(*channel) = Some(painted);
                 }

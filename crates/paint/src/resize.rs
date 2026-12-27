@@ -301,6 +301,7 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
         }
         let mut canvas = StrokeCanvas::new(image);
         canvas.set_laying(stroke.laying, stroke.seed);
+        canvas.lock(stroke.locked);
         let brush = Brush {
             kind: stroke.kind,
             color: stroke.color,
@@ -342,7 +343,8 @@ fn covers_all(stroke: &StrokeRecord, shape: &Shape<'_>) -> bool {
             && (shape.surface.triangles().iter())
                 .any(|t| t.face == fill.face && shape.slots.contains(&t.slot))
     };
-    stroke.kind == BrushKind::Paint && stroke.color[3] == 255 && stroke.fills.iter().any(whole)
+    let covers = stroke.kind == BrushKind::Paint && stroke.color[3] == 255 && !stroke.locked;
+    covers && stroke.fills.iter().any(whole)
 }
 
 /// A stroke's kept dabs painted again: those on the shape together, shared

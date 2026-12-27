@@ -120,6 +120,44 @@ pub(super) fn draw(pen: &mut Pen, icon: Icon) {
             );
             pen.stroke(&[(12.0, 3.0), (12.0, 21.0)], false, Ink::Dashed);
         }
+        Icon::PaintBlend => {
+            // Two rounds of paint, one toned and one not, solid where they
+            // run into each other.
+            pen.disc((9.0, 12.0), 6.0, Paint::Tone);
+            pen.ellipse((9.0, 12.0), (6.0, 6.0));
+            pen.ellipse((15.0, 12.0), (6.0, 6.0));
+            pen.shape(
+                &[
+                    (12.0, 6.9),
+                    (13.8, 9.0),
+                    (14.6, 12.0),
+                    (13.8, 15.0),
+                    (12.0, 17.1),
+                    (10.2, 15.0),
+                    (9.4, 12.0),
+                    (10.2, 9.0),
+                ],
+                Paint::Solid,
+            );
+        }
+        Icon::PaintHueShift => {
+            // A colour wheel in thirds, and an arrow turning over it.
+            pen.ellipse((12.0, 14.0), (7.5, 7.5));
+            pen.shape(
+                &[(12.0, 14.0), (12.0, 6.5), (18.5, 10.2), (18.5, 17.8)],
+                Paint::Solid,
+            );
+            pen.shape(
+                &[(12.0, 14.0), (18.5, 17.8), (12.0, 21.5), (5.5, 17.8)],
+                Paint::Tone,
+            );
+            pen.stroke(
+                &[(4.0, 6.5), (8.0, 3.5), (13.0, 2.8), (17.0, 4.0)],
+                false,
+                Ink::Line,
+            );
+            pen.shape(&[(16.0, 1.5), (21.0, 5.5), (15.0, 6.5)], Paint::Solid);
+        }
         Icon::PaintPen => {
             // A pen leaning left, its nib on a stroke that thickens.
             pen.polygon(&[(18.0, 3.0), (21.0, 6.0), (10.0, 17.0), (7.0, 14.0)]);

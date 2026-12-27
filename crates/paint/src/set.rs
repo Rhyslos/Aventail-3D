@@ -135,6 +135,9 @@ pub struct StrokeRecord {
     pub grain: f32,
     /// The stroke's own number ([`crate::Brush::seed`], decision 0337).
     pub seed: u32,
+    /// Whether its layer's see-through part was locked
+    /// ([`Layer::locked`]).
+    pub locked: bool,
 }
 
 // Its numbers are real ones ([`StrokeRecord::is_valid`]), so it equals
@@ -210,6 +213,10 @@ pub struct Layer {
     /// Whether it shows only where the layer below it (the nearest
     /// unclipped one) is painted: clipped to the layer below.
     pub clipped: bool,
+    /// Whether its see-through part is locked ([decision 0342](../../../docs/decisions/0342-a-lock-on-the-see-through-part.md)):
+    /// strokes change the colours of what is painted on it, never how
+    /// much is there.
+    pub locked: bool,
     /// For a group, whether the Paint layers panel shows its layers.
     pub expanded: bool,
     /// What it holds.
@@ -278,6 +285,7 @@ impl Layer {
             opacity: 1.0,
             blend: Blend::Normal,
             clipped: false,
+            locked: false,
             expanded: true,
             content,
             mask: None,

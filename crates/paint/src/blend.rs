@@ -28,11 +28,22 @@ pub enum Blend {
     Colour,
     /// The layer's hue with the saturation and lightness under it.
     Hue,
+    /// Gentle contrast: darkens under a dark layer, lightens under a light
+    /// one (half grey changes nothing).
+    SoftLight,
+    /// The darker of the two, channel by channel.
+    Darken,
+    /// The lighter of the two, channel by channel.
+    Lighten,
+    /// Lightens strongly, keeping black: what is under is divided by how
+    /// far the layer is from white.
+    ColourDodge,
 }
 
 impl Blend {
-    /// Every mode, in the order the Paint layers panel lists them.
-    pub const ALL: [Blend; 8] = [
+    /// Every mode, by its number in saved files: a new one goes at the
+    /// end.
+    pub const ALL: [Blend; 12] = [
         Self::Normal,
         Self::Multiply,
         Self::Screen,
@@ -41,6 +52,20 @@ impl Blend {
         Self::Subtract,
         Self::Colour,
         Self::Hue,
+        Self::SoftLight,
+        Self::Darken,
+        Self::Lighten,
+        Self::ColourDodge,
+    ];
+
+    /// The modes as a list shows them, those that do alike together: the
+    /// plain one, darkening, lightening, contrast, colour.
+    pub const LISTED: [&'static [Blend]; 5] = [
+        &[Self::Normal],
+        &[Self::Darken, Self::Multiply, Self::Subtract],
+        &[Self::Lighten, Self::Screen, Self::ColourDodge, Self::Add],
+        &[Self::Overlay, Self::SoftLight],
+        &[Self::Colour, Self::Hue],
     ];
 
     /// Its number in saved files.
@@ -72,8 +97,34 @@ impl Blend {
             Self::Subtract => each(|s, d| (d - s).max(0.0)),
             Self::Colour => set_lum(s, lum(d)),
             Self::Hue => set_lum(set_sat(s, sat(d)), lum(d)),
+            Self::SoftLight => each(soft_light),
+            Self::Darken => each(f32::min),
+            Self::Lighten => each(f32::max),
+            Self::ColourDodge => each(|s, d| {
+                if d <= 0.0 {
+                    0.0
+                } else if s >= 1.0 {
+                    1.0
+                } else {
+                    (d / (1.0 - s)).min(1.0)
+                }
+            }),
         }
     }
+}
+
+/// Soft light as the W3C rules have it: a smooth curve through what is
+/// under, bent down for a dark layer and up for a light one.
+fn soft_light(s: f32, d: f32) -> f32 {
+    if s <= 0.5 {
+        return d - (1.0 - 2.0 * s) * d * (1.0 - d);
+    }
+    let up = if d <= 0.25 {
+        ((16.0 * d - 12.0) * d + 4.0) * d
+    } else {
+        d.sqrt()
+    };
+    d + (2.0 * s - 1.0) * (up - d)
 }
 
 /// Lightness as the W3C rules weigh it.
@@ -193,6 +244,59 @@ mod tests {
         assert!((l(tinted) - l(grey)).abs() < 0.02);
         // Hue on a grey: no saturation to keep, so it stays grey.
         assert_eq!(lay(grey, red, Blend::Hue), grey);
+    }
+
+    /// The later modes against the published formulas (W3C Compositing and
+    /// Blending Level 1, 9.1), worked out here on their own.
+    #[test]
+    fn the_later_modes_follow_the_published_formulas() {
+        let formula = |blend: Blend, cs: f64, cb: f64| match blend {
+            Blend::Darken => cs.min(cb),
+            Blend::Lighten => cs.max(cb),
+            Blend::ColourDodge if cb == 0.0 => 0.0,
+            Blend::ColourDodge if cs == 1.0 => 1.0,
+            Blend::ColourDodge => (cb / (1.0 - cs)).min(1.0),
+            _ if cs <= 0.5 => cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb),
+            _ => {
+                let d = if cb <= 0.25 {
+                    ((16.0 * cb - 12.0) * cb + 4.0) * cb
+                } else {
+                    cb.sqrt()
+                };
+                cb + (2.0 * cs - 1.0) * (d - cb)
+            }
+        };
+        for blend in [
+            Blend::Darken,
+            Blend::Lighten,
+            Blend::ColourDodge,
+            Blend::SoftLight,
+        ] {
+            for s in (0..=255u8).step_by(5) {
+                for d in (0..=255u8).step_by(3) {
+                    let mixed = lay([d, d, d, 255], [s, s, s, 255], blend)[0];
+                    let exact = formula(blend, f64::from(s) / 255.0, f64::from(d) / 255.0) * 255.0;
+                    let off = (f64::from(mixed) - exact).abs();
+                    assert!(off < 0.51, "{blend:?} {s} on {d}: {mixed} for {exact}");
+                }
+            }
+        }
+        // Numbers from other programs' tables: 100 on 200.
+        let on = |blend| lay([200, 200, 200, 255], [100, 100, 100, 255], blend)[0];
+        assert_eq!(on(Blend::SoftLight), 191);
+        assert_eq!(on(Blend::Darken), 100);
+        assert_eq!(on(Blend::Lighten), 200);
+        assert_eq!(on(Blend::ColourDodge), 255);
+    }
+
+    #[test]
+    fn a_list_shows_every_mode_once() {
+        let mut listed = Blend::LISTED.concat();
+        listed.sort_by_key(|b| b.index());
+        assert_eq!(listed, Blend::ALL);
+        // The numbers in files saved before stay what they were.
+        assert_eq!(Blend::Hue.index(), 7);
+        assert_eq!(Blend::ColourDodge.index(), 11);
     }
 
     #[test]

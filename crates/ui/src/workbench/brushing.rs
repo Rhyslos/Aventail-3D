@@ -16,6 +16,7 @@ mod on_the_model;
 mod own_layer;
 mod picking;
 mod seeing;
+mod shown;
 
 pub(super) use following::Follow;
 pub(super) use on_the_model::view_of;
@@ -793,6 +794,10 @@ impl Workbench {
     pub(super) fn set_paint_hands(&mut self, hands: crate::paint_tools::Hands) {
         if hands.tool != self.tool {
             self.set_tool(hands.tool);
+            // (Back to painting: what it says of selecting isn't so.)
+            if hands.tool == Tool::Select && !hands.selecting {
+                self.note = None;
+            }
         }
         self.brushing.selecting = hands.selecting;
         self.attributes.picking = hands.picking;
@@ -855,6 +860,7 @@ impl Workbench {
             self.attributes.picking = false;
             if self.tool != Tool::Select {
                 self.set_tool(Tool::Select);
+                self.note = None;
             }
         }
         if pressed(ui, Key::Num1) {
@@ -1319,6 +1325,43 @@ impl Workbench {
         }
     }
 
+    /// The layer of `set` a stroke goes on, if it can take one, and whether
+    /// it goes on the layer's mask. The chosen layer's mask when that is
+    /// chosen (decision 0182); the chosen layer when it's a paint layer;
+    /// else a new one, above the chosen layer or on top (decision 0181).
+    fn painted_layer(&self, material: &str, set: &TextureSet) -> (Option<paint::LayerPath>, bool) {
+        let target = self.paint_target(material, set);
+        let layer = target.as_ref().and_then(|p| set.layer(p));
+        // Not a smart mask: it's made from its settings (decision 0195).
+        let on_mask = self.paint_layers.editing_mask()
+            && (layer.and_then(|l| l.mask.as_ref())).is_some_and(|m| m.smart.is_none());
+        // Not a gradient layer: it's made from its settings (decision
+        // 0194), so a stroke goes on a new layer above it.
+        let paintable = |l: &Layer| on_mask || (l.image().is_some() && !l.is_made());
+        let takes = layer.is_some_and(paintable);
+        (target.filter(|_| takes), on_mask)
+    }
+
+    /// Why nothing is painted on `material` now, if nothing would be seen
+    /// or erased.
+    fn refused(&self, material: &str) -> Option<String> {
+        let set = self.document.scene().paint().set(material)?;
+        let (target, on_mask) = self.painted_layer(material, set);
+        let above = self.paint_layers.active(material, set);
+        let erases = self.pen().is_some_and(|p| p.eraser)
+            || self.attributes.brush.brush.kind == BrushKind::Erase;
+        let layer = target.as_ref().and_then(|p| set.layer(p));
+        if let Some(layer) = layer.filter(|l| l.locked && erases && !on_mask) {
+            return Some(shown::nothing_to_erase(&layer.name));
+        }
+        // (The eraser makes no layer: it has its own words for that.)
+        if target.is_none() && erases {
+            return None;
+        }
+        let path = target.as_deref().or(above.as_deref());
+        self.hidden_from_the_brush(material, set, path, target.is_none())
+    }
+
     fn start_session(
         &mut self,
         material: String,
@@ -1326,6 +1369,10 @@ impl Workbench {
         at: Vec2,
         (start_uv, ground): (Vec2, Ground),
     ) -> bool {
+        if let Some(why) = self.refused(&material) {
+            self.note = Some(why);
+            return false;
+        }
         let scene = self.document.scene();
         let mut set = match scene.paint().set(&material) {
             Some(set) => (**set).clone(),
@@ -1334,25 +1381,12 @@ impl Workbench {
                 None => return false,
             },
         };
-        // The chosen layer's mask when it is chosen (decision 0182); the
-        // chosen layer when it's a paint layer; else a new one, above the
-        // chosen layer or on top (decision 0181).
-        let target = self.paint_target(&material, &set);
-        // Not a smart mask: it's made from its settings (decision 0195).
-        let on_mask = self.paint_layers.editing_mask()
-            && target.as_ref().is_some_and(|p| {
-                set.layer(p)
-                    .and_then(|l| l.mask.as_ref())
-                    .is_some_and(|m| m.smart.is_none())
-            });
-        // Not a gradient layer: it's made from its settings (decision
-        // 0194), so a stroke goes on a new layer above it.
-        let paintable = |l: &Layer| on_mask || (l.image().is_some() && !l.is_made());
+        let (target, on_mask) = self.painted_layer(&material, &set);
         let erases = self.pen().is_some_and(|p| p.eraser)
             || self.attributes.brush.brush.kind == BrushKind::Erase;
         let mut new = None;
         let layer =
-            match target.filter(|p| set.layer(p).is_some_and(paintable)) {
+            match target {
                 Some(path) => path,
                 // The eraser on a fill, gradient or other made layer: a new
                 // empty layer would take the stroke and nothing would change.
@@ -1393,6 +1427,7 @@ impl Workbench {
         // the brush's ticked ones as it paints, every one the layer has as
         // it erases; not on masks, nor by effect brushes.
         let erasing = pen_erases || brush.kind == BrushKind::Erase;
+        let locked = chosen.locked && !on_mask;
         let mut channels = Vec::new();
         if set.realism && !on_mask && matches!(brush.kind, BrushKind::Paint | BrushKind::Erase) {
             let wanted: Vec<(paint::Channel, [u8; 4])> = if erasing {
@@ -1413,11 +1448,13 @@ impl Workbench {
                     },
                 };
                 let mut canvas = StrokeCanvas::new(image);
+                canvas.lock(locked);
                 canvas.keep_to_rows(self.trim_row_at(start_uv, set.size as f32));
                 channels.push((channel, canvas, value));
             }
         }
         let mut canvas = StrokeCanvas::new(image);
+        canvas.lock(locked);
         if matches!(
             brush.kind,
             BrushKind::Smudge | BrushKind::Blur | BrushKind::Blend
@@ -1447,8 +1484,7 @@ impl Workbench {
                 None => {
                     self.note = Some(
                         tr(
-                            "Choose a picture to project first: Attributes → Projection → \
-                            Picture…",
+                            "Choose a picture to project first: Picture…, at the top of the Paint tab.",
                         )
                         .to_string(),
                     );
@@ -1496,6 +1532,7 @@ impl Workbench {
         let record = paint::StrokeRecord {
             grain,
             seed,
+            locked,
             kind: brush.kind,
             color: brush.color,
             hardness: brush.hardness,

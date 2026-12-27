@@ -49,6 +49,8 @@ pub(crate) enum SearchAction {
     About,
     /// A layout (the buttons on the right of the menu bar).
     Layout(crate::workbench::LayoutChoice),
+    /// The painter's tools, brushes, layers and masks.
+    Paint(crate::workbench::paint_entries::PaintEntry),
 }
 
 /// Menu entries that aren't tool menu commands.

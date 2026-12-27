@@ -132,6 +132,9 @@ pub struct StrokeCanvas {
     /// The texel rows the stroke may change: all, or one trim row's
     /// (decision 0202).
     keep: std::ops::Range<u32>,
+    /// Whether the see-through part of the layer is locked: only colours
+    /// change, by as much as on opaque paint.
+    locked: bool,
     /// What the seam blend brush pulls texels near seams towards
     /// (decision 0294).
     seams: Option<crate::seam_brush::SeamPulls>,
@@ -153,6 +156,7 @@ impl StrokeCanvas {
             laying: Laying::default(),
             seed: 0,
             keep: 0..u32::MAX,
+            locked: false,
             seams: None,
             pieces: None,
         }
@@ -203,6 +207,12 @@ impl StrokeCanvas {
     /// 0202), or (`None`) lets it reach every row.
     pub fn keep_to_rows(&mut self, rows: Option<std::ops::Range<u32>>) {
         self.keep = rows.unwrap_or(0..u32::MAX);
+    }
+
+    /// Locks the layer's see-through part for this stroke
+    /// ([`crate::Layer::locked`]).
+    pub fn lock(&mut self, locked: bool) {
+        self.locked = locked;
     }
 
     /// Sets where effect brushes take colours from, for this stroke.
@@ -260,6 +270,7 @@ impl StrokeCanvas {
             across: across as u32,
             rows: rows.start * crate::TILE..rows.end * crate::TILE,
             keep: self.keep.clone(),
+            locked: self.locked,
             seams: self.seams.as_ref(),
         }
     }
@@ -291,6 +302,7 @@ impl StrokeCanvas {
                 across: across as u32,
                 rows: pair[0] * crate::TILE..pair[1] * crate::TILE,
                 keep: self.keep.clone(),
+                locked: self.locked,
                 seams: self.seams.as_ref(),
             });
         }
@@ -317,6 +329,8 @@ struct Band<'a> {
     rows: std::ops::Range<u32>,
     /// The texel rows the stroke may change.
     keep: std::ops::Range<u32>,
+    /// Whether the see-through part is locked.
+    locked: bool,
     seams: Option<&'a crate::seam_brush::SeamPulls>,
 }
 
@@ -346,6 +360,27 @@ impl Band<'_> {
             tile,
             ((y % crate::TILE) * crate::TILE + x % crate::TILE) as usize,
         ))
+    }
+
+    /// Texel `now` as a stroke is mixed with it: as it is, or, on a layer
+    /// whose see-through part is locked, as if it were opaque; `None` where
+    /// nothing is painted there.
+    fn under(&self, now: [u8; 4]) -> Option<[u8; 4]> {
+        match (self.locked, now) {
+            (false, _) => Some(now),
+            (true, [.., 0]) => None,
+            (true, [r, g, b, _]) => Some([r, g, b, 255]),
+        }
+    }
+
+    /// `to`, mixed with [`Self::under`] of `now`, with as much there as
+    /// there was if that is locked.
+    fn kept(&self, now: [u8; 4], to: [f32; 4]) -> [f32; 4] {
+        if self.locked {
+            [to[0], to[1], to[2], f32::from(now[3])]
+        } else {
+            to
+        }
     }
 
     /// How much each texel of `tile` is covered.
@@ -391,6 +426,13 @@ impl Band<'_> {
             },
             _ => None,
         };
+        let was = self.base.pixel(x, y);
+        let Some(base) = self
+            .under(was)
+            .filter(|_| !self.locked || brush.kind != BrushKind::Erase)
+        else {
+            return;
+        };
         let cover = self.cover_of(tile);
         let w = weight.min(1.0);
         if w <= cover[at] {
@@ -398,7 +440,6 @@ impl Band<'_> {
         }
         cover[at] = w;
         let amount = w * brush.flow.clamp(0.0, 1.0);
-        let base = self.base.pixel(x, y);
         let size_f = size as f32;
         let pixel = match brush.kind {
             BrushKind::Paint => over(base, brush.color, amount),
@@ -441,8 +482,9 @@ impl Band<'_> {
                 None => return,
             },
         };
+        let pixel = self.kept(was, pixel);
         let pixel = match self.rounding {
-            Some(_) => settle(base, pixel, self.noise((x, y))),
+            Some(_) => settle(was, pixel, self.noise((x, y))),
             None => pixel.map(|v| v.round().clamp(0.0, 255.0) as u8),
         };
         self.set(tile, at, pixel);
@@ -1395,5 +1437,7 @@ pub fn dabs_along(from: Vec2, to: Vec2, step: f32, since: &mut Option<f32>) -> V
 mod even_tests;
 #[cfg(test)]
 mod fine_tests;
+#[cfg(test)]
+mod lock_tests;
 #[cfg(test)]
 mod tests;

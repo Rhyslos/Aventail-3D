@@ -1269,6 +1269,7 @@ impl Workbench {
         self.paint_before_the_views(ui);
         let editing = components::kind_for(self.mode);
         self.prepare_sculpt(ui.ctx());
+        self.show_layer_alone();
         self.drawing
             .update_with_guides(&self.document, editing, &self.hidden, &self.bakes.guides);
         // The live sculpt under a stroke (decision 0304).
@@ -1535,7 +1536,8 @@ impl Workbench {
             self.assign_material(slot);
         }
         self.carry_out_graph_asks(&mut actions);
-        if let Some(material) = self.attributes.import_image.take() {
+        let picture = self.attributes.import_image.take();
+        if let Some(material) = picture.or_else(|| self.paint_layers.picture_asked.take()) {
             actions.push(WorkbenchAction::ImportPaintImage {
                 material,
                 path: None,
@@ -1946,6 +1948,7 @@ mod paint_aware_tests;
 mod paint_bakes;
 #[cfg(test)]
 mod paint_bar_tests;
+pub(crate) mod paint_entries;
 mod paint_following;
 mod paint_gradients;
 mod paint_graphs;
@@ -2118,6 +2121,14 @@ mod displace_tests;
 mod id_clash_tests;
 #[cfg(test)]
 mod lattice_tests;
+#[cfg(test)]
+mod layer_alone_tests;
+#[cfg(test)]
+mod layer_dragging_tests;
+#[cfg(test)]
+mod layer_lock_tests;
+#[cfg(test)]
+mod layer_menu_tests;
 #[cfg(test)]
 mod layer_tests;
 #[cfg(test)]

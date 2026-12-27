@@ -24,6 +24,7 @@ What it finds:
 - the ready-made shapes: *Cube*, *Cylinder* and the rest;
 - your [scripts' commands](scripts.md#scripts-as-commands), under "Scripts", with what their script says they do;
 - **every entry of every menu**, also those deep in one: *Checker* (Display → Surface), *Why does this look wrong?* on the Paint page. The line under the name says where it is;
+- **the painter's things:** the paint tools with their keys (*smudge*, *eraser*), the shelf's brushes and your own (*chalk*), mirror painting and smoothing, every kind of paint layer (*gradient*, *edge highlight*), what you can do with the chosen layer (*duplicate*, *black mask*), and each [smart mask](painting-textures.md#smart-masks). Choosing one opens the Paint page;
 - **whole lists**, such as *Kit grid* or *Open recent*: Enter opens the list as a small window of its own, so you can pick from it without finding its menu;
 - among them New, Open, Save, Import, Export, Check for baking, Settings, Keys, the user manual and the glossary, Undo and Redo, the Select commands, Hide, Isolate and Show everything, the UV Editor, Show hard edges, Show seams, Show normals and Show collision, High contrast, [Edit pivot](pivots.md), [Apply mirror](symmetry.md), [Make levels of detail](levels-of-detail.md) (which also brings the Levels panel to the front) and Group.
 

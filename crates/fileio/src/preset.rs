@@ -125,6 +125,8 @@ fn recipe_of(layer: &Layer) -> LayerV64 {
 fn strip(layer: &mut LayerV64) {
     layer.tiles = Bounded::new();
     layer.strokes = Bounded::new();
+    // With nothing painted on it yet, a locked layer would take no paint.
+    layer.locked = false;
     if let Some(mask) = &mut layer.mask {
         mask.tiles = Bounded::new();
         mask.strokes = Bounded::new();

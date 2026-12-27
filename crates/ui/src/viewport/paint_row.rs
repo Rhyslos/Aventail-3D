@@ -18,8 +18,8 @@ use crate::icons::{self, Icon};
 use crate::text::tr;
 use crate::theme;
 use egui::{
-    FontId, Frame, Margin, Popup, PopupCloseBehavior, Rect, RectAlign, Sense, Stroke, Ui,
-    WidgetInfo, WidgetType, pos2, vec2,
+    Align, FontId, Frame, Layout, Margin, Popup, PopupCloseBehavior, Rect, RectAlign, Sense,
+    Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2,
 };
 
 /// Accessible name of the group.
@@ -268,7 +268,8 @@ fn list(response: &egui::Response, shadow: egui::epaint::Shadow, add: impl FnOnc
         )
         .show(|ui| {
             ui.set_width(LIST_WIDTH - 16.0);
-            add(ui);
+            // Rows as wide as the list, to click anywhere on.
+            ui.with_layout(Layout::top_down_justified(Align::LEFT), add);
         });
 }
 

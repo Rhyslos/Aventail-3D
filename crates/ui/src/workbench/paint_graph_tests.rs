@@ -306,7 +306,7 @@ fn the_menu_and_the_shelf_add_a_graph_fill_and_open_in_the_graph_opens_it() {
     let (mut harness, id) = with_graph(moss_on_top());
     // ··· then + Graph fill, a menu of the project's graphs.
     harness
-        .get_by_label(crate::paint_layers::MORE_LABEL)
+        .get_by_label(crate::paint_layers::more_menu::MORE_LABEL)
         .click();
     harness.run();
     harness.get_by_label_contains(GRAPH_FILL_MENU).hover();

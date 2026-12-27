@@ -359,6 +359,11 @@ pub enum Icon {
     /// Blend seams: two pieces meeting at a seam, blended across it
     /// (decision 0293).
     PaintSeams,
+    /// The Blend brush: two rings of paint running into each other
+    /// (decision 0344).
+    PaintBlend,
+    /// The Hue shift brush: a colour wheel, turned (decision 0344).
+    PaintHueShift,
     /// Pen pressure: a pen nib over a line thickening (decision 0226).
     PaintPen,
     /// Smoothing: a wavy line straightening (decision 0226).
@@ -369,7 +374,7 @@ pub enum Icon {
 }
 
 /// Every icon, for tests and previews.
-pub const ALL: [Icon; 172] = [
+pub const ALL: [Icon; 174] = [
     Icon::Undo,
     Icon::Redo,
     Icon::PaintSelect,
@@ -526,6 +531,8 @@ pub const ALL: [Icon; 172] = [
     Icon::PaintBucket,
     Icon::PaintPicker,
     Icon::PaintSeams,
+    Icon::PaintBlend,
+    Icon::PaintHueShift,
     Icon::PaintPen,
     Icon::PaintSmoothing,
     Icon::SculptBrush(sculpt::BrushKind::Draw),
@@ -707,6 +714,8 @@ pub fn shapes(rect: Rect, icon: Icon, color: Color32) -> Vec<Shape> {
         | Icon::PaintBucket
         | Icon::PaintPicker
         | Icon::PaintSeams
+        | Icon::PaintBlend
+        | Icon::PaintHueShift
         | Icon::PaintPen
         | Icon::PaintSmoothing => painting::draw(&mut pen, icon),
         Icon::SculptBrush(kind) => sculpting::draw(&mut pen, kind),

@@ -81,7 +81,7 @@ fn damaged_layers_are_refused() {
     };
     let last = |l: &mut Vec<super::v64::LayerV64>| l.len() - 1;
     // An unknown blend mode, from a newer version.
-    assert!(with(&|l| l[0].blend = 8).is_err());
+    assert!(with(&|l| l[0].blend = 12).is_err());
     // A layer that is a fill and a group at once.
     assert!(
         with(&|l| {
