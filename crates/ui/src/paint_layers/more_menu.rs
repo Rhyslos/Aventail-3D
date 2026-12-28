@@ -351,18 +351,7 @@ impl LayerOp {
             // frame, decision 0188.)
             Self::Up if !set.can_step(path, true) => crate::text!("It is at the top already"),
             Self::Down if !set.can_step(path, false) => crate::text!("It is at the bottom already"),
-            Self::MergeDown if layer.colour_change().is_some() && !set.can_merge_down(path) => {
-                crate::text!(
-                    "It changes more than the layer under it, so merging would change what you \
-                     see. Clip it to the layer below first, or keep it as a layer: exports \
-                     have its colours"
-                )
-            }
-            Self::MergeDown if !set.can_merge_down(path) => crate::text!(
-                "Merging would change what you see, or there is no layer to merge into. The \
-                 layer under it must be a single layer (not a group or a colour change), shown \
-                 and not clipped, and no layer may be clipped to this one"
-            ),
+            Self::MergeDown => return set.merge_stop(path).map(merge_words),
             Self::Duplicate if set.layer_count() + layer.count() > paint::set::MAX_LAYERS => {
                 crate::text!("The material has as many layers as it can hold")
             }
@@ -405,7 +394,18 @@ impl LayerOp {
                     .is_some_and(|m| m.smart.is_some());
                 set.duplicate_layer(path)?
             }
-            Self::MergeDown => set.merge_down(path)?,
+            Self::MergeDown => {
+                let merged = set.merged(path).ok()?;
+                if let Some(changes) = merged.changes {
+                    return Some(Change::AskToMerge(
+                        Box::new(merged.set),
+                        merged.path,
+                        changes,
+                    ));
+                }
+                set = merged.set;
+                merged.path
+            }
             Self::Group => set.group_layer(path, tr("Group"))?,
             Self::Ungroup => set.ungroup(path)?,
             Self::WhiteMask => add_mask(&mut set, path, true)?,
@@ -424,6 +424,18 @@ impl LayerOp {
             choose: Some(choose),
             remake,
         })
+    }
+}
+
+/// Why a layer can't be merged down at all (decision 0358).
+fn merge_words(why: paint::MergeStop) -> &'static str {
+    match why {
+        paint::MergeStop::NothingUnder => {
+            crate::text!("There is no layer under it to merge into")
+        }
+        paint::MergeStop::IntoAChange => crate::text!(
+            "The layer under it is a colour change, which holds no paint to merge into"
+        ),
     }
 }
 

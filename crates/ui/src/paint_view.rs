@@ -104,6 +104,9 @@ pub(crate) struct Guides {
     /// with a line or a shape that isn't painted yet
     /// ([decision 0350](../../../docs/decisions/0350-clean-lines-and-shapes.md)).
     pub(crate) tried: Option<(String, Arc<TextureSet>)>,
+    /// The one object that shows it, if others have the material too and
+    /// won't once it is painted: it gets its own then (decision 0232).
+    pub(crate) tried_on: Option<scene::ObjectId>,
 }
 
 impl Guides {
@@ -117,14 +120,21 @@ impl Guides {
 
     /// Shows `tried` in place of the set the project has for its material,
     /// or what the project has.
-    pub(crate) fn try_out(&mut self, tried: Option<&(String, Arc<TextureSet>)>) {
-        let same = match (&self.tried, tried) {
-            (Some(a), Some(b)) => a.0 == b.0 && Arc::ptr_eq(&a.1, &b.1),
-            (None, None) => true,
-            _ => false,
-        };
+    pub(crate) fn try_out(
+        &mut self,
+        tried: Option<&(String, Arc<TextureSet>)>,
+        on: Option<scene::ObjectId>,
+    ) {
+        let on = on.filter(|_| tried.is_some());
+        let same = self.tried_on == on
+            && match (&self.tried, tried) {
+                (Some(a), Some(b)) => a.0 == b.0 && Arc::ptr_eq(&a.1, &b.1),
+                (None, None) => true,
+                _ => false,
+            };
         if !same {
             self.tried = tried.cloned();
+            self.tried_on = on;
             self.revision += 1;
         }
     }
@@ -136,12 +146,51 @@ impl Guides {
             None => std::borrow::Cow::Borrowed(paint),
             Some((material, set)) => {
                 let mut with = paint.clone();
-                with.put(material, Some(Arc::clone(set)));
+                let name = match self.tried_on {
+                    Some(_) => TRIED_ON_ONE,
+                    None => material,
+                };
+                with.put(name, Some(Arc::clone(set)));
                 std::borrow::Cow::Owned(with)
             }
         }
     }
+
+    /// The materials object `id` shows, of its `list`: with what is tried
+    /// out on it alone in place of its material.
+    pub(crate) fn materials_on(
+        &self,
+        id: scene::ObjectId,
+        mut list: Vec<scene::Material>,
+    ) -> Vec<scene::Material> {
+        if let (Some((material, _)), Some(on)) = (&self.tried, self.tried_on)
+            && on == id
+        {
+            for m in list.iter_mut().filter(|m| m.name == *material) {
+                m.name = TRIED_ON_ONE.to_string();
+            }
+        }
+        list
+    }
+
+    /// Gives the textures of what is tried out on one object the name of
+    /// its material, before any others of that name.
+    fn name_what_is_tried(&self, textures: &mut Vec<PaintedTexture>) {
+        if let (Some((material, _)), Some(_)) = (&self.tried, self.tried_on) {
+            let (mut tried, rest): (Vec<_>, Vec<_>) =
+                (std::mem::take(textures).into_iter()).partition(|t| t.material == TRIED_ON_ONE);
+            tried
+                .iter_mut()
+                .for_each(|t| t.material.clone_from(material));
+            tried.extend(rest);
+            *textures = tried;
+        }
+    }
 }
+
+/// The name of the texture set tried out on one object alone: none a
+/// material can have.
+const TRIED_ON_ONE: &str = "\u{1}tried";
 
 /// A texture set as only one of its layers shows it, and what that was
 /// made from: the same picture while neither changes.
@@ -482,6 +531,7 @@ impl Composites {
                 });
             }
         }
+        guides.name_what_is_tried(&mut out);
         out
     }
 }

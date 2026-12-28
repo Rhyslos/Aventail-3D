@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-28
+- **Changed by:** [0358](0358-merging-keeps-the-look.md): merging keeps the look, or asks.
 
 ## Problem
 

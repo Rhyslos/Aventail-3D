@@ -1714,6 +1714,7 @@ impl Workbench {
         }
         held_keys.give_back(ui.ctx());
         self.dissolve_question_window(ui.ctx());
+        (self.paint_layers).merge_question_window(ui.ctx(), &mut self.document, &mut self.note);
         self.material_name_window(ui.ctx());
         self.go_back_window(ui.ctx());
         self.sculpt_question_window(ui.ctx());
@@ -2078,6 +2079,8 @@ mod decal_tests;
 mod growing_tests;
 #[cfg(test)]
 mod line_tests;
+#[cfg(test)]
+mod merge_tests;
 #[cfg(test)]
 mod reference_tests;
 #[cfg(test)]

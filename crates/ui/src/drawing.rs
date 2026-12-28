@@ -583,13 +583,13 @@ impl DrawingCache {
             } else {
                 Vec::new()
             };
+            let shown_materials = guides.materials_on(own, scene.material_list(id));
             let textures = if paint.is_empty() {
                 Vec::new()
             } else {
-                painted.textures(paint, &scene.material_list(id))
+                painted.textures(paint, &shown_materials)
             };
-            let glow = scene
-                .material_list(id)
+            let glow = shown_materials
                 .iter()
                 .filter_map(|m| paint.set(&m.name).map(|s| s.glow_strength))
                 .fold(1.0, f32::max);
@@ -632,7 +632,7 @@ impl DrawingCache {
             };
             if !textures.is_empty() {
                 // Polygons out of sight keep their place on the texture.
-                painted.lies_on(&scene.material_list(id), whole.as_ref().unwrap_or(&drawn));
+                painted.lies_on(&shown_materials, whole.as_ref().unwrap_or(&drawn));
             }
             if let Some(whole) = whole {
                 self.whole.insert(id, whole);

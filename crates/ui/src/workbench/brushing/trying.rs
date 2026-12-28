@@ -11,6 +11,7 @@ use super::{BrushSession, Workbench};
 use crate::attributes::BrushSettings;
 use crate::background::Task;
 use crate::drawing::SceneDrawing;
+use crate::paint_layers::own_texture;
 use paint::TextureSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -302,6 +303,15 @@ impl Workbench {
             }
             _ => trials.shown = None,
         }
-        self.bakes.guides.try_out(trials.shown.as_ref());
+        // On an object that shares the standard material it shows there
+        // alone, as its paint will once it is laid (decision 0232).
+        let on = trials.done.as_ref().and_then(|(_, trial)| {
+            let super::StrokePlace::Model { id, .. } = trial.session.place else {
+                return None;
+            };
+            let material = &trial.session.material;
+            own_texture::needs_own(self.document.scene(), id, material).then_some(id)
+        });
+        self.bakes.guides.try_out(trials.shown.as_ref(), on);
     }
 }

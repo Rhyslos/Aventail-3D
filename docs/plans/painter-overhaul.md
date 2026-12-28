@@ -18,7 +18,7 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 7 | Better brushes | Done, pull request 390: M3, see below; decision 0349 |
 | 8 | Clean lines and shapes | Built, pull request 391: M4, see below; decision 0350 |
 | 9 | Stencils and movable decals | Built, pull request 394: stencils (below) and M5, see below; decision 0353 |
-| 10 | Smaller additions | Built, pull request 396: M6, M7, M9, M10, see below; decisions 0354 to 0357. Then the mends found on the way and the end of the phase, in a pull request of their own |
+| 10 | Smaller additions | Built, pull request 396: M6, M7, M9, M10, see below; decisions 0354 to 0357. The eyedropper on any screen, pull request 397, decision 0359. The mends found on the way and the end of the phase, pull request 398, see below; decision 0358 |
 
 ## What the project lead chose (26 December 2026)
 
@@ -114,7 +114,7 @@ Choices to review:
 
 Left out: several decals on a layer, handles in the UV Editor, a decal over two materials, a stencil kept with its strokes, one picture for projection and another as a stencil at once, decals in preset files.
 
-**For round 10**, places likely to be slow on heavy models, not measured:
+**For round 10**, places likely to be slow on heavy models (measured since, see [the end of the phase](#the-mends-and-the-end-of-the-phase-28-december-2026)):
 
 - **Dragging a decal over a dense model.** Each frame asks where the pointer meets the model and where the decal lies. Its pixels are worked out on a thread, one after another: the surface under it laid out flat, triangle by triangle, then every texel under it. A decal as big as the model on 200 000 triangles at 4096 pixels is the case to measure.
 - **The first decal on a dense shape** also works out which triangles touch, as the first wrapped dab does.
@@ -134,7 +134,72 @@ Choices to review:
 
 Left out: several reference pictures, wrapping for strokes on the model across the texture's edge, and Tiling texture in kept materials.
 
-He also asked, the same day, for the colour picker to take **any colour on any screen**, outside the app too. That needs a call to Windows, so it gets a pull request of its own.
+He also asked, the same day, for the colour picker to take **any colour on any screen**, outside the app too. That needs a call to Windows, so it has a pull request of its own (397, [decision 0359](../decisions/0359-colours-from-any-screen.md)).
+
+## The mends and the end of the phase (28 December 2026)
+
+Mended:
+
+- **Merge down is never a dead end** ([decision 0358](../decisions/0358-merging-keeps-the-look.md)): it keeps the look wherever it can, and where it can't it says what will look different and asks, with Merge anyway and Cancel.
+- **A shape waiting to be painted showed on every object** with the same material. Now it shows on the one it is laid on.
+
+Not mended:
+
+- **Ctrl + wheel counting two steps a notch.** Seen on a virtual screen, not found in the code for Windows: Windows gives one line a notch, and the app counts one step a line. To be tried on a real mouse.
+- **The first click on the shelf after starting,** missed once in 9 starts in round 8: taken in 6 of 6 starts now, so not found.
+- **Sharpening the finished picture** in exports: not asked for.
+- **Packing's gap of 16 pixels:** the project lead's answer is still open.
+
+### Measured on a dense shape
+
+A ball of 200 000 triangles, a 4096-pixel texture set of 20 layers, on two processor cores without a graphics card (`stencils_decals_and_areas_keep_up_on_a_dense_ball` in the heavy painting check). The limits were written down before measuring and stay as they were, so the rows that miss them are marked SLOW in the check until they are mended.
+
+| Step | Slowest | Average | Limit | |
+|---|---|---|---|---|
+| Hard round, 60 points: start | 349.2 ms | 98.4 ms | 250 ms | SLOW |
+| Each frame | 171.5 ms | 31.3 ms | 100 ms | SLOW |
+| Finish | 6.8 ms | 6.8 ms | 50 ms | ok |
+| Staying on the part, the first time | 437.9 ms | 121.4 ms | 1000 ms | ok |
+| Each frame | 171.9 ms | 30.3 ms | 100 ms | SLOW |
+| Finish | 7.9 ms | 7.9 ms | 50 ms | ok |
+| On the UV piece, the first time | 447.3 ms | 122.3 ms | 1000 ms | ok |
+| Each frame | 172.0 ms | 29.2 ms | 100 ms | SLOW |
+| Finish | 7.4 ms | 7.4 ms | 50 ms | ok |
+| On the UV piece again | 360.7 ms | 101.2 ms | 250 ms | SLOW |
+| Each frame | 171.7 ms | 29.9 ms | 100 ms | SLOW |
+| Finish | 7.8 ms | 7.8 ms | 50 ms | ok |
+| Leaves of 100 points held over it | 1.4 ms | 1.3 ms | 50 ms | ok |
+| Growing leaves of 100 points: the first | 3.8 ms | 1.9 ms | 500 ms | ok |
+| Each frame | 389.9 ms | 25.7 ms | 250 ms | SLOW |
+| Finish | 359.1 ms | 359.1 ms | 50 ms | SLOW |
+| Hard round, 200 points: start | 473.1 ms | 130.9 ms | 500 ms | ok |
+| Each frame | 1.2 ms | 1.0 ms | 250 ms | ok |
+| Finish | 202.9 ms | 202.9 ms | 50 ms | SLOW |
+| The same through a stencil: start | 827.7 ms | 220.6 ms | 600 ms | SLOW |
+| Each frame | 2.1 ms | 1.3 ms | 300 ms | ok |
+| Finish | 516.4 ms | 516.4 ms | 50 ms | SLOW |
+| A decal is laid | 482.3 ms | 482.3 ms | 500 ms | ok |
+| Dragged over the ball (each frame) | 453.5 ms | 16.4 ms | 100 ms | SLOW |
+| Let go | 15.1 ms | 15.1 ms | 500 ms | ok |
+
+What it says:
+
+- **Staying on a part or UV piece** costs a tenth of a second or so once, and nothing in the frames after.
+- **The leaves' outline** on the shape costs about a millisecond a frame.
+- **The first frame of a drag** is the slow one for a decal. The frames after it are quick, as the decal is worked out on a thread; it can show up a little later than the mouse.
+- **A stencil** adds about a third of a second to the first dab of a brush nearly as big as the ball: it is read for every texel under it. Left so.
+- **The plain brush** misses what was hoped for on this ball too, with nothing of rounds 9 and 10 in use.
+
+### The whole heavy-mesh check
+
+Run once, on 28 December, on the same two cores: everything within its limit but the rows above and these.
+
+| Step | Slowest | Limit | |
+|---|---|---|---|
+| Hard round, 60 points: start | 309 ms | 250 ms | It varies: 163 ms when its case was run again alone. In round 8 it was 325, 170 and 162 ms |
+| Growing leaves of 60 points: Finish | 127 ms | 50 ms | 176 ms alone. Letting go lays the leaves that were held back to lie on top, and the last one, all in that frame. It is how growing works, so it stays |
+| Entering Sculpt mode | 685 ms | 100 ms | Sculpting's, not the painter's: see [Phase 17's plan](phase-17.md#findings-for-the-sculpting-overhaul) |
+| A symmetric sculpting stroke: start, frames | 65 and 35 ms | 60 and 33 ms | The same |
 
 ## Export padding (27 December 2026)
 

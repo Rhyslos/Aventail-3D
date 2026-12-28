@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Merge down keeps the look, or asks.** Merging a layer into one with a blend mode could change the picture without a word. Now the two are merged at once where one layer can look the same, also into a group; where it can't, a line says what will look different, with **Merge anyway** and **Cancel** ([decision 0358](docs/decisions/0358-merging-keeps-the-look.md)).
+- **A clean shape waiting to be laid** shows only on the object it lies on, not on every bare object beside it.
 - **Take any colour on any screen** (Windows): hold the eyedropper, drag to any spot, in any program and on any monitor, and let go. A patch shows the colour as you go; Esc takes none. A click on the eyedropper and `P` work as before ([decision 0359](docs/decisions/0359-colours-from-any-screen.md)).
 - **Four additions to painting** (the texture painter's overhaul, milestone 10):
   - **Paint only here:** **Stay on**, in the Paint tab, keeps strokes to the UV piece or the part they begin on, or to the selected polygons ([decision 0354](docs/decisions/0354-paint-only-here.md)).

@@ -590,6 +590,12 @@ impl Band<'_> {
         };
         let mut w = weight.min(1.0);
         if self.through.is_some() {
+            // The stencil only takes paint away, so a texel that already
+            // has this much needn't be looked up in it.
+            let has = self.coverage[tile].as_ref().map_or(0.0, |c| c[at]);
+            if w <= has && (self.tints.is_empty() || brush.kind != BrushKind::Paint) {
+                return;
+            }
             w *= self.lets((x, y), screen);
             if w <= 0.0 {
                 return;

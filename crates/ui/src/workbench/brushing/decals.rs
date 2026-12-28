@@ -550,7 +550,7 @@ impl Workbench {
             }
             decals.shown = Some((material, Arc::new(set)));
         }
-        self.bakes.guides.try_out(decals.shown.as_ref());
+        self.bakes.guides.try_out(decals.shown.as_ref(), None);
     }
 
     /// Takes in pixels that are worked out, waiting `patience` for them.

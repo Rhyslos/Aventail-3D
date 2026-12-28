@@ -385,32 +385,19 @@ fn the_realism_channels_never_change() {
 }
 
 /// Merging a change down, or anything in a stack with changes, shows what it
-/// showed, or can't be done.
+/// showed, or isn't done without asking.
 #[test]
 fn merging_shows_what_it_showed() {
     let mut dice = Dice(47);
     let (mut merged, mut changes) = (0, 0);
     for _ in 0..220 {
-        let mut set = some_set(&mut dice, true);
-        // (Soft paint in blend modes merges as it always did: nearly.)
-        for layer in &mut set.layers {
-            if layer.colour_change().is_none() && dice.roll(3) != 0 {
-                layer.blend = Blend::Normal;
-            }
-        }
+        let set = some_set(&mut dice, true);
         for at in 1..set.layers.len() {
             let is_change = set.layers[at].colour_change().is_some();
-            let modes = [at, at - 1].map(|n| set.layers[n].blend != Blend::Normal);
-            // (Nor do later clipped layers mind soft paint clipped under them.)
-            let next_clipped = set.layers.get(at + 1).is_some_and(|l| l.clipped);
-            if !is_change && (modes != [false; 2] || next_clipped) {
-                continue;
-            }
             let before = mixed(&set);
             let mut after = set.clone();
-            let quick = set.can_merge_down(&[at]);
-            assert_eq!(quick, after.merge_down(&[at]).is_some());
-            if !quick {
+            if after.merge_down(&[at]).is_none() {
+                assert_eq!(after, set);
                 continue;
             }
             merged += 1;
@@ -453,16 +440,17 @@ fn a_change_merges_into_the_one_layer_it_works_on() {
         Layer::paint("B", fading(RED)),
         Layer::change("Grey", grey_out()),
     ];
-    assert!(!set.can_merge_down(&[2]), "it works on A too");
+    let merges = |set: &TextureSet, at: usize| set.clone().merge_down(&[at]).is_some();
+    assert!(!merges(&set, 2), "it works on A too");
     set.layers[2].clipped = true;
-    assert!(set.can_merge_down(&[2]), "it works on B alone");
+    assert!(merges(&set, 2), "it works on B alone");
     let mut other = set.clone();
     other.layers.remove(0);
     other.layers[1].clipped = false;
-    assert!(other.can_merge_down(&[1]), "there is only B");
+    assert!(merges(&other, 1), "there is only B");
     // Nothing goes into a change.
     set.layers.push(Layer::paint("C", fading(RED)));
-    assert!(!set.can_merge_down(&[3]));
+    assert_eq!(set.merge_stop(&[3]), Some(crate::MergeStop::IntoAChange));
 }
 
 #[test]
