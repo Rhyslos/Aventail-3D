@@ -485,3 +485,33 @@ fn the_ring_shows_a_leaf_on_each_side_from_the_pointer() {
         "{lo} {hi}"
     );
 }
+
+#[test]
+fn leaves_grow_on_a_mask_too() {
+    let mut harness = super::paint_layers_tests::painting_the_cube();
+    across(&mut harness);
+    press(&mut harness, "Add black mask");
+    take_leaves(&mut harness);
+    across(&mut harness);
+    let doc = harness.state().workbench.document();
+    let set = Arc::clone(doc.scene().paint().set("Default").unwrap());
+    let mask = set.layers[0].mask.as_ref().expect("a mask");
+    let laid = mask.strokes.last().unwrap();
+    assert_eq!(count(laid, Sprout::End), 1);
+    assert!(count(laid, Sprout::Left) > 1 && count(laid, Sprout::Right) > 1);
+    let shape = cube();
+    let shape = paint::follow::Shape {
+        id: 1,
+        surface: &shape,
+        slots: &[0],
+    };
+    let again = paint::resize::repaint(&mask.strokes, mask.image.size(), &shape).unwrap();
+    let n = again.size();
+    let white = (0..n * n).filter(|i| again.pixel(i % n, i / n)[3] > 200);
+    let (mut on, mut all) = (0, 0);
+    for i in white {
+        all += 1;
+        on += u32::from(mask.image.pixel(i % n, i / n)[0] > 40);
+    }
+    assert!(all > 300 && on * 10 > all * 9, "{on} of {all}");
+}
