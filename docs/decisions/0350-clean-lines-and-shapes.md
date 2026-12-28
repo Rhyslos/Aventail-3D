@@ -67,7 +67,7 @@ On the ball and the shield there was little between them. The weak spot of the c
 
 - A shape cast from the view isn't a rectangle on a wall seen aslant. Look at the wall straight on, or draw in the UV Editor.
 - What another object hid from a shape isn't kept: painted again at another size, it can come out where that object stood in front.
-- Before it is laid on an object with no paint of its own yet, a shape can show on every object sharing the standard material.
+- Before it is laid on an object with no paint of its own yet, a shape shows on that object alone, though others share the standard material. (Mended in the overhaul's last round; at first it showed on all of them.)
 - Paint goes about a texel past the edge of a UV piece, as strokes do. So a circle over a cube's edges covered 4% more at 128 pixels than at 1024, 3.3% more at 256 and 0.9% more at 512. On one flat side it was the same within 0.03%.
 - Realism channels are still resized as pictures.
 - Nobody has tried it with a real pen, or on a real graphics card.

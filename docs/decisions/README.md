@@ -356,5 +356,6 @@ Short notes on major technical choices: the problem, the options, the choice and
 | [0355](0355-a-reference-picture.md) | A reference picture, kept in the project and never exported, in a corner of the Paint page's view: a click takes its colour, drags move and size it; format 127 | Accepted |
 | [0356](0356-touching-up-smart-masks.md) | Smart masks are touched up by painting on them; touch-ups are kept apart and stay when the mask is made again (changes 0195) | Accepted |
 | [0357](0357-tiling-materials.md) | Tiling texture, a setting of the material: strokes in the UV Editor wrap round the texture's edges on every layer, it shows three by three, and paint stays when UVs move (an exception to 0189) | Accepted |
+| [0358](0358-merging-keeps-the-look.md) | Merge down keeps the look wherever one layer can show what two did, and otherwise says what will look different and asks (changes 0181) | Accepted |
 | [0360](0360-bevels-end-cleanly.md) | Bevels end cleanly: where a bevel ends on a flat side with edges across it, those edges end on the bevel and the old corner point goes; bevels in older projects keep their shape until changed | Accepted |
 | [0359](0359-colours-from-any-screen.md) | The eyedropper, held and dragged, takes the colour of any spot on any screen; one pixel read through a Windows call in `platform.rs`, only while it is held | Accepted |

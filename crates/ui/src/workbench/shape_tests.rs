@@ -635,3 +635,44 @@ fn fuzz_shapes_and_lines_in_any_order() {
         }
     }
 }
+
+/// Found in round 8: a shape waiting on a bare object showed on every other
+/// one with the standard material too, until it was laid (decision 0232
+/// gives the object its own then).
+#[test]
+fn a_waiting_shape_shows_only_on_the_object_it_lies_on() {
+    let mut harness = painting();
+    let doc = harness.state_mut().workbench.document_mut();
+    let cube = doc.scene().walk()[0].0;
+    let ball = scene::PrimitiveKind::Sphere.standard();
+    doc.execute(scene::Command::Create(scene::ObjectKind::Primitive(ball)))
+        .unwrap();
+    let ball = doc.selection()[0];
+    // Out of the way of the cube's front.
+    let aside = scene::Transform {
+        position: Vec3::new(0.0, 400.0, 0.0),
+        ..Default::default()
+    };
+    doc.execute(scene::Command::SetTransforms(vec![(ball, aside)]))
+        .unwrap();
+    let mut harness = with(harness, ShapeKind::Rectangle);
+    let (a, b) = (front(&harness, -25.0, 70.0), front(&harness, 20.0, 40.0));
+    drag(&mut harness, a, b);
+    assert!(waits(&harness));
+    let painted = |harness: &H, id| {
+        let drawing = &harness.state().workbench.drawing.summary().drawing;
+        let item = drawing.items.iter().find(|i| i.id == id).unwrap();
+        let key = item.textures.first().copied().unwrap_or(0);
+        let texture = drawing.textures.iter().find(|t| t.key == key);
+        let red = |t: &crate::PaintedTexture| {
+            let n = t.image.size();
+            let first = t.image.pixel(0, 0);
+            (0..n * n).any(|i| t.image.pixel(i % n, i / n)[..3] != first[..3])
+        };
+        texture.is_some_and(red)
+    };
+    assert!(painted(&harness, cube));
+    assert!(!painted(&harness, ball), "the ball stays bare");
+    enter(&mut harness);
+    assert!(painted(&harness, cube) && !painted(&harness, ball));
+}

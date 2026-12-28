@@ -1077,3 +1077,203 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
     }
     assert!(fine, "some steps missed their targets (marked SLOW)");
 }
+
+/// What rounds 7 to 10 of the painter's overhaul left to measure on a dense
+/// shape, a ball of 200 000 triangles under a 4096 px painting: growing
+/// leaves with their outline (decision 0351), a big brush through a stencil
+/// and a decal as big as the ball dragged over it (0353), strokes that stay
+/// on a piece, a part or the selection (0354), touching up a smart mask
+/// (0356). Prints a table and fails if a target is missed.
+#[test]
+#[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
+fn stencils_decals_and_areas_keep_up_on_a_dense_ball() {
+    use crate::attributes::{PictureFor, StayOn};
+    let number = |name: &str, standard: usize| {
+        let read = std::env::var(name).ok().and_then(|v| v.parse().ok());
+        read.unwrap_or(standard)
+    };
+    let size = number("HEAVY_TEXTURE", 4096) as u32;
+    let layers = number("HEAVY_LAYERS", 20);
+    let mut report = Report::default();
+    let mut harness = painting();
+    (harness.state_mut().workbench.drawing).mix_as_the_app_does();
+    harness.state_mut().workbench.brushing.trial.as_the_app_does = true;
+    let doc = harness.state_mut().workbench.document_mut();
+    let cube = doc.scene().walk()[0].0;
+    let mut texture = doc.scene().texture();
+    texture.size = size;
+    doc.execute(scene::Command::SetTexture(texture)).unwrap();
+    doc.set_selection([cube]);
+    doc.execute(scene::Command::Delete(vec![cube])).unwrap();
+    let ball = mesh::Primitive::Sphere(mesh::SphereParams {
+        radius: 50.0,
+        sides: 448,
+        rings: 224,
+    });
+    doc.execute(scene::Command::Create(scene::ObjectKind::Primitive(ball)))
+        .unwrap();
+    let id = doc.scene().walk()[0].0;
+    doc.set_selection([id]);
+    doc.execute(scene::Command::SetTextureSet {
+        material: "Default".into(),
+        set: Some(worked_set(size, layers)),
+    })
+    .unwrap();
+    let settle = |h: &mut H| {
+        for _ in 0..600 {
+            step(h);
+            let bench = &h.state().workbench;
+            if !bench.drawing.busy() && !bench.making.behind() && !bench.brushing.preparing.busy() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        step(h);
+    };
+    settle(&mut harness);
+    let middle = on_screen(&harness, Vec3::new(0.0, 0.0, 50.0));
+    let side = on_screen(&harness, Vec3::new(38.0, 0.0, 50.0));
+    let far = (side - middle).length();
+    let at = move |x: f32, y: f32| middle + egui::vec2(x, y) * far;
+    // A stroke of 20 frames: its start (4 frames, for brushes that wait for
+    // a way), its frames and its end.
+    let stroke = |h: &mut H, report: &mut Report, what: [&'static str; 3], limits: [u64; 3]| {
+        pointer(h, at(-0.7, 0.0), None, Modifiers::NONE);
+        settle(h);
+        report.frames(h, what[0], limits[0], WAITING, |h, i| {
+            let pressed = (i == 0).then_some(true);
+            pointer(h, at(-0.7 + 0.07 * i as f32, 0.0), pressed, Modifiers::NONE);
+        });
+        report.frames(h, what[1], limits[1], 20 - WAITING, |h, i| {
+            let x = -0.7 + 0.07 * (i + WAITING) as f32;
+            pointer(h, at(x, 0.0), None, Modifiers::NONE);
+        });
+        report.frames(h, what[2], limits[2], 1, |h, _| {
+            pointer(h, at(0.7, 0.0), Some(false), Modifiers::NONE);
+        });
+        settle(h);
+    };
+    let hard = |h: &mut H, radius: f32| {
+        let settings = &mut h.state_mut().workbench.attributes.brush;
+        let mut brushes = crate::brush_bar::built_in().into_iter();
+        let preset = brushes.find(|b| b.name == "Hard round");
+        preset.expect("a ready brush").apply(settings);
+        settings.brush.radius = radius;
+    };
+    hard(&mut harness, 60.0);
+    // (Once for the shape's own preparations, not timed here.)
+    stroke(
+        &mut harness,
+        &mut Report::default(),
+        ["", "", ""],
+        [9999; 3],
+    );
+    let names = |a, b, c| [a, b, c];
+    let plain = names("Hard round, 60 points: start", "Each frame", "Finish");
+    stroke(&mut harness, &mut report, plain, [250, 100, 50]);
+    for (on, what) in [
+        (
+            StayOn::Part,
+            names(
+                "Staying on the part, the first time",
+                "Each frame",
+                "Finish",
+            ),
+        ),
+        (
+            StayOn::Piece,
+            names("On the UV piece, the first time", "Each frame", "Finish"),
+        ),
+        (
+            StayOn::Piece,
+            names("On the UV piece again", "Each frame", "Finish"),
+        ),
+    ] {
+        harness.state_mut().workbench.attributes.brush.stay_on = on;
+        // The first has to find what belongs together.
+        let start = if what[0].contains("first") { 1000 } else { 250 };
+        stroke(&mut harness, &mut report, what, [start, 100, 50]);
+    }
+    harness.state_mut().workbench.attributes.brush.stay_on = StayOn::Everything;
+
+    // Growing leaves, with the brush's outline in sight.
+    let settings = &mut harness.state_mut().workbench.attributes.brush;
+    let mut brushes = crate::brush_bar::built_in().into_iter();
+    let leaves = brushes.find(|b| b.name == "Leaves");
+    leaves.expect("a ready brush").apply(settings);
+    settings.brush.radius = 100.0;
+    settle(&mut harness);
+    report.frames(
+        &mut harness,
+        "Leaves of 100 points held over it",
+        50,
+        20,
+        |h, i| {
+            pointer(h, at(-0.6 + 0.05 * i as f32, 0.2), None, Modifiers::NONE);
+        },
+    );
+    let growing = names(
+        "Growing leaves of 100 points: the first",
+        "Each frame",
+        "Finish",
+    );
+    stroke(&mut harness, &mut report, growing, PICTURE_MS);
+
+    // Through a stencil, with a brush nearly as big as the ball.
+    let picture = |side: u32| {
+        let pixels = (0..side * side).flat_map(|i| {
+            let on = (i % side / 64 + i / side / 64).is_multiple_of(2);
+            let v = if on { 255 } else { 20 };
+            [v, v, v, 255]
+        });
+        fileio::image_file::ReadImage {
+            width: side,
+            height: side,
+            rgba: pixels.collect(),
+        }
+    };
+    hard(&mut harness, 200.0);
+    let big = names("Hard round, 200 points: start", "Each frame", "Finish");
+    stroke(&mut harness, &mut report, big, [500, 250, 50]);
+    let bench = &mut harness.state_mut().workbench;
+    bench.attributes.picture_for = PictureFor::Stencil;
+    bench.set_stencil("squares.png", &picture(1024));
+    bench.attributes.projection.placing = false;
+    settle(&mut harness);
+    let through = names("The same through a stencil: start", "Each frame", "Finish");
+    stroke(&mut harness, &mut report, through, [600, 300, 50]);
+    harness.state_mut().workbench.attributes.projection.through = false;
+
+    // A decal over most of the ball, slid about on it.
+    let bench = &mut harness.state_mut().workbench;
+    bench.attributes.picture_for = PictureFor::Decal;
+    report.frames(&mut harness, "A decal is laid", 500, 1, |h, _| {
+        h.state_mut()
+            .workbench
+            .set_stencil("squares.png", &picture(1024));
+    });
+    settle(&mut harness);
+    report.frames(
+        &mut harness,
+        "Dragged over the ball (each frame)",
+        100,
+        30,
+        |h, i| {
+            let by = Vec2::from_angle(i as f32 * 0.25) * 0.15;
+            let pressed = (i == 0).then_some(true);
+            pointer(h, at(by.x, by.y), pressed, Modifiers::NONE);
+        },
+    );
+    report.frames(&mut harness, "Let go", 500, 1, |h, _| {
+        pointer(h, at(0.1, 0.1), Some(false), Modifiers::NONE);
+    });
+    let doc = harness.state().workbench.document();
+    let set = doc.scene().paint().set("Default").unwrap();
+    let decals = set.layers.iter().filter(|l| l.decal.is_some()).count();
+    assert_eq!(decals, 1, "a decal was laid and dragged");
+    let ok = report.print_titled(&format!(
+        "Heavy painting check: stencils, decals and areas, {size} px, {layers} layers, on a \
+         ball of 200 000 triangles"
+    ));
+    assert!(ok, "some steps missed their targets (marked SLOW)");
+}

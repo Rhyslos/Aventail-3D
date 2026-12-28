@@ -36,7 +36,7 @@ impl TextureSet {
 
     /// The list holding the layer at `path` (the set's layers or a
     /// group's), and its index there.
-    fn siblings_mut(&mut self, path: &[usize]) -> Option<(&mut Vec<Layer>, usize)> {
+    pub(crate) fn siblings_mut(&mut self, path: &[usize]) -> Option<(&mut Vec<Layer>, usize)> {
         let (last, parent) = path.split_last()?;
         let list = if parent.is_empty() {
             &mut self.layers
@@ -197,98 +197,6 @@ impl TextureSet {
         let mut out = path.to_vec();
         *out.last_mut()? = (index + count).checked_sub(1)?;
         (count > 0).then_some(out)
-    }
-
-    /// Whether the layer at `path` can be merged into the one under it
-    /// ([`Self::merge_down`]) without changing the picture: there is one, it
-    /// isn't a group, it is shown and not clipped (merged, the upper layer
-    /// would be hidden or clipped with it), and nothing clipped above them
-    /// would show differently. A Colour change can be merged into the layer
-    /// it is clipped to, or, not clipped, into the only layer under it; and
-    /// nothing into it. Quick: nothing is mixed (decision 0188).
-    pub fn can_merge_down(&self, path: &[usize]) -> bool {
-        let Some((last, parent)) = path.split_last() else {
-            return false;
-        };
-        let list = if parent.is_empty() {
-            &self.layers
-        } else {
-            match self.layer(parent).and_then(Layer::children) {
-                Some(children) => children,
-                None => return false,
-            }
-        };
-        let (Some(upper), Some(lower)) = (
-            list.get(*last),
-            last.checked_sub(1).and_then(|b| list.get(b)),
-        ) else {
-            return false;
-        };
-        // One clipped to the upper layer would show wherever either is
-        // painted; one clipped, like the upper, to a lower layer that is
-        // partly see-through would show stronger.
-        let over = list[last + 1..].iter().take_while(|l| l.clipped);
-        let clips_more = over.clone().next().is_some() && (!upper.clipped || lower.opacity < 1.0);
-        let changes = |l: &Layer| l.colour_change().is_some();
-        // A change clipped over them works on the lower layer's own colours
-        // where that has a blend mode, and would take in the upper's too.
-        let changed_after = over.clone().any(changes) && lower.blend != crate::Blend::Normal;
-        let change_fits = !changes(upper) || upper.clipped || *last == 1;
-        !matches!(lower.content, Content::Group(_) | Content::Change(_))
-            && lower.visible
-            && !lower.clipped
-            && !clips_more
-            && !changed_after
-            && change_fits
-    }
-
-    /// Mixes the layer at `path` into the one under it (in its group),
-    /// as the surface shows them, into one paint layer with the lower
-    /// one's name. Strokes kept with either are dropped: the merged
-    /// pixels can't be painted again stroke by stroke. Returns its path.
-    pub fn merge_down(&mut self, path: &[usize]) -> Option<LayerPath> {
-        if !self.can_merge_down(path) {
-            return None;
-        }
-        let size = self.size;
-        let (list, index) = self.siblings_mut(path)?;
-        let below = index.checked_sub(1)?;
-        let upper = &list[index];
-        let lower = &list[below];
-        // The lower layer mixed on its own, as Normal: what it shows.
-        let mut base = lower.clone();
-        base.blend = crate::Blend::Normal;
-        let mut top = upper.clone();
-        top.clipped = upper.clipped;
-        let pair = [base, top];
-        let image = crate::composite::flatten(&pair, size)?;
-        let mut merged = Layer::paint(lower.name.clone(), image);
-        // Each realism channel either changes, mixed the same way
-        // (decision 0207).
-        for channel in crate::Channel::ALL {
-            if pair.iter().all(|l| l.channels.get(channel).is_none()) {
-                continue;
-            }
-            let both = TextureSet {
-                size,
-                layers: pair.to_vec(),
-                realism: true,
-                glow_strength: 1.0,
-                repeats: false,
-            };
-            let view = crate::channel::channel_view(&both, channel);
-            let image = crate::composite::flatten(&view.layers, size)?;
-            *merged.channels.get_mut(channel) = Some(crate::ChannelPart::Paint(image));
-        }
-        merged.blend = lower.blend;
-        merged.clipped = lower.clipped;
-        merged.visible = lower.visible;
-        merged.locked = lower.locked;
-        list.remove(index);
-        list[below] = merged;
-        let mut out = path.to_vec();
-        *out.last_mut()? = below;
-        Some(out)
     }
 }
 
@@ -474,25 +382,6 @@ mod tests {
             }
         }
         assert!(merged > 200, "{merged}");
-    }
-
-    #[test]
-    fn can_merge_down_says_what_merge_down_does() {
-        let mut set = sample();
-        let group = set.group_layer(&[0], "Group").unwrap();
-        set.layers
-            .push(Layer::paint("Top", Image::new(64).unwrap()));
-        let mut clipped = Layer::paint("Clipped", Image::new(64).unwrap());
-        clipped.clipped = true;
-        set.layers.push(clipped.clone());
-        set.layers.push(clipped);
-        let mut paths: Vec<LayerPath> = set.listed(true).into_iter().map(|(p, _)| p).collect();
-        paths.extend([vec![], vec![9], vec![0, 7], vec![1, 0], group]);
-        for path in paths {
-            let quick = set.can_merge_down(&path);
-            let done = set.clone().merge_down(&path).is_some();
-            assert_eq!(quick, done, "{path:?}");
-        }
     }
 
     #[test]

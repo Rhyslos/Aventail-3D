@@ -461,3 +461,15 @@ The daily heavy-mesh check on GitHub's runner (`.github/workflows/heavy.yml`, no
 - [ZBrush tip: a clean, controllable ClayBuildup workflow](https://novedge.com/blogs/design-news/zbrush-tip-clean-controllable-claybuildup-workflow) and [Creating stylised characters with ZBrush](https://80.lv/articles/creating-stylized-characters-with-zbrush-marmoset-toolbag).
 - [Blender manual: sculpting tools](https://docs.blender.org/manual/en/2.82/sculpt_paint/sculpting/tools.html) and [Blender sculpting shortcuts](https://www.versluis.com/2024/03/blender-scultping-shortcuts/), for the keys other programs use.
 - Published methods the brushes and remesher follow (our own code, no copied code): de Goes and James, *Regularized Kelvinlets* (2017), for Elastic grab; Jakob, Tarini, Panozzo and Sorkine-Hornung, *Instant Field-Aligned Meshes* (2015), for Automatic quads.
+
+## Findings for the sculpting overhaul
+
+From the heavy-mesh check at the end of the painter's overhaul (28 December 2026; three million polygons, two processor cores). Not mended there, and the causes weren't looked for.
+
+| Step | Whole check | Run again alone | Limit |
+|---|---|---|---|
+| Enter Sculpt mode (the shape is made ready on another thread) | 684.6 ms | 744.3 ms | 100 ms |
+| Start a symmetric stroke | 64.9 ms | 63.2 ms | 60 ms |
+| Symmetric stroke, the slowest frame | 34.5 ms | 42.1 ms | 33 ms |
+
+Entering Sculpt mode took 29 to 37 ms in earlier runs on GitHub's machine, so either something made it slower since or the machines differ that much.

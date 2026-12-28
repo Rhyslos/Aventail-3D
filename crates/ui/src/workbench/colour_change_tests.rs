@@ -387,15 +387,12 @@ fn shown_alone_it_shows_what_it_changes() {
 }
 
 #[test]
-fn merging_it_down_is_greyed_with_the_reason_or_shows_the_same() {
+fn merging_it_down_asks_or_shows_the_same() {
     let mut harness = with_change(ColourLook::Warmer.on(&ColourChange::default()));
     let before = seen(&harness);
-    press(&mut harness, crate::paint_layers::more_menu::MORE_LABEL);
-    let entry = harness.get_by_label("Merge down");
-    assert!(
-        entry.accesskit_node().is_disabled(),
-        "it changes two layers"
-    );
+    press(&mut harness, "Merge down");
+    let told = harness.query_by_label_contains("Only the layer under it");
+    assert!(told.is_some(), "it changes two layers");
     harness.key_press(Key::Escape);
     harness.run();
     let mut one = set(&harness);

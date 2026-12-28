@@ -20,6 +20,7 @@ mod decal_rows;
 mod dragging;
 pub(crate) mod graph_rows;
 pub(crate) mod mask_row;
+pub(crate) mod merging;
 pub(crate) mod more_menu;
 pub(crate) mod own_texture;
 pub(crate) mod presets;
@@ -67,6 +68,8 @@ pub(crate) struct PaintLayersPanel {
     material: Option<String>,
     /// The chosen layer of each material's set.
     active: HashMap<String, LayerPath>,
+    /// A merge that would change what is seen, waiting for an answer.
+    merge_question: Option<merging::MergeQuestion>,
     /// Counts slider drags, for their undo merge keys.
     drags: u64,
     /// Whether a slider was being dragged last frame.
@@ -208,6 +211,9 @@ enum Change {
     /// Put the layer at the path, as it was dragged or stepped, in its new
     /// place, chosen.
     Moved(TextureSet, LayerPath),
+    /// The set with a layer merged down and where that is, which will look
+    /// different: ask first (decision 0358).
+    AskToMerge(Box<TextureSet>, LayerPath, paint::MergeChange),
     /// Copy the layer at the path to another material.
     CopyTo(LayerPath, String),
     /// Show only the layer at the path, or (`None`) all of them.
@@ -597,6 +603,15 @@ impl PaintLayersPanel {
             match change {
                 Change::Choose(path, mask) => self.choose(material, path, mask),
                 Change::Material(m) => self.material = Some(m),
+                Change::AskToMerge(set, path, changes) => {
+                    self.merge_question = Some(merging::MergeQuestion {
+                        material: material.to_string(),
+                        set: *set,
+                        path,
+                        changes,
+                        revision: doc.revision(),
+                    });
+                }
                 Change::Alone(None) => self.show_all(),
                 Change::Alone(Some(path)) => {
                     if let Some(set) = doc.scene().paint().set(material).cloned() {

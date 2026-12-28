@@ -1055,6 +1055,7 @@ Clicking the view dice in the bottom-left corner (or snapping to it with Ctrl wh
 Climb
 Clip a paint layer
 Clip to the layer below
+Clipped layers will show in more places, or more strongly, where the paint under them is see-through.
 Clipped, but there is no layer under it to change.
 Clone
 Clone (6)
@@ -1293,6 +1294,7 @@ Ctrl
 Ctrl + I
 Ctrl + R
 Ctrl + Shift + click
+Ctrl + Z takes a merge back. Esc: cancel
 Ctrl + Z takes it back.
 Ctrl + click / Shift + click (the standard keys)
 Ctrl + click a curve to bend along: the shape selected first is bent
@@ -2640,7 +2642,6 @@ It asks to:
 It asks to: {}. You're asked to allow that when it first runs.
 It bends no shapes now: select shapes and use Add lattice for a new cage.
 It bends round edges and curves like a sticker, as far as the surface goes on without a gap
-It changes more than the layer under it, so merging would change what you see. Clip it to the layer below first, or keep it as a layer: exports have its colours
 It doesn't use the model: the same material everywhere, laid on at its real-world size times its Tiling. A From the model box in the graph (Curvature, Occlusion…) makes it follow the model's edges and crevices.
 It has a mistake, so it has no commands until it's mended: {}
 It has unwrap settings of its own (UV → Pieces → Piece settings), used instead of the app's.
@@ -3157,15 +3158,16 @@ Mending
 Menu bar
 Menus and questions
 Merge
+Merge anyway
 Merge distance
 Merge down
+Merge down?
 Merge into one solid
 Merge layer down
 Merge paint layers
 Merge touching copies
 Merged {} shapes and remeshed them into {} polygons: one even surface, ready to sculpt. Ctrl + Z takes it back.
 Merging needs every shape to be a closed solid, so it will stop at these: fix them, or turn off Merge into one solid.
-Merging would change what you see, or there is no layer to merge into. The layer under it must be a single layer (not a group or a colour change), shown and not clipped, and no layer may be clipped to this one
 Mesh
 Mesh → Booleans
 Mesh → Build
@@ -3580,6 +3582,7 @@ Only the file's own: a glTF holds roughness and metal in its own map (an ORM, wh
 Only the first matches are listed: type more words to find fewer.
 Only the glow, its colour on black: where the surface gives off light
 Only the height, as greys: mid-grey is flat, lighter is raised, darker is sunk
+Only the layer under it will keep the changed colours: the layers further down go back to their own.
 Only the material's colour is used.
 Only the material's height is used.
 Only the material, on its own
@@ -5292,6 +5295,8 @@ The last stroke ended on {}: a line can't go on to {}. Click without Shift to be
 The last stroke's end can't be seen from here. Turn the view until it shows, or click without Shift to begin a new line.
 The last stroke's object isn't shown any more. Click without Shift to begin a new line.
 The lattice cage bending this shape. Select it to change its divisions, and press 1 to move its points.
+The layer under it is a colour change, which holds no paint to merge into
+The layer under it is hidden, so both will be hidden.
 The layer's mask: click to paint on it
 The layer's smart mask: click to touch it up with the brush
 The least distance between two copies, from spot to spot: a copy that would stand closer is left out. 0 lets them overlap.
@@ -5502,6 +5507,7 @@ There is more selected than the graphics card can show, so part of it isn't high
 There is no folder for your scripts
 There is no graph to export.
 There is no layer below to merge into
+There is no layer under it to merge into
 There is no other material: give another part one of its own first (Attributes → Materials)
 There is no paint layer to delete. On this page Delete never deletes an object.
 There is no paint layer yet: paint, or add one first
@@ -5545,6 +5551,9 @@ This graph has no Material out box, so it makes no material to export yet. Add o
 This is how it is now. Click a version to look at it.
 This is one of your own boxes, but the project doesn't hold it any more (or it holds itself). Bring its box file in again, or remove it.
 This kind of edit has no settings to change.
+This layer will look different where the one under it is see-through: its blend mode, {}, no longer reaches the layers further down.
+This layer will look different: it takes on {}, the blend mode of the layer under it.
+This layer will show in fewer places: the one under it is clipped, and it will be clipped with it.
 This material has no layers to keep yet
 This material is painted, and so is {}. Materials of one name share one painting, as they do in a game.
 This model has no UVs yet, so there is nothing to lay the material by. Unwrap it in the UV mode, or choose Ball or Cube.
