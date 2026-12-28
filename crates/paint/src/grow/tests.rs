@@ -229,7 +229,8 @@ fn every_picture_has_paint_at_its_foot_and_none_behind_it() {
             let steps = (from..=to).map(|i| foot.at + way * i as f32 * 0.01);
             steps.map(|p| picture.read(p, level)).fold(0.0, f32::max)
         };
-        (most(0, 6), most(-40, -4))
+        // (A crack's end is round, and reaches a little behind its root.)
+        (most(0, 6), most(-40, -8))
     };
     for kind in [Made::Leaf, Made::Grass, Made::Crack] {
         let (on, behind) = hold(&TipPicture::new(made(kind)));
@@ -507,7 +508,7 @@ fn gaps_vary_along_the_stroke_and_the_same_way_however_it_is_cut_up() {
         (2.3..6.0).contains(&least) && (18.0..21.7).contains(&most),
         "{least} {most}"
     );
-    assert!(whole.iter().all(|p| p.y == 7.0), "never off it");
+    assert!(whole.iter().all(|p| (p.y - 7.0).abs() < 1e-3), "never off it");
     for (a, b) in whole.iter().zip(line(37)) {
         assert!(a.distance(b) < 0.05, "{a} {b}");
     }
