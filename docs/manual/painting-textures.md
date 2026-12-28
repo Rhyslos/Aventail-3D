@@ -119,7 +119,7 @@ Along the bottom left of the view, one row holds what the view and the brush nee
 - **Shapes**: rectangles, ellipses, polygons and freehand shapes with clean edges. See [Clean shapes](#clean-shapes).
 - **Fill the layer** (`8`, the bucket): a click on the model fills the chosen layer with the colour, everywhere on that material, in one step. It's the quickest way to give a layer its base colour. Its settings in the **Paint** tab are its own: it always fills the whole layer, so there's no choice of polygon or UV piece (that's the polygon fill's, `4`).
 - **Blend seams** (`9`): clicks mark seams to blend instead of painting. See [Blending seams](#blending-seams).
-- **Pick a colour** (`P`, the eyedropper): the next click takes the colour under the mouse. (Pressing `P` with the mouse over the model picks at once.)
+- **Pick a colour** (`P`, the eyedropper): the next click takes the colour under the mouse. (Pressing `P` with the mouse over the model picks at once.) On Windows you can also hold the button and drag to [any colour on any screen](#choosing-colours).
 
 The tool in use is lit in the accent colour.
 
@@ -138,6 +138,7 @@ If you'd rather keep the view clear, **Edit → Settings → Interface → Paint
 | Blur | `7` |
 | Fill the layer (the bucket) | `8`, then click |
 | Blend seams: mark a seam / mark one more (on the model or in the UV Editor) | `9`, then click / `Shift` + click |
+| Pick a colour from any screen (Windows) | Hold the eyedropper button, drag there, let go (`Esc` for none) |
 | Pick the colour under the mouse | `P` (or the eyedropper button, then click); on the [reference picture](#a-reference-picture), a click |
 | Select, move, rotate, scale (the brush steps aside) | `Q`, `W`, `R`, `S` |
 | Straight line from the last stroke (hold `Shift` to see it first) | `Shift` + click |
@@ -471,6 +472,7 @@ The **colour picker** opens when you click the colour square on the brush bar. H
 - **New** over **Before**: the colour you're choosing over the one you last painted with. Click **Before** to go back to it.
 - **Lightness:** how light the colour looks, ignoring its hue: a *value check*. A model reads well when its lit and shaded parts differ in lightness, not only in hue: a blue shadow on orange wood should still be darker.
 - **Pick (P):** press `P` with the mouse over the model or the UV Editor to take the colour shown there (the painting mixed over the material's colour, averaged over a few pixels so one speck doesn't decide). Or click **Pick (P)**, then click where to pick.
+- **Any colour on any screen** (Windows): hold down **Pick (P)** or the eyedropper button in the tool row, **drag** to any spot, a web page, a photo in another program, another monitor, and **let go**. A small patch in the app's window shows the colour under the mouse as you go. **Esc** takes none. The other program isn't clicked.
 - **A layer's colour** (a fill's colour, a gradient's ends, a light's colours) opens the same picker, with **Pick (P)** too: click it, then click on the model or the UV Editor, and the colour there goes to that layer, not to the brush. **Before** is the colour the layer had when you opened it.
 - **Hex** and **R G B:** type a colour (`#E3AA66`, or `#FA6`), or copy it with **Copy**.
 
@@ -1100,6 +1102,7 @@ The app never takes paint out by itself.
 - **Problem:** a decal is cut off along a line. **Why:** another material begins there, and each material has its own texture. **Fix:** give both parts the same material, or lay a second decal on the other one.
 - **Problem:** the brush stops in the middle of a surface, or the status bar says *No polygons are selected here*. **Why:** **Stay on**, in the Paint tab, keeps strokes to a piece, a part or the selection. **Fix:** set it to **Everything**.
 - **Problem:** I paint on a layer with a smart mask and the layer doesn't get my paint. **Why:** the mask's picture is chosen, so you're touching up the mask. **Fix:** click the layer's name.
+- **Problem:** a colour taken from the screen is a little different in the paint. **Why:** it is what the screen shows: over the model that includes light and shading (use `P` there for the paint's own colour), and with Windows' **HDR** switched on, programs get a converted colour. **Fix:** switch HDR off while you pick, or type the colour's number into the picker.
 - **Problem:** I hold `Shift` and no line shows. **Why:** there is no stroke to go on from yet, or its end can't be seen from here (the status bar then says so). **Fix:** paint a dot first, or turn the view until the end shows.
 - **Problem:** a rectangle is crooked when I turn the view. **Why:** shapes are cast from the view they were drawn in, and that view saw the wall aslant. **Fix:** undo, look straight at the wall (Front, Right or Top in the **3D** list), and draw it again; or draw it in the UV Editor.
 - **Problem:** the mirrored paint lands in the wrong place. **Why:** the object's pivot isn't on its middle line, or the axis is the wrong one. **Fix:** move the pivot to the middle ([Pivots](pivots.md)), or choose another axis beside **Mirror**.

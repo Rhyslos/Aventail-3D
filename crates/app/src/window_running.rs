@@ -45,6 +45,11 @@ impl App {
         let pen = self.tablet.poll(frame);
         let workbench = self.tabs.active_mut();
         workbench.set_tablet_readings(pen.readings, pen.now);
+        // Only while the eyedropper is held and dragged (decision 0359).
+        workbench.set_reads_screens(crate::platform::READS_SCREENS);
+        if workbench.wants_screen_colour() {
+            workbench.set_screen_colour(crate::platform::colour_under_the_mouse());
+        }
         let active = self.tabs.active_id();
         let actions = match self.parts.get_mut(active) {
             Some(parts) => self.tabs.show(ui, parts.renderer.as_mut()),

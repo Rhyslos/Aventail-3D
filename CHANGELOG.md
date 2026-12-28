@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Take any colour on any screen** (Windows): hold the eyedropper, drag to any spot, in any program and on any monitor, and let go. A patch shows the colour as you go; Esc takes none. A click on the eyedropper and `P` work as before ([decision 0359](docs/decisions/0359-colours-from-any-screen.md)).
 - **Four additions to painting** (the texture painter's overhaul, milestone 10):
   - **Paint only here:** **Stay on**, in the Paint tab, keeps strokes to the UV piece or the part they begin on, or to the selected polygons ([decision 0354](docs/decisions/0354-paint-only-here.md)).
   - **A reference picture** in a corner of the view: **Show → Reference picture…**. Click on it to take a colour, drag it to another corner, size it by its inner corner. It is saved in the project and never exported ([decision 0355](docs/decisions/0355-a-reference-picture.md)).
