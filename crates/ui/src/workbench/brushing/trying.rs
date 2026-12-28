@@ -60,13 +60,16 @@ pub(super) struct Trial {
 /// The work that paints a trial.
 pub(super) type Painting = Box<dyn FnOnce(&mut BrushSession) + Send>;
 
+/// A trial, and how long painting it took.
+type Timed = (Trial, Duration);
+
 /// The trial shown, and the one being painted.
 #[derive(Debug, Default)]
 pub(in crate::workbench) struct Trials {
     done: Option<(TriedOf<Tried>, Trial)>,
     /// The set of the one done, as the views show it, and its material.
     shown: Option<(String, Arc<TextureSet>)>,
-    under_way: Option<(TriedOf<Tried>, Task<(Trial, Duration)>)>,
+    under_way: Option<(TriedOf<Tried>, Task<Timed>)>,
     /// The line shown a frame ago, to tell whether the pointer moves.
     line: Option<Straight>,
     /// Whether the last line painted as it will be laid took long
