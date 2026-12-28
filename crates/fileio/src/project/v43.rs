@@ -117,6 +117,9 @@ pub(crate) struct ProjectV43 {
     /// The pictures its strokes' tips were (version 122).
     #[serde(default = "Bounded::new")]
     pub(crate) tips: Bounded<super::v122::TipV122>,
+    /// The pictures its decals show (version 125).
+    #[serde(default = "Bounded::new", skip_serializing_if = "Bounded::is_empty")]
+    pub(crate) pictures: Bounded<super::v125::PictureV125>,
 }
 
 /// One object's modifiers, first to last.
@@ -567,6 +570,7 @@ impl ProjectV43 {
             places: super::v116::edits_of(document),
             history: None,
             tips: super::v122::tips_in(document),
+            pictures: super::v125::pictures_in(document),
         }
     }
 
@@ -582,7 +586,8 @@ impl ProjectV43 {
         mut self,
         notes: &mut Vec<String>,
     ) -> Result<Document, Problem> {
-        let tips = super::v122::tips_from(std::mem::replace(&mut self.tips, Bounded::new()))?;
+        let tips = super::v122::tips_from(std::mem::replace(&mut self.tips, Bounded::new()))?
+            .with_pictures(std::mem::replace(&mut self.pictures, Bounded::new()))?;
         self.into_document_with(&tips, notes)
     }
 

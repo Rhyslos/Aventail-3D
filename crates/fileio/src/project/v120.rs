@@ -463,7 +463,7 @@ pub(crate) fn with_history(
     strokes.extend(strokes_from(stored.strokes, tips)?);
     let mut paintings = Vec::new();
     for p in stored.paintings {
-        paintings.push(Arc::new(painting_from(p, &strokes, from, kept)?));
+        paintings.push(Arc::new(painting_from(p, (&strokes, tips), from, kept)?));
     }
     let shape = |number: Option<u32>| -> Result<Option<Arc<KeptShape>>, Problem> {
         number
@@ -512,7 +512,7 @@ pub(crate) fn with_history(
 /// A stored painting, checked.
 fn painting_from(
     mut stored: PaintingV120,
-    strokes: &[Arc<StrokeRecord>],
+    (strokes, tips): (&[Arc<StrokeRecord>], &Tips),
     from: u32,
     kept: &[PackedTile],
 ) -> Result<KeptPaint, Problem> {
@@ -533,8 +533,7 @@ fn painting_from(
     bare.realism = stored.realism;
     bare.glow_strength = stored.glow_strength;
     for layer in stored.layers {
-        bare.layers
-            .push(layer_from(layer, (stored.size, &Tips::default()), 0)?);
+        bare.layers.push(layer_from(layer, (stored.size, tips), 0)?);
     }
     let mut lists = Vec::new();
     stroke_lists(&mut bare.layers, &mut lists);

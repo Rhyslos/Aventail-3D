@@ -778,10 +778,10 @@ fn a_paste_with_no_room_for_its_palettes_is_refused() {
     assert!(same_content(target.scene(), &before));
 }
 
-/// A Seam blend layer's seams name the pasted objects (decision 0293),
+/// A Seam blend layer's seams, and decals, name the pasted objects (decision 0293),
 /// and the paste still undoes in one step.
 #[test]
-fn a_seam_blend_layer_follows_its_objects_new_ids() {
+fn seam_blend_layers_and_decals_follow_their_objects_new_ids() {
     let mut source = Document::new();
     let id = cube(&mut source, Vec3::ZERO);
     give_material(&mut source, id, "Stone");
@@ -798,6 +798,19 @@ fn a_seam_blend_layer_follows_its_objects_new_ids() {
     blend.made = 77;
     layer.seam_blend = Some(blend);
     set.layers.push(layer);
+    // And a decal on it (decision 0353), in a group.
+    let mut decal = Layer::paint("Crest", Image::new(64).unwrap());
+    decal.decal = Some(paint::Decal {
+        picture: paint::Picture::new(1, 1, vec![9, 9, 9, 255]).unwrap(),
+        object: id.get(),
+        at: Vec3::ZERO,
+        normal: Vec3::Z,
+        across: Vec3::X,
+        half: glam::Vec2::ONE,
+        scale: Vec3::ONE,
+        flat: false,
+    });
+    set.layers.insert(0, Layer::group("Signs", vec![decal]));
     source
         .execute(Command::SetTextureSet {
             material: "Stone".into(),
@@ -817,6 +830,8 @@ fn a_seam_blend_layer_follows_its_objects_new_ids() {
     let blend = layers.last().unwrap().seam_blend.clone().unwrap();
     assert_eq!(blend.seams[0].object, pasted.get());
     assert_eq!(blend.made, 0, "made again for its new seams");
+    let decal = layers[0].children().unwrap()[0].decal.as_ref();
+    assert_eq!(decal.unwrap().object, pasted.get());
     target.undo().unwrap();
     assert!(same_content(target.scene(), &before));
 }

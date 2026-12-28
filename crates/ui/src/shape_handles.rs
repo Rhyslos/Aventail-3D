@@ -14,6 +14,9 @@ pub(crate) enum Shown {
     World(Vec3),
     /// In the UV Editor, at this place on the texture.
     Uv(Vec2),
+    /// In each 3D view, so many points right of its middle and down from it
+    /// ([decision 0353](../../../docs/decisions/0353-stencils-and-decals.md)).
+    OnView(Vec2),
 }
 
 /// How a line is drawn.
@@ -52,6 +55,14 @@ pub(crate) struct Sketch {
 const HALF: f32 = 4.5;
 
 impl Sketch {
+    /// Draws `other` too, over it.
+    pub(crate) fn with(mut self, other: Self) -> Self {
+        self.lines.extend(other.lines);
+        self.spots.extend(other.spots);
+        self.said = self.said.or(other.said);
+        self
+    }
+
     /// Draws it within `rect`, `at` giving where each place is on screen,
     /// if it is in this view.
     pub(crate) fn paint(&self, painter: &Painter, rect: Rect, at: impl Fn(Shown) -> Option<Pos2>) {

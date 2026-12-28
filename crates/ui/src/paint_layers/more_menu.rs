@@ -18,6 +18,14 @@ pub(crate) const MORE_LABEL: &str = crate::text!("···");
 /// The entry that brings a picture in as a layer.
 pub(crate) const PICTURE_LABEL: &str = crate::text!("+ Picture…");
 
+/// The entry that lays a picture on the model as a decal, and what it does.
+pub(crate) const DECAL_LABEL: &str = crate::text!("+ Decal…");
+pub(crate) const DECAL_HINT: &str = crate::text!(
+    "Lay a picture file on the model like a sticker, in the middle of the view: a label, a crest, \
+     a rune. It is a layer above the chosen one, and can be moved, turned and sized whenever you \
+     like"
+);
+
 /// The entry that copies a layer to another material.
 pub(crate) const COPY_TO_LABEL: &str = crate::text!("Copy to material");
 
@@ -481,7 +489,7 @@ impl PaintLayersPanel {
                 .show(|ui| asked = self.more_menu(ui, parts, out));
             button.on_hover_text(tr(
                 "More: other kinds of layer (gradient, light and shade, edge highlight, \
-                 material, colour change, a picture), moving, copying, grouping and deleting the \
+                 material, colour change, a picture, a decal), moving, copying, grouping and deleting the \
                  chosen layer, the realism channels and presets",
             ));
         });
@@ -557,6 +565,10 @@ impl PaintLayersPanel {
             None,
         ) {
             self.picture_asked = Some(parts.material.to_string());
+            ui.close();
+        }
+        if entry(ui, tr(DECAL_LABEL), tr(DECAL_HINT), None) {
+            self.decal_asked = true;
             ui.close();
         }
     }

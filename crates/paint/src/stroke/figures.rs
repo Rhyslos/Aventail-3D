@@ -351,7 +351,10 @@ fn lay(
                 cover *= lies.takes(target, lies.place(at), place, through);
             }
             if cover > 0.0 {
-                band.cover_at(x, y, cover, (brush, color), None);
+                // (Its flat on the model is the view.)
+                let wide = (span(across).length() + span(down).length()) * 0.5;
+                let screen = piece.lies.as_ref().map(|_| (place, wide));
+                band.cover_at(x, y, cover, (brush, color), screen);
             }
         }
     }

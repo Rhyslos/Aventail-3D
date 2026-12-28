@@ -144,6 +144,7 @@ If you'd rather keep the view clear, **Edit → Settings → Interface → Paint
 | The same line level, upright or at 45° | `Ctrl` + `Shift` + click |
 | Lay the shape that waits / drop it (**Shapes** tool) | `Enter` / `Esc` |
 | More or fewer copies in a row (**Shapes** tool) | `Ctrl` + wheel |
+| Put the picture's or a decal's handles away | `Enter` / `Esc` |
 | Smoothing on and off | `D` |
 | Mirror painting on and off | `L` |
 | Brush smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
@@ -279,10 +280,10 @@ These brushes change what's already painted instead of laying on a colour. They'
 
 ## Projection and clone
 
-**Projection** (`3`) paints a picture onto the model, the way Substance Painter's projection tool does: handy for photo details, decals or a painted reference.
+**Projection** (`3`) paints a picture onto the model, the way Substance Painter's projection tool does: handy for photo details or a painted reference. To paint your own colours through a picture, use it as a [stencil](#stencils). To put a label or a crest somewhere and still move it later, lay a [decal](#decals-stickers-you-can-still-move).
 
 1. Press `3`. At the top of the **Paint** tab, **Picture…** chooses an image (PNG, JPEG, TGA or BMP).
-2. The picture appears over the views, see-through (**Shown** sets how much). **Scale** and **Move** place it; **Centre** puts it back in the middle.
+2. The picture appears over the views, see-through (**Shown** sets how much), with handles round it. Drag the picture to move it, a corner to size it, and the round knob above it to turn it. Nothing is painted meanwhile. Press **Enter** when it lies right. **Move, turn, size** in the Paint tab brings the handles back. **Scale**, **Move** and **Turn** do the same with numbers, and **Centre** puts it back in the middle.
 3. Paint: wherever you paint, the picture's colours go onto the surface under them. In the UV Editor the picture is stretched over the texture square. It stays smooth when you enlarge it, and clean when you shrink it; for sharp detail use a picture with more pixels.
 
 **Clone** (`6`) copies paint from one place to another: repair a seam, repeat a detail.
@@ -291,6 +292,54 @@ These brushes change what's already painted instead of laying on a colour. They'
 2. Paint where the copy should go. The distance between the two is kept for the following strokes too, until you `V` + click somewhere else.
 
 Clone copies on the texture, so near UV seams it copies what lies beside the source on the texture, not on the model.
+
+## Stencils
+
+A [stencil](concepts.md#stencil) is a picture you paint **through**, like card with holes cut in it. Whichever brush you use, the picture's **light parts let the paint through** and its **dark parts stop it**. Use one for patterns, symbols, scratches, or a clean edge that is hard to draw by hand. The colour is your brush's, not the picture's.
+
+![A stencil laid over a crate with its handles, and what was painted through it](../screenshots/2026-12-28-stencil.png)
+
+1. Take up any brush. In the **Paint** tab, open **Stencil** and tick **Paint through a picture**. The first time, you choose the picture (PNG, JPEG, TGA or BMP); black and white works best.
+2. It lies over the views with handles round it: drag it to move it, a corner to size it, the round knob to turn it. Press **Enter**.
+3. Paint over it. Turn the model or move the picture (**Move, turn, size**) and paint again wherever you like.
+4. Untick **Paint through a picture** to paint freely again. The picture stays chosen for next time.
+
+- **Turned round** swaps the two: the dark parts let paint through. For a black drawing on white, that paints the drawing.
+- **Greys** let part of the paint through. See-through parts, and everything beside the picture, stop it, either way round.
+- It works with every brush: the eraser, smudge and blur too, with a layer's mask, the realism channels, straight lines and [clean shapes](#clean-shapes). The polygon fill and the bucket pay no attention to it, nor do [vertex colours](#vertex-colours).
+- **It belongs to the view, not to the model.** When you turn the view, the picture stays where it is on the screen.
+- In the **UV Editor** it covers the whole texture square, and can't be moved there.
+
+The shelf's **Stencils** tab has the same: **Paint through it** switches it on and off.
+
+## Decals: stickers you can still move
+
+A [decal](concepts.md#decal) is a picture laid on the model like a sticker: a label on a barrel, a crest on a shield, a rune, a warning sign. It is a layer of its own, so you can move, turn and size it whenever you like, and it bends round edges and curves.
+
+![A crest laid round the edge of a crate, with its handles](../screenshots/2026-12-28-decal.png)
+
+1. Turn the view so that the place is in the middle.
+2. In **Paint layers**, **···** → **+ Decal…**, and choose the picture. See-through parts of a PNG stay see-through.
+3. It lies on the model with handles round it:
+   - drag **the sticker** to slide it over the surface, round edges too;
+   - drag **a corner** to size it, **a side** to stretch it;
+   - drag **the round knob** to turn it.
+4. Press **Enter** to put the handles away.
+
+**To change it later,** choose its layer in the list: the handles are back. A press beside the sticker paints as usual, on a layer above it. To paint over the sticker itself, press **Enter** first. **Move, turn, size** under the list brings the handles back too. Each drag is one step to undo.
+
+| Setting | What it does |
+|---|---|
+| **Move, turn, size** | Shows the handles, or puts them away. |
+| **Wrapped round** | It bends round edges and curves, as far as the surface goes on without a gap. |
+| **Laid across** | It lies straight across gaps and separate parts, such as the planks of a crate, and stops where the surface turns away. |
+
+- Everything a layer has works: opacity, blend mode, masks, clipping, and **Duplicate** for a second one. To change its colours, add a [Colour change](#changing-colours-at-the-end) clipped to it.
+- **Already have a picture over the view?** **Lay as a decal** in the shelf's **Stencils** tab lays it on the model just where it lies.
+- When you change the shape, the decal is made again on it. If the surface moved away, it lies on the nearest place.
+- Stretch the object, and its decals stretch with it, as paint does.
+
+> **Try it:** a crate made of planks. Lay a decal on it: it stays on one plank. Choose **Laid across**, and it runs over all of them.
 
 ## Painting with a pen
 
@@ -411,7 +460,7 @@ Like layers in Photoshop or Substance Painter, layers let you keep parts of the 
 - **The list:** each layer on a row with its **eye** (click to hide or show it; `Alt` + click to [show only that layer](#showing-only-one-layer)); a **small picture** of what it holds (what's painted on it, over a dark checker where it's clear; a fill's colour; stacked squares for a group, with an arrow before them to open or close it); its **mask's picture** beside it if it has one (white shows the layer, black hides it); its **name**, with **what kind** of layer it is under it (Paint, Fill, Gradient, Colour change, Group, and "mask", "clipped" or "locked" when it is so); and on the right its **blend mode** over its **opacity**. The pictures change as you paint, so you can find a layer at a glance, as in Photoshop or Substance Painter. Layers inside a group are indented, and **↳** marks a clipped layer. **Click a layer to choose it:** the brush paints on the chosen layer. **Drag a layer** to [move it](#moving-layers).
 - **Name, Opacity, Blend, Clip to the layer below, Lock see-through part** (paint layers), **Mask** and (for a fill) **Colour**, under the list, change the chosen layer. They sit under it so that choosing a layer never moves the list under your mouse.
 
-Under the list are the three buttons you use most, **+ Paint**, **+ Fill** and **+ Group**, and **···** with the rest: the other kinds of layer (+ Gradient, + Light and shade, + Edge highlight, + Material, + Colour change, + Dirt, + Wear, + Rust, + Graph fill and + Picture…), what you can do to the chosen layer (show only it, move, copy, merge, group, delete), the **Realism channels** switch and the **Presets**. Keeping the rarer ones in one menu leaves the panel short, so the list and the brush's settings both fit on the screen. The menu opens beside the panel, so you see the list change. An entry you can't use now is greyed; point at it to read why. All of it is in [command search](command-search.md) too: press `Space` and type *edge highlight* or *smart mask*. The layer list and the chosen layer's settings under it scroll separately: a long list scrolls in its own box (up to about half the panel), and the settings have the rest of the panel, so tuning a sun, gradient or mask doesn't push the list away. When the panel is too short for both (a smaller screen, or the panel dragged smaller), the whole panel scrolls as one instead, so every setting can still be reached: scroll down past the list to the chosen layer's settings. A layer name too long for its row ends in "…"; point at the row to read all of it.
+Under the list are the three buttons you use most, **+ Paint**, **+ Fill** and **+ Group**, and **···** with the rest: the other kinds of layer (+ Gradient, + Light and shade, + Edge highlight, + Material, + Colour change, + Dirt, + Wear, + Rust, + Graph fill, + Picture… and + Decal…), what you can do to the chosen layer (show only it, move, copy, merge, group, delete), the **Realism channels** switch and the **Presets**. Keeping the rarer ones in one menu leaves the panel short, so the list and the brush's settings both fit on the screen. The menu opens beside the panel, so you see the list change. An entry you can't use now is greyed; point at it to read why. All of it is in [command search](command-search.md) too: press `Space` and type *edge highlight* or *smart mask*. The layer list and the chosen layer's settings under it scroll separately: a long list scrolls in its own box (up to about half the panel), and the settings have the rest of the panel, so tuning a sun, gradient or mask doesn't push the list away. When the panel is too short for both (a smaller screen, or the panel dragged smaller), the whole panel scrolls as one instead, so every setting can still be reached: scroll down past the list to the chosen layer's settings. A layer name too long for its row ends in "…"; point at the row to read all of it.
 
 | Button | What it does |
 |---|---|
@@ -420,10 +469,11 @@ Under the list are the three buttons you use most, **+ Paint**, **+ Fill** and *
 | **+ Group** | A new empty group above the chosen layer. Drag layers onto it to put them in. |
 | **+ Colour change** (in ···) | A layer that changes the colours under it: warmer, stronger, darker, or one colour into another. See [Changing colours at the end](#changing-colours-at-the-end). |
 | **+ Picture…** (in ···) | Brings in a picture file as a new layer above the chosen one, stretched over the whole texture. See [Bringing in a picture](#bringing-in-a-picture). |
+| **+ Decal…** (in ···) | Lays a picture on the model like a sticker, which you can still move, turn and size. See [Decals](#decals-stickers-you-can-still-move). |
 | **Show only this layer** (in ···) | Hides the others for now. See [Showing only one layer](#showing-only-one-layer). |
 | **Up**, **Down** (in ···) | Move the chosen layer one place: past the one beside it, into an open group, or out of its own. The menu stays open, so you can click again. |
 | **Duplicate** (in ···) | A copy of the chosen layer just above it. |
-| **Copy to material** (in ···) | A copy on top of another material's layers, for the same look on a sword's blade and its hilt. Paint and painted masks land at the same places of the texture, so they fit best where the two materials' UVs are alike; gradients, smart masks and other made layers are made again on that material's shapes. |
+| **Copy to material** (in ···) | A copy on top of another material's layers, for the same look on a sword's blade and its hilt. Paint and painted masks land at the same places of the texture, so they fit best where the two materials' UVs are alike; gradients, smart masks and other made layers are made again on that material's shapes, and a decal becomes plain paint. |
 | **Merge down** (in ···) | Mixes the chosen layer into the one under it, as you see them, into one paint layer. The result can't be split again (Ctrl + Z can undo it). It's greyed out where one layer couldn't look the same: when the layer under it is hidden, clipped, a group or a colour change, or a layer clipped above them would change. |
 | **Group** / **Ungroup** (in ···) | Puts the chosen layer in a new group, or takes a group's layers out and removes the group. |
 | **Delete** (in ···, or the `Delete` key) | Removes the chosen layer; with its mask chosen, the mask first. A material keeps at least one paint layer. The key never deletes the model on this page. |
@@ -482,7 +532,7 @@ The shelf's other three tabs put the things you add most often a click away, as 
 
 - **Materials:** Brushed metal, Wood, Stone and Paint coat. Click one to add a [material layer](#material-layers) of it above the chosen layer, the same as **···** → **+ Material** and then choosing that material. After them come the project's own [material graphs](material-graphs.md), each with the graph mark (two boxes and a wire); click one to add a [graph fill](#graph-fills) running it. A small green dot on a card means the graph follows the model (a [smart material](concepts.md#smart-material)).
 - **Smart masks:** Edges, Cavities, Facing up, Height, Wear, Dirt and Rust. Click one to give the **chosen layer** that [smart mask](#smart-masks): one it has already changes to the new kind (its **Invert** stays as you set it), but a mask you painted by hand is never replaced, so you don't lose that painting (the status bar says to remove it first). The quickest way to put a colour only on the edges, in the creases or on top. With no layer yet, it adds a grey fill shown through the mask. Pointing at a card says where the mask shows.
-- **Stencils:** the projection brush's picture. **Choose…** picks a picture file; once one is chosen, its card shows it, and clicking it switches to the projection brush (`3`) to paint it onto the model.
+- **Stencils:** the picture over the views. **Choose…** picks a picture file. Then its own card paints its colours with the projection brush (`3`), **Paint through it** makes it a [stencil](#stencils), and **Lay as a decal** puts it on the model as a [decal](#decals-stickers-you-can-still-move).
 
 Each click is one step to undo.
 
@@ -900,10 +950,13 @@ The app keeps every brush stroke and polygon fill you make, so it can **paint th
 
 A painting of many strokes takes a while to paint again. That happens in the background: the right end of the status bar shows how far it is. **Stop** leaves the texture the size it was.
 
+**Decals** are made again from their picture, as sharp as that is.
+
 **Your painting stays what it was.** The app checks spot by spot that painting the strokes again gives what the layer shows now. Where it doesn't, that spot is resized as a picture instead: smaller, each pixel is the average of those it replaces; bigger, the paint is smoothly enlarged and softens a little. So a new size never puts paint where you had none, and never takes a detail away. Resized as a picture are:
 - the parts of a layer painted with **Alignment: Camera** that don't come out the same again, and spots something stood in front of;
 - paint that moved with its polygons after modelling;
 - layers with an imported picture, and merged layers;
+- the parts of a layer painted through a [stencil](#stencils);
 - layers with blur, blend, smudge, hue shift, projection, clone or seam blend strokes;
 - every layer when several objects share the material, as the app doesn't know which object each stroke was painted on.
 
@@ -936,6 +989,8 @@ The app never takes paint out by itself.
 | Setting | What it does |
 |---|---|
 | **+ Picture…** (Paint layers, in ···), **Image…** (Attributes → Materials) | Imports a picture as a new paint layer above the chosen one. Pictures of any size are stretched to the texture size. |
+| **Stencil** (the Paint tab) | Paint through a picture's light parts with any brush; **Turned round** for its dark parts. |
+| **+ Decal…** (Paint layers, in ···) | A picture on the model as a sticker, which you can still move, turn and size. |
 | **UV → Texture** size | The size of every texture set. Changing it paints brush and fill strokes again at the new size, and resizes the rest as pictures. |
 | **Mirror** (`L`; the mirror switch on the brush bar) | Paints the other side of the object too, across its **X**, **Y** or **Z** axis through its pivot. In the UV Editor, flips left and right. |
 | **Paint preview** (shading button or Display menu, Painted surface) | How the painting is lit: Lit, Unlit, Toon, Godot, Godot toon, Value check or Squint. Remembered. |
@@ -976,6 +1031,10 @@ The app never takes paint out by itself.
 - **Problem:** a Colour change does nothing. **Why:** its sliders are in the middle, nothing is painted under it, or it's clipped to a layer that's hidden or empty. **Fix:** read the line above its settings, which says what it changes. The colour of a material without paint is in Attributes → Materials.
 - **Problem:** the status bar says *Nothing painted* and that a layer is hidden. **Why:** the brush would paint where you can't see it: the layer's eye (or its group's) is off, or only one other layer is shown. **Fix:** click its eye, or **Show all** under the list; or choose the layer you see.
 - **Problem:** the status bar says *Nothing changed: this layer has no paint there*. **Why:** its see-through part is locked, and the stroke met no paint. **Fix:** untick **Lock see-through part** in the layer's settings, or stroke over what is painted.
+- **Problem:** the brush paints nothing, or only in places. **Why:** **Paint through a picture** is on (**Stencil**, in the Paint tab), and the picture's dark parts or its outside are there. **Fix:** move the picture, tick **Turned round**, or untick it.
+- **Problem:** I drag over the model and the picture moves instead of painting. **Why:** its handles are out. **Fix:** press **Enter**.
+- **Problem:** a decal stops at the edge of a part. **Why:** it goes only as far as the surface does. **Fix:** choose **Laid across** in the decal's settings.
+- **Problem:** a decal is cut off along a line. **Why:** another material begins there, and each material has its own texture. **Fix:** give both parts the same material, or lay a second decal on the other one.
 - **Problem:** I hold `Shift` and no line shows. **Why:** there is no stroke to go on from yet, or its end can't be seen from here (the status bar then says so). **Fix:** paint a dot first, or turn the view until the end shows.
 - **Problem:** a rectangle is crooked when I turn the view. **Why:** shapes are cast from the view they were drawn in, and that view saw the wall aslant. **Fix:** undo, look straight at the wall (Front, Right or Top in the **3D** list), and draw it again; or draw it in the UV Editor.
 - **Problem:** the mirrored paint lands in the wrong place. **Why:** the object's pivot isn't on its middle line, or the axis is the wrong one. **Fix:** move the pivot to the middle ([Pivots](pivots.md)), or choose another axis beside **Mirror**.

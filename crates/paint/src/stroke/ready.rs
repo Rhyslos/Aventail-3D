@@ -43,6 +43,7 @@ pub(super) struct Ready<'a> {
 impl Texels for Ready<'_> {
     fn each(&self, rows: std::ops::Range<u32>, stride: u32, mut found: &mut dyn FnMut(Under)) {
         let found = &mut found;
+        let points = self.points();
         for piece in &self.pieces {
             let rows = (rows.clone(), stride);
             visit(
@@ -57,6 +58,7 @@ impl Texels for Ready<'_> {
                         y: t.y,
                         place: t.offset / t.radius.max(1e-9),
                         share: t.share,
+                        screen: Some((t.screen, piece.texel_size * points)),
                     });
                 },
             );
@@ -76,6 +78,11 @@ fn texels_in(p: &Piece) -> u64 {
 }
 
 impl Ready<'_> {
+    /// How many screen points a world unit is where the dab lies.
+    pub(super) fn points(&self) -> f32 {
+        self.job.dab.radius / self.job.dab.world_radius.max(1e-9)
+    }
+
     /// How its tip lies, its radius `radius` in the units of a texel's
     /// offset.
     pub(super) fn tip(&self, radius: f32) -> TipDab {

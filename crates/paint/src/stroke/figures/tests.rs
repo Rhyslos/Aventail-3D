@@ -372,3 +372,36 @@ fn figure_speed() {
         }
     }
 }
+
+#[test]
+fn a_shape_is_laid_through_a_stencil() {
+    use crate::stroke::{Stencil, Through};
+    let (surface, view) = (cube(), front_view());
+    let on = FigureOn::Model(Target {
+        surface: &surface,
+        slots: &[0],
+        model: Mat4::IDENTITY,
+        view: &view,
+        depth: None,
+    });
+    let figure = circle(&view, 40.0);
+    let whole = paint_on_it(&laid(&on, &figure, 512, 1));
+    // Its left half lets paint through.
+    let two = [[255; 4], [0, 0, 0, 255]].concat();
+    let mut stencil = Stencil::new(2, 1, two).unwrap();
+    (stencil.centre, stencil.scale) = (view.size * 0.5, 100.0);
+    let mut shares = Vec::new();
+    for turned_round in [false, true] {
+        let mut canvas = StrokeCanvas::new(Image::new(512).unwrap());
+        canvas.set_laying(Laying::Fine, 0);
+        canvas.set_through(Some(Through {
+            stencil: Arc::new(stencil.clone()),
+            turned_round,
+        }));
+        let ready = (&figure.ready(), figure.bounds());
+        paint_on(&mut canvas, &on, ready, (&brush(), RED), 1);
+        shares.push(paint_on_it(canvas.image()) / whole);
+    }
+    // (It runs from white to black in the middle.)
+    assert!(shares.iter().all(|s| (s - 0.5).abs() < 0.02), "{shares:?}");
+}

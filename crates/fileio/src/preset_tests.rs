@@ -174,6 +174,45 @@ fn formed() -> (BrushRecipe, Arc<Alpha>) {
     (brush, Arc::new(own))
 }
 
+/// A decal lies on one object of one project: a saved material leaves it
+/// out, in its groups too, and a style keeps the layer's other settings.
+#[test]
+fn presets_leave_decals_out() {
+    let image = || paint::Image::new(64).unwrap();
+    let mut sticker = Layer::paint("Crest", image());
+    sticker.opacity = 0.5;
+    sticker.decal = Some(paint::Decal {
+        picture: paint::Picture::new(1, 1, vec![9, 9, 9, 255]).unwrap(),
+        object: 1,
+        at: glam::Vec3::ZERO,
+        normal: glam::Vec3::Z,
+        across: glam::Vec3::X,
+        half: glam::Vec2::ONE,
+        scale: glam::Vec3::ONE,
+        flat: false,
+    });
+    let wood = Layer::fill("Wood", [90, 60, 30, 255]);
+    let group = Layer::group("Signs", vec![wood.clone(), sticker.clone()]);
+    let text = write_preset(&Preset::Material {
+        name: "Crate".into(),
+        colour: [0.5; 3],
+        layers: vec![wood, sticker.clone(), group],
+    });
+    let Preset::Material { layers, .. } = read_preset(text.as_bytes(), 64).unwrap() else {
+        panic!("a material");
+    };
+    assert_eq!(layers.len(), 2);
+    assert_eq!(layers[1].children().unwrap().len(), 1);
+    let text = write_preset(&Preset::Style {
+        name: "Faint".into(),
+        layer: Box::new(sticker),
+    });
+    let Preset::Style { layer, .. } = read_preset(text.as_bytes(), 64).unwrap() else {
+        panic!("a style");
+    };
+    assert_eq!((layer.opacity, layer.is_made()), (0.5, false));
+}
+
 #[test]
 fn a_brush_brings_its_form_and_its_picture() {
     let (brush, own) = formed();

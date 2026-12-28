@@ -31,6 +31,10 @@ pub(crate) enum PaintEntry {
     Add(NewLayer),
     /// A picture brought in as a layer.
     Picture,
+    /// A picture file laid on the model as a decal (decision 0353).
+    Decal,
+    /// The picture over the views as a stencil, or no longer.
+    Stencil,
     /// Something to do with the chosen layer.
     Layer(LayerOp),
     /// Its see-through part locked or not.
@@ -167,6 +171,20 @@ impl Workbench {
             &format!("{words} {} {}", tr(PICTURE_LABEL), tr("image import")),
             PaintEntry::Picture,
         );
+        add(
+            tr("Add a decal"),
+            layers,
+            tr(crate::paint_layers::more_menu::DECAL_HINT),
+            &format!("{words} {}", tr("sticker label picture image logo")),
+            PaintEntry::Decal,
+        );
+        add(
+            tr(crate::attributes::brush_rows::THROUGH_LABEL),
+            tr("Paint tab → Stencil"),
+            tr("A stencil: a picture's light parts let the paint through, its dark parts stop it"),
+            tr("stencil mask picture brush"),
+            PaintEntry::Stencil,
+        );
         for op in OPS {
             let (text, help, step) = op.info();
             // By what they are called where a layer is meant, or by the
@@ -299,6 +317,17 @@ impl Workbench {
                 (self.paint_layers).add_new(ctx, &mut self.document, new, &mut self.note);
             }
             PaintEntry::Picture => self.paint_layers.ask_for_picture(&self.document),
+            PaintEntry::Decal => {
+                (self.attributes).ask_for_picture(crate::attributes::PictureFor::Decal);
+            }
+            PaintEntry::Stencil => {
+                let on = self.attributes.projection.through;
+                if self.attributes.stencil_name.is_none() {
+                    (self.attributes).ask_for_picture(crate::attributes::PictureFor::Stencil);
+                } else {
+                    self.attributes.projection.through = !on;
+                }
+            }
             PaintEntry::Layer(op) => {
                 (self.paint_layers).do_op(ctx, &mut self.document, op, &mut self.note);
             }

@@ -211,7 +211,11 @@ fn strip(layer: &mut LayerV64) {
         blend.seams = Bounded::new();
         blend.made = 0;
     }
+    // A decal is a picture at one place on one object: the layer's other
+    // settings are what is kept.
+    layer.decal = None;
     if let Some(children) = &mut layer.children {
+        children.0.retain(|c| c.decal.is_none());
         children.0.iter_mut().for_each(strip);
     }
 }
@@ -240,7 +244,11 @@ pub fn write_preset(preset: &Preset) -> String {
         } => Stored::Material {
             name: name.clone(),
             colour: *colour,
-            layers: Bounded(layers.iter().map(recipe_of).collect()),
+            layers: {
+                // (Without decals, as `strip` says.)
+                let lasting = layers.iter().filter(|l| l.decal.is_none());
+                Bounded(lasting.map(recipe_of).collect())
+            },
         },
     };
     let changes = |some: bool| if some { 2 } else { 1 };

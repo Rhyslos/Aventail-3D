@@ -110,6 +110,10 @@ pub(crate) struct LayerV64 {
     /// A Colour change layer's settings (version 121): then `tiles` is empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) change: Option<super::v121::ColourChangeV121>,
+    /// A decal's picture and where it lies (version 125): its tiles are made
+    /// from them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) decal: Option<super::v125::DecalV125>,
 }
 
 /// One painted tile.
@@ -277,6 +281,7 @@ pub(crate) fn layer_of(layer: &Layer) -> LayerV64 {
         seam_blend: layer.seam_blend.as_ref().map(super::v111::seam_blend_of),
         locked: layer.locked,
         change: layer.colour_change().map(super::v121::change_of),
+        decal: layer.decal.as_ref().map(super::v125::decal_of),
     }
 }
 
@@ -385,6 +390,10 @@ pub(crate) fn layer_from(
         seam_blend: layer
             .seam_blend
             .map(super::v111::seam_blend_from)
+            .transpose()?,
+        decal: layer
+            .decal
+            .map(|d| super::v125::decal_from(d, &tips.pictures))
             .transpose()?,
         channels,
         stencil: false,

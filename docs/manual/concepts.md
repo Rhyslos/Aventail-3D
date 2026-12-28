@@ -281,6 +281,10 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 
 <a id="cast-from-the-view"></a>**Cast from the view** — Laid on a model as a slide projector throws a picture on a wall: from where you look, over whatever stands there. Seen from the same place it looks as drawn; on a slanting surface it is stretched. The painter's [clean shapes](painting-textures.md#clean-shapes) are cast this way.
 
+<a id="stencil"></a>**Stencil** — A picture laid over the view that a brush paints through, like card with holes cut in it: its light parts let the paint through, its dark parts stop it. See [Stencils](painting-textures.md#stencils).
+
+<a id="decal"></a>**Decal** — A picture laid on a model like a sticker: a label, a crest, a sign. Here it is a layer you can still move, turn and size, and it bends round the surface. See [Decals](painting-textures.md#decals-stickers-you-can-still-move).
+
 <a id="flat-brush"></a>**Flat brush** — A brush wide one way and thin the other, like a house painter's. It leaves the broad, plain strokes many hand-painted textures are made of. See [Flat brushes](painting-textures.md#flat-brushes-and-turning-the-brush).
 
 <a id="growing-brush"></a>**Growing brush** — A brush whose picture is held by its foot (a leaf's stalk) on your stroke and points outward from it, as leaves do from a branch. See [Leaves that grow](painting-textures.md#leaves-that-grow-from-the-stroke).

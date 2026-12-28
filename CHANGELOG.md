@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Stencils and decals** (the texture painter's overhaul, milestone 9; [decision 0353](docs/decisions/0353-stencils-and-decals.md)):
+  - **Stencils: paint through a picture** with any brush. Its light parts let the paint through, its dark parts stop it, or the other way round. In the Paint tab, under **Stencil**, or on the shelf's Stencils tab.
+  - **Move, turn and size the picture on the view itself,** by dragging it and its handles, for stencils and for the projection brush. Press **Enter** to paint.
+  - **Decals: pictures laid on the model like stickers.** In Paint layers, **···** → **+ Decal…**. A decal bends round edges and curves, and stays a layer: choose it whenever you like to slide it over the model, turn it or size it.
+  - A decal can also be **laid across** gaps and separate parts, such as a crate's planks.
+  - Projects are saved in file format 125; older ones open as before, and old paintings stay exactly as they were.
 - **Leaves that grow from the branch** ([decision 0351](docs/decisions/0351-leaves-that-grow.md)): the **Leaves** brush now lays each leaf with its stalk on your stroke, pointing outward and leaning the way you go.
   - **Growing**, a new section in the Paint tab for picture brushes: on **both sides** in turn, or only **left** or **right** (a hanging vine); how far out they **lean**; and how many lie **on top** of the branch.
   - The last leaf points along the branch, and a single click is one leaf.

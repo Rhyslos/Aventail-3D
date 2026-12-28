@@ -658,14 +658,15 @@ pub fn which_paint_image(
     Some(path)
 }
 
-/// Reads a picture for projection painting (decision 0186): `path`, or
+/// Reads a picture for projection painting (decision 0186), a stencil or a
+/// decal (decision 0353): `path`, or
 /// the one the user chooses.
 pub fn choose_stencil(workbench: &mut Workbench, path: Option<PathBuf>) {
     let path = match path {
         Some(path) => path,
         None => {
             let mut dialog = rfd::FileDialog::new()
-                .set_title(tr("Choose a picture to project"))
+                .set_title(tr("Choose a picture"))
                 .add_filter(tr("Images"), &fileio::image_file::IMAGE_EXTENSIONS);
             let folder = workbench
                 .project_path()

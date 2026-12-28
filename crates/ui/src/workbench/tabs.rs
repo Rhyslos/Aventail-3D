@@ -410,6 +410,7 @@ impl PanelViewer<'_> {
     /// The shelf's Materials, Smart masks and Stencils tabs (decision
     /// 0229).
     fn shelf_cards_tab(&mut self, ui: &mut Ui) {
+        use crate::attributes::PictureFor;
         use crate::colour_shelf::ShelfTab;
         use crate::shelf_cards::{self, StencilClick};
         let tab = &mut *self.shelf_tab;
@@ -443,10 +444,23 @@ impl PanelViewer<'_> {
                 let picture = name.as_deref().map(|n| (n, self.stencil_picture));
                 let projecting = attributes.brush.tool == crate::attributes::PaintTool::Brush
                     && attributes.brush.brush.kind == paint::BrushKind::Projection;
-                match shelf_cards::stencils(ui, picture, projecting, |ui| {
+                let through = attributes.projection.through && !projecting;
+                match shelf_cards::stencils(ui, picture, (projecting, through), |ui| {
                     crate::colour_shelf::tabs(ui, tab)
                 }) {
-                    Some(StencilClick::Choose) => attributes.choose_stencil = true,
+                    Some(StencilClick::Choose) => {
+                        attributes.ask_for_picture(match through {
+                            true => PictureFor::Stencil,
+                            false => PictureFor::Projection,
+                        });
+                    }
+                    Some(StencilClick::Through) => {
+                        attributes.projection.through = !through;
+                        if !through && projecting {
+                            attributes.brush.brush.kind = paint::BrushKind::Paint;
+                        }
+                    }
+                    Some(StencilClick::Decal) => attributes.decal_asked = true,
                     Some(StencilClick::Use) => {
                         attributes.brush.tool = crate::attributes::PaintTool::Brush;
                         attributes.brush.brush.kind = paint::BrushKind::Projection;

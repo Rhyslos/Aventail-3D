@@ -12,17 +12,20 @@
 //! every shown object that uses it.
 
 mod board;
+mod decals;
 mod following;
 mod lines;
 mod on_the_model;
 mod own_layer;
 mod picking;
+mod placing;
 mod seeing;
 mod shaping;
 mod shown;
 mod tips;
 mod trying;
 
+pub(super) use decals::has_decal;
 pub(super) use following::{Follow, far_enough, steadied};
 pub(super) use on_the_model::view_of;
 pub(super) use seeing::is_solid;
@@ -183,6 +186,11 @@ pub(super) struct Brushing {
     clone_offset: Option<(i32, i32)>,
     /// The picture projection paints, read by the app.
     stencil: Option<Arc<paint::Stencil>>,
+    /// Its box, while it is moved, turned or sized
+    /// ([decision 0353](../../../../docs/decisions/0353-stencils-and-decals.md)).
+    placing: placing::Placing,
+    /// The chosen decal's box, and the decal while it is dragged.
+    pub(super) decals: decals::Decals,
     /// The picture shown over the views, made from it when it is needed.
     stencil_texture: Option<StencilTexture>,
     /// The stroke under way on a Painted box in the Material editor
@@ -476,13 +484,14 @@ impl Workbench {
             self.viewport.set_paint_brush(None);
             self.uv_editor.set_paint_brush(None);
             self.viewport.set_stencil_overlay(None);
+            self.uv_editor.set_stencil(None);
             self.viewport.set_mirror_mark(None);
             self.viewport.set_paint_ring(None);
             return;
         }
-        // The picture projection paints, over the views while it's the
-        // brush (decision 0186).
-        let overlay = (self.attributes.brush.brush.kind == BrushKind::Projection)
+        // The picture over the views, while projection paints it (decision
+        // 0186) or strokes go through it (decision 0353).
+        let overlay = (self.picture_shown())
             .then_some(())
             .and(self.brushing.stencil_texture.as_ref())
             .and_then(|texture| {
@@ -493,10 +502,13 @@ impl Workbench {
                     texture: texture.0.id(),
                     size: Vec2::new(width as f32, height as f32) * settings.scale.max(0.01),
                     offset: Vec2::from(settings.offset),
+                    turn: settings.turn,
                     opacity: settings.shown,
                 })
             });
+        let on_the_texture = overlay.map(|o| (o.texture, o.opacity));
         self.viewport.set_stencil_overlay(overlay);
+        self.uv_editor.set_stencil(on_the_texture);
         // What is under the mouse: the size on screen of a brush measured
         // on the surface, and what it would paint.
         // Pulled along behind the mouse by smoothing, the brush shows where
@@ -556,8 +568,9 @@ impl Workbench {
         }
         // The fill tool and Blend seams have no size: a cross, not a
         // circle.
+        let over_a_box = self.box_under_the_pointer();
         let sized = |r: f32| {
-            if settings.tool != PaintTool::Brush {
+            if settings.tool != PaintTool::Brush || over_a_box {
                 0.0
             } else {
                 r.max(0.5)
@@ -566,7 +579,7 @@ impl Workbench {
         self.viewport
             .set_paint_brush(Some((sized(radius), settings.brush.hardness)));
         self.viewport.set_mirror_mark(mirror_mark);
-        self.viewport.set_paint_ring(ring);
+        self.viewport.set_paint_ring(ring.filter(|_| !over_a_box));
         // The UV Editor's brush: its size on the texture, and what it
         // would paint when the mouse is there instead.
         let mut flat_radius = settings.brush.radius;
@@ -657,6 +670,13 @@ impl Workbench {
     ) {
         let on_vertices =
             self.attributes.brush.paint_on == crate::attributes::PaintOn::VertexColours;
+        // The picture's box takes the drags while it is out, and a decal's
+        // those that begin on it (decision 0353).
+        if self.placing_the_picture() {
+            self.carry_out_placing(views, &flat);
+            return;
+        }
+        let views = self.take_decal_drags(drawing, views);
         if self.attributes.brush.tool == PaintTool::Shapes && !self.attributes.picking {
             self.carry_out_shapes(drawing, views, flat);
             return;
@@ -930,9 +950,12 @@ impl Workbench {
         {
             let name = self.attributes.stencil_name.as_deref();
             let name = format!("stencil_{}", name.unwrap_or_default());
-            let (width, height) = stencil.size();
+            // (No bigger than the graphics card takes; paint has all of it.)
+            let most = ui.ctx().input(|i| i.max_texture_side);
+            let shown = stencil.picture().fitted(most as u32);
+            let (width, height) = shown.size();
             let size = [width as usize, height as usize];
-            let image = egui::ColorImage::from_rgba_unmultiplied(size, stencil.rgba());
+            let image = egui::ColorImage::from_rgba_unmultiplied(size, shown.rgba());
             self.brushing.stencil_texture = Some(StencilTexture(ui.ctx().load_texture(
                 name,
                 image,
@@ -944,6 +967,14 @@ impl Workbench {
         if self.brushing.shaping.under_way() && pressed(ui, Key::Enter) {
             let drawing = self.drawing.summary().drawing.clone();
             self.finish_shape(&drawing);
+        }
+        // Enter or Esc puts a box away (decision 0353).
+        if !egui::Popup::is_any_open(ui.ctx())
+            && self.brushing.session.is_none()
+            && (self.placing_the_picture() || self.decal_box_out())
+            && (pressed(ui, Key::Enter) || pressed(ui, Key::Escape))
+        {
+            self.put_boxes_away();
         }
         // Esc closing a menu or a pop-up only closes it.
         if self.brushing.session.is_none()
@@ -1019,15 +1050,15 @@ impl Workbench {
             self.note = Some(tr("That picture couldn't be used.").to_string());
             return;
         };
+        let picture_for = std::mem::take(&mut self.attributes.picture_for);
+        if picture_for == crate::attributes::PictureFor::Decal {
+            self.lay_new_decal(name, stencil.picture());
+            return;
+        }
         self.brushing.stencil = Some(Arc::new(stencil));
         self.brushing.stencil_texture = None;
         self.attributes.stencil_name = Some(name.to_string());
-        self.attributes.brush.brush.kind = BrushKind::Projection;
-        self.attributes.brush.tool = PaintTool::Brush;
-        self.note = Some(crate::trf!(
-            "{} is laid over the views: paint to project it onto the model.",
-            name
-        ));
+        self.lay_picture_over(name, picture_for);
     }
 
     /// Carries out what the colour picker asked of the project's palettes
@@ -1600,19 +1631,23 @@ impl Workbench {
         let texel = on_it(start_uv);
         // Kept to the trim row it starts in (decision 0202).
         canvas.keep_to_rows(self.trim_row_at(start_uv, size));
+        let view_size = match &place {
+            StrokePlace::Model { size, .. } => *size,
+            StrokePlace::Flat { .. } => Vec2::ZERO,
+        };
+        // Painted through a stencil, colour and channels alike (decision
+        // 0353).
+        let through = self.through_stencil(view_size);
+        for (_, canvas, _) in &mut channels {
+            canvas.set_through(through.clone());
+        }
+        canvas.set_through(through);
         // Where the effect brushes take colours from (decision 0186).
         match brush.kind {
             BrushKind::Projection => match &self.brushing.stencil {
                 Some(stencil) => {
-                    let view_size = match &place {
-                        StrokePlace::Model { size, .. } => *size,
-                        StrokePlace::Flat { .. } => Vec2::ZERO,
-                    };
-                    let settings = self.attributes.projection;
-                    let mut placed = (**stencil).clone();
-                    placed.centre = view_size * 0.5 + Vec2::from(settings.offset);
-                    placed.scale = settings.scale.max(0.01);
-                    canvas.set_source(paint::Source::Stencil(Arc::new(placed)));
+                    let placed = self.picture_at(stencil, view_size);
+                    canvas.set_source(paint::Source::Stencil(placed));
                 }
                 None => {
                     return Err(tr(

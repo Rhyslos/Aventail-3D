@@ -223,6 +223,7 @@ fn under(t: &Texel, radius: f32) -> Under {
         y: t.y,
         place: t.offset / radius,
         share: 1.0,
+        screen: None,
     }
 }
 

@@ -196,7 +196,12 @@ fn projection_paints_the_chosen_picture() {
         .state_mut()
         .workbench
         .set_stencil("green.png", &image);
-    harness.state_mut().workbench.attributes.projection.scale = 400.0;
+    // Its handles are out first (decision 0353); Enter, and it is painted.
+    let projection = &mut harness.state_mut().workbench.attributes.projection;
+    assert!(projection.placing);
+    projection.scale = 400.0;
+    harness.run();
+    harness.key_press(egui::Key::Enter);
     harness.run();
     stroke(
         &mut harness,

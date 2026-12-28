@@ -53,8 +53,29 @@ pub(crate) struct StencilOverlay {
     pub(crate) size: Vec2,
     /// How far its middle is from the view's middle, in points.
     pub(crate) offset: Vec2,
+    /// How far it is turned, in radians, clockwise.
+    pub(crate) turn: f32,
     /// How strongly it shows, 0 to 1.
     pub(crate) opacity: f32,
+}
+
+impl StencilOverlay {
+    /// The picture with its middle at `middle`.
+    pub(crate) fn drawn(&self, middle: egui::Pos2) -> egui::Shape {
+        let colour = Color32::WHITE.gamma_multiply(self.opacity.clamp(0.0, 1.0));
+        let mut mesh = egui::Mesh::with_texture(self.texture);
+        for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+            let from = Vec2::new(x - 0.5, y - 0.5) * self.size;
+            let from = Vec2::from_angle(self.turn).rotate(from);
+            mesh.vertices.push(egui::epaint::Vertex {
+                pos: middle + egui::vec2(from.x, from.y),
+                uv: pos2(x, y),
+                color: colour,
+            });
+        }
+        mesh.indices = vec![0, 1, 2, 0, 2, 3];
+        egui::Shape::mesh(mesh)
+    }
 }
 pub(crate) use gizmo::GizmoEvent;
 use std::sync::Arc;
@@ -734,6 +755,12 @@ impl ViewportPanel {
         self.mirror_mark = mark;
     }
 
+    /// The size of the view the menus act on, in points, once drawn.
+    pub(crate) fn view_size(&self) -> Option<Vec2> {
+        let (.., rect) = (self.bodies.iter()).find(|(slot, ..)| *slot == self.active)?;
+        Some(Vec2::new(rect.width(), rect.height()))
+    }
+
     /// Sets the paint brush's ring on the surface under the mouse
     /// (decision 0333).
     pub(crate) fn set_paint_ring(&mut self, ring: Option<PaintRing>) {
@@ -1087,14 +1114,7 @@ impl ViewportPanel {
             }
             if let Some(stencil) = &self.stencil {
                 let middle = rect.center() + egui::vec2(stencil.offset.x, stencil.offset.y);
-                let area =
-                    Rect::from_center_size(middle, egui::vec2(stencil.size.x, stencil.size.y));
-                ui.painter_at(rect).image(
-                    stencil.texture,
-                    area,
-                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                    Color32::WHITE.gamma_multiply(stencil.opacity.clamp(0.0, 1.0)),
-                );
+                ui.painter_at(rect).add(stencil.drawn(middle));
             }
             if let Some((radius, hardness)) = self.paint_brush
                 && !self.views[slot].navigating()
@@ -1162,6 +1182,9 @@ impl ViewportPanel {
                     crate::shape_handles::Shown::World(at) => {
                         let at = camera.project(at, size)?;
                         Some(rect.min + egui::vec2(at.x, at.y))
+                    }
+                    crate::shape_handles::Shown::OnView(at) => {
+                        Some(rect.center() + egui::vec2(at.x, at.y))
                     }
                     crate::shape_handles::Shown::Uv(_) => None,
                 });

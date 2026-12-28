@@ -33,6 +33,7 @@ pub(crate) mod modifier_rows;
 mod object_rows;
 pub(crate) mod outline_rows;
 mod paint_panel;
+mod picture_rows;
 mod quadify_rows;
 mod scatter_rows;
 mod script_rows;
@@ -55,7 +56,7 @@ use crate::theme;
 use crate::transforming::Tool;
 use crate::units::Units;
 pub(crate) use brush_rows::{
-    BrushSettings, BrushTarget, MirrorAxis, PaintOn, PaintTool, SizeSpace, kind_name,
+    BrushSettings, BrushTarget, MirrorAxis, PaintOn, PaintTool, PictureFor, SizeSpace, kind_name,
 };
 pub(crate) use crease_rows::{SelectedEdgeValue, SelectedEdges};
 pub(crate) use curve_points::CurveLook;
@@ -215,7 +216,8 @@ pub(crate) struct AttributesPanel {
     pub(crate) picking: bool,
     /// The pen's state, shown under the brush (decision 0184).
     pub(crate) pen: Option<crate::PenState>,
-    /// Where projection's picture lies (decision 0186).
+    /// Where the picture over the views lies, and whether brushes paint
+    /// through it (decisions 0186 and 0353).
     pub(crate) projection: brush_rows::ProjectionSettings,
     /// The picture projection paints, by its file's name, once chosen.
     pub(crate) stencil_name: Option<String>,
@@ -227,6 +229,10 @@ pub(crate) struct AttributesPanel {
     pub(crate) brush_pictures: crate::brush_pictures::BrushPictures,
     /// Picture… was clicked: the workbench asks which.
     pub(crate) choose_stencil: bool,
+    /// The picture over the views is to be laid on the model as a decal.
+    pub(crate) decal_asked: bool,
+    /// What that picture is for.
+    pub(crate) picture_for: PictureFor,
     /// Whether a clone source is set.
     pub(crate) clone_source_set: bool,
     /// What the colour picker asked of the project's palettes, for the

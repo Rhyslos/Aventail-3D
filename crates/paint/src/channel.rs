@@ -247,6 +247,7 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
             material: None,
             graph: None,
             seam_blend: None,
+            decal: None,
             channels: Channels::default(),
             stencil: stencil || layer.stencil,
         }
