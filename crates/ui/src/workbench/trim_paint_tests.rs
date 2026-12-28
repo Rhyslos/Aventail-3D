@@ -65,6 +65,8 @@ fn a_stroke_stays_in_the_trim_row_it_starts_in() {
     assert!(free.iter().any(|y| y / row != first));
     // The setting shows in the Paint tab's Symmetry and trim section
     // while there are trim rows (decision 0228).
+    harness.get_by_label("Symmetry and trim").scroll_to_me();
+    harness.run();
     harness.get_by_label("Symmetry and trim").click();
     harness.run();
     assert!(harness.query_by_label("Stay in the row").is_some());

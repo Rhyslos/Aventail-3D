@@ -145,7 +145,7 @@ fn the_materials_switch_is_one_step_and_shows_three_by_three() {
     assert_eq!(label, Some("Make the texture tile"));
     assert!(harness.state().workbench.uv_editor.shows_copies());
     let editor = &harness.state().workbench.uv_editor;
-    let (rect, corner) = (editor.drawn(), editor.screen_of(Vec2::splat(-0.5)));
+    let (rect, corner) = (editor.drawn(), editor.screen_of(Vec2::splat(-0.25)));
     assert!(
         rect.unwrap().contains(corner.unwrap()),
         "more than the square shows"

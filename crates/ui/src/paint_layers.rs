@@ -406,8 +406,11 @@ impl PaintLayersPanel {
         let graphs = doc.scene().graphs().clone();
         let cards = crate::shelf_cards::graph_cards(doc);
         let others = other_materials(doc, &material);
-        material_row(ui, &materials, &material, &mut changes);
-        tiling_row(ui, set, &mut changes);
+        // In one row where there is room: the list below needs the height.
+        ui.horizontal_wrapped(|ui| {
+            material_row(ui, &materials, &material, &mut changes);
+            tiling_switch(ui, set, &mut changes);
+        });
         if let Some(shared) = &self.shared
             && let Some(fix) = shared_note::show(ui, shared, &material)
         {
@@ -1214,22 +1217,20 @@ const SETTINGS_LEAST: f32 = 170.0;
 
 /// The material chooser, when there is more than one.
 fn material_row(ui: &mut Ui, materials: &[String], shown: &str, out: &mut Vec<Change>) {
-    ui.horizontal_wrapped(|ui| {
-        ui.label(tr("Material"));
-        if materials.len() < 2 {
-            ui.label(egui::RichText::new(shown).strong());
-            return;
-        }
-        egui::ComboBox::from_id_salt("paint_layers_material")
-            .selected_text(shown)
-            .show_ui(ui, |ui| {
-                for m in materials {
-                    if ui.selectable_label(m == shown, m).clicked() {
-                        out.push(Change::Material(m.clone()));
-                    }
+    ui.label(tr("Material"));
+    if materials.len() < 2 {
+        ui.label(egui::RichText::new(shown).strong());
+        return;
+    }
+    egui::ComboBox::from_id_salt("paint_layers_material")
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            for m in materials {
+                if ui.selectable_label(m == shown, m).clicked() {
+                    out.push(Change::Material(m.clone()));
                 }
-            });
-    });
+            }
+        });
 }
 
 /// The switch for a texture that tiles, by its name.
@@ -1237,7 +1238,7 @@ pub(crate) const TILING_LABEL: &str = crate::text!("Tiling texture");
 
 /// Whether the material's texture tiles
 /// ([decision 0357](../../../docs/decisions/0357-tiling-materials.md)).
-fn tiling_row(ui: &mut Ui, set: &TextureSet, out: &mut Vec<Change>) {
+fn tiling_switch(ui: &mut Ui, set: &TextureSet, out: &mut Vec<Change>) {
     let mut on = set.repeats;
     let changed = ui
         .checkbox(&mut on, tr(TILING_LABEL))

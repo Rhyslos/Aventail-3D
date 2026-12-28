@@ -196,7 +196,7 @@ It works on the model and in the UV Editor, for every brush, the fill tools and 
 A floor, a wall or a roof usually shows one square texture over and over. Such a [tiling texture](concepts.md#tiling-texture) must match itself at the edges, or a line shows at every repeat.
 
 1. Make a flat shape to paint on, such as a plane whose UVs fill the texture square, and select it.
-2. On the Paint page, tick **Tiling texture** under the material's name in **Paint layers**.
+2. On the Paint page, tick **Tiling texture** beside the material's name in **Paint layers**.
 3. Paint in the **UV Editor**. It shows your texture three by three, with the real one bright in the middle. A stroke that leaves one side comes in on the other, so there is never a seam. You can start a stroke in one of the copies.
 4. To repeat the texture more often, scale the shape's UVs up in the UV mode. The paint stays as it is.
 
@@ -1053,7 +1053,7 @@ The app never takes paint out by itself.
 | **+ Decal…** (Paint layers, in ···) | A picture on the model as a sticker, which you can still move, turn and size. |
 | **UV → Texture** size | The size of every texture set. Changing it paints brush and fill strokes again at the new size, and resizes the rest as pictures. |
 | **Stay on** (the Paint tab) | Keeps strokes to the UV piece or part they begin on, or to the selected polygons. |
-| **Tiling texture** (Paint layers, under the material's name) | The texture repeats: strokes in the UV Editor go on at the other side, and paint stays put when UVs move. |
+| **Tiling texture** (Paint layers, beside the material's name) | The texture repeats: strokes in the UV Editor go on at the other side, and paint stays put when UVs move. |
 | **Reference picture…** (**Show**, under the view) | A picture to paint by in a corner of the view; click on it to take a colour. |
 | **Mirror** (`L`; the mirror switch on the brush bar) | Paints the other side of the object too, across its **X**, **Y** or **Z** axis through its pivot. In the UV Editor, flips left and right. |
 | **Paint preview** (shading button or Display menu, Painted surface) | How the painting is lit: Lit, Unlit, Toon, Godot, Godot toon, Value check or Squint. Remembered. |

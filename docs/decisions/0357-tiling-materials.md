@@ -16,7 +16,7 @@ A floor or a wall repeats one texture. Painted on the Paint page, a stroke stopp
 
 ## Decision
 
-**Tiling texture** is a tick under the material's name in Paint layers. It is off as standard, saved with the project (format 127), and one undo step.
+**Tiling texture** is a tick beside the material's name in Paint layers. It is off as standard, saved with the project (format 127), and one undo step.
 
 While it is on:
 
