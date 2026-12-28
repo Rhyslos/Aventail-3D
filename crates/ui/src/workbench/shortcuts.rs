@@ -734,6 +734,11 @@ pub(crate) fn mouse() -> Vec<MouseLine> {
             tr("Ctrl + left drag (sideways)"),
             Painting,
         ),
+        line(
+            tr("Turn the brush, or lean growing leaves further out"),
+            tr("Ctrl + left drag (up and down)"),
+            Painting,
+        ),
         line(tr("Sculpt"), tr("Left drag"), Sculpting),
         line(tr("Dig in"), tr("Ctrl + left drag"), Sculpting),
         line(tr("Smooth"), tr("Shift + left drag"), Sculpting),
