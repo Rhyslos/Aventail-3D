@@ -236,3 +236,26 @@ fn a_new_picture_fits_the_view_and_keeps_what_it_was_for() {
     assert_eq!((now.turn, now.offset), (0.0, [0.0, 0.0]));
     assert!(now.through && now.placing);
 }
+
+/// The strokes know nothing of the stencil they went through: painted again
+/// for a bigger texture, they mustn't fill in what it stopped.
+#[test]
+fn a_new_texture_size_keeps_what_the_stencil_stopped_bare() {
+    let mut harness = with(painting(), PictureFor::Stencil);
+    let (at, there) = (middle(&harness), front(&harness, 0.0, 50.0));
+    drag(&mut harness, at, there);
+    press(&mut harness, Key::Enter);
+    let [a, b] = [-15.0, 15.0].map(|x| front(&harness, x, 50.0));
+    drag(&mut harness, a, b);
+    let doc = harness.state_mut().workbench.document_mut();
+    let was = doc.scene().texture();
+    let size = was.size * 2;
+    let bigger = scene::TextureSettings { size, ..was };
+    doc.execute(scene::Command::SetTexture(bigger)).unwrap();
+    harness.run_steps(6);
+    assert_eq!(painted(&harness).unwrap().size(), size);
+    assert!(paint_at(&harness, -12.0, 50.0) > 150);
+    for x in [6.0, 9.0, 12.0] {
+        assert_eq!(paint_at(&harness, x, 50.0), 0, "{x}");
+    }
+}
