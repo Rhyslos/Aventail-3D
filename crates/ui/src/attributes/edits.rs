@@ -455,6 +455,7 @@ impl AttributesPanel {
                             // when this one was made before (decision 0141).
                             self.bevel.options = scene::BevelOptions {
                                 improved: true,
+                                clean_ends: true,
                                 ..options
                             };
                             changed = true;

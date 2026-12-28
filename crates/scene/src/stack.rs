@@ -740,13 +740,14 @@ impl EditSettings {
     /// These settings with a bevel of edges made the improved way
     /// (decision 0141). A bevel recorded before it keeps its old shape
     /// until a person changes one of its settings: then it gets rounded
-    /// corners and stops at its neighbours point by point, as new bevels
-    /// do.
+    /// corners, stops at its neighbours point by point and ends cleanly
+    /// (decision 0360), as new bevels do.
     #[must_use]
     pub fn improved(self) -> Self {
         Self {
             bevel_options: self.bevel_options.map(|o| edit::BevelOptions {
                 improved: true,
+                clean_ends: true,
                 ..o
             }),
             ..self

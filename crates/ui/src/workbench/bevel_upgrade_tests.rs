@@ -42,6 +42,7 @@ fn old_bevel() -> H {
         shape: scene::BevelShape {
             options: scene::BevelOptions {
                 improved: false,
+                clean_ends: false,
                 ..s.options
             },
             ..s
@@ -91,4 +92,14 @@ fn the_switch_is_called_stop_at_neighbours() {
     let harness = bevel_ready(egui::Key::Num2, top_right_edge);
     assert!(harness.query_all_by_label("Stop at neighbours").count() >= 1);
     assert_eq!(harness.query_all_by_label("Stop at overlaps").count(), 0);
+}
+
+/// One made before clean ends (decision 0360) gets them the same way.
+#[test]
+fn changing_a_bevel_gives_it_clean_ends() {
+    let mut harness = old_bevel();
+    assert!(!options(&harness).clean_ends);
+    let middle = edge_middle(&harness);
+    ctrl_wheel(&mut harness, middle, true);
+    assert!(options(&harness).clean_ends);
 }

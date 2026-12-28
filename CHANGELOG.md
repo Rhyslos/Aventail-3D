@@ -131,6 +131,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Bevels end cleanly** ([decision 0360](docs/decisions/0360-bevels-end-cleanly.md)). Where a bevel ended on a flat side with edges running across it, thin triangles and a spike were left behind at every corner. Now those edges end on the bevel, and there is nothing to clean up. Bevels already in your projects keep their shape until you change one of their settings; the Live bevel modifier ends cleanly at once. Projects are saved in file format 126; older ones open as before.
+- **Welding a bevel's points no longer tears small holes** where a bevel is squeezed into a tight spot.
 - **No more false lines on painted models** ([decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)): a dark line round paint, and the material's colour along every UV seam, worse from further away. They were only in the views: the exported texture is clean.
 - **Painting while a layer is being made no longer wipes that layer** ([decision 0335](docs/decisions/0335-paint-is-never-lost.md)). A gradient, light and shade, smart mask or material layer that finished during a stroke went blank for good.
 - **Changing the texture size never changes your painting.** It could put paint on parts you had never painted, or wipe small details you had moved.

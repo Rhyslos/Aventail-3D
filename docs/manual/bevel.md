@@ -65,6 +65,13 @@ Why it matters: a corner filled with one big flat polygon looks like a dent on a
 
 Where two bevelled edges turn a corner (round a box's top), the two bevels meet in a clean diagonal line, as before. Where only some edges at a corner are bevelled, with plain edges side by side among them, the corner is closed with one flat polygon.
 
+### Where a bevel ends
+
+A bevel often ends on a flat side: the front of a wall, the top of a table. If edges run across that side to the corner you bevelled, they now **end on the bevel**, and the old corner goes. Nothing is left over to clean up.
+
+- An edge that comes in at the middle of the corner ends at the middle of the bevel. That works best with an **even** number of segments. With an odd number there is no point in the middle, so the edge goes to the one beside it and leans a little.
+- Where you bevel only a stretch of a sharp edge, the bevel stops with a small flat end where the sharp edge carries on.
+
 ### Even, skewed and tidy bevels
 
 Bevels on a real prop rarely sit on neat right angles, and where they meet the lines can go uneven. Four settings under **Profile** keep them under control. They are there before you drag, for the next bevel, and under **Last edit** afterwards. A new bevel has Even width, Stop at neighbours and Weld points switched on.
@@ -80,7 +87,7 @@ Bevels made before these settings existed keep their old look, with none of thes
 
 ### Bevels in older projects
 
-A project never changes shape when you open it. Bevels made before rounded corners keep their old corners (one flat polygon) and their old way of stopping at overlaps (the whole bevel narrowed by its tightest spot). As soon as you change one of a bevel's settings under **Last edit** (or its segments with Ctrl + wheel), it is worked out the new way: rounded corners, stopping at neighbours point by point.
+A project never changes shape when you open it. Bevels made before rounded corners keep their old corners (one flat polygon) and their old way of stopping at overlaps (the whole bevel narrowed by its tightest spot). Bevels made before clean ends keep the corner point and the thin polygon at their ends. As soon as you change one of a bevel's settings under **Last edit** (or its segments with Ctrl + wheel), it is worked out the new way: rounded corners, stopping at neighbours point by point, clean ends.
 
 ### On a stretched object
 
@@ -118,6 +125,7 @@ On an object stretched in the Model mode (scaled more along one axis than anothe
 - **Tip:** the cube's hard edges carry over. A chamfered cube stays crisp; a rounded bevel's inner rows are smooth so it looks round.
 - **Where several bevelled edges meet** (a cube's corner), the corner is rounded with a patch of quads when the bevel has 2 or more segments, and is one flat triangle with 1 segment. See [Where bevels meet](#where-bevels-meet-rounded-corners).
 - **Problem:** an old bevel's corner is one flat, many-sided polygon. **Why:** it was made before rounded corners, and projects keep their shape when opened. **Fix:** change any of its settings under Last edit (nudge Segments up and back down) and it is made the new way.
+- **Problem:** thin triangles or a spike where an old bevel ends. **Why:** it was made before bevels ended cleanly. **Fix:** if it is the shape's last edit, change any of its settings under Last edit (nudge Segments up and back down). Otherwise undo it or weld the leftover points by hand.
 - **Problem:** pressing V does nothing but the status bar talks about modes. **Why:** Bevel works in the Edges and Points modes. **Fix:** press **2** (or **1**) and try again.
 - **Problem:** the drag does nothing. **Why:** you started away from the edges and pulled towards them, or nothing is selected. **Fix:** start near the edges and pull away.
 - **Problem:** an edge on a plane's border wasn't bevelled. **Why:** a bevel needs a polygon on each side of the edge. Border edges are skipped.

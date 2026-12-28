@@ -712,6 +712,42 @@ pub(crate) fn weld_groups(mesh: &mut Mesh, groups: &[Group]) -> bool {
 /// how many points went. A distance that isn't a number, or is below 0,
 /// welds nothing.
 pub fn weld_close(mesh: &mut Mesh, points: &[VertexId], distance: f32) -> usize {
+    weld_close_where(mesh, points, distance, |_, _| true)
+}
+
+/// [`weld_close`], leaving points apart where one of the polygons would
+/// come to the same point twice: it would be lost, and leave a hole
+/// (bevels with clean ends, decision 0360).
+pub fn weld_close_whole(mesh: &mut Mesh, points: &[VertexId], distance: f32) -> usize {
+    weld_close_where(mesh, points, distance, |mesh, group| {
+        let group: BTreeSet<VertexId> = group.iter().copied().collect();
+        let faces: BTreeSet<FaceId> = {
+            let topology = mesh.topology();
+            group
+                .iter()
+                .flat_map(|v| topology.vertex_faces(*v).iter().copied())
+                .collect()
+        };
+        faces.iter().filter_map(|f| mesh.face(*f)).all(|corners| {
+            // How often the polygon's outline comes into the group.
+            let n = corners.len();
+            (0..n)
+                .filter(|i| {
+                    group.contains(&corners[*i]) && !group.contains(&corners[(i + n - 1) % n])
+                })
+                .count()
+                < 2
+        })
+    })
+}
+
+/// [`weld_close`], only the groups of points `may` says yes to.
+fn weld_close_where(
+    mesh: &mut Mesh,
+    points: &[VertexId],
+    distance: f32,
+    may: impl Fn(&Mesh, &[VertexId]) -> bool,
+) -> usize {
     if !(distance.is_finite() && distance >= 0.0) {
         return 0;
     }
@@ -783,6 +819,7 @@ pub fn weld_close(mesh: &mut Mesh, points: &[VertexId], distance: f32) -> usize 
                 place,
             }
         })
+        .filter(|g| may(mesh, &g.points))
         .collect();
     let went: usize = groups.iter().map(|g| g.points.len() - 1).sum();
     if groups.is_empty() || !weld_groups(mesh, &groups) {

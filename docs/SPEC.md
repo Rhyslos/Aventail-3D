@@ -83,7 +83,7 @@ In the Points, Edges and Polygons modes. Every tool is also in the tool menu (**
 - **Extrude** (D): drag to push polygons out; border edges and points along an open edge grow new polygons; a selection all round a polygon pushes it out; Direction, End size, Steps, Flat end ([extrude and inset](manual/extrude-and-inset.md)).
 - **Pipe bends and spirals:** Extrude's Angle, Direction, Bend radius and Segments; past 360°, a spiral with Rise per turn.
 - **Inset** (I): drag towards the polygons' middle; Keep together or each on its own.
-- **Bevel** (V): edges and points; width, segments, profile, even width, skew, stop at overlaps, weld points ([bevel](manual/bevel.md)).
+- **Bevel** (V): edges and points; width, segments, profile, even width, skew, stop at overlaps, weld points; where a bevel ends on a flat side, the edges across that side end on it (decision 0360) ([bevel](manual/bevel.md)).
 - **Groove** (K, Edges mode): cut a thin line into a surface or raise a ridge ([groove](manual/groove.md)).
 - **Loop cut** (F): a new loop of edges, shown before the click, slid by dragging ([loop cut](manual/loop-cut.md)).
 - **Slit** (X): cut along a line of clicked points, visible only or through; close the line to cut a shape in; Enter or Tab finishes, Esc cancels ([slit](manual/slit.md)).

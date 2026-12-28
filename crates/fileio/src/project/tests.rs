@@ -612,6 +612,7 @@ fn rich_document_v23() -> Document {
                 weld: false,
                 weld_distance: 0.4,
                 improved: false,
+                clean_ends: false,
             },
         },
         stretch: Vec3::ONE,
