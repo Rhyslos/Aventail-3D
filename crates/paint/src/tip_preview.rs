@@ -67,11 +67,11 @@ pub fn stroke(
     // Growing dabs stand out from it as far as they are long.
     let vary = &brush.form.vary;
     let grows = brush.growing().is_some();
-    let room = match grows {
-        true => 0.75,
-        false => (1.0 + 0.7 * vary.size) / (1.0 + vary.place),
-    };
-    let radius = ((h * 0.3).min(w * 0.11) * room).max(1.0);
+    let radius = match grows {
+        true => (h * 0.225).min(w * 0.14),
+        false => (h * 0.3).min(w * 0.11) * ((1.0 + 0.7 * vary.size) / (1.0 + vary.place)),
+    }
+    .max(1.0);
     let brush = painting(brush, radius, canvas.image().size())
         .with_foot(picture.map(std::ops::Deref::deref));
     // Before the stroke, after it and beside it, in its radii.
