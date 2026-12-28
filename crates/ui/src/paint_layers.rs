@@ -83,7 +83,7 @@ pub(crate) struct PaintLayersPanel {
     /// Picture… in ··· was clicked: the workbench asks for a file for this
     /// material.
     pub(crate) picture_asked: Option<String>,
-    /// + Decal… was clicked: the workbench asks for its picture
+    /// The menu's Decal… was clicked: the workbench asks for its picture
     /// ([decision 0353](../../../docs/decisions/0353-stencils-and-decals.md)).
     pub(crate) decal_asked: bool,
     /// Whether the chosen decal's box is out on the model, and whether its

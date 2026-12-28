@@ -533,11 +533,12 @@ impl Workbench {
         };
         self.take_decal_pixels(Duration::ZERO);
         let there = (self.brushing.decals.made.as_ref()).is_some_and(|(of, _)| *of == now);
-        if !there && self.brushing.decals.work.is_none() {
-            if let Some(task) = self.work_out(drawing, &now, (&material, set.size)) {
-                self.brushing.decals.work = Some((now, task));
-                self.take_decal_pixels(self.brushing.trial.waits(PATIENCE));
-            }
+        if !there
+            && self.brushing.decals.work.is_none()
+            && let Some(task) = self.work_out(drawing, &now, (&material, set.size))
+        {
+            self.brushing.decals.work = Some((now, task));
+            self.take_decal_pixels(self.brushing.trial.waits(PATIENCE));
         }
         let decals = &mut self.brushing.decals;
         if decals.shown.is_none()
