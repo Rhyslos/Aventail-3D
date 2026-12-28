@@ -18,7 +18,7 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 7 | Better brushes | Done, pull request 390: M3, see below; decision 0349 |
 | 8 | Clean lines and shapes | Built, pull request 391: M4, see below; decision 0350 |
 | 9 | Stencils and movable decals | Built, pull request 394: stencils (below) and M5, see below; decision 0353 |
-| 10 | Smaller additions | Built, pull request NNN: M6, M7, M9, M10, see below; decisions 0354 to 0357. Then the mends found on the way and the end of the phase, in a pull request of their own |
+| 10 | Smaller additions | Built, pull request 396: M6, M7, M9, M10, see below; decisions 0354 to 0357. Then the mends found on the way and the end of the phase, in a pull request of their own |
 
 ## What the project lead chose (26 December 2026)
 
