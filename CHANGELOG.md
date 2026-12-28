@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Clean lines and shapes** (the texture painter's overhaul, milestone 8; [decision 0350](docs/decisions/0350-clean-lines-and-shapes.md)):
+  - **See the line before you click.** After a stroke or a dot, hold **Shift**: the line to the mouse shows as the brush will paint it. Shift + click paints it.
+  - **Lines work after you turn, move or zoom the view.** Before, you got a dot. When a line can't be painted, nothing is, and the status bar says why.
+  - **Ctrl + Shift + click** keeps the line level, upright or at 45 degrees on the surface.
+  - **Shapes:** a new tool in the tool row draws a **rectangle** (with round corners if you like), an **ellipse**, a **polygon** or a freehand **lasso**, filled, as an outline drawn with the brush, or both.
+  - A shape **waits with handles**: move it, size it, turn it, then press **Enter**. **Esc** drops it.
+  - **Rows:** Ctrl + wheel adds copies, evenly spaced, for rivets and planks. Drag the last one to where the row ends.
+  - Shapes have clean edges at every texture size, and are painted again cleanly when you change it.
+  - Projects are saved in file format 123; older ones open as before, and old paintings stay exactly as they were.
 - **Better brushes** (the texture painter's overhaul, milestone 7; [decision 0349](docs/decisions/0349-better-brushes.md)):
   - **Flat and square brushes.** In the Paint tab, **Roundness** flattens any tip and **Angle** turns it. A brush turns with your stroke, stays as it is, or goes where your pen leans.
   - **Ctrl + left drag up and down turns the brush**, and shows its angle. Sideways still changes the flow.
@@ -29,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **A big brush on a very detailed shape no longer slows the view.** On a ball of 200,000 triangles, its ring took about 140 ms of every frame; now it is worked out beside the rest.
 - **Unwrap History, in place of the Snapshots menu** (the texture painter's overhaul, milestone 5; decisions [0346](docs/decisions/0346-unwrap-history.md) and [0347](docs/decisions/0347-going-back-to-an-unwrap.md)):
   - **A version is kept by itself before each big change of the unwrap** (Unwrap, Pack, Straighten, a recipe and the like), with the painting as it looked then. It's called after what came next: *Before Pack*. The ten newest stay; **Keep this one** makes one stay until you delete it.
   - **A panel in the UV Editor** lists them, newest first, each with a small picture. Click one to see it **side by side** with the unwrap now, or **on top** of it with a slider between the two. Pieces that moved are outlined, and a piece you click lights up in both. You are only looking until you say otherwise, and a green band says so.
