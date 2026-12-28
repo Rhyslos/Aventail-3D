@@ -11,13 +11,17 @@
 //! texture: only inside the UV pieces of the texture set's material, on
 //! every shown object that uses it.
 
+mod board;
 mod following;
+mod lines;
 mod on_the_model;
 mod own_layer;
 mod picking;
 mod seeing;
+mod shaping;
 mod shown;
 mod tips;
+mod trying;
 
 pub(super) use following::Follow;
 pub(super) use on_the_model::view_of;
@@ -106,6 +110,8 @@ pub(super) struct Brushing {
     /// What the camera saw at the last stroke's start, for the next one
     /// from the same place.
     seen: Option<seeing::Seen>,
+    /// The same of mirror painting's other side.
+    other_side: Option<mirroring::OtherSide>,
     /// The vertex colour stroke under way (decision 0205).
     pub(super) vertex: Option<super::vertex_painting::VertexSession>,
     /// Strokes made so far, for their undo merge keys.
@@ -148,9 +154,22 @@ pub(super) struct Brushing {
     /// Which way the mouse goes, for the outline of a brush that isn't round
     /// (decision 0349).
     heading: tips::Heading,
-    /// Where the last stroke ended, for Shift + click lines: in a 3D view
-    /// (screen points) or in the UV Editor (on the texture).
-    last_end: Option<LastEnd>,
+    /// Where the last strokes ended, for Shift + click lines, with how many
+    /// undo steps there were then: an undone line gives the end before it
+    /// back.
+    last_ends: Vec<(usize, lines::LastEnd)>,
+    /// What was last said of a line that can't be painted.
+    line_note: Option<String>,
+    /// What a click for such a line was answered with, until something is
+    /// painted.
+    line_refused: Option<String>,
+    /// The line or shape shown before it is painted, as paint
+    /// ([decision 0350](../../../../docs/decisions/0350-clean-lines-and-shapes.md)).
+    pub(super) trial: trying::Trials,
+    /// The brush's ring on a dense shape.
+    ring: on_the_model::Rings,
+    /// The Shapes tool's shape: being drawn, or waiting to be laid.
+    pub(super) shaping: shaping::Shaping,
     /// Whether V is held: a click then sets where clone copies from
     /// (decision 0186).
     v_held: bool,
@@ -211,6 +230,7 @@ impl Brushing {
     pub(super) fn forget_pictures(&mut self) {
         self.stencil_texture = None;
         self.seen = None;
+        self.other_side = None;
     }
 
     /// Whether a stroke is under way.
@@ -227,15 +247,6 @@ impl std::fmt::Debug for StencilTexture {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple("StencilTexture").field(&self.0.id()).finish()
     }
-}
-
-/// Where the last stroke ended (decision 0184).
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum LastEnd {
-    /// In a 3D view, in screen points, seen through this camera.
-    Model(Vec2, tools::Camera),
-    /// In the UV Editor, on the texture.
-    Flat(Vec2),
 }
 
 /// A stroke under way.
@@ -271,6 +282,15 @@ struct BrushSession {
     key: u64,
     /// The stroke as painted so far, kept with the layer (decision 0179).
     record: paint::StrokeRecord,
+    /// What the same step painted before it: the fill under a shape's
+    /// outline.
+    finished: Vec<paint::StrokeRecord>,
+    /// How hard the pen has been pressed lately: a pen lifts as a stroke
+    /// ends, and a line on from there begins as wide as the stroke was.
+    steady: Option<f32>,
+    /// The straight line it is so far, while nothing else was drawn on from
+    /// it: laid anew when the pen presses harder.
+    line: Option<lines::Laid>,
     /// Whether anything has been painted yet (the record is kept with the
     /// layer when the stroke ends, only then).
     painted: bool,
@@ -314,6 +334,7 @@ struct BrushSession {
 enum StrokePlace {
     /// On the model, in a 3D view.
     Model {
+        id: ObjectId,
         slots: Vec<u32>,
         surface: Arc<PaintSurface>,
         model: Mat4,
@@ -627,6 +648,10 @@ impl Workbench {
     ) {
         let on_vertices =
             self.attributes.brush.paint_on == crate::attributes::PaintOn::VertexColours;
+        if self.attributes.brush.tool == PaintTool::Shapes && !self.attributes.picking {
+            self.carry_out_shapes(drawing, views, flat);
+            return;
+        }
         for event in views {
             if let BrushEvent::Pen(pen) = event {
                 self.brushing.hand = pen;
@@ -681,21 +706,16 @@ impl Workbench {
                         self.begin_stroke(drawing, &p.camera, p.size, p.at);
                     }
                 }
-                BrushEvent::Line(p) => match self.brushing.last_end {
-                    Some(LastEnd::Model(from, camera)) if camera == p.camera => {
-                        self.begin_stroke(drawing, &p.camera, p.size, from);
-                        self.stroke_to(p.at);
-                    }
-                    _ => self.begin_stroke(drawing, &p.camera, p.size, p.at),
-                },
+                BrushEvent::Line(p) => self.begin_line(drawing, board::Pointed::View(p), false),
+                BrushEvent::LockedLine(p) => {
+                    self.begin_line(drawing, board::Pointed::View(p), true);
+                }
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_stroke(p.at),
                 BrushEvent::End => {
                     self.catch_up();
-                    if let Some(session) = self.end_stroke()
-                        && let StrokePlace::Model { camera, .. } = &session.place
-                    {
-                        self.brushing.last_end = Some(LastEnd::Model(session.last, *camera));
+                    if let Some(session) = self.end_stroke() {
+                        self.note_end(&session);
                     }
                     self.brushing.picked_press = false;
                     self.brushing.entering = false;
@@ -747,22 +767,18 @@ impl Workbench {
                         self.begin_flat_stroke(drawing, p);
                     }
                 }
-                BrushEvent::Line(p) => match self.brushing.last_end {
-                    Some(LastEnd::Flat(from)) => {
-                        self.begin_flat_stroke(drawing, UvPointer { uv: from, ..p });
-                        let zoom = p.zoom.max(1e-6);
-                        self.stroke_to(p.uv * zoom);
-                    }
-                    _ => self.begin_flat_stroke(drawing, p),
-                },
+                BrushEvent::Line(p) => {
+                    self.begin_line(drawing, board::Pointed::Texture(p), false);
+                }
+                BrushEvent::LockedLine(p) => {
+                    self.begin_line(drawing, board::Pointed::Texture(p), true);
+                }
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_flat_stroke(p),
                 BrushEvent::End => {
                     self.catch_up();
-                    if let Some(session) = self.end_stroke()
-                        && let StrokePlace::Flat { zoom, .. } = &session.place
-                    {
-                        self.brushing.last_end = Some(LastEnd::Flat(session.last / *zoom));
+                    if let Some(session) = self.end_stroke() {
+                        self.note_end(&session);
                     }
                     self.brushing.picked_press = false;
                     self.brushing.entering = false;
@@ -915,10 +931,16 @@ impl Workbench {
             )));
         }
         self.feel_keys(ui);
+        // Enter lays the shape that waits (decision 0350).
+        if self.brushing.shaping.under_way() && pressed(ui, Key::Enter) {
+            let drawing = self.drawing.summary().drawing.clone();
+            self.finish_shape(&drawing);
+        }
         // Esc closing a menu or a pop-up only closes it.
         if self.brushing.session.is_none()
             && !egui::Popup::is_any_open(ui.ctx())
             && pressed(ui, Key::Escape)
+            && !self.drop_shape()
         {
             self.mode = Mode::Model;
         }
@@ -1077,55 +1099,110 @@ impl Workbench {
     ) {
         self.end_stroke();
         let Some((hit, _)) = self.reach(drawing, camera, size, at) else {
-            self.note = Some(if self.brushing.preparing.busy() {
-                tr(GETTING_READY).to_string()
-            } else if let Some(name) = self.without_uvs_at(drawing, camera, size, at) {
-                crate::trf!(
-                    "{} has no UVs yet, so paint has nowhere to go: UV → Lay out → Unwrap makes \
-                     some.",
-                    name
-                )
-            } else if self.attributes.brush.tool == PaintTool::Fill {
-                tr(OFF_THE_MODEL_FILL).to_string()
-            } else {
-                tr(OFF_THE_MODEL).to_string()
-            });
+            self.note = Some(self.nothing_there(drawing, (camera, size), at));
             return;
         };
-        let slot = hit.surface.triangles()[hit.triangle].slot;
         // Its own texture first, if it shares the standard material
         // (decision 0232).
-        let material = self.material_at(hit.id, slot);
+        let material = self.material_at(hit.id, hit.surface.triangles()[hit.triangle].slot);
         let material = self.own_for(hit.id, &material);
-        let slots = self.slots_of(hit.id, &material);
-        let view = view_of(camera, size);
-        let depth = self.depth_seen(drawing, &hit, &view);
-        let mirror = self.mirroring().then(|| {
-            let axis = self.attributes.brush.mirror_axis;
-            ModelMirror::new(axis, &hit.surface, hit.model, &view)
-        });
-        let start_uv = uv_at(
-            &hit.surface.triangles()[hit.triangle],
-            hit.model.inverse().transform_point3(hit.world),
-        );
         // The seam blend brush's shape, with its seams (decision 0294).
         let seam_shape = (self.attributes.brush.tool == PaintTool::Brush
             && self.attributes.brush.brush.kind == BrushKind::SeamBlend
             && !self.pen().is_some_and(|p| p.eraser))
         .then(|| {
-            (
-                hit.id.get(),
-                material.clone(),
-                Arc::clone(&hit.surface),
-                slots.clone(),
-            )
+            let slots = self.slots_of(hit.id, &material);
+            (hit.id.get(), Arc::clone(&hit.surface), slots)
         });
+        let of = material.clone();
+        let (place, begins) = self.place_on(drawing, hit, material.clone(), (camera, size), None);
+        if self.start_session(material, place, at, begins) {
+            self.forget_where_to_paint();
+            if let Some((id, surface, slots)) = seam_shape
+                && let Some(size) = self
+                    .brushing
+                    .session
+                    .as_ref()
+                    .map(|s| s.canvas.image().size())
+            {
+                let shape = self.seam_brush_shape(id, &of, &surface, &slots, size);
+                if let Some(session) = self.brushing.session.as_mut() {
+                    session.canvas.set_seams(shape);
+                }
+            }
+            self.note_colour_used();
+            self.stroke_to(at);
+        }
+    }
+
+    /// Why nothing is painted at `at`: nothing there takes paint.
+    fn nothing_there(
+        &self,
+        drawing: &SceneDrawing,
+        (camera, size): (&tools::Camera, Vec2),
+        at: Vec2,
+    ) -> String {
+        if self.brushing.preparing.busy() {
+            tr(GETTING_READY).to_string()
+        } else if let Some(name) = self.without_uvs_at(drawing, camera, size, at) {
+            crate::trf!(
+                "{} has no UVs yet, so paint has nowhere to go: UV → Lay out → Unwrap makes \
+                 some.",
+                name
+            )
+        } else if self.attributes.brush.tool == PaintTool::Fill {
+            tr(OFF_THE_MODEL_FILL).to_string()
+        } else {
+            tr(OFF_THE_MODEL).to_string()
+        }
+    }
+
+    /// Stops saying where to paint, once something is.
+    fn forget_where_to_paint(&mut self) {
+        let said = [
+            INSIDE_A_PIECE,
+            OFF_THE_MODEL,
+            OFF_THE_MODEL_FILL,
+            GETTING_READY,
+        ];
+        let refused = self.brushing.line_refused.take();
+        if refused.is_some() && self.note == refused {
+            self.note = None;
+        }
+        if said.iter().any(|s| self.note.as_deref() == Some(tr(s))) {
+            self.note = None;
+        }
+    }
+
+    /// A stroke's place on the model where `hit` is, painting `material`,
+    /// and what it begins on. `reach` is the box of the view it may paint
+    /// in, when that goes past the view's edges.
+    fn place_on(
+        &mut self,
+        drawing: &SceneDrawing,
+        hit: Hit,
+        material: String,
+        (camera, size): (&tools::Camera, Vec2),
+        reach: Option<(Vec2, Vec2)>,
+    ) -> (StrokePlace, (Vec2, Ground)) {
+        let slots = self.slots_of(hit.id, &material);
+        let view = view_of(camera, size);
+        let reach = reach.unwrap_or((Vec2::ZERO, size));
+        let depth = self.depth_seen(drawing, &hit, &view, reach);
+        let mirror = self.mirroring().then(|| {
+            let axis = self.attributes.brush.mirror_axis;
+            let shape = (&hit.surface, hit.model);
+            ModelMirror::new(axis, shape, &view, reach, &mut self.brushing.other_side)
+        });
+        let triangle = hit.surface.triangles()[hit.triangle];
+        let start_uv = uv_at(&triangle, hit.model.inverse().transform_point3(hit.world));
         let ground = Ground {
-            triangle: hit.surface.triangles()[hit.triangle],
+            triangle,
             model: hit.model,
             per_point: camera.world_per_pixel(hit.world, size).max(1e-6),
         };
         let place = StrokePlace::Model {
+            id: hit.id,
             slots,
             surface: hit.surface,
             model: hit.model,
@@ -1135,29 +1212,7 @@ impl Workbench {
             size,
             mirror,
         };
-        if self.start_session(material, place, at, (start_uv, ground)) {
-            if self.note.as_deref() == Some(tr(INSIDE_A_PIECE))
-                || self.note.as_deref() == Some(tr(OFF_THE_MODEL))
-                || self.note.as_deref() == Some(tr(OFF_THE_MODEL_FILL))
-                || self.note.as_deref() == Some(tr(GETTING_READY))
-            {
-                self.note = None;
-            }
-            if let Some((id, material, surface, slots)) = seam_shape
-                && let Some(size) = self
-                    .brushing
-                    .session
-                    .as_ref()
-                    .map(|s| s.canvas.image().size())
-            {
-                let shape = self.seam_brush_shape(id, &material, &surface, &slots, size);
-                if let Some(session) = self.brushing.session.as_mut() {
-                    session.canvas.set_seams(shape);
-                }
-            }
-            self.note_colour_used();
-            self.stroke_to(at);
-        }
+        (place, (start_uv, ground))
     }
 
     /// Starts a stroke in the UV Editor at `pointer`, on the piece there.
@@ -1181,20 +1236,44 @@ impl Workbench {
         };
         let material = self.material_at(id, triangle.slot);
         let material = self.own_for(id, &material);
+        let (place, begins) = self.place_flat(
+            drawing,
+            (id, triangle),
+            &material,
+            (units_per_uv, away),
+            pointer,
+        );
+        let at = pointer.uv * pointer.zoom.max(1e-6);
+        if self.start_session(material, place, at, begins) {
+            self.forget_where_to_paint();
+            self.note_colour_used();
+            self.stroke_to(at);
+        }
+    }
+
+    /// A stroke's place flat on the texture where `pointer` is, over
+    /// `triangle` of object `id`, painting `material`, and what it begins
+    /// on.
+    fn place_flat(
+        &mut self,
+        drawing: &SceneDrawing,
+        (id, triangle): (ObjectId, paint::surface::PaintTriangle),
+        material: &str,
+        (units_per_uv, away): (f32, Vec2),
+        pointer: UvPointer,
+    ) -> (StrokePlace, (Vec2, Ground)) {
         let mut targets = Vec::new();
         for shown in crate::uv_editor::shown_objects(&self.document) {
             let Some(mesh) = drawn_mesh(drawing, shown) else {
                 continue;
             };
-            let slots = self.slots_of(shown, &material);
+            let slots = self.slots_of(shown, material);
             if !slots.is_empty() {
                 let surface = self.brush_surface(shown, &mesh);
                 targets.push((surface, slots));
             }
         }
         let zoom = pointer.zoom.max(1e-6);
-        let at = pointer.uv * zoom;
-        let start_uv = pointer.uv + away;
         let ground = Ground {
             triangle,
             model: drawn_transform(drawing, id),
@@ -1207,13 +1286,7 @@ impl Workbench {
             mirror: self.mirroring(),
             away,
         };
-        if self.start_session(material, place, at, (start_uv, ground)) {
-            if self.note.as_deref() == Some(tr(INSIDE_A_PIECE)) {
-                self.note = None;
-            }
-            self.note_colour_used();
-            self.stroke_to(at);
-        }
+        (place, (pointer.uv + away, ground))
     }
 
     /// Whether a stroke begun now mirrors (decision 0187): mirror painting
@@ -1222,7 +1295,7 @@ impl Workbench {
     fn mirroring(&self) -> bool {
         let settings = &self.attributes.brush;
         settings.mirror_on
-            && (settings.tool == PaintTool::Fill || mirroring::mirrors(settings.brush.kind))
+            && (settings.tool != PaintTool::Brush || mirroring::mirrors(settings.brush.kind))
     }
 
     /// The slots of object `id` holding `material`.
@@ -1370,60 +1443,93 @@ impl Workbench {
         material: String,
         place: StrokePlace,
         at: Vec2,
-        (start_uv, ground): (Vec2, Ground),
+        begins: (Vec2, Ground),
     ) -> bool {
+        match self.open_session(material, place, at, begins) {
+            Ok((session, set)) => {
+                self.take_up(session, &set);
+                true
+            }
+            Err(why) => {
+                self.note = Some(why).filter(|w| !w.is_empty());
+                false
+            }
+        }
+    }
+
+    /// Makes `session` the stroke under way, on its layer of `set`: that
+    /// layer is chosen, and what its colour will look like told.
+    fn take_up(&mut self, mut session: BrushSession, set: &TextureSet) {
+        let material = session.material.clone();
+        let (layer, on_mask) = (session.own.path().clone(), session.own.on_mask);
+        self.paint_layers.show_material(&material);
+        self.paint_layers.choose(&material, layer.clone(), on_mask);
+        if !on_mask && session.kind != BrushKind::Erase {
+            self.tell_colour_seen(&material, set, &layer);
+        }
+        // The colour painted with, shown as Before in the picker.
+        let [r, g, b, _] = self.attributes.brush.brush.color;
+        self.attributes.colour.before = [r, g, b];
+        self.brushing.strokes += 1;
+        session.key = STROKE_KEYS | self.brushing.strokes;
+        self.brushing.session = Some(session);
+    }
+
+    /// A stroke on `material` at `place`, begun at `at` with nothing painted
+    /// yet, and the texture set with the layer it goes on. It changes
+    /// nothing: a line or a shape is tried out this way before it is
+    /// painted. Or why nothing can be painted (with nothing to say, "").
+    fn open_session(
+        &mut self,
+        material: String,
+        place: StrokePlace,
+        at: Vec2,
+        (start_uv, ground): (Vec2, Ground),
+    ) -> Result<(BrushSession, TextureSet), String> {
         if let Some(why) = self.refused(&material) {
-            self.note = Some(why);
-            return false;
+            return Err(why);
         }
         let scene = self.document.scene();
         let mut set = match scene.paint().set(&material) {
             Some(set) => (**set).clone(),
             None => match TextureSet::new(scene.texture().size) {
                 Some(set) => set,
-                None => return false,
+                None => return Err(String::new()),
             },
         };
         let (target, on_mask) = self.painted_layer(&material, &set);
         let erases = self.pen().is_some_and(|p| p.eraser)
             || self.attributes.brush.brush.kind == BrushKind::Erase;
         let mut new = None;
-        let layer =
-            match target {
-                Some(path) => path,
-                // The eraser on a fill, gradient or other made layer: a new
-                // empty layer would take the stroke and nothing would change.
-                None if erases => {
-                    self.note = Some(
-                    tr("Nothing to erase here: the eraser takes paint off a paint layer. Choose \
-                        one in Paint layers, or lower this layer's opacity or paint its mask.")
-                    .to_string(),
-                );
-                    return false;
+        let layer = match target {
+            Some(path) => path,
+            // The eraser on a fill, gradient or other made layer: a new
+            // empty layer would take the stroke and nothing would change.
+            None if erases => {
+                return Err(tr(
+                    "Nothing to erase here: the eraser takes paint off a paint layer. Choose \
+                         one in Paint layers, or lower this layer's opacity or paint its mask.",
+                )
+                .to_string());
+            }
+            None => {
+                let above = self.paint_layers.active(&material, &set);
+                let path = set.add_paint_layer(tr("Paint"), above.as_deref());
+                new = Some(above);
+                match path {
+                    Some(path) => path,
+                    None => return Err(String::new()),
                 }
-                None => {
-                    let above = self.paint_layers.active(&material, &set);
-                    let path = set.add_paint_layer(tr("Paint"), above.as_deref());
-                    new = Some(above);
-                    match path {
-                        Some(path) => path,
-                        None => return false,
-                    }
-                }
-            };
-        self.paint_layers.show_material(&material);
-        self.paint_layers.choose(&material, layer.clone(), on_mask);
-        if !on_mask && !erases {
-            self.tell_colour_seen(&material, &set, &layer);
-        }
+            }
+        };
         let Some(chosen) = set.layer(&layer) else {
-            return false;
+            return Err(String::new());
         };
         let image = match (&chosen.mask, on_mask) {
             (Some(mask), true) => mask.image.clone(),
             _ => match chosen.image() {
                 Some(image) => image.clone(),
-                None => return false,
+                None => return Err(String::new()),
             },
         };
         let own = own_layer::OwnLayer::at(layer, on_mask, image.clone(), new);
@@ -1499,20 +1605,15 @@ impl Workbench {
                     canvas.set_source(paint::Source::Stencil(Arc::new(placed)));
                 }
                 None => {
-                    self.note = Some(
-                        tr(
-                            "Choose a picture to project first: Picture…, at the top of the Paint tab.",
-                        )
-                        .to_string(),
-                    );
-                    return false;
+                    return Err(tr(
+                        "Choose a picture to project first: Picture…, at the top of the Paint tab.",
+                    )
+                    .to_string());
                 }
             },
             BrushKind::Clone => {
                 let Some(source) = self.brushing.clone_source else {
-                    self.note =
-                        Some(tr("Hold V and click where to copy from, then paint.").to_string());
-                    return false;
+                    return Err(tr("Hold V and click where to copy from, then paint.").to_string());
                 };
                 let offset = *self.brushing.clone_offset.get_or_insert_with(|| {
                     let d = on_it(source) - texel;
@@ -1526,8 +1627,6 @@ impl Workbench {
         if pen.is_some_and(|p| p.eraser) {
             brush.kind = BrushKind::Erase;
         }
-        // The colour painted with, shown as Before in the picker.
-        self.attributes.colour.before = [brush.color[0], brush.color[1], brush.color[2]];
         // Colour unticked (realism channels only): the stroke lays no
         // colour, kept so when it is painted again.
         brush.color = self.attributes.stroke_colour();
@@ -1559,12 +1658,12 @@ impl Workbench {
             through: brush.through,
             dabs: Vec::new(),
             fills: Vec::new(),
+            figures: Vec::new(),
             tip: brush.tip,
             alignment: brush.alignment,
             laying: paint::Laying::Fine,
         };
-        self.brushing.strokes += 1;
-        self.brushing.session = Some(BrushSession {
+        let session = BrushSession {
             material,
             own,
             canvas,
@@ -1575,8 +1674,11 @@ impl Workbench {
             trail: paint::Trail::default(),
             seed: 0,
             scale: self.brushing.last_scale.unwrap_or((1.0, None)),
-            key: STROKE_KEYS | self.brushing.strokes,
+            key: 0,
             record,
+            finished: Vec::new(),
+            steady: pen.map(|p| p.pressure),
+            line: None,
             painted: false,
             filled: Default::default(),
             kind: brush.kind,
@@ -1590,8 +1692,8 @@ impl Workbench {
             angle: 0.0,
             channels,
             seam_under: false,
-        });
-        true
+        };
+        Ok((session, set))
     }
 }
 
@@ -1805,7 +1907,13 @@ fn texel_width(triangle: &paint::surface::PaintTriangle, model: Mat4, size: u32)
 
 /// The undo step's name for `session`: a fill says so.
 fn session_label(session: &BrushSession) -> &'static str {
-    if session.record.fills.is_empty() {
+    if !session.record.figures.is_empty() || !session.finished.is_empty() {
+        if session.kind == BrushKind::Erase {
+            tr("Erase a shape")
+        } else {
+            tr("Paint a shape")
+        }
+    } else if session.record.fills.is_empty() {
         stroke_label(session.kind)
     } else if session.kind == BrushKind::Erase {
         tr("Erase by filling")

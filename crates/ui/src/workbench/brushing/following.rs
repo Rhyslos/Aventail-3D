@@ -4,11 +4,11 @@
 
 use super::on_the_model::{Laid, model_dabs, paint_spots, surface_dabs};
 use super::{
-    A_WAY, LAYER_GONE, NO_SEAM_UNDER_BRUSH, StrokePlace, Workbench, fill_at, flat_dabs,
-    session_label,
+    A_WAY, BrushSession, LAYER_GONE, NO_SEAM_UNDER_BRUSH, StrokePlace, Workbench, fill_at,
+    flat_dabs, session_label,
 };
 use crate::PenState;
-use crate::attributes::PaintTool;
+use crate::attributes::{BrushSettings, PaintTool};
 use crate::palette::Mode;
 use crate::pen::{SMOOTHING_REACH, Tablet, Way};
 use crate::text::tr;
@@ -16,6 +16,122 @@ use crate::uv_editor::brushing::UvPointer;
 use egui::Ui;
 use glam::Vec2;
 use paint::BrushKind;
+
+/// How much of how hard a pen was pressed a dab later is left of it, in
+/// telling how hard it is pressed on the whole.
+const STEADY: f32 = 0.9;
+
+impl BrushSession {
+    /// `settings` as this stroke paints with them: its own colour, grain,
+    /// number and form.
+    pub(super) fn own_settings(&self, mut settings: BrushSettings) -> BrushSettings {
+        settings.brush.color = self.record.color;
+        settings.brush.grain = self.record.grain;
+        settings.brush.seed = self.record.seed;
+        settings.brush.form = self.record.form;
+        settings
+    }
+
+    /// Dabs from the stroke's last place to `at`, pressed by `pressure`
+    /// there by a pen leaning as `tilt` does. On the model they wait to be
+    /// laid together ([`Self::lay_waiting`]).
+    pub(super) fn go_on(
+        &mut self,
+        settings: &BrushSettings,
+        at: Vec2,
+        pressure: Option<f32>,
+        tilt: Option<PenState>,
+    ) {
+        let from = self.last;
+        // Laid on the surface or the texture, dabs are spaced along it
+        // (decision 0333); seen from the camera, across the screen.
+        let on_the_surface = matches!(self.place, StrokePlace::Model { .. })
+            && settings.tool == PaintTool::Brush
+            && settings.brush.alignment != paint::Alignment::Camera;
+        let over = settings.brush.turns_over();
+        let (step, radius) = match &self.place {
+            // Flat, the brush's size is known up front (texture widths,
+            // shown `zoom` points a texture width).
+            StrokePlace::Flat {
+                zoom, units_per_uv, ..
+            } => {
+                let size = self.canvas.image().size() as f32;
+                let mut brush = settings.brush;
+                brush.radius = settings.flat_radius(*zoom, *units_per_uv, Some(size)) * zoom;
+                (brush.step(), brush.radius)
+            }
+            StrokePlace::Model { .. } => (
+                self.step.unwrap_or(settings.brush.step()),
+                settings.screen_radius(self.scale.0, self.scale.1),
+            ),
+        };
+        let harder = std::mem::take(&mut self.press_harder);
+        let before = if harder { pressure } else { self.pressure };
+        let spots: Vec<(Vec2, Option<f32>)> = if on_the_surface {
+            Vec::new()
+        } else if harder {
+            vec![(at, pressure)]
+        } else {
+            paint::stroke::dabs_along(from, at, step, &mut self.since)
+                .into_iter()
+                .map(|spot| {
+                    // The pressure along the way, between the last and now.
+                    let length = (at - from).length();
+                    let t = if length > 1e-6 {
+                        ((spot - from).length() / length).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    };
+                    let along = super::on_the_model::pressure_along(before, pressure, t);
+                    (spot, along)
+                })
+                .collect()
+        };
+        self.last = at;
+        self.pressure = pressure;
+        self.steady = pressure.map(|p| (self.steady.unwrap_or(p) * STEADY).max(p));
+        // Which way the stroke goes, for tips that follow it.
+        let over = if self.painted { over * radius } else { 0.0 };
+        let bend = paint::Bend::new((from, at), self.angle, over);
+        self.angle = bend.at(at);
+        // How the pen leans, as the stroke goes on screen (up on the
+        // texture is up in the UV Editor).
+        let on_screen = match self.place {
+            // A brush that doesn't turn lies across the view.
+            _ if settings.brush.form.turns == paint::Turns::Fixed => 0.0,
+            StrokePlace::Model { .. } => self.angle,
+            StrokePlace::Flat { .. } => -self.angle,
+        };
+        self.lean = tilt.map_or(Vec2::ZERO, |pen| pen.lean(on_screen));
+        let painted = match (&self.place, settings.tool) {
+            (_, PaintTool::Fill) => fill_at(self, settings, at),
+            // Blend seams and Shapes start none (decisions 0293 and 0350).
+            (_, PaintTool::Seams | PaintTool::Shapes) => false,
+            (StrokePlace::Model { .. }, PaintTool::Brush) if on_the_surface => {
+                let trail = harder.then(|| std::mem::take(&mut self.trail));
+                let laid = surface_dabs(self, settings, (from, at), (before, pressure));
+                if let Some(trail) = trail {
+                    self.trail = trail;
+                }
+                laid
+            }
+            (StrokePlace::Model { .. }, PaintTool::Brush) => {
+                model_dabs(self, settings, &spots, &bend)
+            }
+            (StrokePlace::Flat { .. }, PaintTool::Brush) => {
+                flat_dabs(self, settings, &spots, &bend)
+            }
+        };
+        self.painted |= painted;
+        self.to_give |= painted;
+    }
+
+    /// Lays the dabs found on the model that wait.
+    pub(super) fn lay_waiting(&mut self, settings: &BrushSettings) {
+        let spots: Vec<Laid> = std::mem::take(&mut self.waiting);
+        paint_spots(self, settings, &spots);
+    }
+}
 
 /// Where a stroke is, and how it got there.
 #[derive(Debug, Clone, Copy)]
@@ -157,12 +273,15 @@ impl Workbench {
     pub(super) fn continue_stroke(&mut self, at: Vec2) {
         let (reach, pressure) = (self.string(), self.pen().map(|p| p.pressure));
         let fills = self.attributes.brush.tool == PaintTool::Fill;
-        let Some(session) = self.brushing.session.as_mut() else {
-            return;
-        };
         if fills {
             return self.stroke_to(at);
         }
+        if self.holds_the_line(at, pressure) {
+            return;
+        }
+        let Some(session) = self.brushing.session.as_mut() else {
+            return;
+        };
         // Standing still and pressed harder: once more there.
         if session.follow.pointer == at {
             let brush = session.follow.brush;
@@ -267,115 +386,24 @@ impl Workbench {
     /// `pressure` there. On the model they are laid together when the
     /// frame's events are through ([`Self::give_stroke`]).
     fn stroke_on(&mut self, at: Vec2, pressure: Option<f32>) {
-        let mut settings = self.attributes.brush;
-        // Colour unticked: the realism channels only (no colour laid).
-        settings.brush.color = self.attributes.stroke_colour();
-        let tilt = self.pen();
-        let Some(session) = self.brushing.session.as_mut() else {
-            return;
-        };
-        settings.brush.grain = session.record.grain;
-        settings.brush.seed = session.record.seed;
-        settings.brush.form = session.record.form;
-        let from = session.last;
-        // Laid on the surface or the texture, dabs are spaced along it
-        // (decision 0333); seen from the camera, across the screen.
-        let on_the_surface = matches!(session.place, StrokePlace::Model { .. })
-            && settings.tool == PaintTool::Brush
-            && settings.brush.alignment != paint::Alignment::Camera;
-        let over = settings.brush.turns_over();
-        let (step, radius) = match &session.place {
-            // Flat, the brush's size is known up front (texture widths,
-            // shown `zoom` points a texture width).
-            StrokePlace::Flat {
-                zoom, units_per_uv, ..
-            } => {
-                let size = session.canvas.image().size() as f32;
-                let mut brush = settings.brush;
-                brush.radius = settings.flat_radius(*zoom, *units_per_uv, Some(size)) * zoom;
-                (brush.step(), brush.radius)
-            }
-            StrokePlace::Model { .. } => (
-                session.step.unwrap_or(settings.brush.step()),
-                settings.screen_radius(session.scale.0, session.scale.1),
-            ),
-        };
-        let harder = std::mem::take(&mut session.press_harder);
-        let before = if harder { pressure } else { session.pressure };
-        let spots: Vec<(Vec2, Option<f32>)> = if on_the_surface {
-            Vec::new()
-        } else if harder {
-            vec![(at, pressure)]
-        } else {
-            paint::stroke::dabs_along(from, at, step, &mut session.since)
-                .into_iter()
-                .map(|spot| {
-                    // The pressure along the way, between the last and now.
-                    let length = (at - from).length();
-                    let t = if length > 1e-6 {
-                        ((spot - from).length() / length).clamp(0.0, 1.0)
-                    } else {
-                        1.0
-                    };
-                    let along = super::on_the_model::pressure_along(before, pressure, t);
-                    (spot, along)
-                })
-                .collect()
-        };
-        session.last = at;
-        session.pressure = pressure;
-        // Which way the stroke goes, for tips that follow it.
-        let over = if session.painted { over * radius } else { 0.0 };
-        let bend = paint::Bend::new((from, at), session.angle, over);
-        session.angle = bend.at(at);
-        // How the pen leans, as the stroke goes on screen (up on the
-        // texture is up in the UV Editor).
-        let on_screen = match session.place {
-            // A brush that doesn't turn lies across the view.
-            _ if settings.brush.form.turns == paint::Turns::Fixed => 0.0,
-            StrokePlace::Model { .. } => session.angle,
-            StrokePlace::Flat { .. } => -session.angle,
-        };
-        session.lean = tilt.map_or(Vec2::ZERO, |pen| pen.lean(on_screen));
-        let painted = match (&session.place, settings.tool) {
-            (_, PaintTool::Fill) => fill_at(session, &settings, at),
-            // Blend seams never starts a stroke (decision 0293).
-            (_, PaintTool::Seams) => false,
-            (StrokePlace::Model { .. }, PaintTool::Brush) if on_the_surface => {
-                let trail = harder.then(|| std::mem::take(&mut session.trail));
-                let laid = surface_dabs(session, &settings, (from, at), (before, pressure));
-                if let Some(trail) = trail {
-                    session.trail = trail;
-                }
-                laid
-            }
-            (StrokePlace::Model { .. }, PaintTool::Brush) => {
-                model_dabs(session, &settings, &spots, &bend)
-            }
-            (StrokePlace::Flat { .. }, PaintTool::Brush) => {
-                flat_dabs(session, &settings, &spots, &bend)
-            }
-        };
-        session.painted |= painted;
-        session.to_give |= painted;
+        let settings = self.attributes.brush;
+        let pen = self.pen();
+        if let Some(session) = self.brushing.session.as_mut() {
+            session.go_on(&session.own_settings(settings), at, pressure, pen);
+        }
     }
 
     /// Lays the dabs that wait and gives the layer to the document, once
     /// for all a frame brought.
     pub(super) fn give_stroke(&mut self) {
-        let mut settings = self.attributes.brush;
-        settings.brush.color = self.attributes.stroke_colour();
+        let settings = self.attributes.brush;
         let Some(session) = self.brushing.session.as_mut() else {
             return;
         };
-        settings.brush.grain = session.record.grain;
-        settings.brush.seed = session.record.seed;
-        settings.brush.form = session.record.form;
         if !std::mem::take(&mut session.to_give) {
             return;
         }
-        let spots: Vec<Laid> = std::mem::take(&mut session.waiting);
-        paint_spots(session, &settings, &spots);
+        session.lay_waiting(&session.own_settings(settings));
         if session.kind == BrushKind::SeamBlend {
             let away = tr(NO_SEAM_UNDER_BRUSH);
             if !session.seam_under {

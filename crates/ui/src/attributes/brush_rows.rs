@@ -24,6 +24,8 @@ pub(crate) enum PaintTool {
     /// Blend seams (9, decision 0293): clicks mark seams for a Seam
     /// blend layer instead of painting.
     Seams,
+    /// Clean shapes, drawn and then laid ([decision 0350](../../../../docs/decisions/0350-clean-lines-and-shapes.md)).
+    Shapes,
 }
 
 /// What the brush paints on (decision 0205).
@@ -77,6 +79,8 @@ fn paint_on_row(ui: &mut Ui, settings: &mut BrushSettings, from_texture: &mut bo
 pub(crate) struct BrushSettings {
     /// The paint tool in use.
     pub(crate) tool: PaintTool,
+    /// The Shapes tool's settings.
+    pub(crate) shape: super::ShapeSettings,
     /// What the polygon fill tool fills.
     pub(crate) fill_by: paint::FillBy,
     /// The second colour, behind the first in the brush bar (decision
@@ -230,6 +234,7 @@ impl Default for BrushSettings {
     fn default() -> Self {
         Self {
             tool: PaintTool::Brush,
+            shape: super::ShapeSettings::default(),
             fill_by: paint::FillBy::Polygon,
             second_color: [40, 40, 40, 255],
             bucket: false,
@@ -555,6 +560,10 @@ impl AttributesPanel {
             self.seam_section(ui);
             return;
         }
+        if self.brush.tool == PaintTool::Shapes {
+            self.shape_section(ui);
+            return;
+        }
         if self.brush.tool == PaintTool::Fill {
             self.fill_section(ui);
         } else {
@@ -726,7 +735,7 @@ impl AttributesPanel {
 
     /// The Lays down section (decision 0228): the realism channels the
     /// brush lays down besides its colour.
-    fn lays_down(&mut self, ui: &mut Ui) {
+    pub(super) fn lays_down(&mut self, ui: &mut Ui) {
         let settings = &mut self.brush;
         fold(
             ui,
@@ -747,7 +756,7 @@ impl AttributesPanel {
 
     /// The Symmetry and trim section: mirror painting (also on the brush
     /// bar) and the trim sheet row.
-    fn symmetry_rows(&mut self, ui: &mut Ui) {
+    pub(super) fn symmetry_rows(&mut self, ui: &mut Ui) {
         let trim_rows = self.trim_rows;
         let settings = &mut self.brush;
         let aside = if settings.mirror_on {
@@ -1128,7 +1137,7 @@ impl AttributesPanel {
     }
 
     /// What the brush paints on, and a warning when it's too small.
-    fn target_lines(&self, ui: &mut Ui) {
+    pub(super) fn target_lines(&self, ui: &mut Ui) {
         let target = &self.brush_target;
         if !target.material.is_empty() {
             ui.label(
@@ -1263,7 +1272,11 @@ const BRUSH_KEYS: &[(&str, &str)] = &[
     ),
     (
         "Shift + click",
-        crate::text!("A straight line from the last stroke"),
+        crate::text!("A straight line from the last stroke: hold Shift to see it"),
+    ),
+    (
+        crate::text!("Ctrl + Shift + click"),
+        crate::text!("The same, kept level, upright or at 45°"),
     ),
     ("D", crate::text!("Smoothing on or off")),
     ("L", crate::text!("Mirror on or off")),
@@ -1281,7 +1294,7 @@ const FILL_KEYS: &[(&str, &str)] = &[
 ];
 
 /// The Keys section, closed to start with: each key and what it does.
-fn key_rows(ui: &mut Ui, keys: &[(&'static str, &'static str)]) {
+pub(super) fn key_rows(ui: &mut Ui, keys: &[(&'static str, &'static str)]) {
     fold(
         ui,
         "keys",

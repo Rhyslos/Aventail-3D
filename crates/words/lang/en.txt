@@ -257,6 +257,8 @@ A plain mesh: it has no settings, so its shape changes only by editing its point
 A point no polygon uses goes into the file for nothing and can confuse the baker. Fix deletes them.
 A polygon an edit changed counts as broken when it is stretched this many times more one way than the other (3× standard). Lower mends more.
 A polygon an edit changed counts as broken when its texture is this many times bigger or smaller than the polygons' around it (3× standard). Lower mends more.
+A polygon can have at most 512 corners.
+A polygon needs three corners at least.
 A polygon with no area has no direction, so it bakes as a black speck or a streak. Select them, then weld their points (M) or delete them.
 A project can hold {} boxes of your own; delete one first.
 A project can hold {} material graphs; delete one first.
@@ -288,6 +290,7 @@ A shape can't be scattered onto itself or onto a shape made from it, and groups 
 A shape can't be wrapped onto itself, or onto a shape made from it
 A shape can't cut itself
 A shape you draw yourself on its own canvas: a leaf, a blade, a rune. Open the canvas (double-click the box) and draw with the pen or start from a basic shape, cut pieces out, and mirror one half to make the other. It gives the shape as a sharp mask at any texture size, a rounded height (the shape puffed up by Puff, each piece as high as you set it), its outline, and its colours (each piece in its own colour, over black). Build an assembly from many pieces: a twig of linked leaves, say. Give a shape a jagged, serrated, wavy or torn edge, let every copy differ, and draw lines for veins. A shape crossing the texture's edge comes back on the other side, so it tiles. For alpha cards, set Layout to Leaf sheet: every leaf or twig is laid out apart on the texture, as large as they all fit, and the Mask is their opacity.
+A shape: move it, size it, turn it (Shapes tool)
 A simpler ball, drawn without the graphics card ({}).
 A small map of the whole graph in the canvas's corner, shown when the graph doesn't fit on screen: click or drag on it to go there
 A small map of the whole graph in the canvas's corner: on or off
@@ -300,6 +303,7 @@ A start: it sets the sliders, to go on from
 A starter graph's tags are fixed; open a copy, or keep one in your library, to tag it your way.
 A straight curve 1 m long, lying on the ground
 A straight line from the last stroke
+A straight line from the last stroke: hold Shift to see it
 A straight stroke (Stroke: Line)
 A strip grows flat: these rows shape your next extrude of polygons.
 A tab sleeps as soon as you use another: the least memory used, but coming back to a big project takes a moment while it wakes
@@ -1013,6 +1017,7 @@ Click a shape to sculpt it instead; nothing is sculpted
 Click a version in the list first
 Click an edit to open it in the Attributes panel. Right-click a layer or an edit for more.
 Click an object to choose what you paint; nothing is painted
+Click corner after corner; click the first again, or press Enter, to close it
 Click for a corner, drag for a curve; click the first point to close.
 Click for a sharp point, press and drag for a smooth bend. Enter or a right click finishes, Esc cancels, Backspace takes the last point back; click the first point to close the curve. Its sweep or lathe is set once it is made.
 Click its picture
@@ -1130,6 +1135,7 @@ Copies across the texture.
 Copies don't overlap: one that would is left out, so there may be fewer than Spacing asks for.
 Copies down the texture.
 Copies go on the whole surface, or only on polygons you choose: select them in the Polygons mode (press 3) and click Use selected
+Copies in a row
 Copies the sculpting on the + side of the first symmetry axis onto the − side, for a sculpt that drifted
 Copies the sculpting on the − side of the first symmetry axis onto the + side, for a sculpt that drifted
 Copy
@@ -1165,6 +1171,7 @@ Copy: select the objects to copy first.
 Copying from the place you set. Hold V and click to set another.
 Corner angle
 Corner radius
+Corners
 Corners rounded: radius {} (cut back where it doesn't fit). Change the radius under Round corners in the Attributes panel. Ctrl + Z takes it back.
 Couldn't add the game bevel: {}.
 Couldn't add the layer: {}.
@@ -1268,6 +1275,7 @@ Cross-section
 Ctrl
 Ctrl + I
 Ctrl + R
+Ctrl + Shift + click
 Ctrl + Z takes it back.
 Ctrl + click / Shift + click (the standard keys)
 Ctrl + click a curve to bend along: the shape selected first is bent
@@ -1482,6 +1490,8 @@ Drag anywhere in the viewport. Hold Shift for fine steps. Edges grow a flat stri
 Drag away from the selected edges or points to widen. Hold Shift for fine steps.
 Drag from a box's dot to another box's dot
 Drag from a dot and let go on empty canvas
+Drag from corner to corner: planks, panels, bands
+Drag from corner to corner: rivets, badges, rings
 Drag from one open edge to another. With two borders or two polygons selected, C bridges them at once.
 Drag into the surface for a groove, out of it for a ridge. Hold Shift for fine steps.
 Drag it in the Objects panel to change the order; right-click it there to duplicate it, bake it into the shape or remove it. Delete removes it.
@@ -1492,8 +1502,10 @@ Drag over edges to mark them as seams: on or off
 Drag over points to push the cage further out there; Ctrl + drag pulls it in. [ and ] change the size; Esc stops.
 Drag the UVs under the brush along with the mouse, most in the middle: for nudging a bulge or bending a piece into place
 Drag the paint along, like a finger through wet paint
+Drag the shape to move it, its handles to size and turn it. Enter lays it, Esc drops it.
 Drag the title to move the frame with everything inside; drag its edges to size it; double-click the title to rename it. Delete removes the frame, not its boxes.
 Drag to choose between few seams (pieces stretch more) and many (pieces lie flatter), and watch Suggest seams follow on the selected objects. Letting go keeps it; Ctrl + Z takes it back. It sets the corner angle and stretch budget in Settings → Seam suggestions.
+Drag to draw a shape: press, pull, let go.
 Drag to orbit the view
 Drag to pan the view
 Drag to see any moment of the animation; it plays on from there
@@ -1505,6 +1517,7 @@ Draw (1)
 Draw a curve point by point: click for a sharp corner, press and drag for a smooth bend; Enter or a right click finishes
 Draw a cut-out
 Draw a line
+Draw a rectangle, an ellipse, a polygon or a lasso, one or a row of them. It waits with handles round it until Enter lays it
 Draw a shape
 Draw an outline
 Draw brush
@@ -1529,6 +1542,8 @@ Draw it earlier, under the pieces below it
 Draw it later, over the pieces above it
 Draw one half; the other is mirrored. Drag the line to move it.
 Draw only when something changes: the least power; a screen with a variable refresh rate may flicker
+Draw round it freehand; letting go closes it
+Draw round what you want to paint, then let go.
 Draw steadily on every page: for a screen that flickers elsewhere too. Uses a little more power
 Draw steadily on the Paint page, where the most changes with each move of the mouse: stops the flicker some FreeSync and G-Sync screens show (the standard)
 Draw the cage over the selected object, in cyan
@@ -1537,7 +1552,9 @@ Draw the shape (double-click the box does the same)
 Draw the whole group earlier, under what is below it
 Draw the whole group later, over what is above it
 Draw, Clay strips, Inflate, Crease, Flatten, Grab, Snake hook
+Drawn
 Drawn on both sides of the mirror line
+Drop it
 Dry brush
 Duplicate
 Duplicate a paint layer
@@ -1601,6 +1618,7 @@ Edits
 Edits are kept apart from the shape's settings, so the settings stay editable: change them and the edits are made again on the new shape.
 Effects
 Elastic grab
+Ellipse
 Empty space below the objects
 Empty: right-click one of this project's boxes and keep it, or bring in a box file. Your library is there in every project.
 End
@@ -1620,6 +1638,7 @@ Enter: save · {}: don't save · Esc: cancel
 Enter: update now · Esc: open without updating
 Environment
 Erase
+Erase a shape
 Erase by filling
 Erase stroke
 Eraser
@@ -1634,6 +1653,7 @@ Even out light
 Even out the selected polygons' UVs, so a texture stretches less over them
 Even out the triangles of flat polygons, so there are fewer long thin ones. Bent polygons keep the cut along their fold.
 Even rows:
+Even sides
 Even spacing
 Even the UVs under the brush out, each pulled towards its neighbours: for smoothing out stretch or a crumpled patch
 Even thickness
@@ -1769,6 +1789,10 @@ Fill the layer
 Fill the layer (8)
 Fill the rims
 Fill with colour
+Filled
+Filled with the brush's colour
+Filled with the brush's colour, an outline drawn with the brush, or both, the outline in the second colour
+Filled with the brush's colour, its edge in the second colour
 Filling colour
 Filling roughness
 Fills
@@ -1882,7 +1906,9 @@ From end to end, the round ends included
 From high above at a slant, as in strategy and city games (12 m standard): the tops are seen most, the sides less
 From the bottom to the top of each separate part (pieces not joined to the rest), such as each plank of a crate made as one object
 From the front of the first step to the back of the last (along Y)
+From the middle
 From the middle to the centre of the ring's tube
+From the middle: it grows evenly round where you press. Even sides: a square or a circle
 From the model
 From the texture
 From top
@@ -2171,6 +2197,7 @@ How far in from an edge the stroke reaches, in centimetres.
 How far in from each edge the bevel reaches, in centimetres.
 How far in from each edge the two copies are blended, as a share of the texture: wider hides a strong change better, narrower keeps more of the picture as it was.
 How far in from its edge a stamp's height rounds up, as a share of the way to its middle: 0 is a flat step, 1 a dome.
+How far in from its edge the paint fades: 0% is clean, 100% fades all the way from the middle
 How far in from the edge the biggest chip bites, in centimetres.
 How far in from the edges it is worn: 0 is none.
 How far in from the outline the edge reaches, in centimetres.
@@ -2255,6 +2282,7 @@ How many flat steps from dark to light.
 How many flat tones from shade to light: 2 is light and shade.
 How many grain streaks run along a board: more is finer.
 How many hills fit across, when nothing is in By.
+How many in a row, evenly spaced: rivets, planks. Drag the last one to where the row ends. Ctrl + wheel changes it
 How many layers of ever smaller bumps sit on the big ones, each half the size and half the height of the last. 1 is the plainest.
 How many levels Steps holds at (2 blinks on and off).
 How many new loops are cut, spread evenly across the polygons
@@ -2392,6 +2420,7 @@ How rough the rust is: 1 is fully matt.
 How rough the streaks are.
 How rough the surface is: 0% is smooth and shiny (polished metal, wet paint, glass), 100% is rough and dull (chalk, cloth, old wood)
 How rough what shows through is, with nothing in Under.
+How round the corners are: 0% sharp, 100% as round as they go
 How shapes are drawn: shaded or wireframe, with or without edges
 How sharply the Subdivide modifier keeps these edges: 0 smooths them like any other, 1 keeps them fully sharp, 0.5 sharp for half the levels
 How sharply the pattern from each side of the object meets at corners: low blends them, high keeps each side clean
@@ -2461,6 +2490,7 @@ How wide each strut is. The joints are a little wider, to cover the struts' ends
 How wide one tooth is along the outline
 How wide the biggest copy is, in centimetres.
 How wide the biggest stamp is, in centimetres (its longer side).
+How wide the brush is that draws the edge
 How wide the circle is, across
 How wide the gap between the strips is, in centimetres (0: none).
 How wide the gaps are, as a share of a tile.
@@ -2716,6 +2746,7 @@ Laid
 Laid flat, the piece stretched more than its budget of {:.2}×, so it was slit here, from where it was squeezed most.
 Laid out as a leaf sheet: each group, and pieces touching, a card of its own. Layout, Puff and Outline are in Attributes.
 Largest size
+Lasso
 Lasso mask
 Lasso selection
 Last edit: {}
@@ -2730,6 +2761,7 @@ Lattice warp
 Lattice warp: drag the handles in the UV Editor to bend the UVs. Esc or Done puts it away.
 Lay every piece flat, by the unwrap settings
 Lay every selected piece out like the first one (the piece holding the lowest-numbered selected polygon), each where it was: for pieces made the same way, such as copies of a part. Pieces made differently are skipped.
+Lay it
 Lay out
 Lay out a second UV set called lightmap for Godot's baked lighting: cut along the seams and hard edges, every piece at its real size with its own pixels and room round it. Exported as UV2; the UVs you paint with stay as they are.
 Lay strips on them: UV → Lay out → Put on trim row.
@@ -2740,6 +2772,7 @@ Lay the pieces holding the selection (or whole objects) flat along their seams, 
 Lay the selected pieces straight along this row, filling its height, from its left end
 Lay the selected strips on a row of the trim sheet
 Lay the selection's UVs on from a shape placed round it: flat, a box, a cylinder or a ball, then move, turn and size it with W, R and S. Enter or Done keeps it; Esc cancels.
+Lay the shape that waits
 Lay the strips by their own heights
 Lay the strips on the project's rows
 Lay this colour. Untick it to change only the channels below (roughness, metal, glow, height), keeping the colours under it
@@ -2772,6 +2805,7 @@ Left drag
 Left drag from the surface
 Left drag from where it goes
 Left drag, let go
+Left drag, on it or its handles
 Left drag, with 9 pressed again
 Left to right
 Left to right (X)
@@ -3151,6 +3185,7 @@ More buttons above: turn the mouse wheel here
 More buttons below: turn the mouse wheel here
 More copies let you go further back after a crash. A heavy scene takes tens of MB per copy.
 More for this graph
+More or fewer copies in a row
 More pieces where the curve bends, one along a straight stretch
 More shapes
 More shapes (icosphere, torus, gear, stairs and the rest)
@@ -3609,6 +3644,7 @@ Padding
 Paint
 Paint (or any top layer) worn off the outer edges in chips, where things get knocked and handled, showing what is under it: bare metal to start with, or a whole material plugged into Under (wood under paint, stone under plaster). Plug the top material into Material. In the painter it follows the model's own edges; in the Material mode it shows on the stand-in of rounded bumps. Wear gives where it is worn; a shape in Only where keeps it there.
 Paint a picture laid over the views onto the model. Choose it at the top of the Paint tab
+Paint a shape
 Paint both sides of the model at once: on or off
 Paint brush
 Paint brush (1)
@@ -3634,6 +3670,7 @@ Paint preview
 Paint roughness, metal, glow and height besides the colour: on or off
 Paint seams: drag over edges of the selected objects to mark them as seams, Ctrl + drag to clear them. [ and ] change the brush's size; Esc goes back to selecting.
 Paint select
+Paint shape: {}
 Paint stroke
 Paint textures on the model and in the UV Editor
 Paint the bake cage at
@@ -3642,6 +3679,7 @@ Paint the cage
 Paint the cage: select the low-detail object first.
 Paint the other side of the object at the same time, reflected across its own axis through its pivot. L turns it on and off. In the UV Editor it flips left and right across the middle of the texture
 Paint the parts hidden behind others and facing away too
+Paint the shape that waits, as it is shown (Enter)
 Paint through
 Paint tools
 Paint tools in the left bar
@@ -3817,6 +3855,7 @@ Point at a shape (or a UV piece) and press P to take its colour.
 Point at an edge to see the loop; click to cut, or drag along the edge to slide it.
 Point at one for why and what to do. Show picks where it is; Fix mends it as one step Ctrl + Z can take back.
 Point at one for why. Select shows where it is; Fix mends it as one step Ctrl + Z can take back.
+Point at the model where the line should end.
 Point at the painting and press P to take its colour.
 Point made sharp: a corner. Double-click again for a smooth bend.
 Point made smooth: drag its handles to shape the bend. Double-click again for a sharp corner.
@@ -3833,6 +3872,8 @@ Polygon area
 Polygon centres
 Polygon fill
 Polygon fill (4)
+Polygon: {} corners.
+Polygon: {} corners. Click the first again or press Enter to close it; Backspace takes the last back, Esc drops it.
 Polygons
 Polygons folded over or squashed flat get no pixels of their own, so the bake smears or comes out back to front there. Fix unwraps their pieces.
 Polygons mode (3): select polygons, then Assign.
@@ -4433,11 +4474,13 @@ Shape canvas: edit a piece's points
 Shape canvas: finish a pen line without closing it
 Shape canvas: the mirror line on or off
 Shape canvas: the pen
+Shape dropped: nothing was painted.
 Shape list, from the last shape
 Shape list: 
 Shape {}
 Shapes
 Shapes and their materials always go out. Skeletons and animations will be listed here once the app has them, to leave out when you don't need them.
+Shapes are laid on the texture: choose Texture under Paint on, in the Paint tab.
 Share that paint
 Share that paint: it is called {} and shows the painting on it.
 Sharp
@@ -4955,6 +4998,7 @@ Take out of your alphas
 Take out of your pictures
 Take out unused paint
 Take paint away from what is clicked instead of filling it
+Take paint away in the shape instead of laying it
 Take paint off the chosen layer
 Take points, edges or polygons away
 Take the graph back from {}
@@ -4966,6 +5010,7 @@ Take the selected edges' creases away, so the Subdivide modifier smooths them
 Take the selected groups' contents out, and remove the groups
 Take the selected points' handles away: a corner
 Take the selected points, edges or polygons away but keep the surface closed: the polygons around them merge into one
+Take the shape that waits away; nothing is painted (Esc)
 Take their groups apart (Shift + G)
 Take this boolean away: the shape is whole again, and its cutters are ordinary shapes
 Take this colour out of the gradient
@@ -5066,6 +5111,7 @@ The brush follows the mouse on a string, for steadier lines: on or off
 The brush follows the mouse wherever it goes
 The brush follows the pointer on a string, so lines come out steadier and wobbles are left out. D turns it on and off; the number is how long the string is
 The brush follows the pointer on a string, so strokes come out steadier and wobbles are left out. D turns it on and off; the number is how long the string is
+The brush goes along its edge: its size, tip and hardness count
 The brush is smaller than a texture pixel here: its detail won't show. Make the brush bigger, or the texture size (UV → Texture) larger.
 The brush lays the colour you chose. A colour change over this layer shows it like this; hide that layer with its eye to see your paint as it is
 The brush's colour: click to choose another. P picks the colour under the mouse
@@ -5164,12 +5210,18 @@ The language the console line is written in
 The largest random size a copy gets
 The last export stopped: {}.
 The last of the palette's swatches used; past the palette's end means its last.
+The last stroke ended in the UV Editor: go on from it there, or click without Shift to begin here.
+The last stroke ended on the model: go on from it in the 3D view, or click without Shift to begin here.
+The last stroke ended on {}: a line can't go on to {}. Click without Shift to begin one there.
+The last stroke's end can't be seen from here. Turn the view until it shows, or click without Shift to begin a new line.
+The last stroke's object isn't shown any more. Click without Shift to begin a new line.
 The lattice cage bending this shape. Select it to change its divisions, and press 1 to move its points.
 The layer's mask: click to paint on it
 The least distance between two copies, from spot to spot: a copy that would stand closer is left out. 0 lets them overlap.
 The light parts alone, lighter or darker
 The lightest band's colour, multiplied over the colour.
 The lightmap Godot will bake, per object: 512 suits most props; bigger for large walls and floors
+The line would end off the model there.
 The lines between the points
 The lines shown: every 1 m, 50 cm or 10 cm, as the grid button is set.
 The lowest point of the box around it along each axis (its left, back or bottom)
@@ -5256,6 +5308,8 @@ The roughness of the smoothest parts: 0 is a mirror, 1 fully matt.
 The rows of a shared texture strips are laid on
 The rust's brightest colour, fresh orange.
 The rust's darkest colour, deep in a patch.
+The same line level, upright or at 45°
+The same, kept level, upright or at 45°
 The saved panel layout was incomplete, so the standard layout is used.
 The script couldn't start: the sandbox couldn't be made ({}).
 The script couldn't start: there was no room ({}).
@@ -5294,6 +5348,7 @@ The shape is still being made ready to sculpt: a moment.
 The shape is still being worked out: that starts by itself once it's done.
 The shape is used as a height: white parts high, black parts low.
 The shape itself
+The shape lies beside the model: move it onto it.
 The shape of level {} of its object, made by hand. The viewport shows it only while it is selected (edited), in the object's place; exports write it as that level.
 The shape of the brush's dabs. The shelf under the views holds ready-made brushes
 The shape this one is wrapped onto. It stays live: edit or move it and the wrapped shape follows. Hidden, it still counts.
@@ -5687,6 +5742,7 @@ Update the game live
 Update the variation {}
 Updates
 Uphill
+Upright
 Usage: {} [option | project]\n\nOptions:\n  --version   Show the name and version, then exit\n  --help      Show this text, then exit\n\nWith no option, the app window opens. Give a project file to open it\n(put -- before a file name that starts with -).\n
 Use
 Use as the layer's mask
@@ -5880,6 +5936,7 @@ Which of the shape's own axes it works along. Z, up, bends a standing shape over
 Which of the shape's own axes runs along the curve: its longest side, or X, Y or Z. The shape's start along it goes to the curve's start.
 Which of the shape's own axes the ring turns round. Z, up, lays it on the ground
 Which shape.
+Which shape. It waits with handles round it until you lay it with Enter: drag it to move it, its handles to size it, the round one above it to turn it
 Which swatch dark greys take: the palette's first (As listed), its last (Reversed), or the darkest or lightest swatch, whatever the palette's order.
 Which way each part faces: blue up, red and green sideways
 Which way is down: down the model in the painter (down the texture without a model), or always down the texture.
@@ -6412,6 +6469,7 @@ it goes through a link (a shortcut to somewhere else), which a script may not fo
 it has a brush stroke laid on the surface in a way this version doesn't know (made by a newer version?)
 it has a brush stroke of a kind this version doesn't know (made by a newer version?)
 it has a brush stroke with a tip this version doesn't know (made by a newer version?)
+it has a painted shape of a kind this version doesn't know (made by a newer version?)
 it has a polygon fill of a kind this version doesn't know (made by a newer version?)
 it has mesh layers but no mesh
 it has more boxes or frames than a graph may hold
@@ -6729,6 +6787,7 @@ shape primitive
 shape's place
 shape's size
 shape's turn
+shapes box square circle line plank rivet panel badge paint tool
 share
 sharp smooth smoothing
 sharp smoothing

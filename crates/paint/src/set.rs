@@ -109,6 +109,33 @@ pub struct FillRecord {
     pub by: crate::fill::FillBy,
 }
 
+/// A clean shape laid in a stroke, kept to be laid again as clean at any
+/// size ([decision 0350](../../../docs/decisions/0350-clean-lines-and-shapes.md)).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FigureRecord {
+    /// The shape, as it lies on its flat.
+    pub figure: crate::Figure,
+    /// The view it was laid through, in the shape's own space, its flat
+    /// being that view in screen points; `None` for one flat on the texture,
+    /// in texture widths, down from the top.
+    pub view: Option<crate::View>,
+}
+
+impl FigureRecord {
+    /// Whether its numbers are real and in range.
+    pub fn is_valid(&self) -> bool {
+        let sees = |v: &crate::View| {
+            v.view_projection.is_finite()
+                && v.size.is_finite()
+                && v.size.min_element() > 0.0
+                && v.size.max_element() <= 65_536.0
+                && v.eye.is_finite()
+                && v.forward.is_normalized()
+        };
+        self.figure.is_valid() && self.view.as_ref().is_none_or(sees)
+    }
+}
+
 /// One stroke as painted (decision 0179): the brush and its dabs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StrokeRecord {
@@ -126,6 +153,8 @@ pub struct StrokeRecord {
     pub dabs: Vec<DabRecord>,
     /// What the polygon fill tool filled, in order (decision 0182).
     pub fills: Vec<FillRecord>,
+    /// The clean shapes laid, in order, before any dabs.
+    pub figures: Vec<FigureRecord>,
     /// The brush's tip (decision 0185).
     pub tip: crate::tip::Tip,
     /// How its dabs were laid on the surface (decision 0217).
@@ -214,6 +243,7 @@ impl StrokeRecord {
             && self.grain.is_finite()
             && self.grain >= 0.0
             && self.form.is_valid()
+            && self.figures.iter().all(FigureRecord::is_valid)
             && self.dabs.iter().all(|d| {
                 d.at.is_finite()
                     && d.toward.is_finite()

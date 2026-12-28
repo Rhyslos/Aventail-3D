@@ -16,6 +16,7 @@
 use crate::attributes::MirrorAxis;
 use glam::{Mat4, Vec2};
 use paint::{BrushKind, DepthMap, PaintSurface, View};
+use std::sync::Arc;
 
 /// The other side of a stroke on the model.
 #[derive(Debug)]
@@ -25,22 +26,53 @@ pub(super) struct ModelMirror {
     /// The stroke's view reflected across the mirror's plane.
     pub(super) view: View,
     /// How deep the shape is, seen from the reflected view.
-    pub(super) depth: DepthMap,
+    pub(super) depth: Arc<DepthMap>,
 }
 
 impl ModelMirror {
     /// The other side of a stroke painted on `surface` (placed by
     /// `model`) through `view`, reflected across the object's `axis`.
-    pub(super) fn new(axis: MirrorAxis, surface: &PaintSurface, model: Mat4, view: &View) -> Self {
+    /// `reach` is the box of the view it may paint in. What was `before`
+    /// seen of the same is kept.
+    pub(super) fn new(
+        axis: MirrorAxis,
+        (surface, model): (&Arc<PaintSurface>, Mat4),
+        view: &View,
+        reach: (Vec2, Vec2),
+        before: &mut Option<OtherSide>,
+    ) -> Self {
         let reflect = axis.reflection();
         let view = reflected_view(view, model * reflect * model.inverse());
-        let depth = DepthMap::of(surface, model, &view);
+        let room = DepthMap::room_for(&view, reach);
+        let kept = before.take().filter(|b| {
+            b.view == view && b.room == room && b.model == model && Arc::ptr_eq(&b.surface, surface)
+        });
+        let kept = kept.unwrap_or_else(|| OtherSide {
+            view,
+            room,
+            surface: Arc::clone(surface),
+            model,
+            depth: Arc::new(DepthMap::reaching(surface, model, &view, &[], reach)),
+        });
+        let depth = Arc::clone(&kept.depth);
+        *before = Some(kept);
         Self {
             reflect,
             view,
             depth,
         }
     }
+}
+
+/// What a reflected view saw, kept for the next stroke from there: a shape
+/// tried out asks for it with every move of the mouse.
+#[derive(Debug)]
+pub(super) struct OtherSide {
+    view: View,
+    room: Vec2,
+    surface: Arc<PaintSurface>,
+    model: Mat4,
+    depth: Arc<DepthMap>,
 }
 
 /// `view` reflected by `world` (a reflection in world space, its own

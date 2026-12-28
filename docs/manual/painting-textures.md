@@ -115,6 +115,7 @@ Along the bottom left of the view, one row holds what the view and the brush nee
 
 - **Select**, **Move**, **Rotate** and **Scale** (`Q`, `W`, `R`, `S`): for a quick adjustment while texturing. With one of them chosen the brush steps aside: a click selects, and a drag moves, turns or sizes the selected objects with the gizmo, as when modelling. Pick a paint tool (or press `1` to `9`) to paint again.
 - **Paint brush**, **eraser**, **projection**, **polygon fill**, **smudge**, **blur**, **clone**: the brushes, each as its key does (below). Blur softens what is under it a little each pass.
+- **Shapes**: rectangles, ellipses, polygons and freehand shapes with clean edges. See [Clean shapes](#clean-shapes).
 - **Fill the layer** (`8`, the bucket): a click on the model fills the chosen layer with the colour, everywhere on that material, in one step. It's the quickest way to give a layer its base colour. Its settings in the **Paint** tab are its own: it always fills the whole layer, so there's no choice of polygon or UV piece (that's the polygon fill's, `4`).
 - **Blend seams** (`9`): clicks mark seams to blend instead of painting. See [Blending seams](#blending-seams).
 - **Pick a colour** (`P`, the eyedropper): the next click takes the colour under the mouse. (Pressing `P` with the mouse over the model picks at once.)
@@ -138,7 +139,10 @@ If you'd rather keep the view clear, **Edit → Settings → Interface → Paint
 | Blend seams: mark a seam / mark one more (on the model or in the UV Editor) | `9`, then click / `Shift` + click |
 | Pick the colour under the mouse | `P` (or the eyedropper button, then click) |
 | Select, move, rotate, scale (the brush steps aside) | `Q`, `W`, `R`, `S` |
-| Straight line from the last stroke | `Shift` + click |
+| Straight line from the last stroke (hold `Shift` to see it first) | `Shift` + click |
+| The same line level, upright or at 45° | `Ctrl` + `Shift` + click |
+| Lay the shape that waits / drop it (**Shapes** tool) | `Enter` / `Esc` |
+| More or fewer copies in a row (**Shapes** tool) | `Ctrl` + wheel |
 | Smoothing on and off | `D` |
 | Mirror painting on and off | `L` |
 | Brush smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
@@ -281,7 +285,54 @@ The line under them shows the pen's pressure as you paint, so you can see the ta
 
 **Leaning the pen:** set **Turns** to **With the pen** (Paint tab → **Tip**) and a flat brush or a picture points where your pen leans. With **Bristle** and **Dry brush**, lean a tablet pen well over to one side of the stroke: the bristles on that side press down, and those on the other lift off. Held as for writing, the pen paints as if upright. (It needs a tablet that tells how the pen leans.)
 
-**Straight lines:** paint a dot or a stroke, then hold `Shift` and click somewhere else: a straight line joins them. Keep holding the button to carry on from there.
+**Straight lines** with a pen go from as wide as you pressed at the last stroke's end to as wide as you press now. See [Straight lines](#straight-lines).
+
+## Straight lines
+
+Freehand lines wobble. For the edge of a plank, a scratch along a blade or a painted stripe, let the app draw the line between two places.
+
+1. Paint a dot or a stroke with any brush. Its end is where the line will begin.
+2. Hold `Shift` and move the mouse. The line shows **as the brush will paint it**, with a thin line to the mouse. Nothing is painted yet.
+3. Click to paint it. Keep `Shift` held and click again, and the next line goes on from there. Or keep the button down to carry on by hand.
+
+The end is kept as a place **on the model**. So you can turn, move or zoom the view, then hold `Shift` and go on from the same place. The line goes over the surface between the two, as you see them.
+
+**Level, upright or 45°:** hold `Ctrl + Shift` instead. The line then goes the nearest of those ways, and a word beside the mouse says which. They go by the **object**, not the screen: on a door you see from the side, an upright line runs along its planks. On a side that faces up or down they are called *Along* and *Across*. In the UV Editor they go by the texture.
+
+When a line can't be painted, nothing is, and the status bar says why: the last stroke's end is hidden from here, or the mouse is over another object or beside the model.
+
+A line with a very big brush on a 4K texture may show a moment after the mouse, and with a slightly rough edge until the mouse stands still. What you click is always the clean one.
+
+## Clean shapes
+
+Planks, panels, iron bands, rivets, badges and stripes have edges a hand can't draw evenly. The **Shapes** tool paints them for you, clean at any texture size.
+
+1. In Paint mode, click **Shapes** in the tool row, and choose which one at the top left of the view (or in the **Paint** tab):
+   - **Rectangle** and **Ellipse**: drag from corner to corner.
+   - **Polygon**: click its corners one by one. Click the first again, or press `Enter`, to close it. `Backspace` takes the last corner back.
+   - **Lasso**: draw round it freehand, and let go.
+2. The shape now **waits**, shown as the paint it will be. Drag it to move it, a square handle to size it, the round one above it to turn it. You can turn the view too: it stays where you put it.
+3. Press `Enter` (or **Lay it**) to paint it. `Esc` (or **Drop it**) takes it away.
+
+Laying it is one undo step.
+
+The **Paint** tab's settings change the shape that waits as well:
+
+| Setting | What it does |
+|---|---|
+| **Paint** | **Filled** with the brush's colour; its **Outline**, drawn with your brush, so its size, tip and hardness count; or **Both**: filled with the brush's colour, the outline in the second colour (the square behind the first). |
+| **Corners** | How round a rectangle's corners are. |
+| **Soft edge** | How far in from its edge the fill fades out. 0% is a clean edge. |
+| **From the middle** | The shape grows evenly round where you press. |
+| **Even sides** | A square or a circle. |
+| **Copies** | How many in a row, evenly spaced: rivets on a band, planks on a door. `Ctrl` + wheel changes it too. Drag the last one (the diamond) to where the row should end; after that, more copies lie closer instead of making the row longer. |
+| **Erase** | Takes paint away in the shape instead. |
+
+**On the model, a shape is cast from your view**, like a slide on a wall: what you see is where it lands, over edges and seams. So look straight at a wall before you draw a door on it. Seen aslant, a rectangle on the screen isn't a rectangle on the wall. In the **UV Editor** the shape lies flat on the texture.
+
+Shapes go where a stroke would: on the chosen layer or its mask, with the realism channels, mirrored when [mirror painting](#mirror-painting) is on. Only what you can see is painted, unless the brush's **Paint through** is on. They work on textures, not on [vertex colours](#vertex-colours).
+
+> **Try it:** a plank door. Draw one plank with **Both** and a darker second colour, set **Copies** to 5 and drag the last one to the door's other side. Two rectangles make the iron bands, a small ellipse with 6 copies their rivets.
 
 ## Mirror painting
 
@@ -822,7 +873,7 @@ Rename a material in **Attributes → Materials** as often as you like: its pain
 
 Painted textures follow the project's texture size: change it in **UV → Texture** and every texture set is made the new size, in the same undo step.
 
-The app keeps every brush stroke and polygon fill you make, so it can **paint them again at the new size**: a layer painted only with the brush (paint and eraser) and the polygon fill comes out crisp at any size. That makes a good way of working: block in colours on a small texture, then raise the size and add detail.
+The app keeps every brush stroke and polygon fill you make, so it can **paint them again at the new size**: a layer painted only with the brush (paint and eraser), [clean shapes](#clean-shapes) and the polygon fill comes out crisp at any size. That makes a good way of working: block in colours on a small texture, then raise the size and add detail.
 
 A painting of many strokes takes a while to paint again. That happens in the background: the right end of the status bar shows how far it is. **Stop** leaves the texture the size it was.
 
@@ -902,6 +953,8 @@ The app never takes paint out by itself.
 - **Problem:** a Colour change does nothing. **Why:** its sliders are in the middle, nothing is painted under it, or it's clipped to a layer that's hidden or empty. **Fix:** read the line above its settings, which says what it changes. The colour of a material without paint is in Attributes → Materials.
 - **Problem:** the status bar says *Nothing painted* and that a layer is hidden. **Why:** the brush would paint where you can't see it: the layer's eye (or its group's) is off, or only one other layer is shown. **Fix:** click its eye, or **Show all** under the list; or choose the layer you see.
 - **Problem:** the status bar says *Nothing changed: this layer has no paint there*. **Why:** its see-through part is locked, and the stroke met no paint. **Fix:** untick **Lock see-through part** in the layer's settings, or stroke over what is painted.
+- **Problem:** I hold `Shift` and no line shows. **Why:** there is no stroke to go on from yet, or its end can't be seen from here (the status bar then says so). **Fix:** paint a dot first, or turn the view until the end shows.
+- **Problem:** a rectangle is crooked when I turn the view. **Why:** shapes are cast from the view they were drawn in, and that view saw the wall aslant. **Fix:** undo, look straight at the wall (Front, Right or Top in the **3D** list), and draw it again; or draw it in the UV Editor.
 - **Problem:** the mirrored paint lands in the wrong place. **Why:** the object's pivot isn't on its middle line, or the axis is the wrong one. **Fix:** move the pivot to the middle ([Pivots](pivots.md)), or choose another axis beside **Mirror**.
 - **Problem:** painting feels slow on a big texture. **Why:** a very big brush on a 4K or larger texture reaches millions of pixels, and a computer with few cores shares the work out less. **Fix:** use a smaller brush for detail, or paint big areas with a fill layer or the polygon fill tool (`4`).
 - **Problem:** after an extrude, the new sides show the colour next to them. **Why:** new polygons pick up the nearest paint. **Fix:** paint over them; that's often what you'd want for the sides of a shape anyway.

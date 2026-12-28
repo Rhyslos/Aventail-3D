@@ -117,6 +117,11 @@ impl<T> Bounded<T> {
     pub fn new() -> Self {
         Self(Vec::new())
     }
+
+    /// Whether it holds nothing.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 impl<T> Deref for Bounded<T> {

@@ -32,9 +32,19 @@ pub(super) struct Hand {
 /// A stroke held back for a frame.
 #[derive(Debug, Clone)]
 struct Held {
-    line: bool,
+    press: Press,
     path: Vec<Pos2>,
     released: bool,
+}
+
+/// What a press begins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Press {
+    Stroke,
+    /// With Shift: a line from the last stroke's end.
+    Line,
+    /// With Ctrl too.
+    LockedLine,
 }
 
 /// What the pointer did, in order.
@@ -54,7 +64,7 @@ struct Tell<'a, P> {
 }
 
 impl<P> Tell<'_, P> {
-    fn begin(&mut self, hand: &mut Hand, line: bool, at: Pos2, pen: Option<PenState>) {
+    fn begin(&mut self, hand: &mut Hand, press: Press, at: Pos2, pen: Option<PenState>) {
         hand.pen = pen;
         hand.at = Some(at);
         hand.moved = false;
@@ -62,10 +72,10 @@ impl<P> Tell<'_, P> {
             self.out.push(BrushEvent::Pen(pen));
         }
         let at = (self.place)(at);
-        self.out.push(if line {
-            BrushEvent::Line(at)
-        } else {
-            BrushEvent::Begin(at)
+        self.out.push(match press {
+            Press::Stroke => BrushEvent::Begin(at),
+            Press::Line => BrushEvent::Line(at),
+            Press::LockedLine => BrushEvent::LockedLine(at),
         });
     }
 
@@ -146,6 +156,12 @@ impl BrushCapture {
     ) {
         let (ctrl, alt, shift) =
             ui.input(|i| (i.modifiers.command, i.modifiers.alt, i.modifiers.shift));
+        let locks = self.locked_lines && ctrl && shift;
+        let press = match shift {
+            _ if locks => Press::LockedLine,
+            true => Press::Line,
+            false => Press::Stroke,
+        };
         let tablet = Tablet::told(ui.ctx());
         let mut presses: VecDeque<Vec<PenState>> = tablet.presses().into();
         let mut tell = Tell { out, place };
@@ -177,7 +193,7 @@ impl BrushCapture {
             // The pen's pressure has come, or it was a mouse after all.
             let run = presses.pop_front();
             let pen = run.as_ref().and_then(|r| r.first().copied());
-            tell.begin(&mut self.hand, held.line, held.path[0], pen);
+            tell.begin(&mut self.hand, held.press, held.path[0], pen);
             for at in &held.path[1..] {
                 tell.go(&mut self.hand, *at, pen);
             }
@@ -218,7 +234,7 @@ impl BrushCapture {
                 }
                 Did::Moved(_) => {}
                 Did::Pressed(at) => {
-                    let mine = !self.painting && (!ctrl || self.ctrl_strokes) && !alt;
+                    let mine = !self.painting && (!ctrl || self.ctrl_strokes || locks) && !alt;
                     if !mine || !pressed_here(at) {
                         continue;
                     }
@@ -232,14 +248,14 @@ impl BrushCapture {
                     let pen = run.as_ref().and_then(|r| r.first().copied()).or(touch);
                     if pen.is_none() && tablet.now.is_some() {
                         self.hand.held = Some(Held {
-                            line: shift,
+                            press,
                             path: vec![at],
                             released: false,
                         });
                         ui.ctx().request_repaint();
                         continue;
                     }
-                    tell.begin(&mut self.hand, shift, at, pen);
+                    tell.begin(&mut self.hand, press, at, pen);
                     share = run.map(|run| Share::new(run, places(&did, i)));
                 }
                 Did::Released(at) if self.painting => {
@@ -313,7 +329,7 @@ fn by_touch(pressure: f32) -> PenState {
 impl Held {
     /// Told of as a mouse's.
     fn told<P>(self, hand: &mut Hand, tell: &mut Tell<'_, P>) {
-        tell.begin(hand, self.line, self.path[0], None);
+        tell.begin(hand, self.press, self.path[0], None);
         for at in &self.path[1..] {
             tell.go(hand, *at, None);
         }

@@ -23,6 +23,17 @@ The project lead asked for this to be faster, and said yes to all four changes b
 3. **The Windows build is made and published straight after a merge** (`release.yml`), while the checks run on `main` beside it.
 4. **The heavy-mesh check and full sets of pictures are made once a phase,** as [0033](0033-heavy-mesh-safeguard.md) says, not every round. A round still gets one or two pictures of the running app, and its manual page.
 
+Measured on GitHub, the first run of the split against the one before it, the same tests:
+
+| | Before | After |
+| --- | --- | --- |
+| The Windows tests, start to end | 46 min | 21 min (the longest part) |
+| Running the interface's 2,347 tests | 895 s | 143 s |
+| Running the files' 847 tests | 525 s | 62 s |
+| Running painting's 326 tests | 99 s | 18 s |
+
+About 14 to 16 of the 21 minutes were compiling with nothing kept from earlier runs; later runs start from what this one kept.
+
 ## Consequences
 
 - A mistake in a crate nobody meant to touch shows up on GitHub, some minutes later, instead of on the development machine.

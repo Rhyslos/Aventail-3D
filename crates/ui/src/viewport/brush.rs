@@ -28,6 +28,9 @@ pub(crate) enum BrushEvent<P = ViewPointer> {
     /// Shift + press: a straight line from where the last stroke ended
     /// to `pointer`, which then carries on as a stroke (decision 0184).
     Line(P),
+    /// Ctrl + Shift + press: the same line, kept level, upright or at 45
+    /// degrees; it ends there (decision 0350).
+    LockedLine(P),
     /// The stroke went on to `pointer`; to where it was, when a pen
     /// standing still pressed harder.
     Move(P),
@@ -48,6 +51,31 @@ pub(crate) enum BrushEvent<P = ViewPointer> {
         /// Turned by this many degrees, anticlockwise.
         turn: f32,
     },
+}
+
+impl<P> BrushEvent<P> {
+    /// The same with its place told as `place` has it.
+    pub(crate) fn at<Q>(self, place: impl Fn(P) -> Q) -> BrushEvent<Q> {
+        match self {
+            Self::Begin(p) => BrushEvent::Begin(place(p)),
+            Self::Line(p) => BrushEvent::Line(place(p)),
+            Self::LockedLine(p) => BrushEvent::LockedLine(place(p)),
+            Self::Move(p) => BrushEvent::Move(place(p)),
+            Self::Pen(pen) => BrushEvent::Pen(pen),
+            Self::End => BrushEvent::End,
+            Self::Adjust {
+                size,
+                hardness,
+                flow,
+                turn,
+            } => BrushEvent::Adjust {
+                size,
+                hardness,
+                flow,
+                turn,
+            },
+        }
+    }
 }
 
 /// Whether something lies over the view `response` is of at `at`: another
@@ -118,12 +146,20 @@ pub(crate) struct BrushCapture {
     /// Whether a Ctrl + left drag strokes (Sculpt mode inverts the brush
     /// with Ctrl, decision 0304) instead of changing the flow.
     ctrl_strokes: bool,
+    /// Whether Ctrl + Shift + press paints a locked line.
+    locked_lines: bool,
 }
 
 impl BrushCapture {
     /// Lets a Ctrl + left drag stroke (Sculpt mode) or change the flow.
     pub(crate) fn set_ctrl_strokes(&mut self, on: bool) {
         self.ctrl_strokes = on;
+    }
+
+    /// Whether Ctrl + Shift + press paints a locked line, instead of changing
+    /// the flow.
+    pub(crate) fn set_locked_lines(&mut self, on: bool) {
+        self.locked_lines = on;
     }
 
     /// The brush's shape, if it isn't round, and how far it is turned.
@@ -166,10 +202,11 @@ impl BrushCapture {
 
     /// Whether a Ctrl + drag is about to start (the view mustn't take it
     /// for navigating).
-    pub(crate) fn wants(ui: &Ui, response: &Response) -> bool {
-        ui.input(|i| i.modifiers.command)
-            && (response.drag_started_by(PointerButton::Secondary)
-                || response.drag_started_by(PointerButton::Primary))
+    pub(crate) fn wants(&self, ui: &Ui, response: &Response) -> bool {
+        let (ctrl, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
+        ctrl && (response.drag_started_by(PointerButton::Secondary)
+            || (response.drag_started_by(PointerButton::Primary)
+                && !(self.locked_lines && (shift || self.painting))))
     }
 
     /// Turns the mouse over `response` into brush events, with places
@@ -183,7 +220,7 @@ impl BrushCapture {
     ) {
         // Ctrl + drag: change the brush.
         let by_left = !response.drag_started_by(PointerButton::Secondary);
-        if Self::wants(ui, response)
+        if self.wants(ui, response)
             && self.adjusting.is_none()
             && !self.painting
             && !(self.ctrl_strokes && by_left)

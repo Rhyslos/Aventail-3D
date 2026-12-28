@@ -60,8 +60,14 @@ pub(crate) fn show(
     palettes: &[paint::palette::Palette],
     presets: &[crate::brush_bar::BrushPreset],
 ) {
-    let fill = attributes.brush.tool != PaintTool::Brush;
-    let shown: &[usize] = if fill { &[0] } else { &[0, 1, 2] };
+    // The numbers and switches are the brush's: for a brush, and for a
+    // shape drawn round with one.
+    let brushes = match attributes.brush.tool {
+        PaintTool::Brush => true,
+        PaintTool::Shapes => attributes.brush.shape.lays.outlines(),
+        PaintTool::Fill | PaintTool::Seams => false,
+    };
+    let shown: &[usize] = if brushes { &[0, 1, 2] } else { &[0] };
     floating(
         ctx,
         ("paint_bar", area, top, BAR_LABEL),
@@ -169,11 +175,14 @@ fn name_group(
     presets: &[crate::brush_bar::BrushPreset],
 ) {
     let seams = attributes.brush.tool == PaintTool::Seams;
+    let shapes = attributes.brush.tool == PaintTool::Shapes;
     let fill = attributes.brush.tool == PaintTool::Fill;
     if !seams && (fill || attributes.brush.brush.kind == BrushKind::Paint) {
         colour_squares(ui, attributes, palettes);
     }
-    if seams {
+    if shapes {
+        shape_group(ui, attributes, presets);
+    } else if seams {
         // Blend seams paints no colour of its own (decision 0293).
         ui.label(RichText::new(tr("Blend seams")).color(theme::TEXT))
             .on_hover_text(tr("The tool in use"));
@@ -187,6 +196,25 @@ fn name_group(
             .on_hover_text(tr("The tool in use"));
     } else {
         brush_list(ui, attributes, presets);
+    }
+}
+
+/// The Shapes tool: which shape, the brush of its outline, and while one
+/// waits the buttons that lay it and drop it.
+fn shape_group(
+    ui: &mut Ui,
+    attributes: &mut AttributesPanel,
+    presets: &[crate::brush_bar::BrushPreset],
+) {
+    use crate::attributes::shape_rows::{kind_buttons, waiting_buttons};
+    ui.scope(|ui| kind_buttons(ui, &mut attributes.brush.shape.kind));
+    if attributes.brush.shape.lays.outlines() {
+        brush_list(ui, attributes, presets);
+    }
+    if attributes.shape_waits
+        && let Some(asked) = waiting_buttons(ui)
+    {
+        attributes.shape_asked = Some(asked);
     }
 }
 

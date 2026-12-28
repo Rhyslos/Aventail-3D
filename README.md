@@ -503,6 +503,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-28 | Texture painter overhaul, milestone 8: **clean lines and shapes**: a straight line seen as paint before the click, also after the view was turned, or kept level, upright or at 45 degrees; rectangles, ellipses, polygons and freehand shapes, filled, outlined or both, one or a row, waiting with handles until Enter ([decision 0350](docs/decisions/0350-clean-lines-and-shapes.md)) |
 | 2026-12-27 | Texture painter overhaul, milestone 7: **better brushes**: flat and square brushes, turned with Ctrl + left drag or by the stroke or the pen; pictures as tips, shared with sculpting; dabs that vary in size, angle, place, strength and colour; grain as a setting; 14 ready brushes for hand painting, each card a true stroke ([decision 0349](docs/decisions/0349-better-brushes.md)) |
 | 2026-12-27 | Texture painter overhaul, milestone 6: **colours changed at the end**: Colour change layers, over everything or one layer, with sliders, one colour into another with its shades, a run of colours from dark to light and ready looks; the paint itself never changes ([decision 0348](docs/decisions/0348-colour-change-layers.md)) |
 | 2026-12-27 | Texture painter overhaul, milestone 5: **Unwrap History** in place of layout snapshots: versions of the unwrap and its painting, kept by themselves before each big change, seen side by side or on top of each other, gone back to with today's paint or the old one; the status bar says what paint couldn't be kept |

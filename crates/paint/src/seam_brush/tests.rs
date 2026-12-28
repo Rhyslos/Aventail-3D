@@ -431,6 +431,7 @@ fn a_seam_blend_stroke_resizes_its_layer_as_a_picture() {
         through: false,
         dabs: vec![DabRecord::flat(Vec2::splat(0.5), 0.1, 1.0)],
         fills: Vec::new(),
+        figures: Vec::new(),
         tip: crate::tip::Tip::Round,
         alignment: crate::brush::Alignment::Camera,
         grain: 0.0,

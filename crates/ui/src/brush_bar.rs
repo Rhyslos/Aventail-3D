@@ -219,7 +219,13 @@ impl BrushPreset {
         if let Some(alignment) = self.alignment.and_then(paint::Alignment::from_index) {
             settings.brush.alignment = alignment;
         }
-        settings.tool = crate::attributes::PaintTool::Brush;
+        // (Taken up while shapes are outlined, it draws their outline.)
+        let outlines = settings.tool == crate::attributes::PaintTool::Shapes
+            && settings.shape.lays.outlines()
+            && matches!(settings.brush.kind, BrushKind::Paint | BrushKind::Erase);
+        if !outlines {
+            settings.tool = crate::attributes::PaintTool::Brush;
+        }
         settings.brush = settings.brush.clamped();
     }
 

@@ -2,7 +2,7 @@
 //! [0224](../../../docs/decisions/0224-paint-tool-row.md)): in Paint mode, a floating row right after the
 //! view's controls, with select, move, rotate and scale (adjustments while
 //! texturing), then the paint brush, the eraser, projection, polygon fill,
-//! smudge, blur, clone, the bucket, Blend seams (decision 0293) and the
+//! shapes (decision 0350), smudge, blur, clone, the bucket, Blend seams (decision 0293) and the
 //! colour picker. The keys 1 to 9 and P choose the same paint tools; Q,
 //! W, R and S the others.
 
@@ -59,6 +59,8 @@ pub(crate) enum PaintToolButton {
     Projection,
     /// Polygon fill (4).
     PolygonFill,
+    /// Clean shapes: rectangle, ellipse, polygon and lasso.
+    Shapes,
     /// Smudge (5).
     Smudge,
     /// Clone (6).
@@ -75,7 +77,7 @@ pub(crate) enum PaintToolButton {
 
 impl PaintToolButton {
     /// Every tool, in the row's order.
-    pub(crate) const ALL: [PaintToolButton; 14] = [
+    pub(crate) const ALL: [PaintToolButton; 15] = [
         Self::Select,
         Self::Move,
         Self::Rotate,
@@ -84,6 +86,7 @@ impl PaintToolButton {
         Self::Eraser,
         Self::Projection,
         Self::PolygonFill,
+        Self::Shapes,
         Self::Smudge,
         Self::Blur,
         Self::Clone,
@@ -103,6 +106,7 @@ impl PaintToolButton {
             Self::Eraser => tr("Eraser (2)"),
             Self::Projection => tr("Projection (3)"),
             Self::PolygonFill => tr("Polygon fill (4)"),
+            Self::Shapes => tr("Shapes"),
             Self::Smudge => tr("Smudge (5)"),
             Self::Clone => tr("Clone (6)"),
             Self::Blur => tr("Blur (7)"),
@@ -140,6 +144,10 @@ impl PaintToolButton {
                 "Click polygons to fill them with the colour: one at a time, their UV piece or \
                  their whole material",
             ),
+            Self::Shapes => tr(
+                "Draw a rectangle, an ellipse, a polygon or a lasso, one or a row of them. It waits \
+                 with handles round it until Enter lays it",
+            ),
             Self::Smudge => tr("Drag the paint along, like a finger through wet paint"),
             Self::Clone => {
                 tr("Copy paint from one place to another: hold V and click where to copy from")
@@ -157,6 +165,7 @@ impl PaintToolButton {
             Self::Eraser => Icon::PaintEraser,
             Self::Projection => Icon::PaintProjection,
             Self::PolygonFill => Icon::PaintPolygonFill,
+            Self::Shapes => Icon::PaintShapes,
             Self::Smudge => Icon::PaintSmudge,
             Self::Clone => Icon::PaintClone,
             Self::Blur => Icon::PaintBlur,
@@ -180,6 +189,7 @@ impl PaintToolButton {
             Self::PolygonFill => fill && !settings.bucket,
             Self::Seams => painting && settings.tool == PaintTool::Seams,
             Self::Bucket => fill && settings.bucket,
+            Self::Shapes => painting && settings.tool == PaintTool::Shapes,
             Self::Brush => brush && settings.brush.kind == BrushKind::Paint,
             Self::Eraser => brush && settings.brush.kind == BrushKind::Erase,
             Self::Projection => brush && settings.brush.kind == BrushKind::Projection,
@@ -221,6 +231,10 @@ impl PaintToolButton {
             }
             Self::Bucket => {
                 settings.choose_bucket();
+                return;
+            }
+            Self::Shapes => {
+                settings.choose_shapes(None);
                 return;
             }
             Self::Seams => {
