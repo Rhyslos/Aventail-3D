@@ -18,7 +18,7 @@ use super::brushing_tests::painting;
 use super::heavy_check::{H, Report, on_screen, pointer, step};
 use egui::Modifiers;
 use egui_kittest::kittest::Queryable;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use paint::{Image, TextureSet};
 use std::sync::Arc;
 
@@ -832,3 +832,232 @@ const WAITING: usize = 4;
 const PICTURE_MS: [u64; 3] = [500, 250, 50];
 /// And leaves of 60 points scattered wide, for the same reason.
 const SCATTER_MS: [u64; 3] = [250, 200, 50];
+
+/// How long a frame may take while a line or a shape follows the pointer:
+/// as with a small brush, and, as big as the model, as with a big one.
+const SHOWN_MS: [u64; 2] = [50, 150];
+
+/// How long the paint of a line may take on its own thread while the
+/// pointer moves, and how long until the true one is there once it stands
+/// still: 40 points wide and 200. (Measured on two cores: 77 and 229 ms, 335
+/// and 611 on the cube; 184 and 443, 510 and 898 on the ball.)
+const LINE_MS: [(u64, u64); 2] = [(300, 700), (800, 1400)];
+
+/// Lines and shapes shown before they are painted, and laid, on a big
+/// painting (decision 0350): on the cube, and on a ball of 200 000 triangles.
+/// Prints a table for each and fails if a target is missed.
+#[test]
+#[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
+fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
+    use crate::attributes::{PaintTool, ShapeKind, ShapeLays};
+    let number = |name: &str, standard: usize| {
+        let read = std::env::var(name).ok().and_then(|v| v.parse().ok());
+        read.unwrap_or(standard)
+    };
+    let size = number("HEAVY_TEXTURE", 4096) as u32;
+    let layers = number("HEAVY_LAYERS", 20);
+    let mut fine = true;
+    for ball in [false, true] {
+        let mut report = Report::default();
+        let mut harness = painting();
+        let cube = harness.state().workbench.document().scene().walk()[0].0;
+        (harness.state_mut().workbench.drawing).mix_as_the_app_does();
+        harness.state_mut().workbench.brushing.trial.as_the_app_does = true;
+        {
+            let doc = harness.state_mut().workbench.document_mut();
+            let mut texture = doc.scene().texture();
+            texture.size = size;
+            doc.execute(scene::Command::SetTexture(texture)).unwrap();
+            if ball {
+                doc.set_selection([cube]);
+                let shape = mesh::Primitive::Sphere(mesh::SphereParams {
+                    radius: 50.0,
+                    sides: 448,
+                    rings: 224,
+                });
+                doc.execute(scene::Command::Delete(vec![cube])).unwrap();
+                doc.execute(scene::Command::Create(scene::ObjectKind::Primitive(shape)))
+                    .unwrap();
+            }
+            let id = doc.scene().walk()[0].0;
+            doc.set_selection([id]);
+            doc.execute(scene::Command::SetTextureSet {
+                material: "Default".into(),
+                set: Some(worked_set(size, layers)),
+            })
+            .unwrap();
+        }
+        let settle = |h: &mut H| {
+            step(h);
+            for _ in 0..400 {
+                if !h.state().workbench.drawing.busy() && !h.state().workbench.brushing.trial.busy()
+                {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                step(h);
+            }
+            step(h);
+        };
+        settle(&mut harness);
+        // On the front of either: half a metre up, 40 cm to each side.
+        let deep = if ball { 0.0 } else { -50.0 };
+        let middle = on_screen(&harness, Vec3::new(0.0, deep, 50.0));
+        let side = on_screen(&harness, Vec3::new(38.0, deep, 50.0));
+        let far = (side - middle).length();
+        let at = |x: f32, y: f32| middle + egui::vec2(x, y) * far;
+        let click = |h: &mut H, p: egui::Pos2, keys: Modifiers| {
+            pointer(h, p, None, keys);
+            step(h);
+            pointer(h, p, Some(true), keys);
+            step(h);
+            pointer(h, p, Some(false), keys);
+            settle(h);
+        };
+        // (Once for the shape's own preparations, not timed here.)
+        harness.state_mut().workbench.attributes.brush.brush.radius = 20.0;
+        click(&mut harness, at(-0.9, 0.0), Modifiers::NONE);
+        click(&mut harness, at(-0.9, 0.0), Modifiers::NONE);
+        for ((radius, limits), what) in [
+            (
+                (20.0, LINE_MS[0]),
+                [
+                    "Shift held, a line of 20 points shown (each frame)",
+                    "From the pointer standing still to its line seen",
+                    "Click: it is painted",
+                ],
+            ),
+            (
+                (100.0, LINE_MS[1]),
+                [
+                    "The same with 100 points (each frame)",
+                    "From the pointer standing still to its line seen",
+                    "Click: it is painted",
+                ],
+            ),
+        ] {
+            harness.state_mut().workbench.attributes.brush.brush.radius = radius;
+            let to = |i: usize| at(0.9, (i as f32 * 0.35).sin() * 0.6);
+            harness.event(egui::Event::ModifiersChanged(Modifiers::SHIFT));
+            pointer(&mut harness, to(0), None, Modifiers::SHIFT);
+            settle(&mut harness);
+            report.frames(&mut harness, what[0], SHOWN_MS[0], 30, |h, i| {
+                pointer(h, to(i), None, Modifiers::SHIFT);
+            });
+            let stood = std::time::Instant::now();
+            loop {
+                let trial = &harness.state().workbench.brushing.trial;
+                if trial.is_shown() && !trial.busy() {
+                    break;
+                }
+                assert!(stood.elapsed().as_secs() < 60, "{}: never seen", what[0]);
+                step(&mut harness);
+            }
+            let took = stood.elapsed();
+            let trial = &harness.state().workbench.brushing.trial;
+            report.record(
+                "Painting it while the pointer moves",
+                trial.rough_took,
+                limits.0,
+            );
+            report.record(what[1], took, limits.1);
+            settle(&mut harness);
+            report.frames(&mut harness, what[2], 500, 2, |h, i| {
+                pointer(h, to(29), Some(i == 0), Modifiers::SHIFT);
+            });
+            harness.event(egui::Event::ModifiersChanged(Modifiers::NONE));
+            pointer(&mut harness, at(-0.9, 0.0), None, Modifiers::NONE);
+            settle(&mut harness);
+        }
+        let undo = |h: &mut H, report: &mut Report| {
+            report.frames(h, "Undo it", 150, 1, |h, _| {
+                h.state_mut().workbench.document_mut().undo();
+            });
+        };
+        undo(&mut harness, &mut report);
+        settle(&mut harness);
+        for (kind, lays, reach, what) in [
+            (
+                ShapeKind::Rectangle,
+                ShapeLays::Filled,
+                0.4,
+                [
+                    "A rectangle a third as wide drawn (each frame)",
+                    "Turned and moved (each frame)",
+                    "Enter: it is laid",
+                ],
+            ),
+            (
+                ShapeKind::Ellipse,
+                ShapeLays::Filled,
+                1.4,
+                [
+                    "An ellipse as big as the model drawn (each frame)",
+                    "Turned and moved (each frame)",
+                    "Enter: it is laid",
+                ],
+            ),
+            (
+                ShapeKind::Rectangle,
+                ShapeLays::Both,
+                1.0,
+                [
+                    "A big one with its outline drawn (each frame)",
+                    "Turned and moved (each frame)",
+                    "Enter: it is laid",
+                ],
+            ),
+        ] {
+            let brush = &mut harness.state_mut().workbench.attributes.brush;
+            brush.choose_shapes(Some(kind));
+            brush.shape.lays = lays;
+            let shown = SHOWN_MS[usize::from(reach >= 1.0)];
+            brush.brush.radius = 12.0;
+            pointer(&mut harness, at(-reach, -reach), None, Modifiers::NONE);
+            settle(&mut harness);
+            pointer(
+                &mut harness,
+                at(-reach, -reach),
+                Some(true),
+                Modifiers::NONE,
+            );
+            step(&mut harness);
+            report.frames(&mut harness, what[0], shown, 30, |h, i| {
+                let t = (i + 1) as f32 / 30.0;
+                let to = -reach + 2.0 * reach * t;
+                pointer(h, at(to, to), None, Modifiers::NONE);
+            });
+            pointer(&mut harness, at(reach, reach), Some(false), Modifiers::NONE);
+            settle(&mut harness);
+            pointer(&mut harness, middle, None, Modifiers::NONE);
+            step(&mut harness);
+            pointer(&mut harness, middle, Some(true), Modifiers::NONE);
+            step(&mut harness);
+            report.frames(&mut harness, what[1], shown, 30, |h, i| {
+                let by = Vec2::from_angle(i as f32 * 0.3) * 0.1;
+                pointer(h, at(by.x, by.y), None, Modifiers::NONE);
+            });
+            pointer(&mut harness, middle, Some(false), Modifiers::NONE);
+            step(&mut harness);
+            // At once, whether its paint is ready or not.
+            report.frames(&mut harness, what[2], 500, 1, |h, _| {
+                h.key_press(egui::Key::Enter);
+            });
+            let waits = harness.state().workbench.brushing.shaping.waits();
+            assert!(!waits, "{}", what[2]);
+            settle(&mut harness);
+            undo(&mut harness, &mut report);
+            settle(&mut harness);
+        }
+        harness.state_mut().workbench.attributes.brush.tool = PaintTool::Brush;
+        fine &= report.print_titled(&format!(
+            "Lines and shapes: a {size} px painting of {layers} layers, on {}",
+            if ball {
+                "a ball of 200 000 triangles"
+            } else {
+                "the cube"
+            }
+        ));
+    }
+    assert!(fine, "some steps missed their targets (marked SLOW)");
+}

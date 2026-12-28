@@ -1270,6 +1270,7 @@ impl Workbench {
         self.note_curve_modes();
         // What the brush did shows in this frame's views (decision 0337).
         self.paint_before_the_views(ui);
+        self.try_paint_out(ui);
         let editing = components::kind_for(self.mode);
         self.prepare_sculpt(ui.ctx());
         self.show_layer_alone();
@@ -2052,6 +2053,8 @@ mod uv_sets;
 mod uv_sets_tests;
 mod uv_texture;
 pub use recipes::AppRecipe;
+#[cfg(test)]
+mod line_tests;
 mod seam_preferences;
 mod seam_tools;
 #[cfg(test)]
@@ -2059,6 +2062,8 @@ mod seam_tools_tests;
 mod seams;
 #[cfg(test)]
 mod seams_tests;
+#[cfg(test)]
+mod shape_tests;
 mod shared_paint;
 #[cfg(test)]
 mod shared_paint_tests;

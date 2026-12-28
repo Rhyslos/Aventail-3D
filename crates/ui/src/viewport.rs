@@ -238,6 +238,8 @@ pub struct ViewportPanel {
     /// The paint brush's ring where it lies on the surface under the mouse
     /// (decision 0333); none draws the brush as a circle.
     paint_ring: Option<PaintRing>,
+    /// A line or shape that isn't painted yet (decision 0350).
+    sketch: Option<crate::shape_handles::Sketch>,
     /// The sculpt brush's circles on the surface (decision 0310): its own
     /// and the copies symmetry makes. Empty draws the brush flat on the
     /// view.
@@ -302,6 +304,7 @@ impl Default for ViewportPanel {
             stencil: None,
             mirror_mark: None,
             paint_ring: None,
+            sketch: None,
             sculpt_circles: Vec::new(),
             mask_outline: None,
             voxel_grid: None,
@@ -416,6 +419,22 @@ impl ViewportPanel {
     /// if it rests there and nothing is being navigated.
     pub(crate) fn pointer(&self) -> Option<ViewPointer> {
         self.pointer
+    }
+
+    /// The mouse over the view it was over when last drawn, where it is now:
+    /// for what is to show at once ([decision 0350](../../../docs/decisions/0350-clean-lines-and-shapes.md)).
+    pub(crate) fn pointer_now(&self, ui: &Ui) -> Option<ViewPointer> {
+        let before = self.pointer?;
+        let now = ui.input(|i| i.pointer.latest_pos());
+        let moved = now.and_then(|at| {
+            let (_, _, rect) = self.bodies.iter().find(|(_, _, r)| r.contains(at))?;
+            let size = glam::Vec2::new(rect.width(), rect.height());
+            (size == before.size).then(|| at - rect.min)
+        });
+        Some(ViewPointer {
+            at: moved.map_or(before.at, |at| glam::Vec2::new(at.x, at.y)),
+            ..before
+        })
     }
 
     /// The Display menu's paint previews, for command search's window.
@@ -721,6 +740,22 @@ impl ViewportPanel {
         self.paint_ring = ring;
     }
 
+    /// Draws `sketch` over the views, or nothing (decision 0350).
+    pub(crate) fn set_sketch(&mut self, sketch: Option<crate::shape_handles::Sketch>) {
+        self.sketch = sketch;
+    }
+
+    /// Whether Ctrl + Shift + press paints a locked line.
+    pub(crate) fn set_locked_lines(&mut self, on: bool) {
+        self.brush.set_locked_lines(on);
+    }
+
+    /// The line or shape drawn over the views.
+    #[cfg(test)]
+    pub(crate) fn sketch(&self) -> Option<&crate::shape_handles::Sketch> {
+        self.sketch.as_ref()
+    }
+
     /// The paint brush's ring on the surface.
     #[cfg(test)]
     pub(crate) fn paint_ring(&self) -> Option<&PaintRing> {
@@ -906,7 +941,7 @@ impl ViewportPanel {
                 .filter(|g| matches!(g.tool, tools::GizmoTool::Move | tools::GizmoTool::All));
             // Ctrl + drag changes the paint brush instead of navigating.
             let brush_drag = self.paint_brush.is_some()
-                && (self.brush.adjusting() || brush::BrushCapture::wants(ui, &response));
+                && (self.brush.adjusting() || self.brush.wants(ui, &response));
             if !brush_drag {
                 self.views[slot].navigate(
                     ui,
@@ -1119,6 +1154,17 @@ impl ViewportPanel {
                         );
                     }
                 }
+            }
+            if let Some(sketch) = &self.sketch {
+                let camera = *self.views[slot].camera();
+                let size = glam::Vec2::new(rect.width(), rect.height());
+                sketch.paint(ui.painter(), rect, |place| match place {
+                    crate::shape_handles::Shown::World(at) => {
+                        let at = camera.project(at, size)?;
+                        Some(rect.min + egui::vec2(at.x, at.y))
+                    }
+                    crate::shape_handles::Shown::Uv(_) => None,
+                });
             }
             if let Some((points, is_box)) = &self.mask_outline
                 && response.hover_pos().is_some()

@@ -67,6 +67,9 @@ pub(crate) struct StrokeV65 {
     /// ones from before, and for strokes with nothing of that.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) form: Option<super::v122::StrokeFormV122>,
+    /// The clean shapes it laid (version 123): none in files from before.
+    #[serde(default = "Bounded::new", skip_serializing_if = "Bounded::is_empty")]
+    pub(crate) figures: Bounded<super::v123::FigureV123>,
 }
 
 /// The strokes to store for a layer.
@@ -100,6 +103,7 @@ pub(crate) fn strokes_of(strokes: &[Arc<StrokeRecord>]) -> Bounded<StrokeV65> {
             fine: super::v118::FineV118::of(s),
             locked: s.locked,
             form: super::v122::form_of(s),
+            figures: super::v123::figures_of(s),
             strengths: if s.dabs.iter().all(|d| d.strength == 1.0) {
                 Bounded::new()
             } else {
@@ -175,6 +179,7 @@ pub(crate) fn strokes_from(
             seed: fine.seed,
             form,
             picture,
+            figures: super::v123::figures_from(s.figures)?,
             locked: s.locked,
             kind,
             color: s.color,

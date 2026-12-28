@@ -184,6 +184,10 @@ impl Workbench {
         if !delete && !dissolve {
             return;
         }
+        // A shape that waits, or a corner of one, before a layer.
+        if self.mode == Mode::Paint && self.take_back_of_shape() {
+            return;
+        }
         match self.mode {
             Mode::Material => {
                 self.material
@@ -243,6 +247,8 @@ impl Workbench {
                 DocRequest::Undo | DocRequest::Redo if self.document.is_held() => Some(
                     crate::trf!("Can't undo or redo now: {}.", scene::SceneError::Held),
                 ),
+                // What isn't painted yet is the newest there is.
+                DocRequest::Undo if self.take_back_of_shape() => continue,
                 DocRequest::Undo => Some(match self.undo_newest() {
                     Ok(Some(what)) => crate::trf!("Undone: {}.", what),
                     Ok(None) => tr("Nothing to undo.").into(),

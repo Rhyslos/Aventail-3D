@@ -47,6 +47,7 @@ mod v12;
 mod v120;
 mod v121;
 pub(crate) mod v122;
+pub(crate) mod v123;
 mod v13;
 mod v14;
 mod v15;
@@ -389,7 +390,10 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 ///
 /// Version 122 (decision 0349) is version 121 with how a stroke's dabs were
 /// shaped, lay and varied, and the pictures its tip was (see `v122`).
-pub const FORMAT_VERSION: u32 = 122;
+///
+/// Version 123 (decision 0350) is version 122 with the clean shapes a
+/// stroke laid (see `v123`).
+pub const FORMAT_VERSION: u32 = 123;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -1409,6 +1413,8 @@ mod v120_tests;
 mod v121_tests;
 #[cfg(test)]
 mod v122_tests;
+#[cfg(test)]
+mod v123_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

@@ -387,6 +387,7 @@ impl Workbench {
             .map(|(m, kind, _, bake)| (m.clone(), *kind, opacity.to_bits(), *bake));
         if made != self.bakes.guides_made {
             self.bakes.guides.revision += 1;
+            self.bakes.guides.maps += 1;
             self.bakes.guides.by_material.clear();
             if let Some((material, kind, image, _)) = &shown {
                 self.bakes.guides.by_material.insert(

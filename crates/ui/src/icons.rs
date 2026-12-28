@@ -359,6 +359,16 @@ pub enum Icon {
     /// Blend seams: two pieces meeting at a seam, blended across it
     /// (decision 0293).
     PaintSeams,
+    /// A paint tool: clean shapes.
+    PaintShapes,
+    /// The shapes it draws.
+    PaintRectangle,
+    /// An ellipse.
+    PaintEllipse,
+    /// A polygon by its corners.
+    PaintPolygon,
+    /// A freehand lasso.
+    PaintLasso,
     /// The Blend brush: two rings of paint running into each other
     /// (decision 0344).
     PaintBlend,
@@ -374,7 +384,7 @@ pub enum Icon {
 }
 
 /// Every icon, for tests and previews.
-pub const ALL: [Icon; 174] = [
+pub const ALL: [Icon; 179] = [
     Icon::Undo,
     Icon::Redo,
     Icon::PaintSelect,
@@ -531,6 +541,11 @@ pub const ALL: [Icon; 174] = [
     Icon::PaintBucket,
     Icon::PaintPicker,
     Icon::PaintSeams,
+    Icon::PaintShapes,
+    Icon::PaintRectangle,
+    Icon::PaintEllipse,
+    Icon::PaintPolygon,
+    Icon::PaintLasso,
     Icon::PaintBlend,
     Icon::PaintHueShift,
     Icon::PaintPen,
@@ -714,6 +729,11 @@ pub fn shapes(rect: Rect, icon: Icon, color: Color32) -> Vec<Shape> {
         | Icon::PaintBucket
         | Icon::PaintPicker
         | Icon::PaintSeams
+        | Icon::PaintShapes
+        | Icon::PaintRectangle
+        | Icon::PaintEllipse
+        | Icon::PaintPolygon
+        | Icon::PaintLasso
         | Icon::PaintBlend
         | Icon::PaintHueShift
         | Icon::PaintPen

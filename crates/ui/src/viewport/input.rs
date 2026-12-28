@@ -14,7 +14,7 @@ impl ViewportPanel {
     /// Ctrl + wheel over a view: with the brush, changes its size;
     /// otherwise grows or shrinks the selection, a step for each notch of
     /// the wheel.
-    pub(super) fn ctrl_wheel(&mut self, ui: &Ui) {
+    pub(crate) fn ctrl_wheel(&mut self, ui: &Ui) {
         if !ui.input(|i| i.modifiers.command) {
             self.ctrl_scroll = 0.0;
             return;

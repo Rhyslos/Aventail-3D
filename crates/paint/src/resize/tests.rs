@@ -28,6 +28,7 @@ fn stroke(kind: BrushKind, dabs: Vec<DabRecord>, fills: Vec<FillRecord>) -> Arc<
         through: false,
         dabs,
         fills,
+        figures: Vec::new(),
         tip: crate::tip::Tip::Round,
         alignment: Default::default(),
         laying: Default::default(),

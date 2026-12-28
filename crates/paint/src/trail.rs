@@ -123,6 +123,12 @@ impl Trail {
         Self { over, ..self }
     }
 
+    /// How far it has gone since its last dab, as a share of the gap between
+    /// two.
+    pub fn since(&self) -> f32 {
+        self.gone.unwrap_or(0.0)
+    }
+
     /// The dabs of a move of the mouse from `from` to `to`, in screen
     /// points. `find` gives the place under a spot of the screen (how far
     /// along the move it is also given), and `apart` how far apart two

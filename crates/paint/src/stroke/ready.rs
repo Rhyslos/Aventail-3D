@@ -282,19 +282,12 @@ impl<'a> ReadyDabs<'a> {
             }
         }
         let all = || self.dabs.iter().flat_map(|d| &d.pieces);
-        let Some(first_row) = all().map(|p| p.rows.0).min() else {
+        let Some(first) = all().map(|p| p.rows.0).min() else {
             return;
         };
-        let last_row = all().map(|p| p.rows.1).max().unwrap_or(first_row);
+        let last = all().map(|p| p.rows.1).max().unwrap_or(first);
         let texels: u64 = all().map(texels_in).sum();
-        let tile_rows = canvas.image().tiles_across();
-        let (top, bottom) = (first_row / crate::TILE, last_row / crate::TILE + 1);
-        let threads = self
-            .cores
-            .min((texels / TEXELS_A_THREAD) as usize)
-            .min((bottom - top) as usize)
-            .max(1);
-        let paint_all = |band: &mut Band<'_>| {
+        shared_out(canvas, (first, last), (texels, self.cores), &|band| {
             for ready in &self.dabs {
                 let brush = &ready.job.brush;
                 let color = color.map_or(ready.color, |c| c.map(f32::from));
@@ -302,23 +295,39 @@ impl<'a> ReadyDabs<'a> {
                     paint_piece(band, piece, ready, (brush, color));
                 }
             }
-        };
-        if threads == 1 {
-            paint_all(&mut canvas.band(0..tile_rows));
-            return;
-        }
-        // Rows of tiles shared out evenly over the rows the dabs reach.
-        let mut bounds = vec![0];
-        for k in 1..threads as u32 {
-            bounds.push(top + (bottom - top) * k / threads as u32);
-        }
-        bounds.push(tile_rows);
-        let bands = canvas.bands(&bounds);
-        let paint_all = &paint_all;
-        std::thread::scope(|scope| {
-            for mut band in bands {
-                scope.spawn(move || paint_all(&mut band));
-            }
         });
     }
+}
+
+/// Runs `paint` over the rows of `canvas` from `first` to `last`, where
+/// about `texels` are gone over: on up to `cores` threads, each with rows
+/// of tiles of its own.
+pub(super) fn shared_out(
+    canvas: &mut StrokeCanvas,
+    (first, last): (u32, u32),
+    (texels, cores): (u64, usize),
+    paint: &(dyn Fn(&mut Band<'_>) + Sync),
+) {
+    let tile_rows = canvas.image().tiles_across();
+    let (top, bottom) = (first / crate::TILE, last / crate::TILE + 1);
+    let threads = cores
+        .min((texels / TEXELS_A_THREAD) as usize)
+        .min((bottom - top) as usize)
+        .max(1);
+    if threads == 1 {
+        paint(&mut canvas.band(0..tile_rows));
+        return;
+    }
+    // Rows of tiles shared out evenly over the rows reached.
+    let mut bounds = vec![0];
+    for k in 1..threads as u32 {
+        bounds.push(top + (bottom - top) * k / threads as u32);
+    }
+    bounds.push(tile_rows);
+    let bands = canvas.bands(&bounds);
+    std::thread::scope(|scope| {
+        for mut band in bands {
+            scope.spawn(move || paint(&mut band));
+        }
+    });
 }

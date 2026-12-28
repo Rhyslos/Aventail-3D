@@ -254,6 +254,57 @@ fn the_ring_lies_where_the_paint_will_land() {
     assert_eq!(ring(&harness), None);
 }
 
+/// On a dense shape the ring is worked out away from the interface: the
+/// frame before it is there shows the last one, moved along with the mouse.
+#[test]
+fn the_ring_on_a_dense_shape_is_the_same_and_holds_nothing_up() {
+    let ring_on = |sides: u32, as_the_app_does: bool| {
+        let mut harness = painting();
+        let doc = harness.state_mut().workbench.document_mut();
+        let cube = doc.scene().walk()[0].0;
+        doc.execute(scene::Command::Delete(vec![cube])).unwrap();
+        let ball = mesh::Primitive::Sphere(mesh::SphereParams {
+            radius: 50.0,
+            sides,
+            rings: sides / 2,
+        });
+        doc.execute(scene::Command::Create(scene::ObjectKind::Primitive(ball)))
+            .unwrap();
+        brush(&mut harness, 14.0, Tip::Round);
+        harness.state_mut().workbench.brushing.trial.as_the_app_does = as_the_app_does;
+        let at = on_screen(&harness, Vec3::new(0.0, -50.0, 50.0));
+        harness.event(egui::Event::PointerMoved(at));
+        harness.step();
+        for _ in 0..200 {
+            if harness.state().workbench.viewport.paint_ring().is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            harness.step();
+        }
+        // Nothing left to do: the window rests.
+        harness.run();
+        let ring = harness.state().workbench.viewport.paint_ring().cloned();
+        (harness, ring.expect("a ring on the ball"))
+    };
+    let round = |ring: &crate::viewport::PaintRing| {
+        let points = ring.edge.iter().flatten();
+        let far: Vec<f32> = points.map(|p| p.distance(ring.middle)).collect();
+        assert!(far.len() > 30, "{}", far.len());
+        far.iter().sum::<f32>() / far.len() as f32
+    };
+    let (_, coarse) = ring_on(48, false);
+    let (_, waited) = ring_on(160, false);
+    let (mut harness, dense) = ring_on(160, true);
+    assert_eq!(dense, waited);
+    assert!((round(&dense) - round(&coarse)).abs() < 0.3);
+    // Off the shape there is none, and nothing is on its way.
+    let away = on_screen(&harness, Vec3::new(-90.0, -50.0, 90.0));
+    hover(&mut harness, away);
+    harness.run();
+    assert!(harness.state().workbench.viewport.paint_ring().is_none());
+}
+
 #[test]
 fn vertex_colours_are_painted_along_the_surface() {
     use crate::attributes::PaintOn;
