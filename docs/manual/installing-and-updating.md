@@ -6,7 +6,7 @@
 
 Use the setup program whenever you want the app on your computer like any other program: in the Start menu, in Windows' list of installed apps (to uninstall it), and opening your projects when you double-click them. Once it's installed, every new version reaches you by itself; there's nothing more to download by hand.
 
-Each time a change is finished and its automatic checks pass, a new **build** is published on the project's [Releases page](https://github.com/Rhyslos/Aventail-3D/releases), with its own **build number** (412, 413 and so on: higher is newer). The number is in **Help → About**: *Version 0.0.1 (build 413)*.
+Each time a change has passed its automatic checks and is added to the app, a new **build** is published on the project's [Releases page](https://github.com/Rhyslos/Aventail-3D/releases), with its own **build number** (412, 413 and so on: higher is newer). The number is in **Help → About**: *Version 0.0.1 (build 413)*.
 
 The plain program files (a zip with the program in it) are still attached to every change on GitHub, under the Actions tab, for trying a change that isn't finished yet. A copy run from a zip never changes itself.
 

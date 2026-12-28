@@ -21,6 +21,7 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 - Two sign-offs before merging: the author's code tests and the project lead's functional test ([CONTRIBUTING](../CONTRIBUTING.md#testing-two-sign-offs-per-pull-request)).
 - Fill in the [pull request template](../.github/pull_request_template.md): what changed, test results, documents updated, how to test, and the newcomer check for anything a user would notice.
 - "How to test" covers what tests can't (feel, looks, export into Substance Painter and Godot), written for a non-programmer (CLAUDE).
+- Test the crates you changed on the development machine; GitHub runs the whole suite, and nothing merges unless all of it is green on a branch holding the newest `main` ([0352](decisions/0352-faster-rounds.md)).
 - Explain decisions to the project lead in plain words (CLAUDE).
 - A major choice, or an exception to a ground rule, gets a decision record and a line in DESIGN.md §13 ([0001](decisions/0001-record-decisions.md), [DESIGN.md](../DESIGN.md) §13).
 - Scope, interface or roadmap changes go into DESIGN.md first ([CONTRIBUTING](../CONTRIBUTING.md#documentation-rule)).
