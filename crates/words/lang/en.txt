@@ -309,6 +309,8 @@ A straight line from the last stroke
 A straight line from the last stroke: hold Shift to see it
 A straight stroke (Stroke: Line)
 A strip grows flat: these rows shape your next extrude of polygons.
+A stroke stays on the UV piece it begins on
+A stroke stays on the part it begins on: polygons that hang together, such as one plank of a crate
 A tab sleeps as soon as you use another: the least memory used, but coming back to a big project takes a moment while it wakes
 A tab sleeps half an hour after you leave it
 A tab sleeps ten minutes after you leave it
@@ -521,6 +523,7 @@ Another number gives another pattern of the same look. It is mixed with the grap
 Another number gives another spread, and other turns and sizes. The same number always gives the same result.
 Another number gives other bumps of the same kind. The same number always gives the same bumps.
 Another number gives other teeth of the same kind
+Another reference picture…
 Another window of the app changed the same settings ({}): this window's are kept.
 Any program: pick the kind of file and how it's set up below.
 Anywhere
@@ -753,6 +756,7 @@ Bring in a picture file (PNG, JPEG, TGA and others) as a new layer above the cho
 Bring in a picture file as a new layer, stretched over the whole texture
 Bring in a picture…
 Bring in a reference image
+Bring in a reference picture
 Bring into your library
 Bring in…
 Bring its work back
@@ -991,6 +995,7 @@ Clay strips brush
 Clean up
 Clear
 Clear a Painted box
+Clear a mask's touch-ups
 Clear bevel weight
 Clear intents
 Clear mask
@@ -1010,6 +1015,7 @@ Clear the selection
 Clear the selection's budget
 Clear the selection's settings
 Clear the stretch budget of
+Clear touch-ups
 Click
 Click / drag with the pen; click the first point
 Click / press and drag
@@ -1035,6 +1041,7 @@ Click or press Shift+{} to lock it, so moving, rotating and scaling leave {} alo
 Click points, or drag a box round them; Ctrl adds, Shift takes away
 Click polygons to fill them with the colour: one at a time, their UV piece or their whole material
 Click the end first
+Click the mask's picture in the list, then paint: white shows, black hides.
 Click the model to fill the chosen layer with the colour, everywhere on that material
 Click the model to take the colour under the mouse
 Click the switch on its title, or right-click it: Bypass
@@ -1042,6 +1049,7 @@ Click the wire / drag the dot
 Click to go to this line in the editor
 Click to hide or show the keys for this situation
 Click to see its settings in the Attributes panel. Drag to change the order; right-click for more.
+Click to take a colour. Drag to another corner
 Clicking the view dice also makes the view flat: on or off
 Clicking the view dice in the bottom-left corner (or snapping to it with Ctrl while orbiting) also makes the view flat, with no perspective, so lines line up. Orbit away and it goes back to perspective.
 Climb
@@ -1192,6 +1200,7 @@ Couldn't change the game project folder: {}.
 Couldn't change the layers: {}.
 Couldn't change the mirror: {}.
 Couldn't change the palettes: {}.
+Couldn't change the reference picture: {}.
 Couldn't change the smoothing: {}.
 Couldn't change the texture size: {}.
 Couldn't change the units: {}.
@@ -1520,6 +1529,7 @@ Drag to draw a shape: press, pull, let go.
 Drag to orbit the view
 Drag to pan the view
 Drag to see any moment of the animation; it plays on from there
+Drag to size it
 Drag to zoom the view
 Drags a height, a colour or a whole material along as time goes by, each part its own way: lava creeping, a river, slime. Plug what should move into Height, Colour or Material. Without anything else it all flows in Direction; plug a height into Downhill on to make it run down that height's slopes, or a flow map (a colour: red is right, green is up) into Flow map to steer it yourself. To keep it from smearing into streaks, it starts again every Stretch time seconds, fading between two copies so the restart never shows. It moves in the preview while the player plays; exports bake the moment chosen there.
 Drags the paint along. Flow is how long it holds on to it.
@@ -1700,6 +1710,7 @@ Every slider back to 0, where it changes nothing
 Every small part keeps its angles, so a texture's squares stay square. Sizes may drift across a strongly curved piece. Fast: the standard way.
 Every time you save the project, the model is also exported into your game project, so {} picks up the change by itself. It goes to:
 Every word typed must be in a card's name or tags
+Everything
 Everything a little towards blue
 Everything a little towards orange, as in evening sun
 Everything else is already hidden.
@@ -1888,6 +1899,7 @@ Follows the model:
 For 3D printing: only the shapes, as triangles, for a slicer
 For Godot, Unity, Unreal Engine and Substance Painter: each object at its pivot
 For a computer short of memory: fewer steps can be undone
+For floors, walls and other surfaces the texture repeats over. In the UV Editor a stroke that leaves one side comes in on the other, so no seam shows, and the texture is shown three by three. The paint stays where it is on the texture when you scale or move the UVs
 For the selected objects: each keeps its own mirror.
 For very long sessions on a computer with plenty of memory
 Four materials (bolts, a painted panel, planks and a pipe) stacked as the strips of one trim sheet, some cut at their own size and some shrunk to fit.
@@ -2682,11 +2694,14 @@ Keep UV seams
 Keep X as it is while moving, rotating or scaling: on or off
 Keep Y as it is while moving, rotating or scaling: on or off
 Keep Z as it is while moving, rotating or scaling: on or off
+Keep a picture to paint by in a corner of the view, and take colours from it
+Keep a picture to paint by, such as concept art, in a corner of the view, and take colours from it. It is saved with the project and never exported
 Keep a version
 Keep apart
 Keep at least one output: a box that gives nothing out does nothing.
 Keep detail
 Keep each stroke inside the trim row it starts in, so paint on one strip never spills into the rows above and below it
+Keep each stroke to a part of the model, so paint never lands on what lies beside it. The fill tools and the Shapes tool keep to it too
 Keep every step until the app closes. A very long session with large meshes can then use a lot of memory
 Keep hard edges
 Keep in the app
@@ -3022,6 +3037,7 @@ Make the mirrored half part of the shape for real: symmetry goes off and both ha
 Make the selected curves lathes: each spun round an axis, for vases, bottles and wheels
 Make the selected curves sweeps: a cross-section carried along each, for pipes, cables and rails
 Make the selection's UVs by projecting a picture's shape onto it
+Make the texture tile
 Make the trim sheet's rows first: the UV Editor's Trim menu, or UV → Trim sheet
 Make these the project's trim rows
 Make this level by hand
@@ -3376,6 +3392,7 @@ No pieces exported.
 No polygon faces the wrong way.
 No polygon is masked all round: paint the mask over the part to make a shape of.
 No polygon uses {}.
+No polygons are selected here. Select some in the Polygons mode, or set Stay on in the Paint tab to Everything.
 No problems found
 No problems: every texel found the high-detail model, square on.
 No real solid has these, and most tools can't work on them. They usually come from faces stacked on each other.
@@ -3691,6 +3708,7 @@ Paint layer list
 Paint layer opacity
 Paint layers
 Paint mode
+Paint mode → Show
 Paint nothing uses
 Paint on
 Paint on a Painted box
@@ -3985,6 +4003,7 @@ Put copies over the whole surface again
 Put every point back where it started, so the cage bends nothing
 Put every setting back as it was when the app was new (the panel layout is kept)
 Put in this group
+Put it away. Show has it again
 Put its boxes back in the graph in its place (Shift + G)
 Put on the trim sheet
 Put on trim row
@@ -3992,6 +4011,7 @@ Put on {}
 Put the chosen layer in a new group
 Put the colour sliders back
 Put the objects' pivots at the world centre (their parent's); the shapes stay put
+Put the reference picture away
 Put the selected objects into a new group
 Put this bar away; the scripts stay off
 Put this layer's edits at the end of the layer below, making them one layer
@@ -4050,6 +4070,8 @@ Reduce
 Reduce by
 Reference image
 Reference image…
+Reference picture
+Reference picture…
 Reflect across the plane square to this axis: X left and right, Y front and back, Z up and down
 Relative to size
 Relax
@@ -4091,6 +4113,7 @@ Remove pieces
 Remove the chosen layer's mask: all of the layer shows again
 Remove the last material in the list, if no polygon uses it
 Remove the reference image
+Remove the reference picture
 Remove the selected boxes, keeping the wire through
 Remove the selected boxes, or the selected reroute dot
 Remove this row
@@ -4461,6 +4484,7 @@ Selected
 Selected and hovered points, edges and polygons drawn larger with a dark rim, in the viewport and the UV Editor
 Selected edges: {}
 Selected only
+Selected polygons
 Selecting
 Selection keys: which key adds to the selection and which takes away, for clicks, boxes, lassos, the brush and double-clicks alike. A plain click or drag always starts a new selection; Alt + double-click selects a ring.
 Separate maps beside it
@@ -4599,6 +4623,7 @@ Show the model as small as a player sees it in the game: on or off
 Show the perspective, top, front and right views at once (middle click)
 Show the perspective, top, front and right views at once, or only one
 Show the perspective, top, front and right views at once; click again (or middle click a view) to show only the active one
+Show the project's reference picture in a corner of the view. Click on it to take a colour
 Show the sculpt brushes
 Show the smart masks
 Show the stencils
@@ -4653,6 +4678,7 @@ Size a decal
 Size along X
 Size along Y
 Size along Z (up)
+Size of the reference picture
 Size pieces
 Size shows for a selection; a pivot (Edit pivot) has none
 Size space
@@ -4828,6 +4854,7 @@ Starting the graphics…
 Starts
 Starts at edges
 Stay in the row
+Stay on
 Stays as it is
 Stays in Sculpt mode
 Steady frame rate
@@ -4859,6 +4886,7 @@ Stop reading the file: everything stays as it is
 Stop the animation where it is
 Stop the script
 Stop the script that's running
+Stop the texture tiling
 Stop this project's scripts running on this computer: their commands leave the Scripts menu, and they don't run by themselves, until you turn them on again
 Stop this shape cutting: it becomes an ordinary shape
 Stop {} (Esc)
@@ -4936,6 +4964,8 @@ Stroke cancelled.
 Stroke cancelled: the UVs are back as they were.
 Strokes change only what is painted on the chosen layer already: on or off
 Strokes change the colours of what is painted on this layer and nothing else: soft edges stay soft, and paint never lands where there is none. The eraser does nothing
+Strokes reach all the brush touches
+Strokes stay on the selected polygons. Select them in the Polygons mode first; they are still selected here
 Stronger
 Stronger colours and a little more contrast
 Struts
@@ -5018,6 +5048,7 @@ Take a picture off an Image box
 Take all the paint off this box (undo brings it back)
 Take away the polygons at the selection's rim in the texture
 Take away the selection's outer rim
+Take away what you painted on the mask, and leave it as it is made from the settings above
 Take back
 Take back the last change
 Take back the last point of the curve being drawn
@@ -5260,6 +5291,7 @@ The last stroke's end can't be seen from here. Turn the view until it shows, or 
 The last stroke's object isn't shown any more. Click without Shift to begin a new line.
 The lattice cage bending this shape. Select it to change its divisions, and press 1 to move its points.
 The layer's mask: click to paint on it
+The layer's smart mask: click to touch it up with the brush
 The least distance between two copies, from spot to spot: a copy that would stand closer is left out. 0 lets them overlap.
 The light parts alone, lighter or darker
 The lightest band's colour, multiplied over the colour.
@@ -5348,6 +5380,7 @@ The quickest, for a slow computer: the outlines of shapes show small steps. Edge
 The recipe {} can't be read ({}).
 The recipe {} is kept in the app, for every project.
 The recipe {} is kept in the project, saved with it. Ctrl + Z takes it back.
+The reference picture is gone from the project.
 The result under
 The roughness of the busiest parts: 0 is a mirror, 1 fully matt.
 The roughness of the smoothest parts: 0 is a mirror, 1 fully matt.
@@ -5495,6 +5528,7 @@ Thin branching cracks: hold Ctrl to dig them into stone, dry earth or old wood
 Thin lines every 10 cm, for placing things precisely
 Third person
 This Painted box paints a {}, so its {} output gives nothing. Change its Kind to {} in Attributes, or connect its {} output instead.
+This UV piece
 This box ({}) is from a newer version of the app, which this one doesn't know.
 This box comes from a newer version of the app, which this one doesn't know. It is kept as it is, and doesn't run.
 This box has no seed: nothing random in it
@@ -5512,6 +5546,7 @@ This kind of edit has no settings to change.
 This material has no layers to keep yet
 This material is painted, and so is {}. Materials of one name share one painting, as they do in a game.
 This model has no UVs yet, so there is nothing to lay the material by. Unwrap it in the UV mode, or choose Ball or Cube.
+This part
 This piece is closed, loops round or comes to a point, so it can't lie flat without a cut. This is the most hidden way to cut it, as UV → Settings → Seam suggestions → Hide cuts says.
 This pixel-art material has {} pixels a metre, but {} {} {}: side by side in the game their pixels are different sizes, which pixel art usually avoids.
 This point
@@ -5560,6 +5595,7 @@ Tiles
 Tiles across the texture.
 Tiles down the texture.
 Tiling
+Tiling texture
 Tiling: the picture already repeats cleanly, so the light is found wrapping round its edges. Photo: straight from an Image box, not made seamless yet, so its edges are kept apart.
 Time
 Time limit
@@ -5601,6 +5637,7 @@ Top to bottom
 Top-down
 Torn
 Torus
+Touch up
 Towards orange, or towards blue under 0, as light as before
 Transform
 Transform 1 point
@@ -6614,6 +6651,7 @@ its pixels don't match its size
 its recorded box isn't a real box
 its recorded edits are damaged
 its recorded places don't fit together
+its reference picture is damaged
 its scene can't be read ({})
 its scripts are damaged
 its shape is squashed flat against its pivot
@@ -6805,6 +6843,7 @@ read the project folder
 recorded move
 recorded place
 recorded turn or scale
+reference concept art image picture moodboard pick colour
 resizing
 reverse facing
 right side
@@ -6850,6 +6889,7 @@ skipped
 slide
 smaller
 smart mask
+smart mask, touched up
 smoothing
 snap magnet
 soft
@@ -6947,6 +6987,8 @@ the project's units have changed
 the project's unwrap recipes have changed
 the reference image is too large or has no pixels
 the reference image's pixels are damaged
+the reference picture has changed
+the reference picture is too big, or its name too long
 the result would have about {} polygons, and there is only memory free for about {}: lower its counts, or start from a simpler shape
 the result would have more than {} polygons
 the result would have too many polygons
@@ -7218,6 +7260,7 @@ zoom fit
 {} is copied to {}, on top of its layers. {} is still the one shown here.
 {} is fed by the selected boxes and feeds them too, so your own box would feed itself in a loop. Select {} as well, or leave out the boxes after it.
 {} is free again.
+{} is in the corner of the view: click on it to take a colour.
 {} is in your library now, as {}.
 {} is in your library now: read it in the editor, then run it, or find its command in the Scripts menu.
 {} is installed: its commands are in the Scripts menu once it's read.

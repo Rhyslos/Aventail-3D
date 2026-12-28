@@ -368,6 +368,11 @@ pub(crate) fn edit(edit: &Edit) -> usize {
                 .chain(after)
                 .map(|p| p.name.len() + p.colours.len() * 3)
                 .sum(),
+            Edit::SetReference { before, after } => [before, after]
+                .into_iter()
+                .flatten()
+                .map(|r| r.name.len() + r.picture.memory_size())
+                .sum(),
             Edit::SetTrim { before, after } => [before, after]
                 .iter()
                 .flat_map(|t| t.rows.iter())
@@ -512,7 +517,17 @@ fn side_by_side(a: &[paint::Layer], b: &[paint::Layer]) -> Option<usize> {
         };
         total += match (&x.mask, &y.mask) {
             (Some(m), Some(n)) => {
-                tiles_apart(&m.image, &n.image)? + strokes_apart(&m.strokes, &n.strokes)
+                let touched = match (&m.touch, &n.touch) {
+                    (Some(t), Some(u)) => {
+                        tiles_apart(&t.made, &u.made)? + tiles_apart(&t.painted, &u.painted)?
+                    }
+                    (None, None) => 0,
+                    // (The first touch-up: the mask as made was there.)
+                    (Some(one), None) | (None, Some(one)) => {
+                        one.painted.painted_tiles() * paint::TILE_BYTES
+                    }
+                };
+                tiles_apart(&m.image, &n.image)? + strokes_apart(&m.strokes, &n.strokes) + touched
             }
             (None, None) => 0,
             _ => return None,
@@ -624,6 +639,10 @@ impl PaintParts {
             self.add_strokes(&layer.strokes);
             if let Some(mask) = &layer.mask {
                 self.add_image(&mask.image);
+                if let Some(touch) = &mask.touch {
+                    self.add_image(&touch.made);
+                    self.add_image(&touch.painted);
+                }
                 self.add_strokes(&mask.strokes);
             }
         }
@@ -780,6 +799,7 @@ mod tests {
                 locked: false,
                 form: Default::default(),
                 picture: None,
+                repeats: false,
             }));
         let stroke = paint_edit(&before, &stroked) - unchanged;
         assert!(stroke >= 100 * size_of::<paint::DabRecord>(), "{stroke}");

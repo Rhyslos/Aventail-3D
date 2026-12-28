@@ -56,7 +56,8 @@ use crate::theme;
 use crate::transforming::Tool;
 use crate::units::Units;
 pub(crate) use brush_rows::{
-    BrushSettings, BrushTarget, MirrorAxis, PaintOn, PaintTool, PictureFor, SizeSpace, kind_name,
+    BrushSettings, BrushTarget, MirrorAxis, PaintOn, PaintTool, PictureFor, SizeSpace, StayOn,
+    kind_name,
 };
 pub(crate) use crease_rows::{SelectedEdgeValue, SelectedEdges};
 pub(crate) use curve_points::CurveLook;

@@ -38,6 +38,81 @@ pub(crate) enum PaintOn {
     VertexColours,
 }
 
+/// What strokes on the texture stay on
+/// ([decision 0354](../../../../docs/decisions/0354-paint-only-here.md)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum StayOn {
+    /// Nothing holds them.
+    #[default]
+    Everything,
+    /// The UV piece they begin on.
+    Piece,
+    /// The part of the shape they begin on: polygons that hang together.
+    Part,
+    /// The selected polygons.
+    Selected,
+}
+
+impl StayOn {
+    /// Every choice, in the order shown.
+    pub(crate) const ALL: [StayOn; 4] = [
+        StayOn::Everything,
+        StayOn::Piece,
+        StayOn::Part,
+        StayOn::Selected,
+    ];
+
+    /// Its name and what it does.
+    pub(crate) fn words(self) -> (&'static str, &'static str) {
+        match self {
+            StayOn::Everything => (
+                crate::text!("Everything"),
+                crate::text!("Strokes reach all the brush touches"),
+            ),
+            StayOn::Piece => (
+                crate::text!("This UV piece"),
+                crate::text!("A stroke stays on the UV piece it begins on"),
+            ),
+            StayOn::Part => (
+                crate::text!("This part"),
+                crate::text!(
+                    "A stroke stays on the part it begins on: polygons that hang together, such \
+                     as one plank of a crate"
+                ),
+            ),
+            StayOn::Selected => (
+                crate::text!("Selected polygons"),
+                crate::text!(
+                    "Strokes stay on the selected polygons. Select them in the Polygons mode \
+                     first; they are still selected here"
+                ),
+            ),
+        }
+    }
+}
+
+/// The Stay on row (decision 0354).
+pub(super) fn stay_on_row(ui: &mut Ui, settings: &mut BrushSettings) {
+    label(
+        ui,
+        tr("Stay on"),
+        tr(
+            "Keep each stroke to a part of the model, so paint never lands on what lies beside \
+             it. The fill tools and the Shapes tool keep to it too",
+        ),
+    );
+    egui::ComboBox::from_id_salt("brush_stay_on")
+        .selected_text(tr(settings.stay_on.words().0))
+        .show_ui(ui, |ui| {
+            for choice in StayOn::ALL {
+                let (name, help) = choice.words();
+                ui.selectable_value(&mut settings.stay_on, choice, tr(name))
+                    .on_hover_text(tr(help));
+            }
+        });
+    ui.end_row();
+}
+
 /// The Paint on row (decision 0205): texture or vertex colours.
 fn paint_on_row(ui: &mut Ui, settings: &mut BrushSettings, from_texture: &mut bool) {
     label(
@@ -117,6 +192,8 @@ pub(crate) struct BrushSettings {
     pub(crate) trim_row: bool,
     /// What the brush paints on (decision 0205).
     pub(crate) paint_on: PaintOn,
+    /// What strokes on the texture stay on (decision 0354).
+    pub(crate) stay_on: StayOn,
     /// Which realism channels the brush and fill tool paint, and with
     /// what (decision 0207), by `paint::Channel::index`: on or off, and
     /// the value.
@@ -261,6 +338,7 @@ impl Default for BrushSettings {
             mirror_axis: MirrorAxis::X,
             trim_row: true,
             paint_on: PaintOn::Texture,
+            stay_on: StayOn::Everything,
             // As in Substance Painter, paint lays down roughness and
             // metal with its colour: half rough, not metal.
             colour_on: true,
@@ -290,6 +368,8 @@ pub(crate) enum PictureFor {
     Stencil,
     /// It is laid on the model as a decal.
     Decal,
+    /// It is the project's reference picture (decision 0355).
+    Reference,
 }
 
 /// The button that takes out the handles of the picture over the views, or
@@ -733,6 +813,9 @@ impl AttributesPanel {
                             });
                         ui.end_row();
                         paint_on_row(ui, settings, from_texture);
+                        if settings.paint_on == PaintOn::Texture {
+                            stay_on_row(ui, settings);
+                        }
                     },
                 );
             });
@@ -1040,6 +1123,9 @@ impl AttributesPanel {
                     (egui::vec2(8.0, 6.0), crate::fitting::NARROW),
                     |ui| {
                         paint_on_row(ui, settings, from_texture);
+                        if settings.paint_on == PaintOn::Texture {
+                            stay_on_row(ui, settings);
+                        }
                         if bucket {
                             label(
                                 ui,

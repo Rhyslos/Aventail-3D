@@ -780,6 +780,8 @@ pub struct ViewOptions {
     /// rather than floating along the viewport's bottom (the standard;
     /// decision 0213).
     pub paint_tools_left: bool,
+    /// Where the reference picture lies on the Paint page (decision 0355).
+    pub reference: crate::ReferencePlace,
     /// How far the realistic preview's sun is turned round the model, in
     /// degrees (decision 0207).
     pub light_turn: f32,
@@ -896,6 +898,7 @@ impl Default for ViewOptions {
             look: super::LookChoice::default(),
             custom_look: super::SceneLook::default(),
             paint_tools_left: false,
+            reference: crate::ReferencePlace::default(),
             layout_switch: LayoutSwitch::default(),
             tab_placement: TabPlacement::default(),
             open_in_new_tab: true,

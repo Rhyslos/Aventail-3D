@@ -444,6 +444,7 @@ impl Workbench {
                 inverted: false,
                 strokes: Vec::new(),
                 smart: None,
+                touch: None,
             });
             (
                 crate::trf!("Use the {} bake as a mask", name.to_lowercase()),

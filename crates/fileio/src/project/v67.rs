@@ -25,26 +25,44 @@ pub(crate) struct MaskV67 {
     /// A smart mask's settings (version 73).
     #[serde(default)]
     pub(crate) smart: Option<super::v73::SmartMaskV73>,
+    /// What was painted on a smart mask (version 127); `tiles` are then
+    /// the mask as made from its settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) touch: Option<Bounded<TileV64>>,
 }
 
 /// The mask to store.
 pub(crate) fn mask_of(mask: &Mask) -> MaskV67 {
+    let made = mask.touch.as_ref().map_or(&mask.image, |t| &t.made);
     MaskV67 {
-        tiles: tiles_of(&mask.image),
+        tiles: tiles_of(made),
         white: mask.white,
         inverted: mask.inverted,
         strokes: super::v65::strokes_of(&mask.strokes),
         smart: mask.smart.as_ref().map(super::v73::smart_of),
+        touch: mask.touch.as_ref().map(|t| tiles_of(&t.painted)),
     }
 }
 
 /// The stored mask of a texture set `size` pixels across, checked.
 pub(crate) fn mask_from(stored: MaskV67, size: u32, tips: &Tips) -> Result<Mask, Problem> {
+    let made = image_from(stored.tiles, size)?;
+    let smart = stored.smart.map(super::v73::smart_from).transpose()?;
+    let painted = stored.touch.map(|t| image_from(t, size)).transpose()?;
+    // (A mask that isn't a smart one has nothing to touch up: what a file
+    // says of it is left out.)
+    let touch = painted
+        .filter(|_| smart.is_some())
+        .map(|painted| paint::Touch {
+            made: made.clone(),
+            painted,
+        });
     Ok(Mask {
-        image: image_from(stored.tiles, size)?,
+        image: touch.as_ref().map_or(made, paint::Touch::shown),
         white: stored.white,
         inverted: stored.inverted,
         strokes: super::v65::strokes_from(stored.strokes, tips)?,
-        smart: stored.smart.map(super::v73::smart_from).transpose()?,
+        smart,
+        touch,
     })
 }

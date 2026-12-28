@@ -59,6 +59,15 @@ pub(crate) struct StencilOverlay {
     pub(crate) opacity: f32,
 }
 
+/// What the Show list asks of the reference picture (decision 0355).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReferenceAsk {
+    /// Choose a picture file.
+    Choose,
+    /// Take the picture out of the project.
+    Remove,
+}
+
 impl StencilOverlay {
     /// The picture with its middle at `middle`.
     pub(crate) fn drawn(&self, middle: egui::Pos2) -> egui::Shape {
@@ -251,6 +260,10 @@ pub struct ViewportPanel {
     paint_controls: Option<Rect>,
     /// The paint brush's state in the views.
     brush: brush::BrushCapture,
+    /// Whether the project has a reference picture (decision 0355), and what
+    /// the Show list asked of it, for the workbench.
+    pub(crate) has_reference: bool,
+    pub(crate) reference_asked: Option<ReferenceAsk>,
     /// The picture projection paints, laid over each view (decision 0186).
     stencil: Option<StencilOverlay>,
     /// Where mirror painting's other dab would go (decision 0187): its
@@ -322,6 +335,8 @@ impl Default for ViewportPanel {
             plain_page: false,
             paint_controls: None,
             brush: brush::BrushCapture::default(),
+            has_reference: false,
+            reference_asked: None,
             stencil: None,
             mirror_mark: None,
             paint_ring: None,

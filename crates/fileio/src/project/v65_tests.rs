@@ -47,6 +47,7 @@ fn a_stroke() -> StrokeRecord {
         locked: false,
         form: Default::default(),
         picture: None,
+        repeats: false,
     }
 }
 

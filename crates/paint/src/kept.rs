@@ -11,7 +11,7 @@
 //! with the layers they were painted on.
 
 use crate::composite::Composite;
-use crate::follow::{images, images_mut};
+use crate::follow::{images, images_mut, lay_touches};
 use crate::image::{Image, TILE_BYTES};
 use crate::set::TextureSet;
 use std::collections::HashMap;
@@ -81,7 +81,8 @@ pub struct Packed {
 }
 
 /// How many images `set` holds: each layer's paint (or, for a group, its
-/// layers'), then its mask, then its channels.
+/// layers'), then its mask (as made and as
+/// touched up, if it was), then its channels.
 pub fn image_count(set: &TextureSet) -> usize {
     images(&set.layers).len()
 }
@@ -173,6 +174,7 @@ impl Packed {
                 image.set_tile(*at as usize, Some(Arc::clone(&whole[*number])));
             }
         }
+        lay_touches(&mut set.layers);
         Some(set)
     }
 
@@ -209,6 +211,7 @@ fn bare(set: &TextureSet) -> TextureSet {
             *image = empty;
         }
     }
+    lay_touches(&mut out.layers);
     out
 }
 
@@ -222,6 +225,7 @@ pub fn small(set: &TextureSet) -> Option<Image> {
             *image = less;
         }
     }
+    lay_touches(&mut out.layers);
     Composite::of(&out).map(|mix| mix.image().clone())
 }
 

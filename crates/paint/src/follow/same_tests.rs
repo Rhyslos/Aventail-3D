@@ -160,6 +160,7 @@ fn busy_set(size: u32) -> TextureSet {
         inverted: false,
         strokes: Vec::new(),
         smart: None,
+        touch: None,
     });
     layer.channels.roughness = Some(crate::ChannelPart::Paint(noise(3)));
     set.layers.push(layer);

@@ -180,6 +180,10 @@ pub struct StrokeRecord {
     /// The picture its tip was ([`crate::Tip::Picture`]), shared by the
     /// strokes painted with it.
     pub picture: Option<Arc<sculpt::Alpha>>,
+    /// Whether it was painted on a texture that tiles
+    /// ([`TextureSet::repeats`]): over all of it, its dabs, its shapes and
+    /// its fills alike, whatever lies there.
+    pub repeats: bool,
 }
 
 // Its numbers are real ones ([`StrokeRecord::is_valid`]), so it equals
@@ -505,7 +509,11 @@ impl Layer {
                 Content::Change(change) => size_of_val(change.settings()),
                 Content::Group(layers) => layers.iter().map(Layer::memory_size).sum(),
             }
-            + self.mask.as_ref().map_or(0, |m| m.image.memory_size())
+            + self.mask.as_ref().map_or(0, |m| {
+                let touch = m.touch.as_ref();
+                m.image.memory_size()
+                    + touch.map_or(0, |t| t.made.memory_size() + t.painted.memory_size())
+            })
             + self.channels.memory_size()
             + self
                 .seam_blend
@@ -545,8 +553,12 @@ pub struct Mask {
     /// The strokes painted on it, oldest first.
     pub strokes: Vec<std::sync::Arc<StrokeRecord>>,
     /// For a smart mask (decision 0195), its settings: its pixels are
-    /// made from them on the shape, and it isn't painted on.
+    /// made from them on the shape.
     pub smart: Option<crate::SmartMask>,
+    /// What was painted on a smart mask, and the mask as made under it
+    /// ([decision 0356](../../../docs/decisions/0356-touching-up-smart-masks.md));
+    /// `image` is then the two together. `strokes` are the touch-ups'.
+    pub touch: Option<crate::Touch>,
 }
 
 impl Mask {
@@ -559,6 +571,7 @@ impl Mask {
             inverted: false,
             strokes: Vec::new(),
             smart: None,
+            touch: None,
         })
     }
 
@@ -595,6 +608,11 @@ pub struct TextureSet {
     /// [`MAX_GLOW_STRENGTH`]: a game shows a glow above 1 brighter than
     /// white, so screens, lamps and lava can bloom.
     pub glow_strength: f32,
+    /// Whether it is a texture that tiles, for a floor or a wall
+    /// ([decision 0357](../../../docs/decisions/0357-tiling-materials.md)):
+    /// strokes in the UV Editor go on from one side to the other, over all
+    /// of it, and it stays as it is when UVs move over it.
+    pub repeats: bool,
 }
 
 /// The brightest a texture set's glow may be made.
@@ -609,6 +627,7 @@ impl TextureSet {
             layers: Vec::new(),
             realism: false,
             glow_strength: 1.0,
+            repeats: false,
         })
     }
 
@@ -628,7 +647,12 @@ impl TextureSet {
         }
         fn sized(layer: &Layer, size: u32) -> bool {
             layer.image().is_none_or(|i| i.size() == size)
-                && layer.mask.as_ref().is_none_or(|m| m.image.size() == size)
+                && layer.mask.as_ref().is_none_or(|m| {
+                    let sized = |t: &crate::Touch| {
+                        t.made.size() == size && t.painted.size() == size && m.smart.is_some()
+                    };
+                    m.image.size() == size && m.touch.as_ref().is_none_or(sized)
+                })
                 && layer.channels.images().all(|i| i.size() == size)
                 && layer
                     .children()
@@ -671,6 +695,8 @@ pub struct PaintStore {
     sets: BTreeMap<String, Arc<TextureSet>>,
     /// The project's colour palettes (decision 0183).
     palettes: Vec<crate::palette::Palette>,
+    /// The picture to paint by (decision 0355).
+    reference: Option<crate::Reference>,
 }
 
 impl PaintStore {
@@ -693,9 +719,10 @@ impl PaintStore {
         }
     }
 
-    /// Whether no material has a texture set and there are no palettes.
+    /// Whether no material has a texture set, and there are no palettes and
+    /// no reference picture.
     pub fn is_empty(&self) -> bool {
-        self.sets.is_empty() && self.palettes.is_empty()
+        self.sets.is_empty() && self.palettes.is_empty() && self.reference.is_none()
     }
 
     /// Whether no material has a texture set.
@@ -716,6 +743,20 @@ impl PaintStore {
         std::mem::replace(&mut self.palettes, palettes)
     }
 
+    /// The project's reference picture, if it has one.
+    pub fn reference(&self) -> Option<&crate::Reference> {
+        self.reference.as_ref()
+    }
+
+    /// Gives the project the reference picture `reference`, or none.
+    /// Returns what it had.
+    pub fn set_reference(
+        &mut self,
+        reference: Option<crate::Reference>,
+    ) -> Option<crate::Reference> {
+        std::mem::replace(&mut self.reference, reference)
+    }
+
     /// Whether the palettes are within the limits.
     pub fn palettes_are_valid(palettes: &[crate::palette::Palette]) -> bool {
         palettes.len() <= crate::palette::MAX_PALETTES
@@ -733,6 +774,7 @@ impl PaintStore {
                 .iter()
                 .map(|p| p.name.len() + p.colours.len() * 3)
                 .sum::<usize>()
+            + (self.reference.as_ref()).map_or(0, |r| r.name.len() + r.picture.memory_size())
     }
 }
 

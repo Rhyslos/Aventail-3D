@@ -1,6 +1,6 @@
 //! Smart masks (decision 0195): Add smart mask makes a mask from the
-//! shape in one undo step, its settings make it again, and strokes never
-//! paint into it.
+//! shape in one undo step, its settings make it again, and strokes touch it
+//! up (decision 0356).
 
 use super::brushing_tests::stroke;
 use super::paint_layers_tests::{painting_the_cube, press};
@@ -109,26 +109,73 @@ fn changing_a_smart_mask_makes_it_again() {
     );
 }
 
-#[test]
-fn strokes_never_paint_into_a_smart_mask() {
-    let (mut harness, _) = with_a_smart_mask();
-    harness.get_by_label("Mask of Fill").click();
-    harness.run();
-    let before = set(&harness).layers[0].mask.clone().unwrap();
+fn click_the_front(harness: &mut H) {
     let rect = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
     let size = glam::Vec2::new(rect.width(), rect.height());
-    let at = camera(&harness)
+    let at = camera(harness)
         .project(Vec3::new(0.0, -50.0, 50.0), size)
         .unwrap();
     let at = rect.min + egui::vec2(at.x, at.y);
-    stroke(
-        &mut harness,
-        at,
-        at,
-        Modifiers::NONE,
-        PointerButton::Primary,
-    );
-    assert_eq!(set(&harness).layers[0].mask.as_ref(), Some(&before));
+    stroke(harness, at, at, Modifiers::NONE, PointerButton::Primary);
+}
+
+/// How many texels were painted on the mask by hand, more than half.
+fn touched(harness: &H) -> usize {
+    let mask = set(harness).layers[0].mask.clone().unwrap();
+    let Some(touch) = mask.touch else { return 0 };
+    let image = touch.painted;
+    (0..image.size() * image.size())
+        .filter(|i| image.pixel(i % image.size(), i / image.size())[3] > 128)
+        .count()
+}
+
+/// Decision 0356: with its picture chosen, strokes touch a smart mask up,
+/// and that stays when it is made again.
+#[test]
+fn strokes_touch_up_a_smart_mask_and_stay_when_it_is_made_again() {
+    let (mut harness, _) = with_a_smart_mask();
+    harness.get_by_label("Mask of Fill").click();
+    harness.run();
+    harness.state_mut().workbench.attributes.brush.brush.color = [255; 4];
+    let edges = shown(&harness);
+    click_the_front(&mut harness);
+    let first = set(&harness);
+    assert_eq!(first.layers.len(), 1, "no new layer");
+    let painted = touched(&harness);
+    assert!(painted > 50, "{painted}");
+    let with_touch = shown(&harness);
+    assert!(with_touch > edges, "white shows more of the layer");
+    // Made again, with another width: the touch-up is there still.
+    let mut changed = first.clone();
+    let mask = changed.layers[0].mask.as_mut().unwrap();
+    mask.smart.as_mut().unwrap().amount = 0.6;
+    let bench = &mut harness.state_mut().workbench;
+    bench
+        .document_mut()
+        .execute(scene::Command::SetTextureSet {
+            material: "Default".into(),
+            set: Some(changed),
+        })
+        .unwrap();
+    let making = &mut bench.paint_layers.gradients_to_make;
+    making.push("Default".into());
+    harness.run_steps(6);
+    let again = set(&harness);
+    let (was, is) = (&first.layers[0].mask, &again.layers[0].mask);
+    let (was, is) = (was.as_ref().unwrap(), is.as_ref().unwrap());
+    let (was, is) = (was.touch.as_ref().unwrap(), is.touch.as_ref().unwrap());
+    assert_eq!(was.painted, is.painted);
+    assert_ne!(was.made, is.made);
+    // The eraser takes it away, and Clear touch-ups all of it.
+    harness.key_press(egui::Key::Num2);
+    harness.run();
+    click_the_front(&mut harness);
+    assert!(touched(&harness) < painted / 4, "{}", touched(&harness));
+    press(&mut harness, "Clear touch-ups");
+    let mask = set(&harness).layers[0].mask.clone().unwrap();
+    assert!(mask.touch.is_none() && mask.strokes.is_empty());
+    let label = harness.state().workbench.document().undo_label();
+    assert_eq!(label, Some("Clear a mask's touch-ups"));
 }
 
 #[test]

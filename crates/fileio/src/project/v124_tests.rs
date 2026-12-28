@@ -58,6 +58,7 @@ fn stroke(kind: paint::BrushKind, side: Side) -> Arc<StrokeRecord> {
         locked: false,
         form: form(side),
         picture: Some(own()),
+        repeats: false,
     })
 }
 

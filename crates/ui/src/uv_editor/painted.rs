@@ -88,6 +88,12 @@ impl UvEditor {
         self.painted.as_ref().map(|p| &p.image)
     }
 
+    /// Whether the painted texture is shown three by three (decision 0357).
+    #[cfg(test)]
+    pub(crate) fn shows_copies(&self) -> bool {
+        self.tiling
+    }
+
     /// The texture set's image to show behind the UVs, from `textures`,
     /// sent to egui (only the tiles that changed since last time).
     pub(super) fn painted_texture(
@@ -213,9 +219,16 @@ impl UvEditor {
         id
     }
 
+    /// Whether the shown material's texture tiles (decision 0357).
+    pub(super) fn shows_tiling(&self, doc: &Document) -> bool {
+        let shown = self.shown_material(doc);
+        let set = shown.and_then(|(material, _)| doc.scene().paint().set(&material));
+        set.is_some_and(|set| set.repeats)
+    }
+
     /// The name and colour of the material the first shown shape's first
     /// polygon uses.
-    pub(super) fn shown_material(&self, doc: &Document) -> Option<(String, [f32; 3])> {
+    pub(crate) fn shown_material(&self, doc: &Document) -> Option<(String, [f32; 3])> {
         let scene = doc.scene();
         let id = *super::shown_objects(doc).first()?;
         let shape = scene.evaluated(id)?;

@@ -406,7 +406,11 @@ impl PaintLayersPanel {
         let graphs = doc.scene().graphs().clone();
         let cards = crate::shelf_cards::graph_cards(doc);
         let others = other_materials(doc, &material);
-        material_row(ui, &materials, &material, &mut changes);
+        // In one row where there is room: the list below needs the height.
+        ui.horizontal_wrapped(|ui| {
+            material_row(ui, &materials, &material, &mut changes);
+            tiling_switch(ui, set, &mut changes);
+        });
         if let Some(shared) = &self.shared
             && let Some(fix) = shared_note::show(ui, shared, &material)
         {
@@ -877,6 +881,11 @@ impl PaintLayersPanel {
                     label = Some((crate::text!("Change a smart mask"), Some(key)));
                     gradient_changed = true;
                 }
+                if let Some(mask) = &mut changed.mask
+                    && mask_row::touch_row(ui, mask)
+                {
+                    label = Some((crate::text!("Clear a mask's touch-ups"), None));
+                }
 
                 if let Some(lighting) = &mut changed.lighting
                     && lighting_rows(ui, lighting, &mut self.dragging)
@@ -1149,7 +1158,7 @@ fn put_set(
     (label, key): (&'static str, Option<u64>),
     note: &mut Option<String>,
 ) {
-    let set = (!set.layers.is_empty() || set.realism).then_some(set);
+    let set = (!set.layers.is_empty() || set.realism || set.repeats).then_some(set);
     let command = Command::SetTextureSet {
         material: material.to_string(),
         set,
@@ -1208,22 +1217,53 @@ const SETTINGS_LEAST: f32 = 170.0;
 
 /// The material chooser, when there is more than one.
 fn material_row(ui: &mut Ui, materials: &[String], shown: &str, out: &mut Vec<Change>) {
-    ui.horizontal_wrapped(|ui| {
-        ui.label(tr("Material"));
-        if materials.len() < 2 {
-            ui.label(egui::RichText::new(shown).strong());
-            return;
-        }
-        egui::ComboBox::from_id_salt("paint_layers_material")
-            .selected_text(shown)
-            .show_ui(ui, |ui| {
-                for m in materials {
-                    if ui.selectable_label(m == shown, m).clicked() {
-                        out.push(Change::Material(m.clone()));
-                    }
+    ui.label(tr("Material"));
+    if materials.len() < 2 {
+        ui.label(egui::RichText::new(shown).strong());
+        return;
+    }
+    egui::ComboBox::from_id_salt("paint_layers_material")
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            for m in materials {
+                if ui.selectable_label(m == shown, m).clicked() {
+                    out.push(Change::Material(m.clone()));
                 }
-            });
-    });
+            }
+        });
+}
+
+/// The switch for a texture that tiles, by its name.
+pub(crate) const TILING_LABEL: &str = crate::text!("Tiling texture");
+
+/// Whether the material's texture tiles
+/// ([decision 0357](../../../docs/decisions/0357-tiling-materials.md)).
+fn tiling_switch(ui: &mut Ui, set: &TextureSet, out: &mut Vec<Change>) {
+    let mut on = set.repeats;
+    let changed = ui
+        .checkbox(&mut on, tr(TILING_LABEL))
+        .on_hover_text(tr(
+            "For floors, walls and other surfaces the texture repeats over. In the UV Editor a \
+             stroke that leaves one side comes in on the other, so no seam shows, and the \
+             texture is shown three by three. The paint stays where it is on the texture when \
+             you scale or move the UVs",
+        ))
+        .changed();
+    if changed {
+        let mut set = set.clone();
+        set.repeats = on;
+        out.push(Change::Set {
+            set,
+            label: if on {
+                crate::text!("Make the texture tile")
+            } else {
+                crate::text!("Stop the texture tiling")
+            },
+            key: None,
+            choose: None,
+            remake: false,
+        });
+    }
 }
 
 /// What the list shows besides the layers themselves.
@@ -1327,7 +1367,9 @@ pub(crate) fn kind_text(layer: &Layer) -> String {
     };
     let mut text = kind.to_string();
     if let Some(mask) = &layer.mask {
-        let what = if mask.smart.is_some() {
+        let what = if mask.touch.is_some() {
+            tr("smart mask, touched up")
+        } else if mask.smart.is_some() {
             tr("smart mask")
         } else {
             tr("mask")
@@ -1568,7 +1610,11 @@ fn layer_row(
             mask_clicked = true;
             out.push(Change::Choose(path.to_vec(), true));
         }
-        response.on_hover_text(tr("The layer's mask: click to paint on it"));
+        response.on_hover_text(if mask.smart.is_some() {
+            tr("The layer's smart mask: click to touch it up with the brush")
+        } else {
+            tr("The layer's mask: click to paint on it")
+        });
         x = square.right() + 4.0;
     }
     x += 4.0;

@@ -158,6 +158,7 @@ pub fn follow_noting(
         }
     }
     drop(new);
+    lay_touches(&mut out.layers);
     moved.then_some((out, unkept))
 }
 
@@ -522,7 +523,11 @@ pub(crate) fn images(layers: &[Layer]) -> Vec<&Image> {
             Content::Fill(_) | Content::Change(_) => {}
         }
         if let Some(mask) = &layer.mask {
-            out.push(&mask.image);
+            // (A touched-up smart mask's own image is made from these two.)
+            match &mask.touch {
+                Some(touch) => out.extend([&touch.made, &touch.painted]),
+                None => out.push(&mask.image),
+            }
         }
         // The realism channels' paint moves with the colour's (decision
         // 0207).
@@ -531,7 +536,7 @@ pub(crate) fn images(layers: &[Layer]) -> Vec<&Image> {
     out
 }
 
-/// [`images`], to change, in the same order.
+/// [`images`], to change, in the same order. [`lay_touches`] once they are.
 pub(crate) fn images_mut(layers: &mut [Layer]) -> Vec<&mut Image> {
     let mut out = Vec::new();
     for layer in layers {
@@ -547,11 +552,29 @@ pub(crate) fn images_mut(layers: &mut [Layer]) -> Vec<&mut Image> {
             Content::Fill(_) | Content::Change(_) => {}
         }
         if let Some(mask) = mask {
-            out.push(&mut mask.image);
+            match &mut mask.touch {
+                Some(touch) => out.extend([&mut touch.made, &mut touch.painted]),
+                None => out.push(&mut mask.image),
+            }
         }
         out.extend(channels.images_mut());
     }
     out
+}
+
+/// Has each touched-up smart mask in `layers` show its two halves as they
+/// are now.
+pub(crate) fn lay_touches(layers: &mut [Layer]) {
+    for layer in layers {
+        if let Some(mask) = &mut layer.mask
+            && let Some(touch) = &mask.touch
+        {
+            mask.image = touch.shown();
+        }
+        if let Content::Group(children) = &mut layer.content {
+            lay_touches(children);
+        }
+    }
 }
 
 fn edge_lines(t: &[Vec2; 3]) -> [(Vec2, Vec2); 3] {

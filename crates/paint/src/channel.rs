@@ -260,6 +260,7 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
             layers: Vec::new(),
             realism: false,
             glow_strength: 1.0,
+            repeats: set.repeats,
         };
     };
     TextureSet {
@@ -267,6 +268,7 @@ pub fn channel_view(set: &TextureSet, channel: Channel) -> TextureSet {
         layers: views(&set.layers, channel, &blank),
         realism: false,
         glow_strength: 1.0,
+        repeats: set.repeats,
     }
 }
 

@@ -50,6 +50,7 @@ impl SmallCopies {
         let mut out = TextureSet::new(set.size / times)?;
         out.realism = set.realism;
         out.glow_strength = set.glow_strength;
+        out.repeats = set.repeats;
         out.layers = self.layers(&set.layers, times, "")?;
         self.kept.retain(|_, k| k.used);
         Some(out)
@@ -84,6 +85,7 @@ impl SmallCopies {
                         inverted: mask.inverted,
                         strokes: Vec::new(),
                         smart: None,
+                        touch: None,
                     });
                 }
                 for channel in paint::Channel::ALL {

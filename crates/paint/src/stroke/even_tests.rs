@@ -487,6 +487,7 @@ fn a_stroke_painted_again_is_the_stroke() {
                 locked: false,
                 form: Default::default(),
                 picture: None,
+                repeats: false,
             };
             let again = crate::resize::repaint(&[Arc::new(record)], 1024, &shape).unwrap();
             let off = differs(&painter.paint(&spots), &again);

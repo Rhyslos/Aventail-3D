@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-28
+- **Changed by:** [0356](0356-touching-up-smart-masks.md): a smart mask can be painted on now, and what is painted stays when it is made again.
 
 ## Problem
 

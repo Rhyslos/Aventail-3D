@@ -637,6 +637,7 @@ fn make(
                 layers: other.below_seam_blends(),
                 realism: other.realism,
                 glow_strength: other.glow_strength,
+                repeats: other.repeats,
             })
         })
         .collect();
@@ -664,6 +665,7 @@ fn make(
             layers: below,
             realism: true,
             glow_strength: set.glow_strength,
+            repeats: set.repeats,
         };
         for channel in Channel::ALL {
             let view_set = paint::channel::channel_view(&under, channel);

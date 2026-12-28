@@ -46,6 +46,7 @@ mod panel;
 mod panels;
 mod project;
 mod quad_menu;
+mod reference_view;
 mod scene_tabs;
 mod script_commands;
 mod script_moments;
@@ -91,6 +92,7 @@ pub use paint_view::{PaintedTexture, RealismMaps, texture_key};
 pub use palette::Mode;
 pub use panel::Panel;
 pub use project::{NEW_SHORTCUT, OPEN_SHORTCUT, RECENT_COUNT, SAVE_AS_SHORTCUT, SAVE_SHORTCUT};
+pub use reference_view::ReferencePlace;
 pub use scene_tabs::{SceneTabs, SleepReason, TabId};
 pub use script_commands::ScriptSettings;
 pub use selecting::{

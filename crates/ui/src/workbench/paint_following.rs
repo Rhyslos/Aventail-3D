@@ -549,7 +549,12 @@ fn catch_up(
         }
         let layout = |shapes: &Shapes| paint::follow::layout_key(&view(shapes));
         let (before, after) = (layout(&from), layout(&to));
-        if before != after && !mesh::watch::stopped() {
+        // One that tiles stays as it is on the texture: scaling UVs over it
+        // is how it comes to repeat (decision 0357). Only what is made from
+        // the shape is made again.
+        if set.repeats && before != after {
+            now = Some((**set).clone());
+        } else if before != after && !mesh::watch::stopped() {
             mesh::watch::stage(tr("moving"), 0.1, 0.5);
             // What didn't move is there too: something may lie over it now.
             for shape in &mut shapes {

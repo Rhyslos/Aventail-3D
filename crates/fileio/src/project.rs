@@ -50,6 +50,7 @@ pub(crate) mod v122;
 pub(crate) mod v123;
 pub(crate) mod v124;
 pub(crate) mod v125;
+pub(crate) mod v127;
 mod v13;
 mod v14;
 mod v15;
@@ -404,7 +405,10 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 /// Version 126 (decision 0360) is version 125 with one more kind of
 /// recorded edit, a bevel with clean ends (`v23::OperationV23::CleanEnds`):
 /// an app reading up to 125 would fail on it.
-pub const FORMAT_VERSION: u32 = 126;
+///
+/// Version 127 (decisions 0355 to 0357) is version 126 with touched-up
+/// smart masks, textures that tile and a reference picture (see `v127`).
+pub const FORMAT_VERSION: u32 = 127;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -1436,6 +1440,8 @@ mod v124_tests;
 mod v125_tests;
 #[cfg(test)]
 mod v126_tests;
+#[cfg(test)]
+mod v127_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

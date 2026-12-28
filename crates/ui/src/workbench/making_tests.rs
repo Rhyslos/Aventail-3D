@@ -88,6 +88,7 @@ fn with_made_layers() -> (H, usize) {
         inverted: false,
         strokes: Vec::new(),
         smart: Some(paint::SmartMask::of(paint::SmartKind::Edges)),
+        touch: None,
     });
     layers.push(masked);
     layers.push(Layer::paint("Paint", blank()));

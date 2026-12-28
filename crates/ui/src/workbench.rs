@@ -1464,6 +1464,14 @@ impl Workbench {
                 self.set_paint_hands(hands);
             }
         }
+        // The reference picture in a corner of the Paint page's view
+        // (decision 0355).
+        if self.attributes.painting
+            && self.mode == Mode::Paint
+            && let Some(pane) = &paint_panes.viewport
+        {
+            self.show_reference(ui.ctx(), pane);
+        }
         // Sculpt mode's brush bar over the view's top (decision 0304) and
         // its tool row along the bottom, as Paint mode's (decision 0311).
         if self.mode == Mode::Sculpt
@@ -1560,6 +1568,7 @@ impl Workbench {
         if std::mem::take(&mut self.attributes.decal_asked) {
             self.lay_picture_as_decal();
         }
+        self.carry_out_reference_ask();
         if std::mem::take(&mut self.attributes.choose_stencil) {
             actions.push(WorkbenchAction::ChooseStencil { path: None });
         }
@@ -2066,6 +2075,8 @@ mod decal_tests;
 mod growing_tests;
 #[cfg(test)]
 mod line_tests;
+#[cfg(test)]
+mod reference_tests;
 mod seam_preferences;
 mod seam_tools;
 #[cfg(test)]
@@ -2081,7 +2092,11 @@ mod shared_paint_tests;
 #[cfg(test)]
 mod shelf_tests;
 #[cfg(test)]
+mod stay_on_tests;
+#[cfg(test)]
 mod stencil_tests;
+#[cfg(test)]
+mod tiling_tests;
 pub(crate) mod unwrap_history;
 mod unwrapping;
 #[cfg(test)]

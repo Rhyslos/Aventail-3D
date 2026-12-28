@@ -239,6 +239,7 @@ fn record(view: Option<View>, figure: Figure) -> Arc<StrokeRecord> {
         locked: false,
         form: b.form,
         picture: None,
+        repeats: false,
     })
 }
 

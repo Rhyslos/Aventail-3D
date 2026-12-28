@@ -214,6 +214,11 @@ pub(crate) enum Edit {
         before: Vec<paint::palette::Palette>,
         after: Vec<paint::palette::Palette>,
     },
+    /// Changes the project's reference picture (decision 0355), shared.
+    SetReference {
+        before: Option<paint::Reference>,
+        after: Option<paint::Reference>,
+    },
     /// Adds, changes or removes one of the project's material graphs
     /// (decision 0257). Graphs are shared, so only one that changed costs
     /// memory.
@@ -361,6 +366,7 @@ impl Edit {
             Self::SetTrim { before, after } => before == after,
             Self::SetTextureSet { before, after, .. } => before == after,
             Self::SetPalettes { before, after } => before == after,
+            Self::SetReference { before, after } => before == after,
             Self::SetVersions { before, after } => before == after,
             Self::SetRecipes { before, after } => before == after,
             Self::SetScripts { before, after } => before == after,
@@ -434,6 +440,10 @@ impl Edit {
             Self::SetTrim { before, after } => Self::SetTrim {
                 before: after,
                 after: before,
+            },
+            Self::SetReference { before, after } => Self::SetReference {
+                before: after.clone(),
+                after: before.clone(),
             },
             Self::SetPalettes { before, after } => Self::SetPalettes {
                 before: after.clone(),
@@ -1931,6 +1941,15 @@ impl Scene {
                 }
                 self.paint.set_palettes(after.clone());
                 self.share_palettes();
+                Ok(())
+            }
+            Edit::SetReference { before, after } => {
+                if self.paint.reference() != before.as_ref() {
+                    return Err(SceneError::History(text!(
+                        "the reference picture has changed"
+                    )));
+                }
+                self.paint.set_reference(after.clone());
                 Ok(())
             }
             Edit::SetTrim { before, after } => {

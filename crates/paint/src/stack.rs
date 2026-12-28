@@ -274,6 +274,7 @@ impl TextureSet {
                 layers: pair.to_vec(),
                 realism: true,
                 glow_strength: 1.0,
+                repeats: false,
             };
             let view = crate::channel::channel_view(&both, channel);
             let image = crate::composite::flatten(&view.layers, size)?;

@@ -74,6 +74,9 @@ pub(crate) struct StrokeV65 {
     /// a stroke whose dabs didn't, and in files from before.
     #[serde(default = "Bounded::new", skip_serializing_if = "Bounded::is_empty")]
     pub(crate) sprouts: Bounded<u8>,
+    /// Whether it was painted on a texture that tiles (version 127).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) repeats: bool,
 }
 
 /// The strokes to store for a layer.
@@ -106,6 +109,7 @@ pub(crate) fn strokes_of(strokes: &[Arc<StrokeRecord>]) -> Bounded<StrokeV65> {
             ways: super::v117::ways_of(s),
             fine: super::v118::FineV118::of(s),
             locked: s.locked,
+            repeats: s.repeats,
             form: super::v122::form_of(s),
             figures: super::v123::figures_of(s),
             sprouts: super::v124::sprouts_of(s),
@@ -192,6 +196,7 @@ pub(crate) fn strokes_from(
             picture,
             figures: super::v123::figures_from(s.figures)?,
             locked: s.locked,
+            repeats: s.repeats,
             kind,
             color: s.color,
             hardness: s.hardness,
