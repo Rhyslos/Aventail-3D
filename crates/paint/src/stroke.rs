@@ -22,6 +22,7 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use std::collections::BTreeSet;
 
 mod along;
+mod decal;
 mod depth;
 pub(crate) mod effects;
 mod figures;
@@ -30,10 +31,11 @@ mod picture;
 mod ready;
 mod varied;
 
+pub use decal::decal_image;
 pub use depth::DepthMap;
 pub use figures::{FigureOn, paint_figure};
 pub use outline::Outline;
-pub use picture::Stencil;
+pub use picture::{Stencil, Through};
 use ready::Ready;
 pub use ready::ReadyDabs;
 
@@ -153,6 +155,9 @@ pub struct StrokeCanvas {
     coverage: Vec<Option<Box<[f32]>>>,
     /// Where effect brushes take colours from.
     source: Source,
+    /// The stencil the stroke is painted through
+    /// ([decision 0353](../../../docs/decisions/0353-stencils-and-decals.md)).
+    through: Option<Through>,
     /// What a smudge carries, picked up as it goes.
     carried: effects::Carried,
     /// How many dabs brushes that look under them have laid.
@@ -192,6 +197,7 @@ impl StrokeCanvas {
             coverage: vec![None; image.tile_count()],
             base: image,
             source: Source::Own,
+            through: None,
             carried: Default::default(),
             dabs: 0,
             laying: Laying::default(),
@@ -292,6 +298,11 @@ impl StrokeCanvas {
         self.source = source;
     }
 
+    /// Has the stroke painted through a stencil, whatever its brush does.
+    pub fn set_through(&mut self, through: Option<Through>) {
+        self.through = through;
+    }
+
     /// The image with the stroke so far.
     pub fn image(&self) -> &Image {
         &self.out
@@ -365,6 +376,7 @@ impl StrokeCanvas {
             tip: self.tip.as_deref(),
             base: &self.base,
             source: &self.source,
+            through: self.through.as_ref(),
             rounding: self.laying.is_fine().then_some(self.seed),
             size,
             across: across as u32,
@@ -403,6 +415,7 @@ impl StrokeCanvas {
                 tip: self.tip.as_deref(),
                 base: &self.base,
                 source: &self.source,
+                through: self.through.as_ref(),
                 rounding: self.laying.is_fine().then_some(self.seed),
                 size,
                 across: across as u32,
@@ -428,6 +441,8 @@ struct Band<'a> {
     tip: Option<&'a TipPicture>,
     base: &'a Image,
     source: &'a Source,
+    /// The stencil it is painted through.
+    through: Option<&'a Through>,
     /// The stroke's number, when weak paint gets to its colour (decision
     /// 0337).
     rounding: Option<u32>,
@@ -493,6 +508,17 @@ impl Band<'_> {
         }
     }
 
+    /// How much paint the stencil, if there is one, lets through to texel
+    /// (`x`, `y`), seen at `screen` as [`StrokeCanvas::cover_at`] has it.
+    fn lets(&self, (x, y): (u32, u32), screen: Option<(Vec2, f32)>) -> f32 {
+        let Some(through) = self.through else {
+            return 1.0;
+        };
+        let size = self.size as f32;
+        let uv = Vec2::new((x as f32 + 0.5) / size, 1.0 - (y as f32 + 0.5) / size);
+        through.lets(screen, uv, 1.0 / size)
+    }
+
     /// How much each texel of `tile` is covered.
     fn cover_of(&mut self, tile: usize) -> &mut [f32] {
         self.coverage[tile]
@@ -543,8 +569,14 @@ impl Band<'_> {
         else {
             return;
         };
-        let before = self.cover_of(tile)[at];
         let mut w = weight.min(1.0);
+        if self.through.is_some() {
+            w *= self.lets((x, y), screen);
+            if w <= 0.0 {
+                return;
+            }
+        }
+        let before = self.cover_of(tile)[at];
         let mut color = color;
         if self.tints.is_empty() || brush.kind != BrushKind::Paint {
             if w <= before {
@@ -653,7 +685,7 @@ fn settle(base: [u8; 4], to: [f32; 4], noise: u32) -> [u8; 4] {
 }
 
 /// A colour multiplied by its coverage, 0 to 1.
-fn premultiplied(p: [u8; 4]) -> Vec4 {
+pub(crate) fn premultiplied(p: [u8; 4]) -> Vec4 {
     let a = f32::from(p[3]) / 255.0;
     Vec4::new(
         f32::from(p[0]) * a,
@@ -664,7 +696,7 @@ fn premultiplied(p: [u8; 4]) -> Vec4 {
 }
 
 /// [`premultiplied`] undone.
-fn straight(p: Vec4) -> [f32; 4] {
+pub(crate) fn straight(p: Vec4) -> [f32; 4] {
     if p.w <= 1e-6 {
         return [0.0; 4];
     }
@@ -1421,8 +1453,7 @@ fn paint_piece(
     let tinted = !band.tints.is_empty();
     let rows = (band.rows.clone(), 1);
     let skip = |band: &Band<'_>, x: u32, y: u32| !tinted && band.covered(x, y) >= most;
-    // How many screen points a world unit is where the dab lies.
-    let points = dab.radius / dab.world_radius.max(1e-9);
+    let points = ready.points();
     let grains = fine && brush.tip.has_grain();
     let (size, radius) = scale_on(piece, ready);
     let stamp = Stamp::new(brush, ready.tip(radius), ready.turn, band.tip, size);
@@ -1608,5 +1639,7 @@ mod even_tests;
 mod fine_tests;
 #[cfg(test)]
 mod lock_tests;
+#[cfg(test)]
+mod stencil_tests;
 #[cfg(test)]
 pub(crate) mod tests;

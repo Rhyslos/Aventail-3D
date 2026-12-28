@@ -304,6 +304,9 @@ pub struct Layer {
     /// For a Seam blend layer (decision 0293), which seams it blends and
     /// how wide: made from the layers under it, not painted into.
     pub seam_blend: Option<crate::SeamBlend>,
+    /// For a decal ([decision 0353](../../../docs/decisions/0353-stencils-and-decals.md)),
+    /// its picture and where it lies: made on the shape, not painted into.
+    pub decal: Option<crate::Decal>,
     /// The realism channels it changes (decision 0207): roughness, metal
     /// and glow, painted or one value each.
     pub channels: crate::channel::Channels,
@@ -362,13 +365,14 @@ impl Layer {
             material: None,
             graph: None,
             seam_blend: None,
+            decal: None,
             channels: crate::channel::Channels::default(),
             stencil: false,
         }
     }
 
     /// Whether its pixels are made from settings on the shape (a gradient,
-    /// light and shade, a material, a graph or a seam blend), so strokes
+    /// light and shade, a material, a graph, a seam blend or a decal), so strokes
     /// don't go into it.
     pub fn is_made(&self) -> bool {
         self.gradient.is_some()
@@ -376,6 +380,7 @@ impl Layer {
             || self.material.is_some()
             || self.graph.is_some()
             || self.seam_blend.is_some()
+            || self.decal.is_some()
     }
 
     /// Its painted pixels, for a paint layer.
@@ -455,12 +460,14 @@ impl Layer {
                 .seam_blend
                 .as_ref()
                 .is_none_or(crate::SeamBlend::is_valid)
+            && self.decal.as_ref().is_none_or(crate::Decal::is_valid)
             && [
                 self.gradient.is_some(),
                 self.lighting.is_some(),
                 self.material.is_some(),
                 self.graph.is_some(),
                 self.seam_blend.is_some(),
+                self.decal.is_some(),
             ]
             .iter()
             .filter(|m| **m)
@@ -504,6 +511,7 @@ impl Layer {
                 .seam_blend
                 .as_ref()
                 .map_or(0, |b| b.seams.len() * size_of::<crate::SeamId>())
+            + (self.decal.as_ref()).map_or(0, |d| d.picture.memory_size())
     }
 }
 

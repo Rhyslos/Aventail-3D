@@ -1,133 +1,78 @@
-//! The picture the projection brush paints (decision 0186), read smoothly
-//! whether it is enlarged or shrunk ([decision 0337](../../../../docs/decisions/0337-strokes-follow-the-hand.md)).
+//! The picture laid over the view: what the projection brush paints
+//! (decision 0186), and what a stencil lets any brush paint through
+//! ([decision 0353](../../../../docs/decisions/0353-stencils-and-decals.md)).
+//! It is read smoothly whether it is enlarged or shrunk
+//! ([decision 0337](../../../../docs/decisions/0337-strokes-follow-the-hand.md)).
 
-use super::{premultiplied, straight};
-use glam::{Vec2, Vec4};
+use crate::picture::Picture;
+use glam::Vec2;
 use std::sync::Arc;
 
-/// A picture's pixels, in one of its sizes.
-#[derive(Debug, Clone, PartialEq)]
-struct Pixels {
-    width: u32,
-    height: u32,
-    /// RGBA (sRGB, straight alpha), row 0 at the top.
-    rgba: Arc<Vec<u8>>,
-}
-
-impl Pixels {
-    /// A pixel, colour multiplied by coverage; past an edge, the one
-    /// there.
-    fn at(&self, x: i64, y: i64) -> Vec4 {
-        let x = x.clamp(0, i64::from(self.width) - 1);
-        let y = y.clamp(0, i64::from(self.height) - 1);
-        let i = (y as usize * self.width as usize + x as usize) * 4;
-        match self.rgba.get(i..i + 4) {
-            Some(p) => premultiplied([p[0], p[1], p[2], p[3]]),
-            None => Vec4::ZERO,
-        }
-    }
-
-    /// Between the four pixels round `p` (in pixels).
-    fn smooth(&self, p: Vec2) -> Vec4 {
-        let p = p - 0.5;
-        let corner = p.floor();
-        let t = p - corner;
-        let (x, y) = (corner.x as i64, corner.y as i64);
-        let top = self.at(x, y).lerp(self.at(x + 1, y), t.x);
-        let bottom = self.at(x, y + 1).lerp(self.at(x + 1, y + 1), t.x);
-        top.lerp(bottom, t.y)
-    }
-
-    /// The same picture half as wide and high.
-    fn halved(&self) -> Self {
-        let (width, height) = (self.width.div_ceil(2), self.height.div_ceil(2));
-        let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
-        for y in 0..height {
-            for x in 0..width {
-                let (x, y) = (i64::from(x) * 2, i64::from(y) * 2);
-                let row = |y: i64| self.at(x, y) + self.at(x + 1, y);
-                let sum = row(y) + row(y + 1);
-                rgba.extend(straight(sum * 0.25).map(|v| v.round().clamp(0.0, 255.0) as u8));
-            }
-        }
-        Self {
-            width,
-            height,
-            rgba: Arc::new(rgba),
-        }
-    }
-}
-
-/// A picture laid over the view for projection painting (decision 0186):
-/// its pixels and where it lies on screen.
+/// A picture laid over the view, and where it lies on screen.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stencil {
-    /// The picture, then ever smaller copies of it, each half the last.
-    sizes: Arc<Vec<Pixels>>,
+    picture: Picture,
     /// Where its middle lies on screen, in points from the view's top left.
     pub centre: Vec2,
     /// How many screen points one of its pixels covers.
     pub scale: f32,
+    /// How far it is turned on screen, in radians, clockwise.
+    pub turn: f32,
 }
 
 impl Stencil {
     /// The picture of `width` × `height` pixels `rgba` (sRGB, straight
     /// alpha, row 0 at the top); `None` if they don't fit together.
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Option<Self> {
-        let count = (width as usize)
-            .checked_mul(height as usize)?
-            .checked_mul(4)?;
-        if count == 0 || rgba.len() != count {
-            return None;
-        }
-        let mut sizes = vec![Pixels {
-            width,
-            height,
-            rgba: Arc::new(rgba),
-        }];
-        while let Some(last) = sizes.last()
-            && last.width.max(last.height) > 1
-        {
-            let half = last.halved();
-            sizes.push(half);
-        }
-        Some(Self {
-            sizes: Arc::new(sizes),
+        Picture::new(width, height, rgba).map(Self::of)
+    }
+
+    /// `picture`, its middle at the view's top left, a point a pixel.
+    pub fn of(picture: Picture) -> Self {
+        Self {
+            picture,
             centre: Vec2::ZERO,
             scale: 1.0,
-        })
+            turn: 0.0,
+        }
+    }
+
+    /// The picture itself.
+    pub fn picture(&self) -> &Picture {
+        &self.picture
     }
 
     /// Its width and height in pixels.
     pub fn size(&self) -> (u32, u32) {
-        self.sizes.first().map_or((0, 0), |p| (p.width, p.height))
+        self.picture.size()
     }
 
     /// Its pixels, RGBA.
     pub fn rgba(&self) -> &[u8] {
-        self.sizes.first().map_or(&[], |p| &p.rgba)
+        self.picture.rgba()
+    }
+
+    /// Which of its pixels lies at screen point `at`, and how many of them
+    /// `wide` points are; `None` for one of no size.
+    fn pixel(&self, at: Vec2, wide: f32) -> Option<(Vec2, f32)> {
+        if self.scale.is_nan() || self.scale <= 0.0 {
+            return None;
+        }
+        let (width, height) = self.size();
+        let middle = Vec2::new(width as f32, height as f32) * 0.5;
+        let mut from = at - self.centre;
+        if self.turn != 0.0 {
+            from = Vec2::from_angle(-self.turn).rotate(from);
+        }
+        Some((from / self.scale + middle, wide / self.scale))
     }
 
     /// Its colour at screen point `at`, for a texel `wide` points across;
     /// transparent outside it.
     pub fn at_screen(&self, at: Vec2, wide: f32) -> [u8; 4] {
-        if self.scale.is_nan() || self.scale <= 0.0 {
-            return [0; 4];
-        }
-        let (width, height) = self.size();
-        let middle = Vec2::new(width as f32, height as f32) * 0.5;
-        let (p, wide) = ((at - self.centre) / self.scale + middle, wide / self.scale);
-        // Its own edge smoothed over the texel, as a brush's is.
-        let within = |p: f32, side: u32| {
-            let far = (p - side as f32 * 0.5).abs();
-            crate::brush::edge(far, side as f32 * 0.5, side as f32 * 0.5, wide.max(1e-6))
-        };
-        let shown = within(p.x, width) * within(p.y, height);
-        if shown.is_nan() || shown <= 0.0 {
-            return [0; 4];
-        }
-        let [r, g, b, a] = self.read(p, wide);
-        [r, g, b, (f32::from(a) * shown).round() as u8]
+        (self.pixel(at, wide)).map_or([0; 4], |(p, wide)| {
+            self.picture.within(p, Vec2::splat(wide))
+        })
     }
 
     /// Its colour at `uv` when it is stretched over the texture square
@@ -136,35 +81,43 @@ impl Stencil {
     pub fn at_uv(&self, uv: Vec2, wide: f32) -> [u8; 4] {
         let (width, height) = self.size();
         let size = Vec2::new(width as f32, height as f32);
-        self.read(
+        self.picture.read(
             Vec2::new(uv.x, 1.0 - uv.y) * size,
             size.max_element() * wide,
         )
     }
+}
 
-    /// Its colour at pixel `p`, over `wide` pixels: between the pixels, of
-    /// a smaller copy when that is more than one, so that a shrunk picture
-    /// shows no patterns of its own.
-    fn read(&self, p: Vec2, wide: f32) -> [u8; 4] {
-        if !p.is_finite() || self.sizes.is_empty() {
-            return [0; 4];
-        }
-        let level = if wide.is_finite() {
-            wide.max(1.0).log2()
+/// A stencil: a picture any brush paints through. Light parts let the paint
+/// through, dark and see-through parts stop it, and so does everything
+/// beside the picture.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Through {
+    /// The picture, where it lies.
+    pub stencil: Arc<Stencil>,
+    /// Turned round: dark parts let the paint through, and light ones stop
+    /// it. See-through parts and what lies beside the picture still do.
+    pub turned_round: bool,
+}
+
+impl Through {
+    /// How much paint it lets through to a texel seen at a place on screen,
+    /// so many points across, or (`None`) to the texel at `uv`, `wide`
+    /// texture widths across: 0 to 1.
+    pub fn lets(&self, screen: Option<(Vec2, f32)>, uv: Vec2, wide: f32) -> f32 {
+        let [r, g, b, a] = match screen {
+            Some((at, wide)) => self.stencil.at_screen(at, wide),
+            None => self.stencil.at_uv(uv, wide),
+        };
+        // As light as a brush tip's picture is.
+        let light = 0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b);
+        let light = (light / 255.0).clamp(0.0, 1.0);
+        let light = if self.turned_round {
+            1.0 - light
         } else {
-            0.0
+            light
         };
-        let level = level.min(self.sizes.len() as f32 - 1.0);
-        let of = |level: usize| {
-            let pixels = &self.sizes[level.min(self.sizes.len() - 1)];
-            pixels.smooth(p / (1u32 << level.min(31)) as f32)
-        };
-        let low = level.floor();
-        let mut out = of(low as usize);
-        if level > low {
-            out = out.lerp(of(low as usize + 1), level - low);
-        }
-        straight(out).map(|v| v.round().clamp(0.0, 255.0) as u8)
+        light * f32::from(a) / 255.0
     }
 }
 
@@ -223,5 +176,46 @@ mod tests {
         assert_eq!(picture.at_uv(Vec2::splat(0.5), 1e9), [255; 4]);
         picture.scale = 0.0;
         assert_eq!(picture.at_screen(Vec2::ZERO, 1.0), [0; 4]);
+    }
+
+    #[test]
+    fn a_turned_picture_is_read_turned() {
+        // Red left, blue right; a quarter turn clockwise puts red on top.
+        let two = [[250, 0, 0, 255], [0, 0, 250, 255]].concat();
+        let mut picture = Stencil::new(2, 1, two).unwrap();
+        (picture.scale, picture.centre) = (10.0, Vec2::splat(50.0));
+        assert_eq!(picture.at_screen(Vec2::new(45.0, 50.0), 0.1)[0], 250);
+        picture.turn = std::f32::consts::FRAC_PI_2;
+        let (top, bottom) = (Vec2::new(50.0, 45.0), Vec2::new(50.0, 55.0));
+        assert_eq!(picture.at_screen(top, 0.1)[0], 250);
+        assert_eq!(picture.at_screen(bottom, 0.1)[2], 250);
+        assert_eq!(picture.at_screen(Vec2::new(41.0, 50.0), 0.1)[3], 0);
+    }
+
+    #[test]
+    fn a_stencil_lets_paint_through_its_light_parts() {
+        // White, black, half grey, and white but see-through.
+        let pixels = [
+            [255, 255, 255, 255],
+            [0, 0, 0, 255],
+            [128, 128, 128, 255],
+            [255, 255, 255, 0],
+        ];
+        let mut stencil = Stencil::new(4, 1, pixels.concat()).unwrap();
+        stencil.scale = 10.0;
+        let mut through = Through {
+            stencil: Arc::new(stencil),
+            turned_round: false,
+        };
+        let lets = |t: &Through, x: f32| t.lets(Some((Vec2::new(x, 0.0), 0.1)), Vec2::ZERO, 0.0);
+        let all = |t: &Through| [-15.0, -5.0, 5.0, 15.0, 30.0].map(|x| lets(t, x));
+        let near = |a: [f32; 5], b: [f32; 5]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.01);
+        assert!(near(all(&through), [1.0, 0.0, 0.5, 0.0, 0.0]));
+        through.turned_round = true;
+        assert!(near(all(&through), [0.0, 1.0, 0.5, 0.0, 0.0]));
+        // On the texture it lies over the whole square.
+        let at = through.lets(None, Vec2::new(0.375, 0.5), 0.001);
+        assert!((at - 1.0).abs() < 0.01, "{at}");
+        assert_eq!(lets(&through, f32::NAN), 0.0);
     }
 }

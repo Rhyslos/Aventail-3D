@@ -11,6 +11,7 @@ pub mod channel;
 pub mod colour_change;
 pub mod composite;
 pub mod coverage;
+pub mod decal;
 pub mod figure;
 pub mod fill;
 pub mod flat;
@@ -27,6 +28,7 @@ pub mod lighting;
 mod links;
 pub mod material_fill;
 pub mod palette;
+pub mod picture;
 pub mod pieces;
 mod reading;
 pub mod resize;
@@ -52,6 +54,7 @@ pub use channel::{Channel, ChannelPart, Channels};
 pub use colour_change::{ColourChange, ColourLook, ColourSwap, SharedChange};
 pub use composite::{Composite, MixWork};
 pub use coverage::Coverage;
+pub use decal::Decal;
 pub use figure::{Figure, FigureKind, ReadyFigure};
 pub use fill::FillBy;
 pub use form::{Form, Grain, Turns, Vary};
@@ -63,6 +66,7 @@ pub use kept::KeptPaint;
 pub use laid::Laid;
 pub use lighting::Lighting;
 pub use material_fill::{MaterialFill, MaterialKind};
+pub use picture::Picture;
 pub use pieces::PieceMap;
 pub use seam_blend::SeamBlend;
 pub use seam_brush::SeamBrushShape;
@@ -75,7 +79,7 @@ pub use smart::{SmartKind, SmartMask};
 pub use stack::LayerPath;
 pub use stroke::{
     Dab, DabJob, DepthMap, FigureOn, Outline, ReadyDabs, Source, Stencil, StrokeCanvas, Target,
-    View, paint_dab, paint_dabs, paint_figure,
+    Through, View, decal_image, paint_dab, paint_dabs, paint_figure,
 };
 pub use surface::PaintSurface;
 pub use tip::Tip;

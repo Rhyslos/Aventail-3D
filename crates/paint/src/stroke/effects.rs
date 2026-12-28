@@ -61,6 +61,9 @@ pub(crate) struct Under {
     pub(crate) place: Vec2,
     /// How much of the dab it can take, 0 to 1: less near the outline.
     pub(crate) share: f32,
+    /// Where it is on screen, and how many points across; `None` on the
+    /// texture.
+    pub(crate) screen: Option<(Vec2, f32)>,
 }
 
 /// The texels under a dab.
@@ -374,6 +377,8 @@ pub(crate) fn lay(
                 of_grain: 0.0,
             };
             let much = stamp.lays(&texel, || 0.5) * t.share;
+            // (Through a stencil, if there is one.)
+            let much = much * band.lets((t.x, t.y), t.screen);
             if much <= 0.0 {
                 return;
             }

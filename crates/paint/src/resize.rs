@@ -453,7 +453,7 @@ fn repaint_dabs(canvas: &mut StrokeCanvas, shape: &Shape<'_>, brush: Brush, stro
 /// An orthographic view looking at `at` from along `toward`, one screen
 /// point a unit, `reach` units each way; seen the mirrored way round for
 /// mirror painting's other side.
-fn flat_view(at: Vec3, toward: Vec3, reach: f32, mirrored: bool) -> View {
+pub(crate) fn flat_view(at: Vec3, toward: Vec3, reach: f32, mirrored: bool) -> View {
     let toward = toward.normalize_or_zero();
     let up = if toward.z.abs() < 0.9 {
         Vec3::Z
