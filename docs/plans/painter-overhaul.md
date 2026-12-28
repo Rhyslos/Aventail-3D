@@ -86,7 +86,7 @@ Left out: shapes on vertex colours, and shapes that wrap round a surface like a 
 
 ## Leaves that grow (between rounds 8 and 9, 28 December 2026)
 
-Asked for by the project lead on 27 December: leaves grow outward from the branch by their stalks, leaning the way it goes, and some lie on top of it ([decision 0351](../decisions/0351-leaves-that-grow.md)). No new keys or mouse actions; Ctrl + left drag up and down, which turns other brushes, changes how far leaves lean.
+Asked for by the project lead on 27 December: leaves grow outward from the branch by their stalks, leaning the way it goes, and some lie on top of it ([decision 0351](../decisions/0351-leaves-that-grow.md), pull request 392). No new keys or mouse actions; Ctrl + left drag up and down, which turns other brushes, changes how far leaves lean.
 
 Choices to review:
 
