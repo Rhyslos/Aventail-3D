@@ -196,7 +196,7 @@ fn grain_rows(ui: &mut Ui, settings: &mut BrushSettings) {
 pub(crate) const GROWING: &str = crate::text!("Growing");
 
 /// The accessible names of its fields.
-pub(crate) const GROWS: &str = crate::text!("Grows from the stroke");
+pub(crate) const GROWS: &str = crate::text!("Growing from the stroke");
 pub(crate) const SIDE: &str = crate::text!("Growing side");
 pub(crate) const LEAN: &str = crate::text!("Growing lean");
 pub(crate) const ON_TOP: &str = crate::text!("Growing on top");
@@ -231,7 +231,7 @@ pub(super) fn grow_section(ui: &mut Ui, settings: &mut BrushSettings) {
                  stroke. Turn it off and the dabs lie scattered as they vary, which suits a \
                  forest floor",
             );
-            label(ui, tr(GROWS), help);
+            label(ui, tr("Grows from the stroke"), help);
             let mut on = grow.is_some();
             let ticked = ui.checkbox(&mut on, "").on_hover_text(help);
             ticked.widget_info(|| {

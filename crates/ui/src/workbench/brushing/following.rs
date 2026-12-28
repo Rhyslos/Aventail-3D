@@ -2,7 +2,7 @@
 //! the pen that strokes, the way between the places it told of, the string
 //! smoothing pulls the brush by, and laying what a frame brought at once.
 
-use super::on_the_model::{Laid, end_of, model_dabs, paint_spots, surface_dabs};
+use super::on_the_model::{end_of, model_dabs, paint_spots, surface_dabs};
 use super::{
     A_WAY, BrushSession, LAYER_GONE, NO_SEAM_UNDER_BRUSH, StrokePlace, Workbench, fill_at,
     flat_dabs, lay_flat, session_label,
@@ -28,15 +28,15 @@ pub(in crate::workbench) fn steadied(was: Option<f32>, now: Option<f32>) -> Opti
 }
 
 /// How far a growing stroke goes before its first dab, as a share of the
-/// brush's radius, and in points at most: less is a tap.
-const TAP: (f32, f32) = (0.25, 12.0);
+/// brush's radius, and in points at least and at most: less is a tap.
+const TAP: (f32, f32, f32) = (0.25, 5.0, 12.0);
 
 /// How far a stroke of `brush` goes before it has a way, in points. One that
 /// grows waits a little longer: a tap, however shaky the hand, is one leaf,
 /// the stroke's last.
 pub(in crate::workbench) fn far_enough(brush: &paint::Brush) -> f32 {
     match brush.growing() {
-        Some(_) => (brush.radius * TAP.0).clamp(A_WAY, TAP.1),
+        Some(_) => (brush.radius * TAP.0).clamp(TAP.1, TAP.2),
         None => A_WAY,
     }
 }

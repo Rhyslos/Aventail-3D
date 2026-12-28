@@ -508,7 +508,10 @@ fn gaps_vary_along_the_stroke_and_the_same_way_however_it_is_cut_up() {
         (2.3..6.0).contains(&least) && (18.0..21.7).contains(&most),
         "{least} {most}"
     );
-    assert!(whole.iter().all(|p| (p.y - 7.0).abs() < 1e-3), "never off it");
+    assert!(
+        whole.iter().all(|p| (p.y - 7.0).abs() < 1e-3),
+        "never off it"
+    );
     for (a, b) in whole.iter().zip(line(37)) {
         assert!(a.distance(b) < 0.05, "{a} {b}");
     }

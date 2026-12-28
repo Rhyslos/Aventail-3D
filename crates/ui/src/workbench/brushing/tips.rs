@@ -160,7 +160,7 @@ impl Workbench {
 
     /// Which way `brush` lies on screen where the mouse is, before a stroke
     /// tells.
-    pub(super) fn way_on_screen(&self, brush: &Brush) -> Vec2 {
+    pub(in crate::workbench) fn way_on_screen(&self, brush: &Brush) -> Vec2 {
         if brush.turns() == Turns::Fixed {
             Vec2::X
         } else {
