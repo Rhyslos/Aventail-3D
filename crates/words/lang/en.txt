@@ -1043,7 +1043,7 @@ Click polygons to fill them with the colour: one at a time, their UV piece or th
 Click the end first
 Click the mask's picture in the list, then paint: white shows, black hides.
 Click the model to fill the chosen layer with the colour, everywhere on that material
-Click the model to take the colour under the mouse
+Click the model to take the colour under the mouse. Or hold this button, drag to any spot on any screen, and let go
 Click the switch on its title, or right-click it: Bypass
 Click the wire / drag the dot
 Click to go to this line in the editor
@@ -2861,6 +2861,7 @@ Length varies
 Less stretch
 Let go of the drag (or press Esc) first, then Tab.
 Let go on another one of the same object to join them.
+Let go over any spot, in any program, to take its colour. Esc: no colour.
 Let go, then pick one of these:
 Let suggested seams go along the selected edges or not, as suits
 Let the automatic tools change the selected pieces again
@@ -5212,6 +5213,7 @@ The colour of its pattern: the streaks, the rings, the specks
 The colour that becomes white, for Close to a colour.
 The colour the edges are lightened toward.
 The colour the stroke paints.
+The colour there couldn't be read.
 The colour when nothing is plugged into Colour.
 The colour where the sun reaches.
 The colour where the sun reaches: warm, like sunlight
@@ -5491,7 +5493,7 @@ The {} newest made by themselves stay, and fewer when they are big. What you kee
 Their paint, material graphs and boxes of your own came with them.
 Then
 Then click another object: the selected objects' pivots move to its pivot, and the shapes stay where they are. Esc cancels.
-Then click on the model or in the UV Editor to take the colour shown there. P picks under the mouse at once
+Then click on the model or in the UV Editor to take the colour shown there. P picks under the mouse at once. Or hold this button, drag to any spot on any screen, and let go
 Then click the colour on the model or in the UV Editor, and choose what it becomes
 Then drag in the editor: the line's length in texture pixels and on the surface, in centimetres. Esc stops.
 Then: {}
@@ -7000,6 +7002,7 @@ the scene can't be read ({})
 the scene can't be unpacked ({})
 the scene couldn't be compressed ({})
 the scene couldn't be encoded ({})
+the screen
 the script couldn't be checked: there was no room to start ({}).
 the script ran out of time, so it was stopped
 the script was stopped
