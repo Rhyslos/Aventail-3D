@@ -1276,7 +1276,7 @@ const BRUSH_KEYS: &[(&str, &str)] = &[
         crate::text!("A straight line from the last stroke: hold Shift to see it"),
     ),
     (
-        "Ctrl + Shift + click",
+        crate::text!("Ctrl + Shift + click"),
         crate::text!("The same, kept level, upright or at 45°"),
     ),
     ("D", crate::text!("Smoothing on or off")),

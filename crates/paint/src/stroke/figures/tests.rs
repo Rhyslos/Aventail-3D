@@ -61,8 +61,9 @@ fn slanting() -> View {
 fn a_circle_is_as_big_on_the_texture_whatever_its_size() {
     let surface = cube();
     // Seen aslant it goes over the cube's edges, where the pieces' edges are
-    // painted a little past, by a share of a texel: less on a bigger one.
-    for (view, past) in [(front_view(), 0.0), (slanting(), 6.0)] {
+    // painted a little past, by about a texel, more or less as the texels
+    // fall: 4% at 128, 3.3% at 256 and 0.9% at 512 of what it is at 1024.
+    for (view, past) in [(front_view(), 0.0), (slanting(), 10.0)] {
         let on = FigureOn::Model(Target {
             surface: &surface,
             slots: &[0],

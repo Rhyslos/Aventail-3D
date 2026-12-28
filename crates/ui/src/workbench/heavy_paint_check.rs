@@ -971,7 +971,11 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
             }
             let took = stood.elapsed();
             let trial = &harness.state().workbench.brushing.trial;
-            report.record("Painting it while the pointer moves", trial.rough_took, limits.0);
+            report.record(
+                "Painting it while the pointer moves",
+                trial.rough_took,
+                limits.0,
+            );
             report.record(what[1], took, limits.1);
             settle(&mut harness);
             report.frames(&mut harness, what[2], 500, 2, |h, i| {
