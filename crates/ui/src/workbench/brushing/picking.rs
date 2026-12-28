@@ -30,7 +30,7 @@ impl Workbench {
 
     /// Takes the colour shown at `uv` in the UV Editor as the brush's.
     pub(super) fn pick_flat(&mut self, drawing: &SceneDrawing, uv: Vec2) -> bool {
-        let Some((id, triangle, ..)) = self.flat_hit(drawing, uv) else {
+        let Some((id, triangle, ..)) = self.flat_ground(drawing, uv) else {
             return false;
         };
         self.take_colour(id, triangle.slot, uv)
@@ -73,7 +73,8 @@ impl Workbench {
             // The texture repeats past the square.
             let place = |v: f32| (v.rem_euclid(1.0) * set.size as f32) as i64;
             let (x, y) = (place(uv.x), place(1.0 - uv.y));
-            let cover = self.drawing.cover(&material);
+            // (On one that tiles, all of it shows.)
+            let cover = (self.drawing.cover(&material)).filter(|_| !self.tiles(&material));
             for (dx, dy) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))) {
                 let shows = cover.is_none_or(|c| c.at(x + dx, y + dy));
                 if !shows && (dx, dy) != (0, 0) {
@@ -92,8 +93,14 @@ impl Workbench {
         } else {
             base.under([0; 4])
         };
+        self.take_up_colour(colour, &material);
+        true
+    }
+
+    /// Takes `colour`, picked from what is called `from`: the brush's from
+    /// now on, or the layer's swatch's whose Pick was clicked.
+    pub(in crate::workbench) fn take_up_colour(&mut self, colour: [u8; 3], from: &str) {
         if std::mem::take(&mut self.brushing.picking_for_swatch) {
-            // For the layer's swatch whose Pick was clicked.
             self.brushing.picked_for_swatch = Some(colour);
         } else {
             self.attributes.brush.brush.color = [colour[0], colour[1], colour[2], 255];
@@ -101,8 +108,7 @@ impl Workbench {
         self.note = Some(crate::trf!(
             "Picked {} from {}.",
             paint::palette::hex(colour),
-            material
+            from
         ));
-        true
     }
 }

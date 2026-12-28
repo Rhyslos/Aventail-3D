@@ -126,6 +126,7 @@ pub(super) fn painted_pair() -> (H, [ObjectId; 2]) {
         inverted: false,
         strokes: Vec::new(),
         smart: None,
+        touch: None,
     });
     let mut clipped = Layer::paint("Clipped", painted(&shapes, 4));
     clipped.clipped = true;

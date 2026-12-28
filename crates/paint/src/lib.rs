@@ -4,6 +4,7 @@
 //! undo, files, the GPU or the interface.
 
 pub mod advice;
+pub mod area;
 pub mod arrange;
 pub mod blend;
 pub mod brush;
@@ -31,6 +32,7 @@ pub mod palette;
 pub mod picture;
 pub mod pieces;
 mod reading;
+pub mod reference;
 pub mod resize;
 pub mod seam_blend;
 pub mod seam_brush;
@@ -44,9 +46,11 @@ mod texture_grid;
 pub mod tip;
 mod tip_picture;
 pub mod tip_preview;
+pub mod touch;
 pub mod trail;
 pub mod wrap;
 
+pub use area::{Area, Areas};
 pub use arrange::LayerSpot;
 pub use blend::Blend;
 pub use brush::{Alignment, Brush, BrushKind, Laying};
@@ -68,6 +72,7 @@ pub use lighting::Lighting;
 pub use material_fill::{MaterialFill, MaterialKind};
 pub use picture::Picture;
 pub use pieces::PieceMap;
+pub use reference::Reference;
 pub use seam_blend::SeamBlend;
 pub use seam_brush::SeamBrushShape;
 pub use seams::SeamId;
@@ -84,4 +89,5 @@ pub use stroke::{
 pub use surface::PaintSurface;
 pub use tip::Tip;
 pub use tip_picture::{TipPicture, own_foot};
+pub use touch::Touch;
 pub use trail::{Bend, Spot, Trail};

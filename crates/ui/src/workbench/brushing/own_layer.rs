@@ -23,11 +23,11 @@ pub(super) struct OwnLayer {
 }
 
 /// The picture a stroke paints on `layer`: its own, or its mask's.
-fn painted_on(layer: &Layer, mask: bool) -> Option<&Image> {
+fn painted_on(layer: &Layer, mask: bool) -> Option<Image> {
     if mask {
-        layer.mask.as_ref().map(|m| &m.image)
+        layer.mask.as_ref().map(paint::Mask::painting)
     } else {
-        layer.image()
+        layer.image().cloned()
     }
 }
 
@@ -56,7 +56,7 @@ impl OwnLayer {
     /// Where the layer is in `set`, as it is now: where it was, or where
     /// it went. `None` when it is gone.
     fn find(&self, set: &TextureSet) -> Option<LayerPath> {
-        let is_it = |layer: &Layer| painted_on(layer, self.on_mask) == Some(&self.left);
+        let is_it = |layer: &Layer| painted_on(layer, self.on_mask).as_ref() == Some(&self.left);
         if set.layer(&self.path).is_some_and(is_it) {
             return Some(self.path.clone());
         }
@@ -92,7 +92,7 @@ impl BrushSession {
         let layer = set.layer_mut(&self.own.path)?;
         self.own.left = self.canvas.image().clone();
         match (&mut layer.mask, self.own.on_mask) {
-            (Some(mask), true) => mask.image = self.own.left.clone(),
+            (Some(mask), true) => mask.set_painting(self.own.left.clone()),
             _ => {
                 if let Some(image) = layer.image_mut() {
                     *image = self.own.left.clone();

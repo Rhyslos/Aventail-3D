@@ -484,7 +484,7 @@ fn put_made(layers: &mut [Layer], realism: bool, made: &dyn Fn(&Wanted) -> Optio
         if let Some(mask) = &mut layer.mask
             && let Some(image) = mask.smart.and_then(|m| picture(Wanted::Mask(m)))
         {
-            mask.image = image;
+            mask.set_made(image);
         }
         if let Some(image) = layer.lighting.and_then(|l| picture(Wanted::Lighting(l))) {
             layer.content = Content::Paint(image);

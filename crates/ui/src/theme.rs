@@ -568,6 +568,8 @@ pub const TRIM_ROW_EDGE: Color32 = Color32::from_rgb(0x5a, 0x86, 0xb0);
 /// The numbered checker behind the UV Editor's UVs is drawn this much
 /// dimmer, so the UVs' outlines stand out over it (decision 0107).
 pub const UV_GRID_IMAGE_TINT: Color32 = Color32::from_gray(150);
+/// The copies round a texture that tiles, in the UV Editor (decision 0357).
+pub const UV_COPY_TINT: Color32 = Color32::from_gray(120);
 /// Seams in the UV Editor: the viewport's seam orange (decision 0098).
 pub const UV_SEAM: Color32 = Color32::from_rgb(0xff, 0x5c, 0x0d);
 /// A seam in the UV Editor while painting (decision 0213): a calm grey,

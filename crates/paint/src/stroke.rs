@@ -142,6 +142,8 @@ pub enum Source {
     Stencil(std::sync::Arc<Stencil>),
     /// The texel this many texels away (clone).
     Offset(i32, i32),
+    /// The same on a texture that tiles: past its edge, from the other side.
+    Around(i32, i32),
 }
 
 /// The layer image a stroke paints into, with how much each texel the
@@ -170,6 +172,9 @@ pub struct StrokeCanvas {
     /// The texel rows the stroke may change: all, or one trim row's
     /// (decision 0202).
     keep: std::ops::Range<u32>,
+    /// The texels it may change, if it stays on a part of the model
+    /// ([decision 0354](../../../docs/decisions/0354-paint-only-here.md)).
+    only: Option<std::sync::Arc<crate::Area>>,
     /// Whether the see-through part of the layer is locked: only colours
     /// change, by as much as on opaque paint.
     locked: bool,
@@ -203,6 +208,7 @@ impl StrokeCanvas {
             laying: Laying::default(),
             seed: 0,
             keep: 0..u32::MAX,
+            only: None,
             locked: false,
             seams: None,
             pieces: None,
@@ -285,6 +291,12 @@ impl StrokeCanvas {
     /// 0202), or (`None`) lets it reach every row.
     pub fn keep_to_rows(&mut self, rows: Option<std::ops::Range<u32>>) {
         self.keep = rows.unwrap_or(0..u32::MAX);
+    }
+
+    /// Keeps the stroke to the texels of `area`, or (`None`) lets it reach
+    /// all. An area of another size is ignored.
+    pub fn stay_on(&mut self, area: Option<std::sync::Arc<crate::Area>>) {
+        self.only = area.filter(|a| a.size() == self.base.size());
     }
 
     /// Locks the layer's see-through part for this stroke
@@ -382,6 +394,7 @@ impl StrokeCanvas {
             across: across as u32,
             rows: rows.start * crate::TILE..rows.end * crate::TILE,
             keep: self.keep.clone(),
+            only: self.only.as_deref(),
             locked: self.locked,
             seams: self.seams.as_ref(),
         }
@@ -421,6 +434,7 @@ impl StrokeCanvas {
                 across: across as u32,
                 rows: pair[0] * crate::TILE..pair[1] * crate::TILE,
                 keep: self.keep.clone(),
+                only: self.only.as_deref(),
                 locked: self.locked,
                 seams: self.seams.as_ref(),
             });
@@ -454,6 +468,8 @@ struct Band<'a> {
     rows: std::ops::Range<u32>,
     /// The texel rows the stroke may change.
     keep: std::ops::Range<u32>,
+    /// The texels it may change, if not all.
+    only: Option<&'a crate::Area>,
     /// Whether the see-through part is locked.
     locked: bool,
     seams: Option<&'a crate::seam_brush::SeamPulls>,
@@ -476,6 +492,9 @@ impl Band<'_> {
     /// `None` for one the stroke may not change here.
     fn place(&self, (x, y): (u32, u32)) -> Option<(usize, usize)> {
         if x >= self.size || !self.rows.contains(&y) || !self.keep.contains(&y) {
+            return None;
+        }
+        if self.only.is_some_and(|area| !area.holds(x, y)) {
             return None;
         }
         let tile = (((y / crate::TILE) * self.across + x / crate::TILE) as usize)
@@ -629,6 +648,12 @@ impl Band<'_> {
                         return;
                     }
                     mix(base, self.base.pixel(sx as u32, sy as u32), amount)
+                }
+                Source::Around(dx, dy) => {
+                    let at = |v: u32, by: i32| {
+                        (i64::from(v) + i64::from(by)).rem_euclid(i64::from(size)) as u32
+                    };
+                    mix(base, self.base.pixel(at(x, *dx), at(y, *dy)), amount)
                 }
                 _ => return,
             },

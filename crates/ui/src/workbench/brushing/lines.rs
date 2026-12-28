@@ -440,7 +440,7 @@ impl Workbench {
         from: Vec2,
         p: UvPointer,
     ) -> Result<(Trial, Laid), String> {
-        let Some((id, triangle, units, away)) = self.flat_hit(drawing, from) else {
+        let Some((id, triangle, units, away)) = self.flat_ground(drawing, from) else {
             return Err(tr(INSIDE_A_PIECE).into());
         };
         // Up is up on the screen, and down on the texture's numbers.

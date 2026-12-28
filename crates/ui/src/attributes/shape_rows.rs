@@ -239,6 +239,7 @@ impl AttributesPanel {
             });
             ui.add_space(4.0);
         }
+        let mut stay = self.brush;
         let erase = &mut self.brush.brush.kind;
         let shape = &mut self.brush.shape;
         fold(
@@ -255,10 +256,12 @@ impl AttributesPanel {
                     |ui| {
                         shape_rows(ui, shape);
                         erase_row(ui, erase);
+                        super::brush_rows::stay_on_row(ui, &mut stay);
                     },
                 );
             },
         );
+        self.brush.stay_on = stay.stay_on;
         let erases = self.brush.brush.kind == BrushKind::Erase;
         if self.realism && !erases {
             self.lays_down(ui);

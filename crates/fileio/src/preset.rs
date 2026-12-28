@@ -192,6 +192,8 @@ fn strip(layer: &mut LayerV64) {
     if let Some(mask) = &mut layer.mask {
         mask.tiles = Bounded::new();
         mask.strokes = Bounded::new();
+        // (Touch-ups belong to the shape they were painted on.)
+        mask.touch = None;
     }
     if let Some(channels) = &mut layer.channels {
         for part in [
@@ -350,6 +352,7 @@ pub fn read_preset(bytes: &[u8], size: u32) -> Result<Preset, String> {
                 layers: layers.clone(),
                 realism: paint::channel::any_channels(&layers),
                 glow_strength: 1.0,
+                repeats: false,
             };
             if !set.is_valid() {
                 return Err(unreadable());

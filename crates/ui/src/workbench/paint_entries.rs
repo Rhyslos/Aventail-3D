@@ -33,6 +33,8 @@ pub(crate) enum PaintEntry {
     Picture,
     /// A picture file laid on the model as a decal (decision 0353).
     Decal,
+    /// A picture file kept to paint by (decision 0355).
+    Reference,
     /// The picture over the views as a stencil, or no longer.
     Stencil,
     /// Something to do with the chosen layer.
@@ -179,6 +181,13 @@ impl Workbench {
             PaintEntry::Decal,
         );
         add(
+            tr(crate::viewport::paint_row::REFERENCE_CHOOSE),
+            tr("Paint mode → Show"),
+            tr("Keep a picture to paint by in a corner of the view, and take colours from it"),
+            tr("reference concept art image picture moodboard pick colour"),
+            PaintEntry::Reference,
+        );
+        add(
             tr(crate::attributes::brush_rows::THROUGH_LABEL),
             tr("Paint tab → Stencil"),
             tr("A stencil: a picture's light parts let the paint through, its dark parts stop it"),
@@ -319,6 +328,9 @@ impl Workbench {
             PaintEntry::Picture => self.paint_layers.ask_for_picture(&self.document),
             PaintEntry::Decal => {
                 (self.attributes).ask_for_picture(crate::attributes::PictureFor::Decal);
+            }
+            PaintEntry::Reference => {
+                (self.attributes).ask_for_picture(crate::attributes::PictureFor::Reference);
             }
             PaintEntry::Stencil => {
                 let on = self.attributes.projection.through;

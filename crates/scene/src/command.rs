@@ -327,6 +327,9 @@ pub enum Command {
     /// Gives the project the colour palettes `palettes` (decision 0183).
     /// Too many palettes or colours, or too long a name, is refused.
     SetPalettes(Vec<paint::palette::Palette>),
+    /// Gives the project the picture to paint by, or takes it away (decision
+    /// 0355). One too big, or with too long a name, is refused.
+    SetReference(Option<paint::Reference>),
     /// Changes the project's Unwrap History (decision 0346): keeps, names
     /// or deletes versions. A list that isn't valid
     /// (`versions::versions_are_valid`) is refused. The UVs don't change:
@@ -725,6 +728,8 @@ impl Command {
             Self::SetTrim(_) => tr("Change the trim sheet").to_string(),
             Self::SetTextureSet { .. } => tr("Change a texture set").to_string(),
             Self::SetPalettes(_) => tr("Change the palettes").to_string(),
+            Self::SetReference(Some(_)) => tr("Bring in a reference picture").to_string(),
+            Self::SetReference(None) => tr("Remove the reference picture").to_string(),
             Self::SetVersions(_) => tr("Change the Unwrap History").to_string(),
             Self::SetRecipes(_) => tr("Change the unwrap recipes").to_string(),
             Self::SetScripts(_) => tr("Change the project's scripts").to_string(),
@@ -1904,6 +1909,21 @@ impl Run<'_> {
                     self.edit(Edit::SetPalettes {
                         before,
                         after: palettes.clone(),
+                    })?;
+                }
+                Ok(None)
+            }
+            Command::SetReference(reference) => {
+                if reference.as_ref().is_some_and(|r| !r.is_valid()) {
+                    return Err(SceneError::Paint(text!(
+                        "the reference picture is too big, or its name too long"
+                    )));
+                }
+                let before = self.scene.paint().reference().cloned();
+                if before != *reference {
+                    self.edit(Edit::SetReference {
+                        before,
+                        after: reference.clone(),
                     })?;
                 }
                 Ok(None)

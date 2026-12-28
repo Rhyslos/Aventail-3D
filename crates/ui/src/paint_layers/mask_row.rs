@@ -53,3 +53,40 @@ pub(super) fn show(
     ui.end_row();
     inverted
 }
+
+/// The button that takes a smart mask's touch-ups away.
+pub(crate) const CLEAR_TOUCH_LABEL: &str = crate::text!("Clear touch-ups");
+
+/// The row of a smart mask's touch-ups ([decision 0356](../../../../docs/decisions/0356-touching-up-smart-masks.md)):
+/// how to paint them, or the button that takes them away. Whether it was
+/// clicked.
+pub(super) fn touch_row(ui: &mut Ui, mask: &mut paint::Mask) -> bool {
+    if mask.smart.is_none() {
+        return false;
+    }
+    ui.label(tr("Touch up"));
+    let mut cleared = false;
+    if mask.touch.is_some() {
+        if ui
+            .button(tr(CLEAR_TOUCH_LABEL))
+            .on_hover_text(tr(
+                "Take away what you painted on the mask, and leave it as it is made from the \
+                 settings above",
+            ))
+            .clicked()
+        {
+            mask.clear_touch();
+            cleared = true;
+        }
+    } else {
+        ui.label(
+            egui::RichText::new(tr(
+                "Click the mask's picture in the list, then paint: white shows, black hides.",
+            ))
+            .small()
+            .color(crate::theme::TEXT_WEAK),
+        );
+    }
+    ui.end_row();
+    cleared
+}

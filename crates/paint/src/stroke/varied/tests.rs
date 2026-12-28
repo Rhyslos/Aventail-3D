@@ -208,6 +208,7 @@ fn kept_and_painted(brush: Brush, alignment: Alignment) -> (Arc<StrokeRecord>, I
         locked: false,
         form: brush.form,
         picture: picture.as_ref().map(|p| Arc::clone(p.alpha())),
+        repeats: false,
     };
     // (How far it had gone is worked out from the record.)
     let gone: Vec<f32> = record.gone().collect();

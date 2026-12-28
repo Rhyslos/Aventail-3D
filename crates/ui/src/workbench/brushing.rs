@@ -19,9 +19,11 @@ mod on_the_model;
 mod own_layer;
 mod picking;
 mod placing;
+mod reference;
 mod seeing;
 mod shaping;
 mod shown;
+mod staying;
 mod tips;
 mod trying;
 
@@ -110,6 +112,9 @@ pub(super) struct Brushing {
     /// The UV pieces the last blur, blend or smudge painted on, and the
     /// shapes they are of ([`Self::pieces_of`]).
     pub(super) pieces: Option<KeptPieces>,
+    /// What the last stroke that stayed on something stayed on
+    /// ([decision 0354](../../../../docs/decisions/0354-paint-only-here.md)).
+    stayed: Option<staying::Stayed>,
     /// What the camera saw at the last stroke's start, for the next one
     /// from the same place.
     seen: Option<seeing::Seen>,
@@ -368,6 +373,8 @@ enum StrokePlace {
         /// Each shown object's shape using the material, and its slots
         /// that do.
         targets: Vec<(Arc<PaintSurface>, Vec<u32>)>,
+        /// Which objects those are.
+        ids: Vec<ObjectId>,
         /// Screen points per texture width when the stroke began.
         zoom: f32,
         /// Scene units per texture width where the stroke began, for a
@@ -379,6 +386,10 @@ enum StrokePlace {
         /// How far from the mouse, in whole squares, the pieces it paints
         /// lie: past the square, their paint shows on it too.
         away: Vec2,
+        /// Whether the texture tiles ([decision 0357](../../../../docs/decisions/0357-tiling-materials.md)):
+        /// all of it is painted, from one side on to the other, and
+        /// `targets` is the whole square.
+        repeats: bool,
     },
 }
 
@@ -402,6 +413,16 @@ impl Ground {
         let scale = scale.abs().max_element().max(1e-6);
         let texel = texels.map_or(0.0, |t| 1.0 / t.max(1e-6));
         paint::grain::width(radius / scale, texel / scale) * settings.brush.form.grain.coarse
+    }
+}
+
+impl Ground {
+    /// The radius of the brush of `settings` here, on a texture `size`
+    /// texels across, in texture widths.
+    fn flat_radius(&self, settings: &BrushSettings, size: f32) -> f32 {
+        let units = units_per_uv(&self.triangle, &self.model).unwrap_or(1.0);
+        let zoom = units / self.per_point.max(1e-9);
+        settings.flat_radius(zoom, units, Some(size))
     }
 }
 
@@ -460,6 +481,7 @@ impl Workbench {
         self.attributes.brush_in_paint_tab =
             self.dock.find_tab(&crate::panel::Panel::Paint).is_some();
         self.attributes.pen = self.pen_near();
+        self.viewport.has_reference = self.document.scene().paint().reference().is_some();
         // The brush offers the realism channels while the material shown
         // uses them (decision 0207), noticed
         // whichever tool is in use (a review found the shelf and Paint tab
@@ -584,7 +606,7 @@ impl Workbench {
         // would paint when the mouse is there instead.
         let mut flat_radius = settings.brush.radius;
         if let Some(pointer) = self.uv_editor.brush_hover()
-            && let Some((id, triangle, units_per_uv, _)) = self.flat_hit(drawing, pointer.uv)
+            && let Some((id, triangle, units_per_uv, _)) = self.flat_ground(drawing, pointer.uv)
         {
             let units_per_point = units_per_uv / pointer.zoom.max(1e-6);
             flat_radius = settings.flat_radius(pointer.zoom, units_per_uv, self.texture_size())
@@ -791,7 +813,7 @@ impl Workbench {
                     self.brushing.entering = self.brushing.session.is_none();
                 }
                 BrushEvent::Move(p) if self.brushing.entering => {
-                    if self.flat_hit(drawing, p.uv).is_some() {
+                    if self.flat_ground(drawing, p.uv).is_some() {
                         self.brushing.entering = false;
                         self.begin_flat_stroke(drawing, p);
                     }
@@ -1055,6 +1077,10 @@ impl Workbench {
             self.lay_new_decal(name, stencil.picture());
             return;
         }
+        if picture_for == crate::attributes::PictureFor::Reference {
+            self.set_reference(Some(paint::Reference::new(name, stencil.picture())));
+            return;
+        }
         self.brushing.stencil = Some(Arc::new(stencil));
         self.brushing.stencil_texture = None;
         self.attributes.stencil_name = Some(name.to_string());
@@ -1266,7 +1292,7 @@ impl Workbench {
             self.note = Some(tr(SEAM_BRUSH_ON_THE_MODEL).to_string());
             return;
         }
-        let Some((id, triangle, units_per_uv, away)) = self.flat_hit(drawing, pointer.uv) else {
+        let Some((id, triangle, units_per_uv, away)) = self.flat_ground(drawing, pointer.uv) else {
             let why = if self.brushing.preparing.busy() {
                 GETTING_READY
             } else {
@@ -1303,8 +1329,15 @@ impl Workbench {
         (units_per_uv, away): (f32, Vec2),
         pointer: UvPointer,
     ) -> (StrokePlace, (Vec2, Ground)) {
-        let mut targets = Vec::new();
+        let (mut targets, mut ids) = (Vec::new(), Vec::new());
+        let repeats = self.tiles(material);
+        if repeats {
+            targets.push((Arc::new(paint::flat::whole_square(0)), vec![0]));
+        }
         for shown in crate::uv_editor::shown_objects(&self.document) {
+            if repeats {
+                break;
+            }
             let Some(mesh) = drawn_mesh(drawing, shown) else {
                 continue;
             };
@@ -1312,6 +1345,7 @@ impl Workbench {
             if !slots.is_empty() {
                 let surface = self.brush_surface(shown, &mesh);
                 targets.push((surface, slots));
+                ids.push(shown);
             }
         }
         let zoom = pointer.zoom.max(1e-6);
@@ -1322,12 +1356,53 @@ impl Workbench {
         };
         let place = StrokePlace::Flat {
             targets,
+            ids,
             zoom,
             units_per_uv,
             mirror: self.mirroring(),
             away,
+            repeats,
         };
         (place, (pointer.uv + away, ground))
+    }
+
+    /// Whether `material`'s texture tiles (decision 0357).
+    pub(super) fn tiles(&self, material: &str) -> bool {
+        let set = self.document.scene().paint().set(material);
+        set.is_some_and(|set| set.repeats)
+    }
+
+    /// What a stroke at `uv` in the UV Editor lies on: [`Self::flat_hit`],
+    /// or, where the shown material's texture tiles, all of it.
+    pub(super) fn flat_ground(
+        &mut self,
+        drawing: &SceneDrawing,
+        uv: Vec2,
+    ) -> Option<(ObjectId, paint::surface::PaintTriangle, f32, Vec2)> {
+        let shown = self.uv_editor.shown_material(&self.document);
+        let Some((material, _)) = shown.filter(|(m, _)| self.tiles(m)) else {
+            return self.flat_hit(drawing, uv);
+        };
+        for id in crate::uv_editor::shown_objects(&self.document) {
+            let Some(mesh) = drawn_mesh(drawing, id) else {
+                continue;
+            };
+            if !self.surface_ready(id, &mesh.0, mesh.1, false) {
+                return None;
+            }
+            let slots = self.slots_of(id, &material);
+            let surface = self.brush_surface(id, &mesh);
+            let model = drawn_transform(drawing, id);
+            // (Any of its triangles will do: it tells how big the texture
+            // lies on the shape.)
+            let found = (surface.triangles().iter())
+                .filter(|t| slots.contains(&t.slot))
+                .find_map(|t| Some((*t, units_per_uv(t, &model)?)));
+            if let Some((triangle, units)) = found {
+                return Some((id, triangle, units, Vec2::ZERO));
+            }
+        }
+        None
     }
 
     /// Whether a stroke begun now mirrors (decision 0187): mirror painting
@@ -1369,15 +1444,8 @@ impl Workbench {
             };
             let model = drawn_transform(drawing, id);
             let t = surface.triangles()[triangle];
-            let world = t.points.map(|p| model.transform_point3(p));
-            let area = (world[1] - world[0]).cross(world[2] - world[0]).length();
-            let flat = (t.uvs[1] - t.uvs[0]).perp_dot(t.uvs[2] - t.uvs[0]).abs();
-            let units_per_uv = if flat > 1e-12 && area > 1e-12 {
-                (area / flat).sqrt()
-            } else {
-                1.0
-            };
-            return Some((id, t, units_per_uv, away));
+            let units = units_per_uv(&t, &model).unwrap_or(1.0);
+            return Some((id, t, units, away));
         }
         None
     }
@@ -1449,9 +1517,8 @@ impl Workbench {
     fn painted_layer(&self, material: &str, set: &TextureSet) -> (Option<paint::LayerPath>, bool) {
         let target = self.paint_target(material, set);
         let layer = target.as_ref().and_then(|p| set.layer(p));
-        // Not a smart mask: it's made from its settings (decision 0195).
-        let on_mask = self.paint_layers.editing_mask()
-            && (layer.and_then(|l| l.mask.as_ref())).is_some_and(|m| m.smart.is_none());
+        // (On a smart mask, touch-ups: decision 0356.)
+        let on_mask = self.paint_layers.editing_mask() && layer.is_some_and(|l| l.mask.is_some());
         // Not a gradient layer: it's made from its settings (decision
         // 0194), so a stroke goes on a new layer above it.
         let paintable = |l: &Layer| on_mask || (l.image().is_some() && !l.is_made());
@@ -1567,7 +1634,7 @@ impl Workbench {
             return Err(String::new());
         };
         let image = match (&chosen.mask, on_mask) {
-            (Some(mask), true) => mask.image.clone(),
+            (Some(mask), true) => mask.painting(),
             _ => match chosen.image() {
                 Some(image) => image.clone(),
                 None => return Err(String::new()),
@@ -1625,12 +1692,19 @@ impl Workbench {
         ) {
             canvas.set_pieces(self.brushing.pieces_of(&place, set.size));
         }
+        let repeats = matches!(place, StrokePlace::Flat { repeats: true, .. });
         let size = canvas.image().size() as f32;
         // (On the texture, wherever its piece lies.)
         let on_it = |uv: Vec2| Vec2::new(uv.x.rem_euclid(1.0), (1.0 - uv.y).rem_euclid(1.0)) * size;
         let texel = on_it(start_uv);
         // Kept to the trim row it starts in (decision 0202).
         canvas.keep_to_rows(self.trim_row_at(start_uv, size));
+        // Kept to where it may paint (decision 0354).
+        let area = self.stays_on(&place, (start_uv, &ground.triangle), set.size)?;
+        for (_, canvas, _) in &mut channels {
+            canvas.stay_on(area.clone());
+        }
+        canvas.stay_on(area);
         let view_size = match &place {
             StrokePlace::Model { size, .. } => *size,
             StrokePlace::Flat { .. } => Vec2::ZERO,
@@ -1664,7 +1738,11 @@ impl Workbench {
                     let d = on_it(source) - texel;
                     (d.x.round() as i32, d.y.round() as i32)
                 });
-                canvas.set_source(paint::Source::Offset(offset.0, offset.1));
+                canvas.set_source(if repeats {
+                    paint::Source::Around(offset.0, offset.1)
+                } else {
+                    paint::Source::Offset(offset.0, offset.1)
+                });
             }
             _ => {}
         }
@@ -1685,7 +1763,11 @@ impl Workbench {
         for (_, canvas, _) in &mut channels {
             canvas.set_laying(paint::Laying::Fine, seed);
         }
-        let grain = if brush.tip.has_grain() {
+        let grain = if brush.tip.has_grain() && repeats {
+            // (In texture widths, so that it tiles.)
+            let radius = ground.flat_radius(&self.attributes.brush, size);
+            paint::grain::width(radius, 1.0 / size) * brush.form.grain.coarse
+        } else if brush.tip.has_grain() {
             ground.grain(&self.attributes.brush, size)
         } else {
             0.0
@@ -1711,6 +1793,7 @@ impl Workbench {
             tip: brush.tip,
             alignment: brush.alignment,
             laying: paint::Laying::Fine,
+            repeats,
         };
         let session = BrushSession {
             material,
@@ -1785,6 +1868,8 @@ fn lay_flat(
         units_per_uv,
         mirror,
         away,
+        repeats,
+        ..
     } = &session.place
     else {
         return;
@@ -1828,14 +1913,21 @@ fn lay_flat(
                 gone: session.gone,
                 sprout,
             };
-            for (surface, slots) in targets {
-                paint::flat::paint_flat_dab(&mut session.canvas, surface, slots, &brush, &dab);
-                // The realism channels too (decision 0207).
-                for (_, canvas, value) in &mut session.channels {
-                    let mut brush = brush;
-                    brush.color = *value;
-                    paint::flat::paint_flat_dab(canvas, surface, slots, &brush, &dab);
+            let lay = |canvas: &mut StrokeCanvas, brush: &paint::Brush| {
+                if *repeats {
+                    paint::flat::paint_wrapped_dab(canvas, brush, &dab);
+                    return;
                 }
+                for (surface, slots) in targets {
+                    paint::flat::paint_flat_dab(canvas, surface, slots, brush, &dab);
+                }
+            };
+            lay(&mut session.canvas, &brush);
+            // The realism channels too (decision 0207).
+            for (_, canvas, value) in &mut session.channels {
+                let mut brush = brush;
+                brush.color = *value;
+                lay(canvas, &brush);
             }
             session.record.dabs.push(paint::DabRecord {
                 mirrored: n > 0,
@@ -1888,9 +1980,13 @@ fn fill_at(session: &mut BrushSession, settings: &BrushSettings, at: Vec2) -> bo
             zoom,
             mirror,
             away,
+            repeats,
             ..
         } => {
-            let uv = at / *zoom + *away;
+            let mut uv = at / *zoom + *away;
+            if *repeats {
+                uv = Vec2::new(uv.x.rem_euclid(1.0), uv.y.rem_euclid(1.0));
+            }
             let mut uvs = vec![uv];
             if *mirror {
                 uvs.push(mirroring::flipped_uv(uv));
@@ -1926,6 +2022,16 @@ fn fill_at(session: &mut BrushSession, settings: &BrushSettings, at: Vec2) -> bo
         filled = true;
     }
     filled
+}
+
+/// How many scene units a texture width covers on `triangle` of a shape
+/// placed by `model`; `None` for one with no area.
+fn units_per_uv(triangle: &paint::surface::PaintTriangle, model: &Mat4) -> Option<f32> {
+    let world = triangle.points.map(|p| model.transform_point3(p));
+    let area = (world[1] - world[0]).cross(world[2] - world[0]).length();
+    let uvs = triangle.uvs;
+    let flat = (uvs[1] - uvs[0]).perp_dot(uvs[2] - uvs[0]).abs();
+    (flat > 1e-12 && area > 1e-12).then(|| (area / flat).sqrt())
 }
 
 /// The shape drawn for object `id`, if it has polygons.

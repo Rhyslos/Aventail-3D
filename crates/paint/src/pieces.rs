@@ -3,26 +3,17 @@
 //! which must not take in the empty space beside a piece, nor the piece
 //! across it.
 
-use crate::coverage::rows_within;
-use crate::image::{TILE, tiles_across};
-use crate::surface::{PaintSurface, tile_shifts};
-use glam::Vec2;
+use crate::area::{EDGE_REACH, TexelGrid};
+use crate::image::TILE;
+use crate::surface::PaintSurface;
 use std::sync::OnceLock;
-
-/// How far outside a triangle its texels still belong to it, as when
-/// painting.
-const EDGE_REACH: f32 = 0.75;
 
 /// The UV pieces of the shapes a texture lies on, texel by texel: worked
 /// out a tile at a time, when a stroke first asks.
 #[derive(Debug)]
 pub struct PieceMap {
-    size: u32,
-    across: u32,
-    /// The triangles in texels, and the piece each belongs to, from 1.
-    triangles: Vec<([Vec2; 3], u32)>,
-    /// Those that reach each tile.
-    by_tile: Vec<Vec<u32>>,
+    /// The triangles, and the piece each belongs to, from 1.
+    grid: TexelGrid,
     tiles: Vec<OnceLock<Box<[u32]>>>,
 }
 
@@ -33,50 +24,27 @@ impl PieceMap {
         shapes: impl IntoIterator<Item = (&'a PaintSurface, &'a [u32])>,
         size: u32,
     ) -> Self {
-        let side = size as f32;
-        let across = tiles_across(size);
-        let count = (across * across) as usize;
-        let mut triangles = Vec::new();
-        let mut by_tile: Vec<Vec<u32>> = vec![Vec::new(); count];
+        let mut grid = TexelGrid::new(size);
         let mut first = 1;
         for (surface, slots) in shapes {
             let pieces = crate::fill::pieces(surface);
             for (t, piece) in surface.triangles().iter().zip(&pieces) {
-                if !slots.contains(&t.slot) {
-                    continue;
-                }
-                let whole = t.uvs.map(|uv| Vec2::new(uv.x * side, (1.0 - uv.y) * side));
-                for shift in tile_shifts(&whole, side) {
-                    let texel = whole.map(|p| p + shift);
-                    let lo = texel[0].min(texel[1]).min(texel[2]) - 1.0;
-                    let hi = texel[0].max(texel[1]).max(texel[2]) + 1.0;
-                    let past = hi.cmplt(Vec2::ZERO).any() || lo.cmpge(Vec2::splat(side)).any();
-                    if past || !lo.is_finite() || !hi.is_finite() {
-                        continue;
-                    }
-                    let tile = |v: f32| (v.clamp(0.0, side - 1.0) as u32) / TILE;
-                    for y in tile(lo.y)..=tile(hi.y) {
-                        for x in tile(lo.x)..=tile(hi.x) {
-                            by_tile[(y * across + x) as usize].push(triangles.len() as u32);
-                        }
-                    }
-                    triangles.push((texel, first + *piece as u32));
+                if slots.contains(&t.slot) {
+                    grid.add(t.uvs, first + *piece as u32);
                 }
             }
             first += pieces.len() as u32;
         }
+        let tiles = std::iter::repeat_with(OnceLock::new).take(grid.tiles());
         Self {
-            size,
-            across,
-            triangles,
-            by_tile,
-            tiles: std::iter::repeat_with(OnceLock::new).take(count).collect(),
+            tiles: tiles.collect(),
+            grid,
         }
     }
 
     /// Texels across.
     pub fn size(&self) -> u32 {
-        self.size
+        self.grid.size
     }
 
     /// The piece texel (`x`, `y`) lies on, a number of its own; 0 for none,
@@ -84,48 +52,37 @@ impl PieceMap {
     /// one of them.
     #[inline]
     pub fn at(&self, x: u32, y: u32) -> u32 {
-        if x >= self.size || y >= self.size {
+        let Some((index, at)) = self.grid.place(x, y) else {
             return 0;
-        }
-        let index = ((y / TILE) * self.across + x / TILE) as usize;
+        };
         let Some(tile) = self.tiles.get(index) else {
             return 0;
         };
-        let tile = tile.get_or_init(|| self.tile(index));
-        tile[((y % TILE) * TILE + x % TILE) as usize]
+        tile.get_or_init(|| self.tile(index))[at]
     }
 
     /// Tile `index`'s texels: first those whose middles lie on a triangle,
     /// then those its edges run through, where nothing else lies.
     fn tile(&self, index: usize) -> Box<[u32]> {
         let mut out = vec![0; (TILE * TILE) as usize].into_boxed_slice();
-        let corner = Vec2::new(
-            (index as u32 % self.across * TILE) as f32,
-            (index as u32 / self.across * TILE) as f32,
-        );
-        let mut rim = Vec::new();
-        for reach in [0.0, EDGE_REACH] {
-            for i in &self.by_tile[index] {
-                let (texel, piece) = self.triangles[*i as usize];
-                rows_within(TILE, texel.map(|p| p - corner), reach, |y, row| {
-                    for x in row {
-                        let at = (y * TILE + x) as usize;
-                        if reach > 0.0 {
-                            rim.push((at, piece));
-                        } else if out[at] == 0 || piece < out[at] {
-                            out[at] = piece;
-                        }
-                    }
-                });
+        self.grid.rows(index, 0.0, |piece, y, row| {
+            for x in row {
+                let at = (y * TILE + x) as usize;
+                if out[at] == 0 || piece < out[at] {
+                    out[at] = piece;
+                }
             }
-        }
+        });
         // The rim goes to the lowest piece too, but never over a middle.
         let inside: Vec<bool> = out.iter().map(|p| *p != 0).collect();
-        for (at, piece) in rim {
-            if !inside[at] && (out[at] == 0 || piece < out[at]) {
-                out[at] = piece;
+        self.grid.rows(index, EDGE_REACH, |piece, y, row| {
+            for x in row {
+                let at = (y * TILE + x) as usize;
+                if !inside[at] && (out[at] == 0 || piece < out[at]) {
+                    out[at] = piece;
+                }
             }
-        }
+        });
         out
     }
 }

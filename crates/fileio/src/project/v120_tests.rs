@@ -57,6 +57,7 @@ pub(super) fn rich_document_v120() -> Document {
         inverted: false,
         strokes: top.strokes.clone(),
         smart: None,
+        touch: None,
     });
     let mut group = Layer::group("Group", vec![Layer::fill("Fill", [1, 2, 3, 255]), inside]);
     group.mask = top.mask.clone();

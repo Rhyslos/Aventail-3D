@@ -26,6 +26,9 @@ pub(crate) struct PaintV64 {
     /// The project's colour palettes (version 68).
     #[serde(default)]
     pub(crate) palettes: Option<Bounded<super::v68::PaletteV68>>,
+    /// The picture to paint by (version 127).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reference: Option<super::v127::ReferenceV127>,
 }
 
 /// One material's texture set.
@@ -43,6 +46,9 @@ pub(crate) struct SetV64 {
     /// How bright its glow is (version 84; 1 before).
     #[serde(default = "glow_one")]
     pub(crate) glow_strength: f32,
+    /// Whether it is a texture that tiles (version 127).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) repeats: bool,
 }
 
 /// A texture set's glow strength in files before version 84.
@@ -210,11 +216,13 @@ pub(crate) fn paint_of(document: &Document) -> Option<PaintV64> {
             layers: set.layers.iter().map(layer_of).collect(),
             realism: set.realism,
             glow_strength: set.glow_strength,
+            repeats: set.repeats,
         })
         .collect();
     Some(PaintV64 {
         sets,
         palettes: super::v68::palettes_of(paint.palettes()),
+        reference: paint.reference().map(super::v127::reference_of),
     })
 }
 
@@ -305,6 +313,7 @@ pub(crate) fn with_paint(
         let mut out = TextureSet::new(set.size).ok_or_else(damaged)?;
         out.realism = set.realism;
         out.glow_strength = set.glow_strength;
+        out.repeats = set.repeats;
         for layer in set.layers {
             out.layers.push(layer_from(layer, (set.size, tips), 0)?);
         }
@@ -315,6 +324,9 @@ pub(crate) fn with_paint(
     }
     if let Some(palettes) = stored.palettes {
         paint.set_palettes(super::v68::palettes_from(palettes)?);
+    }
+    if let Some(reference) = stored.reference {
+        paint.set_reference(Some(super::v127::reference_from(reference)?));
     }
     Ok(document.with_paint(paint))
 }

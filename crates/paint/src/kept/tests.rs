@@ -37,6 +37,7 @@ fn rich(size: u32) -> TextureSet {
         inverted: true,
         strokes: Vec::new(),
         smart: None,
+        touch: None,
     };
     let mut first = Layer::paint("First", image(size, 0));
     first.mask = Some(mask(1));

@@ -89,6 +89,7 @@ fn stroke(kind: paint::BrushKind) -> Arc<StrokeRecord> {
         locked: false,
         form: paint::Form::default(),
         picture: None,
+        repeats: false,
     })
 }
 

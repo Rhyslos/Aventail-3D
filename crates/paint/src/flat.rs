@@ -439,6 +439,30 @@ pub fn paint_wrapped_dab(canvas: &mut StrokeCanvas, brush: &Brush, dab: &FlatDab
     });
 }
 
+/// How many times over a clean shape may lie past the square, each way, and
+/// still come back onto a texture that tiles.
+pub const AROUND: u8 = 2;
+
+/// A flat shape that takes up the whole square of the texture, and `around`
+/// more squares on every side of it: what is painted on a texture that
+/// tiles ([`crate::TextureSet::repeats`]), where a shape's pieces don't
+/// count. One polygon, in material slot 0.
+pub fn whole_square(around: u8) -> PaintSurface {
+    let far = f32::from(around);
+    let at = |x: f32, y: f32| Vec2::new(x, y);
+    let (lo, hi) = (-far, 1.0 + far);
+    let corners = [at(lo, lo), at(hi, lo), at(hi, hi), at(lo, hi)];
+    let triangle = |ids: [usize; 3]| crate::surface::PaintTriangle {
+        points: ids.map(|i| corners[i].extend(0.0)),
+        uvs: ids.map(|i| corners[i]),
+        normal: Vec3::Z,
+        slot: 0,
+        face: 0,
+        corners: ids.map(|i| i as u32),
+    };
+    PaintSurface::from_triangles(vec![triangle([0, 1, 2]), triangle([0, 2, 3])])
+}
+
 /// How far off a triangle a place on the texture may lie and still count as
 /// on it, in texture widths: more than what `barycentric` is given.
 const NEAR: f32 = 1e-3;
@@ -486,6 +510,9 @@ pub fn triangle_shown_at(surface: &PaintSurface, uv: Vec2) -> Option<(usize, Vec
 pub fn slot_at(surface: &PaintSurface, uv: Vec2) -> Option<u32> {
     triangle_at(surface, uv).map(|i| surface.triangles()[i].slot)
 }
+
+#[cfg(test)]
+mod tiling_tests;
 
 #[cfg(test)]
 mod tests {

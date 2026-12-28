@@ -90,6 +90,8 @@ pub(crate) struct UvEditor {
     zoom: f32,
     /// Whether the view has been fitted to the panel yet.
     fitted: bool,
+    /// Whether the painted texture was last shown three by three.
+    tiling: bool,
     /// How its place is shared with Unwrap History, and the UVs' part of it.
     arranged: Option<(navigation::Arranged, Rect)>,
     /// Where it was drawn last frame, to tell whether the mouse is over it.
@@ -197,6 +199,7 @@ impl Default for UvEditor {
             centre: Vec2::splat(0.5),
             zoom: 300.0,
             fitted: false,
+            tiling: false,
             arranged: None,
             rect: None,
             drag: None,
@@ -724,6 +727,15 @@ impl UvEditor {
             },
         };
         self.on_paint = cx.painted.is_some() && image.is_some();
+        let repeats = self.on_paint && self.plain && self.shows_tiling(doc);
+        if repeats != std::mem::replace(&mut self.tiling, repeats) {
+            // All of what now shows, or the one square again.
+            let more = if repeats { 0.3 } else { 0.0 };
+            self.fit(rect, Vec2::splat(-more), Vec2::splat(1.0 + more));
+        }
+        if let Some(image) = image.filter(|_| repeats) {
+            self.paint_copies(&painter, rect, image);
+        }
         self.paint_square(&painter, rect, doc.scene().texture().size, image, dim);
         self.paint_trim(&painter, rect, doc.scene().trim());
         let accent = theme::accent(ui.ctx()).colors();

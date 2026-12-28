@@ -72,6 +72,7 @@ impl Protected {
             | Edit::SetMending { .. }
             | Edit::SetTrim { .. }
             | Edit::SetPalettes { .. }
+            | Edit::SetReference { .. }
             | Edit::SetGraph { .. }
             | Edit::SetOwnBox { .. }
             | Edit::SetRecipes { .. }

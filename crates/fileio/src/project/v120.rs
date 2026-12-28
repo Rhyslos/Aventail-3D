@@ -82,6 +82,9 @@ pub(crate) struct PaintingV120 {
     pub(crate) size: u32,
     pub(crate) realism: bool,
     pub(crate) glow_strength: f32,
+    /// Whether it is a texture that tiles (version 127).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) repeats: bool,
     /// Its layers, without their strokes.
     pub(crate) layers: Bounded<LayerV64>,
     /// The strokes on each layer and on its mask, and on those in it, layer
@@ -218,6 +221,7 @@ fn tile_lists<'a>(layers: &'a mut Bounded<LayerV64>, out: &mut Vec<&'a mut Bound
         }
         if let Some(mask) = &mut layer.mask {
             out.push(&mut mask.tiles);
+            out.extend(&mut mask.touch);
         }
         if let Some(c) = &mut layer.channels {
             let parts = [&mut c.roughness, &mut c.metal, &mut c.glow, &mut c.height];
@@ -347,6 +351,7 @@ impl Gathered {
             size: bare.size,
             realism: bare.realism,
             glow_strength: bare.glow_strength,
+            repeats: bare.repeats,
             layers,
             strokes: strokes.into(),
             small: packed.small.as_ref().map(super::v64::tiles_of),
@@ -532,6 +537,7 @@ fn painting_from(
     let mut bare = TextureSet::new(stored.size).ok_or_else(damaged)?;
     bare.realism = stored.realism;
     bare.glow_strength = stored.glow_strength;
+    bare.repeats = stored.repeats;
     for layer in stored.layers {
         bare.layers.push(layer_from(layer, (stored.size, tips), 0)?);
     }

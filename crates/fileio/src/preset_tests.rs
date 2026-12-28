@@ -60,6 +60,7 @@ fn a_preset_is_made_at_the_size_it_is_loaded_into() {
         glow_strength: 1.0,
         size: 1024,
         layers: vec![*layer],
+        repeats: false,
     };
     assert!(set.is_valid());
 }

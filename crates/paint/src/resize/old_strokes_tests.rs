@@ -47,6 +47,7 @@ fn old_stroke(laying: Laying, alignment: Alignment, tip: Tip) -> Arc<StrokeRecor
         locked: false,
         form: Default::default(),
         picture: None,
+        repeats: false,
     })
 }
 

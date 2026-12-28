@@ -203,6 +203,8 @@ pub(super) fn show(ui: &mut Ui, body: Rect, panel: &mut ViewportPanel) -> Rect {
                     super::look::edges_switch(ui, &mut panel.options);
                     super::look::paint_grid_switch(ui, &mut panel.options);
                     super::chrome::show_entries(ui, &mut panel.options);
+                    ui.separator();
+                    reference_entries(ui, panel);
                     return;
                 };
                 super::look::paint_grid_switch(ui, &mut panel.options);
@@ -221,6 +223,47 @@ pub(super) fn show(ui: &mut Ui, body: Rect, panel: &mut ViewportPanel) -> Rect {
         x += widths[i] + PAD;
     }
     group
+}
+
+/// The Show list's entries for the reference picture.
+pub(crate) const REFERENCE_CHOOSE: &str = crate::text!("Reference picture…");
+pub(crate) const REFERENCE_SHOWN: &str = crate::text!("Reference picture");
+pub(crate) const REFERENCE_OTHER: &str = crate::text!("Another reference picture…");
+pub(crate) const REFERENCE_REMOVE: &str = crate::text!("Remove the reference picture");
+
+/// The reference picture in the Show list
+/// ([decision 0355](../../../../docs/decisions/0355-a-reference-picture.md)):
+/// choosing one, and once there is one, showing, changing and removing it.
+fn reference_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
+    let mut asked = None;
+    if panel.has_reference {
+        let mut shown = !panel.options.reference.hidden;
+        ui.checkbox(&mut shown, tr(REFERENCE_SHOWN))
+            .on_hover_text(tr(
+                "Show the project's reference picture in a corner of the view. Click on it to \
+                 take a colour",
+            ));
+        panel.options.reference.hidden = !shown;
+        if ui.button(tr(REFERENCE_OTHER)).clicked() {
+            asked = Some(super::ReferenceAsk::Choose);
+        }
+        if ui.button(tr(REFERENCE_REMOVE)).clicked() {
+            asked = Some(super::ReferenceAsk::Remove);
+        }
+    } else if ui
+        .button(tr(REFERENCE_CHOOSE))
+        .on_hover_text(tr(
+            "Keep a picture to paint by, such as concept art, in a corner of the view, and take \
+             colours from it. It is saved with the project and never exported",
+        ))
+        .clicked()
+    {
+        asked = Some(super::ReferenceAsk::Choose);
+    }
+    if asked.is_some() {
+        panel.reference_asked = asked;
+        ui.close();
+    }
 }
 
 /// Accessible name of the sculpt looks' heading in the Look list.

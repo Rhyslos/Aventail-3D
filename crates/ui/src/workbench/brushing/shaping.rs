@@ -447,9 +447,17 @@ fn fill(session: &mut BrushSession, settings: &BrushSettings, figure: &Figure) {
             }
         }
         StrokePlace::Flat {
-            targets, mirror, ..
+            targets,
+            mirror,
+            repeats,
+            ..
         } => {
-            let targets = targets.clone();
+            let targets = if *repeats {
+                let around = paint::flat::whole_square(paint::flat::AROUND);
+                vec![(Arc::new(around), vec![0])]
+            } else {
+                targets.clone()
+            };
             let other = mirror.then(|| flipped(figure));
             for figure in std::iter::once(figure.clone()).chain(other) {
                 for (surface, slots) in &targets {
@@ -1001,7 +1009,7 @@ impl Workbench {
                 let uv = |p: Vec2| Vec2::new(p.x, 1.0 - p.y);
                 let found = places
                     .map(uv)
-                    .find_map(|at| self.flat_hit(drawing, at).map(|hit| (at, hit)));
+                    .find_map(|at| self.flat_ground(drawing, at).map(|hit| (at, hit)));
                 let Some((at, (id, triangle, units, away))) = found else {
                     return Err(if self.brushing.preparing.busy() {
                         tr(super::GETTING_READY).into()

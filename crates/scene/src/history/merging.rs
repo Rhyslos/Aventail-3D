@@ -153,6 +153,7 @@ impl Things {
             | Edit::SetMending { .. }
             | Edit::SetTrim { .. }
             | Edit::SetPalettes { .. }
+            | Edit::SetReference { .. }
             | Edit::SetRecipes { .. }
             | Edit::SetScripts { .. }
             | Edit::SetVersions { .. } => Some(Thing::Project(kind)),
@@ -258,6 +259,7 @@ fn ends_as(earlier: &mut Edit, later: &Edit) -> bool {
         SetMending,
         SetTrim,
         SetPalettes,
+        SetReference,
         SetRecipes,
         SetScripts,
         SetVersions,

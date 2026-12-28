@@ -60,6 +60,7 @@ fn stroke(tip: Tip, form: Form, picture: Option<Arc<Alpha>>) -> Arc<StrokeRecord
         locked: false,
         form,
         picture,
+        repeats: false,
     })
 }
 

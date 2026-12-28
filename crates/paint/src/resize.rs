@@ -35,6 +35,7 @@ pub fn resized(set: &TextureSet, size: u32, shapes: &[Shape<'_>]) -> Option<Text
         layers,
         realism,
         glow_strength,
+        repeats,
     } = set;
     let empty = TextureSet::new(size)?;
     let to = To {
@@ -52,6 +53,7 @@ pub fn resized(set: &TextureSet, size: u32, shapes: &[Shape<'_>]) -> Option<Text
             .collect::<Option<Vec<_>>>()?,
         realism: *realism,
         glow_strength: *glow_strength,
+        repeats: *repeats,
     })
 }
 
@@ -84,7 +86,16 @@ impl To<'_> {
             Content::Fill(_) | Content::Change(_) => {}
         }
         if let (Some(mask), Some(was)) = (&mut out.mask, &layer.mask) {
-            mask.image = self.image(&was.image, &was.strokes)?;
+            if let Some(touch) = &was.touch {
+                let touch = crate::Touch {
+                    made: self.image(&touch.made, &[])?,
+                    painted: self.image(&touch.painted, &was.strokes)?,
+                };
+                mask.image = touch.shown();
+                mask.touch = Some(touch);
+            } else {
+                mask.image = self.image(&was.image, &was.strokes)?;
+            }
         }
         // Realism channels are resized as pictures (decision 0207).
         for image in out.channels.images_mut() {
@@ -314,7 +325,29 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
         let tip = picture.clone().filter(|_| stroke.picture.is_some());
         let brush = stroke.brush().with_foot(tip.as_deref());
         canvas.set_tip(tip);
-        for fill in &stroke.fills {
+        // On a texture that tiles, all of it is what the stroke lay on.
+        let around = stroke
+            .repeats
+            .then(|| crate::flat::whole_square(crate::flat::AROUND));
+        let shape = &match &around {
+            Some(surface) => Shape {
+                id: shape.id,
+                surface,
+                slots: &[0],
+            },
+            None => *shape,
+        };
+        for fill in stroke.fills.iter().filter(|_| stroke.repeats).take(1) {
+            let full = Brush {
+                hardness: 1.0,
+                flow: 1.0,
+                ..brush
+            };
+            let square = crate::flat::whole_square(0);
+            let all = crate::fill::fill_area(&square, 0, fill.by, &[0]);
+            crate::fill::fill_triangles(&mut canvas, &square, &all, &full);
+        }
+        for fill in stroke.fills.iter().filter(|_| !stroke.repeats) {
             let at = shape
                 .surface
                 .triangles()
@@ -347,7 +380,7 @@ fn covers_all(stroke: &StrokeRecord, shape: &Shape<'_>) -> bool {
                 .any(|t| t.face == fill.face && shape.slots.contains(&t.slot))
     };
     let covers = stroke.kind == BrushKind::Paint && stroke.color[3] == 255 && !stroke.locked;
-    covers && stroke.fills.iter().any(whole)
+    covers && (stroke.fills.iter().any(whole) || stroke.repeats && !stroke.fills.is_empty())
 }
 
 /// What a view sees of the shape, kept from one figure to the next.
@@ -414,7 +447,11 @@ fn repaint_dabs(canvas: &mut StrokeCanvas, shape: &Shape<'_>, brush: Brush, stro
             gone,
             sprout: dab.sprout,
         };
-        crate::flat::paint_flat_dab(canvas, shape.surface, shape.slots, &brush, &dab);
+        if stroke.repeats {
+            crate::flat::paint_wrapped_dab(canvas, &brush, &dab);
+        } else {
+            crate::flat::paint_flat_dab(canvas, shape.surface, shape.slots, &brush, &dab);
+        }
     }
     let jobs: Vec<DabJob<'_>> = on_shape
         .iter()

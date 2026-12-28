@@ -89,6 +89,17 @@ pub(crate) fn decal_from(stored: DecalV125, pictures: &Pictures) -> Result<Decal
     decal.is_valid().then_some(decal).ok_or_else(damaged)
 }
 
+/// `picture` as stored.
+pub(crate) fn picture_of(picture: &Picture) -> PictureV125 {
+    let (width, height) = picture.size();
+    let packed = zstd::bulk::compress(picture.rgba(), PACK_LEVEL);
+    PictureV125 {
+        width,
+        height,
+        packed: PackedBytes(packed.unwrap_or_default()),
+    }
+}
+
 /// The pictures of the decals on `layers` and in them, each once, into
 /// `out`.
 fn pictures_on(layers: &[Layer], seen: &mut BTreeSet<u64>, out: &mut Bounded<PictureV125>) {
@@ -96,13 +107,7 @@ fn pictures_on(layers: &[Layer], seen: &mut BTreeSet<u64>, out: &mut Bounded<Pic
         if let Some(decal) = &layer.decal
             && seen.insert(decal.picture.key())
         {
-            let (width, height) = decal.picture.size();
-            let packed = zstd::bulk::compress(decal.picture.rgba(), PACK_LEVEL);
-            out.0.push(PictureV125 {
-                width,
-                height,
-                packed: PackedBytes(packed.unwrap_or_default()),
-            });
+            out.0.push(picture_of(&decal.picture));
         }
         pictures_on(layer.children().map_or(&[], Vec::as_slice), seen, out);
     }
@@ -133,18 +138,27 @@ pub(crate) fn pictures_from(stored: Bounded<PictureV125>) -> Result<Pictures, Pr
     }
     let mut out = HashMap::new();
     for picture in stored {
-        let (width, height) = (picture.width, picture.height);
-        if width == 0 || height == 0 || width > MOST_ACROSS || height > MOST_ACROSS {
-            return Err(damaged());
-        }
-        let bytes = width as usize * height as usize * 4;
-        // (Its smaller copies are half as much again at most.)
-        if !crate::limits::spend(bytes + bytes / 2) {
-            return Err(tr(crate::limits::TOO_MUCH).into());
-        }
-        let rgba = zstd::bulk::decompress(&picture.packed.0, bytes).map_err(|_| damaged())?;
-        let picture = Picture::new(width, height, rgba).ok_or_else(damaged)?;
+        let picture = picture_from(&picture, damaged)?;
         out.insert(picture.key(), picture);
     }
     Ok(out)
+}
+
+/// One stored picture, checked before it is unpacked; `damaged` says which
+/// it is.
+pub(crate) fn picture_from(
+    stored: &PictureV125,
+    damaged: impl Fn() -> Problem,
+) -> Result<Picture, Problem> {
+    let (width, height) = (stored.width, stored.height);
+    if width == 0 || height == 0 || width > MOST_ACROSS || height > MOST_ACROSS {
+        return Err(damaged());
+    }
+    let bytes = width as usize * height as usize * 4;
+    // (Its smaller copies are half as much again at most.)
+    if !crate::limits::spend(bytes + bytes / 2) {
+        return Err(tr(crate::limits::TOO_MUCH).into());
+    }
+    let rgba = zstd::bulk::decompress(&stored.packed.0, bytes).map_err(|_| damaged())?;
+    Picture::new(width, height, rgba).ok_or_else(damaged)
 }

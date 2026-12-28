@@ -155,6 +155,26 @@ impl UvEditor {
         id
     }
 
+    /// The square's eight neighbours, dimmed, showing the painted texture
+    /// `image` on and on: what one that tiles looks like
+    /// ([decision 0357](../../../../docs/decisions/0357-tiling-materials.md)).
+    pub(super) fn paint_copies(&self, painter: &egui::Painter, rect: Rect, image: egui::TextureId) {
+        for (i, j) in (-1..=1).flat_map(|j| (-1..=1).map(move |i| (i, j))) {
+            if (i, j) == (0, 0) {
+                continue;
+            }
+            let at = Vec2::new(i as f32, j as f32);
+            let a = self.to_screen(rect, at);
+            let b = self.to_screen(rect, at + Vec2::ONE);
+            painter.image(
+                image,
+                Rect::from_two_pos(a, b),
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                theme::UV_COPY_TINT,
+            );
+        }
+    }
+
     /// The texture square: a lighter tile (or an image: the numbered
     /// checker, `dim`med so the UVs stand out over it, or the painted
     /// texture as it is), a grid every tenth and its edges.
