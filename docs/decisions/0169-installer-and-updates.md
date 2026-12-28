@@ -17,6 +17,8 @@ The project lead tested each build by downloading a zip from a pull request, unp
 
 ## Decision
 
+*Since [0352](0352-faster-rounds.md) a build is published straight after a merge, not after CI has passed again on `main`.*
+
 The project lead chose **download, then ask** and **just for me**. So:
 
 1. **Releases.** After every change to `main` whose CI passes, `.github/workflows/release.yml` builds Windows in release mode with `APP_BUILD` set to its run number, makes the setup program and publishes a GitHub release tagged `build-<number>`, titled *Aventail 3D build N*, with the setup program attached and the change's message as notes. The newest 10 releases are kept. It can be run by hand too.

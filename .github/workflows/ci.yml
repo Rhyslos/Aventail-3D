@@ -43,21 +43,44 @@ jobs:
   # window and GPU tests, the exported files, licences) stay there because
   # those machines are the quickest to get and have a software graphics
   # driver; none of them makes a Linux build to hand out.
+  #
+  # Split over three machines, so the whole suite takes as long as its
+  # longest part (decision 0352). The last part is everything the others
+  # don't name, so a new crate is tested without being listed here.
   test:
-    name: Tests (Windows)
+    name: Tests (Windows, ${{ matrix.part }})
     runs-on: windows-latest
+    strategy:
+      # One part's failure doesn't stop the others: all mistakes show at once.
+      fail-fast: false
+      matrix:
+        include:
+          - part: interface
+            packages: -p ui
+          - part: files, paint and rendering
+            packages: -p fileio -p paint -p render
+          - part: everything else
+            packages: --workspace --exclude ui --exclude fileio --exclude paint --exclude render
+    env:
+      # Lightly optimised: much of the suite is heavy arithmetic. Debug
+      # assertions and overflow checks stay on.
+      CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      PACKAGES: ${{ matrix.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ matrix.part }}
       # Failing tests and their messages are also shown as annotations on
       # the pull request, so they can be read without opening the log.
       - name: cargo test
         shell: bash
         run: |
           set -o pipefail
-          if ! cargo test --workspace --locked --no-fail-fast 2>&1 | tee test-output.txt; then
+          if ! cargo test $PACKAGES --locked --no-fail-fast 2>&1 | tee test-output.txt; then
             grep -E -A3 "panicked at|^test .* FAILED|---- .* stdout ----" test-output.txt \
               | head -n 60 > failures.txt || true
             msg="$(cat failures.txt)"
@@ -70,6 +93,7 @@ jobs:
       # The lint job runs on Linux, so code that only exists on Windows
       # (app/src/platform.rs, decision 0026) is linted here.
       - name: cargo clippy (Windows-only code)
+        if: matrix.part == 'everything else'
         run: cargo clippy -p app --all-targets --locked -- -D warnings
 
   docs:
