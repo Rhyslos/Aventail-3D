@@ -37,6 +37,9 @@ pub struct FlatDab {
     /// How far the stroke had gone, in the brush's radii
     /// ([`crate::tip::gone_on`]).
     pub gone: f32,
+    /// How it grows from the stroke, for a brush whose dabs do
+    /// ([`Brush::growing`]).
+    pub sprout: crate::Sprout,
 }
 
 impl FlatDab {
@@ -51,6 +54,7 @@ impl FlatDab {
             lean: Vec2::ZERO,
             mirrored: false,
             gone: 0.0,
+            sprout: crate::Sprout::None,
         }
     }
 
@@ -70,7 +74,7 @@ impl FlatDab {
     /// The dab as it differs from the others of its stroke (decision 0349),
     /// how much further its tip is turned, and the colour it lays.
     fn varied(&self, brush: &Brush) -> (Self, f32, [f32; 4]) {
-        let by = brush.form.vary.of(brush.kind, brush.seed, self.seed);
+        let by = brush.varied(self.seed, self.sprout);
         let across = Vec2::from_angle(self.angle);
         let down = across.perp() * if self.mirrored { -1.0 } else { 1.0 };
         let color = if has_tints(brush) {

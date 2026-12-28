@@ -21,7 +21,7 @@
 //! use instead.
 
 use super::Workbench;
-use super::brushing::{A_WAY, Follow, stroke_label};
+use super::brushing::{Follow, far_enough, steadied, stroke_label};
 use crate::attributes::PaintTool;
 use crate::material::paint_canvas::PaintPointer;
 use crate::text::tr;
@@ -53,6 +53,8 @@ pub(crate) struct BoxStroke {
     angle: f32,
     /// The pen's pressure at `last` (none for a mouse).
     pressure: Option<f32>,
+    /// How hard it has been pressed lately ([`steadied`]).
+    steady: Option<f32>,
     /// Screen points per texture width when the stroke began.
     zoom: f32,
     /// Whether each dab is painted again flipped left and right.
@@ -67,12 +69,69 @@ pub(crate) struct BoxStroke {
     last_dab: Option<(glam::Vec3, f32)>,
     /// Dabs painted so far: each dab's number, for tips that vary.
     dabs: u32,
+    /// The growing dabs that lie on top wait here (decision 0351).
+    order: paint::Order<BoxDab>,
+    /// How far apart its dabs lie.
+    gaps: paint::Gaps,
+}
+
+/// A dab of the stroke before it is laid.
+#[derive(Debug, Clone, Copy)]
+struct BoxDab {
+    /// Its place on the texture, in texture widths, down from the top.
+    place: Vec2,
+    /// Which way the stroke goes there, and how the pen leans.
+    angle: f32,
+    lean: Vec2,
+    /// How hard the pen is pressed.
+    pressure: Option<f32>,
 }
 
 impl BoxStroke {
     /// The stroke as it is now, for the view to show.
     pub(crate) fn image(&self) -> &paint::Image {
         self.canvas.image()
+    }
+
+    /// Lays `dabs` of `brush`, `radius` texture widths in radius, each
+    /// wrapping round the edges.
+    fn lay(
+        &mut self,
+        settings: &crate::attributes::BrushSettings,
+        (radius, brush): (f32, &paint::Brush),
+        dabs: &[(BoxDab, paint::Sprout)],
+    ) {
+        let n = self.canvas.image().size() as f32;
+        for (dab, sprout) in dabs {
+            let r = radius * n * settings.size_pressure.share(dab.pressure);
+            let strength = settings.flow_pressure.share(dab.pressure);
+            let place = dab.place * n;
+            let mut sides = vec![(place, dab.angle)];
+            if self.mirror {
+                let flipped = Vec2::new(n - place.x, place.y);
+                sides.push((flipped, std::f32::consts::PI - dab.angle));
+            }
+            let there = place.extend(0.0);
+            self.gone = paint::tip::gone_on(self.gone, self.last_dab, there, r);
+            self.last_dab = Some((there, r));
+            // (Both sides have one number, so tips that scatter match.)
+            for (side, (centre, angle)) in sides.into_iter().enumerate() {
+                let dab = paint::flat::FlatDab {
+                    centre,
+                    radius: r,
+                    strength,
+                    angle,
+                    seed: self.dabs,
+                    lean: dab.lean,
+                    mirrored: side > 0,
+                    gone: self.gone,
+                    sprout: *sprout,
+                };
+                paint::flat::paint_wrapped_dab(&mut self.canvas, brush, &dab);
+            }
+            self.dabs += 1;
+            self.painted = true;
+        }
     }
 }
 
@@ -120,7 +179,7 @@ impl Workbench {
         self.attributes.pen = self.pen_near();
         let picture = self.tip_picture();
         let look = self.attributes.brush.brush;
-        let angle = if look.form.turns == paint::Turns::Fixed {
+        let angle = if look.turns() == paint::Turns::Fixed {
             0.0
         } else {
             (self.brushing.box_stroke.as_ref())
@@ -141,7 +200,8 @@ impl Workbench {
         let live = self.brushing.box_stroke.as_ref().map(|s| s.image().clone());
         if let Some(p) = self.material.paint.as_mut() {
             p.brush = Some((radius, hardness));
-            p.capture.set_shape(shape, look.form.angle);
+            let angle = look.growing().map_or(look.form.angle, |g| g.lean);
+            p.capture.set_shape(shape, angle);
             p.live = live;
         }
     }
@@ -329,6 +389,7 @@ impl Workbench {
             follow: Follow::begin(start * zoom, self.pen().map(|p| p.pressure)),
             angle: 0.0,
             pressure: self.pen().map(|p| p.pressure),
+            steady: self.pen().map(|p| p.pressure),
             zoom,
             mirror: settings.mirror_on,
             painted: false,
@@ -336,6 +397,8 @@ impl Workbench {
             gone: 0.0,
             last_dab: None,
             dabs: 0,
+            order: Default::default(),
+            gaps: Default::default(),
         });
         if settings.tool == PaintTool::Fill {
             self.fill_box_painting();
@@ -377,7 +440,9 @@ impl Workbench {
         let to = p.at * stroke.zoom;
         // Standing still and pressed harder: once more there.
         if stroke.follow.pointer == to {
-            if pressure > stroke.pressure {
+            // (Growing dabs come one after another along the stroke.)
+            let grows = settings.brush.growing().is_some();
+            if pressure > stroke.pressure && !grows {
                 stroke.since = None;
                 stroke.pressure = pressure;
                 let at = stroke.last;
@@ -393,16 +458,67 @@ impl Workbench {
     /// Carries the stroke on to the pointer when it ends, which smoothing's
     /// string left it short of.
     fn catch_up_box_stroke(&mut self) {
-        if self.attributes.brush.tool != PaintTool::Fill
+        let settings = self.attributes.brush;
+        let grows = settings.brush.growing().is_some();
+        if settings.tool != PaintTool::Fill
             && let Some(stroke) = self.brushing.box_stroke.as_mut()
         {
-            // The first dab, if it still waits for a way: a tap.
-            stroke.waits = false;
+            // The first dab, if it still waits for a way: a tap. (A growing
+            // stroke's last dab is the only one of a tap.)
+            stroke.waits &= grows;
             let last = (!stroke.painted).then_some((stroke.follow.brush, stroke.pressure));
-            if let Some((at, pressure)) = stroke.follow.catch_up().or(last) {
+            let rest = stroke.follow.catch_up().or(last);
+            if let Some((at, pressure)) = rest.filter(|_| !stroke.waits) {
                 self.box_stroke_on(at, pressure);
             }
         }
+    }
+
+    /// Lays what is still to come of a growing stroke that ends: the dabs
+    /// that wait to lie on top, and the last one, pointing the way it went.
+    fn finish_box_stroke(&mut self) {
+        let settings = self.attributes.brush;
+        let heading = self.way_on_screen(&settings.brush);
+        let Some((radius, brush)) = self.box_brush() else {
+            return;
+        };
+        if settings.tool != PaintTool::Brush || brush.growing().is_none() {
+            return;
+        }
+        let Some(stroke) = self.brushing.box_stroke.as_mut() else {
+            return;
+        };
+        let last = BoxDab {
+            place: stroke.last / stroke.zoom,
+            angle: match stroke.painted {
+                true => stroke.angle,
+                false => heading.to_angle(),
+            },
+            lean: Vec2::ZERO,
+            pressure: stroke.steady,
+        };
+        let mut dabs = Vec::new();
+        stroke.order.end(Some(last), &mut dabs);
+        stroke.lay(&settings, (radius, &brush), &dabs);
+    }
+
+    /// The brush as the stroke under way paints with it, and its radius in
+    /// texture widths.
+    fn box_brush(&self) -> Option<(f32, paint::Brush)> {
+        let stroke = self.brushing.box_stroke.as_ref()?;
+        let radius = self.painted_radius(stroke.zoom, stroke.canvas.image().size());
+        let brush = paint::Brush {
+            kind: stroke.kind,
+            color: self.attributes.stroke_colour(),
+            radius: radius * stroke.zoom,
+            grain: stroke.grain,
+            seed: stroke.seed,
+            ..self.attributes.brush.brush
+        };
+        Some((
+            radius,
+            brush.with_foot(stroke.canvas.tip_picture().as_deref()),
+        ))
     }
 
     /// Carries the stroke straight on to `at`, the pen pressed as it is.
@@ -418,44 +534,33 @@ impl Workbench {
     /// the texture times the zoom), each wrapping round the edges.
     fn box_stroke_on(&mut self, at: Vec2, pressure: Option<f32>) {
         let settings = self.attributes.brush;
-        let colour = self.attributes.stroke_colour();
         let pen = self.pen();
-        let Some((zoom, size)) = self
-            .brushing
-            .box_stroke
-            .as_ref()
-            .map(|s| (s.zoom, s.canvas.image().size()))
-        else {
+        let Some((radius, brush)) = self.box_brush() else {
             return;
         };
-        let radius = self.painted_radius(zoom, size);
         let Some(stroke) = self.brushing.box_stroke.as_mut() else {
             return;
         };
-        if stroke.waits && stroke.last.distance(at) < A_WAY {
+        if stroke.waits && stroke.last.distance(at) < far_enough(&brush) {
             stroke.pressure = pressure;
             return;
         }
         stroke.waits = false;
-        let mut brush = settings.brush;
-        brush.kind = stroke.kind;
-        brush.color = colour;
-        brush.radius = radius * zoom;
-        brush.grain = stroke.grain;
-        brush.seed = stroke.seed;
         let step = brush.step();
         let from = stroke.last;
-        let spots = paint::stroke::dabs_along(from, at, step, &mut stroke.since);
+        stroke.gaps = stroke.gaps.of(&brush);
+        let line = (from, at);
+        let spots = paint::stroke::dabs_apart(line, step, &mut stroke.since, &mut stroke.gaps);
         let length = (at - from).length();
         let over = if stroke.painted {
             brush.turns_over() * brush.radius
         } else {
             0.0
         };
-        let bend = paint::Bend::new((from, at), stroke.angle, over);
+        let bend = paint::Bend::new(line, stroke.angle, over);
         // (A brush that doesn't turn lies across the texture.)
-        let turns = brush.form.turns != paint::Turns::Fixed;
-        let n = size as f32;
+        let turns = brush.turns() != paint::Turns::Fixed;
+        let mut dabs = Vec::new();
         for spot in spots {
             if turns {
                 stroke.angle = bend.at(spot);
@@ -465,48 +570,30 @@ impl Workbench {
             } else {
                 1.0
             };
-            let p = match (stroke.pressure, pressure) {
-                (Some(a), Some(b)) => Some(a + (b - a) * t),
-                (_, b) => b,
+            let dab = BoxDab {
+                place: spot / stroke.zoom,
+                angle: stroke.angle,
+                lean: pen.map_or(Vec2::ZERO, |pen| pen.lean(stroke.angle)),
+                pressure: match (stroke.pressure, pressure) {
+                    (Some(a), Some(b)) => Some(a + (b - a) * t),
+                    (_, b) => b,
+                },
             };
-            let place = spot / zoom;
-            let r = radius * n * settings.size_pressure.share(p);
-            let strength = settings.flow_pressure.share(p);
-            let mut sides = vec![(place * n, stroke.angle)];
-            if stroke.mirror {
-                let flipped = Vec2::new(n - place.x * n, place.y * n);
-                sides.push((flipped, std::f32::consts::PI - stroke.angle));
-            }
-            let there = (place * n).extend(0.0);
-            stroke.gone = paint::tip::gone_on(stroke.gone, stroke.last_dab, there, r);
-            stroke.last_dab = Some((there, r));
-            // (Both sides have one number, so tips that scatter match.)
-            for (n, (centre, angle)) in sides.into_iter().enumerate() {
-                let dab = paint::flat::FlatDab {
-                    centre,
-                    radius: r,
-                    strength,
-                    angle,
-                    seed: stroke.dabs,
-                    lean: pen.map_or(Vec2::ZERO, |pen| pen.lean(stroke.angle)),
-                    mirrored: n > 0,
-                    gone: stroke.gone,
-                };
-                paint::flat::paint_wrapped_dab(&mut stroke.canvas, &brush, &dab);
-            }
-            stroke.dabs += 1;
-            stroke.painted = true;
+            stroke.order.found(&brush, dab, &mut dabs);
         }
+        stroke.lay(&settings, (radius, &brush), &dabs);
         if turns {
             stroke.angle = bend.at(at);
         }
         stroke.last = at;
         stroke.pressure = pressure;
+        stroke.steady = steadied(stroke.steady, pressure);
     }
 
     /// Ends the stroke under way: the painting it made becomes the box's,
     /// one undo step.
     pub(super) fn end_box_stroke(&mut self) {
+        self.finish_box_stroke();
         let Some(stroke) = self.brushing.box_stroke.take() else {
             return;
         };

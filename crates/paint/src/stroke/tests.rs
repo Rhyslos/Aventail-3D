@@ -33,7 +33,7 @@ pub(super) fn perspective(fov_y: f32, aspect: f32, near: f32, far: f32) -> Mat4 
 
 /// A camera 400 cm in front of the cube (looking along +Y at its front),
 /// in a 400 × 400 view.
-pub(super) fn front_view() -> View {
+pub(crate) fn front_view() -> View {
     let eye = Vec3::new(0.0, -400.0, 50.0);
     let target = Vec3::new(0.0, 0.0, 50.0);
     let view = look_at(eye, target, Vec3::Z);
@@ -47,7 +47,7 @@ pub(super) fn front_view() -> View {
     }
 }
 
-pub(super) fn cube() -> PaintSurface {
+pub(crate) fn cube() -> PaintSurface {
     PaintSurface::of(&PrimitiveKind::Cube.standard().mesh())
 }
 
@@ -101,6 +101,7 @@ fn dab_at(view: &View, world: Vec3, radius: f32) -> Dab {
         lean: Vec2::ZERO,
         mirrored: false,
         gone: 0.0,
+        sprout: crate::Sprout::None,
     }
 }
 
@@ -586,6 +587,7 @@ pub(super) fn sized_on(view: &View, world: Vec3, world_radius: f32) -> Dab {
         lean: Vec2::ZERO,
         mirrored: false,
         gone: 0.0,
+        sprout: crate::Sprout::None,
     }
 }
 

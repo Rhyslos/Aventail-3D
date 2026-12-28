@@ -554,7 +554,7 @@ On the [painting view](#painting-inside-a-graph), the texture painter's own cont
 |---|---|
 | Paint | Left drag |
 | A straight line from where the last stroke ended | `Shift` + click |
-| Brush size and hardness / flow | `Ctrl` + right drag (sideways size, up and down hardness) / `Ctrl` + left drag (sideways flow, up and down the angle) |
+| Brush size and hardness / flow | `Ctrl` + right drag (sideways size, up and down hardness) / `Ctrl` + left drag (sideways flow, up and down the angle, or how far growing leaves lean) |
 | Brush size smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Paint brush / eraser / smudge / blur / bucket (fills the whole painting) | `1` / `2` / `5` / `7` / `8` |
 | Pick the colour under the pointer | `P` |

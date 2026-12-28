@@ -704,6 +704,7 @@ Boolean kind
 Booleans
 Both
 Both ends sit on the same spot. Usually left over from moving points together.
+Both in turn
 Both sides
 Bottom
 Bottom left of the selection
@@ -1287,6 +1288,7 @@ Ctrl + click or drag adds; Shift + click or drag removes. Ctrl + click on someth
 Ctrl + click or drag flips: what was selected is unselected, and the rest selected.
 Ctrl + left drag
 Ctrl + left drag (sideways)
+Ctrl + left drag (up and down)
 Ctrl + right drag
 Ctrl + wheel
 Ctrl + wheel, while using the tool
@@ -2052,6 +2054,12 @@ Grow in the texture
 Grow mask
 Grow or shrink the mask
 Grow selection
+Growing
+Growing from the stroke
+Growing lean
+Growing on top
+Growing side
+Grows from the stroke
 Grows the mask by one ring of points (Ctrl + wheel up over the view)
 Guess height
 Guess roughness
@@ -2171,6 +2179,7 @@ How far apart the grid the shape is rebuilt on is: about the size of the new pol
 How far apart the ground grid's lines are
 How far apart the scratches are, in centimetres: about one in each square this wide.
 How far apart the stamps are, in centimetres: at random, about one stamp in each square this wide.
+How far dabs are turned either way from how they lean: at 100% an eighth of a turn, so they still point outward
 How far dabs are turned either way: at 100% they lie every way
 How far dabs land beside the stroke, in the brush's own widths: scattered leaves, drops and gravel
 How far dabs' colours go round the colour wheel, either way. A little (5%) makes one green a hedge
@@ -2208,6 +2217,7 @@ How far it moves right, as a share of the texture.
 How far it turns, clockwise.
 How far it was pushed (in the object's own size). Change it and the shape follows.
 How far out from the low object the bake looks for the high-detail one, and how far in: enough to reach every bump, not so much it finds the wrong part (2% standard)
+How far out from the stroke they point: 0° along it, 90° straight out. Ctrl + left drag up and down changes it too
 How far round each spot to look for grain, as a share of the texture's width: about the size of the grain that makes a part rough.
 How far round it spins: 360° all the way
 How far round the arc goes
@@ -2285,6 +2295,7 @@ How many hills fit across, when nothing is in By.
 How many in a row, evenly spaced: rivets, planks. Drag the last one to where the row ends. Ctrl + wheel changes it
 How many layers of ever smaller bumps sit on the big ones, each half the size and half the height of the last. 1 is the plainest.
 How many levels Steps holds at (2 blinks on and off).
+How many lie over the stroke itself, pointing along it, so that a branch doesn't show bare between them: 25% is about one in four, 0% sends all to the sides. While you paint, one on top appears a moment after its neighbours, because it lies over them
 How many new loops are cut, spread evenly across the polygons
 How many of the pieces' borders crack: 1 is every one.
 How many pieces along the bend
@@ -2383,7 +2394,7 @@ How much of the light and shadow is taken out: 0 none, 1 all.
 How much of the paint shows: 0 none, 1 all of it.
 How much of the picture the square part takes: 1 is the biggest square that fits (the picture's shorter side), 0.5 half that.
 How much of the plain lightness is added back, so large light parts (whole stones) stand up as a whole: 0 none, 1 as much as the detail.
-How much paint one stroke lays on. Ctrl + left drag (sideways) changes it; up and down it turns the brush
+How much paint one stroke lays on. Ctrl + left drag (sideways) changes it; up and down it turns the brush, or leans growing leaves further out
 How much paint one stroke lays on. Within a stroke paint doesn't pile up; stroke again to build it up. Ctrl + left drag (sideways) changes it
 How much shorter a scratch may be, at random.
 How much smaller a copy may be, at random: 0.5 is down to half size.
@@ -2479,6 +2490,7 @@ How thick the shape made from the mask is
 How thick the slab is
 How thick the surface becomes: the distance between its two sides
 How thin the model is: white where it is thin (leaves, ears, fins), dark where it is thick. Use it where light would shine through, or to wear thin parts. In the Material mode it shows a stand-in of rounded bumps; in the painter it follows the model.
+How unevenly dabs follow one another along the stroke: at 100% some come close together and others almost twice as far apart. Their feet stay on the stroke
 How warm the light and how cool the shade: 0 makes both neutral greys.
 How warm the light and how cool the shade: 0% for plain greys of the same lightness, 100% for the colours as chosen
 How wide a chip is, in centimetres.
@@ -2790,6 +2802,7 @@ Leaf
 Leaf sheet
 Leaf sheet: how far apart the cards are, a share of the texture (half as much to its edges). A gap keeps one card's edge from bleeding into the next when a game shows it far away.
 Leaf sheet: let cards be turned to fit more tightly. Off keeps every card the way up it was drawn.
+Lean
 Least flow with pressure
 Least sculpt size with pressure
 Least sculpt strength with pressure
@@ -2800,6 +2813,7 @@ Leave out
 Leave out stacked and mirrored copies
 Leave this colour as it was
 Leaves
+Leaves on a branch: the picture's foot (a leaf's stalk, the bottom of a picture of your own) lies on the stroke, and it points outward, leaning the way you stroke. Turn it off and the dabs lie scattered as they vary, which suits a forest floor
 Left
 Left drag
 Left drag from the surface
@@ -4720,6 +4734,7 @@ Solid, softly lit surfaces. Tick Edges to draw every edge on top as well
 Some boxes move over time. Exports and the painter bake the moment at {} s; choose another with the preview's player and Bake this moment.
 Some of its UVs are pinned: Unwrap lays it out around them.
 Some of the points these edits move have no place on the shape now (for example after giving it fewer segments). The edits still apply to what remains; nothing else is lost, and going back to the earlier settings brings the rest back.
+Some on top
 Some paint couldn't be kept: pieces lie over each other now, and show the same paint. Ctrl + Z takes it back, or go back to the version before in Unwrap History.
 Some screens with a variable refresh rate (FreeSync, G-Sync) flicker when the app draws unevenly. Drawing at the screen's own steady pace stops it.
 Some selected objects have more than {} polygons: their UVs aren't drawn.
@@ -5591,6 +5606,7 @@ Turn pieces
 Turn pieces to fit
 Turn right 90°
 Turn symmetry on first: there's no mirror to apply
+Turn the brush, or lean growing leaves further out
 Turn the light
 Turn the light round the shape to see the bumps and the shine from every side. Shift + right drag on the picture does the same
 Turn the mirror line off
@@ -5937,6 +5953,7 @@ Which of the shape's own axes runs along the curve: its longest side, or X, Y or
 Which of the shape's own axes the ring turns round. Z, up, lays it on the ground
 Which shape.
 Which shape. It waits with handles round it until you lay it with Enter: drag it to move it, its handles to size it, the round one above it to turn it
+Which side of the stroke they grow on, as you go along it. One side suits a hedge or a hanging vine
 Which swatch dark greys take: the palette's first (As listed), its last (Reversed), or the darkest or lightest swatch, whatever the palette's order.
 Which way each part faces: blue up, red and green sideways
 Which way is down: down the model in the painter (down the texture without a model), or always down the texture.

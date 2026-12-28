@@ -73,6 +73,7 @@ The **Paint** tab (under the Paint layers in the Paint layout) holds everything 
 | Section | What's in it |
 |---|---|
 | **Tip** (open to start with) | A picture of a dab as it lands, the tip's **Shape**, how flat it is and which way it lies ([Flat brushes](#flat-brushes-and-turning-the-brush)), **Size space**, **Alignment** and **Paint on**. |
+| **Growing** (for a picture tip) | Leaves on a branch: see [Leaves that grow](#leaves-that-grow-from-the-stroke). It says on which side, or "off". |
 | **Varies from dab to dab** | How much the dabs differ from each other: see [Leaves, chips and gravel](#leaves-chips-and-gravel-dabs-that-vary). It says what varies, or "off". |
 | **Lays down** (with the realism channels) | The roughness, metal and glow the brush lays down besides its colour. |
 | **Pen and smoothing** | How the pen's pressure changes the size and flow, and smoothing. |
@@ -147,7 +148,7 @@ If you'd rather keep the view clear, **Edit → Settings → Interface → Paint
 | Mirror painting on and off | `L` |
 | Brush smaller / bigger | `[` / `]` (the two keys right of **P** on your keyboard: `Å` / `¨` on a Norwegian one; the [Keys window](keyboard-shortcuts.md) shows yours) |
 | Size (sideways) and hardness (up and down) | `Ctrl` + right drag |
-| Flow (sideways) or the brush's angle (up and down) | `Ctrl` + left drag |
+| Flow (sideways) or the brush's angle (up and down; for leaves that grow, how far they lean) | `Ctrl` + left drag |
 | Leave Paint mode | `Esc` |
 
 In Paint mode, `1` to `9` pick the tool instead of switching modes, `V` + click sets the clone source, and `P` picks a colour instead of switching the view between perspective and orthographic (that stays in the **3D** list), and `L` turns mirror painting on and off. The view still turns, pans and zooms as usual (Alt + drag, and the right and middle buttons in your navigation scheme).
@@ -187,11 +188,11 @@ The **shelf** along the bottom of the Paint layout holds ready-made brushes, eac
 | **Dry brush** | Bristles that run dry and pick up again, leaving broken streaks along the stroke, for scuffs, worn wood and stone |
 | **Splatter** | Splashes and drops, every one different: mud, blood, spilt paint |
 | **Chips** | Sharp little chips beside the stroke: worn paint, broken stone edges, gravel |
-| **Leaves** | Leaves along a branch, each with its own size, angle and shade of your green |
+| **Leaves** | Leaves that grow from your stroke as from a branch, each with its own size, angle and shade of your green: see [Leaves that grow](#leaves-that-grow-from-the-stroke) |
 | **Rivets** | A row of rivets, evenly apart, each lit from the upper left |
 | **Fabric** | A strip of woven cloth, for straps, hems and bandages |
 
-![Strokes of nine ready brushes: Block-in, Flat, Edges, Dry brush, Splatter, Chips, Leaves, Rivets and Fabric](../screenshots/2026-12-27-ready-brushes.png)
+![Strokes of nine ready brushes: Block-in, Flat, Edges, Dry brush, Splatter, Chips, Leaves, Rivets and Fabric](../screenshots/2026-12-28-ready-brushes.png)
 
 - **All / Built in / Effects / Saved**, after the tabs, filter the cards; **Search**, on the right, finds a brush by name. In a small window the search box gets narrower, and if that isn't enough, the search and the buttons beside it move to a line of their own under the filters.
 - **+** keeps the brush as it's set now (its tip and picture, how it is turned and varies, hardness, spacing, flow, alignment and pen settings) under a name you type. Your own brushes are kept by the app, for every project. Right click one of your brushes to delete it.
@@ -204,7 +205,7 @@ Look closely at a hand-painted game texture and you'll see broad, plain strokes 
 | Setting (Paint tab → **Tip**) | What it does |
 |---|---|
 | **Roundness** | How high the tip is beside its width. 100% is as high as wide; 20% is a flat brush. It works on every shape, a picture too. |
-| **Angle** | Turns the tip, anticlockwise. `Ctrl` + left drag **up or down** turns it as well, and shows the angle beside the brush. |
+| **Angle** | Turns the tip, anticlockwise. `Ctrl` + left drag **up or down** turns it as well, and shows the angle beside the brush. (Leaves that [grow from the stroke](#leaves-that-grow-from-the-stroke) lean further out instead.) |
 | **Turns** | **With the stroke** (standard): the brush turns as you go, so it always paints with its whole width, and leaves lie along the branch. **Stays as it is**: it keeps its place on screen, so strokes are thick one way and thin the other, as with a broad pen. **With the pen**: it points where your pen leans (with a mouse, it goes with the stroke). |
 | **Grain size** (Chalk and Dry brush) | How coarse the brush is: small for fine paper or thin hairs, large for rough stone or thick ones. |
 | **Grain amount** (the same two) | How much of that shows: 0% paints whole, 50% is the standard, 100% leaves most of the surface bare. |
@@ -219,6 +220,28 @@ The shelf's **Tips** tab holds pictures the brush can stamp: a leaf, grass, a ch
 - **Spacing matters.** Close together, stamps run into a line. The first time you take up a picture the brush sets them apart; change **Spacing** on the brush bar as you like. For one stamp, just click. (**Weave** is one band of cloth, so it is laid close: stroke along and it becomes a strip.)
 - **Hardness** fades the picture towards the brush's rim: at 100% you get all of it, lower for a texture that melts into what's around it.
 - A picture lies on the surface like any other dab: it isn't stretched on a side turned away, and runs on across a UV seam. It stays smooth when it is bigger than it was drawn.
+
+### Leaves that grow from the stroke
+
+Look at an ivy branch: every leaf sits on it by its stalk, points outward and leans the way the branch grows. The **Leaves** brush paints them so. Paint a thin brown line for the vine, take **Leaves** from the shelf and stroke along it.
+
+![The same stroke with leaves on both sides, only on the right, and scattered](../screenshots/2026-12-28-growing-leaves.png)
+
+Open **Growing** in the **Paint** tab to change how. The section is there for brushes with a picture as their tip.
+
+| Setting | What it does |
+|---|---|
+| **Grows from the stroke** | On, each picture's foot lies on your stroke: the end of a leaf's stalk, the bottom of a tuft of grass. Off, the dabs lie scattered as they vary, which suits a forest floor. |
+| **Side** | **Both in turn** (standard), or only **Left** or **Right**, as you go along the stroke. One side makes a hedge's edge or a hanging vine. |
+| **Lean** | How far out from the stroke they point: 0° along it, 90° straight out, 50° as standard. `Ctrl` + left drag **up or down** changes it too, and shows it beside the brush. |
+| **Some on top** | How many lie over the branch itself, so that it doesn't show bare between them. 25% is about one in four; 0% sends all to the sides. |
+
+- **The outline under the mouse** shows a leaf on each side, from the pointer: that is where the branch goes.
+- **A leaf on top comes a moment later** than its neighbours, about a leaf's length behind the mouse, because it lies over them.
+- **The last leaf** points along the branch. A single click is one leaf, pointing the way the mouse came.
+- **Your own picture** is held by the middle of its bottom edge and grows upward, so draw a leaf with its stalk down.
+- **Angle** and **Place** under *Varies from dab to dab* do less here, so that leaves still grow from the branch: Angle turns them a little either way, and Place makes the gaps between them uneven.
+- It works along a straight line (`Shift` + click), round [clean shapes](#clean-shapes) (a wreath), in the UV Editor, with a pen, mirror painting and the eraser.
 
 ### Leaves, chips and gravel: dabs that vary
 

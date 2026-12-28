@@ -118,6 +118,7 @@ impl<'a> Painter<'a> {
             lean: Vec2::ZERO,
             mirrored: false,
             gone: 0.0,
+            sprout: crate::Sprout::None,
         }
     }
 
@@ -473,6 +474,7 @@ fn a_stroke_painted_again_is_the_stroke() {
                         way: s.way,
                         mirrored: false,
                         lean: Vec2::ZERO,
+                        sprout: crate::Sprout::None,
                     })
                     .collect(),
                 fills: Vec::new(),

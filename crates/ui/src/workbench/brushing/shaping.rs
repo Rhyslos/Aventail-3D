@@ -480,6 +480,7 @@ fn draw_round(
         session.painted |= painted;
     }
     session.lay_waiting(&settings);
+    session.finish(&settings, true, Vec2::X);
 }
 
 impl BrushSession {

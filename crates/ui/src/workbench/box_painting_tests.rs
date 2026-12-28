@@ -426,3 +426,51 @@ fn a_painting_is_saved_with_the_project() {
         .clone();
     assert_eq!(kept, painting(&harness));
 }
+
+/// Leaves grow on a Painted box as on the model (decision 0351): on both
+/// sides of the stroke, the last one at its end, and nothing behind its
+/// start; a tap is one leaf.
+#[test]
+fn leaves_grow_on_a_painted_box() {
+    let mut harness = view_page();
+    let bench = &mut harness.state_mut().workbench;
+    let settings = &mut bench.attributes.brush;
+    let leaves = crate::brush_bar::built_in();
+    let leaves = leaves.iter().find(|b| b.name == "Leaves").unwrap();
+    leaves.apply(settings);
+    settings.brush.radius = 16.0;
+    harness.run();
+    let (from, to) = (Vec2::new(0.3, 0.5), Vec2::new(0.6, 0.5));
+    stroke(&mut harness, from, to);
+    let painted = painting(&harness).expect("painted");
+    let n = painted.size() as i64;
+    let paint = |keep: &dyn Fn(f32, f32) -> bool| {
+        (0..n * n)
+            .filter(|i| painted.pixel(i % n, i / n)[3] > 127)
+            .filter(|i| {
+                let at = |v: i64| (v as f32 + 0.5) / n as f32;
+                keep(at(i % n), at(i / n))
+            })
+            .count()
+    };
+    let (above, below) = (paint(&|_, y| y < 0.49), paint(&|_, y| y > 0.51));
+    assert!(above > 60 && below > 60, "{above} {below}");
+    let past = paint(&|x, y| x > 0.61 && (y - 0.5).abs() < 0.02);
+    assert!(past > 5, "the last one points on: {past}");
+    assert_eq!(paint(&|x, _| x < 0.28), 0, "nothing behind its start");
+    // Ended, there is nothing left to lay, and a tap is one more step.
+    let steps = harness.state().workbench.document().undo_steps();
+    let spot = Vec2::new(0.5, 0.8);
+    stroke(&mut harness, spot, spot);
+    let tapped = painting(&harness).unwrap();
+    let doc = harness.state().workbench.document();
+    assert_eq!(doc.undo_steps(), steps + 1);
+    let fresh = (0..n * n)
+        .filter(|i| tapped.pixel(i % n, i / n) != painted.pixel(i % n, i / n))
+        .count();
+    let whole = (paint(&|_, _| true)) as f32;
+    assert!(
+        fresh > 20 && (fresh as f32) < whole * 0.4,
+        "{fresh} of {whole}"
+    );
+}

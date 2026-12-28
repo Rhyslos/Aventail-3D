@@ -23,6 +23,7 @@ fn a_stroke() -> StrokeRecord {
                 way: glam::Vec3::ZERO,
                 mirrored: false,
                 lean: glam::Vec2::ZERO,
+                sprout: paint::Sprout::None,
             },
             DabRecord {
                 at: glam::Vec3::new(3.0, -50.0, 41.0),
@@ -32,6 +33,7 @@ fn a_stroke() -> StrokeRecord {
                 way: glam::Vec3::ZERO,
                 mirrored: false,
                 lean: glam::Vec2::ZERO,
+                sprout: paint::Sprout::None,
             },
         ],
         fills: Vec::new(),

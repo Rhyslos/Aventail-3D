@@ -171,6 +171,9 @@ pub struct Brush {
     /// How flat its tip is, which way it lies and how its dabs vary
     /// ([decision 0349](../../../docs/decisions/0349-better-brushes.md)).
     pub form: crate::Form,
+    /// Where its tip's picture is held by, for dabs that grow from the
+    /// stroke (its picture's: [`crate::TipPicture::foot`]).
+    pub foot: crate::Foot,
 }
 
 impl Default for Brush {
@@ -189,6 +192,7 @@ impl Default for Brush {
             grain: 1.0,
             seed: 0,
             form: crate::Form::default(),
+            foot: crate::Foot::default(),
         }
     }
 }

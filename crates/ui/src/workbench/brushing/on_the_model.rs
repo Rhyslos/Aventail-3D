@@ -10,7 +10,7 @@ use crate::background::Task;
 use crate::drawing::SceneDrawing;
 use crate::viewport::PaintRing;
 use glam::{Mat4, Vec2, Vec3};
-use paint::{BrushKind, Dab, PaintSurface, StrokeCanvas, Target, Turns, View};
+use paint::{BrushKind, Dab, PaintSurface, Sprout, StrokeCanvas, Target, Turns, View};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -95,6 +95,7 @@ impl Workbench {
         };
         // The texture's size only matters for a dab laid on it.
         let size = self.texture_size().filter(|_| texels.is_some());
+        let brush = brush.with_foot(picture.as_deref());
         let of = RingOf {
             surface: Arc::clone(&hit.surface),
             slots: self.slots_of(hit.id, &self.material_at(hit.id, slot)),
@@ -150,7 +151,7 @@ struct RingOf {
 
 impl RingOf {
     fn ring(&self) -> Option<PaintRing> {
-        let outline = |(world, way): (Vec3, Vec3), view: &View, mirrored: bool| {
+        let one = |(world, way): (Vec3, Vec3), view: &View, mirrored: bool, sprout: Sprout| {
             let job = paint::DabJob {
                 target: Target {
                     surface: &self.surface,
@@ -172,11 +173,24 @@ impl RingOf {
                     lean: Vec2::ZERO,
                     mirrored,
                     gone: 0.0,
+                    sprout,
                 },
                 laying: paint::Laying::Fine,
             };
             // (The other side may be out of sight.)
             paint::Outline::of(&job, self.size, mirrored, self.picture.as_deref())
+        };
+        // One that grows shows a dab on each side it uses: how far out they
+        // lean, how long they are and which way they go, from the pointer.
+        let sprouts = (self.brush.growing()).map_or(&[Sprout::None][..], |grow| grow.sides());
+        let outline = |place: (Vec3, Vec3), view: &View, mirrored: bool| {
+            let mut all = paint::Outline::default();
+            for sprout in sprouts {
+                let ring = one(place, view, mirrored, *sprout);
+                all.edge.extend(ring.edge);
+                all.core.extend(ring.core);
+            }
+            all
         };
         let ring = outline((self.middle, self.way), &self.view, false);
         if ring.edge.is_empty() {
@@ -520,7 +534,8 @@ pub(super) fn surface_dabs(
     // (before it has one, there is no way to turn from).
     let reach = settings.screen_radius(session.scale.0, session.scale.1) * session.scale.0;
     let over = settings.brush.turns_over() * if session.painted { reach } else { 0.0 };
-    let mut trail = session.trail.steadied(over);
+    let brush = session.own_brush(settings);
+    let mut trail = session.trail.steadied(over).spaced(&brush);
     let spots = if on_texture {
         let apart = paint::trail::on_the_texture(surface, *model, texture);
         trail.go(line, &mut find, &apart)
@@ -539,7 +554,7 @@ pub(super) fn surface_dabs(
             // Before it has gone anywhere, and for a brush that doesn't turn
             // with its stroke, a tip that has a way lies across the screen;
             // kept, so it is painted again the same.
-            let still = settings.brush.form.turns == Turns::Fixed;
+            let still = settings.brush.turns() == Turns::Fixed;
             let way = if (still || s.way == Vec3::ZERO) && settings.brush.needs_a_way() {
                 let normal = facing(&surface.triangles()[s.triangle], model);
                 across_the_screen(view, (s.screen, Vec2::X), s.world, normal)
@@ -586,7 +601,7 @@ pub(super) fn model_dabs(
     let texture = session.canvas.image().size() as f32;
     let shape = (&**surface, model, &inverse);
     let mut last = session.scale;
-    let still = settings.brush.form.turns == Turns::Fixed;
+    let still = settings.brush.turns() == Turns::Fixed;
     let lean = session.lean;
     // How it lies is kept, for the brushes that vary or aren't round.
     let kept = settings.brush.has_form() && settings.brush.needs_a_way();
@@ -628,6 +643,63 @@ pub(super) fn model_dabs(
     any
 }
 
+/// The place where the stroke of `session` ends, and the way it went there:
+/// `heading` on screen for one that went nowhere. `None` where nothing is to
+/// paint on.
+pub(super) fn end_of(
+    session: &BrushSession,
+    settings: &BrushSettings,
+    heading: Vec2,
+) -> Option<Laid> {
+    let StrokePlace::Model {
+        surface,
+        model,
+        camera,
+        size,
+        view,
+        depth,
+        ..
+    } = &session.place
+    else {
+        return None;
+    };
+    // (A pen lifts as a stroke ends: as wide as it was.)
+    let pressure = session.steady;
+    let spot = session.last;
+    let view_at = (camera, *size);
+    let seen = settings.brush.alignment == paint::Alignment::Camera;
+    let rim = settings.screen_radius(session.scale.0, session.scale.1)
+        * settings.size_pressure.share(pressure);
+    let texture = session.canvas.image().size() as f32;
+    let shape = (&**surface, model, &model.inverse());
+    let found = under(shape, view_at, texture, (spot, rim), seen)
+        .filter(|found| in_sight(*found, depth, view, settings))?;
+    let angle = match session.painted {
+        true => session.angle,
+        false => heading.to_angle(),
+    };
+    let went = session.trail.way();
+    let way = if went != Vec3::ZERO && !seen {
+        went
+    } else {
+        let normal = facing(&surface.triangles()[found.triangle], model);
+        across_the_screen(
+            view_at,
+            (spot, Vec2::from_angle(angle)),
+            found.world,
+            normal,
+        )
+    };
+    Some(Laid {
+        spot,
+        found,
+        pressure,
+        way,
+        angle,
+        lean: Vec2::ZERO,
+    })
+}
+
 /// A dab found on the model, to lay with the others of its frame.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Laid {
@@ -643,8 +715,12 @@ pub(super) struct Laid {
     lean: Vec2,
 }
 
-/// Paints a dab at each of `spots`.
-pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, spots: &[Laid]) {
+/// Paints a dab at each of `spots`, doing what is said with it.
+pub(super) fn paint_spots(
+    session: &mut BrushSession,
+    settings: &BrushSettings,
+    spots: &[(Laid, Sprout)],
+) {
     let StrokePlace::Model {
         slots,
         surface,
@@ -669,7 +745,7 @@ pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, 
     // The frame's dabs, painted together after (decision 0188).
     let mut jobs = Vec::new();
     session.seam_under = false;
-    for laid in spots {
+    for (laid, sprout) in spots {
         let Laid {
             spot,
             found,
@@ -745,6 +821,7 @@ pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, 
                     lean: laid.lean,
                     mirrored,
                     gone: session.gone,
+                    sprout: *sprout,
                 },
                 laying: paint::Laying::Fine,
             };
@@ -759,6 +836,7 @@ pub(super) fn paint_spots(session: &mut BrushSession, settings: &BrushSettings, 
                 way: inverse.transform_vector3(way).normalize_or_zero(),
                 mirrored,
                 lean: laid.lean,
+                sprout: *sprout,
             });
         }
     }

@@ -2,10 +2,10 @@
 //! the pen that strokes, the way between the places it told of, the string
 //! smoothing pulls the brush by, and laying what a frame brought at once.
 
-use super::on_the_model::{Laid, model_dabs, paint_spots, surface_dabs};
+use super::on_the_model::{end_of, model_dabs, paint_spots, surface_dabs};
 use super::{
     A_WAY, BrushSession, LAYER_GONE, NO_SEAM_UNDER_BRUSH, StrokePlace, Workbench, fill_at,
-    flat_dabs, session_label,
+    flat_dabs, lay_flat, session_label,
 };
 use crate::PenState;
 use crate::attributes::{BrushSettings, PaintTool};
@@ -21,15 +21,45 @@ use paint::BrushKind;
 /// telling how hard it is pressed on the whole.
 const STEADY: f32 = 0.9;
 
+/// How hard a pen is pressed on the whole, that was pressed `was` and is
+/// `now`: it lifts as a stroke ends, which says nothing.
+pub(in crate::workbench) fn steadied(was: Option<f32>, now: Option<f32>) -> Option<f32> {
+    now.map(|p| (was.unwrap_or(p) * STEADY).max(p))
+}
+
+/// How far a growing stroke goes before its first dab, as a share of the
+/// brush's radius, and in points at least and at most: less is a tap.
+const TAP: (f32, f32, f32) = (0.25, 5.0, 12.0);
+
+/// How far a stroke of `brush` goes before it has a way, in points. One that
+/// grows waits a little longer: a tap, however shaky the hand, is one leaf,
+/// the stroke's last.
+pub(in crate::workbench) fn far_enough(brush: &paint::Brush) -> f32 {
+    match brush.growing() {
+        Some(_) => (brush.radius * TAP.0).clamp(TAP.1, TAP.2),
+        None => A_WAY,
+    }
+}
+
 impl BrushSession {
     /// `settings` as this stroke paints with them: its own colour, grain,
-    /// number and form.
+    /// number and form, held where its tip's picture is.
     pub(super) fn own_settings(&self, mut settings: BrushSettings) -> BrushSettings {
         settings.brush.color = self.record.color;
         settings.brush.grain = self.record.grain;
         settings.brush.seed = self.record.seed;
         settings.brush.form = self.record.form;
+        settings.brush = (settings.brush).with_foot(self.canvas.tip_picture().as_deref());
         settings
+    }
+
+    /// The brush of `settings` doing what this stroke does: a pen's other end
+    /// erases.
+    pub(super) fn own_brush(&self, settings: &BrushSettings) -> paint::Brush {
+        paint::Brush {
+            kind: self.kind,
+            ..settings.brush
+        }
     }
 
     /// Dabs from the stroke's last place to `at`, pressed by `pressure`
@@ -43,6 +73,8 @@ impl BrushSession {
         tilt: Option<PenState>,
     ) {
         let from = self.last;
+        self.ended = false;
+        self.gaps = self.gaps.of(&self.own_brush(settings));
         // Laid on the surface or the texture, dabs are spaced along it
         // (decision 0333); seen from the camera, across the screen.
         let on_the_surface = matches!(self.place, StrokePlace::Model { .. })
@@ -72,7 +104,7 @@ impl BrushSession {
         } else if harder {
             vec![(at, pressure)]
         } else {
-            paint::stroke::dabs_along(from, at, step, &mut self.since)
+            paint::stroke::dabs_apart((from, at), step, &mut self.since, &mut self.gaps)
                 .into_iter()
                 .map(|spot| {
                     // The pressure along the way, between the last and now.
@@ -89,7 +121,7 @@ impl BrushSession {
         };
         self.last = at;
         self.pressure = pressure;
-        self.steady = pressure.map(|p| (self.steady.unwrap_or(p) * STEADY).max(p));
+        self.steady = steadied(self.steady, pressure);
         // Which way the stroke goes, for tips that follow it.
         let over = if self.painted { over * radius } else { 0.0 };
         let bend = paint::Bend::new((from, at), self.angle, over);
@@ -98,7 +130,7 @@ impl BrushSession {
         // texture is up in the UV Editor).
         let on_screen = match self.place {
             // A brush that doesn't turn lies across the view.
-            _ if settings.brush.form.turns == paint::Turns::Fixed => 0.0,
+            _ if settings.brush.turns() == paint::Turns::Fixed => 0.0,
             StrokePlace::Model { .. } => self.angle,
             StrokePlace::Flat { .. } => -self.angle,
         };
@@ -128,8 +160,47 @@ impl BrushSession {
 
     /// Lays the dabs found on the model that wait.
     pub(super) fn lay_waiting(&mut self, settings: &BrushSettings) {
-        let spots: Vec<Laid> = std::mem::take(&mut self.waiting);
-        paint_spots(self, settings, &spots);
+        let brush = self.own_brush(settings);
+        let mut dabs = Vec::new();
+        for spot in std::mem::take(&mut self.waiting) {
+            self.order.found(&brush, spot, &mut dabs);
+        }
+        paint_spots(self, settings, &dabs);
+    }
+
+    /// The stroke ends here, as far as is known: growing dabs that wait to
+    /// lie on top are laid, and, unless it is `closed`, the last one at its
+    /// end, pointing the way it went (`heading` on screen for a tap, which
+    /// went nowhere).
+    pub(super) fn finish(&mut self, settings: &BrushSettings, closed: bool, heading: Vec2) {
+        let brush = self.own_brush(settings);
+        if brush.growing().is_none() || std::mem::replace(&mut self.ended, true) {
+            return;
+        }
+        self.lay_waiting(settings);
+        let any = match &self.place {
+            StrokePlace::Model { .. } => {
+                let last = end_of(self, settings, heading).filter(|_| !closed);
+                let mut dabs = Vec::new();
+                self.order.end(last, &mut dabs);
+                paint_spots(self, settings, &dabs);
+                !dabs.is_empty()
+            }
+            StrokePlace::Flat { .. } => {
+                // (Up on the texture is up on screen.)
+                let way = match self.painted {
+                    true => self.angle,
+                    false => Vec2::new(heading.x, -heading.y).to_angle(),
+                };
+                let last = (self.last, self.steady, way, Vec2::ZERO);
+                let mut dabs = Vec::new();
+                self.flat_order.end((!closed).then_some(last), &mut dabs);
+                lay_flat(self, settings, &dabs);
+                !dabs.is_empty()
+            }
+        };
+        self.painted |= any;
+        self.to_give |= any;
     }
 }
 
@@ -286,8 +357,11 @@ impl Workbench {
         if session.follow.pointer == at {
             let brush = session.follow.brush;
             if pressure > session.pressure {
-                session.press_harder = session.painted;
-                if self.first_dab_waits(brush) {
+                // (Growing dabs come one after another along the stroke:
+                // another there would be one too many.)
+                let grows = session.record.brush().growing().is_some();
+                session.press_harder = session.painted && !grows;
+                if grows || self.first_dab_waits(brush) {
                     self.press_first_dab(pressure);
                 } else {
                     self.stroke_on(brush, pressure);
@@ -310,6 +384,7 @@ impl Workbench {
         if let Some(session) = self.brushing.session.as_mut()
             && brushes
             && let Some((at, pressure)) = session.follow.catch_up()
+            && !(self.grows() && self.first_dab_waits(at))
         {
             self.stroke_on(at, pressure);
         }
@@ -345,11 +420,30 @@ impl Workbench {
     /// found every bristle stroke starting sideways).
     fn first_dab_waits(&self, at: Vec2) -> bool {
         self.brushing.session.as_ref().is_some_and(|s| {
+            let brush = paint::Brush {
+                radius: self.attributes.brush.brush.radius,
+                ..s.record.brush()
+            };
             self.attributes.brush.tool == PaintTool::Brush
                 && !s.painted
-                && s.record.brush().waits_for_a_way()
-                && s.last.distance(at) < A_WAY
+                && brush.waits_for_a_way()
+                && s.last.distance(at) < far_enough(&brush)
         })
+    }
+
+    /// Whether the dabs of the stroke under way grow from it.
+    fn grows(&self) -> bool {
+        let session = self.brushing.session.as_ref();
+        session.is_some_and(|s| s.record.brush().growing().is_some())
+    }
+
+    /// Lays what is still to come of a growing stroke that ends.
+    pub(super) fn finish_growing(&mut self) {
+        let settings = self.attributes.brush;
+        let heading = self.way_on_screen(&settings.brush);
+        if let Some(session) = self.brushing.session.as_mut() {
+            session.finish(&session.own_settings(settings), false, heading);
+        }
     }
 
     /// The dab that waits is pressed by `pressure`.
@@ -366,7 +460,8 @@ impl Workbench {
         let Some((at, pressure)) = session.map(|s| (s.last, s.pressure)) else {
             return;
         };
-        if self.first_dab_waits(at) {
+        // (A growing stroke's last dab is the only one of a tap.)
+        if !self.grows() && self.first_dab_waits(at) {
             self.stroke_on(at, pressure);
         }
     }

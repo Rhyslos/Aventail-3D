@@ -671,7 +671,7 @@ fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
             (0.0, 1.0),
             tr(
                 "How much paint one stroke lays on. Ctrl + left drag (sideways) changes it; up \
-                and down it turns the brush",
+                and down it turns the brush, or leans growing leaves further out",
             ),
         ),
         (

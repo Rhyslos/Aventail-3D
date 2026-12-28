@@ -9,6 +9,7 @@
 //! cheek behind it, over the gap between two parts) the jump doesn't
 //! count: the stroke goes on where it lands.
 
+use crate::grow::Gaps;
 use glam::{Vec2, Vec3};
 
 /// A place on the surface under a spot of the screen.
@@ -41,6 +42,8 @@ pub struct Trail {
     /// The way turns over about this length, in the world: see
     /// [`Trail::steadied`].
     over: f32,
+    /// How far apart its dabs lie, when that varies.
+    gaps: Gaps,
 }
 
 /// The mouse's way is looked at at least this often, in screen points, so
@@ -121,6 +124,19 @@ impl Trail {
     pub fn steadied(self, over: f32) -> Self {
         let over = if over.is_finite() { over.max(0.0) } else { 0.0 };
         Self { over, ..self }
+    }
+
+    /// The same, its dabs as far apart as `brush` has them vary.
+    pub fn spaced(self, brush: &crate::Brush) -> Self {
+        Self {
+            gaps: self.gaps.of(brush),
+            ..self
+        }
+    }
+
+    /// Which way it went last, along the surface; zero before it has moved.
+    pub fn way(&self) -> Vec3 {
+        self.way
     }
 
     /// How far it has gone since its last dab, as a share of the gap between
@@ -224,18 +240,20 @@ impl Trail {
             };
         }
         let steps = steps(a, b, apart);
-        let gone = self.gone.unwrap_or(1.0);
-        if gone + steps < 1.0 {
+        let gap = self.gaps.next();
+        let gone = self.gone.unwrap_or(gap);
+        if gone + steps < gap {
             self.gone = Some(gone + steps);
             return;
         }
-        let share = ((1.0 - gone) / steps.max(1e-9)).clamp(0.0, 1.0);
+        let share = ((gap - gone) / steps.max(1e-9)).clamp(0.0, 1.0);
         let spot = look(ta + (tb - ta) * share).1.unwrap_or(*b);
         out.push(Spot {
             way: self.way,
             ..spot
         });
-        self.gone = Some((gone + steps - 1.0).clamp(0.0, 1.0));
+        self.gone = Some((gone + steps - gap).clamp(0.0, 1.0));
+        self.gaps.on();
     }
 }
 

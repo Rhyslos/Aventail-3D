@@ -64,46 +64,67 @@ pub fn stroke(
     let (w, h) = (wide as f32, high as f32);
     // Smaller for one whose dabs land beside the stroke, so they still show,
     // and larger for one that lays many of them smaller.
+    // Growing dabs stand out from it as far as they are long.
     let vary = &brush.form.vary;
-    let room = (1.0 + 0.7 * vary.size) / (1.0 + vary.place);
-    let radius = ((h * 0.3).min(w * 0.11) * room).max(1.0);
-    let brush = painting(brush, radius, canvas.image().size());
+    let grows = brush.growing().is_some();
+    let radius = match grows {
+        true => (h * 0.225).min(w * 0.14),
+        false => (h * 0.3).min(w * 0.11) * ((1.0 + 0.7 * vary.size) / (1.0 + vary.place)),
+    }
+    .max(1.0);
+    let brush = painting(brush, radius, canvas.image().size())
+        .with_foot(picture.map(std::ops::Deref::deref));
+    // Before the stroke, after it and beside it, in its radii.
+    let margins = match grows {
+        true => [0.5, 2.1, 1.85],
+        false => [1.1 + vary.place; 3],
+    };
+    let [first, end, beside] = margins.map(|m| m * radius);
     let point = |t: f32| {
-        let margin = radius * (1.1 + brush.form.vary.place);
         corner
             + Vec2::new(
-                margin + t * (w - 2.0 * margin),
-                h * 0.5 - (t * std::f32::consts::TAU).sin() * (h * 0.5 - margin).max(0.0) * 0.8,
+                first + t * (w - first - end),
+                h * 0.5 - (t * std::f32::consts::TAU).sin() * (h * 0.5 - beside).max(0.0) * 0.8,
             )
     };
+    let lies = |t: f32| {
+        let ahead = point((t + 0.01).min(1.0)) - point((t - 0.01).max(0.0));
+        (point(t), ahead.to_angle())
+    };
     let step = brush.step();
-    let (mut gone, mut last, mut seed) = (0.0f32, None, 0);
-    let (mut since, mut before) = (step, point(0.0));
+    let mut gaps = crate::Gaps::default().of(&brush);
+    let (mut order, mut dabs) = (crate::Order::default(), Vec::new());
+    let (mut since, mut before) = (step * gaps.next(), point(0.0));
     const LOOKS: u32 = 600;
     for i in 0..=LOOKS {
-        let at = point(i as f32 / LOOKS as f32);
+        let t = i as f32 / LOOKS as f32;
+        let at = point(t);
         since += at.distance(before);
         before = at;
-        if since < step {
+        if since < step * gaps.next() {
             continue;
         }
-        since -= step;
-        let t = i as f32 / LOOKS as f32;
-        let ahead = point((t + 0.01).min(1.0)) - point((t - 0.01).max(0.0));
+        since -= step * gaps.next();
+        gaps.on();
+        order.found(&brush, lies(t), &mut dabs);
+    }
+    order.end(grows.then(|| lies(1.0)), &mut dabs);
+    let (mut gone, mut last) = (0.0f32, None);
+    for (seed, ((at, way), sprout)) in dabs.into_iter().enumerate() {
         let place = at.extend(0.0);
         gone = crate::tip::gone_on(gone, last, place, radius);
         last = Some((place, radius));
         let dab = FlatDab {
-            angle: if brush.form.turns == Turns::Fixed {
+            angle: if brush.turns() == Turns::Fixed {
                 0.0
             } else {
-                ahead.to_angle()
+                way
             },
-            seed,
+            seed: seed as u32,
             gone,
+            sprout,
             ..FlatDab::at(at, radius)
         };
-        seed += 1;
         paint_wrapped_dab(&mut canvas, &brush, &dab);
     }
     cut_out(&canvas, corner, wide, high)
@@ -120,7 +141,7 @@ pub fn dab(brush: &Brush, picture: Option<&Arc<TipPicture>>, side: u32) -> Vec<u
     let mut brush = painting(brush, radius, canvas.image().size());
     brush.form.vary = crate::Vary::default();
     let dab = FlatDab {
-        angle: if brush.form.turns == Turns::Fixed {
+        angle: if brush.turns() == Turns::Fixed {
             0.0
         } else {
             -std::f32::consts::FRAC_PI_2

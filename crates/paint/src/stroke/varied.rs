@@ -6,16 +6,17 @@
 
 use super::along::axes;
 use super::{DabJob, Target};
+use crate::Sprout;
 use crate::brush::Alignment;
 use crate::form::Varied;
 use crate::wrap::{Landing, facing_of, land, walk};
-use glam::{Vec2, Vec3};
+use glam::{Mat2, Vec2, Vec3};
 
 /// `job` as its dab varies, and how it does. The way the dab lies in its
 /// own frame goes with it.
 pub(super) fn varied<'a>(job: &DabJob<'a>) -> (DabJob<'a>, Varied) {
     let brush = &job.brush;
-    let by = brush.form.vary.of(brush.kind, brush.seed, job.dab.seed);
+    let by = brush.varied(job.dab.seed, job.dab.sprout);
     let mut out = *job;
     if by == Varied::NOT {
         return (out, by);
@@ -28,18 +29,29 @@ pub(super) fn varied<'a>(job: &DabJob<'a>) -> (DabJob<'a>, Varied) {
         return (out, by);
     }
     if brush.alignment == Alignment::Camera {
-        let to = job.dab.screen + by.place * job.dab.radius;
+        // (Scattered any way, but grown from the stroke by the way it goes.)
+        let place = if grows(job) {
+            Vec2::from_angle(super::seen_angle(job)).rotate(by.place)
+        } else {
+            by.place
+        };
+        let to = job.dab.screen + place * job.dab.radius;
         dab.world = under(&job.target, to, job.dab.world);
         dab.screen = to;
     } else if let Some((place, across)) = along_the_surface(job, by.place) {
         dab.world = place;
         // (A dab whose way isn't known lies across the view, and is turned
         // by its angle from there.)
-        if job.dab.way != Vec3::ZERO {
+        if job.dab.way != Vec3::ZERO || grows(job) {
             dab.way = across;
         }
     }
     (out, by)
+}
+
+/// Whether `job`'s dab grows from its stroke.
+fn grows(job: &DabJob<'_>) -> bool {
+    job.dab.sprout != Sprout::None && job.brush.growing().is_some()
 }
 
 /// Where the shape lies under `spot` on screen, or, beside it, as deep as
@@ -83,8 +95,36 @@ fn along_the_surface(job: &DabJob<'_>, by: Vec2) -> Option<(Vec3, Vec3)> {
         across,
         down,
     };
+    let by = match job.brush.alignment {
+        Alignment::Uv if grows(job) => on_the_texture(job, &landing, &world, by)?,
+        _ => by,
+    };
     let (place, across) = walk(surface, model, &landing, by * dab.world_radius);
     (place.is_finite() && across.is_finite()).then_some((place, across))
+}
+
+/// What a move by `by` (across and down in the frame of a dab laid on the
+/// texture, in its radii there) is along the surface, across and down at
+/// `landing` on the triangle at `world`: where the UVs are drawn out, a
+/// leaf's foot stays on its stroke all the same.
+fn on_the_texture(
+    job: &DabJob<'_>,
+    landing: &Landing,
+    world: &[Vec3; 3],
+    by: Vec2,
+) -> Option<Vec2> {
+    let uvs = job.target.surface.triangles()[landing.triangle].uvs;
+    let texel = uvs.map(|uv| Vec2::new(uv.x, 1.0 - uv.y));
+    let along = super::texel_way(world, &texel, landing.across)?;
+    let down = super::texel_way(world, &texel, landing.down)?;
+    let down = along.perp() * along.perp().dot(down).signum();
+    let to = (along * by.x + down * by.y) * super::texels_per_unit(world, &texel);
+    // Back onto the shape.
+    let lies = Mat2::from_cols(texel[1] - texel[0], texel[2] - texel[0]);
+    let shares = lies.inverse() * to;
+    let moved = (world[1] - world[0]) * shares.x + (world[2] - world[0]) * shares.y;
+    let out = Vec2::new(moved.dot(landing.across), moved.dot(landing.down));
+    out.is_finite().then_some(out)
 }
 
 #[cfg(test)]

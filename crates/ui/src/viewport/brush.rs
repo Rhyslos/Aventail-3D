@@ -115,8 +115,9 @@ const TURN_A_POINT: f32 = 0.5;
 /// A brush that isn't round, as it is drawn on a flat view.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct BrushShape {
-    /// Its outline round its middle, in its radii.
-    pub(crate) outline: std::sync::Arc<Vec<glam::Vec2>>,
+    /// Its outline round the pointer, in its radii: more than one for a
+    /// brush whose dabs grow on both sides of the stroke.
+    pub(crate) outline: std::sync::Arc<Vec<Vec<glam::Vec2>>>,
     /// Whether it has a hard part to draw (a picture hasn't).
     pub(crate) has_core: bool,
 }
@@ -398,21 +399,23 @@ impl BrushShape {
     /// Draws the outline at `at`, `radius` points across, with where its
     /// hard part ends.
     fn paint(&self, painter: &egui::Painter, at: Pos2, radius: f32, hardness: f32) {
-        let line = |share: f32| -> Vec<Pos2> {
-            (self.outline.iter())
-                .map(|p| at + egui::vec2(p.x, p.y) * radius * share)
-                .collect()
+        let draw = |share: f32, stroke: Stroke| {
+            for line in self.outline.iter() {
+                let line = line.iter();
+                let points = line.map(|p| at + egui::vec2(p.x, p.y) * radius * share);
+                painter.add(egui::Shape::line(points.collect(), stroke));
+            }
         };
         for (width, colour) in [
             (3.0, Color32::from_black_alpha(130)),
             (1.0, Color32::from_white_alpha(220)),
         ] {
-            painter.add(egui::Shape::line(line(1.0), Stroke::new(width, colour)));
+            draw(1.0, Stroke::new(width, colour));
         }
         let inner = radius * hardness.clamp(0.0, 1.0);
         if self.has_core && inner > 2.0 && inner < radius - 2.0 {
             let stroke = Stroke::new(1.0, theme::TEXT_WEAK.gamma_multiply(0.8));
-            painter.add(egui::Shape::line(line(hardness), stroke));
+            draw(hardness, stroke);
         }
     }
 }

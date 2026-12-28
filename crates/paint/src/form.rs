@@ -16,6 +16,7 @@
 //! from before, paints as it did before there were forms, to the texel.
 
 use crate::brush::{Brush, BrushKind, edge};
+use crate::grow::{Grow, Sprout};
 use crate::tip::{Tip, TipDab, TipTexel, hash};
 use crate::tip_picture::{Level, TipPicture};
 use glam::{Mat2, Vec2};
@@ -233,6 +234,9 @@ pub struct Form {
     pub vary: Vary,
     /// How rough it is, for the tips that are.
     pub grain: Grain,
+    /// How its dabs grow from the stroke ([decision 0351](../../../docs/decisions/0351-leaves-that-grow.md)),
+    /// for a picture tip; `None` for dabs that lie on it with their middles.
+    pub grow: Option<Grow>,
 }
 
 impl Default for Form {
@@ -243,6 +247,7 @@ impl Default for Form {
             turns: Turns::Stroke,
             vary: Vary::default(),
             grain: Grain::default(),
+            grow: None,
         }
     }
 }
@@ -269,6 +274,7 @@ impl Form {
                 coarse: within(self.grain.coarse, Grain::COARSE, 1.0),
                 much: within(self.grain.much, (0.0, 1.0), 0.5),
             },
+            grow: self.grow.map(|g| g.clamped()),
         }
     }
 
@@ -298,7 +304,12 @@ impl Brush {
 
     /// Whether there is anything of decision 0349 about it.
     pub fn has_form(&self) -> bool {
-        matches!(self.tip, Tip::Square | Tip::Picture) || self.form != Form::default()
+        // (Growing is a picture's, and nothing to any other tip.)
+        let form = Form {
+            grow: None,
+            ..self.form
+        };
+        matches!(self.tip, Tip::Square | Tip::Picture) || form != Form::default()
     }
 
     /// Whether where its dabs' paint lands depends on which way they lie:
@@ -311,7 +322,7 @@ impl Brush {
     /// have a way.
     pub fn waits_for_a_way(&self) -> bool {
         let plain_specks = self.tip == Tip::Spatter && self.form.roundness >= 1.0;
-        self.form.turns != Turns::Fixed && !self.is_round() && !plain_specks
+        self.turns() != Turns::Fixed && !self.is_round() && !plain_specks
     }
 
     /// Over how much of its radius the brush turns with its stroke: a flat
@@ -329,7 +340,7 @@ impl Brush {
 
     /// Whether how the pen leans changes its dabs.
     pub fn minds_the_lean(&self) -> bool {
-        self.tip.follows_stroke() || (self.form.turns == Turns::Pen && !self.is_round())
+        self.tip.follows_stroke() || (self.turns() == Turns::Pen && !self.is_round())
     }
 
     /// Whether its dabs are those of before decision 0349, for one turned by
@@ -378,14 +389,14 @@ fn leaning(lean: Vec2, (sin, cos): (f32, f32)) -> Vec2 {
 /// Which way the top of `brush`'s tip lies in a dab, as an angle from the
 /// way the dab lies (clockwise as seen, as angles on the screen go).
 fn top_of(brush: &Brush, lean: Vec2, turn: f32) -> f32 {
-    let from = match brush.form.turns {
+    let from = match brush.turns() {
         Turns::Stroke => 0.0,
         // The way it lies is then across the view.
         Turns::Fixed => -std::f32::consts::FRAC_PI_2,
         Turns::Pen if lean.length() > LEANS => lean.to_angle(),
         Turns::Pen => 0.0,
     };
-    from - brush.form.angle.to_radians() - turn
+    from - brush.turned().to_radians() - turn
 }
 
 impl<'a> Stamp<'a> {
@@ -547,10 +558,11 @@ enum RimKind<'a> {
 }
 
 impl<'a> Rim<'a> {
-    /// The rim of `brush`'s dabs lying as `dab` does, `None` for a circle.
+    /// The rim of `brush`'s dabs lying as `dab` does, turned by `turn` more
+    /// than the brush, `None` for a circle.
     pub(crate) fn of(
         brush: &'a Brush,
-        dab: &TipDab,
+        (dab, turn): (&TipDab, f32),
         picture: Option<&'a TipPicture>,
     ) -> Option<Self> {
         if brush.form.roundness >= 1.0 && !matches!(brush.tip, Tip::Square | Tip::Picture) {
@@ -567,10 +579,15 @@ impl<'a> Rim<'a> {
         // (The plain ones are ruled out above; Stamp works out how it lies.)
         let turned = Brush {
             tip: Tip::Square,
+            form: Form {
+                turns: brush.turns(),
+                angle: brush.turned(),
+                ..brush.form
+            },
             ..*brush
         };
         Some(Self {
-            into: Stamp::new(&turned, *dab, 0.0, None, 1.0).into?,
+            into: Stamp::new(&turned, *dab, turn, None, 1.0).into?,
             kind,
             flat: brush.form.roundness,
         })
@@ -594,9 +611,37 @@ impl<'a> Rim<'a> {
     }
 }
 
-/// `brush`'s outline as a loop of places round its middle, in its radii,
-/// across and down, for a dab lying `angle` (radians) on a flat view.
-pub fn flat_outline(brush: &Brush, angle: f32, picture: Option<&TipPicture>) -> Option<Vec<Vec2>> {
+/// `brush`'s outline as places round its middle, in its radii, across and
+/// down, for a dab lying `angle` (radians) on a flat view: one loop, or one
+/// for each side a brush that grows from the stroke lays dabs on, round the
+/// middle of the stroke. `None` for a circle.
+pub fn flat_outline(
+    brush: &Brush,
+    angle: f32,
+    picture: Option<&TipPicture>,
+) -> Option<Vec<Vec<Vec2>>> {
+    let Some(grow) = brush.growing() else {
+        return Some(vec![outline_of(brush, (angle, Sprout::None), picture)?]);
+    };
+    let brush = brush.like_itself().with_foot(picture);
+    let sides = grow.sides().iter();
+    sides
+        .map(|side| outline_of(&brush, (angle, *side), picture))
+        .collect()
+}
+
+/// The loop of one dab that does `sprout`.
+fn outline_of(
+    brush: &Brush,
+    (angle, sprout): (f32, Sprout),
+    picture: Option<&TipPicture>,
+) -> Option<Vec<Vec2>> {
+    let by = brush.varied(0, sprout);
+    let middle = match sprout {
+        Sprout::None => Vec2::ZERO,
+        _ => Vec2::from_angle(angle).rotate(by.place),
+    };
+    let turn = if sprout == Sprout::None { 0.0 } else { by.turn };
     let dab = TipDab {
         radius: 1.0,
         turn: angle.sin_cos(),
@@ -606,7 +651,7 @@ pub fn flat_outline(brush: &Brush, angle: f32, picture: Option<&TipPicture>) -> 
         gone: 0.0,
         flipped: false,
     };
-    let rim = Rim::of(brush, &dab, picture)?;
+    let rim = Rim::of(brush, (&dab, turn), picture)?;
     const ROUND: usize = 96;
     let out = (0..=ROUND)
         .map(|i| {
@@ -621,7 +666,7 @@ pub fn flat_outline(brush: &Brush, angle: f32, picture: Option<&TipPicture>) -> 
                     far = half;
                 }
             }
-            way * near
+            middle + way * near
         })
         .collect();
     Some(out)

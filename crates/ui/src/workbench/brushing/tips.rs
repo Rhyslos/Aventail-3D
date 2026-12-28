@@ -84,6 +84,14 @@ impl BrushSettings {
         if picture == TipRef::Made(sculpt::alpha::Made::Weave.index()) {
             self.brush.spacing = 0.25;
         }
+        // Cloth, rivets and stones don't grow from a stroke.
+        let made = match picture {
+            TipRef::Made(made) => sculpt::alpha::Made::from_index(made),
+            TipRef::Own(_) => None,
+        };
+        if made.is_some_and(|m| paint::own_foot(m).is_none()) {
+            self.brush.form.grow = None;
+        }
         self.picture = Some(picture);
         self.tool = PaintTool::Brush;
     }
@@ -144,15 +152,16 @@ impl Workbench {
         let angle = self.way_on_screen(&settings.brush).to_angle();
         let shape = BrushShape::of(&settings.brush, angle, picture.as_deref())
             .filter(|_| !on_vertices && settings.tool == PaintTool::Brush);
-        let angle = settings.brush.form.angle;
+        let brush = &settings.brush;
+        let angle = brush.growing().map_or(brush.form.angle, |g| g.lean);
         self.viewport.set_brush_shape(shape.clone(), angle);
         self.uv_editor.set_brush_shape(shape, angle);
     }
 
     /// Which way `brush` lies on screen where the mouse is, before a stroke
     /// tells.
-    pub(super) fn way_on_screen(&self, brush: &Brush) -> Vec2 {
-        if brush.form.turns == Turns::Fixed {
+    pub(in crate::workbench) fn way_on_screen(&self, brush: &Brush) -> Vec2 {
+        if brush.turns() == Turns::Fixed {
             Vec2::X
         } else {
             self.brushing.heading.way()
@@ -171,7 +180,11 @@ impl Workbench {
         settings.brush.hardness += hardness;
         settings.brush.flow += flow;
         if turn != 0.0 {
-            if settings.brush.is_round() {
+            let grows = settings.brush.growing().is_some();
+            if let Some(grow) = settings.brush.form.grow.as_mut().filter(|_| grows) {
+                // What it turns is how far they lean.
+                grow.lean += turn;
+            } else if settings.brush.is_round() {
                 self.note = Some(tr(TURNS_THE_SAME).to_string());
             } else {
                 settings.brush.form.angle =

@@ -20,6 +20,7 @@ pub(super) fn rich_document_v118() -> Document {
         way: glam::Vec3::X,
         mirrored: false,
         lean: glam::Vec2::new(0.125, lean),
+        sprout: paint::Sprout::None,
     };
     set.layers[0].strokes.push(Arc::new(StrokeRecord {
         dabs: vec![dab(-10.0, 0.5), dab(-9.0, 0.625)],

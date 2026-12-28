@@ -18,7 +18,7 @@ use crate::theme;
 use egui::{Rect, Ui};
 use fileio::preset::{BrushForm, TipRef};
 use paint::tip::Tip;
-use paint::{BrushKind, Form, Grain, Turns, Vary};
+use paint::{BrushKind, Form, Grain, Grow, Turns, Vary};
 use sculpt::Alpha;
 use sculpt::alpha::Made;
 use serde::{Deserialize, Serialize};
@@ -349,15 +349,20 @@ pub(crate) fn built_in() -> Vec<BrushPreset> {
             tr("Leaves"),
             Made::Leaf,
             0.3,
-            varied(Vary {
-                size: 0.4,
-                angle: 0.4,
-                place: 0.45,
-                hue: 0.04,
-                saturation: 0.12,
-                lightness: 0.14,
-                ..Vary::default()
-            }),
+            // From both sides of a branch, some over it. With that off they
+            // lie scattered, as on a forest floor.
+            Form {
+                grow: Some(Grow::default()),
+                ..varied(Vary {
+                    size: 0.4,
+                    angle: 0.4,
+                    place: 0.45,
+                    hue: 0.04,
+                    saturation: 0.12,
+                    lightness: 0.14,
+                    ..Vary::default()
+                })
+            },
         ),
         // The glint on each stays up, however the row of them goes.
         BrushPreset::stamping(

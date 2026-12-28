@@ -11,7 +11,7 @@ use crate::sculpt_tab::{SculptSettings, alpha_name};
 use crate::text::tr;
 use egui::Ui;
 use fileio::preset::TipRef;
-use paint::{Form, Grain, Tip, Turns, Vary};
+use paint::{BrushKind, Form, Grain, Grow, Side, Tip, Turns, Vary};
 use sculpt::Alpha;
 use sculpt::alpha::Made;
 use std::sync::Arc;
@@ -115,6 +115,11 @@ pub(super) fn form_rows(ui: &mut Ui, settings: &mut BrushSettings, sculpt: &mut 
         PERCENT,
     );
     ui.end_row();
+    // One that grows from the stroke goes with it, leaning as its own
+    // section says.
+    if brush.growing().is_some() {
+        return;
+    }
     let round = brush.is_round();
     label(
         ui,
@@ -187,6 +192,116 @@ fn grain_rows(ui: &mut Ui, settings: &mut BrushSettings) {
     ui.end_row();
 }
 
+/// The growing section's name.
+pub(crate) const GROWING: &str = crate::text!("Growing");
+
+/// The accessible names of its fields.
+pub(crate) const GROWS: &str = crate::text!("Growing from the stroke");
+pub(crate) const SIDE: &str = crate::text!("Growing side");
+pub(crate) const LEAN: &str = crate::text!("Growing lean");
+pub(crate) const ON_TOP: &str = crate::text!("Growing on top");
+
+/// A side's name.
+fn side_name(side: Side) -> &'static str {
+    match side {
+        Side::Both => tr("Both in turn"),
+        Side::Left => tr("Left"),
+        Side::Right => tr("Right"),
+    }
+}
+
+/// The section for dabs that grow from the stroke, closed to start with,
+/// and only there for a picture tip: whether they do is said beside its
+/// name.
+pub(super) fn grow_section(ui: &mut Ui, settings: &mut BrushSettings) {
+    let brush = &mut settings.brush;
+    if brush.tip != Tip::Picture || matches!(brush.kind, BrushKind::Smudge | BrushKind::SeamBlend) {
+        return;
+    }
+    let grow = &mut brush.form.grow;
+    let aside = match grow {
+        None => tr("off"),
+        Some(grow) => side_name(grow.side),
+    };
+    fold(ui, "grow", GROWING, aside, false, |ui| {
+        crate::fitting::settings_grid(ui, "attributes_grow", (egui::vec2(8.0, 6.0), 230.0), |ui| {
+            let help = tr(
+                "Leaves on a branch: the picture's foot (a leaf's stalk, the bottom of a picture \
+                 of your own) lies on the stroke, and it points outward, leaning the way you \
+                 stroke. Turn it off and the dabs lie scattered as they vary, which suits a \
+                 forest floor",
+            );
+            label(ui, tr("Grows from the stroke"), help);
+            let mut on = grow.is_some();
+            let ticked = ui.checkbox(&mut on, "").on_hover_text(help);
+            ticked.widget_info(|| {
+                egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, tr(GROWS))
+            });
+            if ticked.changed() {
+                *grow = on.then(Grow::default);
+            }
+            ui.end_row();
+            if let Some(grow) = grow {
+                grow_rows(ui, grow);
+            }
+        });
+    });
+}
+
+/// Side, Lean and Some on top.
+fn grow_rows(ui: &mut Ui, grow: &mut Grow) {
+    let help = tr(
+        "Which side of the stroke they grow on, as you go along it. One side suits a hedge or a \
+         hanging vine",
+    );
+    label(ui, tr("Side"), help);
+    egui::ComboBox::from_id_salt("brush_grow_side")
+        .selected_text(side_name(grow.side))
+        .show_ui(ui, |ui| {
+            for side in Side::ALL {
+                ui.selectable_value(&mut grow.side, side, side_name(side));
+            }
+        })
+        .response
+        .on_hover_text(help)
+        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, tr(SIDE)));
+    ui.end_row();
+    let help = tr(
+        "How far out from the stroke they point: 0° along it, 90° straight out. Ctrl + left drag \
+         up and down changes it too",
+    );
+    label(ui, tr("Lean"), help);
+    let response = ui
+        .add(
+            NumberField::new(&mut grow.lean)
+                .range(0.0..=Grow::MOST_LEAN)
+                .speed(1.0)
+                .max_decimals(0)
+                .suffix("°"),
+        )
+        .on_hover_text(help);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::DragValue, true, tr(LEAN)));
+    ui.end_row();
+    let help = tr(
+        "How many lie over the stroke itself, pointing along it, so that a branch doesn't show \
+         bare between them: 25% is about one in four, 0% sends all to the sides. While you paint, \
+         one on top appears a moment after its neighbours, because it lies over them",
+    );
+    label(ui, tr("Some on top"), help);
+    fill_field(ui, tr(ON_TOP), &mut grow.over, (0.0, 1.0), PERCENT).on_hover_text(help);
+    ui.end_row();
+}
+
+/// What Angle and Place do for dabs that grow from the stroke.
+const GROWING_ANGLE: &str = crate::text!(
+    "How far dabs are turned either way from how they lean: at 100% an eighth of a turn, so \
+     they still point outward"
+);
+const GROWING_PLACE: &str = crate::text!(
+    "How unevenly dabs follow one another along the stroke: at 100% some come close together and \
+     others almost twice as far apart. Their feet stay on the stroke"
+);
+
 /// What each slider of the section is called, what it does, and its field's
 /// accessible name, in [`Vary::to_array`]'s order.
 const VARIES: [(&str, &str, &str); 7] = [
@@ -237,6 +352,7 @@ const VARIES: [(&str, &str, &str); 7] = [
 /// beside its name.
 pub(super) fn vary_section(ui: &mut Ui, settings: &mut BrushSettings) {
     let paints = settings.brush.kind == paint::BrushKind::Paint;
+    let grows = settings.brush.growing().is_some();
     let mut all = settings.brush.form.vary.to_array();
     // Colours are for brushes that lay one.
     let shown = if paints { 7 } else { 4 };
@@ -268,8 +384,17 @@ pub(super) fn vary_section(ui: &mut Ui, settings: &mut BrushSettings) {
                 (egui::vec2(8.0, 6.0), 230.0),
                 |ui| {
                     for (i, (name, help, field)) in VARIES.into_iter().enumerate().take(shown) {
+                        let help = match i {
+                            1 if grows => GROWING_ANGLE,
+                            2 if grows => GROWING_PLACE,
+                            _ => help,
+                        };
                         label(ui, tr(name), tr(help));
-                        let most = if i == 2 { Vary::MOST_PLACE } else { 1.0 };
+                        let most = if i == 2 && !grows {
+                            Vary::MOST_PLACE
+                        } else {
+                            1.0
+                        };
                         // Mostly a little is wanted: the low end gets more
                         // of the bar.
                         let eased = Shown {

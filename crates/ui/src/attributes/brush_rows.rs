@@ -4,7 +4,7 @@
 //! use, above the selection's own.
 
 use super::folds::fold;
-use super::form_rows::{form_rows, vary_section};
+use super::form_rows::{form_rows, grow_section, vary_section};
 use super::{AttributesPanel, label, section, stepper};
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
@@ -700,6 +700,7 @@ impl AttributesPanel {
             });
         }
         if self.brush.paint_on == PaintOn::Texture {
+            grow_section(ui, &mut self.brush);
             vary_section(ui, &mut self.brush);
         }
         // The eraser takes every channel away: nothing to choose.

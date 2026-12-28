@@ -326,7 +326,7 @@ impl StrokeCanvas {
     }
 
     /// The picture its brush paints with.
-    pub(crate) fn tip_picture(&self) -> Option<std::sync::Arc<TipPicture>> {
+    pub fn tip_picture(&self) -> Option<std::sync::Arc<TipPicture>> {
         self.tip.clone()
     }
 
@@ -737,6 +737,9 @@ pub struct Dab {
     /// How far the stroke had gone, in the brush's radii
     /// ([`crate::tip::gone_on`]), for a dry brush's streaks.
     pub gone: f32,
+    /// How it grows from the stroke, for a brush whose dabs do
+    /// ([`Brush::growing`]).
+    pub sprout: crate::Sprout,
 }
 
 /// What a dab paints on: the shape's surface, which of its material slots
@@ -1569,6 +1572,16 @@ fn clamp_weights(w: [f32; 3]) -> [f32; 3] {
 /// every `step` points. `since` is how far the mouse has gone since the
 /// last dab (`None` at a stroke's start: a dab at once at `from`).
 pub fn dabs_along(from: Vec2, to: Vec2, step: f32, since: &mut Option<f32>) -> Vec<Vec2> {
+    dabs_apart((from, to), step, since, &mut crate::Gaps::default())
+}
+
+/// [`dabs_along`] with the gaps between them as `gaps` has them.
+pub fn dabs_apart(
+    (from, to): (Vec2, Vec2),
+    step: f32,
+    since: &mut Option<f32>,
+    gaps: &mut crate::Gaps,
+) -> Vec<Vec2> {
     let step = step.max(0.5);
     let mut out = Vec::new();
     let gone = match since {
@@ -1579,12 +1592,13 @@ pub fn dabs_along(from: Vec2, to: Vec2, step: f32, since: &mut Option<f32>) -> V
         }
     };
     let length = from.distance(to);
-    let mut at = step - gone;
+    let mut at = step * gaps.next() - gone;
     while at <= length {
         out.push(from.lerp(to, at / length.max(1e-6)));
-        at += step;
+        gaps.on();
+        at += step * gaps.next();
     }
-    *since = Some(length - (at - step));
+    *since = Some(length - (at - step * gaps.next()));
     out
 }
 
@@ -1595,4 +1609,4 @@ mod fine_tests;
 #[cfg(test)]
 mod lock_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

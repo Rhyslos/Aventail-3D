@@ -716,9 +716,10 @@ fn versions_of_a_finished_painting_are_kept_beside_the_work() {
 }
 
 /// Pictures as tips and dabs that vary on a big painting (decision 0349): a
-/// 200-point leaf, and leaves of 60 points scattered two widths wide in
-/// colours of their own, beside the round brush of the same size. Prints a
-/// table and fails if a target is missed.
+/// 200-point leaf, and leaves of 60 points in colours of their own, scattered
+/// two widths wide and growing from the stroke (decision 0351), beside the
+/// round brush of the same size. Prints a table and fails if a target is
+/// missed.
 #[test]
 #[ignore = "heavy: run with tools/heavy/heavy-check.sh"]
 fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
@@ -770,7 +771,7 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
         [250, 100, 50],
     );
     take(&mut harness, "Leaves", &|s| {
-        s.brush.form.vary = Default::default();
+        s.brush.form = Default::default();
     });
     timed_following_stroke(
         &mut harness,
@@ -785,7 +786,7 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
     );
     // Close together: every texel read again and again.
     take(&mut harness, "Leaves", &|s| {
-        s.brush.form.vary = Default::default();
+        s.brush.form = Default::default();
         s.brush.spacing = 0.1;
     });
     timed_following_stroke(
@@ -800,6 +801,7 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
         PICTURE_MS,
     );
     take(&mut harness, "Leaves", &|s| {
+        s.brush.form.grow = None;
         s.brush.form.vary.place = paint::Vary::MOST_PLACE;
         s.brush.spacing = 0.15;
     });
@@ -809,6 +811,20 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
         60.0,
         [
             "Scattered leaves of 60 points: the first",
+            "Paint with them (each frame)",
+            "Finish",
+        ],
+        SCATTER_MS,
+    );
+    // The same, growing from the stroke (decision 0351): the last frame lays
+    // those that waited to lie on top, and the leaf at the end.
+    take(&mut harness, "Leaves", &|s| s.brush.spacing = 0.15);
+    timed_following_stroke(
+        &mut harness,
+        &mut report,
+        60.0,
+        [
+            "Growing leaves of 60 points: the first",
             "Paint with them (each frame)",
             "Finish",
         ],

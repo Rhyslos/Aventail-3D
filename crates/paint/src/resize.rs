@@ -311,8 +311,9 @@ pub fn repaint(strokes: &[Arc<StrokeRecord>], size: u32, shape: &Shape<'_>) -> O
         {
             picture = Some(Arc::new(TipPicture::new(Arc::clone(alpha))));
         }
-        canvas.set_tip(picture.clone().filter(|_| stroke.picture.is_some()));
-        let brush = stroke.brush();
+        let tip = picture.clone().filter(|_| stroke.picture.is_some());
+        let brush = stroke.brush().with_foot(tip.as_deref());
+        canvas.set_tip(tip);
         for fill in &stroke.fills {
             let at = shape
                 .surface
@@ -411,6 +412,7 @@ fn repaint_dabs(canvas: &mut StrokeCanvas, shape: &Shape<'_>, brush: Brush, stro
             lean: dab.lean,
             mirrored: dab.mirrored,
             gone,
+            sprout: dab.sprout,
         };
         crate::flat::paint_flat_dab(canvas, shape.surface, shape.slots, &brush, &dab);
     }
@@ -440,6 +442,7 @@ fn repaint_dabs(canvas: &mut StrokeCanvas, shape: &Shape<'_>, brush: Brush, stro
                 lean: dab.lean,
                 mirrored: dab.mirrored,
                 gone: *gone,
+                sprout: dab.sprout,
             },
             laying: stroke.laying,
         })

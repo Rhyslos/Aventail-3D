@@ -116,6 +116,7 @@ fn a_3d_dab_is_painted_again_where_it_was() {
         way: Vec3::ZERO,
         mirrored: false,
         lean: Vec2::ZERO,
+        sprout: crate::Sprout::None,
     };
     let strokes = vec![stroke(BrushKind::Paint, vec![dab], Vec::new())];
     let small = repaint(&strokes, 128, &shape(&s)).unwrap();
@@ -299,6 +300,7 @@ fn a_new_size_paints_nothing_on_parts_that_were_hidden() {
         way: Vec3::X,
         mirrored: false,
         lean: Vec2::ZERO,
+        sprout: crate::Sprout::None,
     };
     // Through both, as Camera's dabs go; the body was hidden.
     let red = StrokeRecord {

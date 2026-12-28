@@ -86,6 +86,7 @@ fn dab(view: &View, world: Vec3, world_radius: f32) -> Dab {
         lean: Vec2::ZERO,
         mirrored: false,
         gone: 0.0,
+        sprout: crate::Sprout::None,
     }
 }
 
