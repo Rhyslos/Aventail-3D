@@ -400,7 +400,11 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 /// from it (see `v124`).
 ///
 /// Version 125 (decision 0353) is version 124 with decals (see `v125`).
-pub const FORMAT_VERSION: u32 = 125;
+///
+/// Version 126 (decision 0360) is version 125 with one more kind of
+/// recorded edit, a bevel with clean ends (`v23::OperationV23::CleanEnds`):
+/// an app reading up to 125 would fail on it.
+pub const FORMAT_VERSION: u32 = 126;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -1430,6 +1434,8 @@ mod v123_tests;
 mod v124_tests;
 #[cfg(test)]
 mod v125_tests;
+#[cfg(test)]
+mod v126_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

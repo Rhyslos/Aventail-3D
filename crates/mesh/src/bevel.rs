@@ -50,6 +50,11 @@
 //! - stopping at overlaps ("Stop at neighbours") narrows the bevel only
 //!   at the points where it must, each point as much as it needs, instead
 //!   of narrowing the whole bevel by the tightest point.
+//!
+//! **Clean ends** ([`BevelOptions::clean_ends`], [decision 0360](../../../docs/decisions/0360-bevels-end-cleanly.md)):
+//! where a bevelled edge ends on a flat side that plain edges run across,
+//! those edges end on the bevel and the old corner point goes (`ends`),
+//! as it always did where that side is a single polygon.
 
 use crate::builder::{Builder, CornerFrom, PointFrom};
 use crate::edit::Outcome;
@@ -148,6 +153,12 @@ pub struct BevelOptions {
     /// Off, as for bevels saved before file format 42, the corners are one
     /// polygon and clamping narrows the whole bevel.
     pub improved: bool,
+    /// Where one bevelled edge ends on a flat side, the plain edges
+    /// running across that side end on the bevel too, and the old corner
+    /// point goes (decision 0360). Only with [`Self::improved`]. Off, as
+    /// for bevels saved before file format 126, the point stays, with a
+    /// polygon between it and the bevel's end.
+    pub clean_ends: bool,
 }
 
 impl Default for BevelOptions {
@@ -162,6 +173,7 @@ impl Default for BevelOptions {
             weld: true,
             weld_distance: WELD_DISTANCE,
             improved: true,
+            clean_ends: true,
         }
     }
 }
@@ -176,6 +188,7 @@ impl BevelOptions {
         weld: false,
         weld_distance: WELD_DISTANCE,
         improved: false,
+        clean_ends: false,
     };
 
     /// The options in range: skew -1 to 1, weld distance 0 to
@@ -277,6 +290,13 @@ impl Slides {
         let entry = self.0.entry(towards).or_default();
         entry.0 += distance;
         entry.1 += 1;
+    }
+
+    /// How far the point slides that way (0 if it doesn't).
+    fn average(&self, towards: VertexId) -> f32 {
+        self.0
+            .get(&towards)
+            .map_or(0.0, |(sum, count)| sum / (*count).max(1) as f32)
     }
 
     fn has(&self, towards: VertexId) -> bool {
@@ -443,6 +463,8 @@ fn bevel_with_weights(
     // bevel as wide as its options make it on each side; stopping at
     // overlaps, all of it narrowed until it fits.
     let options = shape.options;
+    let clean_ends = options.improved && options.clean_ends;
+    let slide_fans = slide_fans || clean_ends;
     let sides = chain_sides(topology, &chosen, options.flip_side);
     let edge_width = |edge: EdgeKey, face: FaceId| -> f32 {
         let mut width = shape.width * weights.get(&edge).copied().unwrap_or(1.0);
@@ -525,6 +547,27 @@ fn bevel_with_weights(
                     }
                 };
                 per_wedge.push(spot);
+            }
+            // The plain edges that will end on the strip's own end must
+            // reach that far.
+            if clean_ends
+                && *closed
+                && let Some(end) = ends::flat_end(&original, *v, wedges, &bevelled, shape.segments)
+            {
+                let first = wedges[end.wedges[0]].after;
+                let last = wedges[end.wedges[end.wedges.len() - 1]].before;
+                let slid = (asks.average(first), asks.average(last));
+                for (far, along) in ends::reach(
+                    &original,
+                    *v,
+                    wedges,
+                    &end,
+                    slid,
+                    shape.segments,
+                    shape.profile,
+                ) {
+                    must_fit(along, *v, far);
+                }
             }
             // A point on an open border keeps its place (the border runs
             // on through it).
@@ -723,6 +766,33 @@ fn bevel_with_weights(
             continue;
         }
         let k = corner.wedges.len();
+        // A lone strip ending on a flat side: that side's polygons share
+        // the strip's end between them.
+        if clean_ends
+            && let Some(end) =
+                ends::flat_end(&original, *v, &corner.wedges, &bevelled, shape.segments)
+        {
+            let strip = corner.wedges[end.wedges[0]].before;
+            let from = corner.lists[end.wedges[0]].last().copied();
+            if let Some(row) = rows.get(&(EdgeKey::new(*v, strip), *v)) {
+                let mut row = row.clone();
+                if row.first().copied() != from {
+                    row.reverse();
+                }
+                let mut at = 0;
+                let plain = &end.wedges[1..end.wedges.len() - 1];
+                let stops = end.rows(shape.segments);
+                for (i, wedge) in plain.iter().enumerate() {
+                    let to = stops.get(i).copied().unwrap_or(row.len() - 1);
+                    corner.lists[*wedge] = without_repeats(row[at..=to].to_vec(), false);
+                    if let Some((far, _)) = end.across.get(i) {
+                        slid.insert((*v, *far), row[to]);
+                    }
+                    at = to;
+                }
+                continue;
+            }
+        }
         let mut cycle: Vec<(VertexId, Option<usize>)> = Vec::new();
         for i in 0..k {
             for p in &corner.lists[i] {
@@ -964,7 +1034,11 @@ fn bevel_with_weights(
             .map(|(v, _)| v)
             .filter(|v| original.position(*v).is_none())
             .collect();
-        crate::join::weld_close(&mut out, &new, options.weld_distance);
+        if clean_ends {
+            crate::join::weld_close_whole(&mut out, &new, options.weld_distance);
+        } else {
+            crate::join::weld_close(&mut out, &new, options.weld_distance);
+        }
     }
     *mesh = out;
     outcome
@@ -1164,9 +1238,12 @@ pub fn bevel_points(mesh: &mut Mesh, points: &[VertexId], width: f32) -> Outcome
 }
 
 mod corner;
+mod ends;
 mod fans;
 
 #[cfg(test)]
 mod corner_tests;
+#[cfg(test)]
+mod ends_tests;
 #[cfg(test)]
 mod tests;

@@ -42,7 +42,11 @@ pub(super) fn rich_document_v42() -> Document {
                 width: 12.0,
                 segments,
                 profile: 1.0,
-                options: BevelOptions::default(),
+                // (As bevels were made until version 126.)
+                options: BevelOptions {
+                    clean_ends: false,
+                    ..BevelOptions::default()
+                },
             },
             stretch: glam::Vec3::ONE,
             anchors: None,

@@ -47,6 +47,12 @@ pub(crate) enum OperationV23 {
         op: OperationV22,
         options: BevelOptionsV23,
     },
+    /// An improved bevel whose ends are clean (version 126, decision
+    /// 0360), stored as [`Self::Bevel`] is.
+    CleanEnds {
+        op: OperationV22,
+        options: BevelOptionsV23,
+    },
 }
 
 /// A bevel's further settings: skew (-1 to 1), flip side, even width,
@@ -82,7 +88,7 @@ impl FileOperation for OperationV23 {
         match options_of(op) {
             Some(options) if options != BevelOptions::EARLIER => {
                 let plain = with_options(op, BevelOptions::EARLIER);
-                let improved = options.improved;
+                let (improved, clean_ends) = (options.improved, options.clean_ends);
                 let op = OperationV22::to_file(&plain)?;
                 let options = BevelOptionsV23 {
                     skew: options.skew,
@@ -92,7 +98,9 @@ impl FileOperation for OperationV23 {
                     weld: options.weld,
                     weld_distance: options.weld_distance,
                 };
-                Some(if improved {
+                Some(if improved && clean_ends {
+                    Self::CleanEnds { op, options }
+                } else if improved {
                     Self::Improved { op, options }
                 } else {
                     Self::Bevel { op, options }
@@ -103,10 +111,13 @@ impl FileOperation for OperationV23 {
     }
 
     fn into_operation(self) -> Result<Operation, Problem> {
-        let improved = matches!(self, Self::Improved { .. });
+        let clean_ends = matches!(self, Self::CleanEnds { .. });
+        let improved = clean_ends || matches!(self, Self::Improved { .. });
         match self {
             Self::V22(op) => op.into_operation(),
-            Self::Bevel { op, options } | Self::Improved { op, options } => {
+            Self::Bevel { op, options }
+            | Self::Improved { op, options }
+            | Self::CleanEnds { op, options } => {
                 let options = BevelOptions {
                     skew: options.skew,
                     flip_side: options.flip_side,
@@ -115,6 +126,7 @@ impl FileOperation for OperationV23 {
                     weld: options.weld,
                     weld_distance: options.weld_distance,
                     improved,
+                    clean_ends,
                 };
                 // NaN never equals itself, so this refuses those too.
                 if options.clamped() != options {
@@ -169,6 +181,7 @@ mod tests {
             weld: true,
             weld_distance: 0.25,
             improved: false,
+            clean_ends: false,
         };
         for op in [
             bevel(options),
@@ -187,13 +200,15 @@ mod tests {
             },
         ] {
             let file = OperationV23::to_file(&op).unwrap();
-            let improved =
-                matches!(op.inner(), Operation::BevelEdges { shape, .. } if shape.options.improved);
-            if improved {
-                assert!(matches!(file, OperationV23::Improved { .. }), "{op:?}");
-            } else {
-                assert!(matches!(file, OperationV23::Bevel { .. }), "{op:?}");
-            }
+            let Operation::BevelEdges { shape, .. } = op.inner() else {
+                panic!("a bevel");
+            };
+            let as_made = match (shape.options.improved, shape.options.clean_ends) {
+                (true, true) => matches!(file, OperationV23::CleanEnds { .. }),
+                (true, false) => matches!(file, OperationV23::Improved { .. }),
+                _ => matches!(file, OperationV23::Bevel { .. }),
+            };
+            assert!(as_made, "{op:?}");
             assert_eq!(file.into_operation().unwrap(), op);
         }
     }
@@ -210,6 +225,7 @@ mod tests {
     fn broken_settings_are_refused() {
         let earlier = BevelOptions {
             improved: false,
+            clean_ends: false,
             ..BevelOptions::default()
         };
         let OperationV23::Bevel { op, options } = OperationV23::to_file(&bevel(earlier)).unwrap()
