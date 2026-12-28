@@ -14,7 +14,7 @@ Aventail 3D is developed largely by Claude, steered by the project lead (Rhyslos
 - One milestone per branch and pull request. Never push to `main`.
 - A new tool with a count (segments, cuts, sides) gets **Ctrl + wheel** for it while the tool is in use ([decision 0048](docs/decisions/0048-ctrl-wheel-changes-a-tools-count.md)): add it to `Tool::has_wheel_count` and `Workbench::wheel_count`, and list it in its manual page.
 - Follow every ground rule in `CONTRIBUTING.md`; CI enforces many of them, review enforces the rest.
-- Write tests for every batch (normal, edge, failure, regression, round trip, fuzz, benchmarks as relevant), run the whole suite, and report results in the pull request.
+- Write tests for every batch (normal, edge, failure, regression, round trip, fuzz, benchmarks as relevant), run formatting, lint and the tests of the crates you changed, and report results in the pull request. GitHub runs the whole suite, once, on the pull request, and nothing merges unless all of it passes ([decision 0352](docs/decisions/0352-faster-rounds.md)).
 - Update documentation in the same pull request: code comments, crate READMEs, `ARCHITECTURE.md`, `CHANGELOG.md`, the **user manual** (`docs/manual/`), and the README progress tracker and history when a milestone completes.
 - The pull request's "How to test" list covers what automated tests cannot: feel, visuals, the export pipeline into Substance Painter and Godot. Write it for a non-programmer.
 - Explain decisions to the project lead in plain words.
