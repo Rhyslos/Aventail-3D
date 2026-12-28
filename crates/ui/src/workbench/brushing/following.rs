@@ -194,8 +194,7 @@ impl BrushSession {
                 };
                 let last = (self.last, self.steady, way, Vec2::ZERO);
                 let mut dabs = Vec::new();
-                self.flat_order
-                    .end(Some(last).filter(|_| !closed), &mut dabs);
+                self.flat_order.end((!closed).then_some(last), &mut dabs);
                 lay_flat(self, settings, &dabs);
                 !dabs.is_empty()
             }
