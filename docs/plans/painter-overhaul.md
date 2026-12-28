@@ -17,7 +17,7 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 6 | Change colours at the end | Built, pull request 389: M2, see below; decision 0348 |
 | 7 | Better brushes | Done, pull request 390: M3, see below; decision 0349 |
 | 8 | Clean lines and shapes | Built, pull request 391: M4, see below; decision 0350 |
-| 9 | Stencils and movable decals | Built, pull request NNN: stencils (below) and M5, see below; decision 0353 |
+| 9 | Stencils and movable decals | Built, pull request 394: stencils (below) and M5, see below; decision 0353 |
 | 10 | Smaller additions | M6, M7, M9, M10; sharpening the finished picture, if he wants it (see round 6) |
 
 ## What the project lead chose (26 December 2026)
