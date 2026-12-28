@@ -11,6 +11,7 @@ use crate::icons::{self, Icon};
 use crate::text::tr;
 use crate::theme;
 use crate::transforming::Tool;
+use crate::workbench::screen_picking;
 use egui::{Rect, Sense, Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2};
 use paint::BrushKind;
 
@@ -127,7 +128,10 @@ impl PaintToolButton {
                 "Click the model to fill the chosen layer with the colour, everywhere on that \
                  material",
             ),
-            Self::Picker => tr("Click the model to take the colour under the mouse"),
+            Self::Picker => tr(
+                "Click the model to take the colour under the mouse. Or hold this button, drag to \
+                 any spot on any screen, and let go",
+            ),
             Self::Seams => tr(
                 "Click a seam on the model or in the UV Editor to blend the texture smoothly \
                  across it; Shift + click marks more. The blend goes in a Seam blend layer on \
@@ -466,6 +470,9 @@ fn draw_row(ui: &mut Ui, row: Rect, label: &'static str, buttons: &[RowButton]) 
         } else {
             theme::TEXT
         };
+        if tool.icon == Icon::PaintPicker {
+            screen_picking::note_button(ui.ctx(), rect);
+        }
         icons::paint(ui.painter(), rect.shrink(4.0), tool.icon, ink);
         let tip = match tool.explanation {
             "" => tool.label.to_string(),
@@ -497,7 +504,11 @@ pub(crate) fn column_of(ui: &mut Ui, label: &'static str, buttons: &[RowButton])
             } else {
                 crate::palette::ButtonState::Normal
             };
-            if crate::palette::icon_button(ui, tool.icon, tool.label, tool.label, state).clicked() {
+            let button = crate::palette::icon_button(ui, tool.icon, tool.label, tool.label, state);
+            if tool.icon == Icon::PaintPicker {
+                screen_picking::note_button(ui.ctx(), button.rect);
+            }
+            if button.clicked() {
                 clicked = Some(i);
             }
         }

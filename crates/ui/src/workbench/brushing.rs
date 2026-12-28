@@ -20,6 +20,7 @@ mod own_layer;
 mod picking;
 mod placing;
 mod reference;
+pub(crate) mod screen_picking;
 mod seeing;
 mod shaping;
 mod shown;
@@ -120,6 +121,8 @@ pub(super) struct Brushing {
     seen: Option<seeing::Seen>,
     /// The same of mirror painting's other side.
     other_side: Option<mirroring::OtherSide>,
+    /// A colour being taken from the screens (decision 0359).
+    pub(super) screen: screen_picking::ScreenPicking,
     /// The vertex colour stroke under way (decision 0205).
     pub(super) vertex: Option<super::vertex_painting::VertexSession>,
     /// Strokes made so far, for their undo merge keys.

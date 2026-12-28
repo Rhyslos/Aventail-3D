@@ -61,7 +61,7 @@ A pull request that breaks one of these is sent back, however good the feature.
 
 **Safety**
 
-6. **No `unsafe` code** without a decision record. The workspace denies it; the only exception so far is the Windows keyboard-focus fix in `app/src/platform.rs` ([decision 0026](docs/decisions/0026-windows-keyboard-focus.md)), which allows it on that one module.
+6. **No `unsafe` code** without a decision record. The workspace denies it; the only exception so far is the Windows keyboard-focus fix in `app/src/platform.rs` ([decision 0026](docs/decisions/0026-windows-keyboard-focus.md)) and what else is asked of Windows there (decisions 0267 and [0359](docs/decisions/0359-colours-from-any-screen.md)), which allows it on that one module.
 7. **No crashes on bad input.** Library code never uses `unwrap`, `expect` or `panic!` outside tests (enforced by clippy). Return errors that explain the problem in plain words.
 8. **Untrusted files are hostile.** Every reader checks sizes and counts before allocating, and gets a fuzz test.
 9. **One owner for the scene.** Only the interface thread changes it, through commands; background jobs send messages.

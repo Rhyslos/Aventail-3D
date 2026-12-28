@@ -136,16 +136,17 @@ impl ColourPicker {
                     "How light the colour looks, without its hue: a value check. Shapes read \
                      well when their lights and shades differ in lightness, not only in hue",
                 ));
-                if let Some(picking) = picking.as_deref_mut()
-                    && ui
-                        .add(egui::Button::selectable(*picking, tr("Pick (P)")))
-                        .on_hover_text(tr(
-                            "Then click on the model or in the UV Editor to take the colour \
-                             shown there. P picks under the mouse at once",
-                        ))
-                        .clicked()
-                {
-                    *picking = !*picking;
+                if let Some(picking) = picking.as_deref_mut() {
+                    let button = ui.add(egui::Button::selectable(*picking, tr("Pick (P)")));
+                    crate::workbench::screen_picking::note_button(ui.ctx(), button.rect);
+                    let button = button.on_hover_text(tr(
+                        "Then click on the model or in the UV Editor to take the colour shown \
+                         there. P picks under the mouse at once. Or hold this button, drag to \
+                         any spot on any screen, and let go",
+                    ));
+                    if button.clicked() {
+                        *picking = !*picking;
+                    }
                 }
             });
         };

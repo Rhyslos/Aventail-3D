@@ -81,10 +81,29 @@ pub fn memory() -> Option<(u64, u64)> {
     }
 }
 
+/// Whether [`colour_under_the_mouse`] can tell anything here.
+pub const READS_SCREENS: bool = cfg!(windows);
+
+/// The colour of the pixel under the mouse, on whichever screen it is and
+/// in whichever program ([decision 0359](../../../docs/decisions/0359-colours-from-any-screen.md)).
+/// Asked only while the person holds and drags the eyedropper; one pixel,
+/// kept nowhere. `None` where it can't be told.
+pub fn colour_under_the_mouse() -> Option<[u8; 3]> {
+    #[cfg(windows)]
+    {
+        windows::colour_under_the_mouse()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 #[cfg(windows)]
 mod windows {
     // The one place the app talks to Windows directly. Allowed by
-    // decision 0026 (and the memory question, decision 0267); elsewhere
+    // decision 0026 (and the memory question, decision 0267, and the
+    // colour under the mouse, decision 0359); elsewhere
     // only the tablet's Wintab calls (`tablet::wintab`, decision 0184)
     // may use `unsafe`.
     #![allow(unsafe_code)]
@@ -115,6 +134,35 @@ mod windows {
         // else.
         let ok = unsafe { GlobalMemoryStatusEx(&mut status) };
         (ok != 0).then_some((status.ullAvailPhys, status.ullTotalPhys))
+    }
+
+    pub(super) fn colour_under_the_mouse() -> Option<[u8; 3]> {
+        use windows_sys::Win32::Foundation::POINT;
+        use windows_sys::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let mut at = POINT { x: 0, y: 0 };
+        // SAFETY: the first call fills in `at`, a structure of ours of the
+        // type it asks for. The others borrow Windows' own picture of all
+        // the screens (no window: a null handle), read one pixel of it and
+        // give it back; they touch no memory of ours, and a place on no
+        // screen is answered with a value of its own.
+        //
+        // The window library makes the app aware of each screen's scaling,
+        // so both count the same pixels, below zero on a screen left of or
+        // above the first.
+        let told = unsafe {
+            if GetCursorPos(&mut at) == 0 {
+                return None;
+            }
+            let screens = GetDC(std::ptr::null_mut());
+            if screens.is_null() {
+                return None;
+            }
+            let told = GetPixel(screens, at.x, at.y);
+            ReleaseDC(std::ptr::null_mut(), screens);
+            told
+        };
+        crate::screen_colour::from_windows(told)
     }
 
     pub(super) fn keep_keyboard_focus(frame: &eframe::Frame) {

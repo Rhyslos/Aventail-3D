@@ -1015,6 +1015,8 @@ impl Workbench {
         // the Scripts panel asked for joins the actions straight away.
         self.poll_scripts(ui.ctx());
         self.poll_long_work(ui.ctx());
+        // An eyedropper held and dragged takes a colour from any screen.
+        self.pick_from_screens(ui.ctx());
         // While a question is asked, keys answer it and nothing behind it.
         let mut held_keys = self.keys_for_questions(ui.ctx());
         // While something is dragged, only its own keys work.
@@ -1823,6 +1825,7 @@ mod brush_surfaces;
 #[cfg(test)]
 mod brush_surfaces_tests;
 mod brushing;
+pub(crate) use brushing::screen_picking;
 #[cfg(test)]
 mod brushing_tests;
 mod cage;
@@ -2077,6 +2080,8 @@ mod growing_tests;
 mod line_tests;
 #[cfg(test)]
 mod reference_tests;
+#[cfg(test)]
+mod screen_colour_tests;
 mod seam_preferences;
 mod seam_tools;
 #[cfg(test)]

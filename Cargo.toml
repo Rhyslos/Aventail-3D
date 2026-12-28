@@ -73,9 +73,10 @@ sha2 = { version = "0.10", default-features = false }
 rfd = "0.17"
 # The system language, to guess the keyboard drawn in the Keys window.
 sys-locale = "0.3"
-# Windows only: giving the window keyboard focus (decision 0026). The same
+# Windows only: giving the window keyboard focus (decision 0026), and the
+# colour under the mouse (decision 0359). The same
 # versions the window library already uses.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Console", "Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 raw-window-handle = "0.6"
 # Windows only: pen tablets through Wintab: wintab_lite's types (without
 # its own loading, which needs more of the windows crate than it asks
