@@ -97,6 +97,8 @@ Choices to review:
 
 Left out: setting the foot of one's own picture (it is held by the bottom), and growing with Smudge.
 
+To measure at the end of the phase ([decision 0352](../decisions/0352-faster-rounds.md)): the brush's outline on heavy shapes, as it works out two leaves instead of one, and growing leaves on a big painting (a case of its own in the heavy painting check).
+
 ## Export padding (27 December 2026)
 
 The standard padding round UV pieces in exported textures goes from 8 to 16 pixels, so seams stay closed from far away. He said yes on 27 December. A padding someone chose themselves stays. Goes with round 3's second pull request.
