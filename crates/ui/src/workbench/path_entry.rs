@@ -110,7 +110,7 @@ impl FilePurpose {
             Self::Import => tr("Import"),
             Self::PaintImage { .. } => tr("Import an image"),
             Self::ImportPalette => tr("Import a palette"),
-            Self::Stencil => tr("Choose a picture to project"),
+            Self::Stencil => tr("Choose a picture"),
             Self::UvTexture => tr("Choose a texture picture"),
             Self::Reference => tr("Choose a reference image"),
             Self::Photo => tr("Bring in a picture"),

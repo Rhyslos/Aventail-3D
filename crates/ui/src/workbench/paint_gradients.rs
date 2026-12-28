@@ -2,6 +2,7 @@
 //! light and shade ([decision 0196](../../../../docs/decisions/0196-light-and-shade.md)),
 //! material layers ([decision 0210](../../../../docs/decisions/0210-material-layers.md))
 //! and smart masks ([decision 0195](../../../../docs/decisions/0195-smart-masks.md)):
+//! and decals ([decision 0353](../../../../docs/decisions/0353-stencils-and-decals.md)):
 //! these layers' pixels are made from their settings on the shapes
 //! using their material. The Paint layers panel asks for it when one
 //! is added or changed; paint following the model makes them itself
@@ -27,12 +28,13 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 /// What is made from settings and shapes.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Wanted {
     Mask(paint::SmartMask),
     Lighting(paint::Lighting),
     Gradient(paint::Gradient),
     Material(paint::MaterialFill),
+    Decal(paint::Decal),
 }
 
 /// Something made: from which settings, at what size, on which shapes.
@@ -235,7 +237,7 @@ impl Workbench {
         let wanted = wanted_by(&set.layers);
         let missing = |making: &Making| -> Vec<Wanted> {
             let has = |w: &Wanted| making.kept.iter().any(|k| k.is(w, set.size, &shapes));
-            wanted.iter().copied().filter(|w| !has(w)).collect()
+            wanted.iter().filter(|w| !has(w)).cloned().collect()
         };
         if !missing(&self.making).is_empty() {
             self.take_made(Duration::ZERO);
@@ -406,6 +408,12 @@ fn make(wanted: &[Wanted], size: u32, shapes: &mut [PaintedShape]) -> Vec<Arc<Ma
             Wanted::Lighting(light) => bake::lighting(&sources, light).map(Made::Picture),
             Wanted::Gradient(gradient) => bake::gradient(&sources, gradient).map(Made::Picture),
             Wanted::Material(fill) => bake::material(&sources, fill).map(Made::Material),
+            // (On the object it lies on alone. Where that is gone, or has
+            // another material now, the decal stays as it was.)
+            Wanted::Decal(decal) => (shapes.iter().zip(&sources))
+                .find(|(shape, _)| shape.id.get() == decal.object)
+                .and_then(|(_, on)| paint::decal_image(decal, on.surface, on.slots, size))
+                .map(Made::Picture),
         };
         if mesh::watch::stopped() {
             break;
@@ -419,7 +427,7 @@ fn make(wanted: &[Wanted], size: u32, shapes: &mut [PaintedShape]) -> Vec<Arc<Ma
             )
         });
         out.push(Arc::new(MadePart {
-            of: *of,
+            of: of.clone(),
             size,
             shapes: shapes.collect(),
             made,
@@ -455,6 +463,7 @@ fn wanted_by(layers: &[Layer]) -> Vec<Wanted> {
             .material
             .into_iter()
             .for_each(|m| add(Wanted::Material(m)));
+        (layer.decal.iter()).for_each(|d| add(Wanted::Decal(d.clone())));
         if let Content::Group(children) = &layer.content {
             wanted_by(children).into_iter().for_each(&mut add);
         }
@@ -481,6 +490,9 @@ fn put_made(layers: &mut [Layer], realism: bool, made: &dyn Fn(&Wanted) -> Optio
             layer.content = Content::Paint(image);
         }
         if let Some(image) = layer.gradient.and_then(|g| picture(Wanted::Gradient(g))) {
+            layer.content = Content::Paint(image);
+        }
+        if let Some(image) = (layer.decal.clone()).and_then(|d| picture(Wanted::Decal(d))) {
             layer.content = Content::Paint(image);
         }
         if let Some(fill) = layer.material

@@ -51,5 +51,5 @@ ui/src/workbench/baker.rs 1
 ui/src/workbench/graph_giving.rs 1
 ui/src/workbench/long_work.rs 1
 ui/src/workbench/paint_bakes.rs 1
-ui/src/workbench/paint_entries.rs 4
+ui/src/workbench/paint_entries.rs 5
 uv/src/seams.rs 1

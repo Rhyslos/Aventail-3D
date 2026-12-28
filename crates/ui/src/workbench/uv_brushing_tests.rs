@@ -33,7 +33,7 @@ pub(super) fn painting_in_the_editor() -> H {
 /// The cube's shape as the brush sees it.
 pub(super) fn cube_surface(harness: &H) -> PaintSurface {
     let doc = harness.state().workbench.document();
-    let id = crate::uv_editor::shown_objects(doc)[0];
+    let id = doc.scene().walk()[0].0;
     PaintSurface::of(&doc.scene().evaluated(id).unwrap().mesh)
 }
 

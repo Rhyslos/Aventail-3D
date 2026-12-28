@@ -1553,6 +1553,13 @@ impl Workbench {
         self.carry_out_box_file_asks(&mut actions);
         self.update_live_preview(ui.ctx(), &mut actions);
         actions.append(&mut self.file_asks);
+        if std::mem::take(&mut self.paint_layers.decal_asked) {
+            self.attributes
+                .ask_for_picture(crate::attributes::PictureFor::Decal);
+        }
+        if std::mem::take(&mut self.attributes.decal_asked) {
+            self.lay_picture_as_decal();
+        }
         if std::mem::take(&mut self.attributes.choose_stencil) {
             actions.push(WorkbenchAction::ChooseStencil { path: None });
         }
@@ -2054,6 +2061,8 @@ mod uv_sets_tests;
 mod uv_texture;
 pub use recipes::AppRecipe;
 #[cfg(test)]
+mod decal_tests;
+#[cfg(test)]
 mod growing_tests;
 #[cfg(test)]
 mod line_tests;
@@ -2071,6 +2080,8 @@ mod shared_paint;
 mod shared_paint_tests;
 #[cfg(test)]
 mod shelf_tests;
+#[cfg(test)]
+mod stencil_tests;
 pub(crate) mod unwrap_history;
 mod unwrapping;
 #[cfg(test)]

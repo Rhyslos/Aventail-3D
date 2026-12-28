@@ -39,6 +39,8 @@ pub(super) struct TriedOf<T> {
     pub(super) shapes: u64,
     /// The layer chosen, and what else decides where the paint goes.
     pub(super) on: (Option<String>, Option<paint::LayerPath>, bool),
+    /// The picture over the views, where it plays a part, and where it lies.
+    pub(super) picture: Option<(u64, crate::attributes::brush_rows::ProjectionSettings)>,
 }
 
 /// What is tried out.
@@ -203,6 +205,7 @@ impl Workbench {
             revision: self.document.revision(),
             shapes: shapes_of(drawing),
             on: (material, path, self.paint_layers.editing_mask()),
+            picture: self.picture_used(),
         }
     }
 

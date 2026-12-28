@@ -267,6 +267,7 @@ impl AttributesPanel {
             self.outline_brush(ui);
         }
         self.symmetry_rows(ui);
+        self.stencil_section(ui);
         super::brush_rows::key_rows(ui, SHAPE_KEYS);
         self.target_lines(ui);
     }

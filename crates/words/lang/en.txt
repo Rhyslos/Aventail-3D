@@ -56,6 +56,7 @@
 (off)
 (set by the script)
 + Colour change
++ Decal…
 + Dirt
 + Edge highlight
 + Fill
@@ -246,7 +247,7 @@ A pale, matt layer of dust settling from above: on the tops of things and on led
 A pattern box, Bevel to round its edges, and a Gradient map to colour it by its height: the three steps most materials start with.
 A photo or a painting brought in from a file (Bring in a picture… in Attributes). It gives a square part of it as a colour, and its lightness as a height. A photo doesn't repeat cleanly and has light and shadow baked in: Make into material (in Attributes) adds the boxes that fix that and guess its height and roughness, each with its own settings.
 A photo or sketch to draw over; it never changes the shape
-A picture laid over the views, for the projection brush (3) to paint onto the model.
+A picture laid over the views: paint its colours onto the model with the projection brush (3), paint through it with any brush, or lay it on the model as a decal.
 A picture of your own (UV → Texture picture → Choose picture…), laid on by the UVs and shown behind the UVs in the UV Editor: see how a real texture will sit. Its mip level shows how it looks far away.
 A picture of your own on the model, and the UV layout as a picture
 A pie slice of a round slab, a quarter of a circle
@@ -301,6 +302,8 @@ A splash with drops round it: mud, blood, spilt paint
 A stamp, sized and turned by the drag (Stroke: Drag a stamp)
 A start: it sets the sliders, to go on from
 A starter graph's tags are fixed; open a copy, or keep one in your library, to tag it your way.
+A stencil: a picture's light parts let the paint through, its dark parts stop it
+A stencil: whichever brush you paint with, the picture's light parts let the paint through and its dark parts stop it. Click again to stop
 A straight curve 1 m long, lying on the ground
 A straight line from the last stroke
 A straight line from the last stroke: hold Shift to see it
@@ -339,6 +342,7 @@ Add a colour
 Add a colour change
 Add a colour to a palette
 Add a comment frame
+Add a decal
 Add a fill layer
 Add a gradient layer
 Add a graph fill
@@ -883,6 +887,7 @@ Change a wire's reroute dots
 Change an outline
 Change booleans
 Change colours
+Change how a decal lies
 Change how copies vary
 Change how edits keep UVs
 Change how near a colour has to be
@@ -954,14 +959,15 @@ Choose a layer to keep first
 Choose a layer to put the mask on first.
 Choose a look
 Choose a look…
+Choose a picture
 Choose a picture file to paint onto the model
 Choose a picture to lay over the views and paint onto the model
-Choose a picture to project
 Choose a picture to project first: Picture…, at the top of the Paint tab.
 Choose a reference image
 Choose a stencil picture
 Choose a texture picture
 Choose an Image box first: the picture goes on it.
+Choose another picture to paint through
 Choose another picture…
 Choose at least one map.
 Choose folder
@@ -1181,6 +1187,7 @@ Couldn't bake the maps.
 Couldn't bake them in: {}.
 Couldn't blend the seams: {}.
 Couldn't bring in the boxes of your own: {}.
+Couldn't change the decal: {}.
 Couldn't change the game project folder: {}.
 Couldn't change the layers: {}.
 Couldn't change the mirror: {}.
@@ -1366,6 +1373,7 @@ Darkens: good for shadows and dirt (white does nothing)
 Darker
 Darker shadows
 Darkest
+Decal
 Decimate
 Decrease
 Deeper dark parts, the rest as it was
@@ -1503,6 +1511,7 @@ Drag its title / its edges
 Drag over edges to mark them as seams: on or off
 Drag over points to push the cage further out there; Ctrl + drag pulls it in. [ and ] change the size; Esc stops.
 Drag the UVs under the brush along with the mouse, most in the middle: for nudging a bulge or bending a piece into place
+Drag the decal over the model, its handles to size and turn it. Enter puts them away; choosing its layer brings them back.
 Drag the paint along, like a finger through wet paint
 Drag the shape to move it, its handles to size and turn it. Enter lays it, Esc drops it.
 Drag the title to move the frame with everything inside; drag its edges to size it; double-click the title to rename it. Delete removes the frame, not its boxes.
@@ -2233,6 +2242,7 @@ How far the extrude turns before going on straight: 0° is straight, 90° a corn
 How far the far end turns round the axis compared with the centre, between the limits. Below 0, it twists the other way.
 How far the groove goes in (below 0) or the ridge comes out (above 0), in the object's own size. Change it and the shape follows.
 How far the highest bumps push the points. Below 0, the bumps go the other way: ridges and cells become grooves and dents.
+How far the picture is turned, clockwise
 How far the pipe's middle is from the point it bends round
 How far the player's camera is from the asset's middle, in metres
 How far the player's camera is from the model
@@ -2555,6 +2565,7 @@ In all: {} on the graphics card, with the smaller copies games make
 In corners
 In step with how hard you press
 In the Polygons mode (3), select the polygons to give this material, then click Assign
+In the UV Editor the picture covers the whole texture. Move it in a 3D view, or press Enter to paint.
 In the file
 In the menu bar
 In the selected objects, mark every edge whose polygons meet more sharply than an angle (30° to start with) hard, and the rest soft: boxy corners crisp, curves smooth. Change the angle under Last edit.
@@ -2616,6 +2627,7 @@ It asks for nothing outside the project.
 It asks to:
 It asks to: {}. You're asked to allow that when it first runs.
 It bends no shapes now: select shapes and use Add lattice for a new cage.
+It bends round edges and curves like a sticker, as far as the surface goes on without a gap
 It changes more than the layer under it, so merging would change what you see. Clip it to the layer below first, or keep it as a layer: exports have its colours
 It doesn't use the model: the same material everywhere, laid on at its real-world size times its Tiling. A From the model box in the graph (Curvature, Occlusion…) makes it follow the model's edges and crevices.
 It has a mistake, so it has no commands until it's mended: {}
@@ -2627,6 +2639,7 @@ It is in as many groups as a layer can be
 It is the only layer, so it stays. Its eye hides it
 It lays roughness and metal, so it needs the realism channels: tick Realism channels, further down in ··· under the layers, first
 It lies mirrored (purple): UV → Turn and flip → Flip left to right turns it back.
+It lies straight across gaps and separate parts, such as the planks of a crate, and stops where the surface turns away
 It overlaps another piece (red): UV → Lay out → Pack moves pieces apart.
 It shows the paint on {} now: materials of one name share their paint.
 It stays then until you delete it
@@ -2755,6 +2768,7 @@ Kit-sized shapes off
 Kit-sized shapes on
 L
 Laid
+Laid across
 Laid flat, the piece stretched more than its budget of {:.2}×, so it was slit here, from where it was squeezed most.
 Laid out as a leaf sheet: each group, and pieces touching, a card of its own. Layout, Puff and Outline are in Attributes.
 Largest size
@@ -2771,6 +2785,8 @@ Lattice
 Lattice put away. Ctrl + Z takes back each drag.
 Lattice warp
 Lattice warp: drag the handles in the UV Editor to bend the UVs. Esc or Done puts it away.
+Lay a picture file on the model like a sticker, in the middle of the view: a label, a crest, a rune. It is a layer above the chosen one, and can be moved, turned and sized whenever you like
+Lay as a decal
 Lay every piece flat, by the unwrap settings
 Lay every selected piece out like the first one (the piece holding the lowest-numbered selected polygon), each where it was: for pieces made the same way, such as copies of a part. Pieces made differently are skipped.
 Lay it
@@ -2780,6 +2796,7 @@ Lay strips on them: UV → Lay out → Put on trim row.
 Lay the UVs of all these shapes side by side on the shared texture, so each has its own part of it. Their paint moves with them. One texture for them all, as games like
 Lay the colour too. Untick it to paint only the ticked channels below, such as bumps with Height alone, without changing the colour
 Lay the new end flat, square to the way it went: a curved patch ends in a flat face.
+Lay the picture on the model as a sticker, where it lies over the view. It is a layer: move, turn and size it whenever you like
 Lay the pieces holding the selection (or whole objects) flat along their seams, with as little stretching as can be, at the object's texel density
 Lay the selected pieces straight along this row, filling its height, from its left end
 Lay the selected strips on a row of the trim sheet
@@ -3205,7 +3222,7 @@ More shapes
 More shapes (icosphere, torus, gear, stairs and the rest)
 More texture where wear is painted
 More than 1: pieces fill tile 1001 (the square) and the tiles to its right (1002, 1003 …), each a texture of its own, for very big models. Never across a tile's side.
-More: other kinds of layer (gradient, light and shade, edge highlight, material, colour change, a picture), moving, copying, grouping and deleting the chosen layer, the realism channels and presets
+More: other kinds of layer (gradient, light and shade, edge highlight, material, colour change, a picture, a decal), moving, copying, grouping and deleting the chosen layer, the realism channels and presets
 Mortar
 Mouse
 Mouse only
@@ -3217,6 +3234,7 @@ Move 1 point
 Move UVs
 Move a comment frame
 Move a comment frame with what's inside / size it
+Move a decal
 Move a group down
 Move a group up
 Move a handle
@@ -3268,6 +3286,7 @@ Move, rotate or scale (the unmasked part, when masked)
 Move, turn or scale the selected objects with the gizmo, or the unmasked part when part of the shape is masked; nothing is sculpted
 Move, turn or scale the unmasked part
 Move, turn, scale or edit a cutter and the cut follows. Bake into shape (Ctrl + E) makes it part of the shape for good.
+Move, turn, size
 Moves snap to:
 Moves, turns or flips a height, a colour or a whole material: plug in any of them (or all three, moved together) and take each from its output. Whatever moves off one edge comes back on the other, so the texture still tiles. It turns in quarter turns only: any other angle would break the tiling. A material's bumps turn with it. To make a pattern smaller, use Repeat.
 Moving
@@ -3444,6 +3463,7 @@ Nothing to bake into the shape: groups and meshes have no settings to bake
 Nothing to do: {}.
 Nothing to erase here: the eraser takes paint off a paint layer. Choose one in Paint layers, or lower this layer's opacity or paint its mask.
 Nothing to export: nothing shown is a shape.
+Nothing to lay the decal on there: turn the view so that an object with UVs is in the middle, and try again.
 Nothing to redo
 Nothing to redo.
 Nothing to show: {}.
@@ -3686,6 +3706,7 @@ Paint seams: drag over edges of the selected objects to mark them as seams, Ctrl
 Paint select
 Paint shape: {}
 Paint stroke
+Paint tab → Stencil
 Paint textures on the model and in the UV Editor
 Paint the bake cage at
 Paint the brush's colour on the chosen layer
@@ -3695,6 +3716,8 @@ Paint the other side of the object at the same time, reflected across its own ax
 Paint the parts hidden behind others and facing away too
 Paint the shape that waits, as it is shown (Enter)
 Paint through
+Paint through a picture
+Paint through it
 Paint tools
 Paint tools in the left bar
 Paint vertex colours
@@ -3791,6 +3814,7 @@ Picture across
 Picture down
 Picture scale
 Picture shown
+Picture turned
 Picture…
 Pie sector
 Piece of {} {}
@@ -4564,6 +4588,7 @@ Show the brush tips
 Show the brushes
 Show the cage
 Show the colours
+Show the decal's handles on the model: drag it to slide it over the surface, a corner to size it, a side to stretch it, the round knob to turn it. Enter or Esc puts them away
 Show the folder
 Show the ground grid while painting. It's off as standard, so only the model shows
 Show the last auto-unwrap
@@ -4624,6 +4649,7 @@ Sides of a polygon, points of a star
 Size
 Size (sideways) and strength (up and down)
 Size a comment frame
+Size a decal
 Size along X
 Size along Y
 Size along Z (up)
@@ -5011,6 +5037,7 @@ Take out of the selection, with a click or drag (the standard keys)
 Take out of this project
 Take out of your alphas
 Take out of your pictures
+Take out the picture's handles: drag it to move it, a corner to size it, the round knob to turn it. Enter or Esc puts them away, to paint
 Take out unused paint
 Take paint away from what is clicked instead of filling it
 Take paint away in the shape instead of laying it
@@ -5172,6 +5199,7 @@ The dark parts alone, lighter or darker
 The darker, softly lit look the viewport had before: a dark grey sky over a darker ground
 The darkest band's colour, multiplied over the colour.
 The darkest parts take the first colour, the lightest the last, and those between the ones between, whatever they were painted with: a sepia look, a sunset, or one colour scheme over everything
+The decal can't lie there.
 The dirt's colour: dark brown for earth, near black for soot.
 The dust's colour: pale grey, or sandy for a desert.
 The edge's shape: a rounded curve, a straight slope, or steps.
@@ -5276,6 +5304,7 @@ The object's own axes: X mirrors left and right, Y front and back, Z top and bot
 The old painting can still be laid on the model as it is now, each place taking the paint nearest to it.
 The one colour that marks what's active: the current mode, the chosen option, the selection.
 The other shapes painted on this texture were packed along, so that all keep their paint. Ctrl + Z takes it back.
+The other way round: the dark parts let the paint through, and the light ones stop it. See-through parts always stop it
 The outline as you drew it.
 The outline's colour: near black reads as ink
 The outline's colour; with Limit to a palette, the palette's closest.
@@ -5295,6 +5324,8 @@ The painting's own colours, with no light: how most hand-painted games show it, 
 The palette {} has no colours yet. Add some in the Paint mode's colour picker (+), or choose another.
 The palette {} isn't in this project: it was deleted or renamed, or the box came from another project. Choose one this project has.
 The picture couldn't be scaled.
+The picture is being put in place: drag it, or its handles. Enter or Move, turn, size when it lies right, to paint again.
+The picture lies over the views like a stencil: whichever brush you paint with, its light parts let the paint through and its dark parts stop it
 The picture this brush paints with isn't among your own any more, so it paints round. Choose another on the shelf's Tips tab.
 The piece needed a cut to lie flat, and you preferred a seam here (UV → Seams → Prefer seams here).
 The pieces holding the selection (or whole objects) keep these settings for every unwrap
@@ -5590,6 +5621,7 @@ Tube radius
 Tube sides
 Turn
 Turn & flip
+Turn a decal
 Turn and flip
 Turn and zoom the view so the selection fills it
 Turn around, and zoom towards, whatever is under the mouse instead of the middle of the view
@@ -5633,6 +5665,7 @@ Turn them off
 Turn them on
 Turn upside down
 Turn varies
+Turned round
 Turned {} the right way round. Ctrl + Z takes it back.
 Turns
 Turns a black-and-white shape into a height with rounded edges, as if each tile, brick or stone were cut with a rounded, sloped or stepped edge. Width is how far in from the outline the edge reaches, in centimetres on the finished material; Height is how high the top is; Roundness softens the edge's corners. It needs a shape, because only a shape has an inside and an outside.
@@ -6027,6 +6060,7 @@ Wrap the texture once round, like a label on a can: for pipes, posts, barrels. O
 Wrap the texture round and from bottom to top, like a globe: for round parts. Squeezed at the top and bottom.
 Wrapped (convex)
 Wrapped in parts (convex)
+Wrapped round
 Write it to a file to share or keep
 Write on each piece its size in texture pixels, its texel density and, if it's uneven, how stretched it is
 Write the chosen graphs and own boxes to one file, to share or keep
@@ -6133,6 +6167,7 @@ a curve's points have repeated or impossible ids
 a curve's shape comes from its points: use Bake into shape to edit it as a mesh
 a cutter is squashed flat (scaled to nothing)
 a cutter isn't a closed solid: it has holes in its surface, or edges shared by more than two polygons
+a decal's picture in it is damaged
 a drawn shape is damaged: {}
 a face goes through point {} twice
 a face needs at least three corners
@@ -6822,9 +6857,11 @@ something in the app went wrong working it out. It is tried again when the shape
 split rip
 starter graph
 starting a new project
+stencil mask picture brush
 step
 steps
 steps suggest seams unwrap straighten set texel density pack lightmap uvs show the last auto-unwrap recipes keep in the project keep in the app
+sticker label picture image logo
 stone
 straight rotate
 strength steps
@@ -7186,7 +7223,7 @@ zoom fit
 {} is installed: its commands are in the Scripts menu once it's read.
 {} is kept with this project now. Save the project to keep it.
 {} is laid on the model by its UVs ({} × {} px). Display → Surface changes back.
-{} is laid over the views: paint to project it onto the model.
+{} is laid over the views: drag it into place, and press Enter to paint.
 {} is locked: moving, rotating and scaling leave it alone.
 {} is locked: moving, rotating and scaling leave it alone.\nClick or press Shift+{} to free it.
 {} is no longer made by a graph: it shows its own colour again. Ctrl + Z takes this back.

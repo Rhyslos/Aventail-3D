@@ -32,6 +32,9 @@ pub(super) struct UvBrush {
     /// drawn again, and whether it was this frame (decision 0337).
     pub(super) body: Option<(egui::Id, Rect)>,
     pub(super) read_early: bool,
+    /// The picture strokes go through here, over the texture square
+    /// ([decision 0353](../../../../docs/decisions/0353-stencils-and-decals.md)).
+    pub(super) stencil: Option<(egui::TextureId, f32)>,
     /// A line or shape that isn't painted yet (decision 0350).
     pub(super) sketch: Option<crate::shape_handles::Sketch>,
 }
@@ -142,6 +145,12 @@ impl UvEditor {
         }
     }
 
+    /// Lays a picture over the texture square, as strongly as the number
+    /// says (0 to 1), or takes it away.
+    pub(crate) fn set_stencil(&mut self, stencil: Option<(egui::TextureId, f32)>) {
+        self.brush.stencil = stencil;
+    }
+
     /// Draws `sketch` over the texture, or nothing (decision 0350).
     pub(crate) fn set_sketch(&mut self, sketch: Option<crate::shape_handles::Sketch>) {
         self.brush.sketch = sketch;
@@ -160,6 +169,14 @@ impl UvEditor {
 
     /// Draws the brush's circle under the mouse, in Paint mode.
     pub(super) fn paint_brush(&self, ui: &Ui, rect: Rect, response: &Response) {
+        if let Some((texture, shown)) = self.brush.stencil {
+            let square = [Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0)];
+            let [from, to] = square.map(|uv| self.to_screen(rect, uv));
+            let whole = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+            let colour = egui::Color32::WHITE.gamma_multiply(shown.clamp(0.0, 1.0));
+            let square = Rect::from_min_max(from, to);
+            ui.painter_at(rect).image(texture, square, whole, colour);
+        }
         if let Some((radius, hardness)) = self.brush.shown
             && self.drag.is_none()
         {
@@ -170,7 +187,7 @@ impl UvEditor {
         if let Some(sketch) = &self.brush.sketch {
             sketch.paint(ui.painter(), rect, |place| match place {
                 crate::shape_handles::Shown::Uv(uv) => Some(self.to_screen(rect, uv)),
-                crate::shape_handles::Shown::World(_) => None,
+                _ => None,
             });
         }
     }

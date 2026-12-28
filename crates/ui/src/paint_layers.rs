@@ -16,6 +16,7 @@ pub(crate) mod bakes;
 pub(crate) mod change_rows;
 pub(crate) mod channel_rows;
 mod copying;
+mod decal_rows;
 mod dragging;
 pub(crate) mod graph_rows;
 pub(crate) mod mask_row;
@@ -82,6 +83,13 @@ pub(crate) struct PaintLayersPanel {
     /// Picture… in ··· was clicked: the workbench asks for a file for this
     /// material.
     pub(crate) picture_asked: Option<String>,
+    /// + Decal… was clicked: the workbench asks for its picture
+    /// ([decision 0353](../../../docs/decisions/0353-stencils-and-decals.md)).
+    pub(crate) decal_asked: bool,
+    /// Whether the chosen decal's box is out on the model, and whether its
+    /// button asked for it to be, or not to.
+    pub(crate) decal_box_out: bool,
+    pub(crate) decal_box_asked: Option<bool>,
     /// The Bakes section (decision 0192), filled in by the workbench.
     pub(crate) bakes: bakes::BakesSection,
     /// Materials whose gradient layers need making again (decision 0194):
@@ -760,6 +768,13 @@ impl PaintLayersPanel {
         let mut changed = layer.clone();
         let mut label = None;
         let mut gradient_changed = false;
+        // A decal's first: what one does with it is to move it.
+        if let Some(decal) = &mut changed.decal
+            && self.decal_rows(ui, decal)
+        {
+            label = Some((crate::text!("Change how a decal lies"), None));
+            gradient_changed = true;
+        }
         crate::fitting::settings_grid(
             ui,
             "paint_layer_settings",
@@ -1307,6 +1322,7 @@ pub(crate) fn kind_text(layer: &Layer) -> String {
         Content::Paint(_) if layer.material.is_some() => tr("Material"),
         Content::Paint(_) if layer.graph.is_some() => tr("Graph fill"),
         Content::Paint(_) if layer.seam_blend.is_some() => tr("Seam blend"),
+        Content::Paint(_) if layer.decal.is_some() => tr("Decal"),
         Content::Paint(_) => tr("Paint"),
     };
     let mut text = kind.to_string();

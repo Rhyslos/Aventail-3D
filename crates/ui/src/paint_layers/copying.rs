@@ -14,6 +14,9 @@ fn made_elsewhere(layer: &mut Layer) -> bool {
         blend.seams.clear();
         blend.made = 0;
     }
+    // A decal lies on this material's object: there it is plain paint, at the
+    // same places of the texture.
+    layer.decal = None;
     let mut remake = layer.is_made() || layer.mask.as_ref().is_some_and(|m| m.smart.is_some());
     if let Content::Group(children) = &mut layer.content {
         for child in children {
@@ -127,5 +130,24 @@ mod tests {
         assert_eq!(image.size(), 128);
         assert_eq!(image.pixel(60, 20), [200, 10, 10, 255]);
         assert_eq!(image.pixel(60, 100)[3], 0);
+    }
+
+    #[test]
+    fn a_decal_is_plain_paint_elsewhere() {
+        let picture = paint::Picture::new(1, 1, vec![9, 9, 9, 255]).unwrap();
+        let mut layer = Layer::paint("Crest", Image::new(64).unwrap());
+        layer.decal = Some(paint::Decal {
+            picture,
+            object: 1,
+            at: glam::Vec3::ZERO,
+            normal: glam::Vec3::Z,
+            across: glam::Vec3::X,
+            half: glam::Vec2::ONE,
+            scale: glam::Vec3::ONE,
+            flat: false,
+        });
+        let mut group = Layer::group("Signs", vec![layer]);
+        assert!(!made_elsewhere(&mut group));
+        assert!(!group.children().unwrap()[0].is_made());
     }
 }

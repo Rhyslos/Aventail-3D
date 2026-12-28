@@ -6,7 +6,7 @@
 use super::folds::fold;
 use super::form_rows::{form_rows, grow_section, vary_section};
 use super::{AttributesPanel, label, section, stepper};
-use crate::number_field::{NumberField, NumberSlider};
+use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Ui};
@@ -275,7 +275,32 @@ impl Default for BrushSettings {
     }
 }
 
-/// Where projection's picture lies over the views (decision 0186).
+/// How small and how big the picture over the views can be: screen points a
+/// pixel.
+pub(crate) const PICTURE_SCALES: (f32, f32) = (0.01, 20.0);
+
+/// What a picture being chosen is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum PictureFor {
+    /// The projection brush paints its colours.
+    #[default]
+    Projection,
+    /// Brushes paint through it
+    /// ([decision 0353](../../../../docs/decisions/0353-stencils-and-decals.md)).
+    Stencil,
+    /// It is laid on the model as a decal.
+    Decal,
+}
+
+/// The button that takes out the handles of the picture over the views, or
+/// of a decal, and puts them away.
+pub(crate) const PLACE_LABEL: &str = crate::text!("Move, turn, size");
+
+/// The switch that has brushes paint through the picture.
+pub(crate) const THROUGH_LABEL: &str = crate::text!("Paint through a picture");
+
+/// Where the picture lies over the views (decision 0186), and what it is
+/// used for ([decision 0353](../../../../docs/decisions/0353-stencils-and-decals.md)).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ProjectionSettings {
     /// Screen points per picture pixel.
@@ -283,6 +308,15 @@ pub(crate) struct ProjectionSettings {
     /// How far the picture's middle is from each view's middle, in
     /// points.
     pub(crate) offset: [f32; 2],
+    /// How far it is turned, in radians, clockwise.
+    pub(crate) turn: f32,
+    /// Whether its handles are out: drags move it and nothing is painted.
+    pub(crate) placing: bool,
+    /// Whether it is a stencil: every brush but the projection brush paints
+    /// through its light parts.
+    pub(crate) through: bool,
+    /// Whether the dark parts let paint through instead.
+    pub(crate) turned_round: bool,
     /// How strongly the picture shows over the views, 0 to 1.
     pub(crate) shown: f32,
 }
@@ -292,6 +326,10 @@ impl Default for ProjectionSettings {
         Self {
             scale: 1.0,
             offset: [0.0, 0.0],
+            turn: 0.0,
+            placing: false,
+            through: false,
+            turned_round: false,
             shown: 0.5,
         }
     }
@@ -701,6 +739,10 @@ impl AttributesPanel {
         }
         if self.brush.paint_on == PaintOn::Texture {
             grow_section(ui, &mut self.brush);
+            // (The projection brush has the picture's settings above.)
+            if own != BrushKind::Projection {
+                self.stencil_section(ui);
+            }
             vary_section(ui, &mut self.brush);
         }
         // The eraser takes every channel away: nothing to choose.
@@ -822,87 +864,7 @@ impl AttributesPanel {
                     }
                 });
             }
-            BrushKind::Projection => {
-                ui.horizontal_wrapped(|ui| {
-                    if ui
-                        .button(tr("Picture…"))
-                        .on_hover_text(tr(
-                            "Choose a picture to lay over the views and paint onto the model",
-                        ))
-                        .clicked()
-                    {
-                        self.choose_stencil = true;
-                    }
-                    let name = self
-                        .stencil_name
-                        .clone()
-                        .unwrap_or_else(|| tr("No picture yet").to_string());
-                    ui.label(RichText::new(name).color(theme::TEXT_WEAK));
-                });
-                // They place the picture: with none there is nothing to place.
-                let some = self.stencil_name.is_some();
-                let projection = &mut self.projection;
-                ui.add_enabled_ui(some, |ui| {
-                crate::fitting::settings_grid(
-                    ui,
-                    "attributes_projection",
-                    (egui::vec2(8.0, 6.0), 240.0),
-                    |ui| {
-                        label(ui, tr("Scale"), tr("How big the picture is over the views"));
-                        stepper::percent(
-                            ui,
-                            &mut projection.scale,
-                            (0.05, 20.0),
-                            tr("Picture scale"),
-                        );
-                        ui.end_row();
-                        label(
-                            ui,
-                            tr("Move"),
-                            tr(
-                                "Where the picture lies: across and down from the view's middle, \
-                                in points",
-                            ),
-                        );
-                        ui.horizontal_wrapped(|ui| {
-                            for (i, name) in [tr("Picture across"), tr("Picture down")]
-                                .into_iter()
-                                .enumerate()
-                            {
-                                let response = ui.add(
-                                    NumberField::new(&mut projection.offset[i])
-                                        .range(-5000.0..=5000.0)
-                                        .speed(1.0),
-                                ).on_hover_text(name);
-                                response.widget_info(|| {
-                                    egui::WidgetInfo::labeled(
-                                        egui::WidgetType::DragValue,
-                                        true,
-                                        name,
-                                    )
-                                });
-                            }
-                            if ui.small_button(tr("Centre")).clicked() {
-                                projection.offset = [0.0, 0.0];
-                            }
-                        });
-                        ui.end_row();
-                        label(
-                            ui,
-                            tr("Shown"),
-                            tr("How strongly the picture shows over the views while you paint"),
-                        );
-                        stepper::percent(
-                            ui,
-                            &mut projection.shown,
-                            (0.0, 1.0),
-                            tr("Picture shown"),
-                        );
-                        ui.end_row();
-                    },
-                );
-                });
-            }
+            BrushKind::Projection => self.picture_rows(ui, PictureFor::Projection),
             BrushKind::Clone => {
                 ui.label(
                     RichText::new(if self.clone_source_set {

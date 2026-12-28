@@ -8,7 +8,7 @@
 use crate::components::ViewPointer;
 use crate::shape_handles::Shown;
 use crate::uv_editor::brushing::UvPointer;
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 
 /// Where the pointer is.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -30,6 +30,17 @@ pub(super) enum Board {
     },
     /// The texture, in texture widths, down from the top.
     Texture,
+    /// Each 3D view itself, in points from its middle: what lies there
+    /// stays when the camera moves
+    /// ([decision 0353](../../../../../docs/decisions/0353-stencils-and-decals.md)).
+    OnView,
+    /// A flat in the world, in centimetres from `middle`.
+    World {
+        middle: Vec3,
+        /// Which way is right and which is down on it, unit length.
+        across: Vec3,
+        down: Vec3,
+    },
 }
 
 impl Board {
@@ -60,6 +71,25 @@ impl Board {
                 camera.project(ray.origin + ray.direction * far, *size)
             }
             (Board::Texture, Pointed::Texture(p)) => Some(Vec2::new(p.uv.x, 1.0 - p.uv.y)),
+            (Board::OnView, Pointed::View(p)) => Some(p.at - p.size * 0.5),
+            (
+                Board::World {
+                    middle,
+                    across,
+                    down,
+                },
+                Pointed::View(p),
+            ) => {
+                let ray = p.camera.ray_through(p.at, p.size);
+                let normal = across.cross(*down);
+                let facing = ray.direction.dot(normal);
+                if facing.abs() < 0.02 {
+                    return None;
+                }
+                let far = (*middle - ray.origin).dot(normal) / facing;
+                let by = ray.origin + ray.direction * far - *middle;
+                (far > 0.0).then(|| Vec2::new(by.dot(*across), by.dot(*down)))
+            }
             _ => None,
         }
     }
@@ -79,6 +109,12 @@ impl Board {
                 Shown::World(ray.origin + ray.direction * far)
             }
             Board::Texture => Shown::Uv(Vec2::new(place.x, 1.0 - place.y)),
+            Board::OnView => Shown::OnView(place),
+            Board::World {
+                middle,
+                across,
+                down,
+            } => Shown::World(*middle + *across * place.x + *down * place.y),
         }
     }
 
@@ -88,6 +124,7 @@ impl Board {
         match (self.shown(place), pointed) {
             (Shown::World(at), Pointed::View(p)) => p.camera.project(at, p.size),
             (Shown::Uv(uv), Pointed::Texture(p)) => Some(Vec2::new(uv.x, -uv.y) * p.zoom),
+            (Shown::OnView(at), Pointed::View(p)) => Some(p.size * 0.5 + at),
             _ => None,
         }
     }
@@ -103,9 +140,13 @@ impl Board {
     /// How many points of the pointer's view one of its units is, near
     /// `place`.
     pub(super) fn scale(&self, place: Vec2, pointed: &Pointed) -> f32 {
-        let step = match self {
-            Board::View { .. } => 1.0,
-            Board::Texture => 0.01,
+        let step = match (self, pointed) {
+            (Board::Texture, _) => 0.01,
+            // (A small step for how far away it is.)
+            (Board::World { middle, .. }, Pointed::View(p)) => {
+                p.camera.world_per_pixel(*middle, p.size).max(1e-6)
+            }
+            _ => 1.0,
         };
         let at = |by: Vec2| self.on_screen(place + by * step, pointed);
         let Some(here) = at(Vec2::ZERO) else {
@@ -166,6 +207,36 @@ mod tests {
                 assert!((scale(near) / scale(camera) - 2.0).abs() < 0.1);
             }
         }
+    }
+
+    #[test]
+    fn a_flat_in_the_world_and_one_on_the_view() {
+        let camera = tools::Camera::default();
+        let there = pointer(camera, Vec2::new(300.0, 200.0));
+        let across = camera.forward().any_orthonormal_vector();
+        let board = Board::World {
+            middle: camera.position + camera.forward() * 300.0,
+            across,
+            down: camera.forward().cross(across),
+        };
+        for place in [Vec2::ZERO, Vec2::new(12.0, -30.0)] {
+            let at = board.on_screen(place, &there).unwrap();
+            let back = board.place(&pointer(camera, at)).unwrap();
+            assert!(back.distance(place) < 0.05, "{place} {back}");
+        }
+        // As many points a centimetre as the camera shows there.
+        let per_point = camera.world_per_pixel(
+            camera.position + camera.forward() * 300.0,
+            Vec2::new(640.0, 480.0),
+        );
+        let scale = board.scale(Vec2::ZERO, &there);
+        assert!((scale * per_point - 1.0).abs() < 0.02, "{scale}");
+        // On the view: from its middle, whatever the camera.
+        let place = Board::OnView.place(&there).unwrap();
+        assert_eq!(place, Vec2::new(-20.0, -40.0));
+        let at = Board::OnView.on_screen(place, &there);
+        assert_eq!(at, Some(Vec2::new(300.0, 200.0)));
+        assert_eq!(Board::OnView.scale(place, &there), 1.0);
     }
 
     #[test]

@@ -466,21 +466,34 @@ pub(crate) enum StencilClick {
     Choose,
     /// Paint with the picture: the projection brush.
     Use,
+    /// Paint through it with any brush, or no longer (decision 0353).
+    Through,
+    /// Lay it on the model where it lies over the view, as a decal.
+    Decal,
 }
 
-/// The Stencils tab: the projection brush's picture, if one is chosen,
-/// and a card to choose one.
+/// The accessible names of the cards that say what the picture is used for.
+pub(crate) const THROUGH_CARD: &str = crate::text!("Paint through it");
+pub(crate) const DECAL_CARD: &str = crate::text!("Lay as a decal");
+
+/// The Stencils tab: the picture over the views, if one is chosen, what to
+/// use it for, and a card to choose one. `projecting` and `through` say what
+/// it is used for now.
 pub(crate) fn stencils(
     ui: &mut Ui,
     picture: Option<(&str, Option<egui::TextureId>)>,
-    projecting: bool,
+    (projecting, through): (bool, bool),
     lead: impl FnOnce(&mut Ui),
 ) -> Option<StencilClick> {
     ui.horizontal_wrapped(|ui| {
         lead(ui);
         note(
             ui,
-            tr("A picture laid over the views, for the projection brush (3) to paint onto the model."),
+            tr(
+                "A picture laid over the views: paint its colours onto the model with the \
+                 projection brush (3), paint through it with any brush, or lay it on the model as \
+                 a decal.",
+            ),
         );
     });
     let mut click = None;
@@ -515,6 +528,44 @@ pub(crate) fn stencils(
                 .clicked()
             {
                 click = Some(StencilClick::Use);
+            }
+            let uses = [
+                (
+                    THROUGH_CARD,
+                    StencilClick::Through,
+                    through,
+                    crate::text!(
+                        "A stencil: whichever brush you paint with, the picture's light parts let \
+                         the paint through and its dark parts stop it. Click again to stop"
+                    ),
+                ),
+                (
+                    DECAL_CARD,
+                    StencilClick::Decal,
+                    false,
+                    crate::text!(
+                        "Lay the picture on the model as a sticker, where it lies over the view. \
+                         It is a layer: move, turn and size it whenever you like"
+                    ),
+                ),
+            ];
+            for (label, asks, on, hint) in uses {
+                let drawn = |p: &egui::Painter, r: Rect| match (asks, texture) {
+                    // The picture on a white edge, as a sticker has.
+                    (StencilClick::Decal, Some(id)) => {
+                        let whole = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+                        p.rect_filled(r.shrink(9.0), 3.0, Color32::WHITE);
+                        p.image(id, r.shrink(12.0), whole, Color32::WHITE);
+                    }
+                    _ => {
+                        let icon = crate::icons::Icon::PaintMode;
+                        crate::icons::paint(p, r.shrink(12.0), icon, theme::TEXT);
+                    }
+                };
+                let response = card(ui, tr(label), tr(label).to_string(), on, drawn);
+                if response.on_hover_text(tr(hint)).clicked() {
+                    click = Some(asks);
+                }
             }
         }
         let choose = card(

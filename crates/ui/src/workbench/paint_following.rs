@@ -535,6 +535,7 @@ fn catch_up(
 ) -> CaughtUp {
     mesh::watch::stage(tr("looking at the shape"), 0.0, 0.1);
     let (mut now, mut moved_from) = (None, None);
+    let changed = from.is_some();
     if let Some(mut from) = from {
         // Only the shapes that changed: the paint of the rest stays.
         from.retain(|was| !shapes.iter().any(|s| s.lies_as(was)));
@@ -574,6 +575,14 @@ fn catch_up(
         let bigger = paint::resize::resized(now.as_ref().unwrap_or(set), size, &view(&shapes));
         now = bigger.or(now);
     }
+    // A decal lies along the surface, so it is laid again on a changed shape
+    // whose UVs are what they were too (decision 0353).
+    if changed && now.is_none() && super::brushing::has_decal(&set.layers) {
+        shapes.iter_mut().for_each(|s| {
+            s.surface();
+        });
+        now = Some((**set).clone());
+    }
     let mut made = Vec::new();
     if let Some(now) = &mut now
         && !mesh::watch::stopped()
@@ -582,7 +591,7 @@ fn catch_up(
         made = super::paint_gradients::make_layers(now, &mut shapes, kept);
     }
     CaughtUp {
-        set: now.filter(|_| !mesh::watch::stopped()),
+        set: now.filter(|now| !mesh::watch::stopped() && *now != **set),
         moved_from,
         shapes,
         made,

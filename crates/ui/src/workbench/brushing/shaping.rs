@@ -58,7 +58,7 @@ pub(super) struct OnBoard {
 
 /// A handle of the shape that waits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Grip {
+pub(super) enum Grip {
     /// Its whole inside.
     Move,
     /// A side or a corner of its box: which way out, across and down.
@@ -197,15 +197,49 @@ fn simpler(line: &[Vec2], off: f32) -> Vec<Vec2> {
 }
 
 impl OnBoard {
+    /// A box on `board`: a picture's or a decal's, moved, turned and sized
+    /// with the same handles as a shape
+    /// ([decision 0353](../../../../../docs/decisions/0353-stencils-and-decals.md)).
+    pub(super) fn a_box(board: Board, (centre, half): (Vec2, Vec2), turn: f32) -> Self {
+        Self {
+            board,
+            figure: Figure {
+                kind: FigureKind::Rectangle,
+                centre,
+                half,
+                turn,
+                ..Figure::default()
+            },
+            zoom: 1.0,
+        }
+    }
+
+    /// How many points of `pointed`'s view one of its flat's units is, along
+    /// the shape and down it: fewer the way its flat leans from the view.
+    fn scales(&self, pointed: &Pointed) -> Vec2 {
+        let f = &self.figure;
+        let most = self.board.scale(f.centre, pointed);
+        let at = |place: Vec2| self.board.on_screen(place, pointed);
+        let along = |way: Vec2| {
+            // (Three points along: a small step for its size.)
+            let step = 3.0 / most;
+            let to = f.centre + Vec2::from_angle(f.turn).rotate(way) * step;
+            let far = at(f.centre).zip(at(to)).map(|(a, b)| a.distance(b));
+            // (Seen almost from its edge, its handles don't run off.)
+            far.map_or(most, |far| (far / step).clamp(most * 0.1, most))
+        };
+        Vec2::new(along(Vec2::X), along(Vec2::Y))
+    }
+
     /// Where a handle is on the shape's flat, as `pointed`'s view shows it.
     fn grip_at(&self, grip: Grip, pointed: &Pointed) -> Vec2 {
         let f = &self.figure;
-        let scale = self.board.scale(f.centre, pointed);
-        let half = f.half.max(Vec2::splat(LEAST_BOX / scale));
+        let scales = self.scales(pointed);
+        let half = f.half.max(LEAST_BOX / scales);
         match grip {
             Grip::Move => f.centre,
             Grip::Size(x, y) => f.place(half * Vec2::new(x.into(), y.into()), 0),
-            Grip::Turn => f.place(Vec2::new(0.0, -half.y - TURN_AWAY / scale), 0),
+            Grip::Turn => f.place(Vec2::new(0.0, -half.y - TURN_AWAY / scales.y), 0),
             Grip::Row => f.place(Vec2::ZERO, f.copies - 1),
         }
     }
@@ -220,7 +254,7 @@ impl OnBoard {
     }
 
     /// What of it is under the pointer.
-    fn grip_under(&self, pointed: &Pointed) -> Option<Grip> {
+    pub(super) fn grip_under(&self, pointed: &Pointed) -> Option<Grip> {
         let at = Board::pointer_at(pointed);
         let near = |grip: &Grip| {
             let there = self.board.on_screen(self.grip_at(*grip, pointed), pointed);
@@ -236,7 +270,7 @@ impl OnBoard {
         let scale = self.board.scale(self.figure.centre, pointed);
         let room = Figure {
             kind: FigureKind::Rectangle,
-            half: (self.figure.half).max(Vec2::splat(LEAST_BOX / scale)),
+            half: (self.figure.half).max(LEAST_BOX / self.scales(pointed)),
             ..self.figure.clone()
         };
         let tiny = [Vec2::X, Vec2::Y].map(|v| v * 1e-3 / scale);
@@ -245,7 +279,7 @@ impl OnBoard {
 
     /// The shape as it is with `grip`, taken hold of at `from` when it was
     /// `was`, pulled to `to`.
-    fn pulled(
+    pub(super) fn pulled(
         grip: Grip,
         was: &Figure,
         (from, to): (Vec2, Vec2),
@@ -328,7 +362,7 @@ impl OnBoard {
     }
 
     /// What is drawn over the view: its edge, its box and its handles.
-    fn sketch(&self, pointed: &Pointed, lit: Option<Grip>, handles: bool) -> Sketch {
+    pub(super) fn sketch(&self, pointed: &Pointed, lit: Option<Grip>, handles: bool) -> Sketch {
         let f = &self.figure;
         let scale = self.board.scale(f.centre, pointed);
         let mut lines: Vec<(Vec<_>, Look)> = Vec::new();
@@ -797,7 +831,7 @@ impl Workbench {
             Some(Doing::Lasso { board, line, zoom }) => {
                 let off = match board {
                     Board::View { .. } => LASSO_OFF,
-                    Board::Texture => LASSO_OFF / zoom,
+                    _ => LASSO_OFF / zoom,
                 };
                 let figure = polygon(&simpler(&line, off));
                 match figure.filter(|f| f.half.min_element() > off * 4.0) {
@@ -994,6 +1028,8 @@ impl Workbench {
                 };
                 Ok((Trial { session, set }, Box::new(work)))
             }
+            // (No shape is drawn on these.)
+            Board::OnView | Board::World { .. } => Err(String::new()),
         }
     }
 
@@ -1058,6 +1094,25 @@ impl Workbench {
         self.uv_editor.set_locked_lines(lines);
         let pointed = (self.viewport.pointer_now(ui).map(Pointed::View))
             .or_else(|| self.uv_editor.brush_hover().map(Pointed::Texture));
+        // The box of the picture over the views, or of a decal, comes first.
+        if let Some(sketch) = self.show_placing(pointed) {
+            self.brushing.trial.clear();
+            self.show_trial();
+            self.viewport.set_sketch(Some(sketch));
+            self.uv_editor.set_sketch(None);
+            return;
+        }
+        let decal = self.show_decal_box(&drawing, pointed);
+        if self.brushing.decals.holding() {
+            self.brushing.trial.clear();
+            self.show_held_decal(&drawing);
+            self.viewport.set_sketch(decal);
+            self.uv_editor.set_sketch(None);
+            if self.brushing.decals.busy() {
+                ui.ctx().request_repaint();
+            }
+            return;
+        }
         let sketch;
         if self.shapes_on() {
             // (Over the UV Editor too, where Ctrl + wheel does nothing else.)
@@ -1086,7 +1141,10 @@ impl Workbench {
         }
         self.show_trial();
         self.attributes.shape_waits = self.brushing.shaping.waits();
-        self.viewport.set_sketch(sketch.clone());
+        self.viewport.set_sketch(match (decal, sketch.clone()) {
+            (Some(decal), Some(sketch)) => Some(decal.with(sketch)),
+            (decal, sketch) => decal.or(sketch),
+        });
         self.uv_editor.set_sketch(sketch);
         if self.brushing.ring.busy() | self.brushing.trial.busy() {
             ui.ctx().request_repaint();
@@ -1124,7 +1182,7 @@ impl Workbench {
                     size,
                     at: Vec2::NEG_INFINITY,
                 }),
-                Board::Texture => Pointed::Texture(UvPointer {
+                _ => Pointed::Texture(UvPointer {
                     uv: Vec2::NEG_INFINITY,
                     zoom: self.uv_editor.zoom_now(),
                 }),
