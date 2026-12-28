@@ -49,6 +49,7 @@ mod v121;
 pub(crate) mod v122;
 pub(crate) mod v123;
 pub(crate) mod v124;
+pub(crate) mod v125;
 mod v13;
 mod v14;
 mod v15;
@@ -397,7 +398,9 @@ pub const SIGNATURE: [u8; 4] = *b"AVTL";
 ///
 /// Version 124 (decision 0351) is version 123 with how a stroke's dabs grew
 /// from it (see `v124`).
-pub const FORMAT_VERSION: u32 = 124;
+///
+/// Version 125 (decision 0353) is version 124 with decals (see `v125`).
+pub const FORMAT_VERSION: u32 = 125;
 /// Flag: the body is compressed with zstd.
 const FLAG_ZSTD: u32 = 1;
 /// The flags this version knows.
@@ -802,6 +805,10 @@ fn decode_modifiers(
         &mut model.tips,
         crate::limits::Bounded::new(),
     ))
+    .and_then(|tips| {
+        let none = crate::limits::Bounded::new();
+        tips.with_pictures(std::mem::replace(&mut model.pictures, none))
+    })
     .map_err(ProjectError::Damaged)?;
     let kept = tiles.kept;
     model
@@ -1421,6 +1428,8 @@ mod v122_tests;
 mod v123_tests;
 #[cfg(test)]
 mod v124_tests;
+#[cfg(test)]
+mod v125_tests;
 #[cfg(test)]
 mod v40_tests;
 #[cfg(test)]

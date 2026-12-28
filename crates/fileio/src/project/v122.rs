@@ -108,9 +108,13 @@ pub(crate) fn form_of(stroke: &StrokeRecord) -> Option<StrokeFormV122> {
     })
 }
 
-/// The pictures a file holds, by their keys.
+/// The pictures of brush tips a file holds, by their keys.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Tips(HashMap<u64, Arc<Alpha>>);
+pub(crate) struct Tips {
+    tips: HashMap<u64, Arc<Alpha>>,
+    /// And its decals' pictures (version 125).
+    pub(crate) pictures: super::v125::Pictures,
+}
 
 impl Tips {
     /// The form and picture of a stroke with tip `tip`, checked: a picture
@@ -128,14 +132,25 @@ impl Tips {
         let picture = match stored.picture {
             None => None,
             Some(_) if tip != Tip::Picture => return Err(damaged()),
-            Some(key) => Some(Arc::clone(self.0.get(&key).ok_or_else(damaged)?)),
+            Some(key) => Some(Arc::clone(self.tips.get(&key).ok_or_else(damaged)?)),
         };
         Ok((form, picture))
     }
 
+    /// The same with the decals' `pictures`, unpacked.
+    pub(crate) fn with_pictures(
+        self,
+        pictures: Bounded<super::v125::PictureV125>,
+    ) -> Result<Self, Problem> {
+        Ok(Self {
+            pictures: super::v125::pictures_from(pictures)?,
+            ..self
+        })
+    }
+
     /// The pictures themselves.
     pub(crate) fn into_pictures(self) -> impl Iterator<Item = Arc<Alpha>> {
-        self.0.into_values()
+        self.tips.into_values()
     }
 }
 
@@ -199,5 +214,8 @@ pub(crate) fn tips_from(stored: Bounded<TipV122>) -> Result<Tips, Problem> {
             .find(|m| m.key() == picture.key());
         tips.insert(picture.key(), made.unwrap_or_else(|| Arc::new(picture)));
     }
-    Ok(Tips(tips))
+    Ok(Tips {
+        tips,
+        pictures: HashMap::new(),
+    })
 }

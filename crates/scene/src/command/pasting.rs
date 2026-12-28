@@ -236,8 +236,8 @@ impl Run<'_> {
     }
 }
 
-/// `set` with its Seam blend layers' seams on the objects `new` gives
-/// for them (others left as they are, counted missing), or `None` when
+/// `set` with its Seam blend layers' seams and its decals on the objects
+/// `new` gives for them (others left as they are, counted missing), or `None` when
 /// nothing changes.
 fn with_seams_renumbered(
     set: &paint::TextureSet,
@@ -262,6 +262,12 @@ fn with_seams_renumbered(
                     blend.made = 0;
                     changed = true;
                 }
+            }
+            if let Some(decal) = &mut layer.decal
+                && let Some(id) = new.get(&ObjectId::from_raw(decal.object))
+            {
+                changed |= decal.object != id.get();
+                decal.object = id.get();
             }
             if let Some(children) = layer.children_mut() {
                 changed |= walk(children, new);
