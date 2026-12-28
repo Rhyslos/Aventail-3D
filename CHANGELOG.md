@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Leaves that grow from the branch** ([decision 0351](docs/decisions/0351-leaves-that-grow.md)): the **Leaves** brush now lays each leaf with its stalk on your stroke, pointing outward and leaning the way you go.
+  - **Growing**, a new section in the Paint tab for picture brushes: on **both sides** in turn, or only **left** or **right** (a hanging vine); how far out they **lean**; and how many lie **on top** of the branch.
+  - The last leaf points along the branch, and a single click is one leaf.
+  - Untick **Grows from the stroke** for scattered leaves as before, for a forest floor.
+  - It works with your own pictures too: they are held by the bottom.
+  - The outline under the mouse shows the leaf on each side. **Ctrl + left drag** up and down changes how far they lean; the **Keys** window tells of it now, and of turning other brushes.
+  - What you've painted, and brushes you've kept, stay as they are. Projects are saved in file format 124; older ones open as before.
 - **Clean lines and shapes** (the texture painter's overhaul, milestone 8; [decision 0350](docs/decisions/0350-clean-lines-and-shapes.md)):
   - **See the line before you click.** After a stroke or a dot, hold **Shift**: the line to the mouse shows as the brush will paint it. Shift + click paints it.
   - **Lines work after you turn, move or zoom the view.** Before, you got a dot. When a line can't be painted, nothing is, and the status bar says why.

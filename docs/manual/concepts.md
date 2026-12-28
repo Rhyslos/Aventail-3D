@@ -283,6 +283,8 @@ Plain-language explanations of the ideas Aventail 3D is built around. Other page
 
 <a id="flat-brush"></a>**Flat brush** — A brush wide one way and thin the other, like a house painter's. It leaves the broad, plain strokes many hand-painted textures are made of. See [Flat brushes](painting-textures.md#flat-brushes-and-turning-the-brush).
 
+<a id="growing-brush"></a>**Growing brush** — A brush whose picture is held by its foot (a leaf's stalk) on your stroke and points outward from it, as leaves do from a branch. See [Leaves that grow](painting-textures.md#leaves-that-grow-from-the-stroke).
+
 <a id="dab"></a>**Dab** — One mark of a brush. A stroke is a row of them, close enough together to look like a line, or apart to look like leaves or rivets. **Spacing** sets how far apart.
 
 **Projection painting** — Painting a picture onto a model as if it were projected from the view: the picture lies over the screen, and the brush puts its colours on the surface beneath. See [Painting textures](painting-textures.md#projection-and-clone).

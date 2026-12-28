@@ -84,6 +84,19 @@ Choices to review:
 
 Left out: shapes on vertex colours, and shapes that wrap round a surface like a sticker (round 9's movable decals). A shape is cast from the view, so on a wall seen aslant it isn't a true rectangle.
 
+## Leaves that grow (between rounds 8 and 9, 28 December 2026)
+
+Asked for by the project lead on 27 December: leaves grow outward from the branch by their stalks, leaning the way it goes, and some lie on top of it ([decision 0351](../decisions/0351-leaves-that-grow.md)). No new keys or mouse actions; Ctrl + left drag up and down, which turns other brushes, changes how far leaves lean.
+
+Choices to review:
+
+1. **A leaf on top shows up a moment late**, about a leaf's length behind the mouse: it waits for those it lies over.
+2. **The last leaf is an extra one** at the stroke's end. A tap is that one leaf.
+3. **While growing, angle varies an eighth of a turn at most and place only the gaps.** So switching growing off gives the scattered Leaves brush exactly as it was.
+4. **Choosing rivets, cloth, stones and the like as the tip switches growing off.**
+
+Left out: setting the foot of one's own picture (it is held by the bottom), and growing with Smudge.
+
 ## Export padding (27 December 2026)
 
 The standard padding round UV pieces in exported textures goes from 8 to 16 pixels, so seams stay closed from far away. He said yes on 27 December. A padding someone chose themselves stays. Goes with round 3's second pull request.
