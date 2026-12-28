@@ -503,6 +503,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-28 | Texture painter overhaul, milestone 9: **stencils and decals**: any brush paints through the light parts of a picture laid over the view; the picture is moved, turned and sized on the view itself; decals are layers that wrap a picture round the model like a sticker, and can be slid, turned and sized at any time ([decision 0353](docs/decisions/0353-stencils-and-decals.md)) |
 | 2026-12-28 | Texture painter: **leaves that grow from the stroke**, asked for by the project lead: stalks on the branch, both sides in turn or one, some lying on top ([decision 0351](docs/decisions/0351-leaves-that-grow.md)) |
 | 2026-12-28 | Texture painter overhaul, milestone 8: **clean lines and shapes**: a straight line seen as paint before the click, also after the view was turned, or kept level, upright or at 45 degrees; rectangles, ellipses, polygons and freehand shapes, filled, outlined or both, one or a row, waiting with handles until Enter ([decision 0350](docs/decisions/0350-clean-lines-and-shapes.md)) |
 | 2026-12-27 | Texture painter overhaul, milestone 7: **better brushes**: flat and square brushes, turned with Ctrl + left drag or by the stroke or the pen; pictures as tips, shared with sculpting; dabs that vary in size, angle, place, strength and colour; grain as a setting; 14 ready brushes for hand painting, each card a true stroke ([decision 0349](docs/decisions/0349-better-brushes.md)) |

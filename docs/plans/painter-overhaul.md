@@ -17,7 +17,7 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 6 | Change colours at the end | Built, pull request 389: M2, see below; decision 0348 |
 | 7 | Better brushes | Done, pull request 390: M3, see below; decision 0349 |
 | 8 | Clean lines and shapes | Built, pull request 391: M4, see below; decision 0350 |
-| 9 | Stencils and movable decals | Stencils (below), M5 |
+| 9 | Stencils and movable decals | Built, pull request NNN: stencils (below) and M5, see below; decision 0353 |
 | 10 | Smaller additions | M6, M7, M9, M10; sharpening the finished picture, if he wants it (see round 6) |
 
 ## What the project lead chose (26 December 2026)
@@ -98,6 +98,27 @@ Choices to review:
 Left out: setting the foot of one's own picture (it is held by the bottom), and growing with Smudge.
 
 To measure at the end of the phase ([decision 0352](../decisions/0352-faster-rounds.md)): the brush's outline on heavy shapes, as it works out two leaves instead of one, and growing leaves on a big painting (a case of its own in the heavy painting check).
+
+## Stencils and movable decals (round 9, 28 December 2026)
+
+Built as [decision 0353](../decisions/0353-stencils-and-decals.md) says. **The project lead said yes to both ways of placing** on 28 December ("Yeah good picks"): a button, **Move, turn, size**, takes out the handles of the picture over the view, on by itself when a picture is chosen and ended by Enter, Esc or the button; and a decal's handles show whenever its layer is chosen, dragged straight over the surface. No new keys.
+
+Choices to review:
+
+1. **Projection and stencils share one picture** and one place.
+2. **Outside its picture a stencil stops all paint,** also when it is turned round.
+3. **One decal to a layer.** Several are several layers.
+4. **Laid across**, for things built of separate parts, such as a crate's planks: a decal wrapped round stays on the part it lies on.
+5. **A press on a decal whose layer is chosen moves it.** Enter first, to paint over it.
+6. **Lay as a decal** on the Stencils tab: the picture over the view becomes a decal where it lies.
+
+Left out: several decals on a layer, handles in the UV Editor, a decal over two materials, a stencil kept with its strokes, one picture for projection and another as a stencil at once, decals in preset files.
+
+**For round 10**, places likely to be slow on heavy models, not measured:
+
+- **Dragging a decal over a dense model.** Each frame asks where the pointer meets the model and where the decal lies. Its pixels are worked out on a thread, one after another: the surface under it laid out flat, triangle by triangle, then every texel under it. A decal as big as the model on 200 000 triangles at 4096 pixels is the case to measure.
+- **The first decal on a dense shape** also works out which triangles touch, as the first wrapped dab does.
+- **A stencil** is read for every texel of every dab, twice over between its sizes: a brush as big as the model at 4096 pixels.
 
 ## Export padding (27 December 2026)
 
