@@ -200,13 +200,15 @@ mod tests {
             },
         ] {
             let file = OperationV23::to_file(&op).unwrap();
-            let improved =
-                matches!(op.inner(), Operation::BevelEdges { shape, .. } if shape.options.improved);
-            if improved {
-                assert!(matches!(file, OperationV23::Improved { .. }), "{op:?}");
-            } else {
-                assert!(matches!(file, OperationV23::Bevel { .. }), "{op:?}");
-            }
+            let Operation::BevelEdges { shape, .. } = op.inner() else {
+                panic!("a bevel");
+            };
+            let as_made = match (shape.options.improved, shape.options.clean_ends) {
+                (true, true) => matches!(file, OperationV23::CleanEnds { .. }),
+                (true, false) => matches!(file, OperationV23::Improved { .. }),
+                _ => matches!(file, OperationV23::Bevel { .. }),
+            };
+            assert!(as_made, "{op:?}");
             assert_eq!(file.into_operation().unwrap(), op);
         }
     }
