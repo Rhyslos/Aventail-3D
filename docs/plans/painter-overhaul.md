@@ -15,8 +15,8 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 4 | Layers, and hidden things made easy to find | Done, pull request 386: M1, M8, M11 to M20; decisions 0340 to 0344 |
 | 5 | Unwrap History: versions of the unwrap and its paint | Built, pull request 388, see below; decisions 0346 and 0347 |
 | 6 | Change colours at the end | Built, pull request 389: M2, see below; decision 0348 |
-| 7 | Better brushes | Built, pull request 390: M3, see below; decision 0349 |
-| 8 | Clean lines and shapes | M4 |
+| 7 | Better brushes | Done, pull request 390: M3, see below; decision 0349 |
+| 8 | Clean lines and shapes | Built, pull request PRNUM: M4, see below; decision 0350 |
 | 9 | Stencils and movable decals | Stencils (below), M5 |
 | 10 | Smaller additions | M6, M7, M9, M10; sharpening the finished picture, if he wants it (see round 6) |
 
@@ -69,6 +69,20 @@ Choices to review:
 5. **Taking up a picture from a round brush sets its dabs apart** (60% at least), or they would run into a line.
 
 Left out: dropping a picture file on the window (the app takes no dropped files yet), and turning by a pen's own twist.
+
+## Clean lines and shapes (round 8, 28 December 2026)
+
+Straight lines seen before the click, also after the view was turned, or kept level, upright or at 45 degrees; and a Shapes tool for rectangles, ellipses, polygons and freehand shapes that wait with handles ([decision 0350](../decisions/0350-clean-lines-and-shapes.md)). Ctrl + Shift + click is the one new mouse action, chosen on 26 December.
+
+Choices to review:
+
+1. **Level and upright go by the surface**, along the object's own axes, not by the screen: on a door seen aslant, the lines run along its planks.
+2. **The Shapes tool has no key.** It has a button in the tool row, and command search finds each shape.
+3. **Both** fills with the brush's colour and draws the outline in the second colour.
+4. **A shape waits** with handles until Enter; it isn't laid when the button is let go.
+5. **More copies make a row longer**, until its last one was dragged somewhere; then they lie closer.
+
+Left out: shapes on vertex colours, and shapes that wrap round a surface like a sticker (round 9's movable decals). A shape is cast from the view, so on a wall seen aslant it isn't a true rectangle.
 
 ## Export padding (27 December 2026)
 
