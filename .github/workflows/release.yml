@@ -1,18 +1,17 @@
-# Publishes a release after every green change to main (decision 0169):
+# Publishes a release after every change to main (decision 0169):
 # a Windows release build carrying its build number (APP_BUILD, this
 # workflow's run number), its setup program, and a release tagged
 # build-<number> with the setup program attached. Installed copies of the
 # app look for the latest release and update themselves.
 #
-# It runs only once CI has passed on that change, so a broken build is
-# never offered. The newest 10 releases are kept. Can also be run by hand
-# (Actions → Release → Run workflow).
+# It starts as soon as a pull request is merged (decision 0352): every
+# check passed on that pull request, brought up to date with main, before
+# the merge. CI runs on main beside it. The newest 10 releases are kept.
+# Can also be run by hand (Actions → Release → Run workflow).
 name: Release
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
 
@@ -30,14 +29,10 @@ env:
 jobs:
   windows:
     name: Windows release
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push')
     runs-on: windows-latest
     env:
       APP_BUILD: ${{ github.run_number }}
-      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -55,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SETUP: ${{ steps.setup.outputs.setup }}
           NAME: ${{ steps.setup.outputs.name }}
-          MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           $tag = "build-$env:APP_BUILD"
           $notes = @"
