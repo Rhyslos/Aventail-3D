@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Four additions to painting** (the texture painter's overhaul, milestone 10):
+  - **Paint only here:** **Stay on**, in the Paint tab, keeps strokes to the UV piece or the part they begin on, or to the selected polygons ([decision 0354](docs/decisions/0354-paint-only-here.md)).
+  - **A reference picture** in a corner of the view: **Show → Reference picture…**. Click on it to take a colour, drag it to another corner, size it by its inner corner. It is saved in the project and never exported ([decision 0355](docs/decisions/0355-a-reference-picture.md)).
+  - **Smart masks can be touched up by hand:** click the mask's picture and paint, white shows and black hides. Touch-ups stay when the mask is made again; **Clear touch-ups** takes them away. A stroke with a smart mask chosen used to go on the layer ([decision 0356](docs/decisions/0356-touching-up-smart-masks.md)).
+  - **Tiling texture**, a tick under the material's name in Paint layers, for floors and walls: strokes in the UV Editor go on at the other side, on any layer, the texture shows three by three, and the paint stays where it is when you scale the UVs ([decision 0357](docs/decisions/0357-tiling-materials.md)).
+  - Projects are saved in file format 127; older ones open as before.
 - **Stencils and decals** (the texture painter's overhaul, milestone 9; [decision 0353](docs/decisions/0353-stencils-and-decals.md)):
   - **Stencils: paint through a picture** with any brush. Its light parts let the paint through, its dark parts stop it, or the other way round. In the Paint tab, under **Stencil**, or on the shelf's Stencils tab.
   - **Move, turn and size the picture on the view itself,** by dragging it and its handles, for stencils and for the projection brush. Press **Enter** to paint.

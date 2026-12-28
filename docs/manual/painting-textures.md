@@ -72,7 +72,7 @@ The **Paint** tab (under the Paint layers in the Paint layout) holds everything 
 
 | Section | What's in it |
 |---|---|
-| **Tip** (open to start with) | A picture of a dab as it lands, the tip's **Shape**, how flat it is and which way it lies ([Flat brushes](#flat-brushes-and-turning-the-brush)), **Size space**, **Alignment** and **Paint on**. |
+| **Tip** (open to start with) | A picture of a dab as it lands, the tip's **Shape**, how flat it is and which way it lies ([Flat brushes](#flat-brushes-and-turning-the-brush)), **Size space**, **Alignment**, **Paint on**, and what strokes **[stay on](#paint-only-here)**. |
 | **Growing** (for a picture tip) | Leaves on a branch: see [Leaves that grow](#leaves-that-grow-from-the-stroke). It says on which side, or "off". |
 | **Varies from dab to dab** | How much the dabs differ from each other: see [Leaves, chips and gravel](#leaves-chips-and-gravel-dabs-that-vary). It says what varies, or "off". |
 | **Lays down** (with the realism channels) | The roughness, metal and glow the brush lays down besides its colour. |
@@ -83,7 +83,7 @@ The **Paint** tab (under the Paint layers in the Paint layout) holds everything 
 
 With an [effect brush](#smudge-blend-blur-and-hue-shift), projection or clone in hand, its own settings come first, right under its name: Hue shift's angle, Projection's **Picture…**, where Clone copies from.
 
-The polygon fill tool has **Fills** (what a click fills, and erasing), **Lays down** and **Symmetry and trim**.
+The polygon fill tool has **Fills** (what a click fills, what it [stays on](#paint-only-here), and erasing), **Lays down** and **Symmetry and trim**.
 
 In a narrow panel the tab rearranges itself rather than cutting anything off: a setting's name goes above it instead of beside it, a row of choices carries on onto the next line, and the words on the right of a closed section end in "…". Scroll the tab to reach the sections below.
 
@@ -110,7 +110,7 @@ Along the bottom left of the view, one row holds what the view and the brush nee
 - **☰**: the view's menus (View, Cameras, Display, Options, Panel) and the navigation picker, for anything not in the buttons beside it.
 - **3D**: which camera the view looks through. It says *3D* for the ordinary perspective view, or the name of a flat one (Top, Front…). The list also has the framing commands.
 - **Lit**: how the model is drawn. It says the [paint preview](#previewing-your-painting) in use (Lit, Unlit, Toon…), or *Wireframe*. The list has Shaded and Wireframe, the previews, and [Seeing it as the player will](#seeing-it-as-the-player-will).
-- **Show**: what is drawn over the model: **Edges**, **Grid** (off as standard while painting), **Cavity**, **[Soft corners](viewport-display.md#soft-corners)**, hard edges, seams, normals, collision and triangles.
+- **Show**: what is drawn over the model: **Edges**, **Grid** (off as standard while painting), **Cavity**, **[Soft corners](viewport-display.md#soft-corners)**, hard edges, seams, normals, collision and triangles. Your **[reference picture](#a-reference-picture)** is there too.
 
 **The tools**, right after them (above them, when the view is too narrow for one row):
 
@@ -138,7 +138,7 @@ If you'd rather keep the view clear, **Edit → Settings → Interface → Paint
 | Blur | `7` |
 | Fill the layer (the bucket) | `8`, then click |
 | Blend seams: mark a seam / mark one more (on the model or in the UV Editor) | `9`, then click / `Shift` + click |
-| Pick the colour under the mouse | `P` (or the eyedropper button, then click) |
+| Pick the colour under the mouse | `P` (or the eyedropper button, then click); on the [reference picture](#a-reference-picture), a click |
 | Select, move, rotate, scale (the brush steps aside) | `Q`, `W`, `R`, `S` |
 | Straight line from the last stroke (hold `Shift` to see it first) | `Shift` + click |
 | The same line level, upright or at 45° | `Ctrl` + `Shift` + click |
@@ -171,6 +171,47 @@ All the brush's settings and keys work the same, with two differences:
 - **Paint through** doesn't matter here: nothing is hidden in a flat view.
 
 Clicks in the UV Editor paint in Paint mode instead of selecting. **Measure** (in the UV menu) still measures while it's on.
+
+## Paint only here
+
+Painting a strap on a bag, you don't want paint on the bag. **Stay on**, in the Paint tab under **Paint on**, keeps each stroke where it belongs:
+
+- **Everything** (standard): a stroke reaches all the brush touches.
+- **This UV piece:** it stays on the [UV piece](concepts.md#uvs-and-texturing) it begins on.
+- **This part:** it stays on the part it begins on: polygons that hang together, such as one plank of a crate or one buckle, even when the crate is one object.
+- **Selected polygons:** it stays on the polygons you have selected.
+
+To paint on selected polygons:
+
+1. Select them in the **Polygons** mode (`3` outside Paint mode).
+2. Go back to **Paint**, and choose **Stay on** → **Selected polygons**.
+3. Paint as freely as you like: beside them nothing lands. **Fill the layer** (`8`) fills just them.
+
+It works on the model and in the UV Editor, for every brush, the fill tools and the Shapes tool, on masks too. With [mirror painting](#mirror-painting) on, the other side stays on its own piece or part. Vertex colours don't have it.
+
+> **Tip:** set it back to **Everything** when you're done. If the brush later seems to paint only half of what you point at, look here first.
+
+## Painting a texture that tiles
+
+A floor, a wall or a roof usually shows one square texture over and over. Such a [tiling texture](concepts.md#tiling-texture) must match itself at the edges, or a line shows at every repeat.
+
+1. Make a flat shape to paint on, such as a plane whose UVs fill the texture square, and select it.
+2. On the Paint page, tick **Tiling texture** under the material's name in **Paint layers**.
+3. Paint in the **UV Editor**. It shows your texture three by three, with the real one bright in the middle. A stroke that leaves one side comes in on the other, so there is never a seam. You can start a stroke in one of the copies.
+4. To repeat the texture more often, scale the shape's UVs up in the UV mode. The paint stays as it is.
+
+![One stroke on a tiling texture in the UV Editor: it leaves the square on the right and comes in on the left, and the copies round it show the same](../screenshots/2026-12-28-tiling-texture.png)
+
+All layers, masks and realism channels work, and so do straight lines, clean shapes, clone, smudge and blur. The fill tools fill the whole texture.
+
+The tick belongs to the material and is saved with the project.
+
+**Why isn't it always on?** On a character or a crate, each part has its own place on the texture, and paint past the edge of one would land on another. There it stays off.
+
+**Why does the paint stay when I move the UVs?** Usually [paint follows the model](#paint-follows-the-model): scale a piece's UVs and its paint is scaled along. For a floor you want the opposite, the same picture laid more often.
+
+- On the model itself, a stroke still stops at the model's edge. Paint the edges in the UV Editor.
+- Gradients, smart masks, material layers and light and shade are made from the shape, so they don't tile. A [graph fill](#graph-fills) does, if its graph does.
 
 ## Choosing a brush
 
@@ -433,6 +474,23 @@ The **colour picker** opens when you click the colour square on the brush bar. H
 - **A layer's colour** (a fill's colour, a gradient's ends, a light's colours) opens the same picker, with **Pick (P)** too: click it, then click on the model or the UV Editor, and the colour there goes to that layer, not to the brush. **Before** is the colour the layer had when you opened it.
 - **Hex** and **R G B:** type a colour (`#E3AA66`, or `#FA6`), or copy it with **Copy**.
 
+### A reference picture
+
+Keep concept art, a photo or a colour sheet beside the model while you paint:
+
+1. Click **Show** at the bottom of the view, then **Reference picture…**, and choose a picture (PNG, JPEG, TGA or BMP).
+2. It lies in a corner of the view. **Click** on it to take the colour there; `P` with the mouse over it does the same.
+3. **Drag** it to move it to another corner. Drag its **inner corner**, the one towards the middle of the view, to size it.
+4. The small **×** puts it away. **Show → Reference picture** brings it back.
+
+![A reference picture in the lower right corner of the view, with its cream colour taken up as the brush's](../screenshots/2026-12-28-reference-and-mask.png)
+
+**Another reference picture…** in the same list swaps it, and **Remove the reference picture** takes it out of the project.
+
+The picture is saved in your project, so it's there next time and on another computer. It is never part of an export. Pictures over 2048 pixels are kept smaller.
+
+You can't paint on what lies behind it: drag it to another corner, or put it away for a moment.
+
 ### Colours in the shelf
 
 The shelf under the views has five tabs at its top left: **Brushes** (the brush cards, see [Choosing a brush](#choosing-a-brush)), **Colours**, **Materials**, **Smart masks** and **Stencils** (see [Materials, smart masks and stencils in the shelf](#materials-smart-masks-and-stencils-in-the-shelf)). Keeping colours there, beside the brushes, means you can pick one with a single click without opening anything.
@@ -665,7 +723,9 @@ A **smart mask** is a mask the app makes from the shape, instead of you painting
    - **Noise** and **Noise size:** break the border up so it looks worn rather than drawn with a ruler;
    - **New pattern:** a different noise pattern with the same settings.
 
-The mask is made from its settings on the shape, so it stays right as you keep modelling, with no seams between UV pieces. You can't paint on it: a stroke with the smart mask chosen paints the layer instead. **Invert mask** shows the layer everywhere *except* those places (clean edges on a dirty object, say). To touch it up by hand, put a painted layer above it.
+The mask is made from its settings on the shape, so it stays right as you keep modelling, with no seams between UV pieces. **Invert mask** shows the layer everywhere *except* those places (clean edges on a dirty object, say).
+
+**Touching it up by hand.** One highlight too many, or one missing? Click the mask's small picture in the list, so that it is outlined, and paint: **white** shows the layer, **black** hides it. The **eraser** (`2`) takes a touch-up away, and what the app made shows again. Your touch-ups stay when you change the mask's settings, go on modelling or unwrap again. **Clear touch-ups**, under the mask's settings, takes them all away. (To paint on the layer instead, click its name first.)
 
 **Why edges and cavities?** They come from the shape's [curvature](concepts.md#uvs-and-texturing): where the surface turns outward (an edge that gets knocked) or inward (a crease that collects dirt). They follow the model's [smoothing](concepts.md#shading-and-normals): the edges between the sides of a smooth cylinder or sphere aren't edges here (unless sharper than 60°), so you don't get stripes down a round shape, while its rims and any hard edges are. On a very low-poly shape the bands are wide and soft; a [bevel](bevel.md) on the edges you want worn gives a crisper result.
 
@@ -992,6 +1052,9 @@ The app never takes paint out by itself.
 | **Stencil** (the Paint tab) | Paint through a picture's light parts with any brush; **Turned round** for its dark parts. |
 | **+ Decal…** (Paint layers, in ···) | A picture on the model as a sticker, which you can still move, turn and size. |
 | **UV → Texture** size | The size of every texture set. Changing it paints brush and fill strokes again at the new size, and resizes the rest as pictures. |
+| **Stay on** (the Paint tab) | Keeps strokes to the UV piece or part they begin on, or to the selected polygons. |
+| **Tiling texture** (Paint layers, under the material's name) | The texture repeats: strokes in the UV Editor go on at the other side, and paint stays put when UVs move. |
+| **Reference picture…** (**Show**, under the view) | A picture to paint by in a corner of the view; click on it to take a colour. |
 | **Mirror** (`L`; the mirror switch on the brush bar) | Paints the other side of the object too, across its **X**, **Y** or **Z** axis through its pivot. In the UV Editor, flips left and right. |
 | **Paint preview** (shading button or Display menu, Painted surface) | How the painting is lit: Lit, Unlit, Toon, Godot, Godot toon, Value check or Squint. Remembered. |
 | **Paint on** (the Paint tab) | **Texture** (standard): the brush paints the material's texture. **Vertex colours**: it paints the colours on the shape's polygon corners. |
@@ -1035,6 +1098,8 @@ The app never takes paint out by itself.
 - **Problem:** I drag over the model and the picture moves instead of painting. **Why:** its handles are out. **Fix:** press **Enter**.
 - **Problem:** a decal stops at the edge of a part. **Why:** it goes only as far as the surface does. **Fix:** choose **Laid across** in the decal's settings.
 - **Problem:** a decal is cut off along a line. **Why:** another material begins there, and each material has its own texture. **Fix:** give both parts the same material, or lay a second decal on the other one.
+- **Problem:** the brush stops in the middle of a surface, or the status bar says *No polygons are selected here*. **Why:** **Stay on**, in the Paint tab, keeps strokes to a piece, a part or the selection. **Fix:** set it to **Everything**.
+- **Problem:** I paint on a layer with a smart mask and the layer doesn't get my paint. **Why:** the mask's picture is chosen, so you're touching up the mask. **Fix:** click the layer's name.
 - **Problem:** I hold `Shift` and no line shows. **Why:** there is no stroke to go on from yet, or its end can't be seen from here (the status bar then says so). **Fix:** paint a dot first, or turn the view until the end shows.
 - **Problem:** a rectangle is crooked when I turn the view. **Why:** shapes are cast from the view they were drawn in, and that view saw the wall aslant. **Fix:** undo, look straight at the wall (Front, Right or Top in the **3D** list), and draw it again; or draw it in the UV Editor.
 - **Problem:** the mirrored paint lands in the wrong place. **Why:** the object's pivot isn't on its middle line, or the axis is the wrong one. **Fix:** move the pivot to the middle ([Pivots](pivots.md)), or choose another axis beside **Mirror**.

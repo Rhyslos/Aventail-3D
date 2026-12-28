@@ -18,7 +18,7 @@ Three reviewers went through it: brush feel (B1 to B26), what is missing (M1 to 
 | 7 | Better brushes | Done, pull request 390: M3, see below; decision 0349 |
 | 8 | Clean lines and shapes | Built, pull request 391: M4, see below; decision 0350 |
 | 9 | Stencils and movable decals | Built, pull request 394: stencils (below) and M5, see below; decision 0353 |
-| 10 | Smaller additions | M6, M7, M9, M10; sharpening the finished picture, if he wants it (see round 6) |
+| 10 | Smaller additions | Built, pull request NNN: M6, M7, M9, M10, see below; decisions 0354 to 0357. Then the mends found on the way and the end of the phase, in a pull request of their own |
 
 ## What the project lead chose (26 December 2026)
 
@@ -119,6 +119,22 @@ Left out: several decals on a layer, handles in the UV Editor, a decal over two 
 - **Dragging a decal over a dense model.** Each frame asks where the pointer meets the model and where the decal lies. Its pixels are worked out on a thread, one after another: the surface under it laid out flat, triangle by triangle, then every texel under it. A decal as big as the model on 200 000 triangles at 4096 pixels is the case to measure.
 - **The first decal on a dense shape** also works out which triangles touch, as the first wrapped dab does.
 - **A stencil** is read for every texel of every dab, twice over between its sizes: a brush as big as the model at 4096 pixels.
+
+## Smaller additions (round 10, 28 December 2026)
+
+Built as decisions [0354](../decisions/0354-paint-only-here.md), [0355](../decisions/0355-a-reference-picture.md), [0356](../decisions/0356-touching-up-smart-masks.md) and [0357](../decisions/0357-tiling-materials.md) say. **The project lead chose how each works** on 28 December: "Yup all 4 looks good, the first option for each. As for 4. i think perhaps a material setting is better". No new keys. The mouse actions on the reference picture (click, drag, its inner corner) are his choice.
+
+Choices to review:
+
+1. **A tiling texture's paint stays where it is when its UVs change,** where all other paint follows its polygons: scaling a floor's UVs is how the texture comes to repeat.
+2. **On a tiling texture the fill tools fill all of it,** the polygon fill too.
+3. **Where the reference picture lies** is the app's setting, not the project's, and moving it is no undo step.
+4. **A part** is polygons that share points. An object of loose planks has as many parts as planks.
+5. **Stay on** goes back to Everything when the app is started anew, so that nobody wonders why the brush stops.
+
+Left out: several reference pictures, wrapping for strokes on the model across the texture's edge, and Tiling texture in kept materials.
+
+He also asked, the same day, for the colour picker to take **any colour on any screen**, outside the app too. That needs a call to Windows, so it gets a pull request of its own.
 
 ## Export padding (27 December 2026)
 
