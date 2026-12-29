@@ -99,7 +99,7 @@ impl Workbench {
         self
     }
 
-    /// Changes the accent colour (Window → Accent colour).
+    /// Changes the accent colour (Settings → Interface → Accent colour).
     pub fn set_accent(&mut self, accent: Accent) {
         self.accent = accent;
     }
@@ -107,8 +107,31 @@ impl Workbench {
     /// The workbench with remembered display choices restored.
     #[must_use]
     pub fn with_view_options(mut self, options: ViewOptions) -> Self {
-        *self.viewport.options_mut() = options.migrated();
+        *self.viewport.options_mut() = options.at_start();
         self
+    }
+
+    /// `Ctrl + Plus`, `Minus` and `0`: a larger or smaller interface, and
+    /// back to 100% (decision 0362). They work while a question is asked
+    /// or something is typed too: someone who can't read it needs them
+    /// then.
+    pub(super) fn interface_size_keys(&mut self, ctx: &egui::Context) {
+        if let Some(change) = crate::interface_size::asked_with_keys(ctx) {
+            self.change_interface_size(change);
+        }
+        crate::interface_size::apply(ctx, self.viewport.options().interface_size());
+    }
+
+    /// Makes the interface larger or smaller, and says how large.
+    pub(super) fn change_interface_size(&mut self, change: crate::interface_size::Change) {
+        let options = self.viewport.options_mut();
+        let size = change.of(options.interface_size());
+        options.interface_size = Some(size);
+        self.note = Some(if size == crate::interface_size::STANDARD {
+            crate::trf!("Interface size: {}%, the standard.", size)
+        } else {
+            crate::trf!("Interface size: {}%. Ctrl + 0 goes back to 100%.", size)
+        });
     }
 
     /// Draws the Settings window, if open, and applies what changed.
@@ -119,8 +142,11 @@ impl Workbench {
             self.document.undo_steps() + self.document.redo_steps(),
         );
         let options = self.viewport.options_mut();
+        let mut interface_size = options.interface_size();
+        let size_shown = interface_size;
         let mut values = Values {
             accent: &mut self.accent,
+            interface_size: &mut interface_size,
             units: &mut self.units,
             new_units: &mut self.new_units,
             navigation: &mut options.navigation,
@@ -163,6 +189,10 @@ impl Workbench {
             },
         };
         self.settings.show(ctx, &mut values);
+        if interface_size != size_shown {
+            options.interface_size = Some(interface_size);
+            ctx.request_repaint();
+        }
         if undo_memory != self.undo_memory {
             self.set_undo_memory(undo_memory);
         }

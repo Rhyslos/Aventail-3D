@@ -362,6 +362,15 @@ impl Workbench {
                 let options = self.viewport.options_mut();
                 options.high_contrast = !options.high_contrast;
             }
+            MenuAction::LargerInterface => {
+                self.change_interface_size(crate::interface_size::Change::Larger);
+            }
+            MenuAction::SmallerInterface => {
+                self.change_interface_size(crate::interface_size::Change::Smaller);
+            }
+            MenuAction::InterfaceBack => {
+                self.change_interface_size(crate::interface_size::Change::Back);
+            }
             MenuAction::EditPivot => self.toggle_edit_pivot(),
             MenuAction::ApplyMirror => self.apply_mirror(),
             MenuAction::MakeLods => self.make_lods(requests),

@@ -313,6 +313,8 @@ fn settings_change_how_backups_are_made_and_show_where_they_go() {
     assert!(!harness.state().workbench.autosave_settings().on);
     harness.get_by_label("Restore standard").click();
     harness.run();
+    harness.get_by_label("Restore all").click();
+    harness.run();
     assert_eq!(
         harness.state().workbench.autosave_settings(),
         AutosaveSettings::default()

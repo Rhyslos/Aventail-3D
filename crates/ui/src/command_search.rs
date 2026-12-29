@@ -88,6 +88,10 @@ pub(crate) enum MenuAction {
     ShowCollision,
     ShowTriangles,
     HighContrast,
+    /// A larger interface (Ctrl + Plus; decision 0362).
+    LargerInterface,
+    SmallerInterface,
+    InterfaceBack,
     EditPivot,
     ApplyMirror,
     MakeLods,
@@ -182,7 +186,7 @@ pub(crate) enum MenuAction {
 pub(crate) const FIND_MATERIAL_BOX_LABEL: &str = crate::text!("Find a box in the graph…");
 
 impl MenuAction {
-    pub(crate) const ALL: [MenuAction; 110] = [
+    pub(crate) const ALL: [MenuAction; 113] = [
         Self::New,
         Self::Open,
         Self::Save,
@@ -214,6 +218,9 @@ impl MenuAction {
         Self::ShowCollision,
         Self::ShowTriangles,
         Self::HighContrast,
+        Self::LargerInterface,
+        Self::SmallerInterface,
+        Self::InterfaceBack,
         Self::EditPivot,
         Self::ApplyMirror,
         Self::MakeLods,
@@ -427,6 +434,21 @@ impl MenuAction {
                 tr("High contrast"),
                 tr("Settings"),
                 tr("Draw the selection larger, with a dark rim"),
+            ),
+            Self::LargerInterface => (
+                tr(crate::interface_size::LARGER_NAME),
+                tr("Settings"),
+                tr("Text, buttons and panels one step larger"),
+            ),
+            Self::SmallerInterface => (
+                tr(crate::interface_size::SMALLER_NAME),
+                tr("Settings"),
+                tr("Text, buttons and panels one step smaller"),
+            ),
+            Self::InterfaceBack => (
+                tr(crate::interface_size::BACK_NAME),
+                tr("Settings"),
+                tr("Text, buttons and panels at their standard size"),
             ),
             Self::EditPivot => (
                 tr("Edit pivot"),
@@ -856,6 +878,9 @@ impl MenuAction {
             Self::Settings => tr(
                 "all settings preferences options layouts tabs autosave backup language keyboard",
             ),
+            Self::LargerInterface => tr("interface size text bigger zoom scale magnify readable"),
+            Self::SmallerInterface => tr("interface size text zoom scale"),
+            Self::InterfaceBack => tr("interface size text zoom scale reset standard"),
             Self::MakeLods => tr("lod lods"),
             Self::Bake => tr("bake maps high detail"),
             Self::ExportKit => tr("modular"),
@@ -914,6 +939,9 @@ impl MenuAction {
             Self::Save => crate::project::SAVE_SHORTCUT,
             Self::SaveAs => crate::project::SAVE_AS_SHORTCUT,
             Self::Settings => crate::settings::SETTINGS_SHORTCUT,
+            Self::LargerInterface => crate::interface_size::LARGER,
+            Self::SmallerInterface => crate::interface_size::SMALLER,
+            Self::InterfaceBack => crate::interface_size::BACK,
             Self::Undo => crate::objects::UNDO_SHORTCUT,
             Self::Redo => crate::objects::REDO_SHORTCUT,
             Self::SelectAll => crate::selecting::SELECT_ALL_SHORTCUT,

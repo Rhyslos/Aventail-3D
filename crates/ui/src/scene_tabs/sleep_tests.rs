@@ -321,6 +321,8 @@ fn settings_choose_when_tabs_sleep() {
     assert_eq!(options.tab_sleep, TabSleep::After30Minutes);
     harness.get_by_label("Restore standard").click();
     harness.run();
+    harness.get_by_label("Restore all").click();
+    harness.run();
     let options = harness.state().tabs.active().view_options();
     assert_eq!(options.tab_sleep, TabSleep::After2Minutes);
     harness

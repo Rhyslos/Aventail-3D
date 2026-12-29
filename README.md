@@ -474,6 +474,15 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 
 ### Further ahead
 
+**The settings overhaul** (the project lead, 2026-12-27): every setting other 3D programs have that applies here, in 16 rounds and 5 features after them ([plan](docs/plans/settings-overhaul.md)). Built with the recommended choices, as he asked.
+
+- [x] 1. The faults first: an unreadable setting costs only itself, Restore standard restores all and can be undone, Interface size, clearer names ([decision 0362](docs/decisions/0362-settings-faults-first.md))
+- [ ] 2. Each setting on its own
+- [ ] 3. The window: search, what has been changed, going back at every level
+- [ ] 4 to 7. Size and help, moving the view, one table of keys, keys of your own
+- [ ] 8 to 16. The rest, page by page
+- [ ] 17 to 21. Features a setting elsewhere stands for
+
 **The viewport overhaul** (the project lead, 2026-12-23), built: faster, cleaner and better-looking drawing in six milestones, speed and structure first, then new looks offered as choices, the soft studio look staying the standard ([plan](docs/plans/viewport-overhaul.md), [decision 0316](docs/decisions/0316-viewport-overhaul-plan.md); its choices wait for review).
 
 - [x] 1. Stages, one table of pipelines, and reference pictures (nothing you can see changes)
@@ -503,6 +512,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-29 | The settings overhaul, round 1: the faults first ([decision 0362](docs/decisions/0362-settings-faults-first.md)) |
 | 2026-12-28 | Texture painter overhaul, milestone 9: **stencils and decals**: any brush paints through the light parts of a picture laid over the view; the picture is moved, turned and sized on the view itself; decals are layers that wrap a picture round the model like a sticker, and can be slid, turned and sized at any time ([decision 0353](docs/decisions/0353-stencils-and-decals.md)) |
 | 2026-12-28 | Texture painter overhaul, milestone 10: strokes that **stay on** a UV piece, a part or the selected polygons; a **reference picture** in a corner of the view to take colours from; **smart masks touched up by hand**; **textures that tile**, painted across their edges with layers (decisions [0354](docs/decisions/0354-paint-only-here.md) to [0357](docs/decisions/0357-tiling-materials.md)) |
 | 2026-12-28 | **The texture painter's overhaul is finished**: Merge down keeps the look or asks first ([decision 0358](docs/decisions/0358-merging-keeps-the-look.md)), the phase's heavy check, and two of the painter's guide pictures taken again |

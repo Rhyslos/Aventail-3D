@@ -335,7 +335,27 @@ impl ViewOptions {
             self.grid_detail = GridDetail::TenCentimetres;
             self.legacy_fine_grid = false;
         }
+        self.interface_size = self.interface_size.map(crate::interface_size::within);
         self
+    }
+
+    /// These options as the app starts with them: locked axes and the
+    /// view as a player sees it are off, whatever they were. Left on, they
+    /// were a trap the next day: nothing moved sideways, or everything was
+    /// big pixels, for no reason one could see (decision 0362).
+    #[must_use]
+    pub fn at_start(self) -> Self {
+        Self {
+            locked: [false; 3],
+            player_view: false,
+            ..self.migrated()
+        }
+    }
+
+    /// How large the interface is, in per cent.
+    pub fn interface_size(&self) -> u32 {
+        self.interface_size
+            .unwrap_or(crate::interface_size::STANDARD)
     }
 }
 
@@ -426,8 +446,8 @@ impl SteadyFrames {
     pub fn explanation(self) -> &'static str {
         match self {
             Self::WhilePainting => tr(
-                "Draw steadily on the Paint page, where the most changes with each move of the \
-                 mouse: stops the flicker some FreeSync and G-Sync screens show (the standard)",
+                "Draw steadily on the Paint and Sculpt pages, where the most changes with each \
+                 move of the mouse: stops the flicker some FreeSync and G-Sync screens show (the standard)",
             ),
             Self::Always => tr(
                 "Draw steadily on every page: for a screen that flickers elsewhere too. Uses a \
@@ -440,7 +460,8 @@ impl SteadyFrames {
         }
     }
 
-    /// Whether to keep drawing now: `painting` while on the Paint page,
+    /// Whether to keep drawing now: `painting` while on the Paint or
+    /// Sculpt page,
     /// `focused` while the window is the one in use (an app in the
     /// background never keeps drawing).
     pub fn keeps_drawing(self, painting: bool, focused: bool) -> bool {
@@ -454,7 +475,7 @@ impl SteadyFrames {
 }
 
 /// How smooth the edges of what the views draw are (Settings → Viewport →
-/// Smoothing; [decision 0316](../../../../docs/decisions/0316-viewport-overhaul-plan.md)):
+/// Smooth outlines; [decision 0316](../../../../docs/decisions/0316-viewport-overhaul-plan.md)):
 /// how many samples each pixel is drawn from.
 ///
 /// Saved with the view options. A value this version doesn't know (one a
@@ -569,14 +590,6 @@ impl LayoutSwitch {
             Self::SmallTabs => {
                 tr("Small text tabs, the layout in use underlined: a slimmer menu bar")
             }
-        }
-    }
-
-    /// The other choice: what Help's quick switch changes to.
-    pub fn other(self) -> Self {
-        match self {
-            Self::Buttons => Self::SmallTabs,
-            Self::SmallTabs => Self::Buttons,
         }
     }
 }
@@ -824,14 +837,18 @@ pub struct ViewOptions {
     /// modes (decision 0175): off (standard), the mode stays and a click on
     /// a shape selects it; on, the app goes back to the Model mode.
     pub leave_element_modes_when_empty: bool,
+    /// How large the interface is, in per cent (Settings → Interface →
+    /// Interface size; decision 0362). `None` until the app has started
+    /// once with the setting: the scale kept before then is taken over.
+    pub interface_size: Option<u32>,
     /// When the app keeps drawing at the screen's pace (decision 0231):
-    /// while painting, as standard.
+    /// while painting and sculpting, as standard.
     pub steady_frames: SteadyFrames,
-    /// How smooth edges are drawn (Settings → Viewport → Smoothing;
+    /// How smooth edges are drawn (Settings → Viewport → Smooth outlines;
     /// decision 0316): Automatic as standard.
     pub smoothing: Smoothing,
     /// How the viewport draws the scene (Settings → Viewport → Look;
-    /// decision 0230): Default as standard.
+    /// decision 0230): the one called Standard unless chosen.
     pub look: super::LookChoice,
     /// The person's own look, used when `look` is Custom.
     pub custom_look: super::SceneLook,
@@ -893,6 +910,7 @@ impl Default for ViewOptions {
             check_for_updates: true,
             skipped_update: None,
             leave_element_modes_when_empty: false,
+            interface_size: None,
             steady_frames: SteadyFrames::default(),
             smoothing: Smoothing::default(),
             look: super::LookChoice::default(),

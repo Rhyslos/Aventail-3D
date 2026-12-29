@@ -131,7 +131,7 @@ What the fields show:
 | **Moves snap to** | Points, Edges, Polygons, Grid lines (all on as standard). |
 | **Snap moves to the kit grid** | Off (standard): grid snapping uses the lines shown. On: whole steps of the project's kit grid. Settings → Viewport → Snapping, or Create → Modular kit. See [Modular kit helpers](modular-kits.md). |
 | **Turns snap every / scaling every** | 15° and 10% as standard. |
-| **Lock X / Y / Z** | An axis that can't change. Remembered between sessions. |
+| **Lock X / Y / Z** | An axis that can't change. Kept while the app is open; the next start has them all free. |
 | **World or object axes** | Which way the gizmo's arrows point. Remembered. |
 | **Symmetry**, and its **X / Y / Z** | Gives the selected objects a live mirror across the world's X, Y or Z: a twin that follows every change. See [Symmetry](symmetry.md). |
 

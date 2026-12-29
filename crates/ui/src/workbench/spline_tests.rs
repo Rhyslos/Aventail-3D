@@ -735,7 +735,7 @@ fn the_attributes_panel_sets_handle_types_and_runs_the_commands() {
 
 #[test]
 fn the_keys_window_lists_the_new_mouse_actions() {
-    let lines = super::shortcuts::mouse();
+    let lines = super::shortcuts::mouse(Default::default());
     for action in [
         "Add a point to a curve, keeping its shape",
         "Draw curve: carry a selected curve on from an end",

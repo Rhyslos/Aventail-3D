@@ -40,7 +40,7 @@ In **Wireframe**, clicking still picks the shape you click inside, as if it were
 
 **Settings → Viewport → Look**, or **Viewport look** at the bottom of the shading button's list (**Lit** on the Paint page), changes how the scene itself is drawn: the backdrop behind your shapes, the grid and the light on them. A lighter backdrop and a clearer light make shapes easier to read; a darker one is calmer on the eyes. None of it changes your model or what's exported; it's only how the app shows it.
 
-- **Default** (standard): one smooth grey gradient from top to bottom with no horizon line, a clear grid, and shapes lit mostly from the camera, so the side facing you is bright.
+- **Standard**: one smooth grey gradient from top to bottom with no horizon line, a clear grid, and shapes lit mostly from the camera, so the side facing you is bright.
 - **Studio**: a lighter grey studio with a horizon, a stronger light from the front above, a soft shine on surfaces, and a soft shadow on the ground under each object, so you see their form and where they stand.
 - **Dusk**: a cool blue-grey sky over a darker ground, a warm light from above with cool blue shade, and soft shadows.
 - **Classic**: the darker, softly lit look the viewport had before looks could be chosen.
@@ -54,7 +54,7 @@ In every look but Classic, very bright places (a white material under the light 
 
 A screen is made of square pixels, so a slanting edge would show as a small staircase. To hide that, the app draws each pixel from four samples and mixes them ([anti-aliasing](concepts.md#anti-aliasing)). A graphics card does this with little effort; a computer drawing without one takes several times longer over every frame.
 
-**Settings → Viewport → Smoothing** sets it for every view and the Material mode's preview:
+**Settings → Viewport → Smooth outlines** sets it for every view and the Material mode's preview:
 
 - **Automatic** (standard): 4×, or Off when the computer draws without a graphics card (some virtual machines and remote desktops, or a PC whose graphics driver is missing).
 - **4×**: always smooth.
@@ -98,7 +98,7 @@ It shades only your shapes, not the ground's grid (Studio and Dusk lay a soft ro
 | **Show collision** (**Display** menu) | Off (the standard): only the selected objects' [collision shapes](collision-shapes.md) are outlined. On: every object's. Remembered. |
 | **Show triangles** (**Display** menu) | Off (the standard). On: faint lines inside every shown shape's polygons, where the export cuts them into triangles. See [Triangles](triangulate.md). Remembered. |
 | **Paint preview** (the bottom-left button, or **Display → Paint preview**, while the surface is Painted) | **Lit**, **Unlit**, **Toon**, **Godot**, **Godot toon**, **Value check** or **Squint**: see [Previewing your painting](painting-textures.md#previewing-your-painting). Remembered. |
-| **See it as the player will** (the bottom-left button, or **Display** menu) | Off (the standard). On: each view shows the model as small as on a player's screen, its pixels enlarged; see [Seeing it as the player will](painting-textures.md#seeing-it-as-the-player-will). Remembered. |
+| **See it as the player will** (the bottom-left button, or **Display** menu) | Off (the standard). On: each view shows the model as small as on a player's screen, its pixels enlarged; see [Seeing it as the player will](painting-textures.md#seeing-it-as-the-player-will). Off again at the next start. |
 | **Cavity** (**Display** menu) | On (the standard): ridges brightened and creases darkened. Off: plain shading. Remembered. |
 | **Soft corners** (**Display** menu; the **Show** list on the Paint and Sculpt pages) | Off (the standard). On: surfaces softly shaded where they meet and in deep folds. Remembered. |
 | **Shading** (the bottom-left button, or **Display** menu) | **Shaded**: solid, softly lit surfaces. **Wireframe**: only the edges, seen through the shape. Remembered. |
@@ -117,8 +117,8 @@ There is no key for them yet, so no key is taken from future tools. Ask if you'd
 ## Tips and common problems
 
 - **Problem:** the whole screen flickers as you move the mouse, on one monitor but not another. **Why:** that monitor has a *variable refresh rate* (FreeSync or G-Sync): it refreshes when the app sends a picture, and some such monitors change brightness when the pace jumps between still and moving. **Fix:** **Settings → Viewport → Steady frame rate**: **While painting** (the standard) covers the Paint page; choose **Always** if it happens on other pages too. Turning FreeSync off for the app in your graphics driver's settings works as well.
-- **Problem:** the outlines of my shapes look jagged, like small stairs. **Why:** Smoothing is Off, chosen by you or by Automatic because the computer draws without a graphics card. **Fix:** choose **4×** in **Settings → Viewport → Smoothing**. If you do have a graphics card, a missing driver is the usual cause: install the one from its maker.
-- **Problem:** the view feels slow on an old laptop. **Fix:** try **Settings → Viewport → Smoothing → Off**; it lightens every frame.
+- **Problem:** the outlines of my shapes look jagged, like small stairs. **Why:** Smooth outlines is Off, chosen by you or by Automatic because the computer draws without a graphics card. **Fix:** choose **4×** in **Settings → Viewport → Smooth outlines**. If you do have a graphics card, a missing driver is the usual cause: install the one from its maker.
+- **Problem:** the view feels slow on an old laptop. **Fix:** try **Settings → Viewport → Smooth outlines → Off**; it lightens every frame.
 - **Tip:** Cavity shows up small mistakes: a stray edge, a polygon slightly out of line, or a crease where you expected a flat surface all catch a line.
 - **Problem:** Cavity draws lines across a smooth curve. **Why:** the curve is made of few polygons, so it really does turn at each edge. **Fix:** give the shape more sides, or switch Cavity off for that look.
 - **Tip:** to see how pieces of a scene sit together, tick **Soft corners** and look for a shape with no shade under it: it probably isn't touching the one below.
@@ -129,7 +129,7 @@ There is no key for them yet, so no key is taken from future tools. Ask if you'd
 - **Problem:** I can't see the edges in the Model mode any more. **Why:** Edges is off as standard, so shapes look clean. **Fix:** tick **Edges** in the bottom-left button's list.
 - **Problem:** the outline round a selected object shows only part of it. **Why:** the outline follows what you can see; something in front hides the rest. Orbit round, or tick **Edges** to see its edges in the accent colour.
 - **Problem:** the corner axes moved. **Why:** they now sit in the bottom-left corner, beside the look button, with the grid spacing just above. The top right is kept clear.
-- **Problem:** in Wireframe, a box drag selects things behind other things. **Why:** with selecting through on (the standard), the box catches everything inside its outline, front and back; that's the same in every look. See [Selecting](selecting.md).
+- **Problem:** in Wireframe, a box drag selects things behind other things. **Why:** with **Select only visible** off, the box catches everything inside its outline, front and back; that's the same in every look. See [Selecting](selecting.md).
 
 ## Related
 

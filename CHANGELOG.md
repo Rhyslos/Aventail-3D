@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Interface size** ([decision 0362](docs/decisions/0362-settings-faults-first.md)): text, buttons and panels larger or smaller, from 50% to 300%. It is the first setting in **Edit → Settings…**, and **Ctrl + Plus**, **Ctrl + Minus** and **Ctrl + 0** (back to 100%) change it from anywhere. The keys worked before, but nothing said so.
 - **Merge down keeps the look, or asks.** Merging a layer into one with a blend mode could change the picture without a word. Now the two are merged at once where one layer can look the same, also into a group; where it can't, a line says what will look different, with **Merge anyway** and **Cancel** ([decision 0358](docs/decisions/0358-merging-keeps-the-look.md)).
 - **A clean shape waiting to be laid** shows only on the object it lies on, not on every bare object beside it.
 - **Take any colour on any screen** (Windows): hold the eyedropper, drag to any spot, in any program and on any monitor, and let go. A patch shows the colour as you go; Esc takes none. A click on the eyedropper and `P` work as before ([decision 0359](docs/decisions/0359-colours-from-any-screen.md)).
@@ -60,6 +61,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Restore standard asks first, and can be undone** ([decision 0362](docs/decisions/0362-settings-faults-first.md)): **Undo restore** brings every setting back until the Settings window is closed.
+- **Clearer names:** Settings → Viewport → Smoothing is now **Smooth outlines**, its look Default is **Standard**, and Radial menu is **Tool menu**, as everywhere else. The two settings called Padding are **Space between pieces** (packing UVs) and **Space painted beyond pieces** (export).
+- **No axis is locked, and See it as the player will is off, when the app starts,** whatever was left on the day before.
+- **Steady frame rate: While painting** counts the Sculpt page too.
+- **Help → Try the small layout tabs** is gone; the choice is in Settings → Interface → Layouts.
 - **A big brush on a very detailed shape no longer slows the view.** On a ball of 200,000 triangles, its ring took about 140 ms of every frame; now it is worked out beside the rest.
 - **Unwrap History, in place of the Snapshots menu** (the texture painter's overhaul, milestone 5; decisions [0346](docs/decisions/0346-unwrap-history.md) and [0347](docs/decisions/0347-going-back-to-an-unwrap.md)):
   - **A version is kept by itself before each big change of the unwrap** (Unwrap, Pack, Straighten, a recipe and the like), with the painting as it looked then. It's called after what came next: *Before Pack*. The ten newest stay; **Keep this one** makes one stay until you delete it.
@@ -140,6 +146,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **One setting that couldn't be read no longer resets sixty others** ([decision 0362](docs/decisions/0362-settings-faults-first.md)). Only that one goes back to standard, and the status bar names it.
+- **Restore standard** left nine settings as they were: the paint tools' place and all eight display switches.
+- **The Keys window** shows the selection keys you have chosen, not always the standard ones.
+- **Ctrl and the plus key** on a German keyboard makes the interface larger, as on every other.
+- With the interface made larger, **the window couldn't be made small any more**: at 200% it could be larger than the screen. On a small window the project tabs lay over the last menus; now they have a row of their own. And the Coordinates band no longer grows tall.
+- The quad menu's tip in Settings said it is off as standard; it is on.
 - **Bevels end cleanly** ([decision 0360](docs/decisions/0360-bevels-end-cleanly.md)). Where a bevel ended on a flat side with edges running across it, thin triangles and a spike were left behind at every corner. Now those edges end on the bevel, and there is nothing to clean up. Bevels already in your projects keep their shape until you change one of their settings; the Live bevel modifier ends cleanly at once. Projects are saved in file format 126; older ones open as before.
 - **Welding a bevel's points no longer tears small holes** where a bevel is squeezed into a tight spot.
 - **No more false lines on painted models** ([decision 0334](docs/decisions/0334-paint-has-one-colour-everywhere.md)): a dark line round paint, and the material's colour along every UV seam, worse from further away. They were only in the views: the exported texture is clean.

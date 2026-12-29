@@ -172,7 +172,7 @@ fn a_kept_brush_remembers_the_pen_and_the_built_in_ones_leave_it_alone() {
 
 #[test]
 fn the_keys_window_lists_paint_modes_keys() {
-    let bindings = super::shortcuts::bindings();
+    let bindings = super::shortcuts::bindings(Default::default());
     let painting = |key: egui::Key| {
         bindings.iter().any(|b| {
             b.situation == super::shortcuts::Situation::Painting

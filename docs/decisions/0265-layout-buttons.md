@@ -1,6 +1,6 @@
 # 0265. Layout buttons on the menu bar, with the small tabs as a setting
 
-- **Status:** Accepted
+- **Status:** Accepted; the temporary Help entry went with [0362](0362-settings-faults-first.md)
 - **Date:** 2026-11-08
 
 ## Problem

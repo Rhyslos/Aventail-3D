@@ -364,7 +364,11 @@ fn settings_have_a_radial_menu_section_with_every_look_and_switch() {
     crate::theme::apply(&harness.ctx);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
     harness.run();
-    assert!(harness.query_by_label("Radial menu").is_some());
+    assert!(
+        harness
+            .query_by_label(crate::settings::TOOL_MENU_HEADING)
+            .is_some()
+    );
     for style in ToolMenuStyle::ALL {
         assert!(harness.query_by_label(style.name()).is_some(), "{style:?}");
     }
@@ -391,6 +395,8 @@ fn settings_have_a_radial_menu_section_with_every_look_and_switch() {
         }
     );
     harness.get_by_label("Restore standard").click();
+    harness.run();
+    harness.get_by_label("Restore all").click();
     harness.run();
     assert_eq!(
         harness.state().workbench.tool_menu_settings(),

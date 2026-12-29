@@ -40,7 +40,7 @@ No keys; ask if you'd like one.
 ## Tips and common problems
 
 - **Tip:** choose a picture with writing on it to see whether any piece is mirrored: the writing reads backwards there.
-- **Tip:** at **Mip level** 3 or 4, look at the gaps between pieces in the UV Editor. Where two pieces' colours run together, the texture can bleed across in a game: give the packing more room (raise **Padding** in the UV settings and pack again).
+- **Tip:** at **Mip level** 3 or 4, look at the gaps between pieces in the UV Editor. Where two pieces' colours run together, the texture can bleed across in a game: give the packing more room (raise **Space between pieces** in the UV settings and pack again).
 - **Problem:** the picture looks squashed on the model. **Why:** it isn't square, and a texture is always stretched over the whole square. **Fix:** make the picture square in your paint program first.
 - **Problem:** the exported layout is empty. **Why:** nothing with UVs was selected. **Fix:** select the objects first.
 - **Problem:** the picture is gone after reopening the app. **Why:** it's kept only while the app is open. **Fix:** choose it again.

@@ -471,7 +471,9 @@ fn texture_row(ui: &mut Ui, choice: &mut ExportChoice) {
                  wants), or beside an OBJ file and named in its materials",
             ));
         if choice.textures != TextureFormat::None {
-            ui.label(tr("Padding"));
+            // Its name is long: the two stay together on a line of their own.
+            ui.end_row();
+            ui.label(tr("Space painted beyond pieces"));
             ui.add(
                 NumberField::new(&mut choice.padding)
                     .range(0..=fileio::export::textures::MAX_PADDING)

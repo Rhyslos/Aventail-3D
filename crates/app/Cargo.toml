@@ -40,6 +40,8 @@ eframe.workspace = true
 serde_json.workspace = true
 # The settings file's lists, read item by item (decision 0320).
 serde.workspace = true
+# Its blocks, read value by value when one can't be read (decision 0362).
+ron.workspace = true
 
 [dev-dependencies]
 # Aims the camera in tests.

@@ -544,6 +544,8 @@ pub struct Workbench {
     coordinates_checked: Option<f32>,
     /// Coordinates' height last frame, to tell a drag from a resize.
     coordinates_last: Option<f32>,
+    /// The interface's scale when last drawn (decision 0362).
+    last_scale: Option<f32>,
     /// The window's size last frame.
     last_screen: Option<egui::Vec2>,
     mode: Mode,
@@ -796,6 +798,7 @@ impl Workbench {
             coordinates_fitted: false,
             coordinates_checked: None,
             coordinates_last: None,
+            last_scale: None,
             last_screen: None,
             mode: Mode::default(),
             document: Document::new(),
@@ -993,6 +996,7 @@ impl Workbench {
         // And they name the brush size keys as this keyboard prints them.
         crate::text::use_brackets(self.keyboard_layout().brackets());
         ui.input_mut(|i| crate::keyboard::read_brackets_by_place(&mut i.events));
+        self.interface_size_keys(ui.ctx());
         // The plain page (Paint's and Sculpt's, decision 0311) is calm: a
         // quiet slate accent whatever the chosen one, so highlights don't
         // fight the paint or the forms.
@@ -1088,7 +1092,12 @@ impl Workbench {
             held.give_back(ui.ctx());
         }
 
-        self.own_row_of_tabs(ui);
+        let narrow = self.narrow(ui.ctx());
+        if narrow {
+            self.narrow_row(ui);
+        } else {
+            self.own_row_of_tabs(ui);
+        }
         egui::Panel::top("menu_bar")
             .frame(theme::menu_bar_frame())
             .show(ui, |ui| {
@@ -1100,7 +1109,16 @@ impl Workbench {
                 }
                 egui::MenuBar::new()
                     .config(crate::dialog::menu_config())
-                    .ui(ui, |ui| self.menu_bar(ui, &mut actions, &mut requests));
+                    .ui(ui, |ui| {
+                        if narrow {
+                            // On two lines if need be, so none is cut off.
+                            ui.horizontal_wrapped(|ui| {
+                                self.menu_bar(ui, &mut actions, &mut requests);
+                            });
+                        } else {
+                            self.menu_bar(ui, &mut actions, &mut requests);
+                        }
+                    });
             });
         self.trust_bar(ui);
         let palette_state = PaletteState {
@@ -1752,7 +1770,8 @@ impl Workbench {
         // rhythm (vsync) then paces.
         let focused = ui.input(|i| i.focused);
         let steady = self.viewport.options().steady_frames;
-        if steady.keeps_drawing(self.attributes.painting, focused) {
+        let brushing = self.attributes.painting || self.mode == Mode::Sculpt;
+        if steady.keeps_drawing(brushing, focused) {
             ui.ctx().request_repaint();
         }
 
@@ -2267,6 +2286,8 @@ mod heavy_script_check;
 #[cfg(test)]
 mod heavy_sculpt_check;
 #[cfg(test)]
+mod interface_size_tests;
+#[cfg(test)]
 mod landing_tests;
 #[cfg(test)]
 mod lighting_tests;
@@ -2304,6 +2325,8 @@ mod scripting_tests;
 mod scripts_panel_tests;
 #[cfg(test)]
 mod select_tests;
+#[cfg(test)]
+mod settings_faults_tests;
 #[cfg(test)]
 mod settings_tests;
 #[cfg(test)]

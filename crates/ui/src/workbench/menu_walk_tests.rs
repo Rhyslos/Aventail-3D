@@ -342,9 +342,8 @@ fn every_menu_entry_is_found_by_the_search() {
     use crate::command_search::{SearchAction, matches};
     // Not commands: a list's own headings and values, found by the list
     // they are in; and the search itself.
-    const LEFT_OUT: [&str; 6] = [
+    const LEFT_OUT: [&str; 5] = [
         "Search for a command",
-        "Try the small layout tabs",
         "Loop and ring: double-click",
         "No rows yet",
         // What a project happens to have: a UV set, a material.
