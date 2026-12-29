@@ -4018,7 +4018,7 @@ Put a {} box between them
 Put copies only on the polygons selected now
 Put copies over the whole surface again
 Put every point back where it started, so the cage bends nothing
-Put every setting back to standard?
+Put every setting back?
 Put every setting in this window back as it was when the app was new. It asks first. The panel layout, the project's own units and your Custom look's colours are kept.
 Put in this group
 Put it away. Show has it again
