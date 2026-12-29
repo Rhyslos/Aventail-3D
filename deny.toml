@@ -13,15 +13,6 @@ yanked = "deny"
 # See docs/decisions/0008-window-and-panels.md.
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste: macro helper used only at compile time by egui_dock; no replacement upstream yet" },
-    { id = "RUSTSEC-2026-0192", reason = "ttf-parser: font reading inside winit's Linux window decorations; no replacement upstream yet" },
-    { id = "RUSTSEC-2026-0370", reason = "zvariant: Linux screen-reader support inside egui (accesskit, through zbus); unmaintained, not a vulnerability, no replacement upstream yet" },
-    { id = "RUSTSEC-2026-0371", reason = "zbus_names: as zvariant, Linux screen-reader support inside egui" },
-    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: as zvariant, Linux screen-reader support inside egui" },
-    # A real vulnerability, accepted by the project lead on 2026-12-27: the
-    # Windows app doesn't contain zbus (it only comes along when the code is
-    # built on Linux), and the cure, zbus 6, doesn't fit egui yet. Remove
-    # this as soon as egui's accesskit takes zbus 6.
-    { id = "RUSTSEC-2026-0724", reason = "zbus: Linux screen-reader support inside egui, never in the Windows app; a message with an unknown header field can cut a program off from D-Bus" },
 ]
 
 [licenses]
