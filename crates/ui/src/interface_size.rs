@@ -4,12 +4,14 @@
 //!
 //! egui could always scale the interface with `Ctrl + Plus`, `Minus` and
 //! `0`, and kept the scale in its own memory; nothing in the app said so.
-//! Now it is a setting like any other ([`crate::ViewOptions`]
-//! `interface_size`), those are its keys, and egui's own are off.
+//! Now it is a setting like any other (`settings::pages::interface::SIZE`),
+//! those are its keys, and egui's own are off.
 
 use crate::dialog;
 use crate::number_field::NumberField;
+use crate::settings::pages::interface::SIZE;
 use crate::text::tr;
+use config::Settings;
 use egui::{Context, Key, KeyboardShortcut, Modifiers, Ui};
 use std::ops::RangeInclusive;
 
@@ -64,7 +66,7 @@ impl Change {
 }
 
 /// `scale` (1 is as the system has it) as a size, within what it can be.
-pub fn from_scale(scale: f32) -> u32 {
+pub(crate) fn from_scale(scale: f32) -> u32 {
     if !scale.is_finite() {
         return STANDARD;
     }
@@ -76,6 +78,18 @@ pub fn from_scale(scale: f32) -> u32 {
 /// `size`, or the nearest one there is.
 pub fn within(size: u32) -> u32 {
     size.clamp(*RANGE.start(), *RANGE.end())
+}
+
+/// The size in `settings`.
+pub fn of(settings: &Settings) -> u32 {
+    settings.get(&SIZE)
+}
+
+/// `settings` with the size at `scale`, which an older version left with
+/// the drawing library (1 is as the system has it).
+pub fn taken_over(mut settings: Settings, scale: f32) -> Settings {
+    settings.set(&SIZE, from_scale(scale));
+    settings
 }
 
 /// Draws everything at `size` from the next frame on, and keeps egui from

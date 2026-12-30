@@ -1,6 +1,6 @@
 [package]
 name = "config"
-description = "App settings: preferences, hotkeys and their defaults"
+description = "App settings: what describes one, and what a person has chosen"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,9 @@ publish.workspace = true
 layer = 1
 
 [dependencies]
+serde.workspace = true
+# A setting's value as text (MIT or Apache-2.0).
+ron.workspace = true
 
 [lints]
 workspace = true

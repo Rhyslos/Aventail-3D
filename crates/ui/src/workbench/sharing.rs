@@ -30,24 +30,12 @@ impl Workbench {
     }
 
     /// Takes the shared things from `other`, the tab in use until now:
-    /// every setting and library, so a change made in one tab is in every
-    /// tab. The view options come along too, except whether edges are
-    /// drawn, which each tab's mode ticks for itself (decision 0220).
+    /// the settings whole (decision 0363) and every library, so a change
+    /// made in one tab is in every tab.
     pub(crate) fn take_shared_from(&mut self, other: &Workbench) {
-        let show_edges = self.viewport.options().show_edges;
-        *self.viewport.options_mut() = other.viewport.options();
-        self.viewport.options_mut().show_edges = show_edges;
-        self.accent = other.accent;
-        self.new_units = other.new_units;
-        if self.undo_memory != other.undo_memory {
-            self.set_undo_memory(other.undo_memory);
-        }
+        self.take_settings_from(other);
         self.file.recent = other.file.recent.clone();
-        self.autosaver.settings = other.autosaver.settings;
         self.autosave_folder = other.autosave_folder.clone();
-        self.tool_menu.settings = other.tool_menu.settings;
-        self.uv_settings = other.uv_settings;
-        self.exporting.remembered = other.exporting.remembered;
         self.saved_brushes = other.saved_brushes.clone();
         self.material.library = other.material.library.clone();
         self.material.library_graphs = other.material.library_graphs.clone();
@@ -59,9 +47,7 @@ impl Workbench {
         self.copied_objects = other.copied_objects.clone();
         self.material.clipboard = other.material.clipboard.clone();
         self.material.pieces_clipboard = other.material.pieces_clipboard.clone();
-        // What's set up for scripts, and the commands read so far
-        // (decision 0305).
-        self.scripts.settings = other.scripts.settings.clone();
+        // The scripts' commands read so far (decision 0305).
         self.scripts.registry = other.scripts.registry.clone();
     }
 

@@ -567,6 +567,11 @@ pub struct Workbench {
     undo_memory: UndoMemory,
     /// The Settings window.
     settings: SettingsWindow,
+    /// What the person chose, setting by setting (decision 0363).
+    chosen: config::Settings,
+    /// The settings in the parts' own structs when `chosen` last took
+    /// them in.
+    settings_last_kept: crate::InUse,
     /// Where the project is saved, whether it has unsaved changes, and
     /// the recent projects.
     file: ProjectFile,
@@ -810,6 +815,8 @@ impl Workbench {
             undo_memory: UndoMemory::default(),
             forgotten_told: false,
             settings: SettingsWindow::default(),
+            chosen: config::Settings::default(),
+            settings_last_kept: crate::InUse::default(),
             file: ProjectFile::default(),
             queued: Vec::new(),
             shape_picker: ShapePicker::default(),
@@ -1774,7 +1781,7 @@ impl Workbench {
         if steady.keeps_drawing(brushing, focused) {
             ui.ctx().request_repaint();
         }
-
+        self.keep_changed_settings();
         actions
     }
 
@@ -1906,6 +1913,7 @@ mod intents_tests;
 mod joining;
 #[cfg(test)]
 mod joining_tests;
+mod kept_settings;
 mod kit;
 #[cfg(test)]
 mod kit_tests;
@@ -2141,6 +2149,12 @@ mod uv_select_tests;
 mod uv_texture_tests;
 mod vertex_painting;
 pub use unwrapping::{UnwrapWay, UvSettings};
+#[cfg(test)]
+pub(crate) use {
+    auto_unwrap::AutoSteps,
+    player_view::PlayerChoice,
+    unwrapping::{PackQuality, SeamHiding},
+};
 #[cfg(test)]
 mod checking_tests;
 #[cfg(test)]

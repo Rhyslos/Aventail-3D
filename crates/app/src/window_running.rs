@@ -305,16 +305,8 @@ pub(super) fn settings_of(workbench: &Workbench) -> Values {
     eframe::set_value(storage, LIBRARY_GRAPHS_KEY, &workbench.graph_library());
     eframe::set_value(storage, RECIPES_KEY, &workbench.saved_recipes());
     eframe::set_value(storage, USED_COLOURS_KEY, &workbench.used_colours());
-    eframe::set_value(storage, VIEW_KEY, &workbench.view_options());
-    eframe::set_value(storage, ACCENT_KEY, &workbench.accent());
-    eframe::set_value(storage, UNITS_KEY, &workbench.new_project_units());
-    eframe::set_value(storage, UNDO_MEMORY_KEY, &workbench.undo_memory());
     eframe::set_value(storage, RECENT_KEY, &workbench.recent_projects());
-    eframe::set_value(storage, AUTOSAVE_KEY, &workbench.autosave_settings());
-    eframe::set_value(storage, TOOL_MENU_KEY, &workbench.tool_menu_settings());
-    eframe::set_value(storage, UV_SETTINGS_KEY, &workbench.uv_settings());
-    eframe::set_value(storage, EXPORT_KEY, &workbench.export_settings());
-    eframe::set_value(storage, SCRIPTS_KEY, &workbench.script_settings());
+    out.set_settings(&workbench.kept_settings());
     out
 }
 

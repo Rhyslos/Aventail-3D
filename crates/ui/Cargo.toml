@@ -38,6 +38,8 @@ uv.workspace = true
 matgraph.workspace = true
 # The shape canvas's drawings (layer 1).
 shapes.workspace = true
+# What describes a setting and what a person chose (layer 1, decision 0363).
+config.workspace = true
 # The language layer every text goes through (layer 0).
 words.workspace = true
 glam.workspace = true

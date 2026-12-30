@@ -17,7 +17,16 @@
 //! the file as the other left it ([`joined`]): lists of things the person
 //! made (brushes, boxes…) take what either added, and any other setting
 //! the last window to change it.
+//!
+//! Each of the app's settings is an entry of its own, `set.` and its id,
+//! and only those that aren't the standard are there
+//! ([decision 0363](../../../docs/decisions/0363-each-setting-on-its-own.md)),
+//! so two windows that change two of them both have their way. Before, they
+//! were in nine blocks. A file of that form is copied once, whole
+//! (`settings.json.form-1`), and its blocks stay in it, unread from then
+//! on: an older version started afterwards still has the settings it knew.
 
+use config::Settings;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
@@ -28,6 +37,13 @@ const FILE: &str = "settings.json";
 /// The most a settings file may hold: far more than a library of graphs
 /// with pictures in them.
 const MAX_BYTES: u64 = 512 << 20;
+/// What stands before a setting's id in the file.
+const SETTING: &str = "set.";
+/// The key that says which form the file has: without it, the first, where
+/// the settings were in blocks.
+const FORM: &str = "settings_form";
+/// The form this version writes.
+const FORM_NOW: &str = "2";
 /// The longest a window waits for another to finish writing.
 const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -53,6 +69,27 @@ impl eframe::Storage for Values {
     fn flush(&mut self) {}
 }
 
+impl Values {
+    /// The settings kept each on its own; `None` in a file from before they
+    /// were.
+    pub fn settings(&self) -> Option<Settings> {
+        self.0.contains_key(FORM).then(|| {
+            let entries = self.0.range(SETTING.to_string()..);
+            entries
+                .map_while(|(key, text)| Some((key.strip_prefix(SETTING)?, text.as_str())))
+                .collect()
+        })
+    }
+
+    /// Keeps `settings`, each on its own.
+    pub fn set_settings(&mut self, settings: &Settings) {
+        self.0.insert(FORM.into(), FORM_NOW.into());
+        for (id, text) in settings.texts() {
+            self.0.insert(format!("{SETTING}{id}"), text.into());
+        }
+    }
+}
+
 /// The items of a list setting's value, each as text; `None` if it isn't
 /// such a list.
 pub type Items = fn(&str) -> Option<Vec<String>>;
@@ -74,9 +111,9 @@ pub struct ListRule {
 pub struct Rules {
     /// The settings that are lists.
     pub lists: &'static [ListRule],
-    /// The keys whose value is worth a word when two windows changed it,
-    /// with its name in words (English: shown with `tr`).
-    pub told: &'static [(&'static str, &'static str)],
+    /// The name (English: shown with `tr`) of the setting with this id, for
+    /// saying that two windows changed it.
+    pub name: fn(&str) -> Option<&'static str>,
 }
 
 /// The items of a list of `T`, for [`ListRule::items`].
@@ -115,9 +152,10 @@ pub struct SettingsFile {
     /// The settings as this window last had them in the file: what differs
     /// from them is this window's own change.
     ours: Values,
-    /// Nothing is in the file yet (a first start, or a damaged file):
-    /// everything goes in.
-    everything: bool,
+    /// The file isn't as this window has it even before a change (a first
+    /// start, a damaged file, or one whose settings were in blocks): it is
+    /// written at the first chance.
+    unwritten: bool,
     /// The write under way, and what it writes.
     writing: Option<(JoinHandle<Written>, Values)>,
     /// A failed write has been told (once, until one works).
@@ -241,18 +279,27 @@ pub fn joined(
                 let before = read(was).unwrap_or_default();
                 let newest_first = list.is_some_and(|l| l.newest_first);
                 new = list_value(&joined_list(&before, &ours, &theirs, newest_first));
-            } else if let Some((_, name)) = rules.told.iter().find(|(k, _)| k == key) {
-                replaced.push(*name);
+            } else if let Some(name) = key.strip_prefix(SETTING).and_then(rules.name)
+                && !replaced.contains(&name)
+            {
+                replaced.push(name);
             }
         }
         out.0.insert(key.clone(), new);
     }
+    // What this window took out (a setting back to standard) goes, unless
+    // the other window chose something else meanwhile.
+    for (key, was) in &before.0 {
+        if !ours.0.contains_key(key) && theirs.0.get(key) == Some(was) {
+            out.0.remove(key);
+        }
+    }
     (out, replaced)
 }
 
-/// Puts this window's changes (from `before` to `ours`; all of `ours` with
-/// `everything`) into the file at `path`, whole or not at all.
-fn write(path: &Path, before: &Values, ours: &Values, everything: bool, rules: Rules) -> Written {
+/// Puts this window's changes (from `before` to `ours`; all of `ours` when
+/// there is no file) into the file at `path`, whole or not at all.
+fn write(path: &Path, mut before: Values, ours: &Values, rules: Rules) -> Written {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -269,10 +316,16 @@ fn write(path: &Path, before: &Values, ours: &Values, everything: bool, rules: R
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let there = read(path).ok().flatten();
-    let nothing = Values::default();
-    let base = if everything { &nothing } else { before };
+    let moving = there
+        .as_ref()
+        .is_some_and(|v| ours.0.contains_key(FORM) && !v.0.contains_key(FORM));
+    if moving {
+        // No window has moved the settings out of their blocks yet: all of
+        // them are news to the file.
+        before.0.retain(|key, _| !key.starts_with(SETTING));
+    }
     let (new, replaced) = match &there {
-        Some(theirs) => joined(base, ours, theirs, rules),
+        Some(theirs) => joined(&before, ours, theirs, rules),
         None => (ours.clone(), Vec::new()),
     };
     if there.as_ref() == Some(&new) {
@@ -282,6 +335,10 @@ fn write(path: &Path, before: &Values, ours: &Values, everything: bool, rules: R
     // one.
     if there.is_some() {
         let last = std::fs::read(path)?;
+        let first_form = beside(path, ".form-1");
+        if moving && !first_form.exists() {
+            fileio::project::safe_write(&first_form, &last)?;
+        }
         fileio::project::safe_write(&kept(path), &last)?;
     }
     fileio::project::safe_write(path, &serde_json::to_vec_pretty(&new.0)?)?;
@@ -296,14 +353,15 @@ fn write(path: &Path, before: &Values, ours: &Values, everything: bool, rules: R
 
 impl SettingsFile {
     /// The settings file in `folder`, whose settings this window starts
-    /// with as `ours` (what it made of those it read). `everything` when
-    /// there was no file to read them from.
-    pub fn start(folder: &Path, ours: Values, everything: bool, rules: Rules) -> Self {
+    /// with as `ours` (what it made of those it read). `unwritten` when they
+    /// weren't in the file like that: there was none, or its settings were
+    /// in blocks.
+    pub fn start(folder: &Path, ours: Values, unwritten: bool, rules: Rules) -> Self {
         Self {
             path: folder.join(FILE),
             rules,
             ours,
-            everything,
+            unwritten,
             writing: None,
             told: false,
         }
@@ -322,7 +380,7 @@ impl SettingsFile {
         match done {
             Ok(note) => {
                 self.ours = wrote;
-                self.everything = false;
+                self.unwritten = false;
                 self.told = false;
                 note
             }
@@ -342,12 +400,12 @@ impl SettingsFile {
     /// say.
     pub fn save(&mut self, now: Values) -> Option<String> {
         let note = self.collect(true);
-        if now == self.ours && !self.everything {
+        if now == self.ours && !self.unwritten {
             return note;
         }
         let (path, before) = (self.path.clone(), self.ours.clone());
-        let (everything, rules, ours) = (self.everything, self.rules, now.clone());
-        let job = std::thread::spawn(move || write(&path, &before, &ours, everything, rules));
+        let (rules, ours) = (self.rules, now.clone());
+        let job = std::thread::spawn(move || write(&path, before, &ours, rules));
         self.writing = Some((job, now));
         note
     }

@@ -16,7 +16,7 @@ const RULES: Rules = Rules {
             newest_first: true,
         },
     ],
-    told: &[("scripts", "scripts")],
+    name: |id| (id == "scripts").then_some("scripts"),
 };
 
 fn folder(name: &str) -> PathBuf {
@@ -157,7 +157,7 @@ fn two_windows_keep_each_others_brushes_and_settings() {
     let start = values(&[
         ("accent", "Blue"),
         ("brushes", &brushes(&["Ink", "Old"])),
-        ("scripts", "(a:1)"),
+        ("set.scripts", "(a:1)"),
         ("units", "Metres"),
     ]);
     save(&mut a, &start);
@@ -192,12 +192,12 @@ fn two_windows_keep_each_others_brushes_and_settings() {
     save(&mut b, &mine);
     assert_eq!(on_disk(&folder).0["recent"], "[\"/b\",\"/a\"]");
     // The same setting changed in both: the last one stays, and is said.
-    theirs.0.insert("scripts".into(), "(a:2)".into());
+    theirs.0.insert("set.scripts".into(), "(a:2)".into());
     save(&mut a, &theirs);
-    mine.0.insert("scripts".into(), "(a:3)".into());
+    mine.0.insert("set.scripts".into(), "(a:3)".into());
     let note = save(&mut b, &mine).unwrap();
     assert!(note.contains("(scripts)"), "{note}");
-    assert_eq!(on_disk(&folder).0["scripts"], "(a:3)");
+    assert_eq!(on_disk(&folder).0["set.scripts"], "(a:3)");
     let _ = std::fs::remove_dir_all(&folder);
 }
 

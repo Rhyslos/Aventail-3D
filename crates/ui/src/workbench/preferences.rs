@@ -3,6 +3,7 @@
 
 use super::Workbench;
 use crate::settings::Values;
+use crate::settings::pages::interface::SIZE;
 use crate::theme::Accent;
 use crate::undo_memory::UndoMemory;
 use crate::units::Units;
@@ -119,14 +120,13 @@ impl Workbench {
         if let Some(change) = crate::interface_size::asked_with_keys(ctx) {
             self.change_interface_size(change);
         }
-        crate::interface_size::apply(ctx, self.viewport.options().interface_size());
+        crate::interface_size::apply(ctx, self.setting(&SIZE));
     }
 
     /// Makes the interface larger or smaller, and says how large.
     pub(super) fn change_interface_size(&mut self, change: crate::interface_size::Change) {
-        let options = self.viewport.options_mut();
-        let size = change.of(options.interface_size());
-        options.interface_size = Some(size);
+        let size = change.of(self.setting(&SIZE));
+        self.change_setting(&SIZE, size);
         self.note = Some(if size == crate::interface_size::STANDARD {
             crate::trf!("Interface size: {}%, the standard.", size)
         } else {
@@ -141,9 +141,9 @@ impl Workbench {
             self.document.history_memory(),
             self.document.undo_steps() + self.document.redo_steps(),
         );
+        let size_shown = self.setting(&SIZE);
+        let mut interface_size = size_shown;
         let options = self.viewport.options_mut();
-        let mut interface_size = options.interface_size();
-        let size_shown = interface_size;
         let mut values = Values {
             accent: &mut self.accent,
             interface_size: &mut interface_size,
@@ -188,13 +188,16 @@ impl Workbench {
                 flat_from_dice: &mut options.flat_from_dice,
             },
         };
-        self.settings.show(ctx, &mut values);
-        if interface_size != size_shown {
-            options.interface_size = Some(interface_size);
-            ctx.request_repaint();
-        }
+        let asked = self.settings.show(ctx, &mut values);
         if undo_memory != self.undo_memory {
             self.set_undo_memory(undo_memory);
+        }
+        if interface_size != size_shown {
+            self.change_setting(&SIZE, interface_size);
+        }
+        self.restore_settings(asked);
+        if self.setting(&SIZE) != size_shown {
+            ctx.request_repaint();
         }
     }
 }
