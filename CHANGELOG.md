@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **A user guide everyone can use** ([decision 0366](docs/decisions/0366-a-guide-everyone-can-use.md)), from the accessibility review:
+  - **By keyboard:** links, search and Back now take the keyboard along, so `Tab` goes on from where you landed. The first `Tab` offers **Skip to the text**. The large picture and the contents on a narrow window keep the keyboard until you close them.
+  - **With a screen reader:** search tells how many places match and reads the one you choose. Headings are read as their own words. Tables have names, a picture's words are read once, and links say which part of a page they lead to.
+  - **One page at a time:** a new switch above the contents, for when the whole manual is too much at once.
+  - **Print page**, beside it, prints only the page you're reading. A guide in dark colours prints dark on white.
+  - **Easier to see:** faint words are stronger, small letters are larger, and the search field has a clear edge. Slanted letters are gone. Windows' contrast themes show what is chosen. Much enlarged, the bar at the top no longer covers half the page.
+  - **Less movement**, if you've asked Windows for it: the place you land on stays lit, without fading.
 - **A new Settings window** ([decision 0364](docs/decisions/0364-the-settings-window.md)), **Edit → Settings…** or `Ctrl + ,`:
   - **Search** every setting by its name, what it does, or another program's word for it, and change it right there. The command search (`Space`) finds settings too, and opens the window at the row.
   - **Pages in four groups**, with what people change most at the top of **General**, and what is seldom changed under **More**.
@@ -159,6 +166,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The manual:** three tables (two of material boxes, one of the Attributes panel) broke off halfway and showed their last rows as raw text. A link about sculpting's stamp led to the material box of that name. The longest paragraphs are split up or made into lists, and gizmo arrows are named by their axis or direction, not only by colour.
 - **Two open windows no longer undo each other's settings** ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md)). Changing High contrast in one and the grid in the other keeps both; before, one of the two was lost.
 - **Two security notices about `zbus` and `zvariant`** (RUSTSEC-2026-0740 and 0741) are mended by taking their newer versions, and so is the one accepted on 27 December (RUSTSEC-2026-0724). They are only part of the app when it is built on Linux.
 - **One setting that couldn't be read no longer resets sixty others** ([decision 0362](docs/decisions/0362-settings-faults-first.md)). Only that one goes back to standard, and the status bar names it.

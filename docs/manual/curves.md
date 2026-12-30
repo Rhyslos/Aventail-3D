@@ -61,7 +61,7 @@ Select the curve. In the [Attributes panel](attributes.md), under **Curve**, set
 
 The cross-section is laid flat on the plane it was drawn in and placed round its pivot (the middle of its points): what you saw in the front view, right is across the path and up is up. Move the cross-section's points and the sweep follows. Delete the cross-section curve and the sweep goes back to a circle (Ctrl + Z undoes both).
 
-**A lathe** spins the curve round one of its own axes, through its pivot: **Z** (up) as standard. Draw half the outline in the front view, starting on the axis (the green line through the middle) and going out and up; put the curve's pivot on the axis (Edit pivot, or draw its first and last points on the axis). Points on the axis close the surface there, like the bottom of a bottle.
+**A lathe** spins the curve round one of its own axes, through its pivot: **Z** (up) as standard. Draw half the outline in the front view, starting on the axis (**Z**, the green line standing upright in the middle) and going out and up; put the curve's pivot on the axis (Edit pivot, or draw its first and last points on the axis). Points on the axis close the surface there, like the bottom of a bottle.
 
 ### Editing a curve's points
 

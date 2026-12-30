@@ -18,6 +18,10 @@ pub(crate) struct PageIds {
     pub(crate) id: String,
     /// Each heading's GitHub anchor and its anchor in the guide.
     pub(crate) anchors: HashMap<String, String>,
+    /// Each heading's GitHub anchor and its words.
+    pub(crate) headings: HashMap<String, String>,
+    /// What the page is called: its title, and its name in the contents.
+    pub(crate) names: Vec<String>,
 }
 
 /// Everything links are resolved against, and what was found on the way.
@@ -51,6 +55,31 @@ impl Site<'_> {
             .and_then(|p| p.anchors.get(slug))
             .cloned()
             .unwrap_or_else(|| format!("{stem}-{slug}"))
+    }
+
+    /// What a link's `words` leave out, for a screen reader that reads
+    /// links one after another: the part of a page it leads to, when the
+    /// words are only the page's name, and that it leaves the guide.
+    pub(crate) fn more_words(
+        &self,
+        stem: &str,
+        dest: &str,
+        href: &str,
+        words: &str,
+    ) -> Option<String> {
+        if href.starts_with("http") {
+            let said = words.contains("online") || words.contains("://");
+            return (!said).then(|| " (online)".to_string());
+        }
+        let (path, fragment) = dest.split_once('#')?;
+        let page = match path.rsplit('/').next().unwrap_or_default() {
+            "" => stem,
+            file => file.strip_suffix(".md")?,
+        };
+        let page = self.pages.get(page)?;
+        let part = page.headings.get(fragment)?;
+        let same = |a: &str| a.to_lowercase() == words.trim().to_lowercase();
+        (page.names.iter().any(|n| same(n)) && !same(part)).then(|| format!(": {part}"))
     }
 
     /// Where a link written on page `stem` leads in the guide.

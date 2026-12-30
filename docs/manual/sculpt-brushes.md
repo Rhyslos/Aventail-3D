@@ -123,4 +123,4 @@ Key 9 picks the **Mask** brush, which holds parts still instead of moving them: 
 - [Sculpting](sculpting.md): Sculpt mode, Sculpt layers, the brush's settings
 - [Tool menu](tool-menu.md): the E ring
 - [Painting textures](painting-textures.md#painting-with-a-pen): the same pen and smoothing in Paint mode
-- [Concepts](concepts.md): [alpha](concepts.md#alpha), [stamp](concepts.md#stamp), [pen pressure](concepts.md#pen-pressure), [sculpting](concepts.md#sculpting), [brush strength and falloff](concepts.md#brush-strength-and-falloff), [plane under the brush](concepts.md#plane-under-the-brush)
+- [Concepts](concepts.md): [alpha](concepts.md#alpha), [stamp](concepts.md#sculpting-stamp), [pen pressure](concepts.md#pen-pressure), [sculpting](concepts.md#sculpting), [brush strength and falloff](concepts.md#brush-strength-and-falloff), [plane under the brush](concepts.md#plane-under-the-brush)

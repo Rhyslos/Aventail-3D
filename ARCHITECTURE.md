@@ -322,6 +322,8 @@ tools/gltf-check/godot-import.sh path/to/godot /tmp/glb
 
 The manual (`docs/manual`, Markdown) is the only source of the user guide shipped with the app ([decision 0297](docs/decisions/0297-html-user-guide.md)). `tools/user-guide` (a workspace program, not part of the app, so outside the layers) reads `SUMMARY.md` and every page with pulldown-cmark, works out every heading's GitHub anchor first, then draws each page, turning links into anchors in one page, pictures into figures copied to `pictures/`, keys into keyboard keys, and wraps them in the page (`guide.css`, `guide.js`: contents, search, theme, progress). It takes the app's name from `crates/app/src/branding.rs` (compiled in with `#[path]`) and the logo from `assets/logo.svg`; a test checks its dark colours are `crates/ui/src/theme.rs`'s. The release packaging (`installer/windows/build-setup.ps1`, the CI Build job's zips) writes it to `user-guide/` beside the program; `app::guide::installed` finds it at start and passes it to `ui` in `AppInfo::manual_file`, and Help → User manual opens it (`workbench::searching::manual_address`), the online manual when it is missing.
 
+It must work without a mouse and with a screen reader ([decision 0366](docs/decisions/0366-a-guide-everyone-can-use.md)). What the words need (heading levels, names of tables and pictures, what a link leaves out) is written into the page by the tool; where the keyboard goes is the script's. `tests/manual.rs` checks the first on the real manual, `tests/browser.rs` the second in Chrome, at two window sizes. The Documentation job requires the browser; elsewhere that test is left out when none is found.
+
 ## Decisions
 
 Why things are the way they are: see [docs/decisions](docs/decisions).

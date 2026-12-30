@@ -2,7 +2,7 @@
 //! contents, the welcome, the footer, and the look and behaviour
 //! (`guide.css`, `guide.js`).
 
-use crate::escape;
+use crate::{escape, short_name};
 
 /// The app's logo (decision 0171), shown in the top bar, the title and
 /// the browser tab.
@@ -87,7 +87,7 @@ pub(crate) fn page(parts: &Parts<'_>) -> String {
     ));
     for (text, href) in &elsewhere {
         html.push_str(&format!(
-            " <a href=\"{}\">{}</a>.",
+            " <a href=\"{}\">{}<span class=\"vh\"> (online)</span></a>.",
             escape(href),
             escape(text)
         ));
@@ -104,10 +104,7 @@ fn chapter_html(html: &mut String, chapter: &ChapterHtml) {
         escape(&chapter.title)
     ));
     for section in &chapter.sections {
-        let (name, about) = match section.summary.split_once(": ") {
-            Some((n, a)) => (n, Some(a)),
-            None => (section.summary.as_str(), None),
-        };
+        let (name, about) = short_name(&section.summary);
         html.push_str(&format!(
             "<li><a href=\"#{}\">{}</a>",
             escape(&section.id),
@@ -181,24 +178,29 @@ const HEAD: &str = r#"<!DOCTYPE html>
 const TOP: &str = r##"</style>
 </head>
 <body>
+<a class="skip" id="skip" href="#main">Skip to the text</a>
 <header class="top">
-  <button class="icon-button" id="toc-button" type="button" aria-controls="toc" aria-expanded="false" title="Contents">
+  <button class="icon-button" id="toc-button" type="button" aria-controls="toc" aria-expanded="false" aria-label="Contents" title="Contents">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
   </button>
-  <a class="brand" href="#welcome" title="To the top">
-    <span class="logo" role="img" aria-label="{name}"></span>
+  <a class="brand" href="#welcome" aria-label="{name} User manual: to the top" title="To the top">
+    <span class="logo" aria-hidden="true"></span>
     <span class="word">{name}</span> <small>User manual</small>
   </a>
-  <div class="crumb" id="crumb" aria-label="You are reading">
+  <nav class="crumb" id="crumb" aria-label="You are reading">
     <a class="chap" id="crumb-chapter" href="#welcome">Welcome</a>
     <span class="sep hidden" aria-hidden="true">›</span>
     <span class="sub" id="crumb-section"></span>
-  </div>
+  </nav>
   <div class="search" role="search">
     <svg class="glass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="guide-search" type="search" placeholder="Search the manual" autocomplete="off" spellcheck="false" aria-label="Search the manual" aria-controls="results" aria-expanded="false">
-    <span class="hint"><kbd>/</kbd><kbd>Ctrl K</kbd></span>
-    <div class="results" id="results" role="listbox" aria-label="Search results"></div>
+    <input id="guide-search" type="text" role="combobox" enterkeyhint="search" placeholder="Search the manual" autocomplete="off" spellcheck="false" aria-label="Search the manual" aria-autocomplete="list" aria-controls="results" aria-expanded="false" aria-keyshortcuts="Control+K">
+    <span class="hint" aria-hidden="true"><kbd>/</kbd><kbd>Ctrl K</kbd></span>
+    <div class="results" id="results-panel">
+      <div class="count" id="results-count"></div>
+      <div id="results" role="listbox" aria-label="Search results"></div>
+      <div class="keys-help" id="results-keys"><span><kbd>↑</kbd> <kbd>↓</kbd> choose</span><span><kbd>Enter</kbd> go there</span><span><kbd>Esc</kbd> clear</span></div>
+    </div>
   </div>
   <button class="icon-button" id="theme-button" type="button" data-mode="system" title="Theme: Auto (follows the system). Click for Light." aria-label="Theme: Auto (follows the system). Click for Light.">
     <svg class="i-system" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>
@@ -209,9 +211,11 @@ const TOP: &str = r##"</style>
   <div class="progress" id="progress" aria-hidden="true"></div>
 </header>
 <div class="page">
-<nav class="toc" id="toc" aria-label="Contents"><div class="toc-head"><span>Contents</span><span class="read" id="toc-read">0% read</span></div></nav>
+<nav class="toc" id="toc" aria-label="Contents"><div class="toc-head"><span>Contents</span><span class="read" id="toc-read">0% read</span><button class="icon-button" id="toc-close" type="button" aria-label="Close the contents">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+</button></div></nav>
 <div class="scrim" id="scrim"></div>
-<main id="main">
+<main id="main" tabindex="-1">
 <div class="guide">
 "##;
 
@@ -219,7 +223,8 @@ const TOP: &str = r##"</style>
 const FINDING: &str = "<p>Use the search box at the top (press <kbd>/</kbd> or \
 <kbd>Ctrl</kbd>+<kbd>K</kbd>) to find anything, or pick a chapter on the left. Every \
 heading has its own link: point at it and click the <strong>#</strong> beside it to copy \
-where it is.</p>\n";
+where it is. Two buttons above the contents show <strong>one page at a time</strong> and \
+<strong>print</strong> the page you are on.</p>\n";
 
 const TAIL: &str = r#"</div>
 </main>
@@ -228,13 +233,14 @@ const TAIL: &str = r#"</div>
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
   <span class="label">Top</span>
 </button>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Picture, large" aria-hidden="true">
+<div class="toast" id="toast" role="status"></div>
+<div class="heard" id="heard" role="status"></div>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Large picture" aria-hidden="true">
   <button class="icon-button" type="button" aria-label="Close">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
   </button>
   <img alt="">
-  <p></p>
+  <p aria-hidden="true"></p>
 </div>
 <script>
 {script}</script>

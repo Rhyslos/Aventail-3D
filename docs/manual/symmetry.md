@@ -32,11 +32,13 @@ Each object keeps its own mirror, saved with the project.
 
 Select the objects and choose **Apply mirror** in the Symmetry menu (the arrow beside the Symmetry button), or **Mesh → Shape and object → Apply mirror**, or press **Space** and type *apply mirror* ([command search](command-search.md)). It's greyed out until a selected object has symmetry on.
 
-Applying also bakes the object's edits into its shape, as [Bake into shape](objects.md#bake-into-shape) does: the result is a plain mesh, and its edit list starts empty. A shape cut by [booleans](booleans.md) is applied as you see it, cut, and its booleans are baked in the same way (the cutters are hidden). The cut is made before the mirror, so a hole cut in your half shows on both halves. It's one undo step: **Ctrl + Z** brings the mirror, the settings, the edits and the booleans back. [Modifiers](modifiers.md) come after the mirror, so they work on the whole, mirrored shape (a half that is open along the middle is closed once mirrored, so [Remesh](remesh.md) works on it); Apply mirror leaves them on, still live. **Bake into shape** on a shape with modifiers bakes the mirror in too.
+Applying also bakes the object's edits into its shape, as [Bake into shape](objects.md#bake-into-shape) does: the result is a plain mesh, and its edit list starts empty. A shape cut by [booleans](booleans.md) is applied as you see it, cut, and its booleans are baked in the same way (the cutters are hidden). The cut is made before the mirror, so a hole cut in your half shows on both halves.
+
+It's one undo step: **Ctrl + Z** brings the mirror, the settings, the edits and the booleans back. [Modifiers](modifiers.md) come after the mirror, so they work on the whole, mirrored shape (a half that is open along the middle is closed once mirrored, so [Remesh](remesh.md) works on it); Apply mirror leaves them on, still live. **Bake into shape** on a shape with modifiers bakes the mirror in too.
 
 ### Where the halves meet
 
-Points of your half that sit **on the mirror** join their mirrored copies, so the two halves become one closed surface with no seam. Points within the **Weld distance** of the mirror (0.1 cm as standard) count as on it. So when you model a half, keep its middle points on the mirror: in the Front view, the red line shows exactly where it is. If the mirror isn't where the shape's middle should be, move the object's pivot there with [Edit pivot](pivots.md): the mirror moves with the pivot.
+Points of your half that sit **on the mirror** join their mirrored copies, so the two halves become one closed surface with no seam. Points within the **Weld distance** of the mirror (0.1 cm as standard) count as on it. So when you model a half, keep its middle points on the mirror: in the Front view, the upright red line shows exactly where it is. If the mirror isn't where the shape's middle should be, move the object's pivot there with [Edit pivot](pivots.md): the mirror moves with the pivot.
 
 A point you move away from the mirror leaves it again: the weld is live, never fixed into the shape.
 
@@ -47,7 +49,7 @@ A point you move away from the mirror leaves it again: the weld is live, never f
 Click the small **arrow** just right of the Symmetry button for its settings. They change the selected objects' mirrors (one undo step while you work in the menu), and are kept for the next object you mirror.
 
 - **On**: the same as the button, for the selected objects.
-- **Apply mirror**: make the mirrored half part of the shape and switch symmetry off ([above](#apply-mirror)).
+- **Apply mirror**: make the mirrored half part of the shape and switch symmetry off (see [Apply mirror](#apply-mirror)).
 - **Mirror across X, Y, Z**: which of the **object's own** axes to mirror across. X mirrors left and right (the standard), Y front and back, Z top and bottom. Pick two for four quarters, three for eight.
 - **Move the mirror to X, Y, Z**: where the mirror stands, measured from the object's pivot along its own axes: at the pivot (0) unless you move it. Moving it moves the twin.
 - **Weld distance**: how close to the mirror points must be to join their copies. **0** keeps the halves apart.

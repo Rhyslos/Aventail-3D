@@ -42,7 +42,11 @@ Its shape is an ordinary shape inside the object, so you can also give it its ow
 
 ### What goes into the file
 
-With *Levels of detail* ticked, each object with levels goes out under its own name as before (the full shape, level 0), and each level beside it as a mesh of its own, its real shape (with its modifier changes, reduced or not, or as you modelled it), at the same pivot, named after it: `Rock_LOD1`, `Rock_LOD2`, `Rock_LOD3`. In a glTF file, each also carries its distances, in metres, as notes (glTF *extras*): `lod_begin` and `lod_end` (from how far, and up to how far; an end of 0 means no end), and the full shape carries `lod_begin` 0 and `lod_end` up to Level 1's distance. In an OBJ file the levels are just extra objects. A hand-made level's own shape never goes out as an object of its own: only as its level.
+With *Levels of detail* ticked, each object with levels goes out under its own name as before (the full shape, level 0), and each level beside it as a mesh of its own, its real shape (with its modifier changes, reduced or not, or as you modelled it), at the same pivot, named after it: `Rock_LOD1`, `Rock_LOD2`, `Rock_LOD3`.
+
+In a glTF file, each also carries its distances, in metres, as notes (glTF *extras*): `lod_begin` and `lod_end` (from how far, and up to how far; an end of 0 means no end), and the full shape carries `lod_begin` 0 and `lod_end` up to Level 1's distance.
+
+In an OBJ file the levels are just extra objects. A hand-made level's own shape never goes out as an object of its own: only as its level.
 
 In an export **for Godot** the levels are written **hidden**, so the imported scene shows the rock once, not four times on top of each other.
 

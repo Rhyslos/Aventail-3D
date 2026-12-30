@@ -99,7 +99,7 @@ fn a_group_with_only_outside_links_goes_to_the_footer() {
     let (_repo, guide) = good();
     assert!(!guide.html.contains("chapter-reference"));
     let footer = &guide.html[guide.html.find("<footer>").unwrap()..];
-    assert!(footer.contains("/blob/main/CHANGELOG.md\">What&#39;s new</a>"));
+    assert!(footer.contains("/blob/main/CHANGELOG.md\">What&#39;s new<span"));
 }
 
 #[test]
@@ -113,11 +113,17 @@ fn links_become_anchors_in_the_page() {
     let (_repo, guide) = good();
     let html = &guide.html;
     assert!(html.contains("<a href=\"#concepts\">the concepts</a>"));
-    assert!(html.contains("<a href=\"#bevel-settings\">Bevel</a>"));
+    assert!(
+        html.contains("<a href=\"#bevel-settings\">Bevel<span class=\"vh\">: Settings</span></a>")
+    );
     assert!(html.contains("<a href=\"#concepts-mesh-basics\">chamfer</a>"));
     assert!(html.contains("<a href=\"#bevel-settings\">below</a>"));
-    assert!(html.contains("<a href=\"https://example.com\">the web</a>"));
-    assert!(html.contains("/blob/main/docs/decisions/0001-x.md\">decision 1</a>"));
+    assert!(
+        html.contains("<a href=\"https://example.com\">the web<span class=\"vh\"> (online)</span>")
+    );
+    assert!(html.contains(
+        "/blob/main/docs/decisions/0001-x.md\">decision 1<span class=\"vh\"> (online)</span>"
+    ));
 }
 
 #[test]
@@ -132,7 +138,7 @@ fn pictures_become_figures_and_are_carried_along() {
     let (repo, guide) = good();
     assert!(guide.html.contains(
         "<figure><img loading=\"lazy\" src=\"pictures/cube.png\" width=\"4\" height=\"3\" \
-         alt=\"A bevelled cube\"><figcaption>A bevelled cube</figcaption></figure>"
+         alt=\"A bevelled cube\"><figcaption aria-hidden=\"true\">A bevelled cube</figcaption></figure>"
     ));
     assert_eq!(guide.pictures.len(), 1);
     let out = repo.root.join("out");
@@ -193,6 +199,80 @@ fn the_name_comes_from_branding() {
     assert!(guide.html.contains(branding::MANUAL_URL));
 }
 
+/// The page's own addresses can't be taken by a page of the manual.
+#[test]
+fn every_address_of_the_page_itself_is_reserved() {
+    let (_repo, guide) = good();
+    let html = &guide.html;
+    let main = html.find("<div class=\"guide\">").unwrap();
+    let after = html.rfind("</main>").unwrap();
+    let script = html.rfind("<script>").unwrap();
+    for part in [&html[..main], &html[after..script]] {
+        for piece in part.split(" id=\"").skip(1) {
+            let id = &piece[..piece.find('"').unwrap()];
+            assert!(RESERVED.contains(&id), "{id}");
+        }
+    }
+}
+
+fn with_concepts(text: &'static str) -> Repo {
+    let mut files = good_files();
+    set(&mut files, "docs/manual/concepts.md", text);
+    Repo::new(&files)
+}
+
+#[test]
+fn headings_go_down_one_level_at_a_time() {
+    let repo = with_concepts(
+        "# C\n\n### Straight to three\n\n##### And five\n\n## Mesh basics\n\n#### Four\n\n#### Four\n\n### Three\n",
+    );
+    let guide = repo.build().unwrap_or_else(|p| panic!("{p:#?}"));
+    let html = &guide.html;
+    assert!(html.contains("<h4 id=\"concepts-straight-to-three\">"));
+    assert!(html.contains("<h5 id=\"concepts-and-five\">"));
+    assert!(html.contains("<h4>Mesh basics</h4>"));
+    assert!(html.contains("<h5 id=\"concepts-four\">"));
+    assert!(html.contains("<h6 id=\"concepts-four-1\">"));
+    assert!(html.contains("<h5 id=\"concepts-three\">"));
+    // The welcome's comes straight after the guide's title.
+    assert!(html.contains("<h2 id=\"welcome-the-short-version\">"));
+}
+
+#[test]
+fn tables_are_named_by_where_they_stand() {
+    let repo = with_concepts(
+        "# C\n\n| a | b |\n|---|:-:|\n| 1 | <th> |\n\n## Mesh basics\n\n| a |\n|---|\n| 1 |\n\n| \"b\" |\n|---|\n| 1 |\n",
+    );
+    let guide = repo.build().unwrap_or_else(|p| panic!("{p:#?}"));
+    let html = &guide.html;
+    for name in ["C", "C: Mesh basics", "C: Mesh basics, table 2"] {
+        assert!(
+            html.contains(&format!(
+                "<div class=\"table-wrap\">\n<table aria-label=\"{name}\">"
+            )),
+            "{name}"
+        );
+    }
+    assert!(html.contains("<th scope=\"col\">a</th>"));
+    assert!(html.contains("<th scope=\"col\" style=\"text-align: center\">b</th>"));
+}
+
+#[test]
+fn a_long_description_is_named_by_its_beginning() {
+    let repo = with_concepts(
+        "# C\n\n![The file menu: New, Open and Save](../screenshots/cube.png)\n\n\
+         ![Menu: too short a start](../screenshots/cube.png)\n\n\
+         ![What is seen](../screenshots/cube.png \"The caption\")\n\n## Mesh basics\n",
+    );
+    let guide = repo.build().unwrap_or_else(|p| panic!("{p:#?}"));
+    let html = &guide.html;
+    assert!(html.contains(
+        "alt=\"The file menu\"><figcaption>The file menu: New, Open and Save</figcaption>"
+    ));
+    assert!(html.contains("alt=\"Menu: too short a start\"><figcaption aria-hidden"));
+    assert!(html.contains("alt=\"What is seen\"><figcaption>The caption</figcaption>"));
+}
+
 fn problems_with(change: impl FnOnce(&mut Vec<(&'static str, &'static [u8])>)) -> Vec<Problem> {
     let mut files = good_files();
     change(&mut files);
@@ -238,6 +318,20 @@ fn a_link_to_a_missing_heading_is_a_problem() {
     assert!(says(&p, "concepts.md", "#nope"), "{p:?}");
     let p = problems_with(|f| set(f, "docs/manual/concepts.md", "# C\n\n[x](#nope)\n"));
     assert!(says(&p, "concepts.md", "#nope"), "{p:?}");
+}
+
+#[test]
+fn a_place_named_twice_is_a_problem() {
+    let p = problems_with(|f| {
+        set(
+            f,
+            "docs/manual/concepts.md",
+            "# C\n\n<a id=\"stamp\"></a>One.\n\n<a id=\"stamp\"></a>Two.\n\n\
+             ## Mesh basics\n\n<a id=\"mesh-basics\"></a>Three.\n",
+        )
+    });
+    assert!(says(&p, "concepts.md", "`stamp`"), "{p:?}");
+    assert!(says(&p, "concepts.md", "`mesh-basics`"), "{p:?}");
 }
 
 #[test]
@@ -377,6 +471,225 @@ fn the_dark_colours_are_the_apps() {
     assert!(
         css.contains(&format!("--accent: {};", colours[0])),
         "light accent"
+    );
+}
+
+/// A colour of the stylesheet: red, green, blue from 0 to 255, and how
+/// solid it is.
+fn colour(value: &str) -> [f64; 4] {
+    if let Some(hex) = value.strip_prefix('#') {
+        let part = |i: usize| f64::from(u8::from_str_radix(&hex[i..i + 2], 16).unwrap());
+        return [part(0), part(2), part(4), 1.0];
+    }
+    let inside = value
+        .trim_start_matches("rgba(")
+        .trim_end_matches(')')
+        .split(',')
+        .map(|p| p.trim().parse().unwrap())
+        .collect::<Vec<f64>>();
+    inside.try_into().unwrap()
+}
+
+/// The colours of one look, in the order they are given.
+fn tokens(css: &str) -> std::collections::HashMap<&str, [f64; 4]> {
+    css.lines()
+        .filter_map(|l| l.trim().strip_suffix(';')?.split_once(": "))
+        .filter(|(name, value)| {
+            name.starts_with("--") && (value.starts_with('#') || value.starts_with("rgba("))
+        })
+        .map(|(name, value)| (name, colour(value)))
+        .collect()
+}
+
+fn over(top: [f64; 4], ground: [f64; 4]) -> [f64; 4] {
+    let mix = |i: usize| top[i] * top[3] + ground[i] * (1.0 - top[3]);
+    [mix(0), mix(1), mix(2), 1.0]
+}
+
+/// How far two colours stand apart, as WCAG 2.2 counts it (1 to 21).
+fn contrast(a: [f64; 4], b: [f64; 4]) -> f64 {
+    let light = |c: [f64; 4]| -> f64 {
+        let f = |v: f64| {
+            let v = v / 255.0;
+            if v <= 0.040_45 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+    };
+    let (a, b) = (light(a), light(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// Words can be read on every ground they stand on (4.5 to 1), and the
+/// edge of the search field and the focus's frame can be seen (3 to 1),
+/// in light and in dark.
+#[test]
+fn every_colour_can_be_read() {
+    let css = include_str!("guide.css");
+    let dark_auto = css.find("prefers-color-scheme: dark").unwrap();
+    let dark = css.find(":root[data-theme=\"dark\"]").unwrap();
+    let end = css.find(":root { --top").unwrap();
+    let looks = [
+        ("light", tokens(&css[..dark_auto])),
+        ("dark, as the system", tokens(&css[dark_auto..dark])),
+        ("dark", tokens(&css[dark..end])),
+    ];
+    assert_eq!(looks[1].1, looks[2].1, "the two darks are one");
+    let words: [(&str, &[&str]); 9] = [
+        (
+            "--text",
+            &[
+                "--bg",
+                "--surface",
+                "--panel",
+                "--note-bg",
+                "--tip-bg",
+                "--warn-bg",
+            ],
+        ),
+        (
+            "--text2",
+            &[
+                "--bg",
+                "--surface",
+                "--panel",
+                "--note-bg",
+                "--tip-bg",
+                "--warn-bg",
+            ],
+        ),
+        ("--muted", &["--bg", "--surface", "--panel"]),
+        ("--accent", &["--bg", "--surface"]),
+        (
+            "--accent-text",
+            &[
+                "--bg",
+                "--surface",
+                "--panel",
+                "--note-bg",
+                "--tip-bg",
+                "--warn-bg",
+            ],
+        ),
+        ("--note-edge", &["--note-bg"]),
+        ("--warn-text", &["--warn-bg"]),
+        ("--bg", &["--text"]),
+        ("--on-accent", &["--accent"]),
+    ];
+    let mut low = Vec::new();
+    for (look, t) in &looks {
+        let mut check = |what: String, a, b, need: f64| {
+            let c = contrast(a, b);
+            if c < need {
+                low.push(format!("{look}: {what} {c:.2}, needs {need}"));
+            }
+        };
+        for (name, grounds) in words {
+            for ground in grounds {
+                check(format!("{name} on {ground}"), t[name], t[ground], 4.5);
+            }
+        }
+        for ground in [
+            "--bg",
+            "--surface",
+            "--panel",
+            "--note-bg",
+            "--tip-bg",
+            "--warn-bg",
+        ] {
+            let marked = over(t["--mark"], t[ground]);
+            check(
+                format!("marked words on {ground}"),
+                t["--text"],
+                marked,
+                4.5,
+            );
+        }
+        // The chosen result and the numbers of steps, on the accent's tint.
+        for ground in ["--bg", "--surface"] {
+            let tint = over(t["--accent-soft"], t[ground]);
+            for name in ["--text", "--text2", "--muted", "--accent-text"] {
+                check(
+                    format!("{name} on the tint over {ground}"),
+                    t[name],
+                    tint,
+                    4.5,
+                );
+            }
+            let marked = over(t["--mark"], tint);
+            check(
+                format!("marked words on the tint over {ground}"),
+                t["--text"],
+                marked,
+                4.5,
+            );
+            check(
+                format!("the field's edge on {ground}"),
+                t["--field-edge"],
+                t[ground],
+                3.0,
+            );
+            check(
+                format!("the focus on {ground}"),
+                t["--accent"],
+                t[ground],
+                3.0,
+            );
+        }
+    }
+    assert!(low.is_empty(), "too faint:\n  {}", low.join("\n  "));
+    // Which colour goes where, for the words the sums above are about.
+    for rule in [
+        "mark { background: var(--mark); color: var(--text);",
+        ".tip a, .note a, .warn a { color: var(--accent-text); }",
+        ".tip::before { content: \"Tip\"; color: var(--accent-text); }",
+        ".search input::placeholder { color: var(--muted); opacity: 1; }",
+        "border: 1px solid var(--field-edge)",
+    ] {
+        assert!(css.contains(rule), "{rule}");
+    }
+    assert!(!css.contains("opacity: 0.4"), "words are never faded");
+}
+
+/// What the system asks for is heard: less movement, a contrast theme,
+/// larger letters in the browser, and paper is never printed dark.
+#[test]
+fn the_look_follows_what_the_system_asks() {
+    let css = include_str!("guide.css");
+    let part = |mark: &str| &css[css.find(mark).unwrap_or_else(|| panic!("no {mark}"))..];
+    let calm = part("@media (prefers-reduced-motion: reduce)");
+    assert!(
+        calm.contains(".landed { animation: none"),
+        "the place reached stays lit"
+    );
+    let forced = part("@media (forced-colors: active)");
+    for chosen in [
+        ".results a.result.selected",
+        "nav.toc a.current",
+        "nav.toc li.active > a",
+    ] {
+        assert!(forced.contains(chosen), "{chosen} has no line of its own");
+    }
+    assert!(css.contains("@media screen and (prefers-color-scheme: dark)"));
+    let sizes_in_dots = css.lines().filter(|l| {
+        l.split("font-size:")
+            .skip(1)
+            .any(|v| v.split(';').next().unwrap_or_default().contains("px"))
+    });
+    assert_eq!(sizes_in_dots.count(), 0, "sizes follow the browser's");
+    assert!(
+        !css.contains("outline: none; -webkit"),
+        "the search field shows the focus"
+    );
+    assert!(css.contains("em, i { font-style: normal;"));
+    let script = include_str!("guide.js");
+    assert_eq!(
+        script.matches("behavior: ").count(),
+        script.matches("behavior: calm()").count(),
+        "every glide asks first"
     );
 }
 

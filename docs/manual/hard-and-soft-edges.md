@@ -11,7 +11,7 @@ A shape is made of flat polygons, but it doesn't have to look faceted. Across a 
 - **Hard edges by angle:** to mark a whole object's edges at once from an angle, as a starting point to fix by hand.
 - **Show normals:** to check which way polygons face, and to spot [flipped](concepts.md#shading-and-normals) ones.
 
-**Most of the time you don't need to set anything.** Every new object is **smoothed by angle** (see [below](#smoothed-by-angle)), and marking an edge by hand takes care of the rest.
+**Most of the time you don't need to set anything.** Every new object is **smoothed by angle** (see [Smoothed by angle](#smoothed-by-angle)), and marking an edge by hand takes care of the rest.
 
 ## How to use it
 

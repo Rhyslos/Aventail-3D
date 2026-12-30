@@ -31,7 +31,7 @@ Big unique surfaces still get their own texture, [unwrapped](unwrapping.md) and 
    - lies the right way round, its long side along the row;
    - is scaled so its height fills the row exactly;
    - starts at the row's left end. Several pieces go one after another.
-4. **Slide it along the row** to pick the part of the trim you want: in the UV Editor press **W** and drag the **red arrow**, which moves it only sideways, so it stays on the row. **Flip left to right** (E over the UV Editor) turns a trim's pattern the other way.
+4. **Slide it along the row** to pick the part of the trim you want: in the UV Editor press **W** and drag the **red arrow** (pointing right), which moves it only sideways, so it stays on the row. **Flip left to right** (E over the UV Editor) turns a trim's pattern the other way.
 
 It's one undo step, saved with the project and recorded on the object's [edit list](edit-list.md), so it's made again if you change the shape before it.
 
@@ -71,7 +71,7 @@ The pixels are the project's texture size (**Texture** menu). Rows are kept as p
 | Action | Shortcut |
 |---|---|
 | Put on trim row | **UV → Lay out → Put on trim row** |
-| Slide along the row | **W** in the UV Editor, then drag the red arrow |
+| Slide along the row | **W** in the UV Editor, then drag the red arrow (pointing right) |
 | Undo | **Ctrl + Z** |
 
 No keys of their own; ask if you'd like some.
@@ -81,7 +81,7 @@ No keys of their own; ask if you'd like some.
 - **Problem:** Put on trim row says there are no rows. **Why:** the trim sheet has none yet. **Fix:** make them in the UV Editor's **Trim** menu.
 - **Problem:** after changing a row's height, strips already on it don't follow. **Why:** each strip remembers the band it was laid on, so changing the trim sheet never moves your work by surprise. **Fix:** select them and Put on trim row again.
 - **Problem:** a piece came out small and squarish on the row. **Why:** it's about as wide as it is tall (a cap, a square panel), so filling the row's height leaves it short. **Fix:** trim sheets suit long, thin strips. Give squarish pieces their own texture ([Unwrap](unwrapping.md) and Pack) instead.
-- **Problem:** Pack moved my trim strip. **Why:** it was moved off the row's edges (dragged up or down), so it no longer counts as on the trim sheet. **Fix:** Put on trim row again, and slide only with the red arrow.
+- **Problem:** Pack moved my trim strip. **Why:** it was moved off the row's edges (dragged up or down), so it no longer counts as on the trim sheet. **Fix:** Put on trim row again, and slide only with the red arrow (pointing right).
 - **Tip:** a bevel strip on a hard edge is the classic trim: bevel, select the strip's piece, put it on a "Panel edge" row.
 
 ## Related

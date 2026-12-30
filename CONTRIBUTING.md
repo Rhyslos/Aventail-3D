@@ -25,6 +25,7 @@ cargo fmt --all                 # format
 cargo doc --workspace --no-deps --open                  # read the API docs
 cargo run -p user-guide -- --check                     # check the manual makes a good user guide
 cargo run -p user-guide -- target/user-guide           # build it, then open target/user-guide/index.html
+cargo test -p user-guide                               # its tests; the one in a browser needs Chrome (GUIDE_BROWSER names another)
 ```
 
 Optional, matching CI: `cargo install cargo-deny` and run `cargo deny check`.
