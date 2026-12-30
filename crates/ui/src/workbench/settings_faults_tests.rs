@@ -3,10 +3,11 @@
 //! traps are off at the start, Sculpt draws steadily, the Keys window has
 //! the selection keys in use, and four names are clearer.
 
-use super::tests::{State, fresh, info};
+use super::tests::{State, fresh, harness_for, info};
 use super::*;
 use crate::selecting::SelectKeys;
-use crate::settings::restoring::{Kept, RESTORE, RESTORE_ALL, Restoring, UNDO_RESTORE};
+use crate::settings::held::tests::all_chosen;
+use crate::settings::restoring::{RESTORE, RESTORE_ALL, UNDO_RESTORE};
 use crate::viewport::{LookChoice, SceneLook, SteadyFrames};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -18,35 +19,19 @@ fn click(harness: &mut Harness<'static, State>, name: &str) {
     harness.run_steps(4);
 }
 
-/// The settings window, open, with every setting changed (as if `Kept` had
-/// been restored from).
+/// The settings window, open, with every setting changed.
 fn all_changed() -> Harness<'static, State> {
-    let mut harness = fresh();
+    let workbench = Workbench::new(info(), None).with_kept_settings(all_chosen());
+    let mut harness = harness_for(workbench);
     crate::theme::apply(&harness.ctx);
-    let settings = &mut harness.state_mut().workbench.settings;
-    settings.open = true;
-    settings.restoring = Restoring::Done(Box::new(Kept::all_changed()));
-    harness.run();
-    click(&mut harness, UNDO_RESTORE);
+    harness.state_mut().workbench.settings.open = true;
+    harness.run_steps(4);
     harness
 }
 
-/// All the window's settings, as the app would save them.
-fn saved(harness: &Harness<'static, State>) -> String {
-    let bench = &harness.state().workbench;
-    let scripts = bench.script_settings();
-    format!(
-        "{:?}",
-        (
-            bench.view_options(),
-            bench.accent(),
-            bench.new_project_units(),
-            bench.undo_memory(),
-            bench.autosave_settings(),
-            bench.tool_menu_settings(),
-            (scripts.time_seconds, scripts.memory_mb),
-        )
-    )
+/// All the settings, as the app would save them.
+fn saved(harness: &Harness<'static, State>) -> config::Settings {
+    harness.state().workbench.kept_settings()
 }
 
 fn restore(harness: &mut Harness<'static, State>) {
@@ -61,14 +46,21 @@ fn restore_standard_restores_every_setting_there_is() {
     let changed = harness.state().workbench.view_options();
     assert!(changed.paint_tools_left && changed.soft_corners && changed.flat_from_dice);
     restore(&mut harness);
-    let mut standard = fresh();
-    // Two things aren't put back, as its tip says: one's own look's
-    // colours. (The project's units and the panels aren't settings.)
-    let options = standard.state_mut().workbench.viewport.options_mut();
-    options.custom_look = changed.custom_look;
-    options.interface_size = Some(100);
-    options.steady_frames = SteadyFrames::default();
-    assert_eq!(saved(&harness), saved(&standard));
+    // What isn't in the window stays: one's own look's colours, and what
+    // is remembered elsewhere. (The project's units and the panels aren't
+    // settings.)
+    let now = harness.state().workbench.view_options();
+    assert_eq!(now.custom_look, changed.custom_look);
+    assert_eq!(now.player, changed.player);
+    let left = |held: &&dyn crate::settings::held::Held| {
+        held.in_window() && saved(&harness).texts().any(|(id, _)| id == held.id())
+    };
+    let left: Vec<_> = crate::settings::held::all().filter(left).collect();
+    assert!(
+        left.is_empty(),
+        "{:?}",
+        left.iter().map(|h| h.id()).collect::<Vec<_>>()
+    );
     assert_eq!(harness.ctx.zoom_factor(), 1.0);
 }
 

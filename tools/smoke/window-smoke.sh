@@ -252,10 +252,12 @@ kill -0 "$PID" 2>/dev/null && fail "the app did not quit"
 wait "$PID" || fail "the app exited with an error"
 
 # 7. The panel layout and the grid choice were saved for next time.
-SAVED="$(grep -rl "panel_layout" "$TEST_HOME" 2>/dev/null | head -1 || true)"
-[ -n "$SAVED" ] || fail "the panel layout was not saved"
+#    (settings.json.bak beside it is the one before.)
+SAVED="$(find "$TEST_HOME" -name settings.json 2>/dev/null | head -1 || true)"
+[ -n "$SAVED" ] || fail "no settings file was made"
+grep -q "panel_layout" "$SAVED" || fail "the panel layout was not saved"
 echo "Layout saved in: ${SAVED#"$TEST_HOME"/}"
-grep -q "grid_detail:TenCentimetres" "$SAVED" || fail "the grid detail choice was not saved"
+grep -q '"set.viewport.grid": "TenCentimetres"' "$SAVED" || fail "the grid detail choice was not saved"
 echo "Grid detail choice saved."
 
 # 7b. Backups: the run made its own session folder for backup copies, and

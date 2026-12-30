@@ -4,14 +4,15 @@
 use super::tests::{State, fresh, harness_for, info};
 use super::*;
 use crate::interface_size::*;
-use crate::settings::{SETTINGS_TITLE, SettingsWindow};
+use crate::settings::pages::interface::SIZE;
+use crate::settings::{InUse, SETTINGS_TITLE, SettingsWindow, settings_in};
 use egui::KeyboardShortcut;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
 fn size(harness: &Harness<'static, State>) -> u32 {
-    harness.state().workbench.view_options().interface_size()
+    harness.state().workbench.setting(&SIZE)
 }
 
 fn press(harness: &mut Harness<'static, State>, keys: KeyboardShortcut) {
@@ -59,8 +60,12 @@ fn a_scale_kept_by_an_older_version_is_taken_over() {
     }
     assert_eq!(from_scale(-3.0), 50);
     // And one from a damaged file is brought within what it can be.
-    let read: ViewOptions = ron::from_str("(interface_size:Some(4000000000))").unwrap();
-    assert_eq!(read.at_start().interface_size(), 300);
+    let view: ViewOptions = ron::from_str("(interface_size:Some(4000000000))").unwrap();
+    let read = settings_in(InUse {
+        view,
+        ..InUse::default()
+    });
+    assert_eq!(read.get(&SIZE), 300);
 }
 
 #[test]
@@ -176,11 +181,8 @@ fn the_command_search_and_the_keys_window_have_it() {
 
 #[test]
 fn every_page_of_settings_can_be_used_at_200_on_a_small_window() {
-    let options = ViewOptions {
-        interface_size: Some(200),
-        ..ViewOptions::default()
-    };
-    let workbench = Workbench::new(info(), None).with_view_options(options);
+    let mut workbench = Workbench::new(info(), None);
+    workbench.change_setting(&SIZE, 200);
     let mut harness = harness_for(workbench);
     crate::theme::apply(&harness.ctx);
     harness.run();

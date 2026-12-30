@@ -6,7 +6,12 @@
 //! in Attributes, the navigation picker in the viewport's corner, the grid
 //! button); they show the same values here.
 
+#[macro_use]
+pub(crate) mod held;
+pub(crate) mod pages;
 pub(crate) mod restoring;
+
+pub use held::{InUse, name_to_tell, settings_in, unreadable};
 
 use crate::autosave::{AutosaveSettings, COPIES, MINUTES};
 use crate::dialog::{self, Dialog};
@@ -21,6 +26,7 @@ use crate::undo_memory::{UndoMemory, format_bytes};
 use crate::units::Units;
 use crate::viewport::GridDetail;
 use egui::{Key, KeyboardShortcut, Modifiers, RichText, Ui, vec2};
+use restoring::Asked;
 use tools::{NavigationSettings, Scheme};
 
 /// Opens the Settings window.
@@ -177,9 +183,13 @@ impl SettingsWindow {
     /// Draws the window, if open (decision 0087): the sections in a side
     /// list, Restore standard and Done in the footer. Changes apply at
     /// once.
-    pub(crate) fn show(&mut self, ctx: &egui::Context, values: &mut Values<'_>) {
+    ///
+    /// Returns what was asked of Restore standard, which goes beyond the
+    /// `values` drawn.
+    pub(crate) fn show(&mut self, ctx: &egui::Context, values: &mut Values<'_>) -> Asked {
+        let mut asked = Asked::Nothing;
         if !self.open {
-            return;
+            return asked;
         }
         let sections: Vec<dialog::Section<'_, Section>> = Section::ALL
             .into_iter()
@@ -207,7 +217,7 @@ impl SettingsWindow {
                 });
                 d.footer_with(
                     |ui| {
-                        restoring.show(ui, values);
+                        asked = restoring.show(ui);
                     },
                     |ui| {
                         if dialog::main_button(ui, tr("Done"))
@@ -225,6 +235,7 @@ impl SettingsWindow {
             self.open = false;
             self.restoring = restoring::Restoring::No;
         }
+        asked
     }
 }
 

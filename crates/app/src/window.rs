@@ -12,6 +12,7 @@ use crate::settings_blocks;
 use crate::settings_file::{self, ListRule, Rules, SettingsFile, Values, items_of};
 use crate::tabs::{AllTabParts, TabParts};
 use crate::updates;
+use config::Settings;
 use eframe::egui;
 use render::Trouble;
 use std::cell::RefCell;
@@ -19,7 +20,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use ui::{AppInfo, DockState, Panel, SceneTabs, TabId, ViewOptions, ViewportRenderer, Workbench};
+use ui::{
+    AppInfo, DockState, InUse, Panel, SceneTabs, TabId, ViewOptions, ViewportRenderer, Workbench,
+};
 use words::{tr, trf};
 
 #[path = "window_lost.rs"]
@@ -52,28 +55,21 @@ const LIBRARY_GRAPHS_KEY: &str = "library_graphs";
 const RECIPES_KEY: &str = "unwrap recipes";
 /// The colours painted with lately (decision 0213).
 const USED_COLOURS_KEY: &str = "used_colours";
-/// Key under which the viewport's display choices (such as grid detail)
-/// are remembered between sessions.
-const VIEW_KEY: &str = "view_options";
-/// Key under which the accent colour is remembered between sessions.
-const ACCENT_KEY: &str = "accent";
-/// Key under which the choice of metres or centimetres is remembered.
-const UNITS_KEY: &str = "units";
-/// Key under which the undo memory limit is remembered.
-const UNDO_MEMORY_KEY: &str = "undo_memory";
 /// Key under which the recently used projects are remembered.
 const RECENT_KEY: &str = "recent_projects";
-/// Key under which the backup (autosave) settings are remembered.
-const AUTOSAVE_KEY: &str = "autosave";
-/// Key under which the tool menu's look (radial or list) is remembered.
-const TOOL_MENU_KEY: &str = "tool_menu";
-/// Where the UV tools' settings are kept.
-const UV_SETTINGS_KEY: &str = "uv_tools";
-/// Where the last export's settings are kept (decision 0122).
-const EXPORT_KEY: &str = "export_settings";
-/// What's set up for scripts: limits, the palette, keys, scripts turned
-/// off and settings as last used (decision 0305).
-const SCRIPTS_KEY: &str = "scripts";
+/// The nine blocks the settings were in before each was on its own
+/// (decision 0363): only read, to take over what they hold.
+mod blocks {
+    pub(super) const VIEW: &str = "view_options";
+    pub(super) const ACCENT: &str = "accent";
+    pub(super) const UNITS: &str = "units";
+    pub(super) const UNDO_MEMORY: &str = "undo_memory";
+    pub(super) const AUTOSAVE: &str = "autosave";
+    pub(super) const TOOL_MENU: &str = "tool_menu";
+    pub(super) const UV: &str = "uv_tools";
+    pub(super) const EXPORT: &str = "export_settings";
+    pub(super) const SCRIPTS: &str = "scripts";
+}
 /// What the settings file does when two windows share it
 /// ([`crate::settings_file`]).
 const SETTINGS_RULES: Rules = Rules {
@@ -104,14 +100,7 @@ const SETTINGS_RULES: Rules = Rules {
             newest_first: true,
         },
     ],
-    told: &[
-        (SCRIPTS_KEY, words::text!("scripts")),
-        (AUTOSAVE_KEY, words::text!("backup copies")),
-        (UNDO_MEMORY_KEY, words::text!("undo memory")),
-        (UNITS_KEY, words::text!("units")),
-        (TOOL_MENU_KEY, words::text!("tool menu")),
-        (ACCENT_KEY, words::text!("accent colour")),
-    ],
+    name: ui::name_to_tell,
 };
 /// Window size on first launch, in logical pixels.
 const FIRST_SIZE: [f32; 2] = [1440.0, 900.0];
@@ -179,16 +168,9 @@ struct Remembered {
     library_graphs: Vec<String>,
     recipes: Vec<ui::AppRecipe>,
     used_colours: Vec<[u8; 3]>,
-    view: ViewOptions,
-    accent: ui::theme::Accent,
-    units: ui::Units,
     recent: Vec<PathBuf>,
-    undo_memory: ui::UndoMemory,
-    autosave: ui::AutosaveSettings,
-    tool_menu: ui::ToolMenuSettings,
-    uv: ui::UvSettings,
-    export: ui::ExportSettings,
-    scripts: ui::ScriptSettings,
+    /// The app's own settings (decision 0363).
+    settings: Settings,
 }
 
 /// Reads settings from where they are kept, noting what can't be read.
@@ -209,15 +191,60 @@ impl Reader<'_> {
             .extend(read.lost.into_iter().map(|place| (name, place)));
         read.value
     }
+
+    /// The app's settings from the blocks they were in (see [`blocks`]).
+    fn settings_in_blocks(&mut self, scale: f32) -> Settings {
+        let view: ViewOptions = self.get(blocks::VIEW, "").unwrap_or_default();
+        let had_size = view.legacy_interface_size.is_some();
+        let settings = ui::settings_in(InUse {
+            view,
+            accent: self
+                .get(blocks::ACCENT, tr("accent colour"))
+                .unwrap_or_default(),
+            new_units: self.get(blocks::UNITS, tr("units")).unwrap_or_default(),
+            undo_memory: self
+                .get(blocks::UNDO_MEMORY, tr("undo memory"))
+                .unwrap_or_default(),
+            autosave: self
+                .get(blocks::AUTOSAVE, tr("backup copies"))
+                .unwrap_or_default(),
+            tool_menu: self
+                .get(blocks::TOOL_MENU, tr("tool menu"))
+                .unwrap_or_default(),
+            uv: self.get(blocks::UV, tr("UV settings")).unwrap_or_default(),
+            export: self.get(blocks::EXPORT, tr("export")).unwrap_or_default(),
+            scripts: self.get(blocks::SCRIPTS, tr("scripts")).unwrap_or_default(),
+        });
+        if had_size {
+            settings
+        } else {
+            ui::interface_size::taken_over(settings, scale)
+        }
+    }
 }
 
 impl Remembered {
-    /// The settings in `storage`, or the standard ones, and what to say if
-    /// some couldn't be read.
-    fn read(storage: Option<&dyn eframe::Storage>) -> (Self, Option<String>) {
+    /// What `storage` holds, or the standard, and what to say if some
+    /// couldn't be read. `settings` are the app's own if they are kept each
+    /// on its own already; else they are read from the blocks they were in.
+    /// `scale` is the interface's as the drawing library remembered it,
+    /// before its size was a setting (decision 0362).
+    fn read(
+        storage: Option<&dyn eframe::Storage>,
+        settings: Option<Settings>,
+        scale: f32,
+    ) -> (Self, Option<String>) {
         let mut from = Reader {
             storage,
             lost: Vec::new(),
+        };
+        let settings = match settings {
+            Some(settings) => {
+                let lost = ui::unreadable(&settings).into_iter();
+                from.lost.extend(lost.map(|name| (tr(name), String::new())));
+                settings
+            }
+            None => from.settings_in_blocks(scale),
         };
         let panels = tr("panel layout");
         let read = Self {
@@ -237,26 +264,10 @@ impl Remembered {
             used_colours: from
                 .get(USED_COLOURS_KEY, tr("used colours"))
                 .unwrap_or_default(),
-            view: from.get(VIEW_KEY, "").unwrap_or_default(),
-            accent: from
-                .get(ACCENT_KEY, tr("accent colour"))
-                .unwrap_or_default(),
-            units: from.get(UNITS_KEY, tr("units")).unwrap_or_default(),
             recent: from
                 .get(RECENT_KEY, tr("recent projects"))
                 .unwrap_or_default(),
-            undo_memory: from
-                .get(UNDO_MEMORY_KEY, tr("undo memory"))
-                .unwrap_or_default(),
-            autosave: from
-                .get(AUTOSAVE_KEY, tr("backup copies"))
-                .unwrap_or_default(),
-            tool_menu: from.get(TOOL_MENU_KEY, tr("tool menu")).unwrap_or_default(),
-            uv: from
-                .get(UV_SETTINGS_KEY, tr("UV settings"))
-                .unwrap_or_default(),
-            export: from.get(EXPORT_KEY, tr("export")).unwrap_or_default(),
-            scripts: from.get(SCRIPTS_KEY, tr("scripts")).unwrap_or_default(),
+            settings,
         };
         let note = settings_blocks::note(&from.lost);
         (read, note)
@@ -310,8 +321,9 @@ pub(crate) fn steps(open: Option<PathBuf>) -> Vec<Step> {
 /// The app while it starts: what is done so far.
 struct Starting {
     info: AppInfo,
-    /// Whether there was a settings file to read.
-    had_settings: bool,
+    /// Whether the settings file isn't yet as this version writes it: there
+    /// was none, or its settings were in blocks.
+    unwritten: bool,
     /// What to say about the settings file, if it was damaged.
     settings_note: Option<String>,
     remembered: Option<Remembered>,
@@ -360,16 +372,8 @@ impl Starting {
                     .with_graph_library(r.library_graphs)
                     .with_saved_recipes(r.recipes)
                     .with_used_colours(r.used_colours)
-                    .with_view_options(r.view)
-                    .with_accent(r.accent)
-                    .with_units(r.units)
-                    .with_undo_memory(r.undo_memory)
                     .with_recent_projects(r.recent)
-                    .with_autosave(r.autosave)
-                    .with_tool_menu(r.tool_menu)
-                    .with_uv_settings(r.uv)
-                    .with_export_settings(r.export)
-                    .with_script_settings(r.scripts);
+                    .with_kept_settings(r.settings);
                 // The Keys window draws the keyboard that goes with the
                 // system language, until one is picked there.
                 workbench.set_system_language(&sys_locale::get_locale().unwrap_or_default());
@@ -425,7 +429,7 @@ impl Starting {
         let mut tabs = SceneTabs::new(workbench);
         let settings = eframe::storage_dir(branding::APP_ID).map(|folder| {
             let ours = running::settings_of(tabs.active());
-            SettingsFile::start(&folder, ours, !self.had_settings, SETTINGS_RULES)
+            SettingsFile::start(&folder, ours, self.unwritten, SETTINGS_RULES)
         });
         if let Some(note) = self.settings_note.take() {
             tabs.active_mut().set_note(note);
@@ -686,25 +690,21 @@ fn start(
     let opened = eframe::storage_dir(branding::APP_ID)
         .map(|folder| settings_file::open(&folder))
         .unwrap_or_default();
-    let had_settings = opened.values.is_some();
+    let settings = opened.values.as_ref().and_then(Values::settings);
+    let unwritten = settings.is_none();
+    let scale = cc.egui_ctx.zoom_factor();
     // Before the settings had a file of their own, eframe kept them.
-    let (mut remembered, lost) = match &opened.values {
-        Some(values) => Remembered::read(Some(values)),
-        None => Remembered::read(cc.storage),
+    let (remembered, lost) = match &opened.values {
+        Some(values) => Remembered::read(Some(values), settings, scale),
+        None => Remembered::read(cc.storage, None, scale),
     };
     let notes: Vec<String> = opened.note.into_iter().chain(lost).collect();
-    // Before the interface's size was a setting, only the drawing library
-    // remembered it (decision 0362): that size is taken over, once.
-    let size = remembered
-        .view
-        .interface_size
-        .unwrap_or_else(|| ui::interface_size::from_scale(cc.egui_ctx.zoom_factor()));
-    remembered.view.interface_size = Some(size);
+    let size = ui::interface_size::of(&remembered.settings);
     ui::interface_size::apply(&cc.egui_ctx, size);
-    let accent = remembered.accent;
+    let accent = InUse::of(&remembered.settings).accent;
     let starting = Starting {
         info,
-        had_settings,
+        unwritten,
         settings_note: (!notes.is_empty()).then(|| notes.join(" ")),
         remembered: Some(remembered),
         accent,
@@ -792,20 +792,20 @@ mod tests {
             .with_used_colours(vec![[1, 2, 3]])
             .with_accent(ui::theme::Accent::Slate);
         let values = running::settings_of(&bench);
-        assert_eq!(values.0.len(), 20, "every key is one of its own");
-        let (read, note) = Remembered::read(Some(&values));
+        // Eleven keys of their own, the file's form, and the one setting
+        // that isn't the standard.
+        assert_eq!(values.0.len(), 11 + 1 + 1);
+        let (read, note) = Remembered::read(Some(&values), values.settings(), 1.0);
         assert_eq!(note, None);
         assert_eq!(read.recent, bench.recent_projects());
         assert_eq!(read.used_colours, [[1, 2, 3]]);
-        assert_eq!(read.accent, bench.accent());
+        assert_eq!(read.settings, bench.kept_settings());
+        assert_eq!(InUse::of(&read.settings).accent, bench.accent());
         assert!(read.layout.is_some() && read.sculpt_layout.is_some());
         // The lists two windows share can be read item by item.
         for list in SETTINGS_RULES.lists {
             let value = &values.0[list.key];
             assert!((list.items)(value).is_some(), "{}: {value}", list.key);
-        }
-        for (key, _) in SETTINGS_RULES.told {
-            assert!(values.0.contains_key(*key), "{key}");
         }
     }
 
@@ -844,35 +844,33 @@ mod tests {
     }
 
     #[test]
-    fn the_layout_key_does_not_name_the_app() {
-        assert!(!LAYOUT_KEY.contains(branding::APP_ID));
-        assert!(!VIEW_KEY.contains(branding::APP_ID));
-        assert!(!ACCENT_KEY.contains(branding::APP_ID));
-        assert_ne!(LAYOUT_KEY, VIEW_KEY);
-        assert!(!UV_LAYOUT_KEY.contains(branding::APP_ID));
-        assert_ne!(LAYOUT_KEY, UV_LAYOUT_KEY);
-        assert_ne!(PAINT_LAYOUT_KEY, UV_LAYOUT_KEY);
-        assert_ne!(PAINT_LAYOUT_KEY, LAYOUT_KEY);
-        assert_ne!(MATERIAL_LAYOUT_KEY, PAINT_LAYOUT_KEY);
-        assert_ne!(MATERIAL_LAYOUT_KEY, LAYOUT_KEY);
-        assert_ne!(MATERIAL_LAYOUT_KEY, UV_LAYOUT_KEY);
-        assert!(!BRUSHES_KEY.contains(branding::APP_ID));
-        assert!(!OWN_BOXES_KEY.contains(branding::APP_ID));
-        assert_ne!(OWN_BOXES_KEY, BRUSHES_KEY);
-        assert!(!LIBRARY_GRAPHS_KEY.contains(branding::APP_ID));
-        assert_ne!(LIBRARY_GRAPHS_KEY, OWN_BOXES_KEY);
-        assert!(!USED_COLOURS_KEY.contains(branding::APP_ID));
-        assert_ne!(VIEW_KEY, ACCENT_KEY);
-        assert!(!RECENT_KEY.contains(branding::APP_ID));
-        assert!(!AUTOSAVE_KEY.contains(branding::APP_ID));
-        assert_ne!(AUTOSAVE_KEY, UNDO_MEMORY_KEY);
-        assert!(!TOOL_MENU_KEY.contains(branding::APP_ID));
-        assert_ne!(TOOL_MENU_KEY, AUTOSAVE_KEY);
-        assert!(!UV_SETTINGS_KEY.contains(branding::APP_ID));
-        assert_ne!(UV_SETTINGS_KEY, UV_LAYOUT_KEY);
-        assert!(!EXPORT_KEY.contains(branding::APP_ID));
-        assert_ne!(EXPORT_KEY, UV_SETTINGS_KEY);
-        assert!(!SCRIPTS_KEY.contains(branding::APP_ID));
-        assert_ne!(SCRIPTS_KEY, EXPORT_KEY);
+    fn the_keys_differ_and_do_not_name_the_app() {
+        // A rename of the app must not lose anyone's settings.
+        let keys = [
+            LAYOUT_KEY,
+            UV_LAYOUT_KEY,
+            PAINT_LAYOUT_KEY,
+            MATERIAL_LAYOUT_KEY,
+            SCULPT_LAYOUT_KEY,
+            BRUSHES_KEY,
+            OWN_BOXES_KEY,
+            LIBRARY_GRAPHS_KEY,
+            RECIPES_KEY,
+            USED_COLOURS_KEY,
+            RECENT_KEY,
+            blocks::VIEW,
+            blocks::ACCENT,
+            blocks::UNITS,
+            blocks::UNDO_MEMORY,
+            blocks::AUTOSAVE,
+            blocks::TOOL_MENU,
+            blocks::UV,
+            blocks::EXPORT,
+            blocks::SCRIPTS,
+        ];
+        for (at, key) in keys.iter().enumerate() {
+            assert!(!key.contains(branding::APP_ID), "{key}");
+            assert!(!keys[..at].contains(key), "{key}");
+        }
     }
 }

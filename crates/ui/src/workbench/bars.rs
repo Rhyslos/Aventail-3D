@@ -457,7 +457,7 @@ impl Workbench {
     /// their own, rather than lying over the last menus (decision 0362).
     /// Never at 100%, where the window can't get that narrow.
     pub(super) fn narrow(&self, ctx: &egui::Context) -> bool {
-        self.viewport.options().interface_size() > crate::interface_size::STANDARD
+        self.setting(&crate::settings::pages::interface::SIZE) > crate::interface_size::STANDARD
             && ctx.content_rect().width() < MENU_BAR_ROOM
     }
 

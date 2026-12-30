@@ -4,13 +4,13 @@ Asked for by the project lead on 27 December 2026: find out what other 3D progra
 
 The study found 534 settings in other programs and 64 candidates of the app's own: **123 are there, 375 are to be added** (about 325 settings, as some rows make one better setting), **100 are left out** with a reason. Every one of them, with its standard value and its round, is in [the list](settings-overhaul-list.md).
 
-**Where it is:** round 1 is built ([decision 0362](../decisions/0362-settings-faults-first.md)). Rounds 2 to 7 come next, then other work may go between.
+**Where it is:** rounds 1 and 2 are built (decisions [0362](../decisions/0362-settings-faults-first.md) and [0363](../decisions/0363-each-setting-on-its-own.md)). Rounds 3 to 7 come next, then other work may go between.
 
 ## Rules for every round
 
 1. **An untouched app looks and behaves as before.** A new setting's standard is today's behaviour. Only faults change anything by themselves, and the pull request names each.
 2. **Each setting has one name, one place, a sentence that says what it does, and its standard value.** One meaning for each word in the whole app.
-3. **From round 2 on a setting is described once,** in `crates/config`, and everything else follows from that: the window, saving, restoring, sharing between tabs, search, the manual's table and the tests.
+3. **From round 2 on a setting is described once,** in `crates/ui/src/settings/pages`, and everything else follows from that: the window, saving, restoring, sharing between tabs, search, the manual's table and the tests.
 4. **Everything can be taken back:** one setting, a page, or all.
 5. **Never lose what someone set.** A value that can't be read costs only itself. Old files keep opening, and older versions keep what they don't know.
 6. **Easy to see and use counts first:** size, contrast, keyboard alone, and small screens (960 × 600, and 200%).
@@ -24,7 +24,7 @@ One pull request each, each useful by itself. Rounds 1 to 16 are the overhaul; 1
 | | Round | What is in it |
 |---|---|---|
 | [x] | **1. The faults first** | An unreadable value costs only itself. Restore standard restores all, asks, and can be undone. **Interface size** with `Ctrl + Plus`, `Minus`, `0`. No locked axes or player view at the start. Sculpt draws steadily too. The Keys window shows the selection keys in use. Clearer names. The temporary Help entry goes. The manual put right |
-| [ ] | **2. Each setting on its own** | Settings described once in `config`, each saved by itself, only what was changed. Two windows never undo each other's. Today's file moved over. Nothing new to be seen |
+| [x] | **2. Each setting on its own** | Settings described once, each saved by itself, only what was changed. Two windows never undo each other's. Today's file moved over. Nothing new to be seen |
 | [ ] | **3. The window** | Search, what has been changed, going back at every level, Undo, rare settings under More, moving and resizing, keyboard, 17 pages in four groups, command search opens a setting |
 | [ ] | **4. Size, help, bars and menus** | Text size, rows, buttons, tips, less movement, status bar, menus, visible focus, "Keep this?". Every page and panel checked from 75 to 200% |
 | [ ] | **5. Moving the view, clicks and drags** | Your own mouse buttons, speeds, the wheel, how near counts, coming round at the edge |
@@ -55,9 +55,16 @@ One pull request each, each useful by itself. Rounds 1 to 16 are the overhaul; 1
 - Two more came up while trying 200% on a small window, and are mended: the tabs lay over the last menus, and the Coordinates band grew tall and stayed so after going back to 100%.
 - For round 4: under some 750 points of width (200% on a 1366 × 768 screen) the row of tools at the top is cut at its right end: Symmetry and the search button are out of reach there, though not in the menus and with `Space`. At 200% on the smallest window (960 × 600) the dice and the buttons in the view lie over each other.
 
+### What the second round built, for the next
+
+- **To add a setting:** the steps are at the top of `ui/src/settings/pages.rs`. **Interface size** is the first of the new kind, kept in the settings alone (`own!`); the other 50 of the window have a place in an older struct as well (`at!`, `flipped!`).
+- **Simpler than the list's part 4**, whose reasons are in [decision 0363](../decisions/0363-each-setting-on-its-own.md): real types in place of words, and one struct in place of a list of changes.
+- **Round 3 adds to a description** what the new window shows: the sentence, the section, words to search by, whether it is under More. The texts are in `ui/src/settings.rs` today. It also gives a description to what is only `remembered!` and is to be in the window.
+- **Round 3 can draw a row from the settings alone:** `Workbench::kept_settings` gives them all, and `change_setting` puts one everywhere. The struct of borrowed values the window has now (`settings::Values`) can then go.
+- Restore standard keeps one's own look's colours because they are `remembered!`; described, they would be restored too.
+
 ### What each later round must be tested with
 
-- **2:** today's kept file, value by value; two windows changing, restoring and closing in every order; an older version started afterwards; a full disk.
 - **3:** a walk through the window by keyboard alone; low and small windows; every tip read through.
 - **4:** every interface size with every text size, on every page and window: nothing cut, nothing over another.
 - **5:** every button, key and tool against each other for clashes; two screens of different scales.

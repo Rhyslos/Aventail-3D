@@ -894,13 +894,8 @@ fn a_large_interface_on_a_small_window_cuts_nothing_off_the_menu_bar() {
     // At 200% the tabs used to lie over the last menus (decision 0362).
     let mut harness = harness();
     let one_row = tab(&harness, "Untitled").rect().center().y;
-    let options = harness
-        .state_mut()
-        .tabs
-        .active_mut()
-        .viewport_mut()
-        .options_mut();
-    options.interface_size = Some(200);
+    let bench = harness.state_mut().tabs.active_mut();
+    bench.change_setting(&crate::settings::pages::interface::SIZE, 200);
     harness.run_steps(6);
     // 1366 x 768, and the smallest window there is, 960 x 600, in points
     // of this size.
@@ -925,13 +920,8 @@ fn a_large_interface_on_a_small_window_cuts_nothing_off_the_menu_bar() {
         }
     }
     // Back at 100%, all is on one row again.
-    let options = harness
-        .state_mut()
-        .tabs
-        .active_mut()
-        .viewport_mut()
-        .options_mut();
-    options.interface_size = Some(100);
+    let bench = harness.state_mut().tabs.active_mut();
+    bench.change_setting(&crate::settings::pages::interface::SIZE, 100);
     harness.run_steps(6);
     harness.set_size(egui::vec2(1280.0, 800.0));
     harness.run_steps(6);

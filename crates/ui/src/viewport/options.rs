@@ -335,7 +335,6 @@ impl ViewOptions {
             self.grid_detail = GridDetail::TenCentimetres;
             self.legacy_fine_grid = false;
         }
-        self.interface_size = self.interface_size.map(crate::interface_size::within);
         self
     }
 
@@ -350,12 +349,6 @@ impl ViewOptions {
             player_view: false,
             ..self.migrated()
         }
-    }
-
-    /// How large the interface is, in per cent.
-    pub fn interface_size(&self) -> u32 {
-        self.interface_size
-            .unwrap_or(crate::interface_size::STANDARD)
     }
 }
 
@@ -477,11 +470,7 @@ impl SteadyFrames {
 /// How smooth the edges of what the views draw are (Settings → Viewport →
 /// Smooth outlines; [decision 0316](../../../../docs/decisions/0316-viewport-overhaul-plan.md)):
 /// how many samples each pixel is drawn from.
-///
-/// Saved with the view options. A value this version doesn't know (one a
-/// newer version wrote, or a mistyped one) reads as Automatic, so the
-/// other options beside it are kept.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Smoothing {
     /// 4×, except where the computer draws without a graphics card, which
     /// 4× would slow down many times over (the standard).
@@ -491,25 +480,6 @@ pub enum Smoothing {
     Four,
     /// One: the least work. Lines and dots still smooth themselves.
     Off,
-}
-
-impl<'de> Deserialize<'de> for Smoothing {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        /// What the setting is saved as.
-        #[derive(Deserialize)]
-        #[serde(rename = "Smoothing")]
-        enum Saved {
-            Four,
-            Off,
-            #[serde(other)]
-            Automatic,
-        }
-        Ok(match Saved::deserialize(deserializer)? {
-            Saved::Four => Self::Four,
-            Saved::Off => Self::Off,
-            Saved::Automatic => Self::Automatic,
-        })
-    }
 }
 
 impl Smoothing {
@@ -837,10 +807,10 @@ pub struct ViewOptions {
     /// modes (decision 0175): off (standard), the mode stays and a click on
     /// a shape selects it; on, the app goes back to the Model mode.
     pub leave_element_modes_when_empty: bool,
-    /// How large the interface is, in per cent (Settings → Interface →
-    /// Interface size; decision 0362). `None` until the app has started
-    /// once with the setting: the scale kept before then is taken over.
-    pub interface_size: Option<u32>,
+    /// How large the interface was, in per cent, in settings saved before
+    /// each was on its own (decision 0363); read so that it carries over.
+    #[serde(rename = "interface_size", skip_serializing)]
+    pub legacy_interface_size: Option<u32>,
     /// When the app keeps drawing at the screen's pace (decision 0231):
     /// while painting and sculpting, as standard.
     pub steady_frames: SteadyFrames,
@@ -910,7 +880,7 @@ impl Default for ViewOptions {
             check_for_updates: true,
             skipped_update: None,
             leave_element_modes_when_empty: false,
-            interface_size: None,
+            legacy_interface_size: None,
             steady_frames: SteadyFrames::default(),
             smoothing: Smoothing::default(),
             look: super::LookChoice::default(),
