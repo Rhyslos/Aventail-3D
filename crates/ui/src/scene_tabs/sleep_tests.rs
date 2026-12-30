@@ -293,36 +293,22 @@ fn closing_a_sleeping_tab_with_changes_asks_first() {
     assert!(harness.state().tabs.active().has_unsaved_changes());
 }
 
-/// Picks `choice` in Settings' Tabs sleep list.
-fn choose_sleep(harness: &mut H, choice: &str) {
-    let label = crate::settings::TABS_SLEEP;
-    harness
-        .get_by_label_contains(&format!("{label}: "))
-        .scroll_to_me();
-    harness.run();
-    harness.get_by_label_contains(&format!("{label}: ")).click();
-    harness.run();
-    harness.get_by_label(choice).click();
-    harness.run();
-}
-
 #[test]
 fn settings_choose_when_tabs_sleep() {
+    use crate::settings::window::tests::{choose, everything_back, page};
     let mut harness = harness();
     let keys = crate::SETTINGS_SHORTCUT;
     harness.key_press_modifiers(keys.modifiers, keys.logical_key);
     harness.run();
-    choose_sleep(&mut harness, "Straight away");
+    page(&mut harness, "Speed and memory");
+    choose(&mut harness, "Tabs sleep", "Straight away");
     let options = harness.state().tabs.active().view_options();
     assert_eq!(options.tab_sleep, TabSleep::StraightAway);
     // Shared by every tab: a new tab has the choice too.
-    choose_sleep(&mut harness, "After 30 minutes");
+    choose(&mut harness, "Tabs sleep", "After 30 minutes");
     let options = harness.state().tabs.active().view_options();
     assert_eq!(options.tab_sleep, TabSleep::After30Minutes);
-    harness.get_by_label("Restore standard").click();
-    harness.run();
-    harness.get_by_label("Restore all").click();
-    harness.run();
+    everything_back(&mut harness);
     let options = harness.state().tabs.active().view_options();
     assert_eq!(options.tab_sleep, TabSleep::After2Minutes);
     harness

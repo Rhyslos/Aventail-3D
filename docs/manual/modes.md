@@ -18,13 +18,13 @@ In these modes you can see a shape's points and edges, see which one is under th
 
 ## How to use it
 
-1. **Select the shape** you want to work on, in the viewport or the Objects panel. The modes only show the parts of *selected* objects, so other shapes stay out of the way. You can select several. **In the Points, Edges or Polygons mode with nothing selected**, just click a shape in the viewport: it's selected and you carry on in that mode, picking its points, edges or polygons. (If you'd rather go back to the Model mode whenever nothing is selected, switch on **Settings → Viewport → Selecting → Back to the Model mode when nothing is selected**.)
+1. **Select the shape** you want to work on, in the viewport or the Objects panel. The modes only show the parts of *selected* objects, so other shapes stay out of the way. You can select several. **In the Points, Edges or Polygons mode with nothing selected**, just click a shape in the viewport: it's selected and you carry on in that mode, picking its points, edges or polygons. (If you'd rather go back to the Model mode whenever nothing is selected, switch on **Settings → Selecting and snapping → Back to the Model mode when nothing is selected**.)
 2. **Press `1`, `2` or `3`** for Points, Edges or Polygons mode. You can also click the mode's button on the left palette, or use the **Modes** menu. The button turns red to show the active mode.
 3. **Move the mouse over the shape.**
    - In **Points** mode, every point shows as a small white dot. The one nearest the mouse turns light red and grows.
    - In **Edges** mode, every edge is drawn as a thin white line. The one nearest the mouse turns light red and thick.
    - In **Polygons** mode, the face under the mouse is tinted light red, with an outline.
-   Selected ones are drawn in the full accent red, larger and thicker than anything else and on top of it, so you can tell them apart from the one under the mouse and they never hide behind seams or hard edges. If they're still hard to see, switch on **High contrast** in **Edit → Settings… → Interface**: a larger selection with a dark rim ([Settings](settings.md)).
+   Selected ones are drawn in the full accent red, larger and thicker than anything else and on top of it, so you can tell them apart from the one under the mouse and they never hide behind seams or hard edges. If they're still hard to see, switch on **High contrast** in **Edit → Settings… → Colours and sizes**: a larger selection with a dark rim ([Settings](settings.md)).
    The status bar names what's under the mouse, for example *Under the mouse: point 4 of Cube*.
 4. **Click, drag or double-click to select** points, edges or polygons: see [Selecting](selecting.md).
 5. **Press the same key again** (or pick Model) to go back to working on whole objects.

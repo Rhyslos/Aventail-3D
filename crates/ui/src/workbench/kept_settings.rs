@@ -4,7 +4,7 @@
 
 use super::Workbench;
 use crate::settings::held::{self, InUse};
-use crate::settings::restoring::{Asked, Restoring};
+use crate::settings::pages::uvs::{HISTORY_KEPT, HISTORY_ON};
 use crate::viewport::ViewOptions;
 use config::{Setting, Settings, Value};
 
@@ -21,6 +21,7 @@ impl Workbench {
     pub fn with_kept_settings(mut self, settings: Settings) -> Self {
         let new = InUse::of(&settings);
         self.chosen = settings;
+        self.attributes.projection.shown = new.picture_shown;
         self.with_view_options(new.view)
             .with_accent(new.accent)
             .with_units(new.new_units)
@@ -45,7 +46,7 @@ impl Workbench {
     }
 
     /// Makes the settings `settings`, everywhere.
-    fn use_settings(&mut self, settings: Settings) {
+    pub(super) fn use_settings(&mut self, settings: Settings) {
         let mut new = self.settings_in_use();
         held::put(&settings, &mut new);
         self.chosen = settings;
@@ -60,6 +61,12 @@ impl Workbench {
             held::take(&mut self.chosen, &now);
             self.settings_last_kept = now;
         }
+        // The Unwrap History list says how many it keeps.
+        self.uv_editor.history_mut().kept_most = if self.setting(&HISTORY_ON) {
+            self.setting(&HISTORY_KEPT) as usize
+        } else {
+            0
+        };
     }
 
     /// The settings of `other`, the tab in use until now. Whether edges are
@@ -70,22 +77,9 @@ impl Workbench {
         self.chosen = other.kept_settings();
         self.put_in_use(other.settings_in_use());
         self.viewport.options_mut().show_edges = show_edges;
-    }
-
-    /// Does what was asked of Restore standard in the Settings window.
-    pub(super) fn restore_settings(&mut self, asked: Asked) {
-        let now = self.kept_settings();
-        match asked {
-            Asked::Nothing => {}
-            Asked::Restore => {
-                let standard = held::window_settings_from(&Settings::default(), now.clone());
-                self.use_settings(standard);
-                self.settings.restoring = Restoring::Done(now);
-            }
-            Asked::BringBack(before) => {
-                self.use_settings(held::window_settings_from(&before, now));
-            }
-        }
+        // The Settings window is one for the app: open there, it is open
+        // here, as it was.
+        self.settings = other.settings.clone();
     }
 
     /// The structs, as the workbench has them now.
@@ -100,6 +94,7 @@ impl Workbench {
             uv: self.uv_settings,
             export: self.exporting.remembered,
             scripts: self.scripts.settings.clone(),
+            picture_shown: self.attributes.projection.shown,
         }
     }
 
@@ -124,8 +119,12 @@ impl Workbench {
         self.autosaver.settings = new.autosave;
         self.tool_menu.settings = new.tool_menu;
         self.uv_settings = new.uv;
-        self.exporting.remembered = new.export;
+        if self.exporting.remembered != new.export {
+            self.exporting.remembered = new.export;
+            self.exporting.choice = new.export.choice();
+        }
         self.scripts.settings = new.scripts;
+        self.attributes.projection.shown = new.picture_shown;
     }
 }
 

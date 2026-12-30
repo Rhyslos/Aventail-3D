@@ -7,7 +7,8 @@ use super::tests::{State, fresh, harness_for, info};
 use super::*;
 use crate::selecting::SelectKeys;
 use crate::settings::held::tests::all_chosen;
-use crate::settings::restoring::{RESTORE, RESTORE_ALL, UNDO_RESTORE};
+use crate::settings::window::UNDO;
+use crate::settings::window::tests::{ask_for_everything, everything_back};
 use crate::viewport::{LookChoice, SceneLook, SteadyFrames};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -24,7 +25,7 @@ fn all_changed() -> Harness<'static, State> {
     let workbench = Workbench::new(info(), None).with_kept_settings(all_chosen());
     let mut harness = harness_for(workbench);
     crate::theme::apply(&harness.ctx);
-    harness.state_mut().workbench.settings.open = true;
+    harness.state_mut().workbench.open_settings();
     harness.run_steps(4);
     harness
 }
@@ -34,18 +35,13 @@ fn saved(harness: &Harness<'static, State>) -> config::Settings {
     harness.state().workbench.kept_settings()
 }
 
-fn restore(harness: &mut Harness<'static, State>) {
-    click(harness, RESTORE);
-    click(harness, RESTORE_ALL);
-}
-
 #[test]
 fn restore_standard_restores_every_setting_there_is() {
     // Nine were left out: the paint tools' place and the display switches.
     let mut harness = all_changed();
     let changed = harness.state().workbench.view_options();
     assert!(changed.paint_tools_left && changed.soft_corners && changed.flat_from_dice);
-    restore(&mut harness);
+    everything_back(&mut harness);
     // What isn't in the window stays: one's own look's colours, and what
     // is remembered elsewhere. (The project's units and the panels aren't
     // settings.)
@@ -67,24 +63,33 @@ fn restore_standard_restores_every_setting_there_is() {
 #[test]
 fn restore_standard_asks_first_and_can_be_undone() {
     let mut harness = all_changed();
-    let before = saved(&harness);
+    let first = saved(&harness);
     // Cancelled, nothing happens.
-    click(&mut harness, RESTORE);
-    assert_eq!(saved(&harness), before, "it only asks");
+    let before = {
+        ask_for_everything(&mut harness);
+        saved(&harness)
+    };
     click(&mut harness, "Cancel");
     assert_eq!(saved(&harness), before);
     // Done, and undone.
-    restore(&mut harness);
+    everything_back(&mut harness);
     assert_ne!(saved(&harness), before);
-    click(&mut harness, UNDO_RESTORE);
+    click(&mut harness, UNDO);
     assert_eq!(saved(&harness), before);
+    // Only the window's own page has changed.
+    let same = |s: &config::Settings| {
+        let kept = s.texts().filter(|(id, _)| !id.starts_with("window."));
+        kept.map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(same(&before), same(&first));
     // Closing the window with the question open leaves all as it is.
-    click(&mut harness, RESTORE);
+    ask_for_everything(&mut harness);
     click(&mut harness, "Done");
     assert_eq!(saved(&harness), before);
     harness.state_mut().workbench.open_settings();
     harness.run_steps(4);
-    assert!(harness.query_by_label(RESTORE).is_some(), "asked afresh");
+    assert!(harness.query_by_label("Cancel").is_none(), "asked afresh");
 }
 
 #[test]

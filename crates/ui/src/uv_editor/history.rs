@@ -19,7 +19,7 @@ use crate::workbench::unwrap_history::{HistoryAsk, changed_since, seconds_now};
 use egui::{Align, Color32, ColorImage, Layout, Pos2, Rect, RichText, Sense, Ui, pos2, vec2};
 use mesh::Mesh;
 use paint::kept::SMALL;
-use scene::{Document, MAX_AUTOMATIC, ObjectId, UvVersion};
+use scene::{Document, ObjectId, UvVersion};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -58,6 +58,9 @@ pub(crate) struct HistoryPanel {
     /// Baked maps that no longer fit the unwrap, in words, filled in by the
     /// workbench.
     pub(crate) stale_bakes: Option<String>,
+    /// How many versions made by themselves are kept, and 0 when none are
+    /// (Settings → UVs), filled in by the workbench.
+    pub(crate) kept_most: usize,
     /// The versions' small pictures.
     pictures: Pictures,
     /// How many bytes the versions take, and what that was worked out for.
@@ -365,6 +368,16 @@ impl UvEditor {
         let weak = |text: String| RichText::new(text).small().color(theme::TEXT_WEAK);
         ui.add_space(4.0);
         if versions.is_empty() {
+            if self.history.kept_most == 0 {
+                ui.label(weak(
+                    tr(
+                        "Nothing yet, and nothing is kept by itself: that is off in Settings → \
+                         UVs. Keep this one keeps how the unwrap is now.",
+                    )
+                    .into(),
+                ));
+                return;
+            }
             ui.label(weak(
                 tr(
                     "Nothing yet. Each time you unwrap, pack or lay pieces out anew, how it was \
@@ -374,12 +387,20 @@ impl UvEditor {
             ));
             return;
         }
-        ui.label(weak(crate::trf!(
-            "The {} newest made by themselves stay, and fewer when they are big. What you keep \
+        ui.label(weak(if self.history.kept_most == 0 {
+            crate::trf!(
+                "No more are kept by themselves: that is off in Settings → UVs. What you keep \
+                 stays until you delete it. In the project: {}.",
+                size_words(taken)
+            )
+        } else {
+            crate::trf!(
+                "The {} newest made by themselves stay, and fewer when they are big. What you keep \
              stays until you delete it. In the project: {}.",
-            MAX_AUTOMATIC,
-            size_words(taken)
-        )));
+                self.history.kept_most,
+                size_words(taken)
+            )
+        }));
         let automatic = versions.iter().filter(|v| !v.by_hand).count();
         if automatic > 1
             && ui

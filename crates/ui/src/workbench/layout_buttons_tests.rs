@@ -136,26 +136,17 @@ fn help_has_no_switch_for_the_layouts_any_more() {
 
 #[test]
 fn settings_choose_and_restore_the_buttons() {
+    use crate::settings::window::tests::{choose, everything_back, page};
     let mut harness = fresh();
-    harness.state_mut().workbench.settings.open = true;
+    harness.state_mut().workbench.open_settings();
     harness.run();
-    assert!(
-        harness
-            .query_by_label(crate::settings::LAYOUTS_HEADING)
-            .is_some()
-    );
-    harness.get_by_label("Small tabs").click();
-    harness.run();
+    page(&mut harness, "Interface");
+    choose(&mut harness, "Layout buttons", "Small tabs");
     assert_eq!(style(&harness), LayoutSwitch::SmallTabs);
-    harness.get_by_label("Buttons with pictures").click();
-    harness.run();
+    choose(&mut harness, "Layout buttons", "Buttons with pictures");
     assert_eq!(style(&harness), LayoutSwitch::Buttons);
-    harness.get_by_label("Small tabs").click();
-    harness.run();
-    harness.get_by_label("Restore standard").click();
-    harness.run();
-    harness.get_by_label("Restore all").click();
-    harness.run();
+    choose(&mut harness, "Layout buttons", "Small tabs");
+    everything_back(&mut harness);
     assert_eq!(style(&harness), LayoutSwitch::Buttons);
 }
 

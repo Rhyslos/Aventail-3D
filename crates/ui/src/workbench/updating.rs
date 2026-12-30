@@ -40,7 +40,7 @@ pub(crate) const SKIP_VERSION: &str = crate::text!("Skip this version");
 /// What skipping does.
 pub(crate) const SKIP_HELP: &str = crate::text!(
     "Don't ask about this version again. You'll be asked when a newer one comes out; Settings → \
-     Interface → Updates can ask about it again."
+     General → Updates can ask about it again."
 );
 
 /// The update window's title.

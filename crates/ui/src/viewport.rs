@@ -186,7 +186,7 @@ pub struct ViewportPanel {
     /// Set by the Display and Options menus' Settings entry, for the
     /// workbench to open the Settings window (decision 0126: every setting
     /// has its home there).
-    open_settings: bool,
+    open_settings: Option<crate::settings::pages::Page>,
     /// The question about the point under the mouse in flight, if any.
     asked: Option<Asked>,
     /// Whether the renderer is still working on a question.
@@ -303,7 +303,7 @@ impl Default for ViewportPanel {
             active: 0,
             options: ViewOptions::default(),
             open_picker: false,
-            open_settings: false,
+            open_settings: None,
             asked: None,
             asking: false,
             frame_request: None,
@@ -611,8 +611,8 @@ impl ViewportPanel {
 
     /// Whether a viewport menu's "All settings…" was clicked since last
     /// asked.
-    pub(crate) fn take_open_settings(&mut self) -> bool {
-        std::mem::take(&mut self.open_settings)
+    pub(crate) fn take_open_settings(&mut self) -> Option<crate::settings::pages::Page> {
+        self.open_settings.take()
     }
 
     /// The modelling tool drag events since last asked.

@@ -407,7 +407,7 @@ impl<'u> DialogUi<'u> {
 }
 
 /// A line across the window between its parts.
-fn line(ui: &mut Ui) {
+pub(crate) fn line(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
     ui.painter().hline(
         rect.x_range(),
@@ -417,7 +417,7 @@ fn line(ui: &mut Ui) {
 }
 
 /// The × in the title bar.
-fn close_button(ui: &mut Ui) -> Response {
+pub(crate) fn close_button(ui: &mut Ui) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr("Close window")));
     let color = if response.hovered() {
@@ -429,6 +429,9 @@ fn close_button(ui: &mut Ui) -> Response {
     let c = rect.center();
     let r = 5.0;
     let stroke = Stroke::new(1.5, color);
+    if response.has_focus() {
+        keyboard_frame(ui, rect);
+    }
     ui.painter()
         .line_segment([c + vec2(-r, -r), c + vec2(r, r)], stroke);
     ui.painter()
@@ -597,7 +600,7 @@ pub(crate) fn segmented<T: PartialEq + Copy>(
             ui.horizontal(|ui| {
                 for (choice, name, meaning) in choices {
                     let chosen = *value == *choice;
-                    let response = segment(ui, name, chosen);
+                    let response = segment(ui, name, chosen, Sense::click());
                     let response = if meaning.is_empty() {
                         response
                     } else {
@@ -613,14 +616,83 @@ pub(crate) fn segmented<T: PartialEq + Copy>(
     changed
 }
 
-/// One choice of a [`segmented`] row.
-fn segment(ui: &mut Ui, name: &str, chosen: bool) -> Response {
+/// Every value of a type side by side, as [`segmented`] draws them, called
+/// `label`: one stop for the keyboard, which is given back. `about` gives a
+/// value's name and what it means.
+pub(crate) fn choice_box<T: crate::settings::choices::Choice>(
+    ui: &mut Ui,
+    value: &mut T,
+    label: &str,
+    about: impl Fn(T) -> (&'static str, &'static str),
+) -> Response {
+    let shown = *value;
+    let frame = Frame::new()
+        .fill(theme::FIELD)
+        .stroke(Stroke::new(1.0, theme::BORDER))
+        .corner_radius(CornerRadius::same(5))
+        .inner_margin(Margin::same(2))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.horizontal(|ui| {
+                for choice in T::all() {
+                    let (name, meaning) = about(*choice);
+                    let mut response = segment(ui, name, *choice == shown, Sense::CLICK);
+                    if !meaning.is_empty() {
+                        response = response.on_hover_text(meaning);
+                    }
+                    if *choice == shown {
+                        // Outlined, so it isn't told by its grey alone.
+                        ui.painter().rect_stroke(
+                            response.rect,
+                            4.0,
+                            Stroke::new(1.0, theme::OUTLINE),
+                            StrokeKind::Inside,
+                        );
+                    }
+                    if response.clicked() {
+                        *value = *choice;
+                    }
+                }
+            });
+        });
+    keyboard_stop(ui, frame.response.rect, label, about(shown).0)
+}
+
+/// Shows that `rect` has the keyboard, whoever put it there.
+pub(crate) fn keyboard_frame(ui: &Ui, rect: Rect) {
+    let color = theme::accent(ui.ctx()).colors().light;
+    ui.painter()
+        .rect_stroke(rect, 5.0, Stroke::new(1.5, color), StrokeKind::Inside);
+}
+
+/// Somewhere for the keyboard to stop: the choices in `rect`, called
+/// `label`, of which `chosen` is the one now.
+pub(crate) fn keyboard_stop(ui: &mut Ui, rect: Rect, label: &str, chosen: &str) -> Response {
+    let sense = if ui.is_enabled() {
+        Sense::focusable_noninteractive()
+    } else {
+        Sense::hover()
+    };
+    let response = ui.interact(rect, ui.id().with(("choices", label)), sense);
+    response.widget_info(|| {
+        WidgetInfo::labeled(
+            WidgetType::ComboBox,
+            ui.is_enabled(),
+            crate::trf!("{}: {}", label, chosen),
+        )
+    });
+    response
+}
+
+/// One choice of a [`segmented`] row, which `sense`s clicks, and the
+/// keyboard if it is a stop of its own.
+fn segment(ui: &mut Ui, name: &str, chosen: bool, sense: Sense) -> Response {
     let font = FontId::proportional(12.5);
     let galley = ui
         .painter()
         .layout_no_wrap(name.to_string(), font.clone(), theme::TEXT);
     let size = vec2(galley.size().x + 24.0, 24.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let (rect, response) = ui.allocate_exact_size(size, sense);
     let enabled = ui.is_enabled();
     response
         .widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, enabled, chosen, name));
@@ -712,6 +784,9 @@ pub(crate) fn drop_down_entry(ui: &mut Ui, chosen: bool, name: &str, hint: &str)
         painter.rect_filled(rect, 4.0, Color32::from_rgb(0x3d, 0x3d, 0x3d));
     } else if response.hovered() {
         painter.rect_filled(rect, 4.0, theme::HOVER);
+    }
+    if response.has_focus() {
+        keyboard_frame(ui, rect);
     }
     painter.text(
         rect.left_center() + vec2(8.0, 0.0),
@@ -841,7 +916,7 @@ pub(crate) fn main_button(ui: &mut Ui, text: &str) -> Response {
                 .font(theme::semibold(ui.ctx(), 12.5))
                 .color(Color32::WHITE),
         )
-        .fill(accent.fill)
+        .fill(theme::behind_white(accent.fill))
         .stroke(Stroke::NONE)
         .corner_radius(CornerRadius::same(5))
         .min_size(vec2(84.0, 28.0)),

@@ -46,13 +46,13 @@ When **New** or **Open** would start a new tab but the tab in use holds an empty
 
 ## Settings
 
-In **Edit → Settings… → Interface → Projects** (see [Settings](settings.md)):
+In **Edit → Settings…** (see [Settings](settings.md)), on the pages named:
 
 | Setting | What it does |
 |---|---|
-| **Tabs: In the menu bar** / **On their own row** | Where the tabs sit. **In the menu bar** (standard) puts them between the menus and the layout buttons, so the views keep all their height. **On their own row** gives them a row above the menu bar, as in a web browser: more room for long names, a little less height for the views. |
-| **Tabs sleep** | When a tab you've left goes to sleep: **Straight away** (the least memory, but coming back to a big project waits a moment while it wakes), **After 2 minutes** (standard), **After 10 minutes**, **After 30 minutes**, or **Never** (every tab stays ready, even when memory runs low). |
-| **New and Open start a new tab** | On (standard): **New** and **Open** start a new tab (or use the tab in use while its project is empty and untouched). Off: they replace the project in the tab in use, asking to save its changes first, as the app did before tabs. **+** always starts a new tab. |
+| **Project tabs**, on Interface | Where the tabs sit. **In the menu bar** (standard) puts them between the menus and the layout buttons, so the views keep all their height. **On their own row** gives them a row above the menu bar, as in a web browser: more room for long names, a little less height for the views. |
+| **Tabs sleep**, on Speed and memory | When a tab you've left goes to sleep: **Straight away** (the least memory, but coming back to a big project waits a moment while it wakes), **After 2 minutes** (standard), **After 10 minutes**, **After 30 minutes**, or **Never** (every tab stays ready, even when memory runs low). |
+| **New and Open start a new tab**, on General | On (standard): **New** and **Open** start a new tab (or use the tab in use while its project is empty and untouched). Off: they replace the project in the tab in use, asking to save its changes first, as the app did before tabs. **+** always starts a new tab. |
 
 Settings, your brushes, colours, recipes and own boxes, and the recent projects are the same in every tab: change one in any tab and the others have it too.
 

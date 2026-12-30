@@ -353,6 +353,18 @@ fn write(path: &Path, mut before: Values, ours: &Values, rules: Rules) -> Writte
     }))
 }
 
+/// Keeps a copy of the settings file in `folder` as it was last written
+/// (`settings.json.before-standard`, in place of an earlier one): everything
+/// is about to go back to standard (decision 0364). No file, no copy.
+pub fn keep_copy(folder: &Path) -> std::io::Result<()> {
+    let path = folder.join(FILE);
+    match std::fs::read(&path) {
+        Ok(bytes) => fileio::project::safe_write(&beside(&path, ".before-standard"), &bytes),
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(why) => Err(why),
+    }
+}
+
 impl SettingsFile {
     /// The settings file in `folder`, whose settings this window starts
     /// with as `ours` (what it made of those it read). `unwritten` when they

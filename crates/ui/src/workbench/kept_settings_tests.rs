@@ -112,26 +112,3 @@ fn a_value_that_cannot_be_read_waits_for_a_version_that_can() {
     assert_eq!(kept.get(&colours::ACCENT), Accent::Blue);
     assert_eq!(kept.texts().count(), 3);
 }
-
-#[test]
-fn undo_restore_brings_back_the_settings_and_nothing_else() {
-    let mut harness = super::super::tests::harness_for(started_with(all_chosen()));
-    let ask = |harness: &mut egui_kittest::Harness<'static, _>, asked| {
-        let state: &mut super::super::tests::State = harness.state_mut();
-        state.workbench.restore_settings(asked);
-        harness.run_steps(3);
-    };
-    ask(&mut harness, Asked::Restore);
-    let bench = &mut harness.state_mut().workbench;
-    let Restoring::Done(before) = bench.settings.restoring.clone() else {
-        panic!("no way back");
-    };
-    assert!(bench.view_options().four_views, "not a setting there");
-    // Changed since, elsewhere than in the window.
-    bench.viewport.options_mut().four_views = false;
-    ask(&mut harness, Asked::BringBack(before));
-    let bench = &harness.state().workbench;
-    assert!(!bench.view_options().four_views);
-    assert_eq!(bench.accent(), Accent::Olive);
-    assert_eq!(bench.setting(&interface::SIZE), 110);
-}

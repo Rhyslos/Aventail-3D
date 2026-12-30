@@ -6,7 +6,7 @@ use super::tests::{State, empty, fresh, info};
 use super::*;
 use crate::{RecoveryCopy, RecoveryOffer};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use std::time::{Duration, SystemTime};
 
 fn actions(harness: &mut Harness<'static, State>) -> Vec<WorkbenchAction> {
@@ -303,22 +303,30 @@ fn settings_change_how_backups_are_made_and_show_where_they_go() {
     crate::theme::apply(&harness.ctx);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
     harness.run();
-    harness.get_by_label("Settings section: Autosave").click();
-    harness.run();
+    crate::settings::window::tests::page(&mut harness, "Saving and backups");
     assert!(harness.query_by_label_contains("/data/backups").is_some());
     harness
         .get_by_label("Save backup copies in the background")
         .click();
     harness.run();
     assert!(!harness.state().workbench.autosave_settings().on);
-    harness.get_by_label("Restore standard").click();
-    harness.run();
-    harness.get_by_label("Restore all").click();
-    harness.run();
+    // Its number waits while there are none.
+    let every = harness.get_by_label("Minutes between backup copies");
+    assert!(NodeT::accesskit_node(&every).is_disabled());
+    // The folder opens in the computer's file browser.
+    crate::settings::window::tests::click(&mut harness, "Open the folder");
+    let asked = WorkbenchAction::OpenOutside {
+        path: PathBuf::from("/data/backups"),
+    };
+    assert!(harness.state().actions.contains(&asked));
+    crate::settings::window::tests::everything_back(&mut harness);
     assert_eq!(
         harness.state().workbench.autosave_settings(),
         AutosaveSettings::default()
     );
+    // A copy of the file is kept first.
+    let kept = WorkbenchAction::KeepSettingsCopy;
+    assert!(harness.state().actions.contains(&kept));
 }
 
 #[test]

@@ -478,7 +478,7 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 
 - [x] 1. The faults first: an unreadable setting costs only itself, Restore standard restores all and can be undone, Interface size, clearer names ([decision 0362](docs/decisions/0362-settings-faults-first.md))
 - [x] 2. Each setting on its own: described once, saved by itself and only when changed; two windows never undo each other's ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md))
-- [ ] 3. The window: search, what has been changed, going back at every level
+- [x] 3. The window: search, pages in four groups, a dot on what has been changed, going back at every level, moved and made larger, usable by keyboard and screen reader ([decision 0364](docs/decisions/0364-the-settings-window.md))
 - [ ] 4 to 7. Size and help, moving the view, one table of keys, keys of your own
 - [ ] 8 to 16. The rest, page by page
 - [ ] 17 to 21. Features a setting elsewhere stands for
@@ -512,6 +512,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-30 | The settings overhaul, round 3: the window ([decision 0364](docs/decisions/0364-the-settings-window.md)) |
 | 2026-12-30 | Texture painter: **big brushes on heavy models no longer stop the window**, with the same paint to the byte ([decision 0361](docs/decisions/0361-big-dabs-on-heavy-models.md)) |
 | 2026-12-30 | The settings overhaul, round 2: each setting on its own ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md)) |
 | 2026-12-29 | The settings overhaul, round 1: the faults first ([decision 0362](docs/decisions/0362-settings-faults-first.md)) |

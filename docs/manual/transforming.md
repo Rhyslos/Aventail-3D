@@ -85,7 +85,7 @@ Snapping makes a drag jump to exact places instead of going anywhere:
 - **Rotations** jump in steps of **15°**.
 - **Scaling** jumps in steps of **10%**.
 
-The **magnet button** on the top palette (and **Tools → Snapping**) turns snapping on and off. **Hold Ctrl while dragging** to flip it for that one drag: snap when it's off, move freely when it's on. If you'd rather only use the button, switch off **Holding Ctrl while dragging flips snapping** in **Edit → Settings… → Viewport → Snapping**. That's also where you choose what moves snap to and the rotate and scale steps.
+The **magnet button** on the top palette (and **Tools → Snapping**) turns snapping on and off. **Hold Ctrl while dragging** to flip it for that one drag: snap when it's off, move freely when it's on. If you'd rather only use the button, switch off **Holding Ctrl while dragging flips snapping** in **Edit → Settings… → Selecting and snapping**. That's also where you choose what moves snap to and the rotate and scale steps.
 
 ### Texture lock
 
@@ -127,9 +127,9 @@ What the fields show:
 | Setting | What it does |
 |---|---|
 | **Snapping** (palette button, Tools menu, Settings) | On or off. |
-| **Holding Ctrl while dragging flips snapping** | On (standard): Ctrl snaps for one drag, or stops snapping if it's on. Off: only the button. Settings → Viewport → Snapping. |
+| **Holding Ctrl while dragging flips snapping** | On (standard): Ctrl snaps for one drag, or stops snapping if it's on. Off: only the button. Settings → Selecting and snapping. |
 | **Moves snap to** | Points, Edges, Polygons, Grid lines (all on as standard). |
-| **Snap moves to the kit grid** | Off (standard): grid snapping uses the lines shown. On: whole steps of the project's kit grid. Settings → Viewport → Snapping, or Create → Modular kit. See [Modular kit helpers](modular-kits.md). |
+| **Snap moves to the kit grid** | Off (standard): grid snapping uses the lines shown. On: whole steps of the project's kit grid. Settings → Selecting and snapping, or Create → Modular kit. See [Modular kit helpers](modular-kits.md). |
 | **Turns snap every / scaling every** | 15° and 10% as standard. |
 | **Lock X / Y / Z** | An axis that can't change. Kept while the app is open; the next start has them all free. |
 | **World or object axes** | Which way the gizmo's arrows point. Remembered. |

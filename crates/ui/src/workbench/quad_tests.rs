@@ -164,13 +164,11 @@ fn hide_selected_and_show_all_work_from_it() {
 #[test]
 fn the_setting_is_in_the_settings_window() {
     let mut harness = fresh();
-    harness.state_mut().workbench.settings.open = true;
+    harness.state_mut().workbench.open_settings();
     harness.run();
-    let switch = harness.get_by_label(crate::settings::QUAD_MENU_SWITCH);
-    switch.scroll_to_me();
-    harness.run();
+    crate::settings::window::tests::page(&mut harness, "Interface");
     harness
-        .get_by_label(crate::settings::QUAD_MENU_SWITCH)
+        .get_by_label("Right-click opens the quad menu")
         .click();
     harness.run();
     assert!(!harness.state().workbench.tool_menu_settings().quad_menu);

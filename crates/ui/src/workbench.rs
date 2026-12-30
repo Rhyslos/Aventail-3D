@@ -48,6 +48,9 @@ pub(crate) use selection::VISIBLE_ONLY_HELP;
 use std::path::PathBuf;
 #[cfg(test)]
 pub(crate) use unwrapping::UvTool;
+pub(crate) use unwrapping::{
+    LIVE_UNWRAP_HELP, MAX_PADDING, PackQuality, STRAIGHT_STRIPS_HELP, SeamHiding,
+};
 pub(crate) use unwrapping::{MATCH_DENSITY_LABEL, SET_DENSITY_LABEL};
 pub(crate) use unwrapping::{
     UNFOLD_ACROSS_HELP, UNFOLD_ACROSS_LABEL, UNFOLD_UP_HELP, UNFOLD_UP_LABEL,
@@ -360,6 +363,11 @@ pub enum WorkbenchAction {
         /// Which picture, if already known.
         path: Option<PathBuf>,
     },
+    /// Show the folder the settings file is in (the Settings window).
+    OpenSettingsFolder,
+    /// Keep a copy of the settings file as it is now: everything goes back
+    /// to standard (decision 0364).
+    KeepSettingsCopy,
     /// Open the file or folder at `path` in the program the computer uses
     /// for it (decision 0303): a script in your own editor, the script
     /// library's folder in the file browser.
@@ -567,6 +575,8 @@ pub struct Workbench {
     undo_memory: UndoMemory,
     /// The Settings window.
     settings: SettingsWindow,
+    /// The step in the project's history that a drag in that window makes.
+    settings_step: Option<u64>,
     /// What the person chose, setting by setting (decision 0363).
     chosen: config::Settings,
     /// The settings in the parts' own structs when `chosen` last took
@@ -817,6 +827,7 @@ impl Workbench {
             undo_memory: UndoMemory::default(),
             forgotten_told: false,
             settings: SettingsWindow::default(),
+            settings_step: None,
             chosen: config::Settings::default(),
             settings_last_kept: crate::InUse::default(),
             file: ProjectFile::default(),
@@ -1043,10 +1054,17 @@ impl Workbench {
         self.units = self.units();
         let units_shown = self.units;
         if self.file.asking.is_none() {
+            // The Settings window's own keys come first: its Ctrl + Z isn't
+            // the project's.
+            self.settings.take_keys(ui.ctx());
             self.file_keys(ui, &mut actions);
         }
         if ui.input_mut(|i| i.consume_shortcut(&SETTINGS_SHORTCUT)) {
-            self.settings.open = !self.settings.open;
+            if self.settings.open {
+                self.settings.open = false;
+            } else {
+                self.settings.open();
+            }
         }
         let mut requests = Vec::new();
         // The shape list goes first: while it is open, Esc closes it
@@ -1558,8 +1576,8 @@ impl Workbench {
                 });
         }
         // A viewport menu's "All settings…" (decision 0126).
-        if self.viewport.take_open_settings() {
-            self.settings.open = true;
+        if let Some(page) = self.viewport.take_open_settings() {
+            self.settings.open_page(page);
         }
         match modifier_pick {
             Some(crate::layers::ModifierPick::AddLayer) => self.add_edit_layer(&mut requests),
@@ -2155,11 +2173,7 @@ mod uv_texture_tests;
 mod vertex_painting;
 pub use unwrapping::{UnwrapWay, UvSettings};
 #[cfg(test)]
-pub(crate) use {
-    auto_unwrap::AutoSteps,
-    player_view::PlayerChoice,
-    unwrapping::{PackQuality, SeamHiding},
-};
+pub(crate) use {auto_unwrap::AutoSteps, player_view::PlayerChoice};
 #[cfg(test)]
 mod checking_tests;
 #[cfg(test)]
@@ -2355,7 +2369,7 @@ mod smart_mask_tests;
 #[cfg(test)]
 mod stamps_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod tool_menu_tests;
 #[cfg(test)]

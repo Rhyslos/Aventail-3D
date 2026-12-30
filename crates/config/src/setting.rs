@@ -34,6 +34,42 @@ pub struct Setting<T> {
     pub standard: T,
     /// The least and most a number may be.
     pub range: Option<(f64, f64)>,
+    /// What stands under its name in the Settings window, in English: what
+    /// the name doesn't say, in a line or two. Empty when the name says
+    /// it all.
+    pub says: &'static str,
+    /// More about it, shown when it is pointed at.
+    pub tip: &'static str,
+    /// Other words for it, in English, and other programs': searched,
+    /// never shown.
+    pub words: &'static str,
+    /// Whether it is seldom changed, and so waits under More.
+    pub rare: bool,
+    /// What stands after a number.
+    pub unit: Unit,
+    /// Where a number's slider goes from and to, and in which steps.
+    pub slider: Option<(f64, f64, f64)>,
+    /// Whether a drag takes effect when it is let go.
+    pub when_let_go: bool,
+    /// Whether it does anything with the settings as they are: a number
+    /// for something that is off doesn't. Always, if not said.
+    pub works: Option<fn(&crate::Settings) -> bool>,
+    /// Whether it is something a person made, such as the colours of a
+    /// look of their own: putting a page or everything back leaves it.
+    pub made: bool,
+}
+
+/// What a number is counted in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unit {
+    /// Nothing: a count or a factor.
+    None,
+    /// This after the number, in English (`text!("°")`).
+    Sign(&'static str),
+    /// The number is a part of one, shown in per cent: 0.1 is 10%.
+    Share,
+    /// Seconds, shown in minutes where that is shorter.
+    Seconds,
 }
 
 impl<T> Setting<T> {
@@ -44,6 +80,15 @@ impl<T> Setting<T> {
             name,
             standard,
             range: None,
+            says: "",
+            tip: "",
+            words: "",
+            rare: false,
+            unit: Unit::None,
+            slider: None,
+            when_let_go: false,
+            works: None,
+            made: false,
         }
     }
 }
@@ -53,6 +98,69 @@ impl<T: Copy> Setting<T> {
     #[must_use]
     pub const fn within(mut self, least: f64, most: f64) -> Self {
         self.range = Some((least, most));
+        self
+    }
+
+    /// With `says` under its name.
+    #[must_use]
+    pub const fn says(mut self, says: &'static str) -> Self {
+        self.says = says;
+        self
+    }
+
+    /// With `tip` when it is pointed at.
+    #[must_use]
+    pub const fn tip(mut self, tip: &'static str) -> Self {
+        self.tip = tip;
+        self
+    }
+
+    /// Found by `words` too.
+    #[must_use]
+    pub const fn words(mut self, words: &'static str) -> Self {
+        self.words = words;
+        self
+    }
+
+    /// Under More.
+    #[must_use]
+    pub const fn rare(mut self) -> Self {
+        self.rare = true;
+        self
+    }
+
+    /// Counted in `unit`.
+    #[must_use]
+    pub const fn unit(mut self, unit: Unit) -> Self {
+        self.unit = unit;
+        self
+    }
+
+    /// With a slider from `least` to `most`, in steps of `step`.
+    #[must_use]
+    pub const fn slider(mut self, least: f64, most: f64, step: f64) -> Self {
+        self.slider = Some((least, most, step));
+        self
+    }
+
+    /// A drag takes effect when it is let go.
+    #[must_use]
+    pub const fn when_let_go(mut self) -> Self {
+        self.when_let_go = true;
+        self
+    }
+
+    /// Does something only while `works` says so.
+    #[must_use]
+    pub const fn while_on(mut self, works: fn(&crate::Settings) -> bool) -> Self {
+        self.works = Some(works);
+        self
+    }
+
+    /// Something the person made.
+    #[must_use]
+    pub const fn made(mut self) -> Self {
+        self.made = true;
         self
     }
 }

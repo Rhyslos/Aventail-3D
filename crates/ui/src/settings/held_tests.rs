@@ -214,13 +214,24 @@ pub(crate) fn all_changed() -> InUse {
             trusted: vec!["0".repeat(64)],
             moments: vec![(script, vec![SavedMoment::Opened])],
         },
+        picture_shown: 0.8,
     }
 }
 
-/// The settings of [`all_changed`], and an interface at 110%.
+/// The settings of [`all_changed`], and those kept in the settings alone.
 pub(crate) fn all_chosen() -> Settings {
     let mut settings = settings_in(all_changed());
     settings.set(&pages::interface::SIZE, 110);
+    settings.set(&pages::interface::SETTINGS_PAGE, pages::Page::Mouse);
+    settings.set(
+        &pages::interface::SETTINGS_PLACE,
+        Some([10.0, 20.0, 700.0, 500.0]),
+    );
+    let opened = ["Mouse/Moving the view".to_string()].into();
+    settings.set(&pages::interface::SETTINGS_OPENED, opened);
+    settings.set(&pages::uvs::HISTORY_ON, false);
+    settings.set(&pages::uvs::HISTORY_KEPT, 3);
+    settings.set(&pages::painting::DECAL_SIZE, 0.5);
     settings
 }
 
@@ -259,7 +270,7 @@ fn each_has_an_id_and_a_name_of_its_own() {
     }
     assert_eq!(name_to_tell("speed.undo_memory"), Some("Undo memory"));
     assert_eq!(name_to_tell("scripts.keys"), Some("Scripts"));
-    assert_eq!(name_to_tell("export.padding"), None, "changes all the time");
+    assert_eq!(name_to_tell("export.preset"), None, "changes all the time");
     assert_eq!(name_to_tell("nothing.like_it"), None);
 }
 
@@ -284,17 +295,6 @@ fn each_that_cannot_be_read_costs_only_itself_and_stays() {
     assert!(unreadable(&whole).is_empty());
 }
 
-#[test]
-fn going_back_leaves_what_is_remembered_elsewhere() {
-    let whole = all_chosen();
-    let back = window_settings_from(&Settings::default(), whole.clone());
-    for held in all() {
-        let there = back.texts().any(|(id, _)| id == held.id());
-        assert_eq!(there, !held.in_window(), "{}", held.id());
-    }
-    assert_eq!(window_settings_from(&whole, back), whole);
-}
-
 /// The source of the pages, without the tests.
 fn sources(folder: &std::path::Path, out: &mut Vec<(std::path::PathBuf, String)>) {
     for entry in std::fs::read_dir(folder).unwrap() {
@@ -317,18 +317,31 @@ fn every_setting_described_is_listed_and_does_something() {
     let (pages, rest): (Vec<_>, Vec<_>) = files
         .into_iter()
         .partition(|(path, _)| path.parent().is_some_and(|p| p.ends_with("pages")));
+    let listed: String = pages.iter().map(|(_, text)| text.as_str()).collect();
     let mut described = 0;
     for (path, text) in &pages {
-        for line in text.lines().filter(|l| l.contains(": Setting<")) {
-            let name = line.split("const ").nth(1).unwrap();
-            let name = name.split(':').next().unwrap();
+        let path = path.display();
+        let plain = text.lines().filter(|l| l.contains(": Setting<"));
+        let plain = plain.filter_map(|l| l.trim().strip_prefix("pub(crate) const "));
+        let own_look = text.lines().filter_map(|l| {
+            let (name, rest) = l.trim().split_once(": ")?;
+            rest.contains("\"viewport.own_look.").then_some(name)
+        });
+        for name in plain.filter_map(|l| l.split(':').next()).chain(own_look) {
+            if name.starts_with('$') {
+                continue;
+            }
             described += 1;
-            let path = path.display();
-            let listed = ["at!(", "flipped!(", "own!("]
-                .iter()
-                .any(|kind| text.contains(&format!("{kind}{name}")));
-            assert!(listed, "{path}: {name} isn't in HELD");
-            if text.contains(&format!("own!({name})")) {
+            let has = |kind: &str| {
+                listed.match_indices(kind).any(|(at, _)| {
+                    let inside = listed[at + kind.len()..].trim_start();
+                    let path = inside.split([',', ')']).next().unwrap_or_default();
+                    path.trim().rsplit("::").next() == Some(name)
+                })
+            };
+            let kinds = ["at!(", "flipped!(", "own!(", "quiet!("];
+            assert!(kinds.iter().any(|k| has(k)), "{path}: {name} isn't listed");
+            if has("own!(") {
                 let read = |t: &String| {
                     t.split(|c: char| !(c.is_alphanumeric() || c == '_'))
                         .any(|word| word == name)
@@ -340,5 +353,7 @@ fn every_setting_described_is_listed_and_does_something() {
             }
         }
     }
-    assert_eq!(described, all().filter(|h| h.in_window()).count());
+    // The quiet three, and the skipped version, which has a button.
+    let rows = pages::rows().count();
+    assert_eq!(described, rows + 3 + 1);
 }

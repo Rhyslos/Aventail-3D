@@ -584,6 +584,28 @@ fn the_newest_ten_stay_and_those_kept_by_hand() {
     assert_eq!(versions(&harness).len(), list.len());
 }
 
+#[test]
+fn settings_say_whether_and_how_many_are_kept_by_themselves() {
+    use crate::settings::pages::uvs::{HISTORY_KEPT, HISTORY_ON};
+    let (mut harness, _) = painted_pair();
+    unwrap(&mut harness);
+    let packed = |harness: &mut H, times: u32| {
+        for i in 0..times {
+            w(harness).uv_settings.padding = 4 + (i % 2) * 40;
+            w(harness).run_pack();
+            settle(harness);
+        }
+        versions(harness).iter().filter(|v| !v.by_hand).count()
+    };
+    w(&mut harness).change_setting(&HISTORY_KEPT, 2);
+    assert_eq!(packed(&mut harness, 5), 2, "the two newest");
+    // Off: none is made, and those there are stay.
+    w(&mut harness).change_setting(&HISTORY_ON, false);
+    let before = names(&harness);
+    assert_eq!(packed(&mut harness, 3), 2);
+    assert_eq!(names(&harness), before);
+}
+
 fn in_the_uv_editor() -> (H, [ObjectId; 2]) {
     let (mut harness, ids) = painted_pair();
     unwrap(&mut harness);

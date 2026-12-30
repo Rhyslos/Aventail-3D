@@ -644,30 +644,20 @@ fn many_tabs_shrink_and_then_scroll() {
 
 #[test]
 fn settings_choose_where_the_tabs_sit_and_what_new_does() {
+    use crate::settings::window::tests::{choose, everything_back, page};
     let mut harness = harness();
     let keys = crate::SETTINGS_SHORTCUT;
     harness.key_press_modifiers(keys.modifiers, keys.logical_key);
     harness.run();
-    harness.get_by_label(crate::settings::PROJECTS_HEADING);
-    harness.get_by_label("On their own row").scroll_to_me();
-    harness.run();
-    harness.get_by_label("On their own row").click();
-    harness.run();
+    page(&mut harness, "Interface");
+    choose(&mut harness, "Project tabs", "On their own row");
     let options = harness.state().tabs.active().view_options();
     assert_eq!(options.tab_placement, TabPlacement::OwnRow);
-    harness
-        .get_by_label(crate::settings::OPEN_IN_NEW_TAB)
-        .scroll_to_me();
-    harness.run();
-    harness
-        .get_by_label(crate::settings::OPEN_IN_NEW_TAB)
-        .click();
+    page(&mut harness, "General");
+    harness.get_by_label("New and Open start a new tab").click();
     harness.run();
     assert!(!harness.state().tabs.active().view_options().open_in_new_tab);
-    harness.get_by_label("Restore standard").click();
-    harness.run();
-    harness.get_by_label("Restore all").click();
-    harness.run();
+    everything_back(&mut harness);
     let options = harness.state().tabs.active().view_options();
     assert_eq!(options.tab_placement, TabPlacement::InMenuBar);
     assert!(options.open_in_new_tab);

@@ -3,8 +3,9 @@
 
 use super::tests::{State, fresh, main_menu};
 use super::*;
+use crate::settings::window::tests::{choose, click, everything_back, page};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 fn open(harness: &mut Harness<'static, State>) {
     // The window's title uses the app's heading font, as in the app.
@@ -12,13 +13,6 @@ fn open(harness: &mut Harness<'static, State>) {
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
     harness.run();
     assert!(harness.state().workbench.is_settings_open());
-}
-
-fn section(harness: &mut Harness<'static, State>, name: &str) {
-    harness
-        .get_by_label(&format!("Settings section: {name}"))
-        .click();
-    harness.run();
 }
 
 #[test]
@@ -42,18 +36,32 @@ fn ctrl_comma_and_the_edit_menu_open_settings() {
 }
 
 #[test]
-fn settings_have_interface_viewport_and_undo_sections() {
+fn the_window_has_the_pages_in_their_order() {
     let mut harness = fresh();
     open(&mut harness);
-    for name in ["Interface", "Viewport", "Undo"] {
-        assert!(
-            harness
-                .query_by_label(&format!("Settings section: {name}"))
-                .is_some(),
-            "{name}"
-        );
+    let mut above = 0.0;
+    for name in [
+        "General",
+        "Interface",
+        "Keys",
+        "Mouse and pen",
+        "Viewport",
+        "Colours and sizes",
+        "Selecting and snapping",
+        "UVs",
+        "Painting",
+        "Baking and exporting",
+        "Scripts",
+        "Saving and backups",
+        "Speed and memory",
+        "This project",
+    ] {
+        let label = format!("Settings page: {name}");
+        let top = harness.get_by_label(&label).rect().min.y;
+        assert!(top > above, "{name}");
+        above = top;
     }
-    // Interface is shown first.
+    // General is shown first, with what people change most at its top.
     assert!(harness.query_by_label("Petrol blue").is_some());
 }
 
@@ -90,10 +98,8 @@ fn the_accent_is_no_longer_in_the_window_menu() {
 fn units_change_here_and_beside_the_shape_title_alike() {
     let mut harness = fresh();
     open(&mut harness);
-    harness.get_by_label("Centimetres (cm)").scroll_to_me();
-    harness.run();
-    harness.get_by_label("Centimetres (cm)").click();
-    harness.run();
+    page(&mut harness, "This project");
+    choose(&mut harness, "Units", "Centimetres");
     assert_eq!(harness.state().workbench.units(), crate::Units::Centimetres);
     // The project's units changed, as a step; new projects are unchanged.
     let workbench = &harness.state().workbench;
@@ -108,10 +114,7 @@ fn units_change_here_and_beside_the_shape_title_alike() {
 fn units_for_new_projects_are_a_preference_and_undo_brings_the_old_units_back() {
     let mut harness = fresh();
     open(&mut harness);
-    harness.get_by_label("Centimetres").scroll_to_me();
-    harness.run();
-    harness.get_by_label("Centimetres").click();
-    harness.run();
+    choose(&mut harness, "Units of new projects", "Centimetres");
     let workbench = &harness.state().workbench;
     assert_eq!(workbench.new_project_units(), crate::Units::Centimetres);
     assert_eq!(
@@ -119,10 +122,8 @@ fn units_for_new_projects_are_a_preference_and_undo_brings_the_old_units_back() 
         crate::Units::Metres,
         "this project's stay"
     );
-    harness.get_by_label("Centimetres (cm)").scroll_to_me();
-    harness.run();
-    harness.get_by_label("Centimetres (cm)").click();
-    harness.run();
+    page(&mut harness, "This project");
+    choose(&mut harness, "Units", "Centimetres");
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
     harness.run();
     harness.run();
@@ -137,18 +138,13 @@ fn units_for_new_projects_are_a_preference_and_undo_brings_the_old_units_back() 
 fn navigation_and_grid_settings_change_the_viewport() {
     let mut harness = fresh();
     open(&mut harness);
-    section(&mut harness, "Viewport");
-    // The Look comes first (decision 0230): the rest is further down.
-    for label in [
-        "Middle orbits",
-        "Invert orbit direction",
-        crate::GridDetail::HalfMetre.label(),
-    ] {
-        harness.get_by_label(label).scroll_to_me();
-        harness.run();
-        harness.get_by_label(label).click();
-        harness.run();
-    }
+    page(&mut harness, "Mouse and pen");
+    choose(&mut harness, "How you move the view", "Middle orbits");
+    click(&mut harness, "More (1)");
+    click(&mut harness, "Invert orbit direction");
+    page(&mut harness, "Viewport");
+    let half = crate::GridDetail::HalfMetre.label();
+    choose(&mut harness, "Grid lines", half);
     let options = harness.state().workbench.view_options();
     assert_eq!(options.navigation.scheme, tools::Scheme::MiddleOrbits);
     assert!(options.navigation.invert_orbit);
@@ -159,15 +155,14 @@ fn navigation_and_grid_settings_change_the_viewport() {
 fn the_undo_section_shows_whats_in_use_and_changes_the_limit() {
     let mut harness = fresh();
     open(&mut harness);
-    section(&mut harness, "Undo");
+    page(&mut harness, "Speed and memory");
     // The fresh window's cube and its unselecting are two steps.
     assert!(
         harness
-            .query_by_label_contains("In use: 1 KB of 2 GB (2 steps)")
+            .query_by_label_contains("Undo now uses 1 KB of 2 GB (2 steps)")
             .is_some()
     );
-    harness.get_by_label("512 MB").click();
-    harness.run();
+    choose(&mut harness, "Undo memory", "512 MB");
     let workbench = &harness.state().workbench;
     assert_eq!(workbench.undo_memory(), crate::UndoMemory::Mb512);
     assert_eq!(
@@ -193,10 +188,7 @@ fn restore_standard_puts_everything_back() {
     let mut harness = super::tests::harness_for(workbench);
     harness.run();
     open(&mut harness);
-    harness.get_by_label("Restore standard").click();
-    harness.run();
-    harness.get_by_label("Restore all").click();
-    harness.run();
+    everything_back(&mut harness);
     let workbench = &harness.state().workbench;
     assert_eq!(workbench.accent(), crate::theme::Accent::Red);
     // The project's own units are part of the project; new projects go
@@ -233,15 +225,8 @@ fn the_dissolve_warning_can_be_switched_back_on() {
         .options_mut()
         .dissolve_without_warning = true;
     open(&mut harness);
-    section(&mut harness, "Interface");
-    harness
-        .get_by_label("Ask before dissolving across a sharp corner")
-        .scroll_to_me();
-    harness.run();
-    harness
-        .get_by_label("Ask before dissolving across a sharp corner")
-        .click();
-    harness.run();
+    page(&mut harness, "General");
+    click(&mut harness, "Ask before dissolving across a sharp corner");
     assert!(
         !harness
             .state()
@@ -264,34 +249,22 @@ fn the_viewport_display_switches_have_their_home_in_settings() {
         .click();
     harness.run();
     assert!(harness.state().workbench.is_settings_open());
-    section(&mut harness, "Viewport");
+    // On the page about it, not the one it was left on.
+    assert!(
+        harness
+            .query_by_label("Look of the view: Standard")
+            .is_some()
+    );
     assert!(!harness.state().workbench.view_options().show_seams);
-    harness
-        .get_by_label(crate::viewport::chrome::SEAMS_ENTRY)
-        .scroll_to_me();
-    harness.run();
-    harness
-        .get_by_label(crate::viewport::chrome::SEAMS_ENTRY)
-        .click();
-    harness.run();
+    click(&mut harness, crate::viewport::chrome::SEAMS_ENTRY);
     assert!(harness.state().workbench.view_options().show_seams);
     // Cavity and hard edges read the right way round.
     assert!(!harness.state().workbench.view_options().hide_cavity);
-    harness
-        .get_by_label(crate::viewport::chrome::CAVITY_ENTRY)
-        .scroll_to_me();
-    harness.run();
-    harness
-        .get_by_label(crate::viewport::chrome::CAVITY_ENTRY)
-        .click();
-    harness.run();
+    click(&mut harness, crate::viewport::chrome::CAVITY_ENTRY);
     assert!(harness.state().workbench.view_options().hide_cavity);
     // Soft corners beside it (decision 0316).
     assert!(!harness.state().workbench.view_options().soft_corners);
-    harness
-        .get_by_label(crate::viewport::chrome::SOFT_CORNERS_ENTRY)
-        .click();
-    harness.run();
+    click(&mut harness, crate::viewport::chrome::SOFT_CORNERS_ENTRY);
     assert!(harness.state().workbench.view_options().soft_corners);
 }
 
@@ -305,6 +278,12 @@ fn the_options_menu_links_to_settings_too() {
         .click();
     harness.run();
     assert!(harness.state().workbench.is_settings_open());
+    assert!(
+        harness
+            .query_by_label_contains("How you move the view: ")
+            .is_some(),
+        "on the page about the mouse"
+    );
 }
 
 #[test]
@@ -317,58 +296,36 @@ fn the_viewport_look_is_default_as_standard_and_settings_change_it() {
         crate::viewport::LookChoice::Standard
     );
     open(&mut harness);
-    section(&mut harness, "Viewport");
-    assert!(
-        harness
-            .query_by_label(crate::settings::LOOK_HEADING)
-            .is_some()
-    );
+    page(&mut harness, "Viewport");
     for (name, want) in [
         ("Studio", crate::viewport::LookChoice::Studio),
         ("Classic", crate::viewport::LookChoice::Classic),
         ("Dusk", crate::viewport::LookChoice::Dusk),
         ("Standard", crate::viewport::LookChoice::Standard),
     ] {
-        // (The menu bar's layout button is called Standard too.)
-        harness
-            .get_all_by_label(name)
-            .find(|n| n.accesskit_node().role() == egui::accesskit::Role::RadioButton)
-            .expect("the look")
-            .click();
-        harness.run();
+        choose(&mut harness, "Look of the view", name);
         assert_eq!(options(&harness).look, want);
     }
     // Custom shows its colours and lights, and starts from a look.
-    assert!(
-        harness
-            .query_all_by_label("Backdrop at the top")
-            .next()
-            .is_none()
-    );
-    harness.get_by_label("Custom").click();
-    harness.run();
-    assert!(
-        harness
-            .query_all_by_label("Backdrop at the top")
-            .next()
-            .is_some()
-    );
-    assert!(harness.query_all_by_label("Soft shadows").next().is_some());
-    harness
-        .get_all_by_label("Studio")
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
-        .expect("Start from Studio")
-        .click();
-    harness.run();
+    let backdrop = "Backdrop at the top";
+    assert!(harness.query_by_label(backdrop).is_none());
+    choose(&mut harness, "Look of the view", "Custom");
+    assert!(harness.query_by_label(backdrop).is_some());
+    assert!(harness.query_by_label("Soft shadows").is_some());
+    click(&mut harness, "Start from Studio");
     assert_eq!(
         options(&harness).custom_look,
         crate::viewport::SceneLook::STUDIO
     );
+    // One step, taken back whole.
+    click(&mut harness, crate::settings::window::UNDO);
+    assert_eq!(
+        options(&harness).custom_look,
+        crate::viewport::SceneLook::STANDARD
+    );
+    click(&mut harness, "Start from Studio");
     // Restore standard goes back to Standard and keeps the custom colours.
-    harness.get_by_label("Restore standard").click();
-    harness.run();
-    harness.get_by_label("Restore all").click();
-    harness.run();
+    everything_back(&mut harness);
     assert_eq!(
         options(&harness).look,
         crate::viewport::LookChoice::Standard
@@ -411,28 +368,17 @@ fn smoothing_is_automatic_as_standard_and_settings_change_it() {
     };
     assert_eq!(chosen(&harness), Smoothing::Automatic);
     open(&mut harness);
-    section(&mut harness, "Viewport");
-    assert!(
-        harness
-            .query_by_label(crate::settings::SMOOTHING_HEADING)
-            .is_some()
-    );
-    harness.get_by_label("4×").click();
-    harness.run();
-    assert_eq!(chosen(&harness), Smoothing::Four);
-    // The first Off on the page: Steady frame rate, below, has one too.
-    harness.get_all_by_label("Off").next().unwrap().click();
-    harness.run();
-    assert_eq!(chosen(&harness), Smoothing::Off);
-    harness.get_by_label("Automatic").click();
-    harness.run();
-    assert_eq!(chosen(&harness), Smoothing::Automatic);
-    harness.get_by_label("4×").click();
-    harness.run();
-    harness.get_by_label("Restore standard").click();
-    harness.run();
-    harness.get_by_label("Restore all").click();
-    harness.run();
+    page(&mut harness, "Speed and memory");
+    for (name, want) in [
+        ("4×", Smoothing::Four),
+        ("Off", Smoothing::Off),
+        ("Automatic", Smoothing::Automatic),
+        ("4×", Smoothing::Four),
+    ] {
+        choose(&mut harness, "Smooth outlines", name);
+        assert_eq!(chosen(&harness), want);
+    }
+    everything_back(&mut harness);
     assert_eq!(chosen(&harness), Smoothing::Automatic);
 }
 
@@ -595,15 +541,7 @@ fn the_paint_page_keeps_drawing_steadily_and_settings_change_when() {
         .steady_frames = SteadyFrames::Off;
     // Settings choose it.
     open(&mut harness);
-    section(&mut harness, "Viewport");
-    assert!(
-        harness
-            .query_by_label(crate::settings::STEADY_HEADING)
-            .is_some()
-    );
-    // Further down the page than the window shows at first.
-    harness.get_by_label("Always").scroll_to_me();
-    harness.run();
+    page(&mut harness, "Speed and memory");
     harness.get_by_label("Always").click();
     harness.step();
     assert_eq!(

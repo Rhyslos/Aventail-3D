@@ -21,7 +21,7 @@ If your shape is made of triangles and you want quads back, that's the opposite:
 
 ### Show triangles
 
-1. In the viewport's **Display** menu, tick **Show triangles** (or press **Space**, type *show triangles* and press **Enter**; it's also in **Edit → Settings… → Viewport → Viewport display**).
+1. In the viewport's **Display** menu, tick **Show triangles** (or press **Space**, type *show triangles* and press **Enter**; it's also in **Edit → Settings… → Viewport → Shown over shapes**).
 2. Every shown shape gets faint lines inside its polygons where they'll be cut: one across each quad, a few across each n-gon. Triangles have nothing to add, so a shape that is all triangles shows only its own edges.
 3. Untick it to hide the lines again. The choice is remembered.
 

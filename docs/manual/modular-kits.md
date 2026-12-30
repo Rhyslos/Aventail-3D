@@ -54,7 +54,7 @@ The switch is saved with the project, so it's on for a kit and off for everythin
 
 ### Snap pieces onto the grid
 
-Tick **Create → Modular kit → Snap moves to the kit grid** (also in **Edit → Settings… → Viewport → Snapping**). With [snapping](transforming.md#snapping) on (the magnet button, or **Ctrl** held while dragging), a move that doesn't find a point, edge or polygon under the mouse lands on **whole steps of the kit grid** instead of the grid lines shown. So a 4 m wall with its pivot at its bottom corner, dragged with snapping, lands exactly where the next 4 m tile starts.
+Tick **Create → Modular kit → Snap moves to the kit grid** (also in **Edit → Settings… → Selecting and snapping**). With [snapping](transforming.md#snapping) on (the magnet button, or **Ctrl** held while dragging), a move that doesn't find a point, edge or polygon under the mouse lands on **whole steps of the kit grid** instead of the grid lines shown. So a 4 m wall with its pivot at its bottom corner, dragged with snapping, lands exactly where the next 4 m tile starts.
 
 The viewport still draws its own grid (1 m, 50 cm or 10 cm, as the grid button is set); with a 1 m grid shown and a 2 m kit grid, pieces snap to every other line.
 
@@ -80,7 +80,7 @@ The shape doesn't move, and neither do objects inside it: only the pivot does. T
 |---|---|
 | **Kit grid** | The step the kit is built on: 1 m (standard), 2 m, 4 m or any other from 1 cm to 100 m. Saved with the project. **Create → Modular kit**. |
 | **Kit-sized shapes** | Off (standard): new shapes are 1 m. On: new shapes are made at the kit grid's size, their outside sizes whole steps of it. Saved with the project. |
-| **Snap moves to the kit grid** | Off (standard): grid snapping uses the grid lines shown. On: it uses the kit grid. Remembered between sessions, like the other snapping settings. **Create → Modular kit**, or **Settings → Viewport → Snapping**. |
+| **Snap moves to the kit grid** | Off (standard): grid snapping uses the grid lines shown. On: it uses the kit grid. Remembered between sessions, like the other snapping settings. **Create → Modular kit**, or **Settings → Selecting and snapping**. |
 
 ## Shortcuts
 
@@ -98,7 +98,7 @@ None of these have a key of their own.
 - **Problem:** a baked mesh (after **Bake into shape**) won't size to the grid. **Why:** it has no sizes to round, only points; scaling it would stretch its bevels and holes too. **Fix:** size shapes to the grid before baking them, or undo the bake; or scale the mesh by hand with snapping.
 - **Problem:** my wall stayed 20 cm thick. **Why:** sizes shorter than half a step are thicknesses, not sizes the pieces line up along, so they're left alone. **Fix:** nothing to fix; type a thickness in the Attributes panel if you want another.
 - **Problem:** a 1.5 m piece became 2 m, not 1 m. **Why:** half a step rounds up. **Fix:** type the size you want in the Attributes panel.
-- **Problem:** pieces don't snap to the kit grid. **Why:** snapping is off, *Snap moves to the kit grid* is off, or the mouse was over a point, edge or polygon, which snapping prefers. **Fix:** turn snapping on (or hold Ctrl), tick the setting, and drag away from other shapes; or switch off Points, Edges and Polygons under **Settings → Viewport → Snapping → Moves snap to**.
+- **Problem:** pieces don't snap to the kit grid. **Why:** snapping is off, *Snap moves to the kit grid* is off, or the mouse was over a point, edge or polygon, which snapping prefers. **Fix:** turn snapping on (or hold Ctrl), tick the setting, and drag away from other shapes; or switch off Points, Edges and Polygons under **Settings → Selecting and snapping → Snapping**.
 - **Problem:** the bottom corner isn't the corner I wanted. **Why:** it's always the one lowest along the shape's own X and Y. **Fix:** switch on **Edit pivot**, turn snapping on, and drag the gizmo's middle onto the corner you want.
 - **Tip:** for a whole kit, set the grid first, tick **Kit-sized shapes**, and build every piece from shapes made at that size; size older pieces with **Size to kit grid**; give each a pivot preset; then **File → Export kit…**.
 - **Tip:** a project opened from before this version has a 1 m kit grid and Kit-sized shapes off.

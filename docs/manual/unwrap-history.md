@@ -56,7 +56,7 @@ If you baked maps before, they no longer fit when the unwrap changes. A note in 
 | **×** beside a version | Deletes it. The unwrap doesn't change. |
 | **Delete those made by themselves** | Deletes all of them but those you keep. |
 
-**How many are kept:** the 10 newest made by themselves, and fewer when they are big: together they take at most 100 MB in the project (the newest always stays). Those you keep, up to 32, never go by themselves. Under the list you see how much room they all take.
+**How many are kept:** the 10 newest made by themselves (fewer if you like, or none, in **Edit → Settings… → UVs**, for smaller projects), and fewer when they are big: together they take at most 100 MB in the project (the newest always stays). Those you keep, up to 32, never go by themselves. Under the list you see how much room they all take.
 
 ## Shortcuts
 

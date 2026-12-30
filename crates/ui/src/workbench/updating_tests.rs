@@ -3,7 +3,6 @@
 use super::tests::{State, fresh};
 use super::updating::{LATER, RESTART_NOW};
 use super::{UpdateOffer, WorkbenchAction};
-use crate::settings::{CHECK_FOR_UPDATES, UPDATES};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
@@ -90,22 +89,18 @@ fn settings_switch_looking_off_and_say_what_it_found() {
         .state_mut()
         .workbench
         .set_update_status("Up to date: build 412 is the newest.".into());
-    harness.state_mut().workbench.settings.open = true;
+    harness.state_mut().workbench.open_settings();
     harness.run();
-    assert!(harness.query_by_label(crate::text::tr(UPDATES)).is_some());
+    assert!(harness.query_by_label("Updates").is_some());
     assert!(
         harness
             .query_by_label_contains("Up to date: build 412")
             .is_some()
     );
-    // Low on the Interface page: scrolled to first.
-    harness
-        .get_by_label(crate::text::tr(CHECK_FOR_UPDATES))
-        .scroll_to_me();
+    // Low on the General page: scrolled to first.
+    harness.get_by_label("Look for new versions").scroll_to_me();
     harness.run();
-    harness
-        .get_by_label(crate::text::tr(CHECK_FOR_UPDATES))
-        .click();
+    harness.get_by_label("Look for new versions").click();
     harness.run();
     assert!(!harness.state().workbench.checks_for_updates());
 }
@@ -159,7 +154,7 @@ fn skip_this_version_remembers_the_build() {
 fn settings_show_the_skipped_build_and_can_forget_it() {
     let mut harness = fresh();
     harness.state_mut().workbench.skip_update(Some(7));
-    harness.state_mut().workbench.settings.open = true;
+    harness.state_mut().workbench.open_settings();
     harness.run();
     let ask = crate::text::tr(crate::settings::ASK_AGAIN);
     harness.get_by_label(ask).scroll_to_me();

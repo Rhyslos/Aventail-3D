@@ -47,6 +47,8 @@ pub(crate) enum SearchAction {
     SelectTool(crate::selecting::SelectTool),
     /// Help → About the app.
     About,
+    /// The row of a setting, by its id, in the Settings window.
+    Setting(&'static str),
     /// A layout (the buttons on the right of the menu bar).
     Layout(crate::workbench::LayoutChoice),
     /// The painter's tools, brushes, layers and masks.
@@ -1011,7 +1013,12 @@ pub(crate) fn score(entry: &SearchEntry, query: &str) -> Option<u32> {
         return Some(10);
     }
     let name = entry.name.to_lowercase();
-    let help = entry.help.to_lowercase();
+    // A setting is found by its name and its words: its explanation mentions
+    // tools, and would put it among them.
+    let help = match entry.action {
+        SearchAction::Setting(_) => String::new(),
+        _ => entry.help.to_lowercase(),
+    };
     let place = entry.place.to_lowercase();
     let other = entry.words.to_lowercase();
     let words: Vec<&str> = query.split_whitespace().collect();

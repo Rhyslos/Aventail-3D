@@ -328,7 +328,7 @@ fn the_oldest_made_by_themselves_make_room() {
     };
     let ids = |list: &[UvVersion]| list.iter().map(|v| v.id).collect::<Vec<_>>();
     let mut list: Vec<UvVersion> = (0..14).map(|i| version(i, i % 7 == 0, None)).collect();
-    make_room(&mut list, usize::MAX);
+    make_room(&mut list, usize::MAX, MAX_AUTOMATIC);
     assert_eq!(ids(&list), [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     assert!(versions_are_valid(&list));
     // By what they weigh.
@@ -342,14 +342,23 @@ fn the_oldest_made_by_themselves_make_room() {
     let each = bytes_taken(&list) / 4;
     assert!(each > 20_000, "{each}");
     let mut two = list.clone();
-    make_room(&mut two, each * 5 / 2);
+    make_room(&mut two, each * 5 / 2, MAX_AUTOMATIC);
     assert_eq!(ids(&two), [1, 2, 3], "the one kept by hand doesn't count");
-    make_room(&mut list, 10);
+    let mut few = list.clone();
+    make_room(&mut few, usize::MAX, 2);
+    assert_eq!(
+        ids(&few),
+        [1, 2, 3],
+        "two of them, and the one kept by hand"
+    );
+    make_room(&mut few, usize::MAX, 0);
+    assert_eq!(ids(&few), [1, 3], "never less than the newest");
+    make_room(&mut list, 10, MAX_AUTOMATIC);
     assert_eq!(ids(&list), [1, 3], "the newest stays whatever it takes");
-    make_room(&mut list, 0);
+    make_room(&mut list, 0, MAX_AUTOMATIC);
     assert_eq!(ids(&list), [1, 3]);
     let mut none = Vec::new();
-    make_room(&mut none, 0);
+    make_room(&mut none, 0, MAX_AUTOMATIC);
     // The same painting twice takes its room once.
     let same = painting("M", &painted_set(1));
     let mut pair = vec![version(1, false, None), version(2, false, None)];

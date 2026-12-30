@@ -51,14 +51,14 @@ The ready-made places move the pivot but keep its turn. Each is one undo step.
 
 Each project is measured in **metres** (the standard) or **centimetres**, saved with the project. Every size and position is shown and typed in the project's units; the shapes don't change, only how their sizes read (1 m is 100 cm). Godot and Unity count in metres; Unreal counts in centimetres. When export arrives, the export will be scaled for the engine you pick.
 
-To change this project's units, use the **Units** menu of the [Attributes panel](attributes.md), or **Edit → Settings… → Interface → Units**. Changing them is an undo step. In Settings you also choose the units **new projects** start with.
+To change this project's units, use the **Units** menu of the [Attributes panel](attributes.md), or **Edit → Settings… → This project → Units**. Changing them is an undo step. In Settings you also choose the units **new projects** start with.
 
 ## Settings
 
 | Setting | What it does |
 |---|---|
-| **Units** (this project) | Metres (standard) or centimetres, saved with the project. Attributes panel → Units, or Settings → Interface → Units. |
-| **Units for new projects** | What a new project starts in. Settings → Interface → Units → New projects. Remembered between sessions. |
+| **Units** (this project) | Metres (standard) or centimetres, saved with the project. Attributes panel → Units, or Settings → This project → Units. |
+| **Units for new projects** | What a new project starts in. Settings → General → Units of new projects. Remembered between sessions. |
 
 ## Shortcuts
 

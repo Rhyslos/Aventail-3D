@@ -29,7 +29,7 @@ Greyed-out entries can't be used right now; hover over one to see why. Each entr
 
 | Setting | What it does |
 |---|---|
-| **Right-click opens the quad menu** | On (standard): right-clicks in the viewport open the quad menu. Off: they do nothing. In **Edit → Settings… → Interface → Quad menu**. |
+| **Right-click opens the quad menu** | On (standard): right-clicks in the viewport open the quad menu. Off: they do nothing. In **Edit → Settings… → Interface → Menus**. |
 
 ## Shortcuts
 
