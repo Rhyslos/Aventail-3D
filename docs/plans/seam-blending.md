@@ -1,6 +1,6 @@
 # Seam blending plan
 
-The working plan for seam blending in the texture painter ([decision 0293](../decisions/0293-blend-seams.md); the roadmap is in [DESIGN.md](../../DESIGN.md#after-phase-12s-milestones--seam-blending-painter), README → Further ahead). It records what the project lead asked for, the controls they chose, the design and architecture, the tests, and the plan for each milestone. Update it as milestones are built.
+The working plan for seam blending in the texture painter ([decision 0293](../decisions/0293-blend-seams.md); the roadmap is in [DESIGN.md](../../DESIGN.md#after-phase-12s-milestones--seam-blending-painter), [Further ahead](../PROGRESS.md#further-ahead) in the progress tracker). It records what the project lead asked for, the controls they chose, the design and architecture, the tests, and the plan for each milestone. Update it as milestones are built.
 
 ## What the project lead asked for (2026-11-07)
 

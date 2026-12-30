@@ -14,7 +14,7 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 
 ## How work is done
 
-- Start each session by reading README.md, DESIGN.md, ARCHITECTURE.md, CONTRIBUTING.md, the READMEs of the crates you'll touch, the relevant decisions and the phase plan in `docs/plans/` (CLAUDE).
+- Start each session by reading [PROGRESS.md](PROGRESS.md) (the tracker), DESIGN.md, ARCHITECTURE.md, CONTRIBUTING.md, the READMEs of the crates you'll touch, the relevant decisions and the phase plan in `docs/plans/` (CLAUDE).
 - One milestone (or one fix) per branch and pull request; never push to `main` (CLAUDE; [CONTRIBUTING](../CONTRIBUTING.md#pull-requests)). Phase 9 is the exception the project lead asked for: one branch and one pull request, a commit per milestone ([phase 9 plan](plans/phase-9.md), [0126](decisions/0126-rework-and-first-use.md)).
 - Work in roadmap order: Phase 9, then Phase 10, then the rest of Phase 8, then Phase 11 ([0125](decisions/0125-modelling-before-the-rest-of-the-uvs.md), [0121](decisions/0121-rework-before-the-rest-of-phase-8.md)).
 - The app must build and launch after every pull request; unfinished work stays on a branch or behind a switch (workspace CLAUDE).
@@ -82,12 +82,13 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 
 ## Documentation
 
-- A change isn't done until its documents are: code comments, crate READMEs, ARCHITECTURE.md, CONTRIBUTING.md, DESIGN.md, decisions, manual, CHANGELOG.md, README tracker and history, RENAMING.md, and this page and [SPEC.md](SPEC.md) as the table says (CR 14, [CONTRIBUTING](../CONTRIBUTING.md#documentation-rule)).
+- A change isn't done until its documents are: code comments, crate READMEs, ARCHITECTURE.md, CONTRIBUTING.md, DESIGN.md, decisions, manual, CHANGELOG.md, the tracker and history in [PROGRESS.md](PROGRESS.md), RENAMING.md, and this page and [SPEC.md](SPEC.md) as the table says (CR 14, [CONTRIBUTING](../CONTRIBUTING.md#documentation-rule)).
 - The user manual is required for anything a user would notice, in the same pull request, following [the template](manual/_template.md) and DESIGN.md §11's page shape (CLAUDE).
 - The manual describes only what exists in `main`; plans live in DESIGN.md (DESIGN.md §11).
 - Write for someone rusty at 3D: explain why as well as how, and link terms to [concepts](manual/concepts.md), adding new ones there (CLAUDE).
 - One plain-language line in the root `CHANGELOG.md` per user-facing change; CI fails a code change without one (DESIGN.md §11, `ci.yml`).
-- Update the README progress tracker and history when a milestone completes (CLAUDE).
+- Update the progress tracker and history in [PROGRESS.md](PROGRESS.md) when a milestone completes (CLAUDE).
+- The front page (`README.md`) says what the app is and how to get it, in under 400 words, and every word on it is the project lead's to decide ([0373](decisions/0373-the-front-page.md)).
 - Use the app's own names (Attributes panel, Objects panel, Paint select, Snap to), one meaning per label, and "pieces", not "islands" ([0046](decisions/0046-our-own-names.md), [0126](decisions/0126-rework-and-first-use.md)).
 
 ## Naming and renaming

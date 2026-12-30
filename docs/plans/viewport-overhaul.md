@@ -8,7 +8,7 @@ The working plan for overhauling how the viewport draws ([decision 0316](../deci
 
 **No new keys or mouse actions** anywhere in this plan. The new switches live in Settings → Viewport and the view's Display menu (and the Show list on the Paint and Sculpt pages), next to the switches already there.
 
-Update this plan as milestones are built: tick them off here and in the README tracker, write each one's "What it built", and change a milestone's plan when its design changes.
+Update this plan as milestones are built: tick them off here and in the [progress tracker](../PROGRESS.md), write each one's "What it built", and change a milestone's plan when its design changes.
 
 ## Contents
 

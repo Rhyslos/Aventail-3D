@@ -24,7 +24,7 @@ Milestone:
 - [ ] Decision record
 - [ ] User manual (docs/manual)
 - [ ] CHANGELOG.md
-- [ ] README progress tracker and history (milestone completed)
+- [ ] Progress tracker and history in docs/PROGRESS.md (milestone completed)
 - [ ] RENAMING.md (the app's name appears somewhere new)
 - [ ] No documentation change needed, because:
 

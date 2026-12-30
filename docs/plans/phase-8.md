@@ -7,7 +7,7 @@ The working plan for Phase 8 ([decision 0108](../decisions/0108-uv-powerhouse-an
 - the controls the project lead has already chosen;
 - a plan for every milestone still to come.
 
-Update it as milestones are built: tick them off here and in the README tracker, and change a milestone's plan when its controls are asked about or its design changes.
+Update it as milestones are built: tick them off here and in the [progress tracker](../PROGRESS.md), and change a milestone's plan when its controls are asked about or its design changes.
 
 ## Where things stand
 
@@ -40,7 +40,7 @@ Each milestone is one pull request, stacked on the one before. None is merged ye
   - DESIGN (the roadmap's *Built* line and the §13 log);
   - a decision record and its row in `docs/decisions/README.md`;
   - the crate READMEs;
-  - the README tracker and history;
+  - the tracker and history in [PROGRESS.md](../PROGRESS.md);
   - this plan.
 
 **Code patterns** (see milestones 1 to 4 for examples):

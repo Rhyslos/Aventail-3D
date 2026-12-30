@@ -8,7 +8,7 @@ The working plan for Phase 11 ([decision 0177](../decisions/0177-texture-painter
 - the architecture;
 - a plan for every milestone.
 
-Update it as milestones are built: tick them off here and in the README tracker, and change a milestone's plan when its design changes.
+Update it as milestones are built: tick them off here and in the [progress tracker](../PROGRESS.md), and change a milestone's plan when its design changes.
 
 ## Where things stand
 
