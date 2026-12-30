@@ -2,8 +2,8 @@
 
 use crate::settings::held::Held;
 use crate::text;
-use config::Setting;
 use crate::viewport::{GridDetail, LookChoice};
+use config::Setting;
 
 /// How the viewport draws the scene (decision 0230).
 pub(crate) const LOOK: Setting<LookChoice> =
@@ -20,8 +20,7 @@ pub(crate) const SOFT_CORNERS: Setting<bool> =
 pub(crate) const HARD_EDGES: Setting<bool> =
     Setting::new("viewport.hard_edges", text!("Show hard edges"), true);
 /// Whether seams are marked (decision 0096).
-pub(crate) const SEAMS: Setting<bool> =
-    Setting::new("viewport.seams", text!("Show seams"), false);
+pub(crate) const SEAMS: Setting<bool> = Setting::new("viewport.seams", text!("Show seams"), false);
 /// Whether lines show which way polygons face (decision 0053).
 pub(crate) const NORMALS: Setting<bool> =
     Setting::new("viewport.normals", text!("Show normals"), false);
@@ -61,16 +60,48 @@ pub(super) const HELD: &[&dyn Held] = &[
     at!(FLAT_FROM_DICE, view.flat_from_dice),
     // One's own look: Restore standard keeps its colours.
     remembered!("viewport.own_look.top", OWN_LOOK, view.custom_look.top),
-    remembered!("viewport.own_look.horizon", OWN_LOOK, view.custom_look.horizon),
-    remembered!("viewport.own_look.bottom", OWN_LOOK, view.custom_look.bottom),
-    remembered!("viewport.own_look.horizon_line", OWN_LOOK, view.custom_look.horizon_line),
+    remembered!(
+        "viewport.own_look.horizon",
+        OWN_LOOK,
+        view.custom_look.horizon
+    ),
+    remembered!(
+        "viewport.own_look.bottom",
+        OWN_LOOK,
+        view.custom_look.bottom
+    ),
+    remembered!(
+        "viewport.own_look.horizon_line",
+        OWN_LOOK,
+        view.custom_look.horizon_line
+    ),
     remembered!("viewport.own_look.grid", OWN_LOOK, view.custom_look.grid),
-    remembered!("viewport.own_look.grid_strength", OWN_LOOK, view.custom_look.grid_strength),
-    remembered!("viewport.own_look.main_light", OWN_LOOK, view.custom_look.main_light),
-    remembered!("viewport.own_look.camera_light", OWN_LOOK, view.custom_look.camera_light),
+    remembered!(
+        "viewport.own_look.grid_strength",
+        OWN_LOOK,
+        view.custom_look.grid_strength
+    ),
+    remembered!(
+        "viewport.own_look.main_light",
+        OWN_LOOK,
+        view.custom_look.main_light
+    ),
+    remembered!(
+        "viewport.own_look.camera_light",
+        OWN_LOOK,
+        view.custom_look.camera_light
+    ),
     remembered!("viewport.own_look.shine", OWN_LOOK, view.custom_look.shine),
-    remembered!("viewport.own_look.shadows", OWN_LOOK, view.custom_look.shadows),
-    remembered!("viewport.own_look.warmth", OWN_LOOK, view.custom_look.warmth),
+    remembered!(
+        "viewport.own_look.shadows",
+        OWN_LOOK,
+        view.custom_look.shadows
+    ),
+    remembered!(
+        "viewport.own_look.warmth",
+        OWN_LOOK,
+        view.custom_look.warmth
+    ),
     // What the Display menu and the shading button leave behind.
     remembered!("view.four_views", text!("Four views"), view.four_views),
     remembered!("view.shading", text!("Shading"), view.shading),
@@ -83,14 +114,30 @@ pub(super) const HELD: &[&dyn Held] = &[
         view.checker_per_object
     ),
     remembered!("view.mip_level", text!("Mip level"), view.mip_level),
-    remembered!("view.paint_grid", text!("Grid on the Paint page"), view.paint_grid),
-    remembered!("view.paint_preview", text!("Paint preview"), view.paint_preview),
+    remembered!(
+        "view.paint_grid",
+        text!("Grid on the Paint page"),
+        view.paint_grid
+    ),
+    remembered!(
+        "view.paint_preview",
+        text!("Paint preview"),
+        view.paint_preview
+    ),
     remembered!("view.preview.light_turn", PREVIEW, view.light_turn),
     remembered!("view.preview.surroundings", PREVIEW, view.environment),
     remembered!("view.preview.exposure", PREVIEW, view.exposure),
     remembered!("view.player.distance", PLAYER, view.player.distance),
-    remembered!("view.player.screen_height", PLAYER, view.player.screen_height),
-    remembered!("view.player.field_of_view", PLAYER, view.player.field_of_view),
+    remembered!(
+        "view.player.screen_height",
+        PLAYER,
+        view.player.screen_height
+    ),
+    remembered!(
+        "view.player.field_of_view",
+        PLAYER,
+        view.player.field_of_view
+    ),
     remembered!("view.reference.hidden", REFERENCE, view.reference.hidden),
     remembered!("view.reference.right", REFERENCE, view.reference.right),
     remembered!("view.reference.bottom", REFERENCE, view.reference.bottom),

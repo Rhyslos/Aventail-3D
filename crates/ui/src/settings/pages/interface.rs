@@ -3,17 +3,21 @@
 use crate::interface_size;
 use crate::settings::held::Held;
 use crate::text;
-use config::Setting;
 use crate::tool_menu::ToolMenuStyle;
 use crate::viewport::{LayoutSwitch, TabPlacement};
+use config::Setting;
 
 /// How large everything but the shapes is drawn, in per cent (decision
 /// 0362).
-pub(crate) const SIZE: Setting<u32> =
-    Setting::new("interface.size", interface_size::NAME, interface_size::STANDARD).within(
-        *interface_size::RANGE.start() as f64,
-        *interface_size::RANGE.end() as f64,
-    );
+pub(crate) const SIZE: Setting<u32> = Setting::new(
+    "interface.size",
+    interface_size::NAME,
+    interface_size::STANDARD,
+)
+.within(
+    *interface_size::RANGE.start() as f64,
+    *interface_size::RANGE.end() as f64,
+);
 /// How the layouts are switched on the menu bar (decision 0265).
 pub(crate) const LAYOUT_SWITCH: Setting<LayoutSwitch> = Setting::new(
     "interface.layout_switch",

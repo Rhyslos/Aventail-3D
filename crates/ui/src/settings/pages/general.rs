@@ -2,9 +2,9 @@
 
 use crate::settings::held::Held;
 use crate::text;
-use config::Setting;
 use crate::units::Units;
 use crate::viewport::TabSleep;
+use config::Setting;
 
 /// Whether New and Open start a new tab (decision 0266).
 pub(crate) const OPEN_IN_NEW_TAB: Setting<bool> = Setting::new(

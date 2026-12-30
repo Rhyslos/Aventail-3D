@@ -2,21 +2,24 @@
 
 **Layer 1 · Core**
 
-App settings: preferences, hotkeys, navigation options and their defaults.
+What a setting is, and what a person chose ([decision 0363](../../docs/decisions/0363-each-setting-on-its-own.md)).
 
 ## Purpose
 
-Describes every setting the app has, its default and its valid range, and turns a settings file's text into checked values (and back). Includes the configurable hotkeys and options such as orbiting around the point under the cursor. Reading and writing the actual file on disk happens in `fileio`.
+- **`Setting<T>`** describes one: its id in the settings file, its name, its standard value and a number's range. `read` turns its text into a checked value.
+- **`Settings`** holds what the person chose, as text by id, and only what differs from the standard. `get` gives the value in use, `set` chooses one (the standard takes the entry out), `take` copies one from an earlier state. A value that can't be read gives the standard and stays as it is.
+
+The settings themselves are described in `ui::settings::pages`, where the types of their values are. The file on disk is `app::settings_file`'s.
 
 ## Must never
 
 - Touch the disk, the GPU or UI
-- Fail to start the app: a broken or missing setting falls back to its default, with a plain-language warning
+- Fail to start the app: a broken or missing value gives the standard
 
 ## Depends on
 
-None (no other app crates).
+None (no other app crates). `serde` and `ron` write and read the values.
 
-## Status
+## Tests
 
-Empty. Settings arrive with the first features that need them.
+`settings_tests.rs`: only what differs is kept, a new standard reaches those who never chose, values survive being written, ranges, and unreadable values.

@@ -61,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Settings are kept one by one, and only those you changed** ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md)). When a later version comes with a better standard value, you get it, unless you chose another yourself. Your settings are moved over at the first start, with a copy of the old file beside the new one.
 - **Restore standard asks first, and can be undone** ([decision 0362](docs/decisions/0362-settings-faults-first.md)): **Undo restore** brings every setting back until the Settings window is closed.
 - **Clearer names:** Settings → Viewport → Smoothing is now **Smooth outlines**, its look Default is **Standard**, and Radial menu is **Tool menu**, as everywhere else. The two settings called Padding are **Space between pieces** (packing UVs) and **Space painted beyond pieces** (export).
 - **No axis is locked, and See it as the player will is off, when the app starts,** whatever was left on the day before.
@@ -146,6 +147,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Two open windows no longer undo each other's settings** ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md)). Changing High contrast in one and the grid in the other keeps both; before, one of the two was lost.
 - **One setting that couldn't be read no longer resets sixty others** ([decision 0362](docs/decisions/0362-settings-faults-first.md)). Only that one goes back to standard, and the status bar names it.
 - **Restore standard** left nine settings as they were: the paint tools' place and all eight display switches.
 - **The Keys window** shows the selection keys you have chosen, not always the standard ones.

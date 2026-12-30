@@ -56,7 +56,11 @@ fn restore_standard_restores_every_setting_there_is() {
         held.in_window() && saved(&harness).texts().any(|(id, _)| id == held.id())
     };
     let left: Vec<_> = crate::settings::held::all().filter(left).collect();
-    assert!(left.is_empty(), "{:?}", left.iter().map(|h| h.id()).collect::<Vec<_>>());
+    assert!(
+        left.is_empty(),
+        "{:?}",
+        left.iter().map(|h| h.id()).collect::<Vec<_>>()
+    );
     assert_eq!(harness.ctx.zoom_factor(), 1.0);
 }
 

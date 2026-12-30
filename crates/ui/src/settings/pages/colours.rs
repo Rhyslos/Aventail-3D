@@ -2,8 +2,8 @@
 
 use crate::settings::held::Held;
 use crate::text;
-use config::Setting;
 use crate::theme::Accent;
+use config::Setting;
 
 /// The one colour that marks what is active.
 pub(crate) const ACCENT: Setting<Accent> =
@@ -12,7 +12,5 @@ pub(crate) const ACCENT: Setting<Accent> =
 pub(crate) const HIGH_CONTRAST: Setting<bool> =
     Setting::new("colours.high_contrast", text!("High contrast"), false);
 
-pub(super) const HELD: &[&dyn Held] = &[
-    at!(ACCENT, accent),
-    at!(HIGH_CONTRAST, view.high_contrast),
-];
+pub(super) const HELD: &[&dyn Held] =
+    &[at!(ACCENT, accent), at!(HIGH_CONTRAST, view.high_contrast)];

@@ -1171,6 +1171,8 @@ For the tool keys (move, turn, size, select, loop cut and so on), **Hold to use,
 
 # Part 4. How the code carries it
 
+*Built in round 2, more simply than this: [decision 0363](../decisions/0363-each-setting-on-its-own.md) says what and why.*
+
 Checked against the code on `main` at 642ada0e. The audit's 5.3 holds; these are the exact shapes, and four things it didn't say (marked **New**).
 
 ## 4.1 The description, in `crates/config`

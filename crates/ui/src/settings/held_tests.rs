@@ -256,9 +256,11 @@ fn each_has_an_id_and_a_name_of_its_own() {
         if held.in_window() {
             assert!(names.insert(held.name()), "{} is used twice", held.name());
         }
-        assert_eq!(name_of(id), Some(held.name()));
     }
-    assert_eq!(name_of("nothing.like_it"), None);
+    assert_eq!(name_to_tell("speed.undo_memory"), Some("Undo memory"));
+    assert_eq!(name_to_tell("scripts.keys"), Some("Scripts"));
+    assert_eq!(name_to_tell("export.padding"), None, "changes all the time");
+    assert_eq!(name_to_tell("nothing.like_it"), None);
 }
 
 #[test]
@@ -331,7 +333,10 @@ fn every_setting_described_is_listed_and_does_something() {
                     t.split(|c: char| !(c.is_alphanumeric() || c == '_'))
                         .any(|word| word == name)
                 };
-                assert!(rest.iter().any(|(_, t)| read(t)), "{path}: nothing reads {name}");
+                assert!(
+                    rest.iter().any(|(_, t)| read(t)),
+                    "{path}: nothing reads {name}"
+                );
             }
         }
     }

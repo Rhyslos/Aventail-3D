@@ -11,7 +11,7 @@ pub(crate) mod held;
 pub(crate) mod pages;
 pub(crate) mod restoring;
 
-pub use held::{InUse, name_of, settings_in, unreadable};
+pub use held::{InUse, name_to_tell, settings_in, unreadable};
 
 use crate::autosave::{AutosaveSettings, COPIES, MINUTES};
 use crate::dialog::{self, Dialog};

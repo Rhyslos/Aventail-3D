@@ -12,9 +12,12 @@ pub(crate) const BACKUPS: Setting<bool> = Setting::new(
     true,
 );
 /// How many minutes lie between two backup copies.
-pub(crate) const MINUTES: Setting<u32> =
-    Setting::new("saving.backup_minutes", text!("Minutes between backup copies"), 5)
-        .within(*MINUTES_RANGE.start() as f64, *MINUTES_RANGE.end() as f64);
+pub(crate) const MINUTES: Setting<u32> = Setting::new(
+    "saving.backup_minutes",
+    text!("Minutes between backup copies"),
+    5,
+)
+.within(*MINUTES_RANGE.start() as f64, *MINUTES_RANGE.end() as f64);
 /// How many backup copies are kept.
 pub(crate) const COPIES: Setting<u32> =
     Setting::new("saving.backup_copies", text!("Backup copies kept"), 5)

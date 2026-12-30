@@ -20,7 +20,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use ui::{AppInfo, DockState, InUse, Panel, SceneTabs, TabId, ViewOptions, ViewportRenderer, Workbench};
+use ui::{
+    AppInfo, DockState, InUse, Panel, SceneTabs, TabId, ViewOptions, ViewportRenderer, Workbench,
+};
 use words::{tr, trf};
 
 #[path = "window_lost.rs"]
@@ -98,7 +100,7 @@ const SETTINGS_RULES: Rules = Rules {
             newest_first: true,
         },
     ],
-    name: ui::name_of,
+    name: ui::name_to_tell,
 };
 /// Window size on first launch, in logical pixels.
 const FIRST_SIZE: [f32; 2] = [1440.0, 900.0];

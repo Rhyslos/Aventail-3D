@@ -227,10 +227,7 @@ pub fn settings_in(mut places: InUse) -> Settings {
     let mut settings = Settings::default();
     places.view = places.view.migrated();
     if let Some(size) = places.view.legacy_interface_size {
-        settings.set(
-            &pages::interface::SIZE,
-            crate::interface_size::within(size),
-        );
+        settings.set(&pages::interface::SIZE, crate::interface_size::within(size));
     }
     take(&mut settings, &places);
     settings
@@ -245,10 +242,15 @@ pub fn unreadable(settings: &Settings) -> Vec<&'static str> {
         .collect()
 }
 
-/// The name (English) of what the settings file calls `id`, if this
-/// version knows it.
-pub fn name_of(id: &str) -> Option<&'static str> {
-    all().find(|held| held.id() == id).map(|held| held.name())
+/// The name (English) of what the settings file calls `id`, if it is worth
+/// a word when two windows changed it: something set on purpose. What is
+/// only remembered (the last export, the view's switches) changes all the
+/// time (decision 0320).
+pub fn name_to_tell(id: &str) -> Option<&'static str> {
+    all()
+        .find(|held| held.id() == id)
+        .filter(|held| held.in_window() || id.starts_with("scripts."))
+        .map(|held| held.name())
 }
 
 #[cfg(test)]

@@ -100,7 +100,7 @@ pub use selecting::{
     BRUSH_MAX, BRUSH_MIN, BRUSH_RADIUS, BRUSH_STEP, CONNECTED_SHORTCUT, INVERT_SHORTCUT,
     SELECT_ALL_SHORTCUT, SELECT_TOOL_KEY, SelectKeys, SelectTool,
 };
-pub use settings::{InUse, SETTINGS_SHORTCUT, name_of, settings_in, unreadable};
+pub use settings::{InUse, SETTINGS_SHORTCUT, name_to_tell, settings_in, unreadable};
 pub use shape_picker::SHAPE_LIST_KEY;
 pub use tool_menu::{TOOL_MENU_KEY, ToolMenuSettings, ToolMenuStyle};
 pub use transforming::{AXES_KEY, Axes, LOCK_KEYS, SnapSettings, TOOL_KEYS, Tool};

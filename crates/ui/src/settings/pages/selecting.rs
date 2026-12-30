@@ -22,8 +22,7 @@ pub(crate) const KEYS: Setting<SelectKeys> = Setting::new(
     SelectKeys::CtrlAddsShiftRemoves,
 );
 /// Whether moving, turning and scaling snap (decision 0030).
-pub(crate) const SNAPPING: Setting<bool> =
-    Setting::new("snapping.on", text!("Snapping on"), false);
+pub(crate) const SNAPPING: Setting<bool> = Setting::new("snapping.on", text!("Snapping on"), false);
 /// Whether Ctrl turns snapping round for one drag.
 pub(crate) const CTRL_FLIPS: Setting<bool> = Setting::new(
     "snapping.ctrl_flips",
@@ -66,9 +65,17 @@ pub(super) const HELD: &[&dyn Held] = &[
     at!(SNAP_ANGLE, view.snap.angle),
     at!(SNAP_SCALE, view.snap.scale),
     // What the palettes and Symmetry's list leave behind.
-    remembered!("moving.texture_lock", text!("Texture lock"), view.texture_lock),
+    remembered!(
+        "moving.texture_lock",
+        text!("Texture lock"),
+        view.texture_lock
+    ),
     remembered!("moving.axes", text!("World or object axes"), view.axes),
     remembered!("symmetry.axes", text!("Symmetry"), view.symmetry.axes),
     remembered!("symmetry.offset", text!("Symmetry"), view.symmetry.offset),
-    remembered!("symmetry.weld_distance", text!("Symmetry"), view.symmetry.weld_distance),
+    remembered!(
+        "symmetry.weld_distance",
+        text!("Symmetry"),
+        view.symmetry.weld_distance
+    ),
 ];

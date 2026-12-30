@@ -248,13 +248,15 @@ fn a_hardly_used_app_keeps_only_what_was_chosen() {
 fn an_older_grid_choice_and_interface_scale_are_taken_over() {
     let _one = crate::one_at_a_time();
     let mut old = file(DECEMBER);
-    old.0
-        .insert(blocks::VIEW.into(), "(fine_grid:true)".into());
+    old.0.insert(blocks::VIEW.into(), "(fine_grid:true)".into());
     let (read, _) = Remembered::read(Some(&old), None, 1.5);
     let texts: Vec<_> = read.settings.texts().collect();
     assert_eq!(
         texts,
-        [("interface.size", "150"), ("viewport.grid", "TenCentimetres")]
+        [
+            ("interface.size", "150"),
+            ("viewport.grid", "TenCentimetres")
+        ]
     );
     // A size chosen since is not replaced by the drawing library's, before
     // the move or after it.
@@ -397,8 +399,7 @@ fn a_thousand_random_files_start_the_app_and_lose_nothing_in_them() {
         assert_eq!(before.len(), values.0.len() - 1);
         // A whole app for some of them: it takes longer.
         if round % 20 == 0 {
-            let bench =
-                Workbench::new(crate::app_info(), None).with_kept_settings(read.clone());
+            let bench = Workbench::new(crate::app_info(), None).with_kept_settings(read.clone());
             let after = bench.kept_settings();
             // Lists for scripts are checked for what can't be at the start;
             // the rest is as it was, and so is what can't be read.

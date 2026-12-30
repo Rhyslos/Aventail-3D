@@ -2,9 +2,9 @@
 
 use crate::settings::held::Held;
 use crate::text;
-use config::Setting;
 use crate::undo_memory::UndoMemory;
 use crate::viewport::{Smoothing, SteadyFrames};
+use config::Setting;
 
 /// How much memory the undo history may fill (decision 0022).
 pub(crate) const UNDO_MEMORY: Setting<UndoMemory> =
