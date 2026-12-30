@@ -23,6 +23,7 @@ mod frame;
 mod geometry;
 mod glow;
 mod kept;
+mod layers;
 mod leads;
 mod matcaps;
 mod mesh_draw;
@@ -42,16 +43,18 @@ mod upload;
 pub use chunks::{Chunk, Chunking, Chunks};
 pub use frame::{
     FrameLook, FrameParams, FrameSetup, GRID_HALF_EXTENT, GRID_MIN_REACH, GRID_REACH_PER_DISTANCE,
-    GRID_SPACINGS, GRID_STRENGTHS, GROUND_PLANE, HALF_METRE_STRENGTH, MAX_SHADOWS, srgb_to_linear,
+    GRID_SPACINGS, GRID_STRENGTHS, GROUND_PLANE, HALF_METRE_STRENGTH, MAX_SHADOWS, Rims,
+    srgb_to_linear,
 };
 pub use geometry::{
-    AXIS_SEGMENT, EDGE_COLOR, LineVertex, Overlay, Sprite, X_AXIS_COLOR, Y_AXIS_COLOR,
+    AXIS_SEGMENT, EDGE_COLOR, LineVertex, Mark, Overlay, Sprite, X_AXIS_COLOR, Y_AXIS_COLOR,
     Z_AXIS_COLOR, Z_AXIS_HEIGHT, ground_axes,
 };
 pub use kept::KEEP_FROM_TRIANGLES;
 pub use matcaps::MATCAPS;
 pub use mesh_draw::{
-    MeshDraw, MeshGeometry, MeshVertex, PALETTE_SIZE, PaintPreview, Palette, SurfaceDraw, palette,
+    LAYERS_AT_ONCE, MeshDraw, MeshGeometry, MeshVertex, PALETTE_SIZE, PaintPreview, Palette,
+    SurfaceDraw, palette,
 };
 pub use outline::{OutlineGeometry, OutlineVertex};
 pub use paint_textures::PaintMap;
@@ -143,10 +146,13 @@ mod shader_tests {
                 "mesh_point_vs",
                 "mesh_unled_vs",
                 "mesh_wide_line_vs",
+                "mesh_wide_rim_vs",
                 "outline_depth_fs",
                 "outline_fs",
                 "outline_unled_vs",
                 "outline_vs",
+                "rim_fs",
+                "rim_laid_fs",
                 "sky_fs",
                 "sky_vs",
                 "soft_blur_fs",
@@ -154,6 +160,7 @@ mod shader_tests {
                 "soft_places_fs",
                 "soft_places_one_fs",
                 "sprite_fs",
+                "sprite_rim_vs",
                 "sprite_vs"
             ]
         );

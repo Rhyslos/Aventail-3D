@@ -140,7 +140,7 @@ In the order of the window. *→ More* is where a section's seldom changed setti
 | Setting | What it does | Choices | Standard |
 |---|---|---|---|
 | **Accent colour**<br>Interface | Marks what is active: the mode, the chosen option, the selection. The Paint and Sculpt pages always use the quiet Slate, which doesn't fight the colours you paint. | Red, Blue, Marine green, Plum, Olive, Petrol blue, Slate | Red |
-| **High contrast**<br>Selection | What is selected is drawn larger, with a dark rim. Selected and hovered points, edges and polygons drawn larger with a dark rim, in the viewport and the UV Editor, so they stand out on any colour. | On, Off | Off |
+| **High contrast**<br>Selection | What is selected is drawn larger, and every dark rim twice as wide. Selected and hovered points, edges and polygons drawn larger, and the dark rims round everything drawn over a model or a texture twice as wide, so they stand out still more. | On, Off | Off |
 
 ### Selecting and snapping
 

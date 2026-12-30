@@ -210,6 +210,9 @@ pub enum OverlayStyle {
     Hovered,
     /// Selected: in the accent colour, larger.
     Selected,
+    /// The border of the selected polygons: round all of them that hang
+    /// together, so that a see-through tint isn't all that tells them.
+    SelectedBorder,
     /// A hard edge of an edited object (Display → Hard edges).
     Hard,
     /// A seam of an edited object (Display → Seams, and the UV mode).

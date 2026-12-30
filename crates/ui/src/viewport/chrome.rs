@@ -6,6 +6,7 @@
 use super::{FOUR_VIEWS_KEY, VIEW_KEYS, View, ViewOptions, ViewportPanel, cursor_for};
 use crate::focus::{self, When};
 use crate::icons::{self, Icon};
+use crate::marks::{self, Marks};
 use crate::settings::pages::Page;
 use crate::text::tr;
 use crate::theme;
@@ -554,15 +555,18 @@ pub(super) fn no_image(ui: &mut Ui, rect: Rect, reason: &str, look: &super::Scen
 /// A quiet note at the bottom of a view while a heavy shape is made ready
 /// to draw in the background.
 pub(super) fn preparing(ui: &mut Ui, rect: Rect) {
+    let words = tr("Preparing a heavy shape for drawing…");
+    let middle = rect.center_bottom() - vec2(0.0, 34.0);
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(words.to_string(), font, theme::TEXT_WEAK);
+    let plate = Rect::from_center_size(middle, galley.size()).expand2(marks::PLATE_ROOM);
+    ui.painter_at(rect)
+        .rect_filled(plate, 4.0, marks::plate_colour());
     ui.put(
-        Rect::from_center_size(
-            rect.center_bottom() - vec2(0.0, 34.0),
-            vec2(rect.width(), 20.0),
-        ),
-        egui::Label::new(
-            egui::RichText::new(tr("Preparing a heavy shape for drawing…")).color(theme::TEXT_WEAK),
-        )
-        .selectable(false),
+        Rect::from_center_size(middle, vec2(rect.width(), 20.0)),
+        egui::Label::new(egui::RichText::new(words).color(theme::TEXT_WEAK)).selectable(false),
     );
 }
 
@@ -598,7 +602,8 @@ pub(super) fn overlays(ui: &Ui, rect: Rect, view: &View, options: &ViewOptions, 
     let painter = ui.painter_at(rect);
     let small = FontId::proportional(12.0);
     let kind = view.kind();
-    painter.text(
+    marks::words(
+        &painter,
         rect.left_top() + vec2(10.0, 8.0),
         Align2::LEFT_TOP,
         kind.name(),
@@ -607,7 +612,8 @@ pub(super) fn overlays(ui: &Ui, rect: Rect, view: &View, options: &ViewOptions, 
     );
     let room = Room::of(rect);
     if !kind.is_flat() && room.camera {
-        painter.text(
+        marks::words(
+            &painter,
             pos2(rect.center().x, rect.top() + 8.0),
             Align2::CENTER_TOP,
             tr("Default camera"),
@@ -618,7 +624,8 @@ pub(super) fn overlays(ui: &Ui, rect: Rect, view: &View, options: &ViewOptions, 
     // (Why there is no picture stands in the view's middle.)
     if room.spacing && (drawn || rect.height() >= 280.0) {
         let spacing = options.grid_detail.spacing_text();
-        painter.text(
+        marks::words(
+            &painter,
             rect.left_bottom() + vec2(10.0, -96.0),
             Align2::LEFT_BOTTOM,
             crate::trf!("Grid spacing: {}", spacing),
@@ -665,11 +672,10 @@ fn pivot_marker(ui: &Ui, painter: &egui::Painter, rect: Rect, view: &View) {
         return;
     }
     let accent = theme::accent(ui.ctx()).colors();
-    let shadow = Stroke::new(4.5, egui::Color32::from_black_alpha(130));
-    painter.circle_stroke(centre, 9.0, shadow);
-    painter.circle_stroke(centre, 9.0, Stroke::new(2.0, accent.light));
-    painter.circle_filled(centre, 3.5, egui::Color32::from_black_alpha(130));
-    painter.circle_filled(centre, 2.5, accent.light);
+    let mut marks = Marks::new(ui.ctx());
+    marks.circle(centre, 9.0, Stroke::new(2.0, accent.light));
+    marks.dot(centre, 2.5, accent.light, Stroke::new(0.0, accent.light));
+    marks.paint(painter);
 }
 
 /// A banner across the top of the views (decision 0165: while a level

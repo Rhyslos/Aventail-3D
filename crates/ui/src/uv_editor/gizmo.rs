@@ -10,6 +10,7 @@
 //! button, or Ctrl) steps it like the viewport's, and Esc or a right
 //! click puts everything back.
 
+use crate::marks::Marks;
 use crate::palette::Mode;
 use crate::text::tr;
 use crate::theme::tint;
@@ -145,11 +146,20 @@ pub(crate) fn hit(centre: Pos2, tool: Tool, at: Pos2) -> Option<UvHandle> {
     })
 }
 
-/// Draws `tool`'s gizmo at `centre`, `lit` brighter.
+/// The letters of its two directions, as textures call them, so that
+/// nobody takes them for the X and Y of the space.
+const LETTERS: [&str; 2] = ["U", "V"];
+/// How far past an arrow's tip or a scale box its letter is.
+const LETTER: f32 = 14.0;
+
+/// Draws `tool`'s gizmo at `centre`, `lit` brighter: every handle with a
+/// dark rim, and a letter at the end of each direction.
 pub(crate) fn paint(painter: &Painter, centre: Pos2, tool: Tool, lit: Option<UvHandle>) {
     let reach = box_at(tool);
+    let mut marks = Marks::new(painter.ctx());
     for &handle in handles(tool) {
-        let color = if lit == Some(handle) {
+        let lit = lit == Some(handle);
+        let color = if lit {
             HIGHLIGHT
         } else {
             match handle.direction() {
@@ -158,39 +168,50 @@ pub(crate) fn paint(painter: &Painter, centre: Pos2, tool: Tool, lit: Option<UvH
                 None => NEUTRAL,
             }
         };
-        let stroke = Stroke::new(if lit == Some(handle) { 3.0 } else { 2.0 }, color);
-        match handle {
+        let stroke = Stroke::new(if lit { 3.0 } else { 2.0 }, color);
+        let direction = handle.direction().unwrap_or(0);
+        let way = screen_way(direction);
+        let end = match handle {
             UvHandle::MoveFree | UvHandle::ScaleAll => {
                 let square = egui::Rect::from_center_size(centre, egui::Vec2::splat(MIDDLE * 2.0));
-                painter.rect_filled(square, 1.0, color.gamma_multiply(0.25));
-                painter.rect_stroke(square, 1.0, stroke, egui::StrokeKind::Inside);
+                let fill = color.gamma_multiply(if lit { 1.0 } else { 0.25 });
+                marks.area(square.shrink(stroke.width * 0.5), fill, stroke);
+                None
             }
             UvHandle::MoveU | UvHandle::MoveV => {
-                let way = screen_way(handle.direction().unwrap_or(0));
                 let tip = centre + way * ARROW;
-                painter.line_segment([centre + way * (MIDDLE + 2.0), tip - way * HEAD], stroke);
-                let side = vec2(-way.y, way.x);
                 let base = tip - way * HEAD;
-                painter.add(egui::Shape::convex_polygon(
+                marks.line(vec![centre + way * (MIDDLE + 2.0), base], stroke);
+                let side = vec2(-way.y, way.x);
+                marks.filled(
                     vec![tip, base + side * HEAD_HALF, base - side * HEAD_HALF],
                     color,
-                    Stroke::NONE,
-                ));
+                    Stroke::new(0.0, color),
+                );
+                Some(tip)
             }
             UvHandle::ScaleU | UvHandle::ScaleV => {
-                let way = screen_way(handle.direction().unwrap_or(0));
                 let spot = centre + way * reach;
                 if tool != Tool::All {
-                    painter.line_segment([centre + way * (MIDDLE + 2.0), spot - way * BOX], stroke);
+                    marks.line(
+                        vec![centre + way * (MIDDLE + 2.0), spot - way * BOX],
+                        stroke,
+                    );
                 }
                 let square = egui::Rect::from_center_size(spot, egui::Vec2::splat(BOX * 2.0));
-                painter.rect_filled(square, 0.0, color);
+                marks.area(square, color, Stroke::new(0.0, color));
+                (tool != Tool::All).then_some(spot)
             }
             UvHandle::Turn => {
-                painter.circle_stroke(centre, RING, stroke);
+                marks.circle(centre, RING, stroke);
+                None
             }
+        };
+        if let Some(end) = end {
+            marks.letter(end + way * LETTER, LETTERS[direction % 2], color);
         }
     }
+    marks.paint(painter);
 }
 
 /// The UVs one object's change moves: its selected polygons, or (in the

@@ -6,6 +6,7 @@
 use super::geometry::{gizmo_parts, middle_of};
 use super::pointer::{ARROW, Gizmo, Part, RING, ShapeDrag};
 use super::{ShapeTool, ShapeView};
+use crate::marks::{AXES, Marks};
 use crate::material::MaterialEditor;
 use crate::material::look::REFUSED;
 use crate::theme::{self, tint};
@@ -308,37 +309,51 @@ fn paint_knot(painter: &Painter, screen: &impl Fn(Vec2) -> Pos2, k: Knot, chosen
 }
 
 /// The gizmo round the middle `m`: arrows (X red, Y blue, the app's
-/// colours) to move, squares to size, a ring to turn.
+/// colours) to move, squares to size, a ring to turn, each with a dark
+/// rim, and the directions' letters at the ends.
 fn paint_gizmo(painter: &Painter, gizmo: Gizmo, m: Pos2) {
-    for (part, spot) in gizmo_parts(gizmo, m) {
+    let mut marks = Marks::new(painter.ctx());
+    let parts = gizmo_parts(gizmo, m);
+    for (part, spot) in &parts {
+        let (part, spot) = (*part, *spot);
         let colour = match part {
             Part::MoveX | Part::ScaleX => tint::AXIS_X,
             Part::MoveY | Part::ScaleY => tint::AXIS_Y,
             Part::Ring => theme::TEXT,
         };
+        let edge = Stroke::new(0.0, colour);
         match part {
-            Part::Ring => {
-                painter.circle_stroke(m, RING, Stroke::new(2.0, colour));
-            }
+            Part::Ring => marks.circle(m, RING, Stroke::new(2.0, colour)),
             Part::MoveX | Part::MoveY => {
-                painter.line_segment([m, spot], Stroke::new(2.0, colour));
+                marks.line(vec![m, spot], Stroke::new(2.0, colour));
                 let dir = (spot - m) / ARROW;
                 let side = egui::vec2(-dir.y, dir.x) * 5.0;
-                painter.add(egui::Shape::convex_polygon(
+                marks.filled(
                     vec![spot + dir * 9.0, spot + side, spot - side],
                     colour,
-                    Stroke::NONE,
-                ));
+                    edge,
+                );
             }
             Part::ScaleX | Part::ScaleY => {
-                painter.line_segment([m, spot], Stroke::new(1.0, colour.gamma_multiply(0.6)));
-                painter.rect_filled(
-                    Rect::from_center_size(spot, egui::vec2(9.0, 9.0)),
-                    0.0,
-                    colour,
-                );
+                marks.line(vec![m, spot], Stroke::new(1.0, colour.gamma_multiply(0.6)));
+                let square = Rect::from_center_size(spot, egui::vec2(9.0, 9.0));
+                marks.area(square, colour, edge);
             }
         }
     }
-    painter.circle_filled(m, 3.0, theme::TEXT_STRONG);
+    // Past the furthest handle of each direction.
+    let ends = [
+        (egui::vec2(1.0, 0.0), tint::AXIS_X),
+        (egui::vec2(0.0, -1.0), tint::AXIS_Y),
+    ];
+    for (axis, (way, colour)) in ends.into_iter().enumerate() {
+        let reach = parts.iter().map(|(_, spot)| (*spot - m).dot(way));
+        let reach = reach.fold(0.0, f32::max);
+        if reach > 0.0 {
+            marks.letter(m + way * (reach + 20.0), AXES[axis], colour);
+        }
+    }
+    let middle = theme::TEXT_STRONG;
+    marks.dot(m, 3.0, middle, Stroke::new(0.0, middle));
+    marks.paint(painter);
 }

@@ -455,7 +455,8 @@ impl UvEditor {
             return;
         };
         let Some(((a, b), cm)) = measure.length else {
-            painter.text(
+            crate::marks::words(
+                painter,
                 rect.center_top() + vec2(0.0, 10.0),
                 Align2::CENTER_TOP,
                 tr("Measuring: drag a line · Esc stops"),
@@ -466,10 +467,13 @@ impl UvEditor {
         };
         let (p, q) = (self.to_screen(rect, a), self.to_screen(rect, b));
         let stroke = Stroke::new(2.0, theme::UV_MEASURE);
-        painter.line_segment([p, q], stroke);
+        let mut marks = crate::marks::Marks::new(painter.ctx());
+        marks.line(vec![p, q], stroke);
         for end in [p, q] {
-            painter.circle_filled(end, 3.5, theme::UV_MEASURE);
+            let edge = Stroke::new(0.0, theme::UV_MEASURE);
+            marks.dot(end, 3.5, theme::UV_MEASURE, edge);
         }
+        marks.paint(painter);
         let pixels = (b - a).length() * texture.size as f32;
         let galley = painter.layout_no_wrap(
             measure_text(pixels, cm),

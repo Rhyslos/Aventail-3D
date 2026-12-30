@@ -417,14 +417,16 @@ impl UvEditor {
         if let Pointed::Seam(id, edge) = pointed
             && let Some((_, shape)) = shapes.iter().find(|(s, _)| s == id)
         {
+            let mut marks = crate::marks::Marks::new(painter.ctx());
             for ([a, b], key, _) in &shape.edges {
                 if key == edge {
-                    painter.line_segment(
-                        [self.to_screen(rect, *a), self.to_screen(rect, *b)],
+                    marks.line(
+                        vec![self.to_screen(rect, *a), self.to_screen(rect, *b)],
                         egui::Stroke::new(4.0, theme::UV_EXPLAIN),
                     );
                 }
             }
+            marks.paint(painter);
         }
         let galley = painter.layout(
             text.clone(),

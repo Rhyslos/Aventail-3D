@@ -4,6 +4,7 @@
 //! the Front or Top view), the sheet is just a line.
 
 use crate::drawing::MirrorPlane;
+use crate::marks::Marks;
 use egui::{Color32, Pos2, Rect, Shape, Stroke, Ui};
 use glam::Vec2;
 use glam::Vec3;
@@ -11,8 +12,9 @@ use tools::Camera;
 
 /// The sheet's colour: the X axis's red, very faint.
 const SHEET: Color32 = Color32::from_rgba_premultiplied(16, 4, 4, 16);
-/// Its edge and the line on the ground: the same red, clearer.
-const LINE: Color32 = Color32::from_rgba_premultiplied(150, 45, 40, 170);
+/// Its edge and the line on the ground: the same red, clear and light
+/// enough to stand out from its own dark rim.
+const LINE: Color32 = Color32::from_rgb(0xe0, 0x5e, 0x56);
 
 /// How many pieces the sheet is drawn in each way, so a part behind the
 /// camera leaves out only the pieces there.
@@ -25,6 +27,7 @@ pub(super) fn paint(ui: &Ui, rect: Rect, camera: &Camera, planes: &[MirrorPlane]
     }
     let painter = ui.painter_at(rect);
     let size = Vec2::new(rect.width(), rect.height());
+    let mut marks = Marks::new(ui.ctx());
     let project = |p: Vec3| {
         camera
             .project(p, size)
@@ -56,7 +59,7 @@ pub(super) fn paint(ui: &Ui, rect: Rect, camera: &Camera, planes: &[MirrorPlane]
         let edge: Vec<Option<Pos2>> = plane.corners().iter().map(|c| project(*c)).collect();
         for k in 0..4 {
             if let (Some(p), Some(q)) = (edge[k], edge[(k + 1) % 4]) {
-                painter.line_segment([p, q], Stroke::new(1.0, LINE.gamma_multiply(0.5)));
+                marks.line(vec![p, q], Stroke::new(1.0, LINE.gamma_multiply(0.7)));
             }
         }
         // Where it meets the ground: a mirror across X or Y stands
@@ -66,9 +69,10 @@ pub(super) fn paint(ui: &Ui, rect: Rect, camera: &Camera, planes: &[MirrorPlane]
         if plane.axis < 2 && plane.space == glam::Mat4::IDENTITY {
             let other = 1 - plane.axis;
             let [p, q] = ground_line(plane, other);
-            segment(&painter, &project, p, q);
+            segment(&mut marks, &project, p, q);
         }
     }
+    marks.paint(&painter);
 }
 
 /// The two ends of the line where `plane` (upright) meets the ground,
@@ -89,13 +93,13 @@ fn ground_line(plane: &MirrorPlane, other: usize) -> [Vec3; 2] {
 
 /// Draws the line from `p` to `q`, in pieces so that a part behind the
 /// camera leaves out only that part.
-fn segment(painter: &egui::Painter, project: &impl Fn(Vec3) -> Option<Pos2>, p: Vec3, q: Vec3) {
+fn segment(marks: &mut Marks, project: &impl Fn(Vec3) -> Option<Pos2>, p: Vec3, q: Vec3) {
     let steps = PIECES * 2;
     for k in 0..steps {
         let a = p.lerp(q, k as f32 / steps as f32);
         let b = p.lerp(q, (k + 1) as f32 / steps as f32);
         if let (Some(a), Some(b)) = (project(a), project(b)) {
-            painter.line_segment([a, b], Stroke::new(2.0, LINE));
+            marks.line(vec![a, b], Stroke::new(2.0, LINE));
         }
     }
 }

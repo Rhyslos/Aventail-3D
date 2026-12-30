@@ -8,9 +8,10 @@
 
 use super::View;
 use crate::components::ViewPointer;
+use crate::marks::Marks;
 use crate::selecting::{Gesture, SelectKeys, SelectTool};
 use crate::theme;
-use egui::{Color32, PointerButton, Pos2, Rect, Response, Shape, Stroke, Ui, pos2};
+use egui::{PointerButton, Pos2, Rect, Response, Stroke, Ui, pos2};
 use glam::Vec2;
 use scene::Combine;
 use tools::Region;
@@ -228,17 +229,18 @@ impl View {
     ) {
         let accent = theme::accent(ui.ctx()).colors();
         let line = Stroke::new(1.0, accent.light);
+        let mut marks = Marks::new(ui.ctx());
         let fill = accent.fill.gamma_multiply(0.12);
         let painter = ui.painter_at(rect);
         let screen = |p: Vec2| pos2(rect.min.x + p.x, rect.min.y + p.y);
         match &self.select_drag {
             Some(drag) if drag.tool == SelectTool::Box && drag.points.len() == 2 => {
                 let area = Rect::from_two_pos(screen(drag.points[0]), screen(drag.points[1]));
-                painter.rect(area, 0.0, fill, line, egui::StrokeKind::Inside);
+                marks.area(area.shrink(0.5), fill, line);
             }
             Some(drag) if drag.tool == SelectTool::Lasso && drag.points.len() >= 2 => {
                 let outline: Vec<Pos2> = drag.points.iter().map(|p| screen(*p)).collect();
-                painter.add(Shape::closed_line(outline, line));
+                marks.ring(outline, line);
             }
             _ => {}
         }
@@ -246,8 +248,9 @@ impl View {
             && self.drag.is_none()
             && let Some(at) = mouse
         {
-            painter.circle(at, brush_radius, Color32::TRANSPARENT, line);
+            marks.circle(at, brush_radius, line);
         }
+        marks.paint(&painter);
     }
 }
 

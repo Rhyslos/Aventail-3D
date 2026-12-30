@@ -20,11 +20,20 @@
 
 use glam::{Mat4, Vec2, Vec3};
 use render::{
-    FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, MeshDraw, MeshGeometry, Overlay,
-    PALETTE_SIZE, Simplified, SurfaceDraw, ViewportRenderer,
+    FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, Mark, MeshDraw, MeshGeometry,
+    Overlay, PALETTE_SIZE, Rims, Simplified, SurfaceDraw, ViewportRenderer,
 };
 use std::time::Instant;
 use tools::Camera;
+
+/// The dark rims round edges, dots and the outline, as the app has them
+/// (decision 0372).
+const RIMS: Rims = Rims {
+    edges: 1.25,
+    dots: 1.25,
+    outline: 1.5,
+    light_left: 0.18,
+};
 
 /// How many frames each row's time is the average of.
 const FRAMES: u32 = 5;
@@ -212,6 +221,11 @@ fn hovers() -> Vec<Hover> {
 /// the heavy ball, with their outlines and a dot: `n` moves it along.
 fn hover_overlay(n: u32) -> Overlay {
     let mut overlay = Overlay::default();
+    let line = Mark {
+        width: 4.0,
+        color: [1.0, 0.6, 0.1, 1.0],
+        rim: RIMS.outline,
+    };
     let turn = 0.02 * n as f32;
     let at = |a: f32, b: f32| {
         let (theta, phi) = (-1.4 + turn + a, 1.3 + b);
@@ -225,10 +239,14 @@ fn hover_overlay(n: u32) -> Overlay {
         let step = 0.01 * i as f32;
         let corners = [at(step, 0.0), at(step + 0.01, 0.0), at(step + 0.01, 0.01)];
         overlay.triangle(corners, [1.0, 0.6, 0.1, 0.45]);
-        overlay.line(corners[0], corners[1], 4.0, [1.0, 0.6, 0.1, 1.0]);
-        overlay.line(corners[1], corners[2], 4.0, [1.0, 0.6, 0.1, 1.0]);
+        overlay.stroke([corners[0], corners[1]], &line);
+        overlay.stroke([corners[1], corners[2]], &line);
     }
-    overlay.point(at(0.0, 0.0), 10.0, [1.0, 0.9, 0.6, 1.0]);
+    let dot = Mark {
+        width: 10.0,
+        ..line
+    };
+    overlay.dot(at(0.0, 0.0), &dot);
     overlay
 }
 
@@ -265,6 +283,7 @@ fn setup(row: &Row, size: [u32; 2]) -> FrameSetup {
         // Every frame of a row is drawn whole, as when the view moves:
         // what hovering costs over kept surfaces has rows of its own.
         keep_surfaces: false,
+        rims: RIMS,
         ..FrameSetup::new(params)
     }
 }

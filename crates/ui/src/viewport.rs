@@ -10,6 +10,7 @@
 //! trait, so this panel (and its tests) need no GPU. When no image can be
 //! drawn, the panel shows the calm backdrop and says why.
 
+mod axis_letters;
 mod brush;
 pub(crate) mod chrome;
 mod dice;
@@ -960,6 +961,7 @@ impl ViewportPanel {
         if four {
             ui.painter().rect_filled(body, 0.0, theme::BORDER);
         }
+        crate::marks::set_contrast(ui.ctx(), self.options.high_contrast);
         let ppp = pixels_per_point(ui);
         let mut hovered = None;
         let mut toggle_layout = false;
@@ -1120,6 +1122,7 @@ impl ViewportPanel {
                 // Its lines as wide as the image is enlarged makes them.
                 view.pixels_per_point *= shrink;
             }
+            let axes_shown = view.show_grid;
             let rendered = renderer.render(&view);
             let drawn = rendered.is_ok();
             match rendered {
@@ -1127,13 +1130,19 @@ impl ViewportPanel {
                     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
                     ui.painter_at(rect).image(texture, rect, uv, Color32::WHITE);
                 }
-                Err(reason) => chrome::no_image(ui, rect, &reason, &view.look),
+                Err(reason) => {
+                    chrome::no_image(ui, rect, &reason, &view.look);
+                }
             }
             if self.options.player_view {
                 player::label(ui, rect, &self.options.player, shrink >= 1.0);
             }
             if response.hovered() {
                 hovered = Some((slot, rect, response.hover_pos(), view));
+            }
+            if axes_shown && drawn {
+                let gizmo = self.gizmo.map(|g| g.origin);
+                axis_letters::paint(ui, rect, self.views[slot].camera(), scene.all, gizmo);
             }
             mirror_plane::paint(ui, rect, self.views[slot].camera(), &scene.drawing.mirrors);
             self.views[slot].paint_gizmo(ui, rect, self.gizmo, self.options.locked);

@@ -210,11 +210,9 @@ impl Workbench {
                 // as over the view.)
                 let response = ui.allocate_rect(rect, Sense::DRAG);
                 if let Some(at) = response.hover_pos().or(response.interact_pointer_pos()) {
-                    ui.painter_at(rect).circle_stroke(
-                        at,
-                        radius_px,
-                        Stroke::new(1.0, accent.light),
-                    );
+                    let mut marks = crate::marks::Marks::new(ui.ctx());
+                    marks.circle(at, radius_px, Stroke::new(1.0, accent.light));
+                    marks.paint(&ui.painter_at(rect));
                 }
                 response
             })

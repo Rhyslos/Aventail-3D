@@ -175,7 +175,7 @@ Extrudes, insets, bevels, grooves and bends in this app take the object's stretc
 
 **Applying transforms (freezing)** — Making an object's placement part of its shape: its rotation goes back to 0° and its scale to 100% (its position to the centre, if you choose), while it looks the same, because its points move to where they were seen. Afterwards edits and game engines see a plain, unturned, unscaled object. Other programs call it *apply*, *freeze transformations* or *reset XForm*. See [Apply transforms](apply-transforms.md).
 
-**Gizmo** — The handle drawn on what's selected while moving, rotating or scaling: arrows, rings and boxes in the axis colours. Dragging one part changes the selection in that direction only. See [Move, rotate and scale](transforming.md).
+**Gizmo** — The handle drawn on what's selected while moving, rotating or scaling: arrows, rings and boxes in the axis colours, with **X**, **Y** and **Z** at their ends. Dragging one part changes the selection in that direction only. See [Move, rotate and scale](transforming.md).
 
 **Snapping** — Making a move, turn or resize jump to exact places (a point, an edge, the grid) or steps (15°, 10%) instead of going wherever the mouse is. See [Move, rotate and scale](transforming.md#snapping).
 

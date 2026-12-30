@@ -14,6 +14,7 @@
 mod hand;
 
 use crate::components::ViewPointer;
+use crate::marks::Marks;
 use crate::pen::PenState;
 use crate::theme;
 use egui::{Color32, PointerButton, Pos2, Rect, Response, Stroke, Ui, Vec2};
@@ -101,6 +102,16 @@ fn is_covered(ctx: &egui::Context, response: &Response, at: Pos2) -> bool {
     })
 }
 
+/// The brush's rings: light, with the marks' dark rim.
+const LIGHT: Color32 = Color32::from_rgba_premultiplied(220, 220, 220, 220);
+/// Where its hard part ends: quieter.
+const INNER: Color32 = Color32::from_rgba_premultiplied(132, 132, 132, 204);
+
+/// The spot in a brush's middle.
+fn middle(marks: &mut Marks, at: Pos2) {
+    marks.dot(at, 1.0, LIGHT, Stroke::new(0.0, LIGHT));
+}
+
 /// How far a Ctrl + drag must move to change the hardness or flow by all
 /// of its range, in points.
 const ADJUST_RANGE: f32 = 300.0;
@@ -176,13 +187,10 @@ impl BrushCapture {
     pub(crate) fn on_its_string(&self, ui: &Ui, rect: Rect, at: Pos2) -> Pos2 {
         let brush = at + self.pulled;
         if self.pulled.length() > 1.0 {
-            let painter = ui.painter_at(rect);
-            for (width, colour) in [
-                (3.0, Color32::from_black_alpha(90)),
-                (1.0, Color32::from_white_alpha(200)),
-            ] {
-                painter.line_segment([at, brush], Stroke::new(width, colour));
-            }
+            let mut marks = Marks::new(ui.ctx());
+            let light = Color32::from_white_alpha(200);
+            marks.line(vec![at, brush], Stroke::new(1.0, light));
+            marks.paint(&ui.painter_at(rect));
         }
         brush
     }
@@ -309,20 +317,13 @@ impl BrushCapture {
             Some(_) => at,
         };
         let painter = ui.painter_at(rect);
-        let light = Color32::from_white_alpha(220);
+        let mut marks = Marks::new(ui.ctx());
+        let line = Stroke::new(1.0, LIGHT);
         if radius <= 0.0 {
-            let shadow = Stroke::new(3.0, Color32::from_black_alpha(140));
-            let line = Stroke::new(1.0, light);
-            for stroke in [shadow, line] {
-                painter.line_segment(
-                    [at - egui::vec2(6.0, 0.0), at + egui::vec2(6.0, 0.0)],
-                    stroke,
-                );
-                painter.line_segment(
-                    [at - egui::vec2(0.0, 6.0), at + egui::vec2(0.0, 6.0)],
-                    stroke,
-                );
+            for arm in [egui::vec2(6.0, 0.0), egui::vec2(0.0, 6.0)] {
+                marks.line(vec![at - arm, at + arm], line);
             }
+            marks.paint(&painter);
             return;
         }
         if self.turning == Some(true) && matches!(self.adjusting, Some((PointerButton::Primary, _)))
@@ -330,25 +331,16 @@ impl BrushCapture {
             self.say_the_angle(&painter, at, radius);
         }
         if let Some(shape) = &self.shape {
-            shape.paint(&painter, at, radius, hardness);
-            painter.circle_filled(at, 1.0, light);
-            return;
+            shape.mark(&mut marks, at, radius, hardness);
+        } else {
+            let inner = radius * hardness.clamp(0.0, 1.0);
+            if inner > 2.0 && inner < radius - 2.0 {
+                marks.circle(at, inner, Stroke::new(1.0, INNER));
+            }
+            marks.circle(at, radius, line);
         }
-        painter.circle_stroke(
-            at,
-            radius + 1.0,
-            Stroke::new(1.0, Color32::from_black_alpha(140)),
-        );
-        painter.circle_stroke(at, radius, Stroke::new(1.0, light));
-        let inner = radius * hardness.clamp(0.0, 1.0);
-        if inner > 2.0 && inner < radius - 2.0 {
-            painter.circle_stroke(
-                at,
-                inner,
-                Stroke::new(1.0, theme::TEXT_WEAK.gamma_multiply(0.8)),
-            );
-        }
-        painter.circle_filled(at, 1.0, light);
+        middle(&mut marks, at);
+        marks.paint(&painter);
     }
 }
 
@@ -394,27 +386,21 @@ impl BrushShape {
         })
     }
 
-    /// Draws the outline at `at`, `radius` points across, with where its
-    /// hard part ends.
-    fn paint(&self, painter: &egui::Painter, at: Pos2, radius: f32, hardness: f32) {
-        let draw = |share: f32, stroke: Stroke| {
+    /// Adds the outline at `at`, `radius` points across, to `marks`, with
+    /// where its hard part ends.
+    fn mark(&self, marks: &mut Marks, at: Pos2, radius: f32, hardness: f32) {
+        let mut draw = |share: f32, stroke: Stroke| {
             for line in self.outline.iter() {
                 let line = line.iter();
                 let points = line.map(|p| at + egui::vec2(p.x, p.y) * radius * share);
-                painter.add(egui::Shape::line(points.collect(), stroke));
+                marks.line(points.collect(), stroke);
             }
         };
-        for (width, colour) in [
-            (3.0, Color32::from_black_alpha(130)),
-            (1.0, Color32::from_white_alpha(220)),
-        ] {
-            draw(1.0, Stroke::new(width, colour));
-        }
         let inner = radius * hardness.clamp(0.0, 1.0);
         if self.has_core && inner > 2.0 && inner < radius - 2.0 {
-            let stroke = Stroke::new(1.0, theme::TEXT_WEAK.gamma_multiply(0.8));
-            draw(hardness, stroke);
+            draw(hardness, Stroke::new(1.0, INNER));
         }
+        draw(1.0, Stroke::new(1.0, LIGHT));
     }
 }
 
@@ -427,24 +413,18 @@ pub(crate) fn paint_mirror_mark(ui: &Ui, rect: Rect, at: Pos2, radius: f32) {
     }
     let painter = ui.painter_at(rect);
     let radius = radius.max(0.5);
-    let light = Color32::from_white_alpha(200);
-    let shadow = Color32::from_black_alpha(120);
+    let light = Stroke::new(1.0, Color32::from_white_alpha(200));
+    let mut marks = Marks::new(ui.ctx());
     // Dashes: one every 12 points of the circle, at least eight.
     let dashes = ((std::f32::consts::TAU * radius / 12.0).round() as usize).clamp(8, 64);
     for i in 0..dashes {
         let a = std::f32::consts::TAU * i as f32 / dashes as f32;
         let b = a + std::f32::consts::TAU * 0.5 / dashes as f32;
-        let point = |angle: f32, r: f32| at + egui::vec2(angle.cos(), angle.sin()) * r;
-        painter.line_segment(
-            [point(a, radius + 1.0), point(b, radius + 1.0)],
-            Stroke::new(1.0, shadow),
-        );
-        painter.line_segment(
-            [point(a, radius), point(b, radius)],
-            Stroke::new(1.0, light),
-        );
+        let point = |angle: f32| at + egui::vec2(angle.cos(), angle.sin()) * radius;
+        marks.line(vec![point(a), point(b)], light);
     }
-    painter.circle_filled(at, 1.0, light);
+    middle(&mut marks, at);
+    marks.paint(&painter);
 }
 
 /// The paint brush's ring where it lies on the surface (decision 0333):
@@ -479,36 +459,22 @@ pub(crate) fn paint_ring(ui: &Ui, rect: Rect, camera: &tools::Camera, ring: &Pai
             .collect()
     };
     let painter = ui.painter_at(rect);
-    let shadow = Stroke::new(3.0, Color32::from_black_alpha(130));
-    let light = Stroke::new(1.0, Color32::from_white_alpha(220));
-    let edge: Vec<Vec<Pos2>> = ring.edge.iter().map(on_screen).collect();
-    for (stroke, lines) in [(shadow, &edge), (light, &edge)] {
-        for line in lines {
-            painter.add(egui::Shape::line(line.clone(), stroke));
-        }
-    }
+    let mut marks = Marks::new(ui.ctx());
     for line in &ring.core {
-        let stroke = Stroke::new(1.0, theme::TEXT_WEAK.gamma_multiply(0.8));
-        painter.add(egui::Shape::line(on_screen(line), stroke));
+        marks.line(on_screen(line), Stroke::new(1.0, INNER));
+    }
+    for line in &ring.edge {
+        marks.line(on_screen(line), Stroke::new(1.0, LIGHT));
     }
     // Dashed, so it reads as a reflection, not a second brush.
-    for (width, colour) in [
-        (3.0, Color32::from_black_alpha(120)),
-        (1.0, Color32::from_white_alpha(200)),
-    ] {
-        for line in &ring.mirrored {
-            painter.extend(egui::Shape::dashed_line(
-                &on_screen(line),
-                Stroke::new(width, colour),
-                6.0,
-                6.0,
-            ));
-        }
+    for line in &ring.mirrored {
+        let light = Stroke::new(1.0, Color32::from_white_alpha(200));
+        marks.dashes(&on_screen(line), light, 6.0);
     }
-    if let Some(middle) = camera.project(ring.middle, size) {
-        let middle = rect.min + egui::vec2(middle.x, middle.y) + moved;
-        painter.circle_filled(middle, 1.0, light.color);
+    if let Some(at) = camera.project(ring.middle, size) {
+        middle(&mut marks, rect.min + egui::vec2(at.x, at.y) + moved);
     }
+    marks.paint(&painter);
 }
 
 /// The sculpt brush's circle on the surface (decision 0310): lying along
@@ -541,7 +507,7 @@ pub(crate) fn paint_surface_circle(
     let along = normal.cross(across);
     let painter = ui.painter_at(rect);
     let light = Color32::from_white_alpha(if circle.dashed { 200 } else { 220 });
-    let shadow = Color32::from_black_alpha(130);
+    let mut marks = Marks::new(ui.ctx());
     const STEPS: usize = 48;
     let ring = |share: f32| -> Vec<Option<Pos2>> {
         (0..=STEPS)
@@ -561,24 +527,21 @@ pub(crate) fn paint_surface_circle(
             continue;
         }
         if let [Some(a), Some(b)] = pair {
-            painter.line_segment([*a, *b], Stroke::new(3.0, shadow));
-            painter.line_segment([*a, *b], Stroke::new(1.0, light));
+            marks.line(vec![*a, *b], Stroke::new(1.0, light));
         }
     }
     if !circle.dashed && circle.inner > 0.05 && circle.inner < 0.95 {
         let inner = ring(circle.inner);
         for pair in inner.windows(2) {
             if let [Some(a), Some(b)] = pair {
-                painter.line_segment(
-                    [*a, *b],
-                    Stroke::new(1.0, theme::TEXT_WEAK.gamma_multiply(0.8)),
-                );
+                marks.line(vec![*a, *b], Stroke::new(1.0, INNER));
             }
         }
     }
-    if let Some(middle) = camera.project(circle.centre, size) {
-        painter.circle_filled(rect.min + egui::vec2(middle.x, middle.y), 1.0, light);
+    if let Some(at) = camera.project(circle.centre, size) {
+        middle(&mut marks, rect.min + egui::vec2(at.x, at.y));
     }
+    marks.paint(&painter);
 }
 
 /// The remesh's voxel size shown on the shape (decision 0312): a square
@@ -611,16 +574,16 @@ pub(crate) fn paint_surface_grid(ui: &Ui, rect: Rect, camera: &tools::Camera, gr
             .map(|s| rect.min + egui::vec2(s.x, s.y))
     };
     let light = Color32::from_white_alpha(200);
-    let shadow = Color32::from_black_alpha(110);
+    let mut marks = Marks::new(ui.ctx());
     for n in 0..=grid.cells {
         let t = n as f32 - half;
         for (a, b) in [(at(t, -half), at(t, half)), (at(-half, t), at(half, t))] {
             if let (Some(a), Some(b)) = (a, b) {
-                painter.line_segment([a, b], Stroke::new(2.5, shadow));
-                painter.line_segment([a, b], Stroke::new(1.0, light));
+                marks.line(vec![a, b], Stroke::new(1.0, light));
             }
         }
     }
+    marks.paint(&painter);
 }
 
 /// Draws a box or lasso mask being drawn (decision 0310): `points` in the
@@ -628,20 +591,18 @@ pub(crate) fn paint_surface_grid(ui: &Ui, rect: Rect, camera: &tools::Camera, gr
 pub(crate) fn paint_mask_outline(ui: &Ui, rect: Rect, points: &[glam::Vec2], is_box: bool) {
     let at = |p: &glam::Vec2| rect.min + egui::vec2(p.x, p.y);
     let painter = ui.painter_at(rect);
-    let stroke = Stroke::new(1.5, Color32::from_white_alpha(220));
+    let stroke = Stroke::new(1.5, LIGHT);
     let fill = Color32::from_black_alpha(50);
+    let mut marks = Marks::new(ui.ctx());
     if is_box {
         if let [a, b, ..] = points {
             let area = Rect::from_two_pos(at(a), at(b));
-            painter.rect_filled(area, 0.0, fill);
-            painter.rect_stroke(area, 0.0, stroke, egui::StrokeKind::Middle);
+            marks.area(area, fill, stroke);
         }
-        return;
+    } else if points.len() >= 2 {
+        marks.ring(points.iter().map(at).collect(), stroke);
     }
-    let shown: Vec<Pos2> = points.iter().map(at).collect();
-    if shown.len() >= 2 {
-        painter.add(egui::Shape::closed_line(shown, stroke));
-    }
+    marks.paint(&painter);
 }
 
 impl super::View {

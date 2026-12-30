@@ -22,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **The Keys window** lists every key in a small window, with text as large as everywhere else. It used to shrink its text.
   - **The Scripts panel** shows its list, its editor or its output, one at a time, where it is small.
 - **A front page you can take in at a glance** ([decision 0373](docs/decisions/0373-the-front-page.md)): the project's page on GitHub says what the app is, how to get it, where the manual is and what to do if you have a disability, with five pictures under it. What is done and what comes next has [a page of its own](docs/PROGRESS.md).
+- **What is drawn over a model can be seen on any model** ([decision 0372](docs/decisions/0372-marks-seen-on-any-model.md)), from the accessibility review:
+  - **A thin dark rim** round the gizmo, what is selected or under the mouse, seams, hard edges, points, edges and brush rings, in the views and in the UV Editor. A selected edge on a new grey shape used to be hard to see, and white points on a white model couldn't be seen at all.
+  - **Letters:** **X**, **Y** and **Z** stand at the ends of the gizmo's arrows, boxes and rings, and on the scene's own red, blue and green lines, so you needn't tell the colours apart. The UV Editor's gizmo has **U** and **V**.
+  - **Selected polygons have a border,** as well as their tint.
+  - **The words over the views and the UV Editor** lie on a dark plate, so a light model behind them no longer hides them.
 - **Every control tells a screen reader what it is** ([decision 0369](docs/decisions/0369-every-control-says-what-it-is.md)), from the accessibility review:
   - **Its name, its number with the unit, and whether it is on, chosen or open.** Ninety-four fields had no name, among them every setting of the material boxes, and the brush's size, flow and hardness told no number.
   - **What is greyed out says why,** in the hint too. Many greyed-out buttons said nothing to anybody.
@@ -119,6 +124,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **High contrast** (Settings → Colours and sizes) now makes the dark rims twice as wide, round a selected object too; the rims themselves are always there.
 - **The Sculpt menu** is the last before Help, so that the other menus keep their places. In very low windows the menus are behind one button.
 - **The arrow at the foot of the modifiers column** can be clicked to go down a page.
 - **A right click on a palette's colour opens a menu,** with *Use this colour* and *Take it out of the palette*. It took the colour out at once, which a finger held on it a little long did too.
@@ -214,6 +220,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Two faces in one plane inside one shape no longer flicker** while you turn the view, as when a cylinder and a cube of one height are joined ([decision 0372](docs/decisions/0372-marks-seen-on-any-model.md)). The one added later shows. Flicker over a large area can bring on a seizure.
 - **The smallest window fits the screen at every scale Windows shows things at.** At 200% it was larger than a full HD screen. In a small window the project's name no longer lies over the menus.
 - **A tool's hint goes when you change the mode or the layout.** The corner told you to drag a gizmo where there was none.
 - **"1 box", not "1 boxes":** about a hundred texts now have the right word for one.

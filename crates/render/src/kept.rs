@@ -188,6 +188,7 @@ impl SurfacePrint {
             show_grid: _,
             edge_width: _,
             selection_outline: _,
+            rims: _,
             cull,
             simplified_below,
             keep_surfaces: _,

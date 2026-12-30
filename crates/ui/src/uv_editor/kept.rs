@@ -19,9 +19,9 @@ pub(super) struct View {
     pub(super) zoom: f32,
     /// Whether it is drawn for painting (its seams are calm grey).
     pub(super) painting: bool,
-    /// Whether a painted texture lies behind it, of any colour: its lines
-    /// get a dark rim, so they show on light paint too.
-    pub(super) on_paint: bool,
+    /// Whether a picture lies behind it, of any colour: its lines get a
+    /// dark rim, so they show where it is light too.
+    pub(super) on_image: bool,
 }
 
 impl View {

@@ -18,6 +18,7 @@
 //! by [`seam_lines`].
 
 use crate::focus;
+use crate::marks::{self, Marks};
 use crate::palette::Mode;
 use crate::selecting::SelectKeys;
 use crate::text::tr;
@@ -136,6 +137,9 @@ pub(crate) struct UvEditor {
     painted: Option<painted::PaintedShown>,
     /// Whether that is what lies behind the UVs now.
     on_paint: bool,
+    /// Whether any picture lies behind the UVs: a painted texture, one
+    /// of one's own, or the numbered checker.
+    on_image: bool,
     /// The next one, while it is being made.
     painted_next: painted::NextPicture,
     /// The Unwrap History panel (decision 0346).
@@ -221,6 +225,7 @@ impl Default for UvEditor {
             player_texels: false,
             painted: None,
             on_paint: false,
+            on_image: false,
             painted_next: Default::default(),
             history: Default::default(),
             numbers: false,
@@ -278,7 +283,7 @@ pub(crate) struct UvContext<'a> {
     pub(crate) texture_groups: checking::TextureGroups,
     /// What explaining choices needs (decision 0116).
     pub(crate) explain: explain::ExplainContext,
-    /// Whether the selection is drawn larger with a dark rim (decision
+    /// Whether the selection is drawn larger still, rims wider (decision
     /// 0126).
     pub(crate) high_contrast: bool,
 }
@@ -716,6 +721,7 @@ impl UvEditor {
         } else {
             self.use_gizmo(ui, &response, rect, doc, cx)
         };
+        marks::set_contrast(ui.ctx(), cx.high_contrast);
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, theme::UV_BACKGROUND);
         let (image, dim) = match cx.painted {
@@ -732,6 +738,7 @@ impl UvEditor {
             },
         };
         self.on_paint = cx.painted.is_some() && image.is_some();
+        self.on_image = image.is_some();
         let repeats = self.on_paint && self.plain && self.shows_tiling(doc);
         if repeats != std::mem::replace(&mut self.tiling, repeats) {
             // All of what now shows, or the one square again.
@@ -809,9 +816,12 @@ impl UvEditor {
         {
             let p = self.to_screen(rect, at);
             let stroke = Stroke::new(1.5, accent.light);
-            painter.line_segment([p - vec2(6.0, 0.0), p + vec2(6.0, 0.0)], stroke);
-            painter.line_segment([p - vec2(0.0, 6.0), p + vec2(0.0, 6.0)], stroke);
-            painter.circle_stroke(p, 3.5, stroke);
+            let mut marks = Marks::new(ui.ctx());
+            for arm in [vec2(6.0, 0.0), vec2(0.0, 6.0)] {
+                marks.line(vec![p - arm, p + arm], stroke);
+            }
+            marks.circle(p, 3.5, stroke);
+            marks.paint(&painter);
         }
         if self.numbers {
             for (_, shape) in &shapes {
@@ -830,7 +840,8 @@ impl UvEditor {
             } else {
                 10.0
             };
-            painter.text(
+            marks::words(
+                &painter,
                 rect.right_top() + vec2(-10.0, down),
                 Align2::RIGHT_TOP,
                 text,
@@ -848,13 +859,10 @@ impl UvEditor {
             && let Some(now) = ui.input(|i| i.pointer.latest_pos())
         {
             let area = Rect::from_two_pos(from, now);
-            painter.rect_filled(area, 0.0, accent.fill.gamma_multiply(0.12));
-            painter.rect_stroke(
-                area,
-                0.0,
-                Stroke::new(1.0, accent.light),
-                egui::StrokeKind::Inside,
-            );
+            let mut marks = Marks::new(ui.ctx());
+            let fill = accent.fill.gamma_multiply(0.12);
+            marks.area(area.shrink(0.5), fill, Stroke::new(1.0, accent.light));
+            marks.paint(&painter);
         }
         // What is shown, bottom left; a hint when nothing is.
         // With the stretch view, what is wrong with the polygon under the
@@ -963,7 +971,8 @@ impl UvEditor {
             let density = (flat > 1e-20 && real > 1e-20)
                 .then(|| texture.pixels_per_metre((flat / real).sqrt()));
             let text = density_text(texture, density, chosen > 0);
-            self.notes[1] = Some(painter.text(
+            self.notes[1] = Some(marks::words(
+                &painter,
                 rect.right_bottom() + vec2(-10.0, -10.0),
                 Align2::RIGHT_BOTTOM,
                 text,

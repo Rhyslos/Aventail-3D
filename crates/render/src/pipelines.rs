@@ -80,6 +80,20 @@ pub(crate) enum PipelineKind {
     GlowWiden,
     /// The spread glow laid over the picture.
     GlowOver,
+    /// The rims of the overlay's points and lines (decision 0372), step
+    /// one: how dark each pixel is to be, the darkest of all rims there,
+    /// kept in the image's alpha.
+    SpriteRims,
+    /// Step two: each pixel darkened by it once, and its alpha put back.
+    SpriteRimsLaid,
+    /// The same two for what is drawn over everything.
+    SpriteRimsOnTop,
+    /// See [`Self::SpriteRimsLaid`].
+    SpriteRimsOnTopLaid,
+    /// The same two for objects' edges.
+    EdgeRims,
+    /// See [`Self::SpriteRimsLaid`].
+    EdgeRimsLaid,
 }
 
 /// What a pipeline's vertices are read from.
@@ -136,6 +150,14 @@ pub(crate) enum Blend {
     /// Added to it as light, by what each colour is short of white: never
     /// past white, however bright both are. Its alpha is left alone.
     Lighten,
+    /// Its alpha, or the image's where that is less; colours left alone.
+    /// The image's alpha is 1 everywhere, so it can hold, for as long as
+    /// rims are drawn, how much light each pixel keeps: where rims lie
+    /// over each other the darkest counts, never both (decision 0372).
+    DarkestRim,
+    /// The image's colours by its own alpha, which is 1 from then on: so
+    /// a pixel drawn over twice is darkened once.
+    LayRim,
 }
 
 impl Blend {
@@ -145,7 +167,7 @@ impl Blend {
             dst_factor,
             operation: wgpu::BlendOperation::Add,
         };
-        use wgpu::BlendFactor::{One, OneMinusSrc, Zero};
+        use wgpu::BlendFactor::{DstAlpha, One, OneMinusSrc, Zero};
         match self {
             Self::Replace => None,
             Self::Over => Some(wgpu::BlendState::ALPHA_BLENDING),
@@ -156,6 +178,17 @@ impl Blend {
             Self::Lighten => Some(wgpu::BlendState {
                 color: part(One, OneMinusSrc),
                 alpha: part(Zero, One),
+            }),
+            Self::DarkestRim => Some(wgpu::BlendState {
+                color: part(Zero, One),
+                alpha: wgpu::BlendComponent {
+                    operation: wgpu::BlendOperation::Min,
+                    ..part(One, One)
+                },
+            }),
+            Self::LayRim => Some(wgpu::BlendState {
+                color: part(Zero, DstAlpha),
+                alpha: part(One, Zero),
             }),
         }
     }
@@ -282,7 +315,7 @@ const fn small(
 }
 
 /// Every pipeline, in [`PipelineKind`] order: a new pipeline is one entry.
-pub(crate) const SPECS: [PipelineSpec; 26] = [
+pub(crate) const SPECS: [PipelineSpec; 32] = [
     PipelineSpec {
         depth: Depth::Always,
         blend: Blend::Replace,
@@ -583,7 +616,63 @@ pub(crate) const SPECS: [PipelineSpec; 26] = [
             Layout::Glow,
         )
     },
+    sprite_rims(PipelineKind::SpriteRims, Blend::DarkestRim, Depth::Test),
+    sprite_rims(PipelineKind::SpriteRimsLaid, Blend::LayRim, Depth::Test),
+    sprite_rims(
+        PipelineKind::SpriteRimsOnTop,
+        Blend::DarkestRim,
+        Depth::Always,
+    ),
+    sprite_rims(
+        PipelineKind::SpriteRimsOnTopLaid,
+        Blend::LayRim,
+        Depth::Always,
+    ),
+    edge_rims(PipelineKind::EdgeRims, Blend::DarkestRim),
+    edge_rims(PipelineKind::EdgeRimsLaid, Blend::LayRim),
 ];
+
+/// The fragment shader of the step that mixes with `blend`.
+const fn rim_shader(blend: Blend) -> &'static str {
+    match blend {
+        Blend::DarkestRim => "rim_fs",
+        _ => "rim_laid_fs",
+    }
+}
+
+/// One of the two steps the overlay's rims are drawn in, by its `blend`.
+/// Both draw the same triangles, so what the first leaves in the image's
+/// alpha the second takes out again.
+const fn sprite_rims(kind: PipelineKind, blend: Blend, depth: Depth) -> PipelineSpec {
+    PipelineSpec {
+        blend,
+        depth,
+        ..see_through(
+            kind,
+            "overlay rim pipeline",
+            "sprite_rim_vs",
+            rim_shader(blend),
+            VertexInput::Sprite,
+            Layout::Frame,
+        )
+    }
+}
+
+/// The same for the rims of objects' edges.
+const fn edge_rims(kind: PipelineKind, blend: Blend) -> PipelineSpec {
+    PipelineSpec {
+        blend,
+        needs_vertex_storage: true,
+        ..see_through(
+            kind,
+            "object edge rim pipeline",
+            "mesh_wide_rim_vs",
+            rim_shader(blend),
+            VertexInput::None,
+            Layout::WideEdges,
+        )
+    }
+}
 
 /// How far faces are pushed back in the depth that lines are hidden
 /// behind: 256 of the depth image's steps, and twice their slope a pixel.
@@ -1259,6 +1348,13 @@ mod tests {
             .filter(|s| s.needs_vertex_storage)
             .map(|s| s.kind)
             .collect();
-        assert_eq!(needing, [PipelineKind::MeshWideLines]);
+        assert_eq!(
+            needing,
+            [
+                PipelineKind::MeshWideLines,
+                PipelineKind::EdgeRims,
+                PipelineKind::EdgeRimsLaid
+            ]
+        );
     }
 }

@@ -8,7 +8,7 @@
 use crate::chunks::Chunk;
 use crate::cull::{Area, InView, LeftOut, Part, Reach, Runs, Volume};
 use crate::frame::{FrameSetup, FrameUniforms, GRID_HALF_EXTENT};
-use crate::geometry::{Overlay, ground_axes};
+use crate::geometry::{Overlay, Sprite, ground_axes};
 use crate::glow::GlowImages;
 use crate::kept::{
     DepthKept, KeptImage, KeptSurfaces, SurfacePart, SurfacePlan, SurfacePrint, Watched,
@@ -385,6 +385,8 @@ pub(crate) struct GpuMesh {
     pub(crate) chunks: Vec<Chunk>,
     /// The average edge length, in its own space.
     pub(crate) edge_length: f32,
+    /// The highest layer of its polygons (`layers`).
+    pub(crate) highest_layer: u8,
     /// Which shape this is: another number after every change to its
     /// vertices, so a simplified copy made from an earlier shape is
     /// never taken ([`ViewportRenderer::set_simplified`]).
@@ -833,6 +835,7 @@ impl ViewportRenderer {
             edges,
             wide_edges,
             bounds: geometry.chunks().bounds(),
+            highest_layer: geometry.highest_layer(),
             chunks: geometry.chunks().list().to_vec(),
             version,
             simplified: None,
@@ -923,6 +926,7 @@ impl ViewportRenderer {
                 bounds: simplified.bounds,
                 chunks: simplified.chunks,
                 edge_length: geometry.edge_length,
+                highest_layer: geometry.highest_layer(),
                 version,
                 simplified: None,
                 stands_in: true,
@@ -1201,7 +1205,10 @@ impl ViewportRenderer {
             .iter()
             .map(|draw| {
                 let mesh = self.meshes.get(&draw.key).filter(|_| draw.faces)?;
-                Placed::new(&draw.model, mesh.bounds, draw.selected)
+                Some(
+                    Placed::new(&draw.model, mesh.bounds, draw.selected)?
+                        .with_layers(mesh.highest_layer),
+                )
             })
             .collect();
         let before = self.placements.as_ref().and_then(|p| p.views.get(&view));
@@ -1435,10 +1442,20 @@ impl ViewportRenderer {
     /// Polygons modes' points, lines and tints). An empty overlay draws
     /// nothing. One too big for a single buffer is held in several.
     pub fn set_overlay(&mut self, device: &wgpu::Device, overlay: &Overlay) {
+        let (dots, lines): (Vec<Sprite>, Vec<Sprite>) = overlay
+            .sprites
+            .iter()
+            .partition(|sprite| sprite.a == sprite.b);
         self.overlay = OverlayBuffers {
             tints: Pieces::new(device, "overlay tints", &overlay.tints, 3),
-            sprites: Pieces::new(device, "overlay sprites", &overlay.sprites, 1),
+            lines: Pieces::new(device, "overlay lines", &lines, 1),
+            dots: Pieces::new(device, "overlay dots", &dots, 1),
             on_top: Pieces::new(device, "overlay on top", &overlay.on_top, 1),
+            rims: overlay
+                .sprites
+                .iter()
+                .chain(&overlay.on_top)
+                .any(|sprite| sprite.rim > 0.0),
         };
         self.count_upload(self.overlay.bytes());
     }
@@ -1903,7 +1920,7 @@ impl ViewportRenderer {
 
     /// The part of an image of `size` pixels that the screen effects can
     /// change anything in: round the boxes of the surfaces in view, as
-    /// far out as the selection's outline reaches. Without cavity or soft
+    /// far out as the selection's outline and its rim reach. Without cavity or soft
     /// corners only the selected ones count. The whole image without a `volume` to
     /// test against ([`FrameSetup::cull`] off).
     fn effects_area(
@@ -1919,7 +1936,7 @@ impl ViewportRenderer {
         };
         // Two pixels more: a pixel the surface's edge runs through, and
         // the one that rounding may put it in.
-        let reach = setup.selection_width().ceil() + 2.0;
+        let reach = (setup.selection_width() + setup.rims.sane().outline).ceil() + 2.0;
         let areas = draws
             .iter()
             .zip(in_view)

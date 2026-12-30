@@ -34,11 +34,13 @@ Working on points, edges or polygons, you need to see the edges, so entering the
 
 In the Points, Edges and Polygons modes the object you're editing isn't outlined: its points, edges and polygons show instead.
 
-The selection is drawn thickest and brightest, on top of everything else; for it to stand out even more, switch on **High contrast** in **Edit → Settings… → Interface** (larger, with a dark rim; see [Settings](settings.md)). In the Points, Edges and Polygons modes, points, selected elements and hard edges are drawn over the shape as usual.
+The selection is drawn thickest and brightest, on top of everything else. Everything drawn over a model has a thin dark rim, so that it shows on light, dark and painted models alike. For the selection to stand out even more, switch on **High contrast** in **Edit → Settings… → Colours and sizes** (larger, with wider rims; see [Settings](settings.md)). Selected polygons are tinted and have a border round them. In the Points, Edges and Polygons modes, points, selected elements and hard edges are drawn over the shape as usual.
 
 **On a high-resolution screen:** every line and point the viewport draws (edges, the outline, selected points, hard edges, seams) follows your system's display scaling, as the rest of the window does. At 200% they are twice as many pixels wide, so they look the same as on an ordinary screen.
 
 In **Wireframe**, clicking still picks the shape you click inside, as if it were solid: you don't have to hit an edge exactly. A very dense shape seen from far away keeps a faint outline instead of fading away completely, so it never vanishes.
+
+**The letters on the axes:** the red, blue and green lines through the middle of the scene carry a small **X**, **Y** and **Z** where they leave the view, on their plus side. So you know which is which without telling the colours apart. The [gizmo](concepts.md#objects-and-scenes) has the same letters at its ends.
 
 ## The viewport's look
 

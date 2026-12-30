@@ -657,7 +657,7 @@ impl Workbench {
                     // (Nowhere for the keyboard to stop.)
                     Sense::DRAG,
                 );
-                let painter = ui.painter_at(rect);
+                let mut marks = crate::marks::Marks::new(ui.ctx());
                 let n = LATTICE_SIZE;
                 for j in 0..n {
                     for i in 0..n {
@@ -670,14 +670,15 @@ impl Workbench {
                         .flatten()
                         {
                             if let (Some(a), Some(b)) = (here, screen[next]) {
-                                painter.line_segment([a, b], Stroke::new(1.0, accent.light));
+                                marks.line(vec![a, b], Stroke::new(1.0, accent.light));
                             }
                         }
                     }
                 }
                 for p in screen.iter().flatten() {
-                    painter.circle(*p, 4.5, accent.fill, Stroke::new(1.0, accent.light));
+                    marks.dot(*p, 4.5, accent.fill, Stroke::new(1.0, accent.light));
                 }
+                marks.paint(&ui.painter_at(rect));
                 let button = egui::Rect::from_min_size(
                     rect.right_top() + egui::vec2(-130.0, 8.0),
                     egui::vec2(120.0, 22.0),
