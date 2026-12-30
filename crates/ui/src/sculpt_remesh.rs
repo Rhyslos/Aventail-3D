@@ -59,7 +59,7 @@ impl RemeshSettings {
                 (polygons as f64 / 1e3).round()
             )
         } else {
-            crate::trf!("about {} polygons", polygons)
+            crate::trf!("about {} {polygon|polygons}", polygons)
         };
         Some((text, polygons > HEAVY_POLYGONS))
     }

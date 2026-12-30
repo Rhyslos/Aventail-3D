@@ -138,12 +138,12 @@ impl Workbench {
                                 .to_string()
                         } else if off == all {
                             crate::trf!(
-                                "This project has {} scripts. They won't run until you turn them on.",
+                                "This project has {} {script|scripts}. They won't run until you turn them on.",
                                 all
                             )
                         } else {
                             crate::trf!(
-                                "This project has {} scripts you haven't turned on. They won't run until you do.",
+                                "This project has {} {script|scripts} you haven't turned on. {It won't|They won't} run until you do.",
                                 off
                             )
                         })

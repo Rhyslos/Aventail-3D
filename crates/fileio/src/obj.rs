@@ -377,6 +377,9 @@ impl std::fmt::Display for ObjError {
 
 impl std::error::Error for ObjError {}
 
+/// How many bytes are read between two words on how far it is.
+const SAID_EVERY: usize = 1 << 16;
+
 /// A polygon as the file gives it: per corner, indices into the file's
 /// points, UVs and normals (from 0).
 struct FilePolygon {
@@ -470,8 +473,18 @@ pub fn read_obj(text: &str, units: FileUnits, up: UpAxis) -> Result<ObjImport, O
         Ok(values)
     };
     let near = |p: Vec3| p.is_finite() && p.abs().max_element() <= FARTHEST;
+    mesh::watch::expect(text.len());
+    let mut unsaid = 0;
     for (number, raw) in text.lines().enumerate() {
         let line = number + 1;
+        // How far it is, now and then; stopped, nobody waits for the rest.
+        unsaid += raw.len() + 1;
+        if unsaid > SAID_EVERY {
+            mesh::watch::step(std::mem::take(&mut unsaid));
+            if mesh::watch::stopped() {
+                return Err(ObjError::Empty);
+            }
+        }
         let tokens = words(raw);
         let Some((&kind, rest)) = tokens.split_first() else {
             continue;

@@ -261,7 +261,7 @@ impl Workbench {
             Err(sculpt::symmetry::NotSymmetric::Unmatched(n)) => {
                 self.note = Some(crate::trf!(
                     "Couldn't make it symmetrical: the shape under the sculpt isn't symmetrical \
-                     itself ({} points have no partner on the other side). Strokes still mirror \
+                     itself ({} {point has|points have} no partner on the other side). Strokes still mirror \
                      in space; Make symmetrical needs a shape built symmetrically.",
                     n
                 ));

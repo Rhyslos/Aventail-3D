@@ -60,7 +60,7 @@ impl MaterialEditor {
         help(
             ui,
             crate::trf!(
-                "{} stamps. Each copy picks one at random; How often makes one more likely.",
+                "{} {stamp|stamps}. Each copy picks one at random; How often makes one more likely.",
                 stamps.len()
             ),
         );

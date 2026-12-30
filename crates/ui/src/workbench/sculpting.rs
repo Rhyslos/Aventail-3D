@@ -355,7 +355,7 @@ impl Workbench {
         };
         if let Some(live) = &self.sculpting.live {
             let points = live.live.mesh().vertex_count();
-            let mut text = crate::trf!("Sculpting {} ({} points).", name(live.id), points);
+            let mut text = crate::trf!("Sculpting {} ({} {point|points}).", name(live.id), points);
             if live.live.was_fitted() {
                 text.push(' ');
                 text.push_str(tr(

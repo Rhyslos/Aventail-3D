@@ -133,6 +133,8 @@ impl Workbench {
                 tool.name()
             ),
         });
+        self.tool_hint = self.note.clone();
+        self.hint_place = None;
     }
 
     /// Flips the lock of an axis (0 X, 1 Y, 2 Z).
@@ -274,7 +276,7 @@ impl Workbench {
                     if n == 1 {
                         tr("the shape").to_string()
                     } else {
-                        crate::trf!("{} shapes", n)
+                        crate::trf!("{} {shape|shapes}", n)
                     }
                 ));
             }

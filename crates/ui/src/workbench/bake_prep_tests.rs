@@ -128,7 +128,7 @@ fn the_count_said_is_of_maps_not_the_godot_files() {
     let names = files_in(&dir);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(names.len(), 3, "{names:?}");
-    assert!(said.contains("Baked 1 maps and a Godot material"), "{said}");
+    assert!(said.contains("Baked 1 map and a Godot material"), "{said}");
 }
 
 /// An L-shaped polygon (one UV piece whose box has an empty corner) and a

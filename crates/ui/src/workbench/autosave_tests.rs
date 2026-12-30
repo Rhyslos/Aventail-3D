@@ -86,9 +86,9 @@ fn changed_work_is_backed_up_on_the_clock_with_the_copies_to_keep() {
     assert!(autosaves(&actions(&mut quiet)).is_empty());
 
     let mut harness = changed_at_100();
-    at(&mut harness, 200.0);
+    at(&mut harness, 150.0);
     assert!(autosaves(&actions(&mut harness)).is_empty(), "not yet");
-    at(&mut harness, 5.0 * 60.0 + 1.0);
+    at(&mut harness, 161.0);
     let found = actions(&mut harness);
     assert_eq!(autosaves(&found), [5]);
     // The copy holds the scene: the cube and the group.
@@ -139,10 +139,36 @@ fn a_failed_backup_is_reported() {
         .state_mut()
         .workbench
         .autosave_failed("the disk is full");
-    assert_eq!(
-        harness.state().workbench.note(),
-        Some("Couldn't save a backup copy: the disk is full.")
-    );
+    harness.run();
+    let said = "No backup copies of Untitled can be written: the disk is full.";
+    assert!(harness.query_by_label_contains(said).is_some());
+}
+
+#[test]
+fn a_projects_first_backup_comes_a_minute_after_its_first_change() {
+    let mut harness = empty();
+    at(&mut harness, 100.0);
+    let change = |h: &mut Harness<'static, State>| {
+        let object = scene::ObjectKind::Primitive(scene::PrimitiveKind::Cone.standard());
+        let w = &mut h.state_mut().workbench;
+        w.document_mut()
+            .execute(scene::Command::Create(object))
+            .unwrap();
+    };
+    change(&mut harness);
+    at(&mut harness, 110.0);
+    at(&mut harness, 169.0);
+    assert!(autosaves(&actions(&mut harness)).is_empty());
+    at(&mut harness, 171.0);
+    assert_eq!(autosaves(&actions(&mut harness)).len(), 1);
+    // From then on by the interval chosen.
+    harness.state_mut().workbench.autosaved();
+    change(&mut harness);
+    at(&mut harness, 172.0);
+    at(&mut harness, 460.0);
+    assert!(autosaves(&actions(&mut harness)).is_empty());
+    at(&mut harness, 472.0);
+    assert_eq!(autosaves(&actions(&mut harness)).len(), 1);
 }
 
 // ------------------------------------------------------------ recovery ---

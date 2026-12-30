@@ -22,7 +22,7 @@ impl Workbench {
         let label = if ids.len() == 1 {
             tr("Game bevel").to_string()
         } else {
-            crate::trf!("Game bevel {} objects", ids.len())
+            crate::trf!("Game bevel {} {object|objects}", ids.len())
         };
         let key = self.new_step_key();
         match self.document.game_bevel(&ids, &label, key) {
@@ -30,7 +30,7 @@ impl Workbench {
                 let what = if done.objects == 1 {
                     tr("the shape").to_string()
                 } else {
-                    crate::trf!("{} shapes", done.objects)
+                    crate::trf!("{} {shape|shapes}", done.objects)
                 };
                 let mut note = crate::trf!(
                     "Game bevel: {} bevelled 2 cm at every edge sharper than 30°, with round \

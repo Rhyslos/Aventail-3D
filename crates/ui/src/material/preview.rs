@@ -523,7 +523,7 @@ impl MaterialEditor {
         crate::dialog::help(
             ui,
             crate::trf!(
-                "{} maps ({}), {} each: {} on the graphics card, with the smaller copies games \
+                "{} {map|maps} ({}), {} each: {} on the graphics card, with the smaller copies games \
                  make.",
                 budget.maps.len(),
                 budget.maps_line(),

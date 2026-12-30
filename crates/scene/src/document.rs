@@ -703,7 +703,7 @@ impl Document {
                 Some(object) => trf!("Select {}", object.name),
                 None => tr("Select 1 object").to_string(),
             },
-            n => trf!("Select {} objects", n),
+            n => trf!("Select {} {object|objects}", n),
         }
     }
 

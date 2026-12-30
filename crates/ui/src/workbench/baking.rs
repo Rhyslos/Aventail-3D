@@ -230,11 +230,11 @@ impl Kind {
             ),
             Self::Bent(_) => tr(
                 "A bent polygon with many corners shades unevenly across its triangles, and the \
-                 bake shows it. Select them and cut them up with Connect (J) or Slit (X).",
+                 bake shows it. Select them and cut them up with Connect (A) or Slit (X).",
             ),
             Self::Slivers(_) => tr(
                 "Very thin triangles shade badly and leave streaks in a bake. Select them and \
-                 cut them up with Connect (J) so the triangles are fuller.",
+                 cut them up with Connect (A) so the triangles are fuller.",
             ),
             Self::Loose(_) => tr(
                 "A point no polygon uses goes into the file for nothing and can confuse the \

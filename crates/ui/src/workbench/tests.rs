@@ -10,6 +10,7 @@ pub(crate) fn info() -> AppInfo {
         name: "Test App".into(),
         version: "9.9.9".into(),
         build: Some(42),
+        report_url: "https://example.com/report".into(),
         manual_url: "https://example.com/manual".into(),
         manual_file: None,
         script_name: "aventail".into(),

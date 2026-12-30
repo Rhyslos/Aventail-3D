@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
+- **Changed by:** [0368](0368-nothing-lost.md): where a file goes is asked at once, and only the writing waits; the end of long work stands until it is seen
 - **Follows:** [0163](0163-saving-and-exporting-in-the-background.md), [0189](0189-paint-follows-the-model.md), [0191](0191-texture-size-without-blur.md), [0245](0245-explained-auto-unwrap.md), [0302](0302-scripts-change-the-scene.md), [0327](0327-room-in-memory.md)
 
 ## Problem

@@ -423,8 +423,12 @@ pub fn make(
     generator: &str,
 ) -> Vec<ExportTexture> {
     let materials = file_materials(objects);
-    plan(document, objects, format, stem, options.packing, glb)
+    let planned = plan(document, objects, format, stem, options.packing, glb);
+    let counting = mesh::watch::counting(planned.len());
+    planned
         .into_iter()
+        .take_while(|_| !mesh::watch::stopped())
+        .inspect(|_| counting.step())
         .filter_map(|mut report| {
             let set = document.scene().paint().set(&report.material)?;
             let colour = materials

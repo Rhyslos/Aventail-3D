@@ -63,7 +63,7 @@ pub(super) fn collision_line(document: &Document, what: ExportWhat, godot: bool)
     }
     let counted = match objects {
         1 => tr("1 object").to_string(),
-        n => crate::trf!("{} objects", n),
+        n => crate::trf!("{} {object|objects}", n),
     };
     if !godot {
         return crate::trf!(

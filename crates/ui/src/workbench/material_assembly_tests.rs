@@ -45,7 +45,7 @@ fn ctrl_c_and_v_paste_a_plain_copy_at_the_pointer() {
         egui::Key::C,
         Vec2::splat(0.5),
     );
-    assert!(note(&harness).contains("Copied 1 pieces"));
+    assert!(note(&harness).contains("Copied 1 piece."));
     shortcut(
         &mut harness,
         Modifiers::COMMAND,
@@ -76,7 +76,7 @@ fn a_linked_copys_points_edited_change_every_copy() {
     let d = drawing(&harness);
     let (first, copy) = (d.pieces()[0].id, d.pieces()[1].id);
     assert_eq!(d.linked_count(first), 2);
-    assert!(note(&harness).contains("linked copies"));
+    assert!(note(&harness).contains("linked copy"));
     // Turn the copy a quarter, so its points aren't where the first's are.
     let middle = d.piece(copy).unwrap().placed().middle();
     let turned = d

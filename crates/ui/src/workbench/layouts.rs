@@ -402,7 +402,7 @@ impl Workbench {
 
 /// Room the project tabs (or the project's name) keep in the menu bar
 /// beside the layout buttons, which leave out their names for it.
-const TABS_ROOM: f32 = 150.0;
+pub(super) const TABS_ROOM: f32 = 150.0;
 
 /// The layout switch on the right of the menu bar, beside the project's
 /// name: the layout buttons (the standard, decision 0265) or the small
@@ -493,7 +493,9 @@ fn project_badge(ui: &mut Ui, project: &str, unsaved: bool) {
             });
     }
     ui.add(
-        egui::Label::new(egui::RichText::new(project).color(theme::TEXT_WEAK)).selectable(false),
+        egui::Label::new(egui::RichText::new(project).color(theme::TEXT_WEAK))
+            .selectable(false)
+            .truncate(),
     )
     .on_hover_text(tr("The project open now"));
 }

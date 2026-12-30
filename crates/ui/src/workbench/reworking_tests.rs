@@ -289,7 +289,9 @@ fn a_save_and_another_project_while_a_change_is_worked_out() {
     let (mut harness, id) = bevelled();
     let gate = gate(&mut harness);
     drag_to(&mut harness, id, 0.9);
-    let mut save = vec![WorkbenchAction::Save { path: None }];
+    // (Where to is asked at once; the writing waits.)
+    let path = Some(PathBuf::from("a.avtl"));
+    let mut save = vec![WorkbenchAction::Save { path }];
     let w = bench(&mut harness);
     w.hold_for_paint(&mut save);
     assert!(save.is_empty(), "it waits");

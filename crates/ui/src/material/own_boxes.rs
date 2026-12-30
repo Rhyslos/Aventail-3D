@@ -320,7 +320,7 @@ impl MaterialEditor {
                 self.making = None;
                 self.canvas.selected = [placed].into();
                 *note = Some(crate::trf!(
-                    "Made {} boxes into your own box {}. Double-click it to see inside; \
+                    "Made {} {box|boxes} into your own box {}. Double-click it to see inside; \
                      Shift + G opens it back up; it is on the shelf to place again.",
                     count,
                     name

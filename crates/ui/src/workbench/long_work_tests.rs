@@ -727,3 +727,26 @@ fn a_tab_with_work_under_way_doesnt_sleep() {
     let_go(&mut harness, &gate);
     assert_eq!(awake(&harness), None);
 }
+
+#[test]
+fn where_a_file_goes_is_asked_at_once_and_only_the_writing_waits() {
+    let (mut harness, _, _, gate, _) = paint_behind();
+    let ask = WorkbenchAction::Save { path: None };
+    let write = WorkbenchAction::Save {
+        path: Some("a.avtl".into()),
+    };
+    bench(&mut harness).queued.push(ask.clone());
+    harness.step();
+    assert!(
+        harness.state().actions.contains(&ask),
+        "asked now, not later"
+    );
+    // The name chosen, the app hands it back, and it waits its turn.
+    bench(&mut harness).go_on_with(write.clone());
+    harness.step();
+    harness.step();
+    assert!(!harness.state().actions.contains(&write));
+    let_go(&mut harness, &gate);
+    harness.run_steps(3);
+    assert!(harness.state().actions.contains(&write));
+}

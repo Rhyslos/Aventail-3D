@@ -40,10 +40,10 @@
  texels
  was
  {} broken polygon{} left out.
- {} objects selected.
  {} polygon{} hidden (Alt + H shows them).
  {} selected.
  {} stayed where {}.
+ {} {object|objects} selected.
  {}: {}.
  · press 1, 2, 3 or pick UV mode to select
 "{}" isn't a length: it is still {}. Lengths can end in mm, cm, m, km, in or ft.
@@ -54,6 +54,10 @@
 (none)
 (off)
 (set by the script)
+**The app**
+**The last messages**
+**What I did before**
+**What happened**
 + Colour change
 + Decal…
 + Dirt
@@ -70,8 +74,8 @@
 + Rust
 + Wear
 , closed
-, in {} layers
-, {} materials
+, in {} {layer|layers}
+, {} {material|materials}
 . Key: {}
 /home/you/Models/crate
 0 for white light; towards 1 the light warms and the shade turns blue.
@@ -153,7 +157,7 @@ A band of woven cloth, for strokes with 25% spacing: straps, sacks, hems
 A base colour, dirt in the cavities, worn edges, dust on what faces up, and a layer to paint on: a start for realistic textures
 A base colour, light and shade, highlights along the edges, and a layer to paint on: a start for stylised, hand-painted textures
 A bent extrude goes out its own way: set the bend's Angle to 0 for these.
-A bent polygon with many corners shades unevenly across its triangles, and the bake shows it. Select them and cut them up with Connect (J) or Slit (X).
+A bent polygon with many corners shades unevenly across its triangles, and the bake shows it. Select them and cut them up with Connect (A) or Slit (X).
 A bigger voxel size makes fewer polygons. Esc: don't remesh
 A box
 A box can have up to {} sliders; {} are chosen. Untick some.
@@ -411,7 +415,7 @@ Add every polygon facing within 30° of a selected polygon
 Add every polygon facing within 30° of a selected polygon: the top of a shape, say, or every wall facing one way
 Add heavy test shape
 Add lattice
-Add lattice round {} objects
+Add lattice round {} {object|objects}
 Add layer
 Add mask
 Add material
@@ -435,16 +439,16 @@ Add to the shape: extrude, inset, bevel, groove, bridge, fill a hole
 Add wear
 Add white mask
 Add {}
-Add {} objects
 Add {} to the command palette
-Add {} to {} objects
+Add {} to {} {object|objects}
+Add {} {object|objects}
 Added a reroute dot: drag it to steer the wire; Delete removes it.
 Added the alpha {}: it is chosen, and kept on the shelf's Alphas tab for every project.
 Added the boxes turning the picture into a material, in a comment frame. Each has its own settings and a picture showing what it did.
 Added the boxes turning the picture into a material, in a comment frame. Material out already has a material: connect Material from height to it to use this one.
 Added the picture {}: the brush stamps it now, and it is kept on the shelf's Tips tab for every project.
-Added {} brushes from {}.
 Added {} to your library: it is on the shelf in the Material mode; click it to place it.
+Added {} {brush|brushes} from {}.
 Adding to a selection
 Adds a bumpy ball of 3 million polygons, like a detailed model you might import, to see how your computer copes with heavy shapes. Undo takes it away again.
 Adds a bumpy ball of 3 million polygons, to see how your computer copes
@@ -550,7 +554,7 @@ Any program: pick the kind of file and how it's set up below.
 Anywhere
 Anywhere (shortest cuts)
 App
-Applied the recipe {}: {} steps, each an edit in the Auto-unwrap layer. Ctrl + Z takes it all back.
+Applied the recipe {}: {} {step|steps}, each an edit in the Auto-unwrap layer. Ctrl + Z takes it all back.
 Apply mirror
 Apply mirror: select an object with symmetry on first (the Symmetry button).
 Apply rotation and scale
@@ -669,15 +673,16 @@ Bake {} into vertex colours
 Baked at {} px.
 Baked in: the booleans, mirror and modifiers are part of the shape now. Ctrl + Z takes it back.
 Baked the maps: they're in the Paint layers panel under Bakes. Click one to see it on the model.
-Baked {} maps and a Godot material into {}.
-Baked {} maps into {}.
+Baked {} {map|maps} and a Godot material into {}.
+Baked {} {map|maps} into {}.
 Bakes
 Bakes the shape, and any other shapes selected, into one even surface of polygons the voxel size apart: overlapping pieces merge, and the sculpt has room for detail everywhere (Ctrl + R)
 Bake…
+Baking
 Baking and exporting
 Baking cancelled.
 Baking map {} of {}… {}%
-Baking {} of {} maps… {}%
+Baking {} of {} {map|maps}… {}%
 Ball
 Ball-project onto
 Bands
@@ -727,7 +732,7 @@ Blend stroke
 Blend width
 Blending…
 Blends 1 seam edge.
-Blends {} seam edges.
+Blends {} seam {edge|edges}.
 Block-in
 Blotchy orange-brown rust eating into metal, starting at edges and in crevices where water sits, then spreading in patches. Where it is, the material turns rough and stops being metal, and the rust stands up a little in flakes. Plug a whole material into Material. In the painter it follows the model's edges and crevices; in the Material mode it shows on the stand-in of rounded bumps. Rust gives where the rust is (Water streaks can start from it); a shape in Only where keeps it there.
 Blue
@@ -801,7 +806,7 @@ Bristle
 Bristles
 Broken
 Broken handles
-Brought {} graphs and {} own boxes into your library: they are in the Library window, in every project.
+Brought {} {graph|graphs} and {} own {box|boxes} into your library: they are in the Library window, in every project.
 Brush
 Brush angle
 Brush bar
@@ -883,7 +888,7 @@ Capsule
 Careful: Godot reads normal maps green up, so with green down its bumps come out the wrong way. Turn off green down for a Godot material.
 Carry on curve
 Carry on the curve by 1 point
-Carry on the curve by {} points
+Carry on the curve by {} {point|points}
 Carry the colour
 Cartoon (cel) shading: a lit side and a cooler shaded side with a hard line between, and a thin rim of light around the outline, as toon games draw it
 Cartoon (cel) shading: a lit side and a shaded side with a hard line between
@@ -1113,6 +1118,8 @@ Close the open holes touching the selection with a polygon each; with nothing se
 Close the script (it's saved)
 Close the selected curves into loops, the last point joining the first with a straight stretch, or open closed ones again
 Close the shape list, tool menu, question or window
+Close this message
+Close this message. What it is about stays as it is.
 Close this tab
 Close to Godot's standard look: a sun, the sky's light and Filmic tone mapping. Its own lights and settings will still change it a little
 Close to a colour
@@ -1180,10 +1187,11 @@ Continuous ring
 Contrast
 Cooler
 Coordinates
-Copied {} boxes.
-Copied {} boxes. Alt + V pastes linked copies of your own boxes among them (change one and every one changes); Ctrl + V pastes copies of their own.
 Copied {} object{}: Ctrl + V pastes copies, Alt + V instances.
-Copied {} pieces. Ctrl + V pastes copies of their own; Alt + V pastes linked copies (change the shape of one and every linked copy changes).
+Copied {} {box|boxes}.
+Copied {} {box|boxes}. Alt + V pastes linked copies of your own boxes among them (change one and every one changes); Ctrl + V pastes copies of their own.
+Copied {} {piece|pieces}. Ctrl + V pastes copies of their own; Alt + V pastes linked copies (change the shape of one and every linked copy changes).
+Copied. The page opens in your web browser: paste it there with Ctrl + V.
 Copies
 Copies a height, a colour or a whole material in a grid, smaller, so it repeats more often: one stud becomes a sheet of studs, one tile a whole floor. Plug in any of them (or all three, copied together) and take each from its output. Shift moves every other row along (keep Down even so the texture still repeats seamlessly). Vary makes each copy a little darker (and a height lower) at random, so the copies don't look stamped.
 Copies across the texture.
@@ -1200,6 +1208,8 @@ Copy a UV set as {}
 Copy a paint layer to another material
 Copy a shape's settings and give them to another of its kind
 Copy a shape's settings, then select shapes of the same kind
+Copy and open the page
+Copy and open the page puts the text on the clipboard and opens the page in your web browser: paste it there with Ctrl + V. You need a GitHub account for it. Nothing is sent before you send it.
 Copy and paste settings
 Copy boxes, for linked copies of your own boxes (on the shape canvas: pieces)
 Copy it into this project, so it travels with the project file to whoever opens it. A copy already there is updated.
@@ -1269,7 +1279,7 @@ Couldn't import: {}.
 Couldn't keep a version: {}.
 Couldn't keep the recipe: {}.
 Couldn't look for a new version ({}). It tries again in a few hours.
-Couldn't make it symmetrical: the shape under the sculpt isn't symmetrical itself ({} points have no partner on the other side). Strokes still mirror in space; Make symmetrical needs a shape built symmetrically.
+Couldn't make it symmetrical: the shape under the sculpt isn't symmetrical itself ({} {point has|points have} no partner on the other side). Strokes still mirror in space; Make symmetrical needs a shape built symmetrically.
 Couldn't make the gradient: {}.
 Couldn't make the graph layer: {}.
 Couldn't make the paint layers: {}.
@@ -1277,6 +1287,7 @@ Couldn't make the shape: {}.
 Couldn't mark the seams: {}.
 Couldn't move the paint: {}.
 Couldn't move the pivot: {}.
+Couldn't open {}: it is damaged.
 Couldn't open {}: {}.
 Couldn't paint the vertex colours: {}.
 Couldn't paint: {}.
@@ -1285,7 +1296,6 @@ Couldn't put the backup copies away ({}). They stay, and you are asked about the
 Couldn't remesh: {}.
 Couldn't rename the material: {}.
 Couldn't restore the backup copy: {}.
-Couldn't save a backup copy: {}.
 Couldn't save the app's settings, brushes and library ({}). They are kept while the app is open; it tries again.
 Couldn't save the box file {}: {}.
 Couldn't save the pack {}: {}.
@@ -1364,9 +1374,9 @@ Curve
 Curve as a line only
 Curve carried on by {} point{}{}. Ctrl + Z takes it back.
 Curve closed
-Curve made with {} points{}. Give it a sweep or a lathe in the Attributes panel; press 1 to edit its points.
+Curve made with {} {point|points}{}. Give it a sweep or a lathe in the Attributes panel; press 1 to edit its points.
 Curve points
-Curve split: {} curves now, each with the same settings. Ctrl + Z takes it back.
+Curve split: {} {curve|curves} now, each with the same settings. Ctrl + Z takes it back.
 Curve: {}
 Curves joined at their ends, welded at the middle.
 Curves joined by a straight stretch between their ends.
@@ -1605,8 +1615,8 @@ Draw curve: click to place a sharp point, press and drag to pull out handles for
 Draw curve: finish / close the curve
 Draw curve: no points were added.
 Draw curve: this view looks along the curve's plane; draw in another view.
-Draw curve: {} points.
-Draw curve: {} points. Drag for a smooth bend; Enter or a right click finishes, Esc cancels, Backspace takes the last point back.
+Draw curve: {} {point|points}.
+Draw curve: {} {point|points}. Drag for a smooth bend; Enter or a right click finishes, Esc cancels, Backspace takes the last point back.
 Draw every edge over the surfaces, to see how the shape is built. The Points, Edges and Polygons modes tick it while you use them
 Draw every edge over the surfaces: on or off
 Draw faint lines where every shown shape's polygons are cut into triangles, exactly as the export cuts them for a game engine: see a long thin triangle or a bent polygon's fold before the game does.
@@ -1818,11 +1828,11 @@ Exported textures
 Exported the UV layout to {}.
 Exported the palette to {}.
 Exported the script to {}. Whoever you give it to installs it with Scripts → Install a script….
-Exported {} ({} triangles) into {}.
+Exported {} ({} {triangle|triangles}) into {}.
 Exported {} into {}.
 Exported {} of {} into {}.
-Exported {}'s textures ({} files) into {}.
-Exported {}{} ({} triangles{}) to {}. File → Export again repeats it.
+Exported {}'s textures ({} {file|files}) into {}.
+Exported {}{} ({} {triangle|triangles}{}) to {}. File → Export again repeats it.
 Exporting into the game project…
 Exporting on every save is off. File → Export to game project exports into it when you choose. It goes to:
 Exporting the kit…
@@ -2009,7 +2019,7 @@ Front to back (Y)
 Full shape
 GIMP palettes
 Game bevel
-Game bevel {} objects
+Game bevel {} {object|objects}
 Game bevel: {} bevelled 2 cm at every edge sharper than 30°, with round bevels and flat faces (Live bevel, then Weighted normals). Change either in the Attributes panel; Ctrl + Z takes it all back.
 Game project
 Game project folder
@@ -2081,6 +2091,8 @@ Go back to this
 Go back to this unwrap?
 Go back to “{}”
 Go through them
+Go to its tab
+Go to the message at the top
 Godot
 Godot toon
 Godot's look with its own toon shading (a material's Diffuse Mode set to Toon): the sun's light in a soft step
@@ -2101,6 +2113,7 @@ Grain amount
 Grain size
 Graph
 Graph fill
+Graphics: {}
 Graphics: {} ({})
 Graphs
 Graphs and own boxes
@@ -2690,7 +2703,7 @@ Install {}
 Installing build {}…
 Instance
 Instance 1 object
-Instance {} objects
+Instance {} {object|objects}
 Instances can't stay linked to objects in another project, so these are plain copies.
 Intents
 Interface
@@ -2768,7 +2781,7 @@ Join two curve end points: weld at the middle / a straight stretch
 Join {}
 Join: select two or more shapes first.
 Joined 1 pair of triangles into a quad. Ctrl + Z takes it back; change the settings under Last edit.
-Joined {} pairs of triangles into quads. Ctrl + Z takes it back; change the settings under Last edit.
+Joined {} {pair|pairs} of triangles into quads. Ctrl + Z takes it back; change the settings under Last edit.
 Joins show on both sides: the edges don't match the ones they meet when the texture repeats. Every box in a graph tiles, so the picture that doesn't is one that came from outside the graph.
 Keep
 Keep UV seams
@@ -3023,7 +3036,7 @@ Line {}: the {} line is empty.
 Linear
 Lines are veins: a groove or ridge in the Height and a line in the Colours.
 Linked copies must share one shape.
-Linked with {} other pieces
+Linked with {} other {piece|pieces}
 Links can't reach into another project: boxes of your own placed here are linked to this project's own box, not the other project's.
 List
 List what in the shown shapes would spoil a bake in Substance Painter, in plain words, with one-click fixes
@@ -3072,7 +3085,7 @@ Looking through {}: what it makes, on its own. Click its picture again to go bac
 Loop
 Loop and ring: double-click
 Loop cut
-Loop cut ({} cuts)
+Loop cut ({} {cut|cuts})
 Loop cut works in the Points, Edges or Polygons mode: press 1, 2 or 3
 Loop cut: point at an edge of a selected object, across four-sided polygons.
 Loop cut: point at an edge to see the new loop, click to cut it, or press and drag along the edge to slide it into place. Cuts is in the Attributes panel. Esc or a right click cancels a drag.
@@ -3087,10 +3100,10 @@ M / A (Points mode, the two ends selected)
 Made by hand: its shape is {}, inside the object in the Objects panel. It doesn't follow changes to the model.
 Made by the graph {}
 Made for
-Made of {} boxes, placed {} times in this project. Every one is linked: change the boxes inside and they all change. Its sliders are each one's own.
+Made of {} {box|boxes}, placed {} {time|times} in this project. Every one is linked: change the boxes inside and they all change. Its sliders are each one's own.
 Made symmetrical: one side's sculpting is copied onto the other.
-Made {} boxes into your own box {}. Double-click it to see inside; Shift + G opens it back up; it is on the shelf to place again.
 Made {} from the mask. It is selected: pick the sculpt again in the Objects panel to carry on sculpting it.
+Made {} {box|boxes} into your own box {}. Double-click it to see inside; Shift + G opens it back up; it is on the shelf to place again.
 Make
 Make a material graph first
 Make a material graph first.
@@ -3183,10 +3196,10 @@ Mark the selected edges as seams: where the surface is cut open to lie flat. Wit
 Mark the whole edge loop through each selected edge as a seam: the line of edges running straight on, as a double-click selects it. Good for cutting a cylinder open along its length.
 Mark, clear, suggest and select seams, and say where they may go
 Marked edges
-Marked the seam between two UV pieces ({} edges): the Seam blend layer blends it. Shift + click marks more.
-Marked the seam where {} meets {} ({} edges): each material's Seam blend layer blends its own side. Shift + click marks more.
-Marked {} seam edges that show, {} of them where {} meets another material: the Seam blend layers blend them.
-Marked {} seam edges that show: the Seam blend layer blends them.
+Marked the seam between two UV pieces ({} {edge|edges}): the Seam blend layer blends it. Shift + click marks more.
+Marked the seam where {} meets {} ({} {edge|edges}): each material's Seam blend layer blends its own side. Shift + click marks more.
+Marked {} seam {edge that shows|edges that show}, {} of them where {} meets another material: the Seam blend layers blend them.
+Marked {} seam {edge that shows|edges that show}: the Seam blend layer blends them.
 Marks what is active: the mode, the chosen option, the selection
 Mask
 Mask (9)
@@ -3261,7 +3274,7 @@ Merge layer down
 Merge paint layers
 Merge the shapes into one solid
 Merge touching copies
-Merged {} shapes and remeshed them into {} polygons: one even surface, ready to sculpt. Ctrl + Z takes it back.
+Merged {} {shape|shapes} and remeshed them into {} {polygon|polygons}: one even surface, ready to sculpt. Ctrl + Z takes it back.
 Merging needs every shape to be a closed solid, so it will stop at these: fix them, or turn off Merge into one solid.
 Mesh
 Mesh → Booleans
@@ -3396,11 +3409,11 @@ Move the selection: drag the gizmo's arrows, squares or centre
 Move the unmasked part
 Move up
 Move {}
-Move {} cage points
+Move {} cage {point|points}
 Move {} down
 Move {} pivots
-Move {} points
 Move {} up
+Move {} {point|points}
 Move, rotate and scale at once: all three gizmos
 Move, rotate or scale (the unmasked part, when masked)
 Move, turn or scale the selected objects with the gizmo, or the unmasked part when part of the shape is masked; nothing is sculpted
@@ -3461,6 +3474,7 @@ No alpha
 No alpha: the brush works evenly, by its falloff
 No automatic tool changes the pieces holding the selection: Unwrap, Relax, Straighten, Pack, texel density, trim rows, Suggest seams and mending all leave them as they are. You can still move, turn and scale them by hand. Drawn hatched in the UV Editor.
 No automatic tool changes the selected pieces
+No backup copies of {} can be written: {}. If the app or the computer stops now, what you did since your last save is lost. Save the project often until this is mended.
 No box is chosen on the graph. On this page Delete never deletes an object.
 No box matches.
 No brushes match.
@@ -3726,6 +3740,7 @@ Open a copy of a ready-made material (bricks, stone, wood…), explained step by
 Open a copy of {}
 Open a project
 Open a saved project
+Open another project…
 Open as saved
 Open curve
 Open in Attributes
@@ -3745,7 +3760,9 @@ Open the canvas
 Open the folder
 Open the graph to fix it: the box that can't run is marked there, with why.
 Open the painting view and paint on this box with the painter's brushes
+Open the project as it was at the save before the last. The damaged file stays as it is until you save.
 Open the project as you last saved it. The backup copies are put away and kept for a week.
+Open the save before
 Open the settings folder
 Open the shape list: a cube, sphere, cylinder and the rest
 Open the starter graph {}
@@ -3904,21 +3921,21 @@ Paste object
 Paste pieces
 Paste settings
 Paste works on whole objects: go back to the Model mode (the top of the left palette) first.
-Paste {} objects
 Paste {} settings
+Paste {} {object|objects}
 Paste, your own boxes linked to the ones copied (on the shape canvas: linked copies of pieces)
 Paste: copy some objects first (Ctrl + C, or Alt + C).
 Paste: the copied objects have been deleted.
 Pasted copies, on top of their originals: move them away with W.
 Pasted instances: they follow their originals' shape.
 Pasted plain copies: only your own boxes can be linked. Make boxes into your own box (Alt + G) to link copies of it.
-Pasted {} boxes from another project.
-Pasted {} boxes.
-Pasted {} boxes; {} of your own boxes are linked to the ones copied: change the inside of one and every one changes.
-Pasted {} boxes; {} of your own boxes became new boxes of their own, changed apart from the ones copied (Alt + V pastes linked copies).
-Pasted {} linked copies: change the shape of one and every linked copy changes. Each keeps its own place, colour and height.
+Pasted {} linked {copy|copies}: change the shape of one and every linked copy changes. Each keeps its own place, colour and height.
 Pasted {} object{} from {}.
-Pasted {} pieces.
+Pasted {} {box|boxes} from another project.
+Pasted {} {box|boxes}.
+Pasted {} {box|boxes}; {} of your own boxes became new boxes of their own, changed apart from the ones copied (Alt + V pastes linked copies).
+Pasted {} {box|boxes}; {} of your own boxes {is|are} linked to the ones copied: change the inside of one and every one changes.
+Pasted {} {piece|pieces}.
 Patch size
 Patchy
 Path
@@ -4063,8 +4080,8 @@ Polygon area
 Polygon centres
 Polygon fill
 Polygon fill (4)
-Polygon: {} corners.
-Polygon: {} corners. Click the first again or press Enter to close it; Backspace takes the last back, Esc drops it.
+Polygon: {} {corner|corners}.
+Polygon: {} {corner|corners}. Click the first again or press Enter to close it; Backspace takes the last back, Esc drops it.
 Polygons
 Polygons folded over or squashed flat get no pixels of their own, so the bake smears or comes out back to front there. Fix unwraps their pieces.
 Polygons mode (3): select polygons, then Assign.
@@ -4223,7 +4240,7 @@ Remesh for sculpting, at the voxel size
 Remesh into a heavy shape?
 Remesh the sculpt
 Remesh voxel size
-Remeshed into {} polygons: one even surface, ready to sculpt. Ctrl + Z takes it back.
+Remeshed into {} {polygon|polygons}: one even surface, ready to sculpt. Ctrl + Z takes it back.
 Remeshing for sculpting
 Remeshing stopped: nothing changed.
 Remeshing {}…
@@ -4253,8 +4270,8 @@ Remove the selected boxes, keeping the wire through
 Remove the selected boxes, or the selected reroute dot
 Remove this row
 Remove {}
-Remove {} boxes
-Remove {} boxes, keeping their wires
+Remove {} {box|boxes}
+Remove {} {box|boxes}, keeping their wires
 Remove {}? Its file is deleted from your library, and can't be brought back.
 Removed the mask of {}. Ctrl + Z brings it back.
 Remove…
@@ -4283,6 +4300,8 @@ Repeats the texture three times each way and marks where the copies meet, so you
 Replace the selected objects' seams with suggested ones
 Replace the selected objects' seams with suggested ones: along hard edges and sharp corners, then where each piece needs cutting to lie flat, in hidden places (facing down, in corners)
 Replace this level's shape with what it would show from the model now. Its edits go (undo brings them back)
+Report a problem
+Report a problem…
 Reset cage points
 Reset panel layout
 Reset points
@@ -4389,6 +4408,7 @@ Save backup copies in the background
 Save brushes…
 Save changes before closing?
 Save changes to {}?
+Save it to the same file once more
 Save material…
 Save one of your scripts as a file of its own, to give to someone
 Save over it
@@ -4465,7 +4485,7 @@ Sculpt the shape with brushes, as if it were clay
 Sculpt tools
 Sculpt tools in the left bar
 Sculpt under them
-Sculpting {} ({} points).
+Sculpting {} ({} {point|points}).
 Seam\n{}{}\n{}
 Seam blend
 Seam blend stroke
@@ -4492,6 +4512,7 @@ See inside your own box
 See it as the player will
 See the shape without it; it keeps its settings
 See the shape without this layer's edits. New edits go into the top layer that is on.
+See what is worth telling, copy it, and open the page for it in your web browser. Nothing is sent by itself.
 See where a normal map will show its seams: on or off
 Seed
 Seen from {} m away. Zoom out with the wheel to see it as it looks from afar.
@@ -4614,7 +4635,7 @@ Select what isn't selected, and unselect what is
 Select what isn't selected, unselect what is
 Select whole pieces
 Select {}
-Select {} objects
+Select {} {object|objects}
 Select {} {}
 Select, move, rotate and scale work on models: on a painting, paint.
 Select, move, rotate, scale
@@ -4748,6 +4769,7 @@ Show only this layer
 Show or hide the layer. Alt + click shows only this one, and again shows all
 Show or put away the Scripts panel
 Show seams
+Show that project, where this can be mended
 Show the Edit layers panel beside Objects, or put it away. It shows by itself once an object has more than one layer.
 Show the Edit layers panel, or put it away
 Show the Levels panel beside Attributes, or put it away: the selected shape's levels of detail and how each is made. It shows by itself when a shape with levels is selected.
@@ -4964,7 +4986,7 @@ Space between pieces
 Space evenly
 Space or a right-click on the canvas adds a box. Drag from a box's dot to another's to connect them; click a box to see its settings here.
 Space painted beyond pieces
-Space {} points evenly
+Space {} {point|points} evenly
 Spacing
 Spacing X
 Spacing Y
@@ -4981,8 +5003,8 @@ Split curve
 Split off
 Split off 1 polygon
 Split off works on polygons: press 3 for the Polygons mode.
-Split off {} polygons
 Split off {} polygon{} into a new object. Ctrl + Z takes it back.
+Split off {} {polygon|polygons}
 Split off: select polygons on one object at a time.
 Split off: select some polygons first.
 Spread
@@ -5055,6 +5077,7 @@ Stop looking at it
 Stop making this material with a graph: it shows its own colour again
 Stop reading the file: everything stays as it is
 Stop the animation where it is
+Stop the export: no file is left half written
 Stop the script
 Stop the script that's running
 Stop the texture tiling
@@ -5097,7 +5120,7 @@ Stretch: 1 polygon is 1.5 times off or more. Point at it to see why.
 Stretch: angles
 Stretch: every polygon lies evenly.
 Stretch: size
-Stretch: {} polygons are 1.5 times off or more. Point at one to see why.
+Stretch: {} {polygon is|polygons are} 1.5 times off or more. Point at one to see why.
 Stretched up to {:.1}×: UV → Lay out → Relax evens it out; a stretch budget (UV → Pieces → Stretch budget) cuts it where it's worst.
 Strip 1
 Strip 1 fit
@@ -5213,6 +5236,7 @@ Symmetry: sculpt one side and the other follows, across the object's own axis th
 Symmetry: select the objects to mirror first.
 TGA
 Tab
+Tab goes to its buttons.
 Tab writes a tab here. Esc, then Tab, leaves the script.
 Tabs never sleep: each keeps everything ready, even when the computer runs low on memory
 Tabs sleep
@@ -5708,6 +5732,7 @@ There is no folder for your scripts
 There is no graph to export.
 There is no layer below to merge into
 There is no layer under it to merge into
+There is no message at the top now.
 There is no other material: give another part one of its own first (Attributes → Materials)
 There is no paint layer to delete. On this page Delete never deletes an object.
 There is no paint layer yet: paint, or add one first
@@ -5751,6 +5776,7 @@ This graph has no Material out box, so it doesn't make a material yet.
 This graph has no Material out box, so it makes no material to export yet. Add one (Finish group) and plug the material into it.
 This is how it is now. Click a version to look at it.
 This is one of your own boxes, but the project doesn't hold it any more (or it holds itself). Bring its box file in again, or remove it.
+This is what helps to find a fault. Say what happened, and take out what you don't want to tell: the messages can hold names of your files. Everybody can read the page.
 This kind of edit has no settings to change.
 This layer will look different where the one under it is see-through: its blend mode, {}, no longer reaches the layers further down.
 This layer will look different: it takes on {}, the blend mode of the layer under it.
@@ -5771,8 +5797,8 @@ This project has a script. It won't run until you turn it on.
 This project has no other graph. Make one with New graph to compare them.
 This project has no palettes yet: make one in the Paint mode's colour picker (Palette, then New palette).
 This project has no room for more colour palettes (at most {}); delete one it doesn't use, then paste again.
-This project has {} scripts you haven't turned on. They won't run until you do.
-This project has {} scripts. They won't run until you turn them on.
+This project has {} {script|scripts} you haven't turned on. {It won't|They won't} run until you do.
+This project has {} {script|scripts}. They won't run until you turn them on.
 This project is now in {}: lengths show and are typed in {}. Ctrl + Z takes it back.
 This project isn't saved yet, so it has no folder: the script can't reach files until it is.
 This project's own are on the page This project
@@ -5821,6 +5847,7 @@ Tips
 Title
 To
 To change it: select the edge (Edges mode, 2) and choose UV → Seams → Clear seams, or Never seams here so suggestions avoid it. Prefer seams here on other edges draws cuts there instead.
+To reach its buttons, press Space and type: message at the top.
 To stand an object on another: Z only, this object's Lowest with the other's Highest.
 To take the polygons away and leave a hole, use Delete instead. To keep the surface but lose a corner, Weld or Bevel are usually what you want.
 Too big for the graphics card to draw: {}. Something simpler stands in its place in the views. The shape itself is whole, and saves and exports as usual.
@@ -5857,7 +5884,7 @@ Towards orange, or towards blue under 0, as light as before
 Transform
 Transform 1 point
 Transform {}
-Transform {} points
+Transform {} {point|points}
 Translucency
 Triangles
 Triangles shown
@@ -5866,6 +5893,7 @@ Trim
 Trim row
 Trim rows
 Trim sheet
+Try again
 Tube
 Tube radius
 Tube sides
@@ -6082,7 +6110,7 @@ Version {}
 Vertex colours
 Vertex colours belong to the shape's corners: paint them on the model, not in the UV Editor.
 Vertex colours from the texture
-Very thin triangles shade badly and leave streaks in a bake. Select them and cut them up with Connect (J) so the triangles are fuller.
+Very thin triangles shade badly and leave streaks in a bake. Select them and cut them up with Connect (A) so the triangles are fuller.
 View
 View angle
 View controls
@@ -6133,14 +6161,14 @@ Weld the middle
 Weld the points where copies touch into one, so open copies (a fence, a pipe) join into one surface. Closed copies stay closed shapes side by side
 Weld works on points or polygons: press 1 for the Points mode or 3 for Polygons.
 Weld works on points: press 1 for the Points mode
-Weld {} points by distance
+Weld {} {point|points} by distance
 Weld: drag a point (or, in the Polygons mode, a polygon) onto a point to melt it there (the whole selection, if you drag a selected one). M welds the selection at its middle.
 Weld: press on a point of a selected object and drag it onto another.
 Weld: press on a polygon of a selected object and drag it onto a point.
 Weld: select a polygon first (its points melt into one at its middle), or press Ctrl + M and drag a polygon onto a point.
 Weld: select two or more points first, or press Ctrl + M and drag a point onto another.
 Welded 1 point away. Ctrl + Z takes it back; change the Distance under Last edit.
-Welded {} points away. Ctrl + Z takes it back; change the Distance under Last edit.
+Welded {} {point|points} away. Ctrl + Z takes it back; change the Distance under Last edit.
 What Auto-unwrap does
 What a click fills: the polygon under the mouse, its whole UV piece, or every polygon with its material. Drag to fill several
 What an edit squashed or stretched is laid out again
@@ -6150,6 +6178,7 @@ What does this do?
 What each cell shows.
 What goes out
 What is drawn over the model: its edges, the grid, cavity, hard edges, seams and more
+What is saved is safe, with backup copies or without
 What is selected is drawn larger, with a dark rim
 What it becomes
 What it does along the axis. Bend: curls the shape into an arc. Twist: turns each slice of it round the axis, like wringing a cloth. Taper: makes it narrower (or wider) along the axis.
@@ -6170,6 +6199,7 @@ What the UV Editor shows: numbers on pieces, why a seam is there, a ruler
 What the app's words mean: points, pieces, seams, pivots, smoothing and the rest, each explained in plain words, in your web browser
 What the box gives
 What the box paints: its output of this kind gives the paint
+What the computer says about it
 What the curve makes
 What the curve makes: nothing (a line, to guide or be another sweep's cross-section), a sweep (a shape carried along it: pipes, cables, rails) or a lathe (the curve spun round an axis: vases, bottles, wheels)
 What the cutters do to this shape
@@ -6286,6 +6316,7 @@ With Limit to a palette, mixes neighbouring colours in a checked pattern of big 
 With Shift: slide points along their edges, dragging the Move gizmo
 With a trim sheet (UV → Trim sheet), a row here keeps the brush inside one strip of it.
 With chosen points, how far from them the push fades out, measured along the surface. 0 gives a sharp edge. Every point is pushed fully when none are chosen.
+With the keyboard, to the buttons of a message that stays: a save that failed, a damaged project
 With the pen
 With the stroke
 With the wheel: a tool's count (segments, cuts) while using it; otherwise grow or shrink the selection
@@ -6327,6 +6358,7 @@ Wrap the texture round and from bottom to top, like a globe: for round parts. Sq
 Wrapped (convex)
 Wrapped in parts (convex)
 Wrapped round
+Write a backup copy now
 Write it to a file to share or keep
 Write on each piece its size in texture pixels, its texel density and, if it's uneven, how stretched it is
 Write the chosen graphs and own boxes to one file, to share or keep
@@ -6370,6 +6402,7 @@ Your own look
 Your own look: {}
 Your own point (Ctrl + click)
 Your point: U {:.3}, V {:.3}
+Your report
 Your script library ({}) couldn't be read ({}).
 Your script library isn't available on this computer.
 Your script library's folder ({}) couldn't be made ({}).
@@ -6380,6 +6413,13 @@ Your settings
 Your settings, brushes, own boxes, library graphs and recipes are in one file, settings.json.
 Your unsaved work was kept, and the next start offers it back.
 Your unsaved work was saved as an emergency copy ({}). The next start offers it back.
+Your work is still open here: close it there and try again, or save it under another name.
+Your work is still open here: connect the drive and try again, or save it somewhere else.
+Your work is still open here: make room on the disk and try again, or save it on another disk.
+Your work is still open here: save it in another folder.
+Your work is still open here: save it on another disk now.
+Your work is still open here: save it under another name.
+Your work is still open here: try again, or save it somewhere else.
 Z
 Z (up and down)
 Z up
@@ -6544,8 +6584,8 @@ a whole number
 a wire is damaged: {}
 a wire's reroute dots are damaged
 about {} million polygons
-about {} polygons
 about {} thousand polygons
+about {} {polygon|polygons}
 accent colour
 add a row even rows: 2 4 8 16 trims
 add a set with this name rename the set worked on delete the set worked on uv channel uv map second set
@@ -6640,6 +6680,7 @@ angle limit sharp suggest seams smart
 another UV set
 another box
 another kind of value
+another program has the file open
 another shape now: it leaned in a stretched group, and can't without the stretch. To keep it: Ctrl + Z, and apply the shape's own transforms first.
 antialiasing anti-aliasing msaa jagged samples quality
 any program
@@ -6696,6 +6737,7 @@ cancel
 cancelled
 centimetres
 changed here
+checking that it opens again
 checking the script took more than {} seconds, so it was given up on. Something in it is more than the checker can handle: undo the last change, or look for something unusual (please report it).
 choose picture… clear picture mip level export uv layout as png… export uv layout as svg… image template
 clear the list
@@ -6775,6 +6817,7 @@ free
 freeze reset
 gets {:.1} times less texture for its size than the rest of the shape, so it looks blurrier. Fix: Unwrap its piece, or Set texel density.
 gets {:.1} times more texture for its size than the rest of the shape. Fix: Unwrap its piece (it keeps the shape's density), or Set texel density.
+getting the shapes ready
 gizmo transform
 glTF (.glb)
 glTF is always metres, Y up and triangles: every program reads it that way.
@@ -6893,6 +6936,7 @@ its collision parts name an object that isn't there
 its colour palettes are damaged
 its curve isn't there
 its extrude holds a number that isn't real
+its folder can't be found; it may have been moved, or be on a drive that isn't connected
 its format version is 0
 its game project folder is empty, too long or broken over lines
 its graph number {} is damaged: {}
@@ -6980,6 +7024,8 @@ magnet snap move rotate scale
 magnet vertex vertices faces surface target
 make editable collapse
 making its layers
+making the shapes
+making the textures
 many
 many-sided polygon
 mask
@@ -7078,6 +7124,7 @@ pack quality precision tight
 pack rotate direction wood
 pack texture set atlas
 packed bytes are damaged
+packing the project
 packing values out of range
 padding bleed margin dilation edge gutter bake
 padding margin gap island spacing gutter
@@ -7094,7 +7141,6 @@ pebbles
 physics collider hull
 pick a curve for the cross-section
 piece
-piece of quads
 pieces
 pivot marker navigation ring
 pivot origin
@@ -7145,6 +7191,7 @@ read
 read and write a folder you choose
 read and write the project folder
 read the project folder
+reading the file
 recent projects
 recorded move
 recorded place
@@ -7262,6 +7309,8 @@ the curve can't be placed: it is flattened, or too far away
 the curve has no length: its points are all in one spot
 the curve's points are all on one spot
 the cutter is already cut by this shape (or shows it), so each would wait for the other
+the disk can't take a file of that name
+the disk gives errors
 the download couldn't be kept: {}
 the download folder couldn't be made: {}
 the download was cut off
@@ -7272,6 +7321,7 @@ the file is damaged: it claims to be impossibly large
 the file is damaged: {}
 the file was changed by something else since you opened or saved it
 the folder can't be reached ({})
+the folder can't be written to
 the game engine
 the game project folder {} isn't there; choose it again in the Export window
 the in handle of point {} of {}
@@ -7289,7 +7339,7 @@ the old painting
 the other is as it was
 the others are as they were
 the out handle of point {} of {}
-the paint breaks at {} seams
+the paint breaks at {} {seam|seams}
 the paint on it is still being worked out. Wait for that, or press Stop in the status bar
 the palettes have changed
 the path goes more than {} folders deep
@@ -7313,7 +7363,7 @@ the reference image is too large or has no pixels
 the reference image's pixels are damaged
 the reference picture has changed
 the reference picture is too big, or its name too long
-the result would have about {} polygons, and there is only memory free for about {}: lower its counts, or start from a simpler shape
+the result would have about {} {polygon|polygons}, and there is only memory free for about {}: lower its counts, or start from a simpler shape
 the result would have more than {} polygons
 the result would have too many polygons
 the result would have {} polygons, and the most is {}: a simpler shape
@@ -7368,6 +7418,7 @@ there is no folder for backup copies
 there is no layer below to merge into
 there is no object {}
 there is no room for more brushes. Delete another first
+there is no room left on the disk
 there is nothing to export: no shapes are shown or selected
 there is unexpected data after the scene
 they are
@@ -7434,10 +7485,14 @@ without
 wood
 workspace tabs icons pictures
 write
+writing the file
+writing the files
 xray through occlude backface limit
 yesterday
+your library has one of that name again. Take that out first, or leave it
 your library hasn't room for all of it
 your library is full
+your library is full. Take something out of it first
 your own settings
 zoom fit
 zoom to cursor pivot depth auto camera navigation
@@ -7448,6 +7503,7 @@ zoom to cursor pivot depth auto camera navigation
 {:.1}% probably found another part of the high-detail model, behind the one meant (purple): the cage reaches too far there. Fix: lower Cage, or paint the cage in there.
 {:.2} GB
 {:.2} cm
+{piece|pieces} of quads
 {}\nNow: {}.
 {}\n{}\nMiddle-click or × closes it; drag it to move it along the row.
 {}    {}
@@ -7467,10 +7523,10 @@ zoom to cursor pivot depth auto camera navigation
 {} (not in this project)
 {} (off)
 {} (this project's)
-{} ({} edges changed)
-{} ({} objects)
 {} ({} selected)
 {} ({} skipped: made differently). Ctrl + Z takes it back.
+{} ({} {edge|edges} changed)
+{} ({} {object|objects})
 {} ({})
 {} 1 {}
 {} Close its tab once it's done.
@@ -7480,6 +7536,8 @@ zoom to cursor pivot depth auto camera navigation
 {} MB
 {} On Linux, install the missing library with your package manager (for example libxkbcommon-x11-0 and mesa-vulkan-drivers on Ubuntu).
 {} Stopped.
+{} Stopped: nothing was written.
+{} Stopped: {} {piece was|pieces were} written by then.
 {} The app closes when it's done.
 {} Try again when it's done.
 {} across {}. Change Cuts and Position in the Attributes panel; Ctrl+Z takes it back.
@@ -7492,10 +7550,6 @@ zoom to cursor pivot depth auto camera navigation
 {} at {:.0} px/m. Ctrl + Z takes it back. Moving the objects later doesn't move the texture: world-align again after placing them.
 {} at {}
 {} bent out of flat
-{} boxes are bypassed: what goes in passes straight through.
-{} boxes are switched back on.
-{} boxes selected
-{} boxes, {} wires, {} comment frames.
 {} by one step (Shift: ten steps)
 {} came to this texture later: it has its own now, {}, and looks as it did.
 {} came to this texture later: with the old painting, it gets a texture of its own and looks as it does now.
@@ -7588,9 +7642,9 @@ zoom to cursor pivot depth auto camera navigation
 {} has nothing plugged in: it needs {} to work on.
 {} has nothing plugged into {}.
 {} has nothing plugged into {}: it needs {}.
-{} has {} edges shared by more than two polygons (non-manifold), which no real solid has. Pull the parts apart, or weld or delete the extra polygons.
-{} has {} polygons facing the wrong way, so the slicer may take them for holes. Select it and choose Mesh → Shading → Fix normals.
-{} has {} polygons with no area (flattened to a line or a point), which can confuse the slicer. Weld by distance usually clears them.
+{} has {} {edge|edges} shared by more than two polygons (non-manifold), which no real solid has. Pull the parts apart, or weld or delete the extra polygons.
+{} has {} {polygon|polygons} facing the wrong way, so the slicer may take them for holes. Select it and choose Mesh → Shading → Fix normals.
+{} has {} {polygon|polygons} with no area (flattened to a line or a point), which can confuse the slicer. Weld by distance usually clears them.
 {} holds a box of your own that didn't come with it ({})
 {} holds own boxes more than {} deep inside each other; open some back up.
 {} hours ago
@@ -7608,6 +7662,8 @@ zoom to cursor pivot depth auto camera navigation
 {} is bypassed: switched off for now, so what goes in passes straight through and the textures are baked without it. Switch it back on (the switch on its title, or its right-click menu) if that isn't what you want.
 {} is bypassed: what goes in passes straight through. Click the switch on its title to switch it back on.
 {} is copied to {}, on top of its layers. {} is still the one shown here.
+{} is damaged and can't be opened, and there is no save before it that can.
+{} is damaged and can't be opened. The save before it, from {}, is still there.
 {} is fed by the selected boxes and feeds them too, so your own box would feed itself in a loop. Select {} as well, or leave out the boxes after it.
 {} is free again.
 {} is in the corner of the view: click on it to take a colour.
@@ -7649,32 +7705,34 @@ zoom to cursor pivot depth auto camera navigation
 {} is {} here
 {} isn't a folder
 {} isn't a script: scripts end in .lsc (LustScript) or .lua (Lua).
-{} isn't closed: its surface has {} open edges (holes or cracks), so the slicer can't tell inside from outside. Close holes with Fill hole (J); for cracks between points on the same spot, use Weld by distance.
+{} isn't closed: its surface has {} open {edge|edges} (holes or cracks), so the slicer can't tell inside from outside. Close holes with Fill hole (J); for cracks between points on the same spot, use Weld by distance.
 {} isn't drawn on the shape canvas; a Shape box is.
 {} isn't kept with this project any more.
 {} isn't one of the scripts in your library.
 {} isn't painted on; a Painted box is.
+{} isn't saved: the file wouldn't have opened again. That is a fault in the app. Your work is still open here, and your last save is as it was.
+{} isn't saved: {}. {}
 {} isn't text a script can hold (it must be UTF-8).
 {} layout
 {} lays its strips by their own heights, and they don't match the project's {} trim rows: strips of a model put on a row in the UV Editor won't line up with a strip.
 {} lays its strips on the project's trim rows, but the project has none yet: the strips share the texture by their own heights for now, and the UV Editor's Put on trim row has no rows to put strips of a model on.
 {} lays one material on each strip: plug a whole material into Strip 1, and more into Strip 2 and on. Between strips only fills the gaps.
-{} levels, set in the Levels panel.
 {} lying over other UVs
 {} m
 {} made something other than it should; this is a fault in the app.
+{} made, inside {}. {} moves it.
+{} made. {} moves it.
 {} makes at most {} points and {} polygons, and was given {} and {}: build a big shape from smaller ones.
-{} maps ({}), {} each: {} on the graphics card, with the smaller copies games make.
 {} matches
 {} min
 {} min ago
-{} minutes
 {} mode
 {} mode (again: back to Model; with a tool in use: selecting in it)
 {} mode.{}{}{}
 {} mode: selecting ({} put away; its key brings it back).
 {} mode: {}.{}{}{}{}
 {} more came along because they need {} (cutters, cages or curves).
+{} more {message|messages} after this
 {} moves over time. Exported textures can't move, so it is baked as it is at {} s, the moment chosen under the preview (Bake this moment): in the game it stands still until the engine translators come.
 {} needs a colour.
 {} needs a height or a material to find the edges: plug one into Height or Material.
@@ -7686,23 +7744,18 @@ zoom to cursor pivot depth auto camera navigation
 {} now has its own material, {}, and so its own texture: paint on it stays on it. Ctrl + Z takes it back.
 {} now holds the graph's look as it is.
 {} now runs {}.
-{} objects
-{} objects already have {} UV sets, as many as a shape can have: delete one (UV → UV sets) to make room for the lightmap.
-{} objects are selected: select one to see its edit layers. (Add edit layer still adds one to each.)
-{} objects selected
 {} objects were
-{} objects, each on its own
-{} of its objects are gone from the scene.
+{} of its objects {is|are} gone from the scene.
 {} of its parts can't be found on the shape any more; it applies to the rest.
 {} of its settings can't be shown here, so they keep the values the script gives them.
 {} of them are no longer on the model (changed since), so they're left out.
 {} of your own boxes came with them and are this project's now.
 {} of {}
-{} of {} triangles
+{} of {} {triangle|triangles}
 {} on curves joins end points: both points must be ends of open curves.
 {} on curves joins two end points: select just the two ends (of one curve, or of two curves).
 {} on the trim sheet sharing a texture with other pieces
-{} on {} of the {} objects; {}, {}. Ctrl + Z takes it back.
+{} on {} of the {} {object|objects}; {}, {}. Ctrl + Z takes it back.
 {} on {}, but now: {}. Ctrl + Z takes it back.
 {} on {}. Ctrl + Z takes it back.
 {} on {}. Slide along it with W; Ctrl + Z takes it back.
@@ -7710,19 +7763,13 @@ zoom to cursor pivot depth auto camera navigation
 {} onto the point. Ctrl + Z takes it back.
 {} onto the target. Ctrl + Z takes it back.
 {} or {}
-{} other shapes
+{} other {shape|shapes}
 {} outside the texture square
 {} packed, {:.0}% of the texture used
-{} paint layers
-{} pieces
-{} pieces drawn.
-{} pieces lie flat, with no up to keep (turn those by hand).
+{} paint {layer|layers}
 {} pixels
 {} pixels across is too small to show a pattern: textures start at {} pixels.
 {} pixels across would take more memory than a graph may use: the largest is {} pixels.
-{} points
-{} polygons
-{} polygons using {} selected.
 {} polygon{} facing the wrong way selected: Flip normals turns {}, or Mesh → Shading → Fix normals turns every one.
 {} project
 {} projects have changes that will be lost if you don't save them:
@@ -7735,13 +7782,10 @@ zoom to cursor pivot depth auto camera navigation
 {} rows of the same height, filling the texture
 {} s
 {} settings can only be given to a {}
-{} shapes
-{} shapes sized to the {} kit grid. Ctrl + Z takes it back.
 {} shared by three or more polygons
 {} shares the paint of the other materials of that name now. Its own is kept under {}: that name brings it back.
 {} sized to the {} kit grid. Ctrl + Z takes it back.
 {} stacked on identical pieces
-{} stamps. Each copy picks one at random; How often makes one more likely.
 {} starts with a sliver of a row of its material's pattern ({}): the first line between rows is {} down. A Transform box before the strip, moving the material up that much, starts it on a line; or let the strip shrink its material to fit.
 {} stopped on a mistake.
 {} stopped the export, so the files it wrote weren't kept.
@@ -7757,7 +7801,6 @@ zoom to cursor pivot depth auto camera navigation
 {} this edit: see the shape {} it
 {} to {}
 {} tools
-{} triangles
 {} view
 {} waits for {}, which can't run.
 {} wants a material's name, and was given empty text.
@@ -7797,26 +7840,48 @@ zoom to cursor pivot depth auto camera navigation
 {} works on selected edges or polygons: press 2 for the Edges mode, or 3 for Polygons
 {} would be more than {} changes, the most a script may make in one run, so it was stopped and nothing it did was kept.
 {} would build more than {} points and polygons in one run, the most a script may.
-{} wrote {} files.
+{} wrote {} {file|files}.
+{} {box is|boxes are} bypassed: what goes in passes straight through.
+{} {box is|boxes are} switched back on.
+{} {box|boxes} selected
+{} {box|boxes}, {} {wire|wires}, {} comment {frame|frames}.
+{} {level|levels}, set in the Levels panel.
+{} {map|maps} ({}), {} each: {} on the graphics card, with the smaller copies games make.
+{} {minute|minutes}
+{} {object already has|objects already have} {} UV sets, as many as a shape can have: delete one (UV → UV sets) to make room for the lightmap.
+{} {object is|objects are} selected: select one to see its edit layers. (Add edit layer still adds one to each.)
+{} {object|objects}
+{} {object|objects} selected
+{} {object|objects}, each on its own
+{} {piece lies|pieces lie} flat, with no up to keep (turn those by hand).
+{} {piece|pieces}
+{} {piece|pieces} drawn.
+{} {point|points}
+{} {polygon|polygons}
+{} {polygon|polygons} using {} selected.
+{} {shape|shapes}
+{} {shape|shapes} sized to the {} kit grid. Ctrl + Z takes it back.
+{} {stamp|stamps}. Each copy picks one at random; How often makes one more likely.
+{} {triangle|triangles}
 {} {}
 {} {}\n(It is hidden now because something it is inside is hidden.)
 {} {} a material but no trim row to lie on: the project has {} rows, so {} left off the sheet. Add rows in the UV Editor's Trim menu, or lay the strips by their own heights.
 {} {} in the viewport
 {} {} marked to change in the game. Until the engine translators come, the textures are baked with them as they are set now; the marks are kept for then.
 {} {} mirrored
-{} {} objects
 {} {} outside the square
 {} {} overlapping
 {} {} pivots
 {} {} point
-{} {} points
+{} {} {object|objects}
+{} {} {point|points}
 {} {} {}. Alt + H shows everything again.
 {} {} {}s
 {} {} · {} {}{}
 {} {}%
 {} {}'s pivot
 {} {}: see the shape {} its edits
-{} {}: {} steps, each an edit in the Auto-unwrap layer. Ctrl + Z takes it all back.
+{} {}: {} {step|steps}, each an edit in the Auto-unwrap layer. Ctrl + Z takes it all back.
 {} {}: {} × {} {}, {} on the graphics card
 {} {}s
 {} {}{} ago
@@ -7826,7 +7891,7 @@ zoom to cursor pivot depth auto camera navigation
 {} × {}
 {} × {} pixels (the project's texture size), padded {} pixels round the pieces.
 {} × {} px
-{} × {} {} files made for {} (the Export window's Made for): {}.
+{} × {} {} {file|files} made for {} (the Export window's Made for): {}.
 {} – {}
 {} › {}\n{}\nNot now: {}
 {}% of its metal is darker than any real metal (about 180 in 255). Bare metal shows its colour as what it reflects, so dark metal looks like black plastic in the Realistic look and in game engines. Lighten the metal's colour, or make those parts less metal.
@@ -7869,6 +7934,7 @@ zoom to cursor pivot depth auto camera navigation
 {}: back to standard
 {}: both sides have the same seams already (or the shape isn't symmetrical across X).
 {}: changed. Back to standard
+{}: done.
 {}: drag in the UV Editor, or on the model to {} the texture there. Shift for fine steps; Esc cancels the drag.
 {}: drag over the UVs in the UV Editor. Ctrl + drag does the opposite; [ and ] change the size; Esc goes back to selecting.
 {}: drag the gizmo's handles. Hold Shift for fine steps; Esc or a right click cancels the drag.

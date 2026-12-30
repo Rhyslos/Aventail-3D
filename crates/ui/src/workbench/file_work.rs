@@ -45,6 +45,12 @@ impl FileWork {
     pub fn reads(&self) -> bool {
         matches!(self, Self::Opening(_) | Self::Importing(_))
     }
+
+    /// Whether it has a Stop: everything but saving, which is what a person
+    /// least wants half done by a slip.
+    pub fn can_stop(&self) -> bool {
+        !matches!(self, Self::Saving(_))
+    }
 }
 
 /// A file's name, for notes.
@@ -63,9 +69,16 @@ impl Workbench {
     /// [`Workbench::kit_exported`]).
     pub fn file_work_started(&mut self, work: FileWork) {
         self.note = Some(work.doing());
-        self.file.reading_since = work.reads().then(std::time::Instant::now);
+        self.file.working_since = Some(std::time::Instant::now());
+        self.file.progress = None;
         self.file.stop_reading = false;
         self.file.busy = Some(work);
+    }
+
+    /// How far the file work under way is: 0 to 1, and what is being done,
+    /// in words. The app says so each frame.
+    pub fn file_work_at(&mut self, share: f32, doing: String) {
+        self.file.progress = Some((share, doing));
     }
 
     /// The file work under way, if any.
@@ -75,6 +88,8 @@ impl Workbench {
 
     /// The work under way is over (it reported back).
     pub(super) fn file_work_done(&mut self) {
+        self.file.progress = None;
+        self.file.working_since = None;
         self.file.busy = None;
     }
 
@@ -97,25 +112,73 @@ impl Workbench {
         true
     }
 
-    /// Stop for a file being read, once it has taken longer than a moment.
-    pub(super) fn reading_status(&mut self, ui: &mut egui::Ui) {
-        let since = self.file.reading_since;
-        let reads = self.file.busy.as_ref().is_some_and(FileWork::reads);
-        if !reads || since.is_none_or(|s| s.elapsed() < super::long_work::SHOW_AFTER) {
+    /// How far a file being read or written is, and Stop for what can be
+    /// stopped, once it has taken longer than a moment.
+    pub(super) fn file_work_status(&mut self, ui: &mut egui::Ui) {
+        let since = self.file.working_since;
+        let Some(work) = self.file.busy.as_ref() else {
+            return;
+        };
+        if since.is_none_or(|s| s.elapsed() < super::long_work::SHOW_AFTER) {
             return;
         }
-        if ui
-            .small_button(tr("Stop"))
-            .on_hover_text(tr("Stop reading the file: everything stays as it is"))
-            .clicked()
-        {
-            self.stop_reading();
+        let help = match work.reads() {
+            true => tr("Stop reading the file: everything stays as it is"),
+            false => tr("Stop the export: no file is left half written"),
+        };
+        if work.can_stop() && ui.small_button(tr("Stop")).on_hover_text(help).clicked() {
+            self.stop_file_work();
+        }
+        if let Some((share, doing)) = &self.file.progress {
+            ui.add(
+                egui::ProgressBar::new(*share)
+                    .desired_width(120.0)
+                    .show_percentage(),
+            )
+            .on_hover_text(doing);
+            ui.add_space(12.0);
         }
     }
 
-    /// Stop for the file being read: the app ends it on its next frame.
-    pub fn stop_reading(&mut self) {
-        self.file.stop_reading = self.file.busy.as_ref().is_some_and(FileWork::reads);
+    /// How far the file work under way is, in words for screen readers.
+    pub(super) fn file_work_in_words(&self) -> Option<String> {
+        let (share, _) = self.file.progress.as_ref()?;
+        let since = self.file.working_since?;
+        if since.elapsed() < super::long_work::SHOW_AFTER {
+            return None;
+        }
+        let doing = self.file.busy.as_ref()?.doing();
+        Some(crate::trf!("{} {}%", doing, (share * 100.0).round()))
+    }
+
+    /// Stop for the file being read or exported: the app ends it on its next
+    /// frame. A save is never stopped.
+    pub fn stop_file_work(&mut self) {
+        self.file.stop_reading = self.file.busy.as_ref().is_some_and(FileWork::can_stop);
+    }
+
+    /// Whether Stop was pressed for the export under way: it leaves no file
+    /// half written, and is reported with [`Workbench::export_stopped`].
+    pub fn export_stop_asked(&self) -> bool {
+        self.file.stop_reading && !self.file.busy.as_ref().is_some_and(FileWork::reads)
+    }
+
+    /// The export under way has stopped, `pieces` of a kit's pieces being
+    /// written whole by then.
+    pub fn export_stopped(&mut self, pieces: usize) {
+        let doing = self.file.busy.as_ref().map(FileWork::doing);
+        self.file_work_done();
+        self.file.stop_reading = false;
+        self.scripts.moments.said = None;
+        let doing = doing.unwrap_or_default();
+        self.note = Some(match pieces {
+            0 => crate::trf!("{} Stopped: nothing was written.", doing),
+            n => crate::trf!(
+                "{} Stopped: {} {piece was|pieces were} written by then.",
+                doing,
+                n
+            ),
+        });
     }
 
     /// The window will close once the work under way is done: the status

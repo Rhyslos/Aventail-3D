@@ -53,7 +53,7 @@ impl MaterialEditor {
             ([], _) => self.graph_rows(ui, &graph, document, note),
             ([one], _) => self.box_rows(ui, &graph, *one, document, note),
             (many, _) => {
-                section(ui, &crate::trf!("{} boxes selected", many.len()));
+                section(ui, &crate::trf!("{} {box|boxes} selected", many.len()));
                 help(
                     ui,
                     tr(
@@ -74,7 +74,7 @@ impl MaterialEditor {
             if pieces == 0 {
                 tr("Nothing drawn yet.").to_string()
             } else {
-                crate::trf!("{} pieces drawn.", pieces)
+                crate::trf!("{} {piece|pieces} drawn.", pieces)
             },
         );
         let open = crate::dialog::main_button(ui, tr(super::shape_canvas::OPEN_LABEL))
@@ -157,7 +157,7 @@ impl MaterialEditor {
         help(
             ui,
             crate::trf!(
-                "{} boxes, {} wires, {} comment frames.",
+                "{} {box|boxes}, {} {wire|wires}, {} comment {frame|frames}.",
                 graph.box_count(),
                 graph.wires().len(),
                 graph.frames().count()

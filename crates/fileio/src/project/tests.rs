@@ -4638,3 +4638,30 @@ fn every_shape_side_by_side() {
     doc.execute(Command::SetTransforms(placed)).unwrap();
     std::fs::write(out, to_bytes(&doc).unwrap()).unwrap();
 }
+
+#[test]
+fn a_save_that_fails_leaves_the_save_before_it_too() {
+    let folder = std::env::temp_dir().join(format!("save-before-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("crate.avtl");
+    let document = Document::new();
+    assert_eq!(save_before(&path), None);
+    save(&path, &document).unwrap();
+    assert_eq!(save_before(&path), None, "the first has none before it");
+    save(&path, &document).unwrap();
+    let (before, _) = save_before(&path).unwrap();
+    assert_eq!(before, backup_path(&path));
+    let was = std::fs::read(&before).unwrap();
+    // Stopped halfway, as a full disk would: neither file is touched.
+    std::fs::write(&path, b"damaged").unwrap();
+    let watch = std::sync::Arc::new(mesh::watch::Watch::default());
+    watch.stop();
+    assert!(mesh::watch::watched(&watch, || save(&path, &document)).is_err());
+    assert_eq!(std::fs::read(&before).unwrap(), was);
+    assert_eq!(std::fs::read(&path).unwrap(), b"damaged");
+    assert!(open(&path).unwrap_err().is_damage());
+    std::fs::write(&before, b"damaged too").unwrap();
+    assert_eq!(save_before(&path), None, "only one that opens");
+    let _ = std::fs::remove_dir_all(&folder);
+}

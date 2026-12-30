@@ -35,6 +35,10 @@ const GAP: f32 = 2.0;
 /// The name's size.
 const TEXT_SIZE: f32 = 13.0;
 
+/// How wide the bar is without the names.
+pub(super) const LEAST_WIDTH: f32 =
+    5.0 * (2.0 * PICTURE_PADDING + ICON_SIZE) + 4.0 * GAP + 2.0 * BAR_MARGIN;
+
 /// The picture on a layout's button: the icon of the mode it works in.
 pub(super) fn icon_of(choice: LayoutChoice) -> Icon {
     match choice {

@@ -140,7 +140,7 @@ fn stopping_leaves_everything_as_it_was() {
         let mut readings = Readings::default();
         let tab = tabs.active_id();
         let go = held(&mut readings, &mut tabs, what);
-        tabs.active_mut().stop_reading();
+        tabs.active_mut().stop_file_work();
         drop(go);
         readings.update(&mut tabs);
         assert!(!readings.busy());
@@ -211,4 +211,66 @@ fn a_fault_or_a_missing_file_is_said_and_changes_nothing() {
     readings.start(&mut tabs, tab, missing);
     readings.wait(&mut tabs);
     assert_eq!((tabs.len(), tabs.active().file_work()), (1, None));
+}
+
+#[test]
+fn a_damaged_project_offers_the_save_before_it() {
+    let files = Files::new("damaged");
+    let path = files.0.join("crate.avtl");
+    let before = files.0.join("crate.avtl.bak");
+    std::fs::copy(&path, &before).unwrap();
+    // Cut in the middle, as a power cut or a bad disk leaves it.
+    let whole = std::fs::read(&path).unwrap();
+    std::fs::write(&path, &whole[..whole.len() / 2]).unwrap();
+    let damaged = std::fs::read(&path).unwrap();
+    let mut tabs = SceneTabs::new(workbench());
+    let mut readings = Readings::default();
+    let tab = tabs.active_id();
+    readings.start(&mut tabs, tab, files.project(false));
+    readings.wait(&mut tabs);
+    assert!(tabs.active().has_news());
+    assert_eq!(shapes(&tabs, tab), 0);
+    crate::project::open_save_before(&mut tabs, tab, path.clone(), &before, "2 hours ago");
+    let w = tabs.active();
+    assert_eq!(shapes(&tabs, tab), 2, "the work is back");
+    assert_eq!(w.project_path(), Some(path.as_path()));
+    assert!(w.has_unsaved_changes() && !w.has_news());
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        damaged,
+        "nothing written yet"
+    );
+    // Saved, the project is whole again.
+    crate::project::save_to(tabs.active_mut(), path.clone());
+    assert!(fileio::project::open(&path).is_ok());
+}
+
+#[test]
+fn only_a_project_can_be_damaged() {
+    use crate::project::CantOpen;
+    let files = Files::new("not-damaged");
+    let say = |path: &Path| {
+        let why = fileio::project::open(path).unwrap_err();
+        let mut w = workbench();
+        CantOpen::of(path, &why).say(&mut w, path);
+        (w.has_news(), w.note().unwrap().to_string())
+    };
+    // Any other file, and one that isn't there, are only said.
+    let (news, note) = say(&files.0.join("flag.obj"));
+    assert!(!news && note.contains("isn't a project"), "{note}");
+    assert!(!say(&files.0.join("missing.avtl")).0);
+    // A newer version's file is whole.
+    let newer = files.0.join("newer.avtl");
+    let mut bytes = std::fs::read(files.0.join("crate.avtl")).unwrap();
+    bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    std::fs::write(&newer, &bytes).unwrap();
+    let (news, note) = say(&newer);
+    assert!(!news && note.contains("newer version"), "{note}");
+    // Empty after a power cut, with a save before it that isn't one either.
+    let empty = files.0.join("empty.avtl");
+    std::fs::write(&empty, vec![0u8; 500]).unwrap();
+    std::fs::write(files.0.join("empty.avtl.bak"), b"junk").unwrap();
+    assert!(!say(&empty).0, "nothing says it ever was one");
+    std::fs::copy(files.0.join("crate.avtl"), files.0.join("empty.avtl.bak")).unwrap();
+    assert!(say(&empty).0, "a whole save lies beside it");
 }

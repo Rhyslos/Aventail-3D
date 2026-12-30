@@ -776,12 +776,12 @@ impl Workbench {
                 // are said apart.
                 let said = if job.godot {
                     crate::trf!(
-                        "Baked {} maps and a Godot material into {}.",
+                        "Baked {} {map|maps} and a Godot material into {}.",
                         job.count,
                         folder
                     )
                 } else {
-                    crate::trf!("Baked {} maps into {}.", job.count, folder)
+                    crate::trf!("Baked {} {map|maps} into {}.", job.count, folder)
                 };
                 if job.sources.is_empty() {
                     said
@@ -998,6 +998,13 @@ impl Workbench {
         }
     }
 
+    /// Whether a bake to files is still being worked on: once it is done
+    /// the window takes it in as it next draws.
+    pub(super) fn still_baking_to_files(&self) -> bool {
+        let job = self.baker.job.as_ref();
+        job.is_some_and(|j| !j.handle.is_finished())
+    }
+
     /// Whether a bake to files is under way (a tab doesn't sleep then,
     /// decision 0267).
     pub(crate) fn baking_to_files(&self) -> bool {
@@ -1129,7 +1136,9 @@ impl Workbench {
     ) {
         let several = self.own_shapes().len();
         crate::dialog::row(ui, tr("Onto"), |ui| match low {
-            Some(_) if several > 1 => ui.label(crate::trf!("{} objects, each on its own", several)),
+            Some(_) if several > 1 => {
+                ui.label(crate::trf!("{} {object|objects}, each on its own", several))
+            }
             Some(name) => ui.label(name),
             None => ui.weak(tr("Select the low-detail object")),
         });

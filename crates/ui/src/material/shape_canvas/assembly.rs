@@ -50,7 +50,7 @@ impl MaterialEditor {
         }
         self.pieces_clipboard = Some(Arc::new(drawing.copied(&chosen)));
         *note = Some(crate::trf!(
-            "Copied {} pieces. Ctrl + V pastes copies of their own; Alt + V pastes linked \
+            "Copied {} {piece|pieces}. Ctrl + V pastes copies of their own; Alt + V pastes linked \
              copies (change the shape of one and every linked copy changes).",
             chosen.len()
         ));
@@ -89,12 +89,12 @@ impl MaterialEditor {
                     }
                     *note = Some(if linked {
                         crate::trf!(
-                            "Pasted {} linked copies: change the shape of one and every linked \
+                            "Pasted {} linked {copy|copies}: change the shape of one and every linked \
                              copy changes. Each keeps its own place, colour and height.",
                             ids.len()
                         )
                     } else {
-                        crate::trf!("Pasted {} pieces.", ids.len())
+                        crate::trf!("Pasted {} {piece|pieces}.", ids.len())
                     });
                 }
                 report(done, note);

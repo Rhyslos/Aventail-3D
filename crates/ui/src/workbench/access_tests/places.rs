@@ -27,13 +27,14 @@ pub(super) struct Place<'h> {
 type Open = (&'static str, fn(&mut Workbench));
 
 /// The windows and questions opened by the workbench's own state.
-pub(super) const WINDOWS: [Open; 19] = [
+pub(super) const WINDOWS: [Open; 20] = [
     ("Settings", |w| w.open_settings()),
     ("Export", |w| w.exporting.open = true),
     ("Bake maps", |w| w.baker.open = true),
     ("Check for baking", |w| w.baking.open = true),
     ("Keys", |w| w.shortcuts.open = true),
     ("About", |w| w.about_open = true),
+    (super::super::REPORT_ENTRY, Workbench::start_report),
     ("Script manager", |w| w.scripts.manager.open = true),
     ("Why does this look wrong", |w| w.look_wrong.open = true),
     ("Command search", |w| w.search.open()),
@@ -48,6 +49,7 @@ pub(super) const WINDOWS: [Open; 19] = [
             build: 12,
             notes_url: "https://example.com".into(),
         });
+        w.nothing_was_touched_for_a_minute();
     }),
     ("Recover unsaved work", |w| {
         w.offer_recovery(vec![crate::RecoveryOffer {

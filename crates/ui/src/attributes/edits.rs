@@ -533,7 +533,7 @@ pub(super) fn edits_section(ui: &mut Ui, doc: &Document, id: ObjectId, stack: &S
     // Several layers: the Edit layers panel lists them (decision 0091).
     let layers = stack.layers().len();
     if layers > 1 {
-        text.push_str(&crate::trf!(", in {} layers", layers));
+        text.push_str(&crate::trf!(", in {} {layer|layers}", layers));
     }
     ui.label(text).on_hover_text(tr(
         "Edits are kept apart from the shape's settings, so the settings stay \

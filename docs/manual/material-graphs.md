@@ -483,7 +483,7 @@ An own box's card has a small box drawn in its corner, so it is easy to tell fro
 - a graph from your library or a starter opens **as a copy** in this project, named after it ("Stone 2" if the name is taken), with any own boxes it uses. One **Ctrl + Z** takes it out again;
 - an own box is **placed** in the middle of the graph shown, as clicking it on the shelf does.
 
-The buttons under the cards do the same (**Show it**, **Open a copy in this project**, **Place it**), and more: **Keep in your library** (one of this project's, so every project has it; keeping it again replaces the one there by that name), **Delete from the project** (Ctrl + Z brings it back; an own box only goes when no graph uses it) and **Remove from your library** (projects that used it keep their copies).
+The buttons under the cards do the same (**Show it**, **Open a copy in this project**, **Place it**), and more: **Keep in your library** (one of this project's, so every project has it; keeping it again replaces the one there by that name), **Delete from the project** (Ctrl + Z brings it back; an own box only goes when no graph uses it) and **Remove from your library** (projects that used it keep their copies; **Bring back** in the status bar undoes a slip).
 
 **Tag them.** Under the chosen card, type in **Add a tag** and press **Enter** (or **Add**); several at once can be typed with commas between them ("wall, rough"). Click a tag's **×** to take it off. Tags are kept in lower case, at most 12 per card and 32 letters each. For this project's graphs and boxes each change is an undo step; your library's change at once. A starter's tags are fixed: open a copy to tag it your way. Tags are saved with the project and go with a graph or box into files and packs.
 

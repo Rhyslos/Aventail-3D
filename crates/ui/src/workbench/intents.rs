@@ -130,7 +130,7 @@ impl Workbench {
             0 => None,
             1 => Some(tr("1 piece lies flat, with no up to keep (turn it by hand).").to_string()),
             n => Some(crate::trf!(
-                "{} pieces lie flat, with no up to keep (turn those by hand).",
+                "{} {piece lies|pieces lie} flat, with no up to keep (turn those by hand).",
                 n
             )),
         };

@@ -21,7 +21,7 @@ const EVERY: f64 = 10.0;
 pub(crate) const ANSWERS_WITHIN: f64 = 0.5;
 
 /// Something to tell.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct News<'a> {
     /// The words, or nothing.
     pub(crate) words: &'a str,

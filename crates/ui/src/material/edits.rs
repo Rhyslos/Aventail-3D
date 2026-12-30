@@ -499,7 +499,7 @@ impl MaterialEditor {
         };
         let label = match edits.as_slice() {
             [one] => one.describe(),
-            _ => crate::trf!("Remove {} boxes, keeping their wires", ids.len()),
+            _ => crate::trf!("Remove {} {box|boxes}, keeping their wires", ids.len()),
         };
         match self.run(document, edits, &label, None, false) {
             Ok(()) => {
@@ -570,12 +570,12 @@ impl MaterialEditor {
             .collect();
         *note = Some(if linked {
             crate::trf!(
-                "Copied {} boxes. Alt + V pastes linked copies of your own boxes among them \
+                "Copied {} {box|boxes}. Alt + V pastes linked copies of your own boxes among them \
                  (change one and every one changes); Ctrl + V pastes copies of their own.",
                 boxes.len()
             )
         } else {
-            crate::trf!("Copied {} boxes.", boxes.len())
+            crate::trf!("Copied {} {box|boxes}.", boxes.len())
         });
         let own = matgraph::own::bringing::needed(
             document.scene().graphs(),
@@ -692,14 +692,14 @@ impl MaterialEditor {
                     )
                     .to_string(),
                     (true, n) => crate::trf!(
-                        "Pasted {} boxes; {} of your own boxes are linked to the ones copied: \
+                        "Pasted {} {box|boxes}; {} of your own boxes {is|are} linked to the ones copied: \
                          change the inside of one and every one changes.",
                         new_ids.len(),
                         n
                     ),
-                    (false, 0) => crate::trf!("Pasted {} boxes.", new_ids.len()),
+                    (false, 0) => crate::trf!("Pasted {} {box|boxes}.", new_ids.len()),
                     (false, n) => crate::trf!(
-                        "Pasted {} boxes; {} of your own boxes became new boxes of their own, \
+                        "Pasted {} {box|boxes}; {} of your own boxes became new boxes of their own, \
                          changed apart from the ones copied (Alt + V pastes linked copies).",
                         new_ids.len(),
                         n
@@ -764,7 +764,8 @@ impl MaterialEditor {
         ) {
             Ok(()) => {
                 self.canvas.selected = new_ids.values().copied().collect();
-                let mut words = crate::trf!("Pasted {} boxes from another project.", new_ids.len());
+                let mut words =
+                    crate::trf!("Pasted {} {box|boxes} from another project.", new_ids.len());
                 if came > 0 {
                     words.push(' ');
                     words.push_str(&crate::trf!(

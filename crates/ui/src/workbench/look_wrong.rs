@@ -43,7 +43,7 @@ impl Found {
     pub(crate) fn text(&self) -> String {
         match &self.finding {
             Finding::Seams { edges, .. } => {
-                crate::trf!("the paint breaks at {} seams", edges)
+                crate::trf!("the paint breaks at {} {seam|seams}", edges)
             }
             Finding::Stretched { worst, .. } => {
                 crate::trf!(

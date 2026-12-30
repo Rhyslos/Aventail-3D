@@ -156,7 +156,7 @@ pub fn where_to_save(workbench: &mut Workbench, path: Option<PathBuf>) -> Option
 #[derive(Debug)]
 pub struct SaveOutcome {
     /// Saved, or why not.
-    pub result: Result<(), String>,
+    pub result: Result<(), ui::SaveTrouble>,
     /// The export after it, if any (only once saved).
     pub export: Option<ui::TargetOutcome>,
     /// The file as it was left, once saved.
@@ -183,7 +183,11 @@ pub fn save_work(
             export: export.map(|request| export_into_work(document, request)),
         },
         Err(error) => SaveOutcome {
-            result: Err(error.to_string()),
+            result: Err(ui::SaveTrouble {
+                trouble: error.trouble(),
+                would_not_open: matches!(error, fileio::project::ProjectError::WouldNotReopen(_)),
+                why: error.to_string(),
+            }),
             on_disk: None,
             changed: matches!(error, fileio::project::ProjectError::ChangedOnDisk),
             export: None,
@@ -200,7 +204,7 @@ pub fn report_saved(workbench: &mut Workbench, path: PathBuf, revision: u64, out
             workbench.set_on_disk(outcome.on_disk);
         }
         Err(_) if outcome.changed => workbench.save_would_replace(path),
-        Err(why) => workbench.save_failed(&why),
+        Err(why) => workbench.save_failed_because(why),
     }
 }
 
@@ -394,7 +398,7 @@ pub fn open_in_new_tab(tabs: &mut ui::SceneTabs, from: ui::TabId, path: PathBuf)
         }
         Err(error) => {
             if let Some(workbench) = tabs.get_mut(from) {
-                workbench.open_failed(&path, &error.to_string());
+                CantOpen::of(&path, &error).say(workbench, &path);
             }
             false
         }
@@ -476,7 +480,67 @@ pub fn open_from(workbench: &mut Workbench, path: PathBuf) {
             workbench.opened_noting(document, path, &notes);
             workbench.set_on_disk(on_disk);
         }
-        Err(error) => workbench.open_failed(&path, &error.to_string()),
+        Err(error) => CantOpen::of(&path, &error).say(workbench, &path),
+    }
+}
+
+/// Why a project can't be opened, and what else there is.
+#[derive(Debug, Clone, Default)]
+pub struct CantOpen {
+    /// Why, in the app's or the system's words.
+    pub why: String,
+    /// Whether the file itself is no good.
+    pub damaged: bool,
+    /// The save before it, if that opens, and when it was made.
+    pub before: Option<(PathBuf, std::time::SystemTime)>,
+}
+
+impl CantOpen {
+    /// What `error` says about the project at `path`. Tries the save before
+    /// it, so it is asked for where the project was read.
+    pub fn of(path: &Path, error: &fileio::ProjectError) -> Self {
+        let before = error
+            .is_damage()
+            .then(|| fileio::project::save_before(path))
+            .flatten();
+        // Any file at all can be chosen: one that isn't a project, with
+        // nothing beside it, isn't a damaged one.
+        let never_one = matches!(error, fileio::ProjectError::NotAProject) && before.is_none();
+        Self {
+            why: error.to_string(),
+            damaged: error.is_damage() && !never_one,
+            before,
+        }
+    }
+
+    /// Has the workbench say so.
+    pub fn say(self, workbench: &mut Workbench, path: &Path) {
+        if self.damaged {
+            workbench.project_damaged(path, &self.why, self.before);
+        } else {
+            workbench.open_failed(path, &self.why);
+        }
+    }
+}
+
+/// Opens `before`, the save before the damaged project at `path` made
+/// `when`, in a tab of `tabs` where it replaces nothing: as work of that
+/// project that isn't saved, so nothing is written until the person saves.
+/// `from` is the tab that asked, which says so if it can't be opened.
+pub fn open_save_before(
+    tabs: &mut ui::SceneTabs,
+    from: ui::TabId,
+    path: PathBuf,
+    before: &Path,
+    when: &str,
+) {
+    match fileio::project::open(before) {
+        Ok(document) => {
+            tabs.recovered(document, Some(path), when);
+        }
+        Err(why) => tabs
+            .get_or_active_mut(Some(from))
+            .recovery_failed(&why.to_string()),
     }
 }
 

@@ -68,7 +68,7 @@ impl Workbench {
                 let names: Vec<String> = few.iter().filter_map(name).collect();
                 (!names.is_empty()).then(|| names.join(", "))
             }
-            many => Some(crate::trf!("{} shapes", many.len())),
+            many => Some(crate::trf!("{} {shape|shapes}", many.len())),
         }
     }
 }

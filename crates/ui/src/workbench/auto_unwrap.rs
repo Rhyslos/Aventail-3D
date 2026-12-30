@@ -269,7 +269,7 @@ impl Workbench {
         }
         let objects = counted("", ids.len(), tr("object"));
         self.note = Some(crate::trf!(
-            "{} {}: {} steps, each an edit in the Auto-unwrap layer. Ctrl + Z takes it all back.",
+            "{} {}: {} {step|steps}, each an edit in the Auto-unwrap layer. Ctrl + Z takes it all back.",
             label,
             objects.trim_start(),
             done.len()
@@ -325,7 +325,7 @@ impl Workbench {
         match step {
             AutoStep::Seams => match self.suggest_seams_in(key) {
                 Some((total, changed)) => crate::trf!(
-                    "{} ({} edges changed)",
+                    "{} ({} {edge|edges} changed)",
                     counted("", total, tr("seam")).trim_start(),
                     changed
                 ),
@@ -359,7 +359,7 @@ impl Workbench {
                 self.record_each_in(label, ops, key);
                 crate::trf!(
                     "{} straightened",
-                    counted("", quads, tr("piece of quads")).trim_start()
+                    counted("", quads, tr("{piece|pieces} of quads")).trim_start()
                 )
             }
             AutoStep::Density => {

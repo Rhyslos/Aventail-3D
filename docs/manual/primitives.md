@@ -18,6 +18,8 @@ Almost every hard-surface model starts as a simple shape: a crate starts as a cu
 2. The new shape appears at the centre of the scene, selected (its edges in the viewport and its name in the Objects panel take on the accent colour). It's added at the top of the Objects list, named after its kind: *Cube*, then *Cube 2* for the next one, and so on.
 3. Rename, group, hide or delete it in the Objects panel like any other object (see [The Objects panel](objects.md)). **Ctrl + Z** takes the new shape away again.
 
+A new shape comes in the middle of the world. If another one is there already, the new one may be hidden inside it; the status bar says so (*Cylinder made, inside Cube. W moves it.*).
+
 Every shape **stands on the ground** with its [pivot](concepts.md#objects-and-scenes) at the middle of its base, and the plane and disc lie flat on it. That's how game engines like to place things: put the asset on the floor and it sits there, instead of being half sunk in.
 
 New shapes are 1 m across. For a modular kit, **Create → Modular kit → Kit-sized shapes** makes them at the kit grid's size instead, and **Size to kit grid** rounds a shape's sizes to it: see [Modular kit helpers](modular-kits.md).

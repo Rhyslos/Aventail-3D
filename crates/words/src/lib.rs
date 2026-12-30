@@ -12,7 +12,9 @@
 //! - `tr("Delete objects")` for plain text;
 //! - `trf!("{} polygons selected", count)` for text with values in it, in
 //!   place of `format!` (`{}` takes the next value, `{:.1}` a number with
-//!   one decimal, `{{` and `}}` a brace);
+//!   one decimal, `{{` and `}}` a brace). After a number, `{box|boxes}` is
+//!   the word for one and for any other number, so nothing reads "1 boxes":
+//!   `trf!("{} {box is|boxes are} bypassed", count)`;
 //! - `pub const LABEL: &str = text!("Delete objects");` for text kept in a
 //!   constant, shown with `tr(LABEL)`.
 //!
@@ -257,12 +259,25 @@ fn with_mac_keys(text: &'static str) -> &'static str {
     done
 }
 
+/// Which of the forms in `forms`, "one|more", goes with `number` as it is
+/// written: the first with "1", the last with anything else.
+fn form_for<'a>(forms: &'a str, number: &str) -> &'a str {
+    match (forms.split_once('|'), number) {
+        (Some((one, _)), "1") => one,
+        (Some((_, more)), _) => more,
+        (None, _) => forms,
+    }
+}
+
 /// `template` with `values` put in, in order: `{}` takes the next value's
-/// text, `{:.N}` a number with N decimals, `{{` and `}}` a brace. A value
-/// missing is left out; spare values are ignored.
+/// text, `{:.N}` a number with N decimals, `{one|more}` the word that goes
+/// with the value before it, `{{` and `}}` a brace. A value missing is left
+/// out; spare values are ignored.
 pub fn fill(template: &str, values: &[&dyn Display]) -> String {
     let mut out = String::with_capacity(template.len() + 16);
     let mut next = values.iter();
+    // Where the last value put in stands in `out`.
+    let mut last = 0..0;
     let mut chars = template.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
@@ -282,6 +297,12 @@ pub fn fill(template: &str, values: &[&dyn Display]) -> String {
                     }
                     spec.push(c);
                 }
+                if spec.contains('|') {
+                    let form = form_for(&spec, out.get(last.clone()).unwrap_or_default());
+                    out.push_str(form);
+                    continue;
+                }
+                let from = out.len();
                 let Some(value) = next.next() else {
                     continue;
                 };
@@ -292,6 +313,7 @@ pub fn fill(template: &str, values: &[&dyn Display]) -> String {
                     Some(n) => write!(out, "{value:.n$}"),
                     None => write!(out, "{value}"),
                 };
+                last = from..out.len();
             }
             other => out.push(other),
         }
@@ -322,6 +344,18 @@ mod tests {
         // A missing value leaves its place out; spare ones are ignored.
         assert_eq!(fill("{} and {}", &[&1]), "1 and ");
         assert_eq!(fill("just {}", &[&1, &2]), "just 1");
+    }
+
+    #[test]
+    fn one_box_and_two_boxes() {
+        let words = "{} {box is|boxes are} in {} {frame|frames}";
+        assert_eq!(fill(words, &[&1, &1]), "1 box is in 1 frame");
+        assert_eq!(fill(words, &[&2, &1]), "2 boxes are in 1 frame");
+        assert_eq!(fill(words, &[&0, &11]), "0 boxes are in 11 frames");
+        assert_eq!(fill("{:.1} {metre|metres}", &[&1.0f32]), "1.0 metres");
+        // Without a number before it, more than one; nothing falls over.
+        assert_eq!(fill("{box|boxes} and {a|b|c} {|", &[]), "boxes and b|c ");
+        assert_eq!(fill("{} {|s}", &[&"1"]), "1 ");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 use super::{Keeper, Kind, PATIENCE, Scope, Stop, TRAIL};
 use egui::{
-    Context, Event, FullOutput, Id, Key, LayerId, Modifiers, Rect, Ui, Vec2, ViewportId, vec2,
+    Context, Event, FullOutput, Id, Key, LayerId, Modifiers, Pos2, Rect, Ui, Vec2, ViewportId, vec2,
 };
 use std::collections::HashSet;
 
@@ -186,22 +186,23 @@ impl Keeper {
     }
 
     /// The mouse was pressed on `layer`: the keyboard is that window's.
-    fn clicked(&mut self, layer: Option<LayerId>, focused: Option<Id>) {
+    fn clicked(&mut self, at: Pos2, layer: Option<LayerId>, focused: Option<Id>) {
         if focused.is_none() {
             self.trail.clear();
             self.back = None;
         }
-        let on = |s: &Scope| Some(s.layer) == layer;
+        let on = |s: &Scope| Some(s.layer) == layer && s.part.is_none_or(|part| part.contains(at));
         if self.scopes.iter().any(on) {
             for scope in &mut self.scopes {
-                scope.front = Some(scope.layer) == layer;
+                scope.front = on(scope);
             }
             return;
         }
         // A menu opened later than a window is that window's.
         let later = |s: &Scope| layer.is_some_and(|l| !s.under.contains(&l));
         for scope in &mut self.scopes {
-            scope.front &= scope.kind == Kind::Question || later(scope);
+            let keeps = scope.kind == Kind::Question || later(scope);
+            scope.front &= keeps && scope.kind != Kind::Bar;
         }
     }
 
@@ -213,7 +214,7 @@ impl Keeper {
         self.scopes = open;
         for scope in closed.into_iter().rev() {
             // What lay under it is in front again.
-            if let Some(under) = self.scopes.last_mut() {
+            if let Some(under) = self.scopes.last_mut().filter(|s| s.kind != Kind::Bar) {
                 under.front = true;
             }
             let had = focused.map_or(scope.front || scope.last.is_some(), |id| scope.has(id));
@@ -261,7 +262,7 @@ impl Keeper {
             Kind::Window | Kind::Beside if self.by_keys => offered(true).or(scope.title).or(first),
             Kind::PopUp if self.by_keys => offered(true).or(first),
             // The mouse needs nothing: the first `Tab` goes to the first stop.
-            Kind::Window | Kind::Beside | Kind::PopUp | Kind::List | Kind::Own => None,
+            Kind::Window | Kind::Beside | Kind::PopUp | Kind::List | Kind::Own | Kind::Bar => None,
         }
     }
 }
@@ -295,6 +296,9 @@ impl egui::Plugin for Keeper {
         let esc = |e: &Event| matches!(e, Event::Key { key: Key::Escape, pressed: true, modifiers, .. } if !modifiers.any());
         if input.events.iter().any(esc) {
             self.escaped = Some(pass);
+            for bar in self.scopes.iter_mut().filter(|s| s.kind == Kind::Bar) {
+                bar.front = false;
+            }
         }
         let focused = self.next.or_else(|| ctx.memory(|m| m.focused()));
         if focused.is_none() {
@@ -366,7 +370,7 @@ impl egui::Plugin for Keeper {
             (at.flatten(), arrow(&i.events))
         });
         if let Some(at) = pressed {
-            self.clicked(ctx.layer_id_at(at), focused);
+            self.clicked(at, ctx.layer_id_at(at), focused);
         }
         self.close(pass, focused);
         self.find_stops(&ctx);
@@ -410,7 +414,8 @@ impl Keeper {
         let focused = focused.filter(|id| *id != from)?;
         let scope = self.scopes.iter().rfind(|s| s.has(from))?;
         let on = ctx.read_response(focused)?.layer_id;
-        if scope.has(focused) || !scope.under.contains(&on) {
+        let behind = scope.under.contains(&on) || scope.part.is_some();
+        if scope.has(focused) || !behind {
             return None;
         }
         let from_rect = ctx.read_response(from)?.rect;
@@ -428,7 +433,9 @@ impl Keeper {
                 // (A pop-up takes clicks between its entries, too.)
                 let whole = scope.layer.id.with("move");
                 let stops = v.this_pass.widgets.get_layer(scope.layer);
+                let part = scope.part;
                 let stops = stops
+                    .filter(|w| part.is_none_or(|part| part.contains_rect(w.rect)))
                     .filter(|w| usable(w) && w.rect.is_positive())
                     .filter(|w| Some(w.id) != title && w.id != whole)
                     .map(|w| Stop {

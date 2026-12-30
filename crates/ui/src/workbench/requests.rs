@@ -12,7 +12,7 @@ use crate::panel::Panel;
 use crate::text::tr;
 use crate::transforming::Tool;
 use egui::{Key, Modifiers, Ui};
-use scene::Command;
+use scene::{Command, ObjectId};
 
 impl Workbench {
     /// Keys that change the document: undo, redo, delete, deselect, group
@@ -222,6 +222,10 @@ impl Workbench {
                     };
                     let before = added_to.map(|id| ids_before(&self.document, id));
                     let places = leaning::Places::before(self.document.scene(), &command);
+                    let makes_a_shape = matches!(
+                        &command,
+                        Command::Create(kind) if !matches!(kind, scene::ObjectKind::Group)
+                    );
                     match self.run_or_rework(command, None) {
                         Ok(()) => {
                             if let (Some(id), Some(before)) = (added_to, before) {
@@ -232,7 +236,8 @@ impl Workbench {
                                     self.attributes.picked_modifier = Some((id, new));
                                 }
                             }
-                            places.and_then(|p| p.note(self.document.scene()))
+                            let new = makes_a_shape.then(|| self.made_note()).flatten();
+                            new.or_else(|| places.and_then(|p| p.note(self.document.scene())))
                         }
                         Err(why) => {
                             refused = true;
@@ -285,6 +290,42 @@ impl Workbench {
                 self.undo_memory.short()
             ));
         }
+    }
+
+    /// What to say about the shape just made: that it was, and where it is
+    /// when it can't be seen. New shapes come in the middle of the world, so
+    /// a second one is inside the first (F-728).
+    fn made_note(&self) -> Option<String> {
+        let scene = self.document.scene();
+        let new = *self.document.selection().first()?;
+        let name = &scene.object(new)?.name;
+        let own = scene.bounds_of([new])?;
+        // A hair of slack: shapes standing on the same ground.
+        let slack = glam::Vec3::splat(1e-3 * own.size().max_element().max(1.0));
+        let holds = |id: ObjectId| {
+            let other = scene.bounds_of([id])?;
+            let inside = (other.min - slack).cmple(own.min).all()
+                && (other.max + slack).cmpge(own.max).all();
+            inside.then_some(other.size().length_squared())
+        };
+        let around = scene
+            .walk()
+            .into_iter()
+            .map(|(id, _)| id)
+            .filter(|id| *id != new && scene.is_shown(*id))
+            .filter(|id| scene.object(*id).is_some_and(|o| o.kind.has_shape()))
+            .filter_map(|id| Some((holds(id)?, id)))
+            // The tightest one.
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .and_then(|(_, id)| Some(scene.object(id)?.name.clone()));
+        let key = crate::TOOL_KEYS
+            .iter()
+            .find(|(_, t)| *t == crate::Tool::Move)?;
+        let key = key.0.name();
+        Some(match around {
+            Some(other) => crate::trf!("{} made, inside {}. {} moves it.", name, other, key),
+            None => crate::trf!("{} made. {} moves it.", name, key),
+        })
     }
 
     /// Adds an edit layer to the selected objects that can take one, and

@@ -43,6 +43,8 @@ Only the program and its manual go into the folder you chose. Your settings, pan
 
 ![The window offering a new version while the app is open: "A new version is ready. Build 4 is downloaded and ready to install.", with What's new in this build, Later and Restart now.](../screenshots/2026-10-26-update-offer.png)
 
+The window waits until you haven't touched the mouse or the keyboard for a minute, and never comes up while you paint, type or wait for long work.
+
 - **Restart now** closes the app (asking about unsaved changes first, as any close does), installs the new version, and opens it again. It takes a few seconds.
 - **Later** (or **Esc**) puts the window away. Keep working; the new version installs quietly the next time you close the app.
 - **Skip this version**, ticked before **Later**: it isn't installed, and you're not asked about it again.

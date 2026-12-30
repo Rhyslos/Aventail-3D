@@ -108,7 +108,11 @@ impl Workbench {
                         added += 1;
                     }
                 }
-                self.note = Some(crate::trf!("Added {} brushes from {}.", added, file));
+                self.note = Some(crate::trf!(
+                    "Added {} {brush|brushes} from {}.",
+                    added,
+                    file
+                ));
             }
             Preset::Style { name, layer } => {
                 let layer = *layer;

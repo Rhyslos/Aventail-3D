@@ -31,7 +31,7 @@ From top to bottom, left to right:
      - **Shading** (Smooth by angle, Mark hard and soft edges, Hard edges by angle, Flip and Fix normals)
      - **Shape and object** (Bake into shape, Split off, Join objects, Apply transforms, Apply mirror, Add edit layer)
    - The **Scripts** menu runs a script file on your project, stops one that's running, and shows or puts away the **Scripts** panel (also **Window → Scripts** or **F11**), where you write and try scripts and see what they print (see [Scripting](scripts.md)).
-   - The **Help** menu opens the **User manual** and **Words used in the app** (the [Concepts](concepts.md) glossary) in your web browser, and has **Search for a command** ([Command search](command-search.md)), **Keys**, and a **Developer** submenu whose **Add a heavy test shape** adds a 3-million-polygon shape to try how your computer copes (see [Heavy shapes](heavy-shapes.md)).
+   - The **Help** menu opens the **User manual** and **Words used in the app** (the [Concepts](concepts.md) glossary) in your web browser, and has **Search for a command** ([Command search](command-search.md)), **Keys**, **Report a problem…** ([Reporting a problem](#reporting-a-problem)), and a **Developer** submenu whose **Add a heavy test shape** adds a 3-million-polygon shape to try how your computer copes (see [Heavy shapes](heavy-shapes.md)).
    - On the right are the **layout buttons**: one per [layout](concepts.md#viewing-the-scene) (an arrangement of the window for one kind of work), **Standard**, **Sculpt**, **UV Edit**, **Paint** and **Material**, each with a small picture of the mode it works in; the one in use is filled with the accent colour (see [Layouts](#layouts) below).
 2. **Command palette** (the row of icons under the menus). One-click access to the tools you use most: undo and redo, the selection and transform tools, axis locks, primitives, groups, snapping and symmetry. The buttons are icons only: hover over one to read its name. The small arrow beside the select tool button opens a list of the three select tools. These work now:
 
@@ -193,6 +193,26 @@ The pictures are the same as the mode buttons on the left palette, because each 
 ## Interface size
 
 Too small to read, or too large for your screen? **Ctrl + Plus** and **Ctrl + Minus** make the text, buttons and panels larger and smaller, and **Ctrl + 0** goes back to 100%. The status bar says how large it is now. It is also the first setting in **Edit → Settings…**, and is remembered. See [Settings](settings.md).
+
+**In a small window,** or with a large interface, the project tabs and the layout buttons move to a row of their own above the menus, and the menus go on a second line if they must. The window can be made as small as 960 by 600 of your screen's pixels, whatever scale Windows shows things at, so it fits half of a full HD screen.
+
+## Messages that stay
+
+Most of what the app says stands in the status bar at the foot of the window until the next message. A few things are too important for that. They come in a **bar over the view**, under the menus, and stay until they are over or you close them with **×**:
+
+![The bar over the view after a save that failed: "chair.avtl isn't saved: there is no room left on the disk", what to do, and the buttons Save as, Try again, Details and a cross](../screenshots/2026-12-30-a-save-that-failed.png)
+
+- **A save that failed** ([Saving and opening projects](saving-and-opening.md)).
+- **A damaged project,** with the save before it to open instead.
+- **Backup copies that can't be written** ([Backup copies](autosave.md)).
+
+The bar says what is wrong and what you can do, and its buttons do it. If there is more than one message, the gravest shows first, and the bar says how many come after it.
+
+**When something took long,** such as a bake or a big export, the line that says it is done stays until you have looked at the window for a few seconds, even if other messages come. If you are in another program then, the app's button in the taskbar is lit once.
+
+## Reporting a problem
+
+**Help → Report a problem…** opens a window with what helps to find a fault: the app's version, your graphics card and the last messages. Write what happened at the top, and take out what you don't want to tell, such as names of your files: everybody can read the page. **Copy and open the page** puts the text on the clipboard and opens the page for it in your web browser, where you paste it with Ctrl + V. You need a GitHub account for that. The app sends nothing by itself.
 
 ## Accent colour
 

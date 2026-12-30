@@ -216,9 +216,13 @@ fn triangles_label(ui: &mut Ui, triangles: Option<usize>, budget: u32) {
     let shown = triangles.map_or_else(|| "…".to_string(), thousands);
     let over = budget > 0 && triangles.is_some_and(|t| t > budget as usize);
     let text = if budget > 0 {
-        crate::trf!("{} of {} triangles", shown, thousands(budget as usize))
+        crate::trf!(
+            "{} of {} {triangle|triangles}",
+            shown,
+            thousands(budget as usize)
+        )
     } else {
-        crate::trf!("{} triangles", shown)
+        crate::trf!("{} {triangle|triangles}", shown)
     };
     let color = if over {
         theme::WARNING

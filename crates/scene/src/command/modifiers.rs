@@ -22,7 +22,7 @@ pub(super) fn label(scene: &crate::Scene, command: &super::Command) -> Option<St
     Some(match command {
         Command::AddModifier { ids, kind } => match ids.len() {
             0 | 1 => trf!("Add {}", kind.name()),
-            n => trf!("Add {} to {} objects", kind.name(), n),
+            n => trf!("Add {} to {} {object|objects}", kind.name(), n),
         },
         Command::ChangeModifier {
             id,

@@ -140,7 +140,7 @@ fn label(cuts: u32) -> String {
     if cuts == 1 {
         tr("Loop cut").into()
     } else {
-        crate::trf!("Loop cut ({} cuts)", cuts)
+        crate::trf!("Loop cut ({} {cut|cuts})", cuts)
     }
 }
 
@@ -300,6 +300,6 @@ fn polygons(n: usize) -> String {
     if n == 1 {
         tr("1 polygon").into()
     } else {
-        crate::trf!("{} polygons", n)
+        crate::trf!("{} {polygon|polygons}", n)
     }
 }

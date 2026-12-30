@@ -10,12 +10,15 @@ use egui_kittest::kittest::{NodeT, Queryable};
 /// Opens a window, and says whether it is open.
 type Window = (&'static str, fn(&mut Workbench), fn(&Workbench) -> bool);
 
-const WINDOWS: [Window; 6] = [
+const WINDOWS: [Window; 7] = [
     ("Bake maps", |w| w.baker.open = true, |w| w.baker.open),
     ("Settings", |w| w.settings.open = true, |w| w.settings.open),
     ("Export", |w| w.exporting.open = true, |w| w.exporting.open),
     ("Keys", |w| w.shortcuts.open = true, |w| w.shortcuts.open),
     ("About", |w| w.about_open = true, |w| w.about_open),
+    ("Report a problem", Workbench::start_report, |w| {
+        w.reporting.text.is_some()
+    }),
     (
         "Auto-unwrap's steps",
         |w| {

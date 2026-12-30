@@ -209,7 +209,7 @@ fn shown_object(doc: &Document) -> Result<ObjectId, String> {
             tr("Select an object to see its edit layers.").into()
         } else {
             crate::trf!(
-                "{} objects are selected: select one to see its edit layers. (Add edit layer \
+                "{} {object is|objects are} selected: select one to see its edit layers. (Add edit layer \
                  still adds one to each.)",
                 selection.len()
             )

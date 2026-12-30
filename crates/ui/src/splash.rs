@@ -167,6 +167,7 @@ mod tests {
             name: "Test App".into(),
             version: "1.2.3".into(),
             build: None,
+            report_url: "https://example.com/report".into(),
             manual_url: String::new(),
             manual_file: None,
             script_name: "aventail".into(),

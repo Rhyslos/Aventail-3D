@@ -282,7 +282,7 @@ impl Workbench {
         session.pressing = Some(pointer.at);
         let count = session.points.len();
         self.note = Some(crate::trf!(
-            "Draw curve: {} points. Drag for a smooth bend; Enter or a right click finishes, \
+            "Draw curve: {} {point|points}. Drag for a smooth bend; Enter or a right click finishes, \
              Esc cancels, Backspace takes the last point back.",
             count
         ));
@@ -319,7 +319,7 @@ impl Workbench {
             }
             session.pressing = None;
             let count = session.points.len();
-            self.note = Some(crate::trf!("Draw curve: {} points.", count));
+            self.note = Some(crate::trf!("Draw curve: {} {point|points}.", count));
         }
     }
 
@@ -410,7 +410,7 @@ impl Workbench {
         {
             Ok(()) => {
                 self.note = Some(crate::trf!(
-                    "Curve made with {} points{}. Give it a sweep or a lathe in the Attributes \
+                    "Curve made with {} {point|points}{}. Give it a sweep or a lathe in the Attributes \
                      panel; press 1 to edit its points.",
                     session.points.len(),
                     if closed { tr(", closed") } else { "" }

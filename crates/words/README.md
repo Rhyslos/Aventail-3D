@@ -11,7 +11,7 @@ Every text a person reads goes through here, wherever it is made: the interface 
 `use_brackets` tells it what the person's keyboard prints on the two keys right of P (the brush size keys): a text written with `[` and `]` is then read with those, such as Å and ¨.
 
 - `tr("Delete objects")` for plain text.
-- `trf!("{} polygons selected", count)` in place of `format!`: the template is translated, then the values are put in. Takes `{}`, `{:.N}` (a number with N decimals) and `{{` `}}` (braces) only; anything else (`{:?}`, widths, signs, named values) is formatted first and passed as a value.
+- `trf!("{} polygons selected", count)` in place of `format!`: the template is translated, then the values are put in. Takes `{}`, `{:.N}` (a number with N decimals) `{box|boxes}` (the word for one, or for any other number, by the value before it; decision 0368) and `{{` `}}` (braces) only; anything else (`{:?}`, widths, signs, named values) is formatted first and passed as a value.
 - `text!("Delete objects")` for text kept in a constant, shown later with `tr(CONSTANT)`.
 - `Package::read` reads a package (one `English = translation` per line, with `\n`, `\=` and `\\` escapes), `use_package` puts it in use, `escape` writes a package line's English part.
 - `use_mac_keys` makes every text say "Cmd" for "Ctrl" on a Mac ([decision 0133](../../docs/decisions/0133-key-audit.md)).

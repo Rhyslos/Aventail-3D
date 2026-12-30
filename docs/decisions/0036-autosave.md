@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-12
-- **Changed by:** [0365](0365-dangers-first.md): discarded copies are kept for a week, and the question can wait for the next start
+- **Changed by:** [0365](0365-dangers-first.md): discarded copies are kept for a week, and the question can wait for the next start. [0368](0368-nothing-lost.md): the first copy is made a minute after the first change, and a failure is told in the bar that stays
 - **Follows:** [0033](0033-heavy-mesh-safeguard.md) (which added autosave to Phase 4, wishlist W12)
 
 ## Problem

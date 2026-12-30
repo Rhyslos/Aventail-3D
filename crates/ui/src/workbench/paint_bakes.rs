@@ -88,6 +88,11 @@ pub(super) struct Bakes {
 }
 
 impl Bakes {
+    /// Whether maps are being baked.
+    pub(super) fn is_baking(&self) -> bool {
+        self.job.is_some()
+    }
+
     /// The baked map `kind` of `material`'s set, if baked.
     #[cfg(test)]
     pub(crate) fn map(&self, material: &str, kind: BakeKind) -> Option<&Image> {
@@ -137,7 +142,7 @@ impl Workbench {
         };
         if let Some(job) = &self.bakes.job {
             section.status = crate::trf!(
-                "Baking {} of {} maps… {}%",
+                "Baking {} of {} {map|maps}… {}%",
                 job.done.len() + 1,
                 BakeKind::ALL.len(),
                 (job.progress.share() * 100.0).floor()

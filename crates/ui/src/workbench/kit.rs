@@ -128,7 +128,7 @@ impl Workbench {
                 grid
             ),
             many => crate::trf!(
-                "{} shapes sized to the {} kit grid. Ctrl + Z takes it back.",
+                "{} {shape|shapes} sized to the {} kit grid. Ctrl + Z takes it back.",
                 many.len(),
                 grid
             ),

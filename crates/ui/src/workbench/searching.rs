@@ -318,6 +318,8 @@ impl Workbench {
             MenuAction::Keys => self.shortcuts.open = true,
             MenuAction::Manual => self.open_manual(ctx),
             MenuAction::Glossary => self.open_glossary(ctx),
+            MenuAction::ReportProblem => self.start_report(),
+            MenuAction::GoToMessage => self.go_to_news(ctx),
             MenuAction::Undo => requests.push(DocRequest::Undo),
             MenuAction::Redo => requests.push(DocRequest::Redo),
             MenuAction::SelectAll => self.select_requests.push(SelectRequest::All),

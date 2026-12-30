@@ -59,6 +59,11 @@ impl Workbench {
         }
         let mut kept = Vec::new();
         for action in std::mem::take(actions) {
+            // Scripts run once it is known where the file goes.
+            if action.asks_first() {
+                kept.push(action);
+                continue;
+            }
             let jobs = self.jobs_for(&action);
             let Some(last) = jobs.len().checked_sub(1) else {
                 kept.push(action);

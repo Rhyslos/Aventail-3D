@@ -274,7 +274,12 @@ fn kept(harness: &H) -> Kept {
         selection: document.selection(),
         elements: selected.map(mesh::ElementSelection::len).sum(),
         windows: bench.window_open(),
-        actions: state.actions.len(),
+        // (A backup copy may be due by now: no key asked for it.)
+        actions: state
+            .actions
+            .iter()
+            .filter(|a| !matches!(a, WorkbenchAction::Autosave { .. }))
+            .count(),
         paint_tool: format!(
             "{:?} {:?} {}",
             bench.attributes.brush.tool,

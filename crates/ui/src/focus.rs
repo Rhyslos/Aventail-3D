@@ -16,6 +16,9 @@
 //!   has it is scrolled into sight ([`show_focused`]).
 //! - **The keyboard goes back where it was** when the window closes.
 //!
+//! A bar that is part of the window itself ([`keep_bar`]) is one more such
+//! place: `Tab` goes into it when it came as the answer to a key, until Esc.
+//!
 //! Nothing of it shows, and single keys go on working beside a window, for
 //! somebody who uses the mouse.
 
@@ -25,9 +28,11 @@ use egui::{
 };
 use std::collections::HashSet;
 
+mod bar;
 mod keeper;
 mod telling;
 
+pub(crate) use bar::{go_to_bar, keep_bar};
 #[cfg(test)]
 use keeper::after_opening;
 pub(crate) use telling::*;
@@ -49,6 +54,8 @@ pub(crate) enum Kind {
     /// A window that gives the keyboard its first place itself, and shows
     /// where it is (Settings).
     Own,
+    /// A bar in the window itself, about something that must not be missed.
+    Bar,
 }
 
 /// How far back it is remembered where the keyboard was.
@@ -68,6 +75,8 @@ struct Stop {
 struct Scope {
     layer: LayerId,
     kind: Kind,
+    /// Which part of its layer it is, if not all of it (a bar).
+    part: Option<Rect>,
     /// The last pass it was drawn in.
     seen: u64,
     /// Its own title, where the keyboard goes first; not in the round.
@@ -149,7 +158,8 @@ pub(crate) fn keep(ui: &Ui, kind: Kind) {
     let (ctx, layer) = (ui.ctx(), ui.layer_id());
     let pass = ctx.cumulative_pass_nr();
     let known = with(ctx, |k| {
-        let scope = k.scopes.iter_mut().find(|s| s.layer == layer);
+        let mut scopes = k.scopes.iter_mut().filter(|s| s.part.is_none());
+        let scope = scopes.find(|s| s.layer == layer);
         scope.map(|s| (s.seen, s.kind) = (pass, kind)).is_some()
     });
     if known == Some(true) {
@@ -161,6 +171,7 @@ pub(crate) fn keep(ui: &Ui, kind: Kind) {
         k.scopes.push(Scope {
             layer,
             kind,
+            part: None,
             seen: pass,
             title: None,
             offered: None,

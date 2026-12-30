@@ -301,13 +301,13 @@ impl Workbench {
             Ok(()) => {
                 self.note = Some(if order.joined.is_empty() {
                     crate::trf!(
-                        "Remeshed into {} polygons: one even surface, ready to sculpt. \
+                        "Remeshed into {} {polygon|polygons}: one even surface, ready to sculpt. \
                          Ctrl + Z takes it back.",
                         polygons
                     )
                 } else {
                     crate::trf!(
-                        "Merged {} shapes and remeshed them into {} polygons: one even \
+                        "Merged {} {shape|shapes} and remeshed them into {} {polygon|polygons}: one even \
                          surface, ready to sculpt. Ctrl + Z takes it back.",
                         order.joined.len() + 1,
                         polygons

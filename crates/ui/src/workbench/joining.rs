@@ -50,7 +50,11 @@ pub(super) struct PairSession {
 
 /// "Connect 3 points", "Weld 1 point".
 pub(super) fn counted(verb: &str, n: usize, thing: &str) -> String {
-    if n == 1 {
+    if thing.contains('|') {
+        // Its own word for more than one: "piece of quads" has no s at its end.
+        let counted = ["{} ", thing].concat();
+        crate::trf!("{} {}", verb, crate::text::fill(&counted, &[&n]))
+    } else if n == 1 {
         crate::trf!("{} 1 {}", verb, thing)
     } else {
         crate::trf!("{} {} {}s", verb, n, thing)

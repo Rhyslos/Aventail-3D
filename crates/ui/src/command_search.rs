@@ -81,6 +81,10 @@ pub(crate) enum MenuAction {
     Keys,
     Manual,
     Glossary,
+    /// Help → Report a problem… (decision 0368).
+    ReportProblem,
+    /// The keyboard into the bar that stays (decision 0368).
+    GoToMessage,
     Undo,
     Redo,
     SelectAll,
@@ -198,7 +202,7 @@ pub(crate) enum MenuAction {
 pub(crate) const FIND_MATERIAL_BOX_LABEL: &str = crate::text!("Find a box in the graph…");
 
 impl MenuAction {
-    pub(crate) const ALL: [MenuAction; 113] = [
+    pub(crate) const ALL: [MenuAction; 115] = [
         Self::New,
         Self::Open,
         Self::Save,
@@ -211,6 +215,8 @@ impl MenuAction {
         Self::Keys,
         Self::Manual,
         Self::Glossary,
+        Self::ReportProblem,
+        Self::GoToMessage,
         Self::Undo,
         Self::Redo,
         Self::SelectAll,
@@ -367,6 +373,18 @@ impl MenuAction {
                 tr("Words used in the app"),
                 tr("Help"),
                 tr("What points, pieces, seams, pivots and the rest mean (glossary)"),
+            ),
+            Self::ReportProblem => (
+                tr(crate::workbench::REPORT_ENTRY),
+                tr("Help"),
+                tr(crate::workbench::REPORT_HELP),
+            ),
+            Self::GoToMessage => (
+                tr("Go to the message at the top"),
+                tr("Command search"),
+                tr(
+                    "With the keyboard, to the buttons of a message that stays: a save that failed, a damaged project",
+                ),
             ),
             Self::Undo => (tr("Undo"), tr("Edit"), tr("Take back the last step")),
             Self::Redo => (tr("Redo"), tr("Edit"), tr("Do again what was taken back")),

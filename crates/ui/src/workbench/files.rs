@@ -92,6 +92,7 @@ impl Workbench {
         self.moments_said(&mut note);
         self.scripts.moments.skip_save_export = None;
         self.note = Some(note);
+        self.news_of_a_save();
         self.file.saved_revision = revision;
         self.file.remember(&path);
         self.file.path = Some(path);
@@ -197,16 +198,6 @@ impl Workbench {
         }
     }
 
-    /// Saving failed: says why, and stops whatever was waiting for it.
-    pub fn save_failed(&mut self, reason: &str) {
-        self.file_work_done();
-        self.note = Some(crate::trf!("Couldn't save: {}.", reason));
-        self.note_is_a_mistake();
-        self.file.after_save = None;
-        self.scripts.moments.skip_save_export = None;
-        self.scripts.moments.said = None;
-    }
-
     /// The user closed the Save dialog without choosing: nothing is saved,
     /// and whatever was waiting for the save doesn't happen.
     pub fn save_cancelled(&mut self) {
@@ -309,6 +300,7 @@ impl Workbench {
     pub(super) fn replace_document(&mut self, mut document: Document) {
         document.set_history_limit(self.undo_memory.limit());
         self.forget_long_work();
+        self.forget_news();
         self.file.saved_revision = document.revision();
         self.file.on_disk = None;
         self.document = document;

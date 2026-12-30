@@ -374,7 +374,7 @@ fn run_here(
                 ));
             } else if !writes.is_empty() {
                 match writes.write_out(&lent.snapshot.access) {
-                    Ok(count) => output.note(trf!("{} wrote {} files.", file.name, count)),
+                    Ok(count) => output.note(trf!("{} wrote {} {file|files}.", file.name, count)),
                     Err(why) => {
                         output.mistake(Problem::whole(
                             &file.name,

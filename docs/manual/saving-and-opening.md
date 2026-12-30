@@ -35,7 +35,16 @@ The project's name is shown on its [tab](working-on-several-projects.md) on the 
 - **Don't save** (or **Alt + N**) throws the changes away and carries on.
 - **Cancel** (or **Esc**) goes back to your work.
 
-**You can keep working while it saves.** A big project takes a few seconds to save, because the app reads every save back to check it opens. That happens in the background: the status bar says *Saving crate.avtl…* with a small turning wheel, the window keeps drawing, and you can go on modelling. When it's done it says *Saved crate.avtl.* (or why it couldn't).
+**If a save fails, a bar over the view says so, and stays.** It says what is wrong in plain words, for example that there is no room left on the disk, and what you can do. Your work is still open; nothing of it is lost yet, and your last save is as it was.
+
+- **Save as…** saves under another name or in another folder, such as on another disk.
+- **Try again** saves to the same file once more, after you have made room or plugged the drive in.
+- **Details** shows what the computer says about it, for somebody who helps you.
+- **×** closes the bar. It goes by itself once the project is saved.
+
+If the failed save was in another [tab](working-on-several-projects.md), the bar shows where you are, with **Go to its tab**. Without a mouse: `Tab` goes to the bar's buttons when you had pressed Ctrl + S, and `Esc` leaves them. Later, press `Space` and type *message at the top*.
+
+**You can keep working while it saves.** A big project takes a few seconds to save, because the app reads every save back to check it opens. That happens in the background: the status bar says *Saving crate.avtl…* and, after a moment, how far it is, the window keeps drawing, and you can go on modelling. When it's done it says *Saved crate.avtl.* (or why it couldn't).
 
 The save holds the project as it was when you pressed Ctrl + S: anything you change meanwhile isn't in it yet, so the title keeps its unsaved dot and the note says *Changes made while it was saving aren't in it yet.* Save again when you're ready.
 
@@ -51,7 +60,7 @@ While a save runs, another save, Open, New, Import or an export waits: the statu
 
 If you only closed the system's window quickly, the path window opens too: just cancel it.
 
-**Saving is safe.** The app writes the new file next to the old one, checks it arrived whole, and only then puts it in place. So a crash or a full disk while saving never leaves you with a damaged project. The previous save is kept as a backup beside it, named like `crate.avtl.bak`: if you ever need it, rename it to end in `.avtl` and open it.
+**Saving is safe.** The app writes the new file next to the old one, checks it arrived whole, and only then puts it in place. So a crash or a full disk while saving never leaves you with a damaged project. The previous save is kept as a backup beside it, named like `crate.avtl.bak`: the app offers it by itself if the project is ever damaged. To open it at another time, rename it to end in `.avtl`.
 
 **If the file was changed by something else, the app asks.** The same project may be open in a second window of the app, or a sync may have brought in a version from another computer. Saving over it would lose that work, so Save asks first (*crate.avtl has changed*):
 
@@ -90,7 +99,7 @@ On macOS, use `Cmd` instead of `Ctrl`.
 
 - **Problem:** a small *Save project as* (or *Open project*, *Export to*) window asks you to type a path. **Why:** your computer's own file window couldn't open: on Linux the app needs the desktop's file portal (`xdg-desktop-portal` with a desktop's portal package) or `zenity`. **Fix:** type the path there; to get the usual file window back, install one of those (your system's package manager has them).
 - **Problem:** pressing Ctrl + S (or Open, or Export) does nothing but say *… Try again when it's done.* **Why:** a save or export is still running in the background, or a file is still being read, and the app does one at a time, so two can't get in each other's way. **Fix:** wait for the turning wheel in the status bar to stop, then try again.
-- **Problem:** "Couldn't save … it wasn't saved, because the saved copy wouldn't open again". **Why:** a bug made the project into something the app couldn't read back, and the save was stopped before it could replace your previous save. **Fix:** your previous save is untouched, and your work is still open. Try undoing the last step and saving again, or use Save As under a new name. A copy of the unreadable save is kept beside the project (`name.avtl.unreadable`); please report the problem with it.
+- **Problem:** the bar says that the project isn't saved because "the file wouldn't have opened again". **Why:** a bug made the project into something the app couldn't read back, and the save was stopped before it could replace your previous save. **Fix:** your previous save is untouched, and your work is still open. Try undoing the last step and saving again, or use Save As under a new name. A copy of the unreadable save is kept beside the project (`name.avtl.unreadable`); please report the problem with it (**Report a problem…** in the bar, or **Help → Report a problem…**).
 - **Problem:** Save says the file has changed, but you didn't change it. **Why:** another window of the app, a sync (OneDrive, Dropbox) or another program wrote to it after you opened or saved it here. **Fix:** choose **Save as…** with a new name, open the other version beside it, and keep what you need from each (copying between [tabs](working-on-several-projects.md#copying-between-projects) works).
 - **Tip:** save often, and use Save As with a number (crate-01.avtl, crate-02.avtl) before big changes, so you can always go back.
 - **Problem:** "Couldn't open … it was saved by a newer version of the app". **Why:** the project was saved by a newer version, in a format this version doesn't know yet. **Fix:** update the app.
@@ -98,7 +107,7 @@ On macOS, use `Cmd` instead of `Ctrl`.
   Projects open in every newer version, but once saved by a newer version they may not open in an older one: this version saves in format 115, which holds your painting, materials and scripts too, and each object's own smoothing, mirrors that belong to the object, [booleans](booleans.md), [curves](curves.md), improved [bevels](bevel.md), [modifiers](modifiers.md), and the [Subdivide](subdivide.md) modifier with its creases.
 
   (Newer versions always open projects from older ones. Projects with extrudes, insets, bevels, loop cuts, slits, pipe bends, Connect, Bridge, Weld, clean-up edits, hard and soft edges, instances, slides, symmetry or spirals need a version from October 2026 on.)
-- **Problem:** "Couldn't open … the file is damaged". **Why:** the file was cut short or changed by something else (an interrupted copy, a sync tool). **Fix:** open the backup: rename `name.avtl.bak` so it ends in `.avtl`, and open that.
+- **Problem:** the bar says that a project "is damaged and can't be opened". **Why:** the file was cut short or changed by something else (a power cut, an interrupted copy, a sync tool). **Fix:** press **Open the save before**. It opens the project as it was at the save before the last, and the bar says how old that is. Nothing is written until you save it. If there is no such save, look in the folder of the [backup copies](autosave.md).
 - **Problem:** "Couldn't open … it holds more than the app can open" (or too many objects, edits or polygons). **Why:** the app sets limits on what a project may ask of your computer, so a damaged file, or one made to cause trouble, can't freeze it or use up its memory. The limits are far above anything you can make in the app: up to 100,000 objects, a million recorded edits, and about 30 million polygons in all. **Fix:** if it's your own project, open the backup (`name.avtl.bak`). If someone sent it, ask them to send it again; the copy may have been damaged on the way.
 - **Problem:** the app crashed, or the power went, before you saved. **Fix:** start the app again: it offers the backup copies it saved in the background ([Backup copies and crash recovery](autosave.md)).
 - **Problem:** "Couldn't open … it isn't a project file". **Why:** the file isn't one of this app's projects. **Fix:** to bring in a model from elsewhere, use **File → Import…** ([Export and import](export-and-import.md)).

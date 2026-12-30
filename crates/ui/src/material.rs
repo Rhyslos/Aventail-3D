@@ -247,6 +247,9 @@ pub(crate) struct MaterialEditor {
     /// Graphs kept in your library, with the app's settings (decision
     /// 0292): in the library browser in every project.
     pub(crate) library_graphs: Vec<Arc<library::LibraryGraph>>,
+    /// What was just taken out of your library, with its place: the status
+    /// bar offers it back (decision 0368).
+    pub(crate) taken_out: Option<(usize, library::Kept)>,
     /// The library browser.
     pub(crate) browser: library::Browser,
     /// Asked this frame: a pack to write, or a file to bring into your

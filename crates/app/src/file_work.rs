@@ -1,5 +1,7 @@
 //! Saving and exporting on another thread ([decision 0163](../../../docs/decisions/0163-saving-and-exporting-in-the-background.md)),
-//! as backup copies already are ([`crate::backups`]). The work gets a copy
+//! as backup copies already are ([`crate::backups`]). The status bar says how
+//! far it is, and an export can be stopped, leaving no file half written
+//! ([decision 0368](../../../docs/decisions/0368-nothing-lost.md)). The work gets a copy
 //! of the document (quick: shapes are shared, and what the scene has
 //! worked out comes along), so the window keeps drawing and the user can
 //! keep working; changes made meanwhile simply aren't in that save. One
@@ -8,8 +10,8 @@
 
 use crate::project::{self, SaveOutcome};
 use std::path::PathBuf;
-use std::thread::JoinHandle;
-use ui::{ExportRequest, FileWork, KitRequest, TargetRequest, Workbench};
+use std::time::Duration;
+use ui::{ExportRequest, FileWork, KitRequest, TargetRequest, Task, Workbench};
 
 /// What a piece of file work came to, for the workbench.
 enum Done {
@@ -25,7 +27,12 @@ enum Done {
         result: Result<fileio::export::ExportSummary, project::ExportFailed>,
     },
     ToGame(ui::TargetOutcome),
-    Kit(ui::KitOutcome),
+    Kit {
+        outcome: ui::KitOutcome,
+        /// How many pieces were asked for: fewer come out of an export that
+        /// was stopped.
+        asked: usize,
+    },
 }
 
 impl Done {
@@ -35,7 +42,27 @@ impl Done {
             Self::Saved { outcome, .. } => outcome.result.is_ok(),
             Self::Exported { result, .. } => result.is_ok(),
             Self::ToGame(outcome) => outcome.is_ok(),
-            Self::Kit(outcome) => outcome.is_ok(),
+            Self::Kit { outcome, .. } => outcome.is_ok(),
+        }
+    }
+
+    /// Whether everything asked for is there, though it was asked to stop:
+    /// it was done by then.
+    fn is_whole(&self) -> bool {
+        match self {
+            Self::Kit { outcome, asked } => outcome.as_ref().is_ok_and(|p| p.len() == *asked),
+            other => other.worked(),
+        }
+    }
+
+    /// How many pieces of a kit were written.
+    fn pieces(&self) -> usize {
+        match self {
+            Self::Kit {
+                outcome: Ok(pieces),
+                ..
+            } => pieces.iter().filter(|(_, written)| written.is_ok()).count(),
+            _ => 0,
         }
     }
 
@@ -53,7 +80,7 @@ impl Done {
                 result,
             } => project::report_exported(workbench, &request, path, result),
             Self::ToGame(outcome) => workbench.target_exported(outcome),
-            Self::Kit(outcome) => workbench.kit_exported(outcome),
+            Self::Kit { outcome, .. } => workbench.kit_exported(outcome),
         }
     }
 }
@@ -74,7 +101,7 @@ pub enum AfterWork {
 /// The save or export under way, if any.
 #[derive(Default)]
 pub struct FileJobs {
-    running: Option<JoinHandle<Done>>,
+    running: Option<Task<Done>>,
     after: AfterWork,
 }
 
@@ -103,7 +130,7 @@ impl FileJobs {
             return;
         }
         workbench.file_work_started(work);
-        self.running = Some(std::thread::spawn(job));
+        self.running = Some(Task::start(job));
     }
 
     /// Saves the workbench's document to `path` on another thread (and
@@ -163,8 +190,9 @@ impl FileJobs {
         folder: PathBuf,
     ) {
         let document = copy_of(workbench);
-        self.start(workbench, FileWork::ExportingKit, move || {
-            Done::Kit(project::kit_work(&document, &request, &folder))
+        self.start(workbench, FileWork::ExportingKit, move || Done::Kit {
+            outcome: project::kit_work(&document, &request, &folder),
+            asked: request.pieces.len(),
         });
     }
 
@@ -182,39 +210,56 @@ impl FileJobs {
     /// Reports finished work to the workbench, and says what the window
     /// does now. Called every frame.
     pub fn update(&mut self, workbench: &mut Workbench) -> AfterWork {
-        if !self.running.as_ref().is_some_and(JoinHandle::is_finished) {
+        let Some(task) = &self.running else {
             return AfterWork::Stay;
+        };
+        if workbench.export_stop_asked() {
+            task.watch().stop();
         }
+        let Some(done) = task.finished(Duration::ZERO) else {
+            workbench.file_work_at(task.watch().share(), task.watch().doing());
+            return AfterWork::Stay;
+        };
+        let stopped = task.watch().stopped();
+        self.running = None;
         let after = std::mem::take(&mut self.after);
-        match self.running.take().map(JoinHandle::join) {
-            Some(Ok(done)) => {
+        match done {
+            // Whatever it had written whole by the time it stopped stays.
+            Ok(done) if stopped && !done.is_whole() => {
+                workbench.export_stopped(done.pieces());
+                AfterWork::Stay
+            }
+            Ok(done) => {
                 let worked = done.worked();
                 done.report(workbench);
                 if worked { after } else { AfterWork::Stay }
             }
-            Some(Err(_)) => {
-                stopped(workbench);
+            Err(why) => {
+                gone_wrong(workbench, &why);
                 AfterWork::Stay
             }
-            None => AfterWork::Stay,
         }
     }
 
     /// Waits for the work under way, if any, and reports it: the app is
     /// closing.
     pub fn finish(&mut self, workbench: &mut Workbench) {
-        if let Some(handle) = self.running.take() {
-            match handle.join() {
-                Ok(done) => done.report(workbench),
-                Err(_) => stopped(workbench),
+        let Some(task) = self.running.take() else {
+            return;
+        };
+        loop {
+            match task.finished(Duration::from_secs(60)) {
+                None => {}
+                Some(Ok(done)) => return done.report(workbench),
+                Some(Err(why)) => return gone_wrong(workbench, &why),
             }
         }
     }
 }
 
-/// The work stopped unexpectedly (a crash on its thread): says so.
-fn stopped(workbench: &mut Workbench) {
-    let why = words::tr("it stopped unexpectedly");
+/// The work stopped unexpectedly (a fault on its thread, which says `why`):
+/// says so.
+fn gone_wrong(workbench: &mut Workbench, why: &str) {
     match workbench.file_work() {
         Some(FileWork::Saving(_)) => workbench.save_failed(why),
         Some(FileWork::Exporting(_)) => workbench.export_failed(why),
@@ -303,8 +348,8 @@ mod tests {
         let revision = workbench.document().revision();
         jobs.save(&mut workbench, path.clone());
         // Reported as saved at the revision it copied, after a change.
-        let handle = jobs.running.take().unwrap();
-        let done = handle.join().ok().unwrap();
+        let task = jobs.running.take().unwrap();
+        let done = task.finished(Duration::from_secs(60)).unwrap().unwrap();
         a_change(&mut workbench);
         assert!(workbench.document().revision() > revision);
         done.report(&mut workbench);
@@ -333,6 +378,77 @@ mod tests {
         assert!(workbench.has_unsaved_changes());
         assert!(workbench.note().unwrap().starts_with("Couldn't save"));
         assert_eq!(workbench.file_work(), None);
+    }
+
+    #[test]
+    fn a_failed_save_says_what_is_wrong_in_the_bar() {
+        // A folder in the way of the file: nothing can be written there, on
+        // any system and for any user.
+        let folder = folder("save-refused");
+        let path = folder.join("crate.avtl");
+        std::fs::create_dir_all(path.join("in the way")).unwrap();
+        let mut workbench = workbench_with_a_cube();
+        let mut jobs = FileJobs::default();
+        a_change(&mut workbench);
+        jobs.save(&mut workbench, path.clone());
+        wait(&mut jobs, &mut workbench);
+        assert!(workbench.has_news() && workbench.has_unsaved_changes());
+        // Out of the way, trying again works, and the bar goes.
+        std::fs::remove_dir_all(&path).unwrap();
+        jobs.save(&mut workbench, path.clone());
+        wait(&mut jobs, &mut workbench);
+        assert!(!workbench.has_news() && !workbench.has_unsaved_changes());
+        let names = std::fs::read_dir(&folder).unwrap().count();
+        assert_eq!(names, 1, "no temporary file is left");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_stopped_export_leaves_what_was_there() {
+        let folder = folder("export-stopped");
+        let path = folder.join("crate.glb");
+        std::fs::write(&path, b"the one before").unwrap();
+        let mut workbench = workbench_with_a_cube();
+        let request = Box::new(ExportRequest {
+            preset: None,
+            format: fileio::export::ExportFormat::Glb,
+            options: fileio::export::ExportOptions::default(),
+            path: Some(path.clone()),
+            suggested_name: "crate.glb".into(),
+        });
+        // Stopped before its thread has got anywhere: it waits for the word.
+        let mut jobs = FileJobs::default();
+        let document = copy_of(&workbench);
+        let to = path.clone();
+        let asked = request.clone();
+        jobs.start(
+            &mut workbench,
+            FileWork::Exporting(path.clone()),
+            move || {
+                while !mesh::watch::stopped() {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                let result = project::export_work(&document, &asked, &to);
+                Done::Exported {
+                    request: asked,
+                    path: to,
+                    result,
+                }
+            },
+        );
+        assert_eq!(jobs.update(&mut workbench), AfterWork::Stay);
+        workbench.stop_file_work();
+        assert_eq!(wait(&mut jobs, &mut workbench), AfterWork::Stay);
+        let note = workbench.note().unwrap();
+        assert!(note.ends_with("Stopped: nothing was written."), "{note}");
+        assert_eq!(std::fs::read(&path).unwrap(), b"the one before");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+        // Asked to stop, a save goes on: it has no Stop.
+        jobs.save(&mut workbench, folder.join("crate.avtl"));
+        workbench.stop_file_work();
+        wait(&mut jobs, &mut workbench);
+        assert!(folder.join("crate.avtl").exists());
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

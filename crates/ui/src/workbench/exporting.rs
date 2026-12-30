@@ -315,7 +315,7 @@ fn counted_pieces(n: usize) -> String {
     if n == 1 {
         tr("1 piece").to_string()
     } else {
-        crate::trf!("{} pieces", n)
+        crate::trf!("{} {piece|pieces}", n)
     }
 }
 
@@ -325,7 +325,7 @@ pub(crate) fn target_note(outcome: &TargetOutcome) -> String {
         Ok((path, summary)) => {
             let place = path.parent().map(file_name).unwrap_or_default();
             crate::trf!(
-                "Exported {} ({} triangles) into {}.",
+                "Exported {} ({} {triangle|triangles}) into {}.",
                 file_name(path),
                 summary.triangles,
                 place
@@ -865,7 +865,7 @@ impl Workbench {
         };
         let objects = match summary.objects {
             1 => tr("1 object").to_string(),
-            n => crate::trf!("{} objects", n),
+            n => crate::trf!("{} {object|objects}", n),
         };
         let made_for = request
             .preset
@@ -873,10 +873,10 @@ impl Workbench {
             .unwrap_or_default();
         let materials = match summary.materials {
             0 | 1 => String::new(),
-            n => crate::trf!(", {} materials", n),
+            n => crate::trf!(", {} {material|materials}", n),
         };
         self.note = Some(crate::trf!(
-            "Exported {}{} ({} triangles{}) to {}. File → Export again \
+            "Exported {}{} ({} {triangle|triangles}{}) to {}. File → Export again \
              repeats it.",
             objects,
             made_for,
@@ -934,7 +934,7 @@ impl Workbench {
             Ok(()) => {
                 let objects = match count {
                     1 => tr("1 object").to_string(),
-                    n => crate::trf!("{} objects", n),
+                    n => crate::trf!("{} {object|objects}", n),
                 };
                 let mut note = crate::trf!("Imported {} from {}.", objects, file_name(path));
                 let left_out = import.skipped_polygons;

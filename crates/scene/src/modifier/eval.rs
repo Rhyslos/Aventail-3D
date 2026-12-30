@@ -314,7 +314,7 @@ impl StackJob {
                 .polygons_made(&input, self.purpose, &planned.sources, true);
             let room = crate::room::hold(making).map_err(|most| {
                 words::trf!(
-                    "the result would have about {} polygons, and there is only memory free for \
+                    "the result would have about {} {polygon|polygons}, and there is only memory free for \
                      about {}: lower its counts, or start from a simpler shape",
                     making,
                     most

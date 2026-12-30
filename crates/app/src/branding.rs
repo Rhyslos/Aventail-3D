@@ -40,6 +40,11 @@ pub const RELEASES_URL: &str = "https://github.com/Rhyslos/Aventail-3D/releases"
 /// GitHub's description of the Releases page's latest release.
 pub const RELEASES_API: &str = "https://api.github.com/repos/Rhyslos/Aventail-3D/releases/latest";
 
+/// Where problems are written down (Help → Report a problem…): a new issue
+/// from the bug report's form.
+pub const REPORT_URL: &str =
+    "https://github.com/Rhyslos/Aventail-3D/issues/new?template=bug_report.md";
+
 #[cfg(test)]
 mod tests {
     use super::*;

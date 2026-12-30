@@ -96,7 +96,7 @@ impl AttributesPanel {
                 ui.label(match chosen.len() {
                     0 => tr("none").to_string(),
                     1 => tr("1 point").to_string(),
-                    n => crate::trf!("{} points", n),
+                    n => crate::trf!("{} {point|points}", n),
                 });
                 ui.end_row();
                 self.handle_type_row(ui, &curve, &chosen);

@@ -98,3 +98,72 @@ fn a_deleted_alpha_comes_back_with_its_file() {
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn graphs_and_boxes_of_the_library_come_back_where_they_were() {
+    use crate::material::library::Kept;
+    let mut harness = harness();
+    let w = bench(&mut harness);
+    for name in ["Stone", "Wood", "Moss"] {
+        let graph = matgraph::Graph::new(name);
+        let own = Vec::new();
+        let file = fileio::graph_file::GraphFile { graph, own };
+        w.material.keep_graph(file).unwrap();
+    }
+    let names = |w: &Workbench| -> Vec<String> {
+        let all = w.material.library_graphs.iter();
+        all.map(|g| g.name().to_string()).collect()
+    };
+    let before = w.graph_library();
+    let wood = crate::material::library::ItemId::LibraryGraph("Wood".into());
+    let mut document = w.document.clone();
+    let mut note = None;
+    w.material.remove_item(&mut document, &wood, &mut note);
+    assert_eq!(names(w), ["Stone", "Moss"]);
+    harness.run();
+    harness.get_by_label("Bring back Wood").click();
+    harness.run();
+    let w = bench(&mut harness);
+    assert_eq!(w.graph_library(), before);
+    // One kept under its name since isn't replaced without a word.
+    w.material.remove_item(&mut document, &wood, &mut note);
+    let (at, kept) = w.material.taken_out.take().unwrap();
+    let Kept::Graph(graph) = kept.clone() else {
+        panic!("a graph")
+    };
+    w.material.keep_graph(graph.file.clone()).unwrap();
+    w.deleted_for_now(TakenOut::Library(at, kept));
+    w.bring_back();
+    assert!(w.note().unwrap().contains("one of that name again"));
+    assert!(w.last_deleted.is_some(), "still held");
+    assert_eq!(names(w).len(), 3);
+}
+
+#[test]
+fn a_box_taken_out_on_the_shelf_comes_back() {
+    let own = matgraph::OwnBox {
+        id: "own:1".into(),
+        name: "Rust".into(),
+        about: String::new(),
+        picture: None,
+        inner: Arc::new(matgraph::Graph::new("Rust")),
+        inputs: Vec::new(),
+        outputs: Vec::new(),
+        sliders: Vec::new(),
+        tags: Vec::new(),
+    };
+    let main = Arc::new(own);
+    let file = fileio::own_box_file::BoxFile {
+        main: Arc::clone(&main),
+        boxes: vec![main],
+    };
+    let mut harness = harness();
+    let w = bench(&mut harness);
+    w.material.library = vec![file.clone()];
+    assert_eq!(w.material.take_box_out(0), "Rust");
+    assert!(w.material.library.is_empty());
+    harness.run();
+    harness.get_by_label("Bring back Rust").click();
+    harness.run();
+    assert_eq!(bench(&mut harness).material.library, [file]);
+}

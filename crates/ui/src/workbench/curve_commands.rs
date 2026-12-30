@@ -271,7 +271,7 @@ impl Workbench {
             }
         }
         self.note = Some(crate::trf!(
-            "Curve split: {} curves now, each with the same settings. Ctrl + Z takes it back.",
+            "Curve split: {} {curve|curves} now, each with the same settings. Ctrl + Z takes it back.",
             pieces.len()
         ));
     }

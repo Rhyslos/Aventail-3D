@@ -170,7 +170,7 @@ impl GraphEdit {
         match self {
             Self::AddBox { .. } => tr("Add a box").to_string(),
             Self::RemoveBoxes(ids) if ids.len() == 1 => tr("Remove a box").to_string(),
-            Self::RemoveBoxes(ids) => trf!("Remove {} boxes", ids.len()),
+            Self::RemoveBoxes(ids) => trf!("Remove {} {box|boxes}", ids.len()),
             Self::DissolveBox(_) => tr("Remove a box, keeping its wire").to_string(),
             Self::MoveBoxes { .. } => tr("Move boxes").to_string(),
             Self::SetSetting { .. } => tr("Change a box's setting").to_string(),

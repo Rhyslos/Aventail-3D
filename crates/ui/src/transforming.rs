@@ -284,7 +284,7 @@ pub(crate) struct PointsStart {
 /// by [`follows`].
 const ONE_POINT_DRAG: &str = crate::text!("{} {} point");
 /// A drag of more than one point's undo label; see [`ONE_POINT_DRAG`].
-const POINTS_DRAG: &str = crate::text!("{} {} points");
+const POINTS_DRAG: &str = crate::text!("{} {} {point|points}");
 
 /// Whether `label` is a drag of points moved, turned or scaled: the label
 /// [`Target::label`] gives them, with any count, in the language in use.
@@ -844,7 +844,7 @@ impl Target {
         match &self.targets {
             Targets::Objects(starts) => match (starts.as_slice(), self.pivots) {
                 ([one], false) => crate::trf!("{} {}", verb, one.name),
-                (many, false) => crate::trf!("{} {} objects", verb, many.len()),
+                (many, false) => crate::trf!("{} {} {object|objects}", verb, many.len()),
                 ([one], true) => crate::trf!("{} {}'s pivot", verb, one.name),
                 (many, true) => crate::trf!("{} {} pivots", verb, many.len()),
             },

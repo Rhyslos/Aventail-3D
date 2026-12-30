@@ -120,7 +120,7 @@ pub use viewport::{
 };
 pub use workbench::{
     AppInfo, DISCARD_SHORTCUT, DOUBLE_CLICK_SECONDS, ExportChoice, ExportRequest, ExportSettings,
-    FilePurpose, FileWork, KitOutcome, KitRequest, MODE_KEYS, PresetKind, TargetOutcome,
-    TargetRequest, UpdateOffer, Workbench, WorkbenchAction, navigation_hint,
+    FilePurpose, FileWork, KitOutcome, KitRequest, MODE_KEYS, PresetKind, SaveTrouble,
+    TargetOutcome, TargetRequest, UpdateOffer, Workbench, WorkbenchAction, navigation_hint,
 };
 pub use workbench::{AppRecipe, UnwrapWay, UvSettings};
