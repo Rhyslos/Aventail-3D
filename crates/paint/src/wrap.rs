@@ -15,6 +15,7 @@
 //! corner, or at the rim of an open shape, the shortest way bends at that
 //! corner, and the distance goes round it.
 
+use crate::folds::{Fold, Folds, Over};
 use crate::surface::{PaintSurface, closest_on_triangle};
 use glam::{Mat4, Vec2, Vec3};
 use std::cmp::Ordering;
@@ -78,6 +79,16 @@ impl Laid {
             return Some(b);
         }
         None
+    }
+
+    /// Whether every place in it is reached straight from the dab's middle.
+    pub(crate) fn is_straight(&self) -> bool {
+        self.direct && self.before == 0.0
+    }
+
+    /// Whether every place in it is reached without a bend.
+    pub(crate) fn is_direct(&self) -> bool {
+        self.direct
     }
 
     /// How far `p` (laid out as this triangle is) lies from the dab's
@@ -365,6 +376,7 @@ impl Unfolder {
             self.first = vec![0; triangles.len()];
         }
         let links = surface.links();
+        let folds = surface.folds(model);
         // From beside the shape, triangles are seen past the first one's
         // edges too, from outside.
         let outside = {
@@ -391,7 +403,6 @@ impl Unfolder {
         while let Some(Ahead { out_of, .. }) = self.ahead.pop() {
             let here = self.laid[out_of as usize];
             let triangle = here.triangle as usize;
-            let world = place(triangle);
             for k in 0..3 {
                 if here.entry.is_some_and(|(e, _)| usize::from(e) == k) {
                     continue;
@@ -417,35 +428,22 @@ impl Unfolder {
                 if nearest > reach {
                     continue;
                 }
-                for (beside, edge) in links.beside(triangle, k) {
-                    let other = place(beside);
-                    // The same edge, whichever way round it runs there.
-                    let turned = other[edge].distance_squared(world[k])
-                        > other[edge].distance_squared(world[(k + 1) % 3]);
-                    let (p, q) = if turned { (b, a) } else { (a, b) };
-                    let along = (other[(edge + 1) % 3] - other[edge]).normalize_or_zero();
-                    let to = other[(edge + 2) % 3] - other[edge];
-                    let run = to.dot(along);
-                    let rise = (to - along * run).length();
+                let mut go = |fold: Fold| {
+                    let (beside, edge) = (fold.beside, fold.edge);
+                    let (p, q) = if fold.turned { (b, a) } else { (a, b) };
                     let way = (q - p) / length;
                     // Away from this triangle, on the edge's other side.
                     let out = (b - a).perp() / length * -inside.signum();
                     let mut corners = [Vec2::ZERO; 3];
                     corners[edge] = p;
                     corners[(edge + 1) % 3] = q;
-                    corners[(edge + 2) % 3] = p + way * run + out * rise;
+                    corners[(edge + 2) % 3] = p + way * fold.run + out * fold.rise;
                     let mut next = Laid {
                         triangle: beside as u32,
                         corners,
                         from,
                         before,
-                        entry: Some((
-                            edge as u8,
-                            [
-                                links.bends_at(beside, edge),
-                                links.bends_at(beside, (edge + 1) % 3),
-                            ],
-                        )),
+                        entry: Some((edge as u8, fold.bends)),
                         direct: false,
                         next: 0,
                     };
@@ -453,8 +451,25 @@ impl Unfolder {
                     if self.worth_keeping(&next, reach) {
                         self.keep(next);
                     }
+                };
+                match folds.as_ref().map(|folds| folds.over(triangle, k)) {
+                    Some(Over::Nothing) => {}
+                    Some(Over::One(fold)) => go(fold),
+                    None | Some(Over::Several) => {
+                        let world = place(triangle);
+                        for (beside, edge) in links.beside(triangle, k) {
+                            go(Fold::over(
+                                links,
+                                (&world, k),
+                                (beside, edge, &place(beside)),
+                            ));
+                        }
+                    }
                 }
             }
+        }
+        if folds.is_none() && Folds::worth(self.laid.len(), triangles.len()) {
+            surface.keep_folds(model);
         }
         &self.laid
     }

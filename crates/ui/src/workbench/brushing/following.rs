@@ -49,7 +49,7 @@ impl BrushSession {
         settings.brush.grain = self.record.grain;
         settings.brush.seed = self.record.seed;
         settings.brush.form = self.record.form;
-        settings.brush = (settings.brush).with_foot(self.canvas.tip_picture().as_deref());
+        settings.brush = (settings.brush).with_foot(self.canvases.colour.tip_picture().as_deref());
         settings
     }
 
@@ -87,7 +87,7 @@ impl BrushSession {
             StrokePlace::Flat {
                 zoom, units_per_uv, ..
             } => {
-                let size = self.canvas.image().size() as f32;
+                let size = self.canvases.colour.image().size() as f32;
                 let mut brush = settings.brush;
                 brush.radius = settings.flat_radius(*zoom, *units_per_uv, Some(size)) * zoom;
                 (brush.step(), brush.radius)
@@ -389,7 +389,6 @@ impl Workbench {
             self.stroke_on(at, pressure);
         }
         self.lay_waiting_dab();
-        self.give_stroke();
     }
 
     /// Carries a UV Editor stroke on to `pointer`.
@@ -442,6 +441,7 @@ impl Workbench {
         let settings = self.attributes.brush;
         let heading = self.way_on_screen(&settings.brush);
         if let Some(session) = self.brushing.session.as_mut() {
+            let heading = session.laying.let_go.unwrap_or(heading);
             session.finish(&session.own_settings(settings), false, heading);
         }
     }
@@ -489,8 +489,31 @@ impl Workbench {
     }
 
     /// Lays the dabs that wait and gives the layer to the document, once
-    /// for all a frame brought.
+    /// for all a frame brought, as far as they are there in time
+    /// ([`super::laying`]).
     pub(super) fn give_stroke(&mut self) {
+        self.give(false);
+    }
+
+    /// The same, waiting for all of it.
+    pub(super) fn give_all(&mut self) {
+        self.give(true);
+    }
+
+    fn give(&mut self, all: bool) {
+        // What was away shows first, and what was found meanwhile is laid on
+        // that.
+        if self
+            .brushing
+            .session
+            .as_ref()
+            .is_some_and(BrushSession::is_away)
+        {
+            if !self.canvases_are_there(all) {
+                return;
+            }
+            self.give_what_is_painted();
+        }
         let settings = self.attributes.brush;
         let Some(session) = self.brushing.session.as_mut() else {
             return;
@@ -499,6 +522,17 @@ impl Workbench {
             return;
         }
         session.lay_waiting(&session.own_settings(settings));
+        session.send_off();
+        if self.canvases_are_there(all) {
+            self.give_what_is_painted();
+        }
+    }
+
+    /// Gives the layer as it is painted to the document.
+    fn give_what_is_painted(&mut self) {
+        let Some(session) = self.brushing.session.as_mut() else {
+            return;
+        };
         if session.kind == BrushKind::SeamBlend {
             let away = tr(NO_SEAM_UNDER_BRUSH);
             if !session.seam_under {
@@ -510,8 +544,12 @@ impl Workbench {
         // (A smudge that hasn't gone anywhere hasn't changed anything, nor
         // has a stroke past the paint of a layer whose see-through part is
         // locked.)
-        let unchanged = !session.canvas.has_changed()
-            && session.channels.iter().all(|(_, c, _)| !c.has_changed());
+        let unchanged = !session.canvases.colour.has_changed()
+            && session
+                .canvases
+                .channels
+                .iter()
+                .all(|(_, c, _)| !c.has_changed());
         if unchanged && (session.kind == BrushKind::Smudge || session.record.locked) {
             session.painted = false;
             if session.record.locked {

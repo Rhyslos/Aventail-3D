@@ -21,6 +21,7 @@ use egui_kittest::kittest::Queryable;
 use glam::{Vec2, Vec3};
 use paint::{Image, TextureSet};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// A texture set of `layers` paint layers, `size` pixels across, each
 /// painted over a quarter of its tiles (a different quarter each, so
@@ -56,6 +57,20 @@ fn choose_layer(harness: &mut H, index: usize) {
     step(harness);
 }
 
+/// Goes on until all of a stroke's paint is there (decision 0361), at a
+/// screen's pace: frames without a pause would take the processor from the
+/// paint, as no screen asks of the app.
+fn catch_up(harness: &mut H) {
+    const FRAME: Duration = Duration::from_micros(16_667);
+    while harness.state().workbench.laying_paint() {
+        let begun = Instant::now();
+        step(harness);
+        if harness.state().workbench.laying_paint() {
+            std::thread::sleep(FRAME.saturating_sub(begun.elapsed()));
+        }
+    }
+}
+
 /// A stroke across the cube's front with a brush of `radius` points,
 /// timing its start, each frame of it and its end against `target_ms`.
 fn timed_stroke(
@@ -77,9 +92,12 @@ fn timed_stroke(
         let t = (i + 1) as f32 / 20.0;
         pointer(h, from + (to - from) * t, None, Modifiers::NONE);
     });
+    let let_go = Instant::now();
     report.frames(harness, what[2], targets_ms[2], 1, |h, _| {
         pointer(h, to, Some(false), Modifiers::NONE);
     });
+    catch_up(harness);
+    report.record("Its end is there after", let_go.elapsed(), targets_ms[1]);
     step(harness);
 }
 
@@ -107,9 +125,12 @@ fn timed_following_stroke(
     report.frames(harness, what[1], targets_ms[1], 20 - WAITING, |h, i| {
         pointer(h, along(WAITING + i + 1), None, Modifiers::NONE);
     });
+    let let_go = Instant::now();
     report.frames(harness, what[2], targets_ms[2], 1, |h, _| {
         pointer(h, to, Some(false), Modifiers::NONE);
     });
+    catch_up(harness);
+    report.record("Its end is there after", let_go.elapsed(), targets_ms[1]);
     step(harness);
 }
 
@@ -321,7 +342,7 @@ fn a_layer_is_dragged_among_200_smoothly() {
     let settle = |h: &mut H| {
         step(h);
         while h.state().workbench.drawing.busy() {
-            std::thread::sleep(std::time::Duration::from_millis(20));
+            std::thread::sleep(Duration::from_millis(20));
             step(h);
         }
     };
@@ -455,7 +476,7 @@ fn a_colour_change_shows_at_once_on_a_big_painting() {
     let settle = |h: &mut H| {
         step(h);
         while h.state().workbench.drawing.busy() {
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            std::thread::sleep(Duration::from_millis(5));
             step(h);
         }
     };
@@ -734,6 +755,7 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
     let mut harness = painting();
     let cube = harness.state().workbench.document().scene().walk()[0].0;
     (harness.state_mut().workbench.drawing).mix_as_the_app_does();
+    harness.state_mut().workbench.brushing.trial.as_the_app_does = true;
     {
         let doc = harness.state_mut().workbench.document_mut();
         doc.set_selection([cube]);
@@ -746,17 +768,24 @@ fn picture_tips_and_scatter_keep_up_on_a_big_painting() {
         })
         .unwrap();
     }
-    for _ in 0..40 {
-        step(&mut harness);
-    }
+    // (All mixed before a stroke begins: what is still mixed beside it would
+    // take the processor from its paint.)
+    let settle = |h: &mut H| {
+        for _ in 0..40 {
+            step(h);
+        }
+        while h.state().workbench.drawing.busy() {
+            std::thread::sleep(Duration::from_millis(10));
+            step(h);
+        }
+    };
+    settle(&mut harness);
     let take = |h: &mut H, name: &str, change: &dyn Fn(&mut crate::attributes::BrushSettings)| {
         let settings = &mut h.state_mut().workbench.attributes.brush;
         let preset = built_in().into_iter().find(|b| b.name == name);
         preset.expect("a ready brush").apply(settings);
         change(settings);
-        for _ in 0..40 {
-            step(h);
-        }
+        settle(h);
     };
     take(&mut harness, "Hard round", &|_| {});
     timed_stroke(
@@ -910,7 +939,7 @@ fn lines_and_shapes_follow_the_pointer_on_a_big_painting() {
                 {
                     break;
                 }
-                std::thread::sleep(std::time::Duration::from_millis(10));
+                std::thread::sleep(Duration::from_millis(10));
                 step(h);
             }
             step(h);
@@ -1126,7 +1155,7 @@ fn stencils_decals_and_areas_keep_up_on_a_dense_ball() {
             if !bench.drawing.busy() && !bench.making.behind() && !bench.brushing.preparing.busy() {
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            std::thread::sleep(Duration::from_millis(10));
         }
         step(h);
     };
@@ -1136,22 +1165,43 @@ fn stencils_decals_and_areas_keep_up_on_a_dense_ball() {
     let far = (side - middle).length();
     let at = move |x: f32, y: f32| middle + egui::vec2(x, y) * far;
     // A stroke of 20 frames: its start (4 frames, for brushes that wait for
-    // a way), its frames and its end.
+    // a way), its frames and its end. No frame waits long for the paint, so
+    // how long a person does is timed as well: until the first dab is there,
+    // and until the end is after letting go (decision 0361).
     let stroke = |h: &mut H, report: &mut Report, what: [&'static str; 3], limits: [u64; 3]| {
+        let behind = |h: &H| h.state().workbench.laying_paint();
         pointer(h, at(-0.7, 0.0), None, Modifiers::NONE);
         settle(h);
+        let undone = h.state().workbench.document().undo_steps();
+        let begun = Instant::now();
+        let mut there = None;
         report.frames(h, what[0], limits[0], WAITING, |h, i| {
+            // (Brushes that wait for a way have nothing to show yet.)
+            let painted = h.state().workbench.document().undo_steps() > undone;
+            if painted && !behind(h) && there.is_none() {
+                there = Some(begun.elapsed());
+            }
             let pressed = (i == 0).then_some(true);
             pointer(h, at(-0.7 + 0.07 * i as f32, 0.0), pressed, Modifiers::NONE);
         });
+        let there = there.unwrap_or_else(|| {
+            catch_up(h);
+            begun.elapsed()
+        });
+        report.record("Its first dab is there after", there, limits[0]);
         report.frames(h, what[1], limits[1], 20 - WAITING, |h, i| {
             let x = -0.7 + 0.07 * (i + WAITING) as f32;
             pointer(h, at(x, 0.0), None, Modifiers::NONE);
         });
+        let let_go = Instant::now();
         report.frames(h, what[2], limits[2], 1, |h, _| {
             pointer(h, at(0.7, 0.0), Some(false), Modifiers::NONE);
         });
+        catch_up(h);
+        report.record("Its end is there after", let_go.elapsed(), limits[1]);
         settle(h);
+        let steps = h.state().workbench.document().undo_steps();
+        assert_eq!(steps, undone + 1, "a stroke is one step: {}", what[0]);
     };
     let hard = |h: &mut H, radius: f32| {
         let settings = &mut h.state_mut().workbench.attributes.brush;
@@ -1245,28 +1295,50 @@ fn stencils_decals_and_areas_keep_up_on_a_dense_ball() {
     harness.state_mut().workbench.attributes.projection.through = false;
 
     // A decal over most of the ball, slid about on it.
+    // (Its pixels are made beside what goes on when they take long, so when
+    // it is there is timed as well.)
     let bench = &mut harness.state_mut().workbench;
     bench.attributes.picture_for = PictureFor::Decal;
+    bench.wait_as_the_app_does();
+    let until_made = |h: &mut H, report: &mut Report, begun: Instant| {
+        while h.state().workbench.making.behind() {
+            std::thread::sleep(Duration::from_millis(5));
+            step(h);
+        }
+        report.record("It is there after", begun.elapsed(), 1000);
+    };
+    let begun = Instant::now();
     report.frames(&mut harness, "A decal is laid", 500, 1, |h, _| {
         h.state_mut()
             .workbench
             .set_stencil("squares.png", &picture(1024));
     });
+    until_made(&mut harness, &mut report, begun);
     settle(&mut harness);
+    // (It lies in the middle of the view: pressed beside it, the drag would
+    // be a stroke of the brush.)
+    let on_it = harness.get_by_label(crate::VIEWPORT_LABEL).rect().center();
+    let slid = move |i: usize| {
+        let by = Vec2::from_angle(i as f32 * 0.25) * 0.15 - Vec2::X * 0.15;
+        on_it + egui::vec2(by.x, by.y) * far
+    };
     report.frames(
         &mut harness,
         "Dragged over the ball (each frame)",
         100,
         30,
         |h, i| {
-            let by = Vec2::from_angle(i as f32 * 0.25) * 0.15;
             let pressed = (i == 0).then_some(true);
-            pointer(h, at(by.x, by.y), pressed, Modifiers::NONE);
+            pointer(h, slid(i), pressed, Modifiers::NONE);
         },
     );
+    let held = harness.state().workbench.held_decal().is_some();
+    assert!(held, "the decal is what is dragged");
+    let begun = Instant::now();
     report.frames(&mut harness, "Let go", 500, 1, |h, _| {
-        pointer(h, at(0.1, 0.1), Some(false), Modifiers::NONE);
+        pointer(h, slid(30), Some(false), Modifiers::NONE);
     });
+    until_made(&mut harness, &mut report, begun);
     let doc = harness.state().workbench.document();
     let set = doc.scene().paint().set("Default").unwrap();
     let decals = set.layers.iter().filter(|l| l.decal.is_some()).count();

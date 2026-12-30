@@ -16,6 +16,7 @@ pub mod decal;
 pub mod figure;
 pub mod fill;
 pub mod flat;
+mod folds;
 pub mod follow;
 pub mod form;
 pub mod gradient;

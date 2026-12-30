@@ -4,13 +4,14 @@
 //! when mirroring; and the brush's ring where the paint will land.
 
 use super::super::{Workbench, mirroring};
+use super::laying::{Found, laid_on};
 use super::{BrushSession, Hit, StrokePlace};
 use crate::attributes::{BrushSettings, PaintTool};
 use crate::background::Task;
 use crate::drawing::SceneDrawing;
 use crate::viewport::PaintRing;
 use glam::{Mat4, Vec2, Vec3};
-use paint::{BrushKind, Dab, PaintSurface, Sprout, StrokeCanvas, Target, Turns, View};
+use paint::{BrushKind, Dab, PaintSurface, Sprout, Target, Turns, View};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -283,26 +284,6 @@ impl Rings {
     }
 }
 
-/// Paints `jobs` on a stroke's canvas and on its realism channels'
-/// canvases, each of those with its own value in place of the colour.
-/// Where the dabs land is worked out once for all of them.
-fn paint_all(
-    canvas: &mut StrokeCanvas,
-    channels: &mut [(paint::Channel, StrokeCanvas, [u8; 4])],
-    jobs: &[paint::DabJob<'_>],
-) {
-    let size = canvas.image().size();
-    let ready = paint::ReadyDabs::new(jobs, size);
-    ready.paint(canvas, None);
-    for (_, canvas, value) in channels.iter_mut() {
-        if canvas.image().size() == size {
-            ready.paint(canvas, Some(*value));
-        } else {
-            paint::ReadyDabs::new(jobs, canvas.image().size()).paint(canvas, Some(*value));
-        }
-    }
-}
-
 /// The camera as a stroke is painted through it.
 pub(in crate::workbench) fn view_of(camera: &tools::Camera, size: Vec2) -> View {
     View {
@@ -499,7 +480,7 @@ pub(super) fn surface_dabs(
         return false;
     };
     let inverse = model.inverse();
-    let texture = session.canvas.image().size() as f32;
+    let texture = session.canvases.colour.image().size() as f32;
     let on_texture = settings.brush.alignment == paint::Alignment::Uv;
     let shape = (&**surface, model, &inverse);
     // How far the brush's rim reaches on screen, as at the last place.
@@ -598,7 +579,7 @@ pub(super) fn model_dabs(
         return false;
     };
     let inverse = model.inverse();
-    let texture = session.canvas.image().size() as f32;
+    let texture = session.canvases.colour.image().size() as f32;
     let shape = (&**surface, model, &inverse);
     let mut last = session.scale;
     let still = settings.brush.turns() == Turns::Fixed;
@@ -670,7 +651,7 @@ pub(super) fn end_of(
     let seen = settings.brush.alignment == paint::Alignment::Camera;
     let rim = settings.screen_radius(session.scale.0, session.scale.1)
         * settings.size_pressure.share(pressure);
-    let texture = session.canvas.image().size() as f32;
+    let texture = session.canvases.colour.image().size() as f32;
     let shape = (&**surface, model, &model.inverse());
     let found = under(shape, view_at, texture, (spot, rim), seen)
         .filter(|found| in_sight(*found, depth, view, settings))?;
@@ -721,12 +702,13 @@ pub(super) fn paint_spots(
     settings: &BrushSettings,
     spots: &[(Laid, Sprout)],
 ) {
+    let Some((front, other)) = laid_on(&session.place) else {
+        return;
+    };
     let StrokePlace::Model {
-        slots,
         surface,
         model,
         view,
-        depth,
         mirror,
         ..
     } = &session.place
@@ -743,7 +725,7 @@ pub(super) fn paint_spots(
     let mut brush = settings.brush;
     brush.kind = session.kind;
     // The frame's dabs, painted together after (decision 0188).
-    let mut jobs = Vec::new();
+    let mut dabs = Vec::new();
     session.seam_under = false;
     for (laid, sprout) in spots {
         let Laid {
@@ -765,7 +747,7 @@ pub(super) fn paint_spots(
         brush.radius = radius;
         // The dab, then its reflection on the other side (decision 0187):
         // the reflected ray, seen by the reflected view on the same spot.
-        let mut sides = vec![(found.local, view, &**depth, way, false)];
+        let mut sides = vec![(found.local, view, &front, way, false)];
         if let Some(mirror) = mirror {
             let (o, d) = (
                 mirror.reflect.transform_point3(found.origin),
@@ -779,11 +761,11 @@ pub(super) fn paint_spots(
                     .is_none()
                     .then(|| mirror.reflect.transform_point3(found.local)),
             };
-            if let Some(across) = across {
+            if let (Some(across), Some(other)) = (across, &other) {
                 let way = model.transform_vector3(
                     (mirror.reflect).transform_vector3(inverse.transform_vector3(way)),
                 );
-                sides.push((across, &mirror.view, &*mirror.depth, way, true));
+                sides.push((across, &mirror.view, other, way, true));
             }
         }
         // Both sides have one number, so tips that scatter match.
@@ -791,23 +773,17 @@ pub(super) fn paint_spots(
         session.seed += 1;
         session.gone =
             (session.record).gone_on(session.gone, found.local, radius * per_point / scale);
-        for (local, view, depth, way, mirrored) in sides {
+        for (local, view, on, way, mirrored) in sides {
             let world = model.transform_point3(local);
             // The seams near the dab readied first (decision 0294).
             if session.kind == BrushKind::SeamBlend {
                 session.seam_under |= session
-                    .canvas
+                    .canvases
+                    .colour
                     .reach_seams(local, radius * per_point / scale);
             }
-            let target = Target {
-                surface,
-                slots,
-                model: *model,
-                view,
-                depth: Some(depth),
-            };
-            let job = paint::DabJob {
-                target,
+            dabs.push(Found {
+                on: Arc::clone(on),
                 brush,
                 dab: Dab {
                     screen: spot,
@@ -823,9 +799,7 @@ pub(super) fn paint_spots(
                     gone: session.gone,
                     sprout: *sprout,
                 },
-                laying: paint::Laying::Fine,
-            };
-            jobs.push(job);
+            });
             session.record.dabs.push(paint::DabRecord {
                 at: local,
                 toward: inverse
@@ -840,5 +814,5 @@ pub(super) fn paint_spots(
             });
         }
     }
-    paint_all(&mut session.canvas, &mut session.channels, &jobs);
+    session.lay(dabs);
 }

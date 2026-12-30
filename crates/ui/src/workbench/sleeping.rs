@@ -65,6 +65,7 @@ impl Workbench {
     /// is touched.
     pub(crate) fn sleep(&mut self) -> MemoryFreed {
         let mut freed = MemoryFreed::default();
+        self.end_stroke_let_go();
         freed.cpu += self.drawing.sleep();
         freed.cpu += self.graph_fills.sleep();
         self.seam_blends.cancel();

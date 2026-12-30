@@ -14,6 +14,7 @@
 mod board;
 mod decals;
 mod following;
+mod laying;
 mod lines;
 mod on_the_model;
 mod own_layer;
@@ -110,6 +111,11 @@ pub(super) struct Brushing {
     pub(super) surfaces_for: Option<u64>,
     /// The stroke under way.
     session: Option<BrushSession>,
+    /// How long this frame may still wait for its paint.
+    patience: laying::Patience,
+    /// Where strokes' paint waits, in tests.
+    #[cfg(test)]
+    paint_gate: Option<laying::Gate>,
     /// The UV pieces the last blur, blend or smudge painted on, and the
     /// shapes they are of ([`Self::pieces_of`]).
     pub(super) pieces: Option<KeptPieces>,
@@ -271,7 +277,11 @@ struct BrushSession {
     material: String,
     /// The layer it paints on.
     own: own_layer::OwnLayer,
-    canvas: StrokeCanvas,
+    /// Its picture as the stroke goes, and those of the realism channels
+    /// painted with the colour (decision 0207).
+    canvases: laying::Canvases,
+    /// Its dabs on their way there.
+    laying: laying::Laying,
     /// Where it is painted: on the model in a 3D view, or flat in the UV
     /// Editor.
     place: StrokePlace,
@@ -344,9 +354,6 @@ struct BrushSession {
     /// The triangles the polygon fill tool has filled in this drag, by
     /// shape (decision 0182).
     filled: std::collections::HashSet<(usize, usize)>,
-    /// The realism channels painted with the colour (decision 0207): each
-    /// channel's image on the layer as the stroke goes, and its value.
-    channels: Vec<(paint::Channel, StrokeCanvas, [u8; 4])>,
     /// Whether the seam blend brush's dabs this frame found a seam under
     /// them (decision 0294).
     seam_under: bool,
@@ -767,10 +774,7 @@ impl Workbench {
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_stroke(p.at),
                 BrushEvent::End => {
-                    self.catch_up();
-                    if let Some(session) = self.end_stroke() {
-                        self.note_end(&session);
-                    }
+                    self.let_go_of_stroke();
                     self.brushing.picked_press = false;
                     self.brushing.entering = false;
                     self.brushing.hand = None;
@@ -830,10 +834,7 @@ impl Workbench {
                 BrushEvent::Move(_) if self.brushing.picked_press => {}
                 BrushEvent::Move(p) => self.continue_flat_stroke(p),
                 BrushEvent::End => {
-                    self.catch_up();
-                    if let Some(session) = self.end_stroke() {
-                        self.note_end(&session);
-                    }
+                    self.let_go_of_stroke();
                     self.brushing.picked_press = false;
                     self.brushing.entering = false;
                     self.brushing.hand = None;
@@ -850,6 +851,7 @@ impl Workbench {
         // All of a frame's dabs are laid together, and given to the
         // document once.
         self.give_stroke();
+        self.end_if_there();
         self.send_vertex_stroke();
     }
 
@@ -1131,12 +1133,23 @@ impl Workbench {
             .unwrap_or_default()
     }
 
-    /// Ends the stroke under way, if any: its record joins the layer's
-    /// strokes (decision 0179), in the stroke's own undo step. Returns
-    /// the ended stroke.
-    fn end_stroke(&mut self) -> Option<BrushSession> {
+    /// Ends the stroke under way, if any, waiting for its paint: its record
+    /// joins the layer's strokes (decision 0179), in the stroke's own undo
+    /// step.
+    fn end_stroke(&mut self) {
+        let Some(session) = self.end_what_is_painted() else {
+            return;
+        };
+        if session.laying.let_go.is_some() {
+            self.note_end(&session);
+        }
+    }
+
+    /// [`Self::end_stroke`]; the ended stroke.
+    fn end_what_is_painted(&mut self) -> Option<BrushSession> {
+        self.give_all();
         self.finish_growing();
-        self.give_stroke();
+        self.give_all();
         let mut session = self.brushing.session.take()?;
         if !session.painted {
             return Some(session);
@@ -1193,11 +1206,11 @@ impl Workbench {
                     .brushing
                     .session
                     .as_ref()
-                    .map(|s| s.canvas.image().size())
+                    .map(|s| s.canvases.colour.image().size())
             {
                 let shape = self.seam_brush_shape(id, &of, &surface, &slots, size);
                 if let Some(session) = self.brushing.session.as_mut() {
-                    session.canvas.set_seams(shape);
+                    session.canvases.colour.set_seams(shape);
                 }
             }
             self.note_colour_used();
@@ -1583,6 +1596,10 @@ impl Workbench {
         self.attributes.colour.before = [r, g, b];
         self.brushing.strokes += 1;
         session.key = STROKE_KEYS | self.brushing.strokes;
+        // (The seam brush readies the seams under each dab on the canvas.)
+        session.laying.apart = session.kind != BrushKind::SeamBlend;
+        #[cfg(test)]
+        session.laying.wait_at(self.brushing.paint_gate.as_ref());
         self.brushing.session = Some(session);
     }
 
@@ -1801,7 +1818,11 @@ impl Workbench {
         let session = BrushSession {
             material,
             own,
-            canvas,
+            canvases: laying::Canvases {
+                colour: canvas,
+                channels,
+            },
+            laying: Default::default(),
             place,
             last: at,
             since: None,
@@ -1829,7 +1850,6 @@ impl Workbench {
             ended: false,
             to_give: false,
             angle: 0.0,
-            channels,
             seam_under: false,
         };
         Ok((session, set))
@@ -1878,7 +1898,7 @@ fn lay_flat(
         return;
     };
     // The brush's radius in texture widths.
-    let size = session.canvas.image().size() as f32;
+    let size = session.canvases.colour.image().size() as f32;
     let radius = settings.flat_radius(*zoom, *units_per_uv, Some(size));
     let mut brush = settings.brush;
     brush.kind = session.kind;
@@ -1925,9 +1945,9 @@ fn lay_flat(
                     paint::flat::paint_flat_dab(canvas, surface, slots, brush, &dab);
                 }
             };
-            lay(&mut session.canvas, &brush);
+            lay(&mut session.canvases.colour, &brush);
             // The realism channels too (decision 0207).
-            for (_, canvas, value) in &mut session.channels {
+            for (_, canvas, value) in &mut session.canvases.channels {
                 let mut brush = brush;
                 brush.color = *value;
                 lay(canvas, &brush);
@@ -2011,8 +2031,8 @@ fn fill_at(session: &mut BrushSession, settings: &BrushSettings, at: Vec2) -> bo
             continue;
         }
         let area = paint::fill::fill_area(&surface, triangle, settings.fill_area(), &slots);
-        paint::fill::fill_triangles(&mut session.canvas, &surface, &area, &brush);
-        for (_, canvas, value) in &mut session.channels {
+        paint::fill::fill_triangles(&mut session.canvases.colour, &surface, &area, &brush);
+        for (_, canvas, value) in &mut session.canvases.channels {
             let mut brush = brush;
             brush.color = *value;
             paint::fill::fill_triangles(canvas, &surface, &area, &brush);

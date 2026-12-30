@@ -520,7 +520,7 @@ fn many_threads_give_what_one_does() {
         let mut canvas = StrokeCanvas::new(Image::new(2048).unwrap());
         canvas.set_laying(Laying::Fine, 4);
         canvas.set_tip(Some(leaf()));
-        crate::stroke::ReadyDabs::on(&jobs, 2048, cores).paint(&mut canvas, None);
+        crate::stroke::ReadyDabs::on(&jobs, 2048, (cores, &[])).paint(&mut canvas, None);
         canvas.image().clone()
     };
     assert!(on(1) == on(5));

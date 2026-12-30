@@ -411,8 +411,8 @@ fn fill(session: &mut BrushSession, settings: &BrushSettings, figure: &Figure) {
     };
     let lay = |session: &mut BrushSession, on: &FigureOn<'_>, figure: &Figure| {
         let ready = (&figure.ready(), figure.bounds());
-        paint_figure(&mut session.canvas, on, ready, &brush, brush.color);
-        for (_, canvas, value) in &mut session.channels {
+        paint_figure(&mut session.canvases.colour, on, ready, &brush, brush.color);
+        for (_, canvas, value) in &mut session.canvases.channels {
             paint_figure(canvas, on, ready, &brush, *value);
         }
     };
@@ -467,8 +467,9 @@ fn fill(session: &mut BrushSession, settings: &BrushSettings, figure: &Figure) {
             }
         }
     }
-    session.painted |= session.canvas.has_changed()
+    session.painted |= session.canvases.colour.has_changed()
         || session
+            .canvases
             .channels
             .iter()
             .any(|(_, canvas, _)| canvas.has_changed());
@@ -528,8 +529,8 @@ fn draw_round(
 impl BrushSession {
     /// Goes on with another record on top of what is painted, in `color`.
     fn next_record(&mut self, color: [u8; 4]) {
-        self.canvas.go_on_from_here();
-        for (_, canvas, _) in &mut self.channels {
+        self.canvases.colour.go_on_from_here();
+        for (_, canvas, _) in &mut self.canvases.channels {
             canvas.go_on_from_here();
         }
         let mut next = self.record.clone();
@@ -539,8 +540,8 @@ impl BrushSession {
         self.finished
             .push(std::mem::replace(&mut self.record, next));
         let seed = self.record.seed;
-        self.canvas.set_laying(paint::Laying::Fine, seed);
-        for (_, canvas, _) in &mut self.channels {
+        self.canvases.colour.set_laying(paint::Laying::Fine, seed);
+        for (_, canvas, _) in &mut self.canvases.channels {
             canvas.set_laying(paint::Laying::Fine, seed);
         }
     }
@@ -1154,7 +1155,7 @@ impl Workbench {
             (decal, sketch) => decal.or(sketch),
         });
         self.uv_editor.set_sketch(sketch);
-        if self.brushing.ring.busy() | self.brushing.trial.busy() {
+        if self.brushing.ring.busy() | self.brushing.trial.busy() | self.laying_paint() {
             ui.ctx().request_repaint();
         }
     }

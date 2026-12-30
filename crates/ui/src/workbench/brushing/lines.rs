@@ -193,7 +193,7 @@ impl BrushSession {
             StrokePlace::Flat {
                 zoom, units_per_uv, ..
             } => {
-                let size = self.canvas.image().size() as f32;
+                let size = self.canvases.colour.image().size() as f32;
                 let mut brush = settings.brush;
                 brush.radius = settings.flat_radius(*zoom, *units_per_uv, Some(size)) * zoom;
                 let mut at = self.last;
@@ -234,8 +234,9 @@ impl BrushSession {
 
     /// The same with nothing painted yet.
     fn begin_again(&mut self) {
-        self.canvas.begin_again();
-        for (_, canvas, _) in &mut self.channels {
+        self.drop_what_is_coming();
+        self.canvases.colour.begin_again();
+        for (_, canvas, _) in &mut self.canvases.channels {
             canvas.begin_again();
         }
         self.record.dabs.clear();

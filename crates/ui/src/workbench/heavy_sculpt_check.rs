@@ -80,6 +80,13 @@ fn heavy_sculpt_check() {
             workbench.add_test_shape(polygons);
         },
     );
+    // (They are made on a thread as the app starts, long before anyone can
+    // press Sculpt; here the first press comes at once.)
+    report.once(
+        "The ready brush pictures, made as the app starts",
+        2_000,
+        || sculpt::alpha::Made::ALL.map(sculpt::alpha::made),
+    );
     let mut harness = harness_for(workbench);
     harness.run();
     let id = harness.state().workbench.document().selection()[0];

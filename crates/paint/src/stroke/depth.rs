@@ -247,6 +247,25 @@ impl DepthMap {
         (placed, shows, deepest)
     }
 
+    /// Whether [`Self::visible`] holds everywhere from `lo` to `hi` on screen
+    /// up to `distance` away. No for a box of many spots: it is asked of
+    /// small ones.
+    pub(super) fn sees_all(&self, (lo, hi): (Vec2, Vec2), distance: f32) -> bool {
+        let spots = |p: Vec2| ((p + self.room) * self.scale).floor();
+        let (lo, hi) = (spots(lo), spots(hi));
+        let size = Vec2::new(self.width as f32, self.height as f32);
+        let on_it = lo.cmpge(Vec2::ZERO).all() && hi.cmplt(size).all();
+        if !on_it || (hi - lo).max_element() > 40.0 || distance.is_nan() {
+            return false;
+        }
+        let slack = self.spot.0 * distance.abs() + self.spot.1;
+        let (from, to) = (lo.x as usize, hi.x as usize);
+        (lo.y as usize..=hi.y as usize).all(|y| {
+            let row = &self.farthest[y * self.width + from..=y * self.width + to];
+            row.iter().all(|far| distance <= *far + slack)
+        })
+    }
+
     /// A triangle's corners on the map with their distances; `None` when
     /// one is behind the camera.
     fn corners(&self, view: &View, world: [Vec3; 3]) -> Option<[(Vec2, f32); 3]> {

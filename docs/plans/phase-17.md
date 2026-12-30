@@ -464,7 +464,7 @@ The daily heavy-mesh check on GitHub's runner (`.github/workflows/heavy.yml`, no
 
 ## Findings for the sculpting overhaul
 
-From the heavy-mesh check at the end of the painter's overhaul (28 December 2026; three million polygons, two processor cores). Not mended there, and the causes weren't looked for.
+From the heavy-mesh check at the end of the painter's overhaul (28 December 2026; three million polygons, two processor cores). The causes weren't looked for there; the first was found and mended since.
 
 | Step | Whole check | Run again alone | Limit |
 |---|---|---|---|
@@ -472,4 +472,4 @@ From the heavy-mesh check at the end of the painter's overhaul (28 December 2026
 | Start a symmetric stroke | 64.9 ms | 63.2 ms | 60 ms |
 | Symmetric stroke, the slowest frame | 34.5 ms | 42.1 ms | 33 ms |
 
-Entering Sculpt mode took 29 to 37 ms in earlier runs on GitHub's machine, so either something made it slower since or the machines differ that much.
+**Entering Sculpt mode, found and mended on 30 December 2026** ([decision 0361](../decisions/0361-big-dabs-on-heavy-models.md)). Measured in turns on the same two cores: 31, 94 and 43 ms on the commit before the painter's overhaul, 855, 719 and 571 ms after it. It had nothing to do with the heavy shape. The ready brush pictures were all made when they were first shown, on the interface thread, and round 6 had raised them from 7 to 15. They are made on a thread as the app starts now, and entering takes 8 to 26 ms once they are. The two symmetric rows are still to be looked at.

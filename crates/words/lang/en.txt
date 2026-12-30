@@ -5496,6 +5496,7 @@ The step a modular kit's pieces are sized to, saved with the project
 The streaks' colour: dark grime, or pale for lime.
 The strips share the texture by their own heights.
 The stroke stopped: the layer it was painting on has changed or is gone.
+The stroke stopped: {}.
 The strongest it gets: 1 as it is, 2 twice as bright or high.
 The system's file window couldn't open, so type the full path here. ~ stands for your home folder.
 The system's file window didn't open (on Linux it needs the desktop's file portal or the zenity program). Type the path in the window instead.

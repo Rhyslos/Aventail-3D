@@ -4,7 +4,7 @@
 //! will be painted, on turned and curved surfaces too.
 
 use super::along::Lay;
-use super::ready::{Ready, ready};
+use super::ready::{Ready, With, ready};
 use super::{DabJob, Frame, Piece, offset_in};
 use crate::form::Rim;
 use crate::surface::barycentric;
@@ -58,7 +58,7 @@ impl Outline {
         let mut whole = *job;
         whole.brush = job.brush.like_itself();
         let job = &whole;
-        let ready = ready(job, size as f32, &mut unfolder);
+        let ready = ready(job, size as f32, &mut unfolder, With::default());
         let rim = Rim::of(&job.brush, (&ready.tip(1.0), ready.turn), picture);
         let hard = job.brush.hardness.clamp(0.0, 1.0);
         let lines = |level: f32| {

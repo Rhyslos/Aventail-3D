@@ -110,12 +110,52 @@ pub(crate) struct Level {
     on: f32,
 }
 
+/// How many cells the empty parts of a picture are told apart by, across and
+/// down.
+const CELLS: usize = 64;
+
+/// Which cells of one size of a picture hold nothing, a bit each: a row's
+/// cells from the left, the rows from the top.
+type Blank = [u64; CELLS];
+
+/// The cells where reading `grey` gives nothing.
+fn blank_in(grey: &Grey) -> Blank {
+    // A pixel shows up to a pixel round its middle; one more for rounding.
+    let cells = |pixel: usize| {
+        let side = grey.side as f32;
+        let cell = |p: f32| (p / side * CELLS as f32).clamp(0.0, CELLS as f32 - 1.0) as usize;
+        let last = pixel + 1 == grey.side;
+        let first = if pixel == 0 { 0.0 } else { pixel as f32 - 1.5 };
+        let end = if last { side } else { pixel as f32 + 2.5 };
+        (cell(first), cell(end))
+    };
+    let columns: Vec<u64> = (0..grey.side)
+        .map(|x| {
+            let (from, to) = cells(x);
+            (u64::MAX >> (CELLS - 1 - (to - from))) << from
+        })
+        .collect();
+    let mut blank = [u64::MAX; CELLS];
+    for (y, row) in grey.values.chunks_exact(grey.side).enumerate() {
+        let shows = (row.iter().zip(&columns))
+            .filter(|(v, _)| **v > 0)
+            .fold(0u64, |all, (_, bits)| all | bits);
+        let (from, to) = cells(y);
+        for cells in &mut blank[from..=to] {
+            *cells &= !shows;
+        }
+    }
+    blank
+}
+
 /// A brush tip's picture, ready to read.
 #[derive(Clone)]
 pub struct TipPicture {
     alpha: Arc<Alpha>,
     /// Square, the picture in the middle, each half as big as the last.
     sizes: Vec<Grey>,
+    /// Where each of those is empty.
+    blank: Vec<Blank>,
     /// How far out it reaches, each of [`WAYS`] ways round.
     far: [f32; WAYS],
 }
@@ -149,7 +189,12 @@ impl TipPicture {
             let half = last.halved();
             sizes.push(half);
         }
-        Self { alpha, sizes, far }
+        Self {
+            alpha,
+            blank: sizes.iter().map(blank_in).collect(),
+            sizes,
+            far,
+        }
     }
 
     /// Where it is held by when it grows from a stroke: a leaf's stalk, the
@@ -191,6 +236,25 @@ impl TipPicture {
         let next = self.sizes.get(level.size + 1).filter(|_| level.on > 0.0);
         let value = next.map_or(own, |n| own + (n.smooth(p) - own) * level.on);
         value / 255.0
+    }
+
+    /// Whether [`Self::read`] surely gives nothing from `lo` to `hi`, places
+    /// as it takes them.
+    pub(crate) fn is_blank(&self, (lo, hi): (Vec2, Vec2), level: Level) -> bool {
+        let cell = |v: f32| ((v + 1.0) * 0.5 * CELLS as f32).clamp(0.0, CELLS as f32 - 1.0);
+        let hair = Vec2::splat(1e-4);
+        let (lo, hi) = (lo - hair, hi + hair);
+        if !lo.is_finite() || !hi.is_finite() {
+            return false;
+        }
+        let (left, right) = (cell(lo.x) as usize, cell(hi.x) as usize);
+        let (top, bottom) = (cell(-hi.y) as usize, cell(-lo.y) as usize);
+        let bits = (u64::MAX >> (CELLS - 1 - (right - left))) << left;
+        let sizes = self.blank.iter().skip(level.size);
+        sizes.take(1 + usize::from(level.on > 0.0)).all(|blank| {
+            let mut rows = blank[top..=bottom].iter();
+            rows.all(|row| row & bits == bits)
+        })
     }
 
     /// How far `place` (as in [`Self::read`]) lies outside the picture's

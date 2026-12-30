@@ -3,6 +3,7 @@
 //! paints, what a stencil lets paint through, and what a decal is
 //! ([decision 0353](../../../docs/decisions/0353-stencils-and-decals.md)).
 
+use crate::image::whole;
 use crate::stroke::{premultiplied, straight};
 use glam::{Vec2, Vec4};
 use std::sync::Arc;
@@ -34,11 +35,25 @@ impl Pixels {
     }
 
     /// Between the four pixels round `p` (in pixels).
+    #[inline]
     fn smooth(&self, p: Vec2) -> Vec4 {
         let p = p - 0.5;
         let corner = p.floor();
         let t = p - corner;
         let (x, y) = (corner.x as i64, corner.y as i64);
+        // Well inside it, as nearly everywhere: two pixels of two rows.
+        if x >= 0 && y >= 0 && x + 1 < i64::from(self.width) && y + 1 < i64::from(self.height) {
+            let row = self.width as usize * 4;
+            let first = y as usize * row + x as usize * 4;
+            let two = |from: usize| {
+                let p = self.rgba.get(from..from + 8)?;
+                let left = clear([p[0], p[1], p[2], p[3]]);
+                Some(left.lerp(clear([p[4], p[5], p[6], p[7]]), t.x))
+            };
+            if let (Some(top), Some(bottom)) = (two(first), two(first + row)) {
+                return top.lerp(bottom, t.y);
+            }
+        }
         let top = self.at(x, y).lerp(self.at(x + 1, y), t.x);
         let bottom = self.at(x, y + 1).lerp(self.at(x + 1, y + 1), t.x);
         top.lerp(bottom, t.y)
@@ -62,6 +77,23 @@ impl Pixels {
             rgba: Arc::new(rgba),
         }
     }
+}
+
+/// [`premultiplied`], quicker for the opaque pixels most pictures have.
+#[inline]
+fn clear(p: [u8; 4]) -> Vec4 {
+    match p {
+        [r, g, b, 255] => Vec4::new(f32::from(r), f32::from(g), f32::from(b), 1.0),
+        p => premultiplied(p),
+    }
+}
+
+/// Which of a picture's copies are read for texels of one width, and how
+/// much of the smaller one.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Lens {
+    low: usize,
+    on: f32,
 }
 
 /// A picture and its smaller copies. Copying it shares its pixels.
@@ -161,17 +193,63 @@ impl Picture {
     /// pixels across and down; its own edge is smoothed over it, and it is
     /// transparent outside.
     pub fn within(&self, p: Vec2, wide: Vec2) -> [u8; 4] {
+        self.within_by(p, wide, &self.lens((wide.x + wide.y) * 0.5))
+    }
+
+    /// [`Self::within`], the texel's `lens` worked out.
+    #[inline]
+    pub(crate) fn within_by(&self, p: Vec2, wide: Vec2, lens: &Lens) -> [u8; 4] {
         let shown = self.covers(p, wide);
         if shown.is_nan() || shown <= 0.0 {
             return [0; 4];
         }
-        let [r, g, b, a] = self.read(p, (wide.x + wide.y) * 0.5);
-        [r, g, b, (f32::from(a) * shown).round() as u8]
+        let [r, g, b, a] = self.read_by(p, lens);
+        [r, g, b, whole(f32::from(a) * shown)]
+    }
+
+    /// The one colour it has from `lo` to `hi` and a pixel round there, if
+    /// it has: what reading it there gives, at its own size. (Looked for in
+    /// small boxes only.)
+    pub(crate) fn one_colour(&self, (lo, hi): (Vec2, Vec2)) -> Option<[u8; 4]> {
+        const MOST: f32 = 40.0;
+        let pixels = self.sizes.first()?;
+        // (Not a number fits nowhere.)
+        let small = (hi - lo).max_element() <= MOST && lo.min_element() >= 2.0;
+        if !small {
+            return None;
+        }
+        let (width, height) = (pixels.width as usize, pixels.height as usize);
+        let (left, right) = (lo.x as usize - 2, hi.x as usize + 2);
+        let (top, bottom) = (lo.y as usize - 2, hi.y as usize + 2);
+        if right >= width || bottom >= height {
+            return None;
+        }
+        let at = |x: usize, y: usize| (y * width + x) * 4;
+        let first = pixels.rgba.get(at(left, top)..at(left, top) + 4)?;
+        let row = |y: usize| pixels.rgba.get(at(left, y)..at(right, y) + 4);
+        let alike = (top..=bottom)
+            .all(|y| row(y).is_some_and(|row| row.chunks_exact(4).all(|p| p == first)));
+        alike.then(|| [first[0], first[1], first[2], first[3]])
+    }
+
+    /// Whether texels `wide` pixels across and down lie wholly on it, from
+    /// `lo` to `hi`.
+    pub(crate) fn is_well_inside(&self, (lo, hi): (Vec2, Vec2), wide: Vec2) -> bool {
+        let (width, height) = self.size();
+        let side = Vec2::new(width as f32, height as f32);
+        // (Half a texel in, and a hair for rounding.)
+        let room = wide * 0.51 + side * 1e-4;
+        lo.cmpge(room).all() && hi.cmple(side - room).all()
     }
 
     /// How much of a texel `wide` pixels across and down at `p` lies on it.
     fn covers(&self, p: Vec2, wide: Vec2) -> f32 {
         let (width, height) = self.size();
+        // Well inside it, as nearly everywhere.
+        let side = Vec2::new(width as f32, height as f32);
+        if self.is_well_inside((p, p), wide) && side.cmpge(wide).all() {
+            return 1.0;
+        }
         // Its own edge smoothed over the texel, as a brush's is.
         let within = |p: f32, side: u32, wide: f32| {
             let far = (p - side as f32 * 0.5).abs();
@@ -184,25 +262,46 @@ impl Picture {
     /// a smaller copy when that is more than one, so that a shrunk picture
     /// shows no patterns of its own.
     pub(crate) fn read(&self, p: Vec2, wide: f32) -> [u8; 4] {
-        if !p.is_finite() || self.sizes.is_empty() {
-            return [0; 4];
-        }
+        self.read_by(p, &self.lens(wide))
+    }
+
+    /// What a texel `wide` pixels across is read through.
+    pub(crate) fn lens(&self, wide: f32) -> Lens {
         let level = if wide.is_finite() {
             wide.max(1.0).log2()
         } else {
             0.0
         };
         let level = level.min(self.sizes.len() as f32 - 1.0);
+        let low = level.floor();
+        Lens {
+            low: low as usize,
+            on: level - low,
+        }
+    }
+
+    /// [`Self::read`], through `lens`.
+    #[inline]
+    pub(crate) fn read_by(&self, p: Vec2, lens: &Lens) -> [u8; 4] {
+        if !p.is_finite() || self.sizes.is_empty() {
+            return [0; 4];
+        }
         let of = |level: usize| {
             let pixels = &self.sizes[level.min(self.sizes.len() - 1)];
+            if level == 0 {
+                return pixels.smooth(p);
+            }
             pixels.smooth(p / (1u32 << level.min(31)) as f32)
         };
-        let low = level.floor();
-        let mut out = of(low as usize);
-        if level > low {
-            out = out.lerp(of(low as usize + 1), level - low);
+        let mut out = of(lens.low);
+        if lens.on > 0.0 {
+            out = out.lerp(of(lens.low + 1), lens.on);
         }
-        straight(out).map(|v| v.round().clamp(0.0, 255.0) as u8)
+        // (Opaque: nothing to divide by.)
+        if out.w == 1.0 {
+            return [whole(out.x), whole(out.y), whole(out.z), 255];
+        }
+        straight(out).map(whole)
     }
 }
 

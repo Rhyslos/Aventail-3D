@@ -76,7 +76,7 @@ impl BrushSession {
         now: Option<&Arc<TextureSet>>,
         ended: bool,
     ) -> Option<TextureSet> {
-        let size = self.canvas.image().size();
+        let size = self.canvases.colour.image().size();
         let mut set = match now {
             Some(set) => (**set).clone(),
             None if self.own.new.is_some() => TextureSet::new(size)?,
@@ -90,14 +90,14 @@ impl BrushSession {
             None => self.own.find(&set)?,
         };
         let layer = set.layer_mut(&self.own.path)?;
-        self.own.left = self.canvas.image().clone();
+        self.own.left = self.canvases.colour.image().clone();
         match (&mut layer.mask, self.own.on_mask) {
             (Some(mask), true) => mask.set_painting(self.own.left.clone()),
             _ => {
                 if let Some(image) = layer.image_mut() {
                     *image = self.own.left.clone();
                 }
-                for (channel, canvas, _) in &self.channels {
+                for (channel, canvas, _) in &self.canvases.channels {
                     // (One it hasn't painted in, on a locked layer, isn't
                     // made for it.)
                     if !canvas.has_changed() && layer.channels.get(*channel).is_none() {

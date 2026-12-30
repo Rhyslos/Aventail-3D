@@ -289,3 +289,68 @@ fn laid_out_triangles_keep_their_shape_and_broken_ones_do_no_harm() {
         }
     }
 }
+
+#[test]
+fn a_dense_shape_is_laid_out_the_same_by_its_folds() {
+    // A shape of enough triangles to keep them, placed askew.
+    let ball = mesh::Primitive::Sphere(mesh::SphereParams {
+        radius: 50.0,
+        sides: 160,
+        rings: 80,
+    });
+    let surface = PaintSurface::of(&ball.mesh());
+    let model = Mat4::from_rotation_x(0.4) * Mat4::from_scale(Vec3::new(1.3, 0.8, 1.1));
+    let at = model.transform_point3(surface.triangles()[9000].points[0]);
+    let (triangle, centre) = land(&surface, model, at, 20.0, Vec3::Z).unwrap();
+    let landing = Landing {
+        triangle,
+        centre,
+        across: Vec3::X,
+        down: Vec3::Y,
+    };
+    let mut unfolder = Unfolder::default();
+    for reach in [300.0, 90.0, 20.0] {
+        assert!(
+            surface.folds(model).is_none(),
+            "none are kept to begin with"
+        );
+        let plain = unfolder.unfold(&surface, model, &landing, reach).to_vec();
+        surface.keep_folds(model);
+        let folded = unfolder.unfold(&surface, model, &landing, reach).to_vec();
+        assert!(plain == folded, "reach {reach}");
+        // Those of another place are no use.
+        surface.keep_folds(Mat4::IDENTITY);
+    }
+    // A big dab leaves them for the next one, a small one doesn't.
+    let fresh = surface.clone();
+    unfolder.unfold(&fresh, model, &landing, 5.0);
+    assert!(fresh.folds(model).is_none());
+    unfolder.unfold(&fresh, model, &landing, 300.0);
+    assert!(fresh.folds(model).is_some());
+}
+
+#[test]
+fn folds_know_edges_with_nothing_and_with_several_triangles_beyond() {
+    // Three walls on one line, and their other edges open.
+    let line = [Vec3::ZERO, Vec3::Z * 10.0];
+    let walls = [Vec3::X, Vec3::Y, Vec3::new(-1.0, -1.0, 0.0)].map(|way| {
+        let mut t = PaintSurface::of(&mesh::PrimitiveKind::Cube.standard().mesh()).triangles()[0];
+        t.points = [line[0], line[1], way * 10.0];
+        t
+    });
+    let surface = PaintSurface::from_triangles(walls.to_vec());
+    let landing = Landing {
+        triangle: 0,
+        centre: Vec3::new(3.0, 0.0, 3.0),
+        across: Vec3::X,
+        down: Vec3::Z,
+    };
+    let mut unfolder = Unfolder::default();
+    let plain = unfolder
+        .unfold(&surface, Mat4::IDENTITY, &landing, 20.0)
+        .to_vec();
+    assert_eq!(plain.len(), 3, "onto both other walls");
+    surface.keep_folds(Mat4::IDENTITY);
+    let folded = unfolder.unfold(&surface, Mat4::IDENTITY, &landing, 20.0);
+    assert!(plain == folded);
+}
