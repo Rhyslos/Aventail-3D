@@ -262,7 +262,7 @@ impl Workbench {
                 Ok(()) => pieces.extend(self.document.selection()),
                 Err(why) => {
                     // Curves split already are put back: one step or none.
-                    self.document.abandon(key);
+                    self.take_back(key);
                     self.note = Some(crate::trf!("Couldn't do that: {}.", why));
                     return;
                 }

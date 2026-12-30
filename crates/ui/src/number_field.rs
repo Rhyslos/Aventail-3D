@@ -13,7 +13,8 @@
 //! - a comma is a decimal point ([`read`]);
 //! - a length can end in mm, cm, m, km, in or ft, whatever unit the field
 //!   shows; other fields take the sign they show ("°", "%", "px");
-//! - Esc puts the old number back, and does nothing else ([`take_escape`]);
+//! - Esc puts the old number back, and does nothing else ([`take_escape`]),
+//!   while it is typed and while it is dragged ([`Held`]);
 //! - text that can't be read changes nothing, and the status bar says so
 //!   ([`take_note`]).
 //!
@@ -62,6 +63,104 @@ pub(crate) fn read(text: &str) -> Option<f64> {
         return None;
     }
     text.parse().ok().filter(|n: &f64| n.is_finite())
+}
+
+/// Something dragged in a panel (a number, a slider, the colour wheel) and
+/// what it was when it was taken hold of, kept in the egui context: Esc in
+/// the middle of the drag puts that back (decision 0365). A new control
+/// that is dragged gets it with [`held`].
+#[derive(Debug, Clone)]
+struct Held {
+    /// The control.
+    id: Id,
+    /// Its value before the drag.
+    from: Vec<f64>,
+    /// The last frame it was dragged in.
+    frame: u64,
+}
+
+fn held_id() -> Id {
+    Id::new("number_held")
+}
+
+fn drag_dropped_id() -> Id {
+    Id::new("number_drag_dropped")
+}
+
+/// Keeps what `response`'s control was `before` this frame, while it is
+/// dragged; gives it back in the frame Esc is pressed, to be put back. The
+/// control then counts as changed.
+pub(crate) fn held(response: &mut Response, before: &[f64]) -> Option<Vec<f64>> {
+    let ctx = response.ctx.clone();
+    let now = ctx.cumulative_frame_nr();
+    if drag_dropped(&ctx) {
+        let held = ctx.data(|d| d.get_temp::<Held>(held_id()))?;
+        if held.id != response.id {
+            return None;
+        }
+        ctx.data_mut(|d| d.remove::<Held>(held_id()));
+        response.mark_changed();
+        return Some(held.from);
+    }
+    if response.drag_started() {
+        let held = Held {
+            id: response.id,
+            from: before.to_vec(),
+            frame: now,
+        };
+        ctx.data_mut(|d| d.insert_temp(held_id(), held));
+    } else if response.dragged() {
+        ctx.data_mut(|d| {
+            if let Some(mut held) = d.get_temp::<Held>(held_id())
+                && held.id == response.id
+            {
+                held.frame = now;
+                d.insert_temp(held_id(), held);
+            }
+        });
+    }
+    None
+}
+
+/// Whether something [`held`] is being dragged: it was in the frame before
+/// this one, or is in this one.
+pub(crate) fn drag_under_way(ctx: &Context) -> bool {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data(|d| d.get_temp::<Held>(held_id()))
+        .is_some_and(|held| held.frame + 1 >= now)
+}
+
+/// Whether Esc was pressed this frame while something [`held`] was dragged.
+pub(crate) fn drag_dropped(ctx: &Context) -> bool {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data(|d| d.get_temp::<u64>(drag_dropped_id())) == Some(now)
+}
+
+/// A value read and written as the toolkit's fields do, kept at hand to put
+/// an old one back.
+type GetSet<'a> = std::rc::Rc<RefCell<dyn 'a + FnMut(Option<f64>) -> f64>>;
+
+fn get_set<'a, N: Numeric>(value: &'a mut N) -> GetSet<'a> {
+    std::rc::Rc::new(RefCell::new(move |new: Option<f64>| {
+        if let Some(new) = new {
+            *value = N::from_f64(new);
+        }
+        value.to_f64()
+    }))
+}
+
+/// Shows a field with `show`, and puts its old value back if Esc ends its
+/// drag.
+fn held_field(value: &GetSet<'_>, show: impl FnOnce() -> Response) -> Response {
+    let read = |new| value.try_borrow_mut().map(|mut v| v(new)).ok();
+    let before = read(None);
+    let mut response = show();
+    if let Some(before) = before
+        && let Some(old) = held(&mut response, &[before])
+    {
+        read(old.first().copied());
+    }
+    response
 }
 
 /// What a field takes besides digits.
@@ -258,13 +357,14 @@ pub(crate) fn finish_typing(ctx: &Context) {
     }
 }
 
-/// Esc while a number is typed puts the old number back and does nothing
-/// else (decision 0332): the next Esc does what Esc does there. Called at
+/// Esc while a number is typed or dragged puts the old number back and does
+/// nothing else (decision 0332): the next Esc does what Esc does there. Called at
 /// the start of each frame, before anything looks at keys; the toolkit has
 /// let go of the field already, so without this the number typed so far
 /// would be used, and Esc would go on to deselect or leave the page.
 pub(crate) fn take_escape(ctx: &Context) {
-    if !typing(ctx) || !ctx.input(|i| i.key_pressed(Key::Escape)) {
+    let dragged = drag_under_way(ctx) && ctx.input(|i| i.pointer.any_down());
+    if !(typing(ctx) || dragged) || !ctx.input(|i| i.key_pressed(Key::Escape)) {
         return;
     }
     ctx.input_mut(|i| {
@@ -280,7 +380,12 @@ pub(crate) fn take_escape(ctx: &Context) {
         });
     });
     let frame = ctx.cumulative_frame_nr();
-    ctx.data_mut(|d| d.insert_temp(dropped_id(), frame));
+    let what = if dragged {
+        drag_dropped_id()
+    } else {
+        dropped_id()
+    };
+    ctx.data_mut(|d| d.insert_temp(what, frame));
 }
 
 /// Whether Esc was pressed in a field this frame, so what was typed is
@@ -294,6 +399,7 @@ fn dropped(ctx: &Context) -> bool {
 #[must_use = "add it to a ui"]
 pub(crate) struct NumberField<'a> {
     drag: DragValue<'a>,
+    value: GetSet<'a>,
     reading: Reading<'a>,
     take_keyboard: bool,
 }
@@ -301,8 +407,20 @@ pub(crate) struct NumberField<'a> {
 impl<'a> NumberField<'a> {
     /// A field for `value`.
     pub(crate) fn new<N: Numeric>(value: &'a mut N) -> Self {
+        let value = get_set(value);
+        let read = std::rc::Rc::clone(&value);
+        let drag = DragValue::from_get_set(move |new| {
+            read.try_borrow_mut().map_or(0.0, |mut value| value(new))
+        });
+        // As the toolkit has its own for whole numbers.
+        let drag = if N::INTEGRAL {
+            drag.max_decimals(0).range(N::MIN..=N::MAX).speed(0.25)
+        } else {
+            drag
+        };
         Self {
-            drag: DragValue::new(value).update_while_editing(false),
+            drag: drag.update_while_editing(false),
+            value,
             reading: Reading {
                 takes: Takes {
                     whole: N::INTEGRAL,
@@ -382,11 +500,11 @@ impl Widget for NumberField<'_> {
             let id = ui.next_auto_id();
             ui.memory_mut(|m| m.request_focus(id));
         }
-        let response = self
+        let drag = self
             .drag
             .custom_formatter(formatted(reading, ui))
-            .custom_parser(|text| reading.parse(&ctx, text))
-            .ui(ui);
+            .custom_parser(|text| reading.parse(&ctx, text));
+        let response = held_field(&self.value, || drag.ui(ui));
         reading.report(ui, &response);
         response
     }
@@ -396,14 +514,27 @@ impl Widget for NumberField<'_> {
 #[must_use = "add it to a ui"]
 pub(crate) struct NumberSlider<'a> {
     slider: Slider<'a>,
+    value: GetSet<'a>,
     reading: Reading<'a>,
 }
 
 impl<'a> NumberSlider<'a> {
     /// A slider for `value` over `range`.
     pub(crate) fn new<N: Numeric>(value: &'a mut N, range: RangeInclusive<N>) -> Self {
+        let value = get_set(value);
+        let read = std::rc::Rc::clone(&value);
+        let ends = range.start().to_f64()..=range.end().to_f64();
+        let slider = Slider::from_get_set(ends, move |new| {
+            read.try_borrow_mut().map_or(0.0, |mut value| value(new))
+        });
+        let slider = if N::INTEGRAL {
+            slider.integer()
+        } else {
+            slider
+        };
         Self {
-            slider: Slider::new(value, range).update_while_editing(false),
+            slider: slider.update_while_editing(false),
+            value,
             reading: Reading {
                 takes: Takes {
                     whole: N::INTEGRAL,
@@ -493,11 +624,11 @@ impl Widget for NumberSlider<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let reading = &self.reading;
         let ctx = ui.ctx().clone();
-        let response = self
+        let slider = self
             .slider
             .custom_formatter(formatted(reading, ui))
-            .custom_parser(|text| reading.parse(&ctx, text))
-            .ui(ui);
+            .custom_parser(|text| reading.parse(&ctx, text));
+        let response = held_field(&self.value, || slider.ui(ui));
         reading.report(ui, &response);
         response
     }
@@ -507,25 +638,87 @@ impl Widget for NumberSlider<'_> {
 /// the decimal point: while it is open, a comma typed is one.
 pub(crate) fn colour_button(ui: &mut Ui, colour: &mut [u8; 3]) -> Response {
     points_for_commas(ui);
-    ui.color_edit_button_srgb(colour)
+    let (before, list) = (colour.map(f64::from), list_of_next(ui));
+    let response = ui.color_edit_button_srgb(colour);
+    held_in_list(response, list, &before, |old| {
+        *colour = [0, 1, 2].map(|i| old(i) as u8)
+    })
 }
 
 /// [`colour_button`] for a colour with see-through.
 pub(crate) fn colour_button_srgba(ui: &mut Ui, colour: &mut egui::Color32) -> Response {
     points_for_commas(ui);
-    ui.color_edit_button_srgba(colour)
+    let (before, list) = (colour.to_array().map(f64::from), list_of_next(ui));
+    let response = ui.color_edit_button_srgba(colour);
+    held_in_list(response, list, &before, |old| {
+        let [r, g, b, a] = [0, 1, 2, 3].map(|i| old(i) as u8);
+        *colour = egui::Color32::from_rgba_premultiplied(r, g, b, a);
+    })
 }
 
 /// [`colour_button`] for a colour as shares, see-through apart.
 pub(crate) fn colour_button_rgba(ui: &mut Ui, colour: &mut [f32; 4]) -> Response {
     points_for_commas(ui);
-    ui.color_edit_button_rgba_unmultiplied(colour)
+    let (before, list) = (colour.map(f64::from), list_of_next(ui));
+    let response = ui.color_edit_button_rgba_unmultiplied(colour);
+    held_in_list(response, list, &before, |old| {
+        *colour = [0, 1, 2, 3].map(|i| old(i) as f32)
+    })
+}
+
+/// The name of the list of the colour button drawn next.
+fn list_of_next(ui: &Ui) -> Id {
+    ui.auto_id_with("popup")
+}
+
+/// [`held`] for a colour button, whose drags are in its list: whatever is
+/// taken hold of there is the colour's. `put_back` sets the old colour, given
+/// each of its numbers.
+fn held_in_list(
+    mut response: Response,
+    list: Id,
+    before: &[f64],
+    put_back: impl FnOnce(&dyn Fn(usize) -> f64),
+) -> Response {
+    let ctx = response.ctx.clone();
+    let id = response.id;
+    let mine = |h: &Held| h.id == id;
+    let kept = ctx.data(|d| d.get_temp::<Held>(held_id())).filter(mine);
+    if drag_dropped(&ctx) {
+        if let Some(held) = kept {
+            ctx.data_mut(|d| d.remove::<Held>(held_id()));
+            put_back(&|i| held.from.get(i).copied().unwrap_or(0.0));
+            response.mark_changed();
+        }
+        return response;
+    }
+    let open = egui::Popup::is_id_open(&ctx, list);
+    let now = ctx.cumulative_frame_nr();
+    if open && ctx.input(|i| i.pointer.primary_pressed()) {
+        let from = before.to_vec();
+        ctx.data_mut(|d| {
+            d.insert_temp(
+                held_id(),
+                Held {
+                    id,
+                    from,
+                    frame: now,
+                },
+            )
+        });
+    } else if let Some(mut held) = kept
+        && ctx.dragged_id().is_some()
+    {
+        held.frame = now;
+        ctx.data_mut(|d| d.insert_temp(held_id(), held));
+    }
+    response
 }
 
 /// Turns a comma typed this frame into a point if the list of the colour
 /// button drawn next is open (it holds nothing but number fields).
 fn points_for_commas(ui: &Ui) {
-    if egui::Popup::is_id_open(ui.ctx(), ui.auto_id_with("popup")) {
+    if egui::Popup::is_id_open(ui.ctx(), list_of_next(ui)) {
         ui.input_mut(|i| {
             for event in &mut i.events {
                 if let Event::Text(text) = event {

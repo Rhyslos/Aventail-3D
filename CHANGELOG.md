@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **For slow, unsteady and stiff hands, and against flashing** ([decision 0365](docs/decisions/0365-dangers-first.md)), the first part of making the app usable for more people:
+  - **A press counts however long you hold it.** A button, a menu, a shape in the view or a dab of paint did nothing when the mouse button was held longer than 0.8 seconds.
+  - **A shaking hand still presses the button it is on,** and the same small slip (6 points) counts as a click everywhere. The brush's numbers used to change at a slip of two points and then couldn't be typed.
+  - **A held key does its command once:** Ctrl + V held no longer makes a heap of copies on one spot. Arrows, Page Up and Down, the brush size keys and typing go on while held; undo and redo at most five times a second.
+  - **The Material preview never flashes more than three times a second,** which can bring on seizures. It plays a quicker Pulse slower and says so, and a line under the setting warns you. Your number stays, and the game gets it.
+- **Bring back what you deleted by mistake:** a brush of your own, a recipe kept in the app, a picture or alpha of your own. After deleting one, the status bar has a button for it.
+- **Not now**, in "Recover unsaved work?" (or Esc), leaves the copies and asks at the next start. **Discard** keeps them in a folder for a week instead of deleting them at once.
 - **A user guide everyone can use** ([decision 0366](docs/decisions/0366-a-guide-everyone-can-use.md)), from the accessibility review:
   - **By keyboard:** links, search and Back now take the keyboard along, so `Tab` goes on from where you landed. The first `Tab` offers **Skip to the text**. The large picture and the contents on a narrow window keep the keyboard until you close them.
   - **With a screen reader:** search tells how many places match and reads the one you choose. Headings are read as their own words. Tables have names, a picture's words are read once, and links say which part of a page they lead to.
@@ -166,6 +173,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Shapes with faces in one plane no longer flicker** while the view turns: a copy pasted on its original, a cylinder as high as the cube beside it, a plane on a floor. The selected one shows whole, otherwise always the same one. Shapes that lie close together far away don't flicker either ([decision 0365](docs/decisions/0365-dangers-first.md)).
+- **Esc while you drag a number, a slider or the colour wheel** puts back what was there and keeps your selection. Before, the wrong number stayed and everything was deselected.
+- **Esc in Slit on a painted shape takes the cut back.** It said that nothing was cut, but the cut stayed. The same went for calling off a UV projection, and a third click of the slit's line was refused while the paint was being worked out.
 - **The manual:** three tables (two of material boxes, one of the Attributes panel) broke off halfway and showed their last rows as raw text. A link about sculpting's stamp led to the material box of that name. The longest paragraphs are split up or made into lists, and gizmo arrows are named by their axis or direction, not only by colour.
 - **Two open windows no longer undo each other's settings** ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md)). Changing High contrast in one and the grid in the other keeps both; before, one of the two was lost.
 - **Two security notices about `zbus` and `zvariant`** (RUSTSEC-2026-0740 and 0741) are mended by taking their newer versions, and so is the one accepted on 27 December (RUSTSEC-2026-0724). They are only part of the app when it is built on Linux.

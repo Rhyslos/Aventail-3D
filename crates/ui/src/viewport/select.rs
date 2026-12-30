@@ -15,10 +15,6 @@ use glam::Vec2;
 use scene::Combine;
 use tools::Region;
 
-/// How far apart (in screen points) two clicks may be and still make a
-/// double-click.
-const DOUBLE_CLICK_DISTANCE: f32 = 6.0;
-
 /// What a click is, counted by the viewport itself (see
 /// [`Viewport::click_kind`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -209,7 +205,7 @@ impl View {
         let close = |(before, then): (Pos2, f64)| {
             now >= then
                 && now - then <= crate::DOUBLE_CLICK_SECONDS
-                && at.distance(before) <= DOUBLE_CLICK_DISTANCE
+                && at.distance(before) <= crate::hands::CLICK_SLIP
         };
         if self.last_double.is_some_and(close) {
             ClickKind::AfterDouble

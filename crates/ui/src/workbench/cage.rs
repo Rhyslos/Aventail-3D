@@ -257,7 +257,7 @@ impl Workbench {
         if !grew {
             return;
         }
-        self.document.abandon(stroke.key);
+        self.take_back(stroke.key);
         let share = self.baker.cage;
         let mut count = 0;
         let ops: Vec<(ObjectId, Operation)> = stroke

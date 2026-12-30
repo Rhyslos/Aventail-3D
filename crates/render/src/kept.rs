@@ -98,6 +98,8 @@ pub(crate) struct SurfacePart {
     full_detail: bool,
     /// Whether it was drawn from its simplified copy.
     simplified: bool,
+    /// Its level among the shapes it touches (`leads`).
+    level: u8,
 }
 
 impl SurfacePart {
@@ -130,7 +132,13 @@ impl SurfacePart {
             selected,
             full_detail,
             simplified,
+            level: 0,
         }
+    }
+
+    /// The same surface drawn at `level` (`leads`).
+    pub(crate) fn at_level(self, level: u8) -> Self {
+        Self { level, ..self }
     }
 }
 

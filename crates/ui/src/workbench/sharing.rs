@@ -37,6 +37,7 @@ impl Workbench {
         self.file.recent = other.file.recent.clone();
         self.autosave_folder = other.autosave_folder.clone();
         self.saved_brushes = other.saved_brushes.clone();
+        self.last_deleted = other.last_deleted.clone();
         self.material.library = other.material.library.clone();
         self.material.library_graphs = other.material.library_graphs.clone();
         self.saved_recipes = other.saved_recipes.clone();

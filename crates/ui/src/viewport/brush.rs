@@ -105,10 +105,6 @@ fn is_covered(ctx: &egui::Context, response: &Response, at: Pos2) -> bool {
 /// of its range, in points.
 const ADJUST_RANGE: f32 = 300.0;
 
-/// How far a Ctrl + left drag goes before it is told whether it changes the
-/// flow or turns the brush, in points.
-const SETS_OFF: f32 = 4.0;
-
 /// How many degrees the brush turns for each point it goes up or down.
 const TURN_A_POINT: f32 = 0.5;
 
@@ -245,7 +241,9 @@ impl BrushCapture {
                     // set off: a brush turned mustn't lose its flow.
                     if self.turning.is_none() {
                         let gone = now - self.adjust_origin.unwrap_or(last);
-                        if button == PointerButton::Primary && gone.length() < SETS_OFF {
+                        if button == PointerButton::Primary
+                            && gone.length() <= crate::hands::CLICK_SLIP
+                        {
                             return;
                         }
                         self.turning = Some(gone.y.abs() > gone.x.abs());

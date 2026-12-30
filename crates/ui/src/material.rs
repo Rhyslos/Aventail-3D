@@ -81,6 +81,7 @@ mod drawing;
 mod edits;
 pub(crate) mod export_set;
 pub(crate) mod finding;
+mod flash_guard;
 pub(crate) mod from_photo;
 pub(crate) mod game_rows;
 pub(crate) mod giving;
@@ -378,6 +379,10 @@ impl MaterialEditor {
         // and while the player plays.
         let time = self.tick_player(ctx, document);
         let dragging = ctx.input(|i| i.pointer.any_down()) || self.player.playing;
+        // What plays never flashes more often than is safe to look at.
+        let playing = self.player.playing.then(|| ctx.input(|i| i.time));
+        self.pictures.watch_flashes(playing);
+        self.preview.comparing.pictures.watch_flashes(playing);
         let graph = self.current(document).cloned();
         let job = graph.as_ref().map(|g| PictureJob {
             time,

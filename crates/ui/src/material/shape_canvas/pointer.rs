@@ -20,8 +20,6 @@ use scene::Document;
 use shapes::{Drawing, Knot, PieceId, PieceKind};
 use std::sync::Arc;
 
-/// How far (on screen) a press must move to be a drag.
-pub(crate) const DRAG_START: f32 = 4.0;
 /// How near (on screen) the pointer must be to a point, a handle or a
 /// side to take it.
 pub(crate) const REACH: f32 = 7.0;
@@ -253,7 +251,8 @@ impl MaterialEditor {
         }
         let start = self.shape.as_ref().and_then(|s| {
             let press = s.press.clone()?;
-            (down && s.drag.is_none() && pos?.distance(press.at) > DRAG_START).then_some(press)
+            (down && s.drag.is_none() && pos?.distance(press.at) > crate::hands::CLICK_SLIP)
+                .then_some(press)
         });
         if let Some(press) = start {
             self.start_shape_drag(&press, area, drawing, pos.unwrap_or(press.at));
@@ -331,7 +330,7 @@ impl MaterialEditor {
             return;
         }
         if let Some(last) = pen.knots.last_mut()
-            && from.distance(at) > DRAG_START
+            && from.distance(at) > crate::hands::CLICK_SLIP
         {
             let pulled = view.on_canvas(area, at) - last.at;
             *last = Knot::smooth(last.at, pulled);

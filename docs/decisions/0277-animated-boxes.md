@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-13
+- **Changed by:** [0365](0365-dangers-first.md): the preview plays slower what would flash more than three times a second
 
 ## Problem
 

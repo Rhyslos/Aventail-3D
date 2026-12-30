@@ -37,6 +37,19 @@ Keys that do something are lit; dark keys aren't used. The small coloured marks 
 
 The chips at the top have the same colours. Click a chip to hide that situation's keys, for example to see only what works in the Model mode; click it again to bring them back.
 
+### Holding a key down
+
+**A key does its command once, however long you hold it.** Holding **Ctrl + V** pastes one copy, not a heap of them. Press it again for another.
+
+Keys that mean "more of the same" go on while you hold them: the **arrows**, **Page Up** and **Page Down**, the brush size keys **[** and **]**, and whatever you type or delete in a text field. **Undo** and **redo** go on too, slowly (five steps a second at most), so you can see what goes and stop in time.
+
+### Slow or unsteady hands
+
+- **Hold a press as long as you need.** Buttons, menus, shapes in the view and the brush all count it when you let go.
+- **On a button, a shaking hand doesn't matter:** let go anywhere on the button and it is pressed. To call a press off, move away from the button before you let go.
+- **Elsewhere a click may slip by up to 6 points.** Further than that, it is a drag.
+- **With a finger on the screen,** holding still for almost a second opens the menu you'd get with the right mouse button.
+
 ### Your keyboard
 
 The window draws the keyboard that goes with your system language: Norwegian for a Norwegian system, German (QWERTZ) for German, French (AZERTY) for French, and so on. If it guessed wrong, pick yours from the **Keyboard** list beside the search field; the app remembers your choice. The choices are US, UK, Norwegian, Danish, Swedish / Finnish, German and French.

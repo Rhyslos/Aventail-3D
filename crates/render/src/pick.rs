@@ -12,7 +12,7 @@
 
 use crate::frame::{FrameParams, FrameUniforms};
 use crate::renderer::DEPTH_FORMAT;
-use glam::{Mat4, Vec2, Vec3, Vec4};
+use glam::{DVec4, Mat4, Vec2, Vec3, Vec4};
 use std::sync::{Arc, Mutex};
 
 /// What to look for: the pixel under the mouse in a viewport image.
@@ -68,18 +68,23 @@ pub(crate) fn pick_matrix(request: &PickRequest) -> Option<Mat4> {
     matrix.is_finite().then_some(matrix)
 }
 
-/// The world point at `ndc` and `depth` (0 near to 1 far), or `None` for
-/// the background (depth 1, nothing drawn) or a broken camera.
+/// The world point at `ndc` and `depth` as the depth image holds it (1
+/// near to 0 far, see `frame::turned`), or `None` for the background
+/// (depth 0, nothing drawn) or a broken camera.
 pub(crate) fn unproject(view_projection: Mat4, ndc: Vec2, depth: f32) -> Option<Vec3> {
-    if !(depth.is_finite() && (0.0..1.0).contains(&depth)) {
+    if !(depth.is_finite() && depth > 0.0 && depth <= 1.0) {
         return None;
     }
-    let inverse = view_projection.inverse();
-    let world = inverse * Vec4::new(ndc.x, ndc.y, depth, 1.0);
+    // In the finer numbers: a far point's depth is close to nothing.
+    let inverse = crate::frame::turned(view_projection, 1.0)
+        .as_dmat4()
+        .inverse();
+    let ndc = ndc.as_dvec2();
+    let world = inverse * DVec4::new(ndc.x, ndc.y, f64::from(depth), 1.0);
     if world.w.abs() < 1e-12 {
         return None;
     }
-    let point = world.truncate() / world.w;
+    let point = (world.truncate() / world.w).as_vec3();
     point.is_finite().then_some(point)
 }
 
@@ -203,7 +208,7 @@ impl Picker {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
+                        load: wgpu::LoadOp::Clear(crate::renderer::NOTHING_THERE),
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
@@ -336,13 +341,13 @@ mod tests {
         let world = Vec3::new(-40.0, 75.0, 33.0);
         let clip = camera() * world.extend(1.0);
         let ndc = clip.truncate() / clip.w;
-        let back = unproject(camera(), Vec2::new(ndc.x, ndc.y), ndc.z).unwrap();
+        let back = unproject(camera(), Vec2::new(ndc.x, ndc.y), 1.0 - ndc.z).unwrap();
         assert!((back - world).length() < 0.05, "{back}");
     }
 
     #[test]
     fn the_background_and_broken_input_give_no_point() {
-        assert_eq!(unproject(camera(), Vec2::ZERO, 1.0), None, "nothing drawn");
+        assert_eq!(unproject(camera(), Vec2::ZERO, 0.0), None, "nothing drawn");
         assert_eq!(unproject(camera(), Vec2::ZERO, f32::NAN), None);
         assert_eq!(unproject(Mat4::ZERO, Vec2::ZERO, 0.5), None);
         let mut broken = request([f32::NAN, 1.0]);

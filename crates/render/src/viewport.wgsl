@@ -6,9 +6,11 @@
 // GPU converts them when storing. Z is up; the grid lies on the X-Y plane.
 
 struct Frame {
-    // World to clip space.
+    // World to clip space. Depth runs from 1 at the near end to 0 at the
+    // far one (frame.rs, `turned`): nearer is more, nothing is 0.
     view_proj: mat4x4<f32>,
-    // Clip space back to world space, to find each pixel's view direction.
+    // Clip space back to world space, to find each pixel's view direction
+    // (of the camera's own depth, 0 near and 1 far).
     inv_view_proj: mat4x4<f32>,
     // Camera position (xyz); w unused.
     camera: vec4<f32>,
@@ -58,6 +60,10 @@ struct Frame {
     // from the camera (`soft_distance`), z is a pixel's size in the world
     // at a distance of one, w how far they reach in pixels (0: off).
     soft: vec4<f32>,
+    // How far a level brings a face nearer (`led`): x turns a distance
+    // into depth, y is the distance in the world at a distance of one
+    // (anywhere, in a flat view), z as much more as the numbers round.
+    lead: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -109,7 +115,7 @@ fn sky_vs(@builtin(vertex_index) index: u32) -> SkyOut {
     );
     let xy = corners[index];
     var out: SkyOut;
-    out.clip = vec4<f32>(xy, 1.0, 1.0);
+    out.clip = vec4<f32>(xy, 0.0, 1.0);
     out.ndc = xy;
     return out;
 }
@@ -285,7 +291,7 @@ fn axis_vs(in: LineIn) -> LineOut {
 fn axis_clip(world: vec3<f32>) -> vec4<f32> {
     var clip = frame.view_proj * vec4<f32>(world, 1.0);
     if abs(world.z) < 0.001 && clip.w > 1e-5 {
-        clip.z -= ground_slope(world, clip) * clip.w;
+        clip.z += ground_slope(world, clip) * clip.w;
     }
     return clip;
 }
@@ -689,6 +695,9 @@ struct Object {
     // x: 1 for a selected object, outlined (decision 0220); y: how bright
     // a painted glow is (1 as painted).
     marks: vec4<f32>,
+    // x: its level (leads.rs): how many times over its faces are brought
+    // a hair nearer.
+    lead: vec4<f32>,
     // The material colours by slot, four to a row, each sRGB bytes (red
     // lowest) with 255 above; 0 for the standard surface colour.
     materials: array<vec4<u32>, 16>,
@@ -753,8 +762,50 @@ fn object_world(position: vec3<f32>) -> vec3<f32> {
     return (object.model * vec4<f32>(position, 1.0)).xyz;
 }
 
+// `clip`, where `world` on a face turned to `normal` is drawn, brought
+// nearer by the object's level (leads.rs, decision 0365), so that of two
+// shapes with faces in one plane the same one always shows.
+//
+// The face is taken to be moved straight out from itself, by a set part
+// of a pixel. In depth that is the same amount all over a flat face,
+// however it lies, near and far: `frame.lead` over the distance from the
+// camera to the face's plane. So two shapes' faces in one plane never
+// cross. Only where a face is seen all but edge-on is it held back, to a
+// few pixels.
+fn led(clip: vec4<f32>, world: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
+    let level = object.lead.x;
+    let size = length(normal);
+    if level <= 0.0 || !(size > 0.0) {
+        return clip;
+    }
+    let out = normal / size;
+    let edge_on = 1.0 / 256.0;
+    var nearer = 0.0;
+    if frame.view.x > 0.5 {
+        let along = cross(frame.screen_right.xyz, frame.screen_up.xyz);
+        nearer = (frame.lead.y + frame.lead.z) / max(abs(dot(out, along)), edge_on);
+    } else {
+        let away = max(abs(dot(out, world - frame.camera.xyz)), abs(clip.w) * edge_on);
+        nearer = (frame.lead.y * clip.w + frame.lead.z) / max(away, 1e-6);
+    }
+    return vec4<f32>(clip.xy, clip.z + level * frame.lead.x * nearer, clip.w);
+}
+
 @vertex
 fn mesh_face_vs(in: MeshIn) -> FaceOut {
+    var out = mesh_face(in);
+    out.clip = led(out.clip, out.world, out.normal);
+    return out;
+}
+
+// The faces exactly where they are: for the depth that lines are hidden
+// behind.
+@vertex
+fn mesh_unled_vs(in: MeshIn) -> FaceOut {
+    return mesh_face(in);
+}
+
+fn mesh_face(in: MeshIn) -> FaceOut {
     let world = object_world(in.position);
     var out: FaceOut;
     out.clip = frame.view_proj * vec4<f32>(world, 1.0);
@@ -1200,11 +1251,24 @@ struct OutlineOut {
 
 @vertex
 fn outline_vs(in: OutlineIn) -> OutlineOut {
+    return outline_at(in, true);
+}
+
+// The shell exactly where it is, beside `mesh_unled_vs`.
+@vertex
+fn outline_unled_vs(in: OutlineIn) -> OutlineOut {
+    return outline_at(in, false);
+}
+
+fn outline_at(in: OutlineIn, with_lead: bool) -> OutlineOut {
     let out_world = (object.normal * vec4<f32>(in.out, 0.0)).xyz;
     let push = select(vec3<f32>(0.0), normalize(out_world), length(out_world) > 1e-8);
     let world = object_world(in.position) + push * object.outline.w;
     var out: OutlineOut;
     out.clip = frame.view_proj * vec4<f32>(world, 1.0);
+    if with_lead {
+        out.clip = led(out.clip, world, push);
+    }
     return out;
 }
 
@@ -1566,8 +1630,8 @@ fn outline_cover(p: vec2<i32>, here: f32) -> f32 {
 const SOFT_SPOTS = 16;
 const SOFT_STRENGTH = 5.0;
 const SOFT_DARKEST = 0.6;
-// The rounding a depth carries: a few of its image's steps near 1, where
-// nearly all of a perspective view's depths are.
+// The rounding a depth carries, at the most: a few of the image's steps
+// at its near end. (Further off they are far finer.)
 const DEPTH_STEPS = 2.5e-7;
 
 // Every other pixel's depth: the first sample's.
@@ -1607,11 +1671,11 @@ fn soft_place(h: vec2<i32>, z: f32) -> vec3<f32> {
     return vec3<f32>(vec2<f32>(pixel.x, -pixel.y) * soft_pixel(away), -away);
 }
 
-// The depth of the small images' pixel `h`; 1, nothing there, off them.
+// The depth of the small images' pixel `h`; 0, nothing there, off them.
 fn soft_depth(h: vec2<i32>) -> f32 {
     let size = vec2<i32>(textureDimensions(soft_places));
     if h.x < 0 || h.y < 0 || h.x >= size.x || h.y >= size.y {
-        return 1.0;
+        return 0.0;
     }
     return textureLoad(soft_places, h, 0).r;
 }
@@ -1639,7 +1703,7 @@ fn soft_gather_fs(in: EffectsOut) -> @location(0) vec4<f32> {
     let z = soft_depth(h);
     let facing = textureLoad(facing_image, h * 2, 0);
     // The backdrop, and outline shells, get none.
-    if z >= 1.0 || facing.a < 0.05 {
+    if z <= 0.0 || facing.a < 0.05 {
         return vec4<f32>(0.0);
     }
     let here = soft_place(h, z);
@@ -1685,7 +1749,7 @@ fn soft_gather_fs(in: EffectsOut) -> @location(0) vec4<f32> {
         let angle = (turn + f32(i) * 0.381966) * 6.2831853;
         let spot = vec2<i32>(round(vec2<f32>(cos(angle), sin(angle)) * (1.0 + (furthest - 1.0) * along)));
         let spot_z = soft_depth(h + spot);
-        if spot_z >= 1.0 {
+        if spot_z <= 0.0 {
             continue;
         }
         let to_spot = soft_place(h + spot, spot_z) - here;
@@ -1715,7 +1779,7 @@ fn soft_same(z: f32) -> f32 {
 fn soft_blur_fs(in: EffectsOut) -> @location(0) vec4<f32> {
     let h = vec2<i32>(floor(in.clip.xy));
     let z = soft_depth(h);
-    if z >= 1.0 {
+    if z <= 0.0 {
         return vec4<f32>(0.0);
     }
     // Along the surface, however steep: what is off it isn't mixed in.
@@ -1732,7 +1796,7 @@ fn soft_blur_fs(in: EffectsOut) -> @location(0) vec4<f32> {
             let there = soft_depth(h + step);
             let off = abs(there - z - dot(slope, vec2<f32>(step)));
             let w = max(1.0 - off / same, 0.0);
-            if there < 1.0 && w > 0.0 {
+            if there > 0.0 && w > 0.0 {
                 total += textureLoad(soft_shares, h + step, 0).r * w;
                 weight += w;
             }
@@ -1744,7 +1808,7 @@ fn soft_blur_fs(in: EffectsOut) -> @location(0) vec4<f32> {
 // How much the soft corners shade a surface at pixel `p` at depth `z`:
 // from the small image's four pixels round it, those on that surface.
 fn soft_shade(p: vec2<i32>, z: f32) -> f32 {
-    if z >= 1.0 {
+    if z <= 0.0 {
         return 0.0;
     }
     let h = p / 2;
@@ -1759,7 +1823,7 @@ fn soft_shade(p: vec2<i32>, z: f32) -> f32 {
             continue;
         }
         let there = soft_depth(h + step);
-        if there >= 1.0 {
+        if there <= 0.0 {
             continue;
         }
         let w = part * (max(1.0 - abs(there - z) / same, 0.0) + 1e-3);
@@ -1788,7 +1852,7 @@ fn effects_soft_fs(in: EffectsOut) -> @location(0) vec4<f32> {
         soft = soft_shade(p, first);
         let off = abs(depths - vec4<f32>(first));
         // Usually all on one surface: worked out once.
-        if first >= 1.0 || max(max(off.y, off.z), off.w) > 0.2 * soft_same(first) {
+        if first <= 0.0 || max(max(off.y, off.z), off.w) > 0.2 * soft_same(first) {
             soft += soft_shade(p, depths.y) + soft_shade(p, depths.z) + soft_shade(p, depths.w);
             soft *= 0.25;
         }

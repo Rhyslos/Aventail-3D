@@ -238,7 +238,7 @@ impl Workbench {
         };
         let mut on_top = true;
         if asked.before.is_some()
-            && !self.document.abandon(key)
+            && !self.take_back(key)
             && let Some(step) = earlier.filter(|s| self.document.has_step(*s))
         {
             // Something was done since: its step is changed where it is.

@@ -190,6 +190,28 @@ impl BoxInfo {
     }
 }
 
+/// How often a box makes light come and go ([`BoxType::flashes`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Flashes {
+    /// The key of the setting that says how often; empty when no single
+    /// one does.
+    pub setting: Cow<'static, str>,
+    /// How many times a second.
+    pub a_second: f32,
+}
+
+impl Flashes {
+    /// The most times a second light may come and go before it can bring
+    /// on a seizure in some people (WCAG 2.3.1): the preview shows no
+    /// more, whatever is set (decision 0365).
+    pub const SAFE: f32 = 3.0;
+
+    /// Whether it is more than is safe to look at.
+    pub fn too_many(&self) -> bool {
+        self.a_second > Self::SAFE
+    }
+}
+
 /// A kind of box: what it is and how it works.
 pub trait BoxType: Send + Sync + std::fmt::Debug {
     /// What it is.
@@ -217,6 +239,14 @@ pub trait BoxType: Send + Sync + std::fmt::Debug {
     /// boxes, which never change.
     fn version(&self) -> u64 {
         0
+    }
+
+    /// How often what it gives gets lighter and darker again with
+    /// `settings`, for a box that says so itself (Pulse, Time, an own box
+    /// holding one). `None` for one that stands still, or whose flashing
+    /// depends on what is plugged into it.
+    fn flashes(&self, _settings: &Settings) -> Option<Flashes> {
+        None
     }
 
     /// The definition, for one of your own boxes ([`crate::own`]).

@@ -4,6 +4,7 @@
 
 use super::{Workbench, WorkbenchAction};
 use crate::autosave::{AutosaveSettings, RecoveryAnswer, RecoveryOffer, Tick};
+use crate::text::tr;
 use scene::Document;
 use std::path::PathBuf;
 
@@ -101,6 +102,12 @@ impl Workbench {
                     actions.push(WorkbenchAction::OpenAsSaved { folder, path });
                 }
                 RecoveryAnswer::Discard => actions.push(WorkbenchAction::DiscardBackups { folder }),
+                RecoveryAnswer::NotNow => {
+                    self.note = Some(
+                        tr("The backup copies stay. You are asked about them at the next start.")
+                            .into(),
+                    );
+                }
             }
         }
         // Paint behind its shapes would be saved so (decision 0330): the

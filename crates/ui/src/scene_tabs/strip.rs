@@ -39,8 +39,6 @@ const MOON: f32 = 5.0;
 const TEXT_SIZE: f32 = 13.0;
 /// The tallest a tab is.
 const TAB_HEIGHT: f32 = 24.0;
-/// How far the mouse must move before a press on a tab is a drag.
-const DRAG_START: f32 = 4.0;
 
 /// One tab as drawn.
 #[derive(Debug, Clone, PartialEq)]
@@ -341,7 +339,7 @@ fn one_tab(
         && let Some(at) = response.interact_pointer_pos()
         && ui
             .input(|i| i.pointer.press_origin())
-            .is_some_and(|o| (at.x - o.x).abs() >= DRAG_START)
+            .is_some_and(|o| (at.x - o.x).abs() > crate::hands::CLICK_SLIP)
     {
         done.push(Drag::To(at.x));
     }

@@ -516,7 +516,7 @@ impl Workbench {
             })
             .collect();
         let key = drag.key;
-        self.document.abandon(key);
+        self.take_back(key);
         self.unwrap_history.pulling = Some(key);
         self.record_each_in(tr(LATTICE_LABEL), ops, key);
     }
@@ -540,7 +540,25 @@ impl Workbench {
     /// How many steps have been made up to the last that can be undone,
     /// forgotten ones included: a step's place in the history.
     fn history_place(&self) -> usize {
+        self.steps_made()
+    }
+
+    /// How many steps can be undone or could, before they were forgotten.
+    pub(super) fn steps_made(&self) -> usize {
         self.document.undo_steps() + self.document.forgotten_steps()
+    }
+
+    /// Esc ended the drag of a number: whatever step it made goes, so Undo
+    /// takes back what was done before it.
+    pub(super) fn drop_number_drag(&mut self) {
+        while self.steps_made() > self.steps_before_number {
+            let Some(key) = self.document.last_merge_key() else {
+                break;
+            };
+            if !self.take_back(key) {
+                break;
+            }
+        }
     }
 
     /// Undoes the newest thing done: long work still under way, which

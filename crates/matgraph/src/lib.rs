@@ -80,7 +80,7 @@ pub use palettes::{Palette, Palettes};
 pub use photo::{MAX_PHOTO_SIDE, Photo};
 pub use refusal::{Fix, Refusal};
 pub use registry::{
-    BoxInfo, BoxType, Group, Job, Label, MIN_REAL_SIZE_CM, PlugSpec, Registry,
+    BoxInfo, BoxType, Flashes, Group, Job, Label, MIN_REAL_SIZE_CM, PlugSpec, Registry,
     STANDARD_REAL_SIZE_CM,
 };
 pub use seams::{Join, SeamCheck};

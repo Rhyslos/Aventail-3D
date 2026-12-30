@@ -35,13 +35,15 @@ fn voxel(harness: &mut H, size: f32) {
 
 /// Presses Ctrl + R (a frame, so a remesh starts), without waiting.
 fn press_ctrl_r(harness: &mut H) {
-    harness.event(egui::Event::Key {
-        key: egui::Key::R,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: Modifiers::COMMAND,
-    });
+    for pressed in [true, false] {
+        harness.event(egui::Event::Key {
+            key: egui::Key::R,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        });
+    }
     harness.step();
 }
 

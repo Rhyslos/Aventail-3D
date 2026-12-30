@@ -21,6 +21,8 @@ The engine behind the Material mode (Phase 12, [decision 0256](../../docs/decisi
 
 ## Status
 
+- **Flashing** ([decision 0365](../../docs/decisions/0365-dangers-first.md)): `BoxType::flashes` says how often a box makes light come and go, and which setting says so (Pulse, Time, an own box holding one); `Graph::flashes` the quickest of a graph's. `Flashes::SAFE` is three a second. The preview slows down to it; nothing here does.
+
 Phase 12, milestone 1 (the core), milestone 3 (the first boxes), milestone 4 (the seam check), milestone 5 (graphs in the painter), milestone 6 (baked export), milestone 7 (your own boxes), milestone 8b (boxes on any kind), milestone 9 (Scatter), milestone 10 (more boxes), milestone 14 (foliage output), milestone 15 (animated boxes), milestone 16 (bypass and reroute dots), milestone 17 (finding boxes), milestone 18 (variations and the dice), milestone 19 (project palettes) and milestone 20 (the Painted box), milestone 26 (trim sheets) and milestone 27 (the health check):
 
 - **Value kinds** (`kind`): `ValueKind` (shape, height, colour, whole material; `name`, `described`), `fit(from, to)`: `Fit::Fits`, `Fit::Converts(note)` (a shape as a height, greys as a colour, a material's height or colour) or the reason it can't ("a colour has no inside or outside").

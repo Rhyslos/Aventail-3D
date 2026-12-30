@@ -110,6 +110,13 @@ impl Evaluation {
         self.outcomes.get(&id)?.as_ref().ok()?.picture.as_ref()
     }
 
+    /// Every box that ran, with what its picture shows.
+    pub fn pictures(&self) -> impl Iterator<Item = (BoxId, &Value)> {
+        self.outcomes
+            .iter()
+            .filter_map(|(id, o)| Some((*id, o.as_ref().ok()?.picture.as_ref()?)))
+    }
+
     /// Every box that couldn't run, with why.
     pub fn problems(&self) -> impl Iterator<Item = (BoxId, &Refusal)> {
         self.outcomes

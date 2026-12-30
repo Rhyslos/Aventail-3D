@@ -225,6 +225,24 @@ fn an_unsaved_scene_has_no_open_as_saved_and_discard_lets_go() {
 }
 
 #[test]
+fn esc_and_not_now_leave_the_copies_for_the_next_start() {
+    for by_key in [true, false] {
+        let mut harness = asking(Some("/work/crate.avtl"));
+        if by_key {
+            harness.key_press(egui::Key::Escape);
+        } else {
+            harness.get_by_label(crate::autosave::NOT_NOW).click();
+        }
+        harness.run();
+        // Nothing is asked of the app: the copies stay where they are.
+        assert_eq!(actions(&mut harness), []);
+        assert!(!harness.state().workbench.is_asking_to_recover());
+        let note = harness.state().workbench.note().unwrap_or_default();
+        assert!(note.contains("next start"), "{note}");
+    }
+}
+
+#[test]
 fn two_leftovers_are_asked_about_one_after_the_other() {
     let mut harness = empty();
     let mut second = offer(None);

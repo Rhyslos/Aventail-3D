@@ -195,6 +195,16 @@ impl Workbench {
         &self.saved_brushes
     }
 
+    /// Deletes your own brush at place `at`; the status bar offers it back.
+    pub(super) fn delete_brush(&mut self, at: usize) {
+        if at >= self.saved_brushes.len() {
+            return;
+        }
+        let brush = self.saved_brushes.remove(at);
+        self.note = Some(crate::trf!("Deleted the brush {}.", brush.name));
+        self.deleted_for_now(super::deleted::TakenOut::Brush(at, brush));
+    }
+
     /// Gives the workbench the brushes kept last session; any out of
     /// range are left out.
     pub fn with_saved_brushes(mut self, saved: Vec<crate::brush_bar::BrushPreset>) -> Self {

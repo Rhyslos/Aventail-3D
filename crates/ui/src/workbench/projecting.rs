@@ -384,7 +384,7 @@ impl Workbench {
                 ))
             })
             .collect();
-        self.document.abandon(key);
+        self.take_back(key);
         let label = counted(tr("Project UVs onto"), count, tr("polygon"));
         self.record_each_in(&label, ops, key)
     }
@@ -401,7 +401,7 @@ impl Workbench {
     /// Takes the projection back (Esc, Cancel).
     pub(crate) fn cancel_projection(&mut self) {
         if let Some(session) = self.project_session.take() {
-            self.document.abandon(session.key);
+            self.take_back(session.key);
             self.tool = session.before;
             self.components.set_tool_lines(Vec::new());
             self.note = Some(tr("Projection cancelled: the UVs are as they were.").into());

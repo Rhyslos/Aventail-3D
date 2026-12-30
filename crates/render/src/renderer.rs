@@ -13,6 +13,7 @@ use crate::glow::GlowImages;
 use crate::kept::{
     DepthKept, KeptImage, KeptSurfaces, SurfacePart, SurfacePlan, SurfacePrint, Watched,
 };
+use crate::leads::Placed;
 use crate::mesh_draw::{MeshDraw, MeshGeometry, ObjectUniforms};
 use crate::outline::OutlineGeometry;
 use crate::paint_textures::PaintMap;
@@ -37,6 +38,9 @@ pub const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrg
 pub const DISPLAY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Depth buffer format.
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+/// The depth where nothing is drawn: the far end (`frame::turned`).
+pub(crate) const NOTHING_THERE: f32 = 0.0;
 /// Format of the facing image: which way the surface at each pixel faces
 /// across the screen, for cavity ([decision 0065](../../../docs/decisions/0065-cavity.md)),
 /// in red and green, with two flags: [`FACING_SELECTED`] in blue and
@@ -295,7 +299,10 @@ impl ViewportTarget {
                             },
                         }),
                     ],
-                    depth_stencil_attachment: depth(wgpu::LoadOp::Clear(1.0), wgpu::StoreOp::Store),
+                    depth_stencil_attachment: depth(
+                        wgpu::LoadOp::Clear(NOTHING_THERE),
+                        wgpu::StoreOp::Store,
+                    ),
                     timestamp_writes: None,
                     occlusion_query_set: None,
                     multiview_mask: None,
@@ -317,7 +324,10 @@ impl ViewportTarget {
             Pass::LineDepth => encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("viewport depth behind lines"),
                 color_attachments: &[],
-                depth_stencil_attachment: depth(wgpu::LoadOp::Clear(1.0), wgpu::StoreOp::Store),
+                depth_stencil_attachment: depth(
+                    wgpu::LoadOp::Clear(NOTHING_THERE),
+                    wgpu::StoreOp::Store,
+                ),
                 timestamp_writes: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
@@ -594,6 +604,10 @@ struct ViewDraws {
     room: usize,
     /// Each object with its placement's offset in the buffer.
     draws: Vec<(MeshDraw, u32)>,
+    /// Each object's box in the world, and its level among those it
+    /// touches (`leads`): worked out again when a box changes.
+    placed: Vec<Option<Placed>>,
+    levels: Vec<u8>,
     bytes: Vec<u8>,
 }
 
@@ -1181,10 +1195,25 @@ impl ViewportRenderer {
         // objects and more, on any card.
         let room = objects_a_view(device, self.pipelines.object_stride);
         let draws = &draws[..draws.len().min(room)];
+        // Shapes that touch are drawn a hair apart, so that where their
+        // faces lie in one plane the same one always shows.
+        let placed: Vec<Option<Placed>> = draws
+            .iter()
+            .map(|draw| {
+                let mesh = self.meshes.get(&draw.key).filter(|_| draw.faces)?;
+                Placed::new(&draw.model, mesh.bounds, draw.selected)
+            })
+            .collect();
+        let before = self.placements.as_ref().and_then(|p| p.views.get(&view));
+        let levels = match before.filter(|v| v.placed == placed) {
+            Some(before) => before.levels.clone(),
+            None => crate::leads::levels(&placed),
+        };
         let mut bytes = vec![0u8; stride * draws.len()];
         for (i, draw) in draws.iter().enumerate() {
             let edge_length = self.meshes.get(&draw.key).map_or(0.0, |m| m.edge_length);
-            let uniforms = ObjectUniforms::new(draw, edge_length);
+            let level = levels.get(i).copied().unwrap_or(0);
+            let uniforms = ObjectUniforms::new(draw, edge_length).at_level(level);
             let raw = bytemuck::bytes_of(&uniforms);
             bytes[i * stride..i * stride + raw.len()].copy_from_slice(raw);
         }
@@ -1213,6 +1242,8 @@ impl ViewportRenderer {
                 queue.write_buffer(&placements.buffer, (start * stride) as u64, &bytes);
                 written += bytes.len() as u64;
             }
+            mine.placed = placed;
+            mine.levels = levels;
             mine.bytes = bytes;
         }
         if rewrite_all {
@@ -1696,16 +1727,17 @@ impl ViewportRenderer {
             label: Some("viewport frame"),
         });
         let placements = self.placements.as_ref();
-        let draws = placements
-            .and_then(|p| p.views.get(&setup.view))
-            .map_or(&[][..], |v| v.draws.as_slice());
+        let view = placements.and_then(|p| p.views.get(&setup.view));
+        let draws = view.map_or(&[][..], |v| v.draws.as_slice());
+        let levels = view.map_or(&[][..], |v| v.levels.as_slice());
         // With nothing selected there is no outline to look for.
         let mut setup = *setup;
         if !draws.iter().any(|(draw, _)| draw.selected && draw.faces) {
             setup.selection_outline.1 = 0.0;
         }
         let setup = &setup;
-        let uniforms = FrameUniforms::for_setup(setup, target.size, target.samples);
+        let uniforms = FrameUniforms::for_setup(setup, target.size, target.samples)
+            .with_flat_far(setup, self.flat_far(setup, draws));
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
         // Only what the view shows is drawn (decision 0316): each
         // object's box, and each chunk's of a heavy mesh, is tested
@@ -1760,7 +1792,11 @@ impl ViewportRenderer {
                     self.grid_view.changes(),
                 ],
                 parts
-                    .map(|((draw, _), seen)| SurfacePart::of(draw, seen.simplified))
+                    .enumerate()
+                    .map(|(i, ((draw, _), seen))| {
+                        SurfacePart::of(draw, seen.simplified)
+                            .at_level(levels.get(i).copied().unwrap_or(0))
+                    })
                     .collect(),
             )
         });
@@ -1845,6 +1881,24 @@ impl ViewportRenderer {
         stats.uploaded_bytes =
             std::mem::size_of::<FrameUniforms>() as u64 + self.uploaded.swap(0, Ordering::Relaxed);
         stats
+    }
+
+    /// Where a flat view's depth ends: past everything placed for it
+    /// ([`crate::frame::flat_far`]).
+    fn flat_far(&self, setup: &FrameSetup, draws: &[(MeshDraw, u32)]) -> f32 {
+        if setup.frame.flat_height.is_none() {
+            return 1.0;
+        }
+        let corners = draws.iter().flat_map(|(draw, _)| {
+            // One without a mesh isn't drawn; one without a box could be
+            // anywhere. (An outline's shell is well within what is drawn
+            // beyond them.)
+            let mesh = self.meshes.get(&draw.key);
+            mesh.into_iter()
+                .flat_map(|mesh| mesh.bounds.map_or([glam::Vec3::NAN; 8], |b| b.corners()))
+                .map(|corner| draw.model.transform_point3(corner))
+        });
+        crate::frame::flat_far(&setup.frame, corners)
     }
 
     /// The part of an image of `size` pixels that the screen effects can

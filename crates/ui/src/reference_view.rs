@@ -21,8 +21,6 @@ const MARGIN: f32 = 10.0;
 const LEAST: f32 = 60.0;
 /// The most of the view it takes, each way.
 const MOST_OF_THE_VIEW: f32 = 0.75;
-/// How far it is dragged before that is a move, in points.
-const A_MOVE: f32 = 4.0;
 /// How big the size handle and the × are to grab.
 const GRAB: f32 = 20.0;
 
@@ -184,7 +182,7 @@ pub(crate) fn show(
                 ui.ctx().data_mut(|d| d.remove::<Vec2>(id));
                 (place.right, place.bottom) = corner_at(room, rect.center());
                 // (A slow press, hardly moved, was meant as a click.)
-                if by.length() < A_MOVE
+                if by.length() <= crate::hands::CLICK_SLIP
                     && let Some(p) = picture.interact_pointer_pos()
                 {
                     taken = reference.colour_at(at(p));

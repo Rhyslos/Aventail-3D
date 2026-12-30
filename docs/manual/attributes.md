@@ -29,6 +29,10 @@ Whenever you want to change *what* an object is rather than where it is: make a 
 - **Esc** puts the old number back and leaves the field, and does nothing else: your selection and the page stay as they are. Press it again for what Esc does there.
 - If a text can't be read, nothing changes and the status bar at the bottom says so.
 
+<a id="calling-off-a-drag"></a>**Changed your mind while dragging?** Press **Esc** before you let go of the mouse button. The number, slider or colour goes back to what it was, your selection stays, and nothing is added to undo.
+
+**A slip is not a drag.** Up to 6 points, the mouse may move between pressing and letting go, and it still counts as a click: the number stays as it is and you can type. The same distance holds everywhere in the app.
+
 **Metres or centimetres.** Sizes are shown in the project's units: metres as standard (1 m, 1.5 m), which is easiest for whole objects: going from 1 m to 2 m is quicker to read and type than 100 cm to 200 cm. For small details, or a game made in Unreal (which counts in centimetres), you may prefer centimetres. Use the panel's **Units** menu (or **Edit → Settings… → This project → Units**) to switch. It only changes how sizes are shown and typed, never the shapes themselves. The units are saved with the project, and changing them is an undo step; new projects start in the units chosen in Settings. The [Coordinates panel](interface-tour.md) follows them too. See [Units](pivots.md#units-metres-or-centimetres).
 
 **Copy and paste settings.** To make several shapes match, select the one you like and use the panel's **Edit → Copy settings**, or right-click it in the Objects panel and choose **Copy settings**. Then select the others (any number, in the Objects panel) and use **Edit → Paste cube settings** (or cylinder, and so on), or right-click one of them and choose the same: every selected shape of the same kind gets the same settings, in one undo step. Shapes of another kind are left alone.

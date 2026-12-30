@@ -21,6 +21,9 @@
 //!   project was last being saved. Copies after it hold work that save
 //!   doesn't, however long the save took.
 //!
+//! Copies the person discards aren't deleted at once: their folder is moved
+//! into `discarded` there and kept for a week ([`put_away`]).
+//!
 //! When the app closes normally it deletes its session folder: whatever
 //! was unsaved was either saved or deliberately thrown away. A folder
 //! left behind with copies in it means the app didn't close normally.
@@ -414,8 +417,67 @@ pub fn saved_since(leftover: &Leftover) -> bool {
         .is_some_and(|saved| saved >= newest.saved)
 }
 
-/// Deletes a leftover session and its copies (after they were restored
-/// or deliberately thrown away).
+/// The folder in the autosave folder where copies that were discarded are
+/// kept for a while ([`put_away`]).
+const PUT_AWAY: &str = "discarded";
+/// How long they are kept: a week.
+pub const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 60 * 60);
+/// The note in each saying when it was put away, in seconds since 1970.
+const PUT_AWAY_AT: &str = "discarded.txt";
+
+/// Puts a leftover session's copies away, where they are kept for
+/// [`KEPT_FOR`]: a person who has just lost work can press the wrong
+/// button. Gives the folder they are in now. They are ordinary project
+/// files, to be opened like any other.
+pub fn put_away(leftover: &Leftover) -> io::Result<PathBuf> {
+    put_away_at(leftover, SystemTime::now())
+}
+
+fn put_away_at(leftover: &Leftover, now: SystemTime) -> io::Result<PathBuf> {
+    let nowhere = || io::Error::from(io::ErrorKind::NotFound);
+    let root = leftover.folder.parent().ok_or_else(nowhere)?;
+    let name = leftover.folder.file_name().ok_or_else(nowhere)?;
+    let away = root.join(PUT_AWAY);
+    std::fs::create_dir_all(&away)?;
+    let to = away.join(name);
+    let seconds = now
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    // Said before it is moved: what lies there always has its time.
+    crate::project::safe_write(
+        &leftover.folder.join(PUT_AWAY_AT),
+        seconds.to_string().as_bytes(),
+    )?;
+    std::fs::rename(&leftover.folder, &to)?;
+    Ok(to)
+}
+
+/// Deletes what was put away in `root` ([`put_away`]) longer than
+/// [`KEPT_FOR`] ago.
+pub fn tidy_put_away(root: &Path) {
+    tidy_put_away_at(root, SystemTime::now());
+}
+
+fn tidy_put_away_at(root: &Path, now: SystemTime) {
+    let Ok(entries) = std::fs::read_dir(root.join(PUT_AWAY)) else {
+        return;
+    };
+    for folder in entries.filter_map(Result::ok).map(|e| e.path()) {
+        // Only folders put there by the app, which say when: anything else
+        // is somebody's own.
+        let at = std::fs::read_to_string(folder.join(PUT_AWAY_AT))
+            .ok()
+            .and_then(|text| text.trim().parse::<u64>().ok())
+            .and_then(|s| SystemTime::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(s)));
+        let old = at.and_then(|at| now.duration_since(at).ok());
+        if old.is_some_and(|age| age > KEPT_FOR) {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
+}
+
+/// Deletes a leftover session and its copies, once they were restored and
+/// are safe elsewhere.
 pub fn discard(leftover: &Leftover) -> io::Result<()> {
     std::fs::remove_dir_all(&leftover.folder)
 }
@@ -474,6 +536,54 @@ mod tests {
         discard(&found[0]).unwrap();
         assert!(leftovers(&root).is_empty());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn what_is_put_away_is_kept_for_a_week() {
+        let root = root("away");
+        let session = Session::start(&root).unwrap();
+        session.write(b"work", 5).unwrap();
+        drop(session);
+        let found = leftovers(&root);
+        let now = SystemTime::now();
+        let away = put_away_at(&found[0], now).unwrap();
+        assert!(!found[0].folder.exists());
+        assert_eq!(std::fs::read(away.join("copy-1.avtl")).unwrap(), b"work");
+        assert!(leftovers(&root).is_empty(), "not asked about again");
+        // Something of somebody's own beside it is never touched, nor is a
+        // folder whose note can't be read.
+        let own = root.join(PUT_AWAY).join("mine");
+        std::fs::create_dir_all(&own).unwrap();
+        for note in ["", "soon", "-1", "99999999999999999999999"] {
+            std::fs::write(own.join(PUT_AWAY_AT), note).unwrap();
+            tidy_put_away_at(&root, now + KEPT_FOR * 9);
+            assert!(own.exists(), "{note:?}");
+        }
+        let day = std::time::Duration::from_secs(24 * 60 * 60);
+        let again = put_away_at(
+            &Leftover {
+                folder: root.join("session-none"),
+                ..found[0].clone()
+            },
+            now,
+        );
+        assert!(again.is_err(), "nothing there: an error, no crash");
+        let _ = std::fs::create_dir_all(&away);
+        std::fs::write(away.join("copy-1.avtl"), b"work").unwrap();
+        std::fs::write(away.join(PUT_AWAY_AT), seconds(now)).unwrap();
+        tidy_put_away_at(&root, now + day * 6);
+        assert!(away.exists(), "six days");
+        tidy_put_away_at(&root, now + day * 8);
+        assert!(!away.exists(), "eight days");
+        // No such folder, a clock set back: nothing happens.
+        tidy_put_away_at(&root.join("missing"), now);
+        tidy_put_away_at(&root, SystemTime::UNIX_EPOCH);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn seconds(at: SystemTime) -> String {
+        let since = at.duration_since(SystemTime::UNIX_EPOCH).unwrap();
+        since.as_secs().to_string()
     }
 
     #[test]

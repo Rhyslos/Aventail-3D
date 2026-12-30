@@ -299,7 +299,7 @@ pub(crate) const SPECS: [PipelineSpec; 26] = [
     // The grid is pushed back further than faces, so a shape lying on the
     // ground (a plane, a disc) hides the grid under it.
     PipelineSpec {
-        bias: (16, 6.0),
+        bias: (1024, 6.0),
         ..see_through(
             PipelineKind::Grid,
             "grid pipeline",
@@ -442,7 +442,8 @@ pub(crate) const SPECS: [PipelineSpec; 26] = [
     // Faces pushed very slightly back, as depth alone, so their own
     // edges, at exactly the same depth, are drawn cleanly on top instead
     // of flickering, and a strip a few pixels wide isn't cut by the face
-    // rising under it.
+    // rising under it. Without the hair's breadth that shapes in one plane
+    // are told apart by (`leads`): lines are where the shape is.
     PipelineSpec {
         blend: Blend::Replace,
         depth: Depth::TestAndWrite,
@@ -451,7 +452,7 @@ pub(crate) const SPECS: [PipelineSpec; 26] = [
         ..see_through(
             PipelineKind::MeshFacesBehindLines,
             "object face depth pipeline",
-            "mesh_face_vs",
+            "mesh_unled_vs",
             "mesh_depth_fs",
             VertexInput::Mesh,
             Layout::Object,
@@ -464,7 +465,7 @@ pub(crate) const SPECS: [PipelineSpec; 26] = [
         ..see_through(
             PipelineKind::MeshOutlineBehindLines,
             "object outline depth pipeline",
-            "outline_vs",
+            "outline_unled_vs",
             "outline_depth_fs",
             VertexInput::Outline,
             Layout::Object,
@@ -585,10 +586,12 @@ pub(crate) const SPECS: [PipelineSpec; 26] = [
 ];
 
 /// How far faces are pushed back in the depth that lines are hidden
-/// behind: a few of the depth image's steps, and twice their slope a
-/// pixel, so a strip reaches two pixels each side of its edge on a face
-/// of any slope.
-pub(crate) const FACES_BEHIND_LINES: (i32, f32) = (4, 2.0);
+/// behind: 256 of the depth image's steps, and twice their slope a pixel.
+/// The steps (about a fifty-thousandth of the distance in all, far less
+/// than a pixel) are more than places round by, even far from the middle of
+/// the world; the slope lets a strip reach two pixels each side of its edge
+/// on a face of any slope.
+pub(crate) const FACES_BEHIND_LINES: (i32, f32) = (256, 2.0);
 
 impl PipelineKind {
     /// Its entry in [`SPECS`].
@@ -1125,12 +1128,14 @@ fn build(
             depth_compare: Some(if depth == Depth::Always {
                 wgpu::CompareFunction::Always
             } else {
-                wgpu::CompareFunction::LessEqual
+                // Nearer is more (`frame::turned`).
+                wgpu::CompareFunction::GreaterEqual
             }),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState {
-                constant: spec.bias.0,
-                slope_scale: spec.bias.1,
+                // Back is towards 0.
+                constant: -spec.bias.0,
+                slope_scale: -spec.bias.1,
                 clamp: 0.0,
             },
         }),

@@ -41,7 +41,11 @@ impl Time {
                 vec![number(
                     "period",
                     text!("Period"),
-                    text!("How many seconds one loop lasts before it starts again."),
+                    text!(
+                        "How many seconds one loop lasts before it starts again. Under a third of \
+                         a second it can cause seizures in some people: the preview shows it \
+                         slower then, the game gets your number."
+                    ),
                     0.1,
                     600.0,
                     4.0,
@@ -55,6 +59,17 @@ impl Time {
 impl BoxType for Time {
     fn info(&self) -> &BoxInfo {
         &self.info
+    }
+
+    fn flashes(&self, settings: &crate::Settings) -> Option<crate::Flashes> {
+        let standard = self.info.setting("period")?.standard();
+        match settings.get("period").unwrap_or(standard) {
+            crate::SettingValue::Number(period) if period > 0.0 => Some(crate::Flashes {
+                setting: "period".into(),
+                a_second: 1.0 / period,
+            }),
+            _ => None,
+        }
     }
 
     fn run(&self, job: &Job<'_>) -> Result<Vec<Value>, Refusal> {

@@ -372,7 +372,14 @@ A graph with a **moving box** (Time, Scroll, Pulse or Flow: [Material boxes](mat
 - **Back to the start** goes to 0 seconds.
 - **Time** (a slider, 0 to 60 s): drag to see any moment; it plays on from there. Playing starts again from 0 after a minute.
 
-While it plays, the pictures are worked out a little smaller (as while you drag a slider), on another thread, so the window never waits for them. Only the moving boxes and what comes after them are worked out again each frame; everything before them is kept. A big graph may play at fewer frames a second, but always at its real speed. The player has no keys: Space already opens the box search over the canvas.
+While it plays, the pictures are worked out a little smaller (as while you drag a slider), on another thread, so the window never waits for them. Only the moving boxes and what comes after them are worked out again each frame; everything before them is kept. A big graph may play at fewer frames a second, but at its real speed (unless it [flashes too fast](#flashing)). The player has no keys: Space already opens the box search over the canvas.
+
+<a id="flashing"></a>**Flashing, and why the preview may play slower.** Light that flashes more than three times a second can bring on a seizure in people with photosensitive epilepsy, sometimes in someone who never knew they had it. So the preview never shows more than three flashes a second, whatever you set:
+
+- A **Pulse** with a **Rate** above 3, or a **Time** box with a **Period** under a third of a second, plays slower. A line under the player says so, and one under the slider warns you.
+- Anything else that would flash too fast, such as stripes sliding by quickly, is held back the same way.
+
+Your numbers stay as you set them, and exports bake the same moments. But your players see the real speed: keep flashes to three a second or fewer in a game, or warn about them and let people turn them off.
 
 **What gets baked.** Exported textures, the painter's [graph fills](painting-textures.md#graph-fills) and shapes given the material are still pictures, so they show one **moment** of the animation: 0 seconds to start with. Under the player it says which. To bake another moment, stop the player there (or drag Time to it) and click **Bake this moment**; it is one step to undo, and every shape and paint layer using the graph follows. The graph's Attributes (nothing selected) say the moment too. The export check says the moving boxes are baked at that moment.
 

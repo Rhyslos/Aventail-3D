@@ -125,7 +125,7 @@ impl Workbench {
         }
         let key = match self.seam_slider_key {
             Some(key) => {
-                self.document.abandon(key);
+                self.take_back(key);
                 key
             }
             None => self.new_step_key(),
@@ -418,7 +418,7 @@ impl Workbench {
         }
         let (key, clear) = (stroke.key, stroke.clear);
         let edges = stroke.edges.clone();
-        self.document.abandon(key);
+        self.take_back(key);
         let mut ops = Vec::new();
         let mut count = 0;
         for (id, edges) in edges {

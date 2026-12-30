@@ -778,6 +778,7 @@ Bridge: press on an open edge of a selected object and drag to another.
 Brighten ridges and darken creases on the surfaces, so edges and the shape's form read clearly at a glance. Only how it looks: nothing about the shape changes.
 Brighten ridges and darken creases, so the form reads: on or off
 Brightens a colour (or a material's colour) and strengthens a height, then lets them go again, over and over: glowing embers, a beating heart, a blinking light. The strength goes from Lowest to Highest and back Rate times a second: smoothly, sharply (a quick flash that fades), or in steps. 1 leaves it as it is, 2 doubles it. With nothing plugged in it gives the strength as a flat grey, to drive other boxes. It moves in the preview while the player plays; exports bake the moment chosen there.
+Bring back {}
 Bring in
 Bring in a box file
 Bring in a box file…
@@ -1233,6 +1234,7 @@ Couldn't bake the maps.
 Couldn't bake them in: {}.
 Couldn't blend the seams: {}.
 Couldn't bring in the boxes of your own: {}.
+Couldn't bring {} back: {}.
 Couldn't change that: {}.
 Couldn't change the decal: {}.
 Couldn't change the game project folder: {}.
@@ -1277,6 +1279,7 @@ Couldn't open {}: {}.
 Couldn't paint the vertex colours: {}.
 Couldn't paint: {}.
 Couldn't paste: {}.
+Couldn't put the backup copies away ({}). They stay, and you are asked about them at the next start.
 Couldn't remesh: {}.
 Couldn't rename the material: {}.
 Couldn't restore the backup copy: {}.
@@ -1426,6 +1429,7 @@ Darker shadows
 Darker where surfaces meet and in deep folds
 Darkest
 Decal
+Decide later: the copies stay, and you are asked again at the next start.
 Decimate
 Decrease
 Deeper dark parts, the rest as it was
@@ -1450,7 +1454,6 @@ Delete palette
 Delete points, edges or polygons
 Delete removes them; Backspace removes them and keeps the wires through; C puts a comment frame round them; Ctrl + C copies them.
 Delete the UV set {}
-Delete the backup copies for good and start afresh.
 Delete the chosen layer
 Delete the chosen paint layer, or its mask when that is chosen
 Delete the layer and every edit in it (Ctrl + Z brings them back)
@@ -1468,7 +1471,9 @@ Delete those made by themselves
 Delete your own box
 Delete {}
 Delete “{}”. The unwrap doesn't change
+Deleted by mistake? This puts it back where it was
 Deleted it from the project. Undo brings it back.
+Deleted the brush {}.
 Deleted the graph {}. Undo brings it back.
 Deleted the layer {}. Ctrl + Z brings it back.
 Deleted the recipe {} from the app.
@@ -1493,6 +1498,7 @@ Dirt colour
 Dirt roughness
 Disc
 Discard
+Discarded. The copies are kept for a week, in {}.
 Disconnect a wire
 Disconnect boxes
 Displace
@@ -1703,7 +1709,7 @@ Enough for most sessions on a computer with 4 GB or more
 Enter
 Enter: go through them, asking about each · Esc: cancel
 Enter: keep its own paint. Esc: cancel
-Enter: restore the chosen copy. Discard deletes the copies for good.
+Enter: restore the chosen copy. Esc or Not now: the copies stay, and you are asked again at the next start. Discard puts the copies away: they are kept in a folder for a week, then deleted.
 Enter: save as another file · Esc: cancel
 Enter: save · {}: don't save · Esc: cancel
 Enter: update now · Esc: open without updating
@@ -2407,7 +2413,7 @@ How many pixels across the paint is kept at. It is scaled to the graph's size wh
 How many points it has: press 1 to move them
 How many points the cage has along this side, 2 to 16: 2 is a point at each end; more bend the shape in more places
 How many polygons use it in the shape as shown, after its booleans and modifiers
-How many pulses a second.
+How many pulses a second. More than 3 can cause seizures in some people: the preview shows it slower then, the game gets your number.
 How many rings each closed end is cut into, from the rim inwards
 How many rings each round end has, from its rim to its tip
 How many rings from the rim to the top
@@ -2420,7 +2426,7 @@ How many rows the bridge has: more make a longer bridge bend smoothly later. Ctr
 How many rows the new walls have: more give loops to bend or shape later. Ctrl + wheel changes it.
 How many samples along the way: more is smoother, and slower.
 How many seconds it is dragged before fading into a fresh copy: longer stretches it further, shorter keeps it crisp.
-How many seconds one loop lasts before it starts again.
+How many seconds one loop lasts before it starts again. Under a third of a second it can cause seizures in some people: the preview shows it slower then, the game gets your number.
 How many seconds one loop lasts, with Loops on.
 How many shapes across and down the texture.
 How many sides a polygon has, or points a star has.
@@ -3732,7 +3738,7 @@ Open the canvas
 Open the folder
 Open the graph to fix it: the box that can't run is marked there, with why.
 Open the painting view and paint on this box with the painter's brushes
-Open the project as you last saved it, and delete the backup copies.
+Open the project as you last saved it. The backup copies are put away and kept for a week.
 Open the settings folder
 Open the shape list: a cube, sphere, cylinder and the rest
 Open the starter graph {}
@@ -4791,6 +4797,8 @@ Shown from
 Shown in the painter
 Shown on the model: {}.
 Shown over shapes
+Shown slower: more than 3 flashes a second can cause seizures in some people, so the preview stays under that. Your number ({} a second) stays, and the game gets it.
+Shown slower: this flashes more than 3 times a second, which can cause seizures in some people. Your numbers stay, and the game gets them.
 Shown uncut: {}. Booleans need closed solids.
 Shows only where it is darker than what's under it
 Shows only where it is lighter than what's under it
@@ -4994,6 +5002,7 @@ Start a material graph: boxes joined by wires that make a seamless material
 Start a new project in a new tab
 Start a new, empty project
 Start a realistic layout
+Start afresh. The backup copies are put away in a folder and deleted after a week; the status bar says where.
 Start again from the model
 Start another material graph in this project
 Start from
@@ -5339,6 +5348,7 @@ The automatic tools may change the selected pieces again
 The average
 The average of the picture under it (smoother, keeps thin lines as a blend), or the picture at its middle (crisper, but thin lines may vanish or double).
 The axis the copies turn round
+The backup copies stay. You are asked about them at the next start.
 The bake preview went wrong: a fault in the app. Please report it.
 The bake sees these from behind: the normal map comes out inverted or black there. Fix turns them the right way round (Mesh → Shading → Fix normals).
 The bake stopped: something went wrong.
@@ -6798,6 +6808,7 @@ isn't
 it
 it can't be read ({})
 it couldn't be kept in the alpha library ({})
+it couldn't be packed
 it couldn't be packed ({})
 it couldn't be started: the computer may be short of memory
 it couldn't be taken out of the alpha library ({})
@@ -7229,6 +7240,7 @@ that object isn't a lattice cage
 that works on the two ends of open curves
 the Lust compiler ({}) stopped unexpectedly. This is a bug in Lust; please report it with the script that caused it.
 the alpha library can't be made ({})
+the app keeps no more recipes. Delete another first
 the attribute holds values for each {}, not each {}
 the attribute holds {} values, not {}
 the backup folder {} can't be used ({})
@@ -7347,6 +7359,7 @@ there is no attribute called "{}"
 there is no folder for backup copies
 there is no layer below to merge into
 there is no object {}
+there is no room for more brushes. Delete another first
 there is nothing to export: no shapes are shown or selected
 there is unexpected data after the scene
 they are
@@ -7539,6 +7552,7 @@ zoom to cursor pivot depth auto camera navigation
 {} edits were skipped: the shape would be too large
 {} facing the wrong way
 {} finished.
+{} flashes a second: more than 3 can cause seizures in some people who play your game. The preview shows it slower.
 {} folded over or squashed flat in the UVs
 {} follows the model it is on, and a texture set on its own has no model: its stand-in of rounded bumps is baked instead. To bake it on a model, give the graph to the shape and export the model.
 {} found
@@ -7579,6 +7593,7 @@ zoom to cursor pivot depth auto camera navigation
 {} is allowed what it asked for.
 {} is already there and nothing in it says this app wrote it, so it was left alone; if an older version of the app exported it, delete it and export again, otherwise rename it, or the project
 {} is already there and wasn't written by this app, so it was left alone; rename it, or the project
+{} is back.
 {} is bypassed, so it only passes on what is plugged into it, and it takes nothing that could go out of its {} output ({}): it makes that itself. Switch it back on, or connect a box before it instead.
 {} is bypassed, so it only passes on what is plugged into it, and nothing that could go out of its {} output is plugged in. Plug one in, or switch {} back on.
 {} is bypassed: switched off for now, so what goes in passes straight through and the textures are baked without it. Switch it back on (the switch on its title, or its right-click menu) if that isn't what you want.

@@ -13,8 +13,6 @@ use crate::text::tr;
 use crate::theme;
 use egui::{Color32, CornerRadius, Id, Key, Modifiers, Pos2, Rect, Stroke, pos2, vec2};
 
-/// How far the mouse goes from the press before it is a drag, in points.
-const A_DRAG: f32 = 8.0;
 /// How big the patch is, and how far from the mouse, in points: never under
 /// it, or its own colour would be read.
 const PATCH: egui::Vec2 = vec2(96.0, 34.0);
@@ -101,7 +99,7 @@ impl Workbench {
             (screen.taking, screen.colour) = (false, None);
         }
         let Some(from) = screen.from else { return };
-        let away = at.is_none_or(|at| at.distance(from) > A_DRAG);
+        let away = at.is_none_or(|at| at.distance(from) > crate::hands::CLICK_SLIP);
         if held && away && !screen.taking {
             screen.taking = true;
             self.note = Some(

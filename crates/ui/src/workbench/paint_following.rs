@@ -73,6 +73,10 @@ pub(super) struct Following {
     /// moving the paint a second time (slow on a dense shape, and each
     /// move blurs a little; a review found both).
     last_move: HashMap<String, (u64, Arc<TextureSet>, Arc<TextureSet>)>,
+    /// Per material, the shapes that paint lay on before it: a tool that
+    /// takes back its last result and records another in the same frame
+    /// moves the paint from there ([`Workbench::take_back`]).
+    lay_on: HashMap<String, Shapes>,
     /// Work that was stopped because its step was undone: the step and the
     /// paint it left. Redoing the step brings back just those, and the
     /// work is done then.
@@ -198,6 +202,9 @@ impl Workbench {
             .retain(|m, _| sets.iter().any(|(n, _)| n == m));
         self.following
             .last_move
+            .retain(|m, _| sets.iter().any(|(n, _)| n == m));
+        self.following
+            .lay_on
             .retain(|m, _| sets.iter().any(|(n, _)| n == m));
         let ids: Vec<ObjectId> = self
             .document
@@ -421,6 +428,11 @@ impl Workbench {
                         work.material.clone(),
                         (from, Arc::clone(&work.set), Arc::clone(&now)),
                     );
+                    if let Some(seen) = self.following.seen.get(&work.material) {
+                        self.following
+                            .lay_on
+                            .insert(work.material.clone(), seen.shapes.clone());
+                    }
                 }
                 true
             }
@@ -454,6 +466,39 @@ impl Workbench {
         self.document.unprotect(work.protection);
         let set = Arc::clone(&work.set);
         self.paint_is_up_to_date(work, set);
+    }
+
+    /// Takes back the last step if it was made with `merge_key`, and forgets
+    /// it ([`scene::Document::abandon`]): what a tool in use did so far.
+    /// The way to do that wherever the mouse button may have been let go of
+    /// since the step was made. Paint still following it stops first: until then it keeps the shapes as they are, and a
+    /// cut that was cancelled stayed (F-703). Whether a step was taken back.
+    pub(super) fn take_back(&mut self, merge_key: u64) -> bool {
+        if self.document.last_merge_key() != Some(merge_key) {
+            return false;
+        }
+        self.paint_goes_back(self.document.last_step());
+        if !self.document.abandon(merge_key) {
+            return false;
+        }
+        // Paint that had moved with it is back too, on the shapes it lay on
+        // before: another change made this very frame moves it from there.
+        let paint = self.document.scene().paint();
+        for (material, (_, before, after)) in &self.following.last_move {
+            let back = paint.set(material).is_some_and(|s| Arc::ptr_eq(s, before));
+            if let Some(seen) = self.following.seen.get_mut(material)
+                && back
+                && Arc::ptr_eq(&seen.set, after)
+                && let Some(shapes) = self.following.lay_on.get(material)
+            {
+                *seen = Seen {
+                    set: Arc::clone(before),
+                    shapes: shapes.clone(),
+                    waiting: false,
+                };
+            }
+        }
+        true
     }
 
     /// The step `last` is about to be undone: paint still following it

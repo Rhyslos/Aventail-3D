@@ -35,7 +35,7 @@ A **recipe** keeps the steps you ticked, every UV setting (seam rules, padding, 
 
 Recipes kept by an earlier version of the app hold no density: their Set texel density step uses the project's density, as it did then. Keep the recipe again to keep a density with it.
 
-Keeping a recipe under a name that's already used replaces it. The × beside a recipe deletes it.
+Keeping a recipe under a name that's already used replaces it. The × beside a recipe deletes it: Ctrl + Z brings back one kept in the project, and **Bring back**, in the status bar, one kept in the app.
 
 ## Settings
 
