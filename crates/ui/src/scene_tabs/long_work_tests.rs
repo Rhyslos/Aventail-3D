@@ -120,7 +120,21 @@ fn a_save_before_closing_waits_for_the_paint() {
     harness.run_steps(3);
     harness.get_by_label("Save").click();
     harness.run_steps(5);
-    let save = (first, WorkbenchAction::Save { path: None });
+    let ask = (first, WorkbenchAction::Save { path: None });
+    assert!(
+        harness.state().actions.contains(&ask),
+        "asked where at once"
+    );
+    let write = WorkbenchAction::Save {
+        path: Some("/work/crate.avtl".into()),
+    };
+    harness
+        .state_mut()
+        .tabs
+        .active_mut()
+        .go_on_with(write.clone());
+    harness.run_steps(5);
+    let save = (first, write);
     assert!(!harness.state().actions.contains(&save), "it waits");
     // Looking at another tab meanwhile doesn't lose it.
     tab(&harness, "Untitled 2").click();

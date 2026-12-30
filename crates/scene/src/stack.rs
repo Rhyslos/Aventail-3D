@@ -774,11 +774,11 @@ impl Operation {
         match self {
             Self::MovePoints { points, .. } => match points.len() {
                 1 => tr("Move 1 point").to_string(),
-                n => trf!("Move {} points", n),
+                n => trf!("Move {} {point|points}", n),
             },
             Self::TransformPoints { points, .. } => match points.len() {
                 1 => tr("Transform 1 point").to_string(),
-                n => trf!("Transform {} points", n),
+                n => trf!("Transform {} {point|points}", n),
             },
             Self::ExtrudePolygons { faces, .. } => {
                 counted(text!("Extrude"), faces.len(), text!("polygon"))
@@ -817,7 +817,7 @@ impl Operation {
                 counted(text!("Bevel"), points.len(), text!("point"))
             }
             Self::LoopCut { cuts: 1, .. } => tr("Loop cut").to_string(),
-            Self::LoopCut { cuts, .. } => trf!("Loop cut ({} cuts)", cuts),
+            Self::LoopCut { cuts, .. } => trf!("Loop cut ({} {cut|cuts})", cuts),
             Self::Connect { points, edges, .. } if edges.is_empty() => {
                 counted(text!("Connect"), points.len(), text!("point"))
             }
@@ -1013,7 +1013,7 @@ impl Operation {
                 tr("Weld 1 point by distance").to_string()
             }
             Self::WeldByDistance { points, .. } => {
-                trf!("Weld {} points by distance", points.len())
+                trf!("Weld {} {point|points} by distance", points.len())
             }
             Self::Bridge { edges, .. } => counted(text!("Bridge"), edges.len(), text!("edge")),
             Self::Weld { points, target, .. } => {

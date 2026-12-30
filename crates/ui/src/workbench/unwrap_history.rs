@@ -747,7 +747,7 @@ impl Workbench {
         }
         if fit.objects_gone > 0 {
             done.said.push(crate::trf!(
-                "{} of its objects are gone from the scene.",
+                "{} of its objects {is|are} gone from the scene.",
                 fit.objects_gone
             ));
         }
@@ -922,7 +922,7 @@ pub(crate) fn changed_since(fit: &Fit, moved: bool) -> String {
         if n == 1 {
             tr("1 polygon").to_string()
         } else {
-            crate::trf!("{} polygons", n)
+            crate::trf!("{} {polygon|polygons}", n)
         }
     };
     let mut said = match (fit.new, fit.gone) {

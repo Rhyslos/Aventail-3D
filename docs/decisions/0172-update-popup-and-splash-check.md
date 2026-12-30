@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (the project lead's requests)
 - **Date:** 2026-10-26
+- **Changed by:** [0368](0368-nothing-lost.md): the window comes up only after a minute in which nothing was touched
 - **Changes part of:** [0169](0169-installer-and-updates.md) (the bar under the top palette, the look ten seconds after starting, the build number in the title)
 
 ## Problem

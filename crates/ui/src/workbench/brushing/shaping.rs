@@ -733,7 +733,7 @@ impl Workbench {
         }
         corners.push(place);
         self.note = Some(crate::trf!(
-            "Polygon: {} corners. Click the first again or press Enter to close it; Backspace \
+            "Polygon: {} {corner|corners}. Click the first again or press Enter to close it; Backspace \
              takes the last back, Esc drops it.",
             corners.len()
         ));
@@ -876,7 +876,7 @@ impl Workbench {
         {
             corners.pop();
             let left = corners.len();
-            self.note = Some(crate::trf!("Polygon: {} corners.", left));
+            self.note = Some(crate::trf!("Polygon: {} {corner|corners}.", left));
             return true;
         }
         self.drop_shape()

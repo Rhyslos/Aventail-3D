@@ -1,6 +1,7 @@
 //! "Bring it back" ([decision 0365](../../../../docs/decisions/0365-dangers-first.md)):
 //! what is kept in the app rather than in a project (a brush of your own,
-//! a recipe for Auto-unwrap, a picture or alpha of your own) isn't in the
+//! a recipe for Auto-unwrap, a picture or alpha of your own, a graph or box
+//! in your library) isn't in the
 //! undo history, so Ctrl + Z can't take its deletion back. The last one
 //! deleted is held here, and the status bar has a button that puts it back
 //! where it was, until another is deleted or it is back.
@@ -21,6 +22,8 @@ pub(super) enum TakenOut {
     Recipe(usize, super::recipes::AppRecipe),
     /// A picture or alpha of your own, and whether Sculpt had it chosen.
     Alpha(usize, Arc<sculpt::Alpha>, bool),
+    /// A graph or box of your library (decision 0368).
+    Library(usize, crate::material::library::Kept),
 }
 
 impl TakenOut {
@@ -29,6 +32,7 @@ impl TakenOut {
             Self::Brush(_, brush) => &brush.name,
             Self::Recipe(_, recipe) => &recipe.name,
             Self::Alpha(_, alpha, _) => alpha.name(),
+            Self::Library(_, kept) => kept.name(),
         }
     }
 
@@ -63,6 +67,7 @@ impl Workbench {
             }
             TakenOut::Recipe(at, recipe) => self.put_recipe_back(at, recipe),
             TakenOut::Alpha(at, alpha, chosen) => self.put_alpha_back(at, &alpha, chosen),
+            TakenOut::Library(at, kept) => self.material.put_back(at, kept),
         };
         self.note = Some(match done {
             Ok(()) => crate::trf!("{} is back.", name),

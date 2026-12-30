@@ -533,7 +533,7 @@ pub(super) fn stretch_note(
         0 => tr("Stretch: every polygon lies evenly.").to_string(),
         1 => tr("Stretch: 1 polygon is 1.5 times off or more. Point at it to see why.").to_string(),
         n => crate::trf!(
-            "Stretch: {} polygons are 1.5 times off or more. Point at one to see why.",
+            "Stretch: {} {polygon is|polygons are} 1.5 times off or more. Point at one to see why.",
             n
         ),
     })

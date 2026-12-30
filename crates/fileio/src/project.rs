@@ -140,11 +140,14 @@ mod v97;
 pub(crate) mod v98;
 mod v99;
 
+use crate::writing::{Source, with_suffix, write_together};
 use scene::Document;
 use std::fmt;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use words::{text, tr, trf};
+
+pub use crate::writing::safe_write;
 
 /// The signature every project file starts with.
 pub const SIGNATURE: [u8; 4] = *b"AVTL";
@@ -506,7 +509,9 @@ impl std::error::Error for ProjectError {
 /// with the same loader that opens projects: bytes that wouldn't open
 /// again are never handed out, so a save can't silently lose a project.
 pub fn to_bytes(document: &Document) -> Result<Vec<u8>, ProjectError> {
+    mesh::watch::stage(tr("packing the project"), 0.0, 0.35);
     let (bytes, tiles) = encode(document)?;
+    mesh::watch::stage(tr("checking that it opens again"), 0.35, 0.6);
     match read_back(&bytes, Some(&tiles)) {
         Ok((_, notes)) if notes.is_empty() => Ok(bytes),
         // It would open, but without something it holds.
@@ -1189,13 +1194,6 @@ pub fn backup_path(path: &Path) -> PathBuf {
     with_suffix(path, ".bak")
 }
 
-/// `path` with `suffix` added to the file name.
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(suffix);
-    path.with_file_name(name)
-}
-
 /// Saves `document` to `path`, safely:
 ///
 /// 1. The project's bytes are checked to open again (see [`to_bytes`]).
@@ -1205,7 +1203,9 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 ///    the project (never one that already exists, so a planted link
 ///    can't redirect the write) and read back to check they arrived
 ///    whole.
-/// 3. The previous save, if any, becomes `name.avtl.bak` the same way.
+/// 3. The previous save, if any, is copied the same way, and becomes
+///    `name.avtl.bak` once both are written: a save that fails leaves the
+///    copy of the save before as it was, too.
 /// 4. The temporary file replaces the project in one step.
 ///
 /// So a crash, a full disk or a bug never leaves a half-written or
@@ -1248,113 +1248,44 @@ pub fn save_over(
         Err(other) => return Err(other),
     };
     unchanged()?;
+    mesh::watch::stage(tr("writing the file"), 0.6, 1.0);
+    let backup = backup_path(path);
+    let mut files = vec![(path.to_path_buf(), Source::Bytes(bytes.as_slice()))];
     if path.exists() {
-        safe_copy(path, &backup_path(path)).map_err(io(text!("keep a backup of"), path))?;
+        files.insert(0, (backup.clone(), Source::File(path)));
     }
-    safe_write(path, &bytes).map_err(io(text!("write"), path))
-}
-
-/// Writes `bytes` to `path` without ever writing through a file or link
-/// already at a temporary name: a new, uniquely named temporary file
-/// beside it is created (refusing one that exists), written, synced, read
-/// back, and then renamed over `path` in one step. Renaming replaces a
-/// link at `path` itself rather than the file it points to. Every save,
-/// backup and copy goes through here.
-pub fn safe_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    safely(path, &mut || Ok(bytes))
-}
-
-/// Copies the file at `from` to `to` as [`safe_write`] writes one, a
-/// piece at a time: a project with much paint in it is large.
-fn safe_copy(from: &Path, to: &Path) -> std::io::Result<()> {
-    safely(to, &mut || {
-        std::fs::File::open(from).map(std::io::BufReader::new)
+    write_together(&files).map_err(|failed| {
+        if failed.path == backup {
+            io(text!("keep a backup of"), path)(failed.why)
+        } else {
+            io(text!("write"), path)(failed.why)
+        }
     })
 }
 
-/// Whether `a` and `b` hold the same bytes, read a piece at a time.
-fn same_bytes(mut a: impl std::io::BufRead, mut b: impl std::io::BufRead) -> std::io::Result<bool> {
-    loop {
-        let (x, y) = (a.fill_buf()?, b.fill_buf()?);
-        let n = x.len().min(y.len());
-        if n == 0 {
-            return Ok(x.is_empty() && y.is_empty());
-        }
-        if x[..n] != y[..n] {
-            return Ok(false);
-        }
-        a.consume(n);
-        b.consume(n);
-    }
+/// The save before the one at `path`, kept beside it at each save, and when
+/// it was made: only if it opens. For a project that is damaged.
+pub fn save_before(path: &Path) -> Option<(PathBuf, std::time::SystemTime)> {
+    let backup = backup_path(path);
+    let made = std::fs::metadata(&backup).ok()?.modified().ok()?;
+    open(&backup).ok()?;
+    Some((backup, made))
 }
 
-/// [`safe_write`], of what `contents` reads, which is asked for twice: to
-/// write it, and to check what was written.
-fn safely<R: std::io::BufRead>(
-    path: &Path,
-    contents: &mut dyn FnMut() -> std::io::Result<R>,
-) -> std::io::Result<()> {
-    let temporary = unique_temporary(path)?;
-    let result = (|| {
-        {
-            let mut file = std::fs::File::options()
-                .write(true)
-                .create_new(true)
-                .open(&temporary)?;
-            std::io::copy(&mut contents()?, &mut file)?;
-            file.sync_all()?;
+impl ProjectError {
+    /// What is wrong with the disk or the folder, if that is what it is.
+    pub fn trouble(&self) -> crate::trouble::Trouble {
+        match self {
+            Self::Io { source, .. } => crate::trouble::Trouble::of(source),
+            _ => crate::trouble::Trouble::Other,
         }
-        let written = std::fs::File::open(&temporary)?;
-        let written = std::io::BufReader::with_capacity(1 << 20, written);
-        if !same_bytes(contents()?, written)? {
-            return Err(std::io::Error::other(tr(
-                "the saved file didn't read back the same; the disk may be failing",
-            )));
-        }
-        std::fs::rename(&temporary, path)?;
-        sync_folder(path);
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temporary);
     }
-    result
-}
 
-/// A temporary file name beside `path` that doesn't exist yet.
-fn unique_temporary(path: &Path) -> std::io::Result<PathBuf> {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static COUNT: AtomicU64 = AtomicU64::new(0);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.subsec_nanos());
-    for _ in 0..100 {
-        let n = COUNT.fetch_add(1, Ordering::Relaxed);
-        let candidate = with_suffix(path, &format!(".{}-{nanos:x}-{n}.tmp", std::process::id()));
-        if std::fs::symlink_metadata(&candidate).is_err() {
-            return Ok(candidate);
-        }
+    /// Whether the file is there and is no good (rather than out of reach,
+    /// or from a newer version of the app).
+    pub fn is_damage(&self) -> bool {
+        matches!(self, Self::NotAProject | Self::Damaged(_) | Self::TooLarge)
     }
-    Err(std::io::Error::other(tr(
-        "couldn't find a free temporary file name",
-    )))
-}
-
-/// Makes a rename in `path`'s folder reach the disk, where the system
-/// allows it (Linux and macOS; Windows has no such step).
-fn sync_folder(path: &Path) {
-    #[cfg(unix)]
-    if let Some(folder) = path.parent()
-        && let Ok(dir) = std::fs::File::open(if folder.as_os_str().is_empty() {
-            Path::new(".")
-        } else {
-            folder
-        })
-    {
-        let _ = dir.sync_all();
-    }
-    #[cfg(not(unix))]
-    let _ = path;
 }
 
 /// Opens the project at `path`.

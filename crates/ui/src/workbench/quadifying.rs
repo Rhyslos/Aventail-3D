@@ -151,7 +151,7 @@ impl Workbench {
                 .into()
             } else {
                 crate::trf!(
-                    "Joined {} pairs of triangles into quads. Ctrl + Z takes it back; change \
+                    "Joined {} {pair|pairs} of triangles into quads. Ctrl + Z takes it back; change \
                      the settings under Last edit.",
                     pairs
                 )

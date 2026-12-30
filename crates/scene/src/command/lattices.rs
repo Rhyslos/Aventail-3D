@@ -15,7 +15,7 @@ use words::tr;
 pub(super) fn label(command: &Command) -> Option<String> {
     Some(match command {
         Command::AddLattice { ids, .. } if ids.len() > 1 => {
-            words::trf!("Add lattice round {} objects", ids.len())
+            words::trf!("Add lattice round {} {object|objects}", ids.len())
         }
         Command::AddLattice { .. } => tr("Add lattice").to_string(),
         Command::EditLattice { edit, .. } => match edit {
@@ -23,7 +23,7 @@ pub(super) fn label(command: &Command) -> Option<String> {
                 tr("Move 1 cage point").to_string()
             }
             LatticeEdit::Transform { points, .. } => {
-                words::trf!("Move {} cage points", points.len())
+                words::trf!("Move {} cage {point|points}", points.len())
             }
             LatticeEdit::Divisions(_) => tr("Change lattice divisions").to_string(),
             LatticeEdit::Interpolation(_) => tr("Change lattice interpolation").to_string(),

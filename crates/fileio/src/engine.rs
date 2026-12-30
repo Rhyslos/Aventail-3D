@@ -13,6 +13,7 @@ use crate::export::{
     ExportError, ExportFiles, ExportFormat, ExportOptions, ExportPreset, ExportSummary,
     export_bytes,
 };
+use crate::writing::Source;
 use scene::Document;
 use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
@@ -241,10 +242,13 @@ fn write_checked(
     if let Some((taken, _)) = all.iter().find(|(p, _)| !may_replace(p, app_name)) {
         return Err(TargetError::NotOurs(taken.clone()));
     }
-    for (p, bytes) in all.iter().rev() {
-        crate::project::safe_write(p, bytes)
-            .map_err(|e| TargetError::Export(ExportError::Io(e)))?;
-    }
+    // The main file last: nothing reads it before what it names is there.
+    let all: Vec<_> = all
+        .into_iter()
+        .rev()
+        .map(|(p, bytes)| (p, Source::Bytes(bytes)))
+        .collect();
+    crate::export::put_down(&all).map_err(TargetError::Export)?;
     Ok(path)
 }
 
@@ -278,7 +282,7 @@ pub type PieceOutcome = (String, Result<(PathBuf, ExportSummary), TargetError>);
 /// ([decision 0078](../../../docs/decisions/0078-kit-export.md)), in
 /// `format` with `options`. Each file is written as [`export_into`]
 /// writes: only replacing the app's own files. Pieces of the same name
-/// get a number.
+/// get a number. Stopped, it gives the pieces written until then, whole.
 pub fn export_kit(
     folder: &Path,
     document: &Document,
@@ -294,7 +298,11 @@ pub fn export_kit(
     let options = format.options(options);
     let mut used: Vec<String> = Vec::new();
     let mut out = Vec::new();
-    for root in pieces {
+    let counting = mesh::watch::counting(pieces.len());
+    for (at, root) in pieces.iter().enumerate() {
+        if at > 0 {
+            counting.step();
+        }
         let Some(object) = document.scene().object(*root) else {
             continue;
         };
@@ -334,6 +342,9 @@ pub fn export_kit(
         .and_then(|files| {
             write_checked(folder, &file_name, &files, app_name).map(|p| (p, files.summary))
         });
+        if matches!(result, Err(TargetError::Export(ExportError::Stopped))) {
+            break;
+        }
         out.push((name, result));
     }
     Ok(out)

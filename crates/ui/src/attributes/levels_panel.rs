@@ -170,11 +170,14 @@ impl AttributesPanel {
         section(ui, &level_name(0));
         level_header(ui, lods, 0, rows, |ui| {
             let shown = full.map_or_else(|| "…".to_string(), thousands);
-            ui.label(RichText::new(crate::trf!("{} triangles", shown)).color(theme::TEXT_WEAK))
-                .on_hover_text(tr(
-                    "How many triangles the full shape has as it is exported, as a game counts \
+            ui.label(
+                RichText::new(crate::trf!("{} {triangle|triangles}", shown))
+                    .color(theme::TEXT_WEAK),
+            )
+            .on_hover_text(tr(
+                "How many triangles the full shape has as it is exported, as a game counts \
                      them",
-                ));
+            ));
         });
     }
 }

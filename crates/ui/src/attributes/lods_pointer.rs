@@ -21,7 +21,7 @@ impl AttributesPanel {
         ui.horizontal_wrapped(|ui| {
             let line = if object.lods.on {
                 crate::trf!(
-                    "{} levels, set in the Levels panel.",
+                    "{} {level|levels}, set in the Levels panel.",
                     object.lods.levels.len()
                 )
             } else {

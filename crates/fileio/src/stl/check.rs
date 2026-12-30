@@ -66,26 +66,26 @@ impl PrintIssue {
                 name
             ),
             IssueKind::Open { edges } => trf!(
-                "{} isn't closed: its surface has {} open edges (holes or cracks), so the \
+                "{} isn't closed: its surface has {} open {edge|edges} (holes or cracks), so the \
                  slicer can't tell inside from outside. Close holes with Fill hole (J); for \
                  cracks between points on the same spot, use Weld by distance.",
                 name,
                 edges
             ),
             IssueKind::NonManifold { edges } => trf!(
-                "{} has {} edges shared by more than two polygons (non-manifold), which no \
+                "{} has {} {edge|edges} shared by more than two polygons (non-manifold), which no \
                  real solid has. Pull the parts apart, or weld or delete the extra polygons.",
                 name,
                 edges
             ),
             IssueKind::Flipped { polygons } => trf!(
-                "{} has {} polygons facing the wrong way, so the slicer may take them for \
+                "{} has {} {polygon|polygons} facing the wrong way, so the slicer may take them for \
                  holes. Select it and choose Mesh → Shading → Fix normals.",
                 name,
                 polygons
             ),
             IssueKind::NoArea { polygons } => trf!(
-                "{} has {} polygons with no area (flattened to a line or a point), which can \
+                "{} has {} {polygon|polygons} with no area (flattened to a line or a point), which can \
                  confuse the slicer. Weld by distance usually clears them.",
                 name,
                 polygons

@@ -380,6 +380,9 @@ impl Workbench {
             let words = doing_words(&name, &doing);
             return crate::trf!("{} {}%", words, (share * 100.0).round());
         }
+        if let Some(words) = self.file_work_in_words() {
+            return words;
+        }
         let running = self.scripts.running.as_ref();
         match running.and_then(|r| r.progress.as_ref()) {
             Some((done, what)) => crate::trf!("{} {}%", what, (done * 100.0).round()),
@@ -496,7 +499,7 @@ impl Workbench {
         };
         let mut kept = Vec::new();
         for action in std::mem::take(actions) {
-            if waits_for_paint(&action) {
+            if waits_for_paint(&action) && !action.asks_first() {
                 if !self.long_work.waiting.contains(&action) {
                     self.long_work.waiting.push(action);
                 }
@@ -506,6 +509,13 @@ impl Workbench {
             }
         }
         *actions = kept;
+    }
+
+    /// Has `action` carried out as if it was asked for just now: the app has
+    /// asked where the file goes, which waits for nothing, and hands the save
+    /// or export back with its name (decision 0368).
+    pub fn go_on_with(&mut self, action: WorkbenchAction) {
+        self.queued.push(action);
     }
 
     /// Whether a save would write the project without what the person has
@@ -558,6 +568,21 @@ impl Workbench {
         };
         self.making = Default::default();
         self.attributes.asked = None;
+    }
+}
+
+impl WorkbenchAction {
+    /// Whether the person is asked where the file goes before anything else
+    /// happens. That comes at once, whatever is still being worked out: a
+    /// window that came up later took the keyboard from whatever was being
+    /// done by then (F-722).
+    pub fn asks_first(&self) -> bool {
+        match self {
+            Self::Save { path } => path.is_none(),
+            Self::Export(request) => request.path.is_none(),
+            Self::ExportKit(request) => request.folder.is_none(),
+            _ => false,
+        }
     }
 }
 

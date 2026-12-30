@@ -132,6 +132,35 @@ impl Place {
     }
 }
 
+/// Something kept in your library.
+#[derive(Debug, Clone)]
+pub(crate) enum Kept {
+    /// A graph.
+    Graph(Arc<LibraryGraph>),
+    /// One of your own boxes.
+    Box(BoxFile),
+}
+
+impl Kept {
+    /// Its name.
+    pub(crate) fn name(&self) -> &str {
+        match self {
+            Self::Graph(graph) => graph.name(),
+            Self::Box(file) => &file.main.name,
+        }
+    }
+}
+
+impl PartialEq for Kept {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Graph(a), Self::Graph(b)) => a.file == b.file,
+            (Self::Box(a), Self::Box(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
 /// A graph kept in your library, with the kinds of box it uses, ready to
 /// be pictured.
 #[derive(Debug)]
@@ -864,7 +893,12 @@ impl MaterialEditor {
 
     /// Deletes card `id` from the project (an undo step), or removes it
     /// from your library.
-    fn remove_item(&mut self, document: &mut Document, id: &ItemId, note: &mut Option<String>) {
+    pub(crate) fn remove_item(
+        &mut self,
+        document: &mut Document,
+        id: &ItemId,
+        note: &mut Option<String>,
+    ) {
         let done = match id {
             ItemId::ProjectGraph(g) => {
                 let name = document
@@ -887,17 +921,13 @@ impl MaterialEditor {
                 })
                 .map(|()| tr("Deleted it from the project. Undo brings it back.").to_string()),
             ItemId::LibraryGraph(name) => {
-                self.library_graphs.retain(|g| g.name() != name);
+                let at = self.library_graphs.iter().position(|g| g.name() == name);
+                self.taken_out = at.map(|at| (at, Kept::Graph(self.library_graphs.remove(at))));
                 Ok(crate::trf!("Took {} out of your library.", name))
             }
             ItemId::LibraryBox(own) => {
-                let name = self
-                    .library
-                    .iter()
-                    .find(|f| f.main.id == *own)
-                    .map(|f| f.main.name.clone())
-                    .unwrap_or_default();
-                self.library.retain(|f| f.main.id != *own);
+                let at = self.library.iter().position(|f| f.main.id == *own);
+                let name = at.map(|at| self.take_box_out(at)).unwrap_or_default();
                 Ok(crate::trf!("Took {} out of your library.", name))
             }
             ItemId::Starter(_) => return,
@@ -909,6 +939,46 @@ impl MaterialEditor {
             }
             Err(why) => why.to_string(),
         });
+    }
+
+    /// Takes the own box at place `at` out of your library, and gives its
+    /// name.
+    pub(crate) fn take_box_out(&mut self, at: usize) -> String {
+        let gone = self.library.remove(at);
+        let name = gone.main.name.clone();
+        self.taken_out = Some((at, Kept::Box(gone)));
+        name
+    }
+
+    /// Puts `kept` back at place `at` in your library, or says why it can't.
+    pub(crate) fn put_back(&mut self, at: usize, kept: Kept) -> Result<(), String> {
+        let (room, there) = match &kept {
+            Kept::Graph(graph) => (
+                self.library_graphs.len() < MAX_LIBRARY_GRAPHS,
+                self.library_graph(graph.name()).is_some(),
+            ),
+            Kept::Box(file) => (
+                self.library.len() < matgraph::own::MAX_OWN_BOXES,
+                self.library.iter().any(|f| f.main.id == file.main.id),
+            ),
+        };
+        if there {
+            return Err(tr(
+                "your library has one of that name again. Take that out first, or leave it",
+            )
+            .to_string());
+        }
+        if !room {
+            return Err(tr("your library is full. Take something out of it first").to_string());
+        }
+        match kept {
+            Kept::Graph(graph) => {
+                let at = at.min(self.library_graphs.len());
+                self.library_graphs.insert(at, graph);
+            }
+            Kept::Box(file) => self.library.insert(at.min(self.library.len()), file),
+        }
+        Ok(())
     }
 
     /// Gives card `id` the tags `tags` (tidied): an undo step for the

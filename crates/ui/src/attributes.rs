@@ -423,7 +423,7 @@ impl AttributesPanel {
             many => {
                 return placeholder(
                     ui,
-                    &crate::trf!("{} objects selected", many.len()),
+                    &crate::trf!("{} {object|objects} selected", many.len()),
                     tr("Select one object to see its settings."),
                 );
             }

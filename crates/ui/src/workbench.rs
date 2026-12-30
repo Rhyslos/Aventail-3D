@@ -38,6 +38,7 @@ pub(crate) use bars::{EDIT_LAYERS_ENTRY, LEVELS_ENTRY};
 pub(crate) use copying::{COPY_KEYS, PASTE_INSTANCES_KEYS, PASTE_KEYS};
 pub(crate) use lightmap::MAKE_LIGHTMAP_LABEL;
 pub(crate) use piece_settings::{LOCK_LABEL, UNLOCK_LABEL};
+pub(crate) use reporting::{REPORT_ENTRY, REPORT_HELP};
 pub(crate) use script_sharing::INSTALL_ENTRY;
 pub(crate) use scripting::{MANAGER_ENTRY, RUN_FILE_ENTRY, SCRIPTS_PANEL_KEY};
 pub(crate) use seam_preferences::{CLEAR_PREFERENCE_LABEL, NEVER_LABEL, PREFER_LABEL};
@@ -63,12 +64,15 @@ pub(crate) use uv_pieces::{LATTICE_LABEL as UV_LATTICE_LABEL, ORIENT_LABEL};
 mod access_tests;
 mod autosaving;
 mod bars;
+#[cfg(test)]
+mod corner_tests;
 mod deleted;
 mod drag_keys;
 #[cfg(test)]
 mod drag_keys_tests;
 pub(crate) mod file_work;
 mod files;
+mod finished;
 mod heavy_shape;
 mod layout_buttons;
 mod layouts;
@@ -77,7 +81,9 @@ mod levels;
 mod material_mode;
 pub(crate) mod menu_lists;
 mod mesh_menu;
+mod news_bar;
 mod preferences;
+mod reporting;
 mod requests;
 mod script_commands;
 mod script_manager;
@@ -106,6 +112,7 @@ pub use files::DISCARD_SHORTCUT;
 use files::file_name;
 pub(crate) use layouts::LayoutChoice;
 pub(crate) use levels::STOP_EDITING_LEVEL;
+pub use news_bar::SaveTrouble;
 pub use path_entry::FilePurpose;
 use tabs::PanelViewer;
 pub use updating::UpdateOffer;
@@ -143,6 +150,8 @@ pub struct AppInfo {
     /// The build number, when the release workflow made this build
     /// (decision 0169). Shown in Help → About, not in the title.
     pub build: Option<u32>,
+    /// Where problems are written down (Help → Report a problem…).
+    pub report_url: String,
     /// Where the user manual is read online (Help → User manual), when
     /// there is no copy installed with the app.
     pub manual_url: String,
@@ -180,6 +189,18 @@ impl AppInfo {
 pub enum WorkbenchAction {
     /// Close the window (unsaved changes have been dealt with).
     Quit,
+    /// Open `before`, the save before the damaged project at `path`, made
+    /// `when` ("2 days ago"), as unsaved work of that project. Report back
+    /// with [`crate::SceneTabs::recovered`] or
+    /// [`Workbench::recovery_failed`].
+    OpenSaveBefore {
+        /// The damaged project.
+        path: PathBuf,
+        /// The save before it.
+        before: PathBuf,
+        /// How long ago it was made, in words.
+        when: String,
+    },
     /// Save the document to `path`, or ask where first (Save As, or a
     /// project never saved) when `None`. Report back with
     /// [`Workbench::saved`], [`Workbench::save_failed`] or
@@ -745,6 +766,19 @@ pub struct Workbench {
     /// What was deleted last from what the app keeps: the status bar has a
     /// button to bring it back (F-514).
     last_deleted: Option<deleted::TakenOut>,
+    /// The bar that stays: a save that failed, a damaged project, backup
+    /// copies that can't be written (decision 0368).
+    news: news_bar::NewsBar,
+    /// Help → Report a problem…, and what it tells.
+    reporting: reporting::Reporting,
+    /// How long the work under way has taken, and the word that it ended,
+    /// which stays until it is seen.
+    finished: finished::Finished,
+    /// The note that says how the tool in hand is used: it goes with the
+    /// tool, the mode and the layout.
+    tool_hint: Option<String>,
+    /// The mode and layout that note was first shown in.
+    hint_place: Option<(Mode, LayoutChoice)>,
     /// How many undo steps had been made before the number being dragged
     /// was taken hold of.
     steps_before_number: usize,
@@ -821,6 +855,11 @@ impl Workbench {
             brush_bar: Default::default(),
             saved_brushes: Vec::new(),
             last_deleted: None,
+            news: Default::default(),
+            reporting: Default::default(),
+            finished: Default::default(),
+            tool_hint: None,
+            hint_place: None,
             steps_before_number: 0,
             box_file_out: None,
             pack_out: None,
@@ -1069,6 +1108,8 @@ impl Workbench {
         // the Scripts panel asked for joins the actions straight away.
         self.poll_scripts(ui.ctx());
         self.poll_long_work(ui.ctx());
+        self.watch_long_work(ui.ctx());
+        self.note_hands(ui.ctx());
         // An eyedropper held and dragged takes a colour from any screen.
         self.pick_from_screens(ui.ctx());
         // While a question is asked, keys answer it and nothing behind it.
@@ -1148,7 +1189,7 @@ impl Workbench {
             held.give_back(ui.ctx());
         }
 
-        let narrow = self.narrow(ui.ctx());
+        let narrow = self.narrow(ui);
         if narrow {
             self.narrow_row(ui);
         } else {
@@ -1169,14 +1210,15 @@ impl Workbench {
                         if narrow {
                             // On two lines if need be, so none is cut off.
                             ui.horizontal_wrapped(|ui| {
-                                self.menu_bar(ui, &mut actions, &mut requests);
+                                self.menu_bar(ui, &mut actions, &mut requests, false);
                             });
                         } else {
-                            self.menu_bar(ui, &mut actions, &mut requests);
+                            self.menu_bar(ui, &mut actions, &mut requests, true);
                         }
                     });
             });
         self.trust_bar(ui);
+        self.news_bar(ui, &mut actions);
         let palette_state = PaletteState {
             undo: self.document.undo_label().map(str::to_string),
             redo: self.document.redo_label().map(str::to_string),
@@ -1640,6 +1682,10 @@ impl Workbench {
         self.carry_out_palette_requests(&mut actions);
         self.carry_out_preset_asks(&mut actions);
         self.carry_out_box_file_asks(&mut actions);
+        if let Some((at, kept)) = self.material.taken_out.take() {
+            self.deleted_for_now(deleted::TakenOut::Library(at, kept));
+            ui.ctx().request_repaint();
+        }
         self.update_live_preview(ui.ctx(), &mut actions);
         actions.append(&mut self.file_asks);
         if std::mem::take(&mut self.paint_layers.decal_asked) {
@@ -1770,6 +1816,7 @@ impl Workbench {
             }
         }
 
+        self.report_window(ui.ctx());
         // The bake check first: opened from the Export window, it sits on
         // top of it, so Esc closes it first.
         self.settings_window(ui.ctx());
@@ -1865,6 +1912,7 @@ impl Workbench {
             || self.settings.open
             || self.shortcuts.open
             || self.about_open
+            || self.reporting.text.is_some()
             || self.align.is_some()
             || self.quad_menu.is_open()
             || self.search.open

@@ -27,6 +27,7 @@ What it finds:
 - **the painter's things:** the paint tools with their keys (*smudge*, *eraser*), the shelf's brushes and your own (*chalk*), mirror painting and smoothing, every kind of paint layer (*gradient*, *edge highlight*), what you can do with the chosen layer (*duplicate*, *black mask*), and each [smart mask](painting-textures.md#smart-masks). Choosing one opens the Paint page;
 - **whole lists**, such as *Kit grid* or *Open recent*: Enter opens the list as a small window of its own, so you can pick from it without finding its menu;
 - among them New, Open, Save, Import, Export, Check for baking, Settings, Keys, the user manual and the glossary, Undo and Redo, the Select commands, Hide, Isolate and Show everything, the UV Editor, Show hard edges, Show seams, Show normals and Show collision, High contrast, [Edit pivot](pivots.md), [Apply mirror](symmetry.md), [Make levels of detail](levels-of-detail.md) (which also brings the Levels panel to the front) and Group.
+- **Go to the message at the top**, which takes the keyboard to a [message that stays](interface-tour.md#messages-that-stay), and **Report a problem…**.
 
 A command that can't be used right now (say Bevel with nothing selected) is listed in grey, below the ones that can; hold the mouse over it to see why.
 

@@ -96,10 +96,12 @@ impl MaterialEditor {
                     ),
                     ([one], false) => crate::trf!("{} is switched back on.", name(one)),
                     (many, true) => crate::trf!(
-                        "{} boxes are bypassed: what goes in passes straight through.",
+                        "{} {box is|boxes are} bypassed: what goes in passes straight through.",
                         many.len()
                     ),
-                    (many, false) => crate::trf!("{} boxes are switched back on.", many.len()),
+                    (many, false) => {
+                        crate::trf!("{} {box is|boxes are} switched back on.", many.len())
+                    }
                 });
             }
             Err(why) => *note = Some(why.reason),

@@ -6,7 +6,7 @@
 use super::tests::{State, fresh};
 use super::*;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 
 fn actions(harness: &mut Harness<'static, State>) -> Vec<WorkbenchAction> {
     std::mem::take(&mut harness.state_mut().actions)
@@ -125,7 +125,7 @@ fn a_file_being_read_can_be_stopped_and_new_waits_for_it() {
     workbench.file_work_started(FileWork::Importing(path("statue.obj")));
     // Just begun, however long this machine takes over a frame.
     let now = std::time::Instant::now();
-    workbench.file.reading_since = Some(now + std::time::Duration::from_secs(600));
+    workbench.file.working_since = Some(now + std::time::Duration::from_secs(600));
     harness.step();
     assert!(harness.query_by_label("Importing statue.obj…").is_some());
     assert!(harness.query_by_label("Stop").is_none(), "not at once");
@@ -133,7 +133,7 @@ fn a_file_being_read_can_be_stopped_and_new_waits_for_it() {
     harness.step();
     let workbench = &harness.state().workbench;
     assert!(workbench.note().unwrap().contains("Try again"));
-    harness.state_mut().workbench.file.reading_since = Some(now);
+    harness.state_mut().workbench.file.working_since = Some(now);
     std::thread::sleep(std::time::Duration::from_millis(300));
     harness.step();
     harness.get_by_label("Stop").click();
@@ -144,4 +144,48 @@ fn a_file_being_read_can_be_stopped_and_new_waits_for_it() {
     assert!(!workbench.take_reading_stopped(), "once");
     harness.step();
     assert!(harness.query_by_label("Stop").is_none());
+}
+
+#[test]
+fn how_far_a_file_is_shows_and_an_export_can_be_stopped_but_no_save() {
+    let mut harness = fresh();
+    let long_ago = std::time::Instant::now()
+        .checked_sub(std::time::Duration::from_secs(2))
+        .unwrap();
+    for (work, stops) in [
+        (FileWork::Saving(path("a.avtl")), false),
+        (FileWork::Exporting(path("a.glb")), true),
+        (FileWork::ExportingToGame, true),
+        (FileWork::ExportingKit, true),
+        (FileWork::Opening(path("a.avtl")), true),
+    ] {
+        let doing = work.doing();
+        let w = &mut harness.state_mut().workbench;
+        w.file_work_started(work.clone());
+        w.file.working_since = Some(long_ago);
+        w.file_work_at(0.5, "writing the file".into());
+        harness.step();
+        let half = |bar: egui_kittest::Node<'_>| bar.accesskit_node().numeric_value() == Some(50.0);
+        let role = egui::accesskit::Role::ProgressIndicator;
+        assert!(harness.get_all_by_role(role).any(half));
+        assert_eq!(
+            harness.state().workbench.work_in_words(),
+            format!("{doing} 50%")
+        );
+        assert_eq!(harness.query_by_label("Stop").is_some(), stops, "{work:?}");
+        if stops {
+            harness.get_by_label("Stop").click();
+            harness.step();
+        }
+        let w = &mut harness.state_mut().workbench;
+        assert_eq!(w.export_stop_asked(), stops && !work.reads());
+        if !work.reads() && stops {
+            w.export_stopped(usize::from(work == FileWork::ExportingKit));
+            let note = w.note().unwrap();
+            assert!(note.contains("Stopped: "), "{note}");
+        }
+        w.file_work_done();
+        harness.step();
+        assert!(harness.query_by_label("Stop").is_none());
+    }
 }

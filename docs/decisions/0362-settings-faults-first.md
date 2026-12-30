@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-29
+- **Changed by:** [0368](0368-nothing-lost.md): the smallest window is counted in real pixels, and the menu bar measures whether everything fits
 
 ## Problem
 

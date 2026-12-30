@@ -64,6 +64,13 @@ pub(crate) enum TabEvent {
     Close(u64),
     /// Start a new project in a new tab.
     New,
+    /// This tab's message `number`, shown in the tab in use, was closed.
+    Heard {
+        /// Which tab.
+        id: u64,
+        /// Which of its messages.
+        number: u64,
+    },
     /// Move this tab to this place in the row (counting from 0).
     Move {
         /// Which tab.

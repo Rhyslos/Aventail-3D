@@ -1100,6 +1100,12 @@ fn limits_for(asked: wgpu::Limits, allows: &wgpu::Limits) -> wgpu::Limits {
     }
 }
 
+/// The graphics card and its driver, for a report of a problem.
+pub fn card_in_words(info: &wgpu::AdapterInfo) -> String {
+    let driver = format!("{} {}", info.driver, info.driver_info);
+    format!("{} ({:?}, {})", info.name, info.backend, driver.trim())
+}
+
 /// Whether an adapter draws on the processor, without a graphics card:
 /// Mesa's lavapipe, or Windows' own software driver (which Windows uses
 /// without a graphics driver, and many virtual machines have).

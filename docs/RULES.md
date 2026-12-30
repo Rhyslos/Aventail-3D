@@ -57,6 +57,10 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 - Nothing the app shows by itself flashes more than three times a second ([0365](decisions/0365-dangers-first.md)).
 - A new window takes Enter and Esc through `dialog::enter_or_escape`, is named in `Workbench::window_takes_esc` and gets its line in `window_keys_tests.rs` ([0332](decisions/0332-delete-esc-and-enter-act-on-what-you-are-doing.md)).
 - What opens over the app is drawn with `dialog::Dialog`, or says that it is there with `focus::keep`; a pop-up is shown with `show_with_keys` (a test fails on any other); a question whose main button is better thought over has a `dialog::safe_button`; its buttons read Enter through `dialog::enter_or_escape` alone. News that isn't in the status bar's note is told with `ui::announcing`, and a note about a failure is marked with `note_is_a_mistake` ([0367](decisions/0367-windows-by-keys.md)).
+- What costs a person work if it is missed is said by the bar that stays (`workbench::news_bar`), with a button that mends it; what else goes wrong is a note marked with `note_is_a_mistake` ([0368](decisions/0368-nothing-lost.md)).
+- Files that belong together are written with `fileio::writing::write_together`, and long work on files says how far it is and asks whether to stop through `mesh::watch` ([0368](decisions/0368-nothing-lost.md)).
+- A window that asks where a file goes comes up as it is asked for; only the work after it may wait (`WorkbenchAction::asks_first`, [0368](decisions/0368-nothing-lost.md)).
+- A counted thing has its word for one: `{box|boxes}` after the number; a key named after a command is that command's (tests hold both) ([0368](decisions/0368-nothing-lost.md)).
 - A command that changes an object's group keeps the object where it is, through `move_staying` ([0331](decisions/0331-regrouped-shapes-stay-where-they-are.md)).
 - Drags follow the pull: measured from what they change; "right for more" only as a fallback (CR 16, [0039](decisions/0039-drags-follow-the-pull.md)).
 - A new kind of drag is named in `Workbench::drag_under_way`, so no key can tangle it ([0328](decisions/0328-keys-while-dragging.md)).

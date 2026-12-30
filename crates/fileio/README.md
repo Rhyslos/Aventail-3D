@@ -84,6 +84,8 @@ Tests:
 
 **A file as it was** (`on_disk`, decision 0329): `OnDisk::of` keeps a file's true path, time and size; `same_file` and `changed` compare. `project::save_over` saves only while the file is as expected, looking once more just before the swap, else `ProjectError::ChangedOnDisk`.
 
+**Writing** (`writing`, [decision 0368](../../docs/decisions/0368-nothing-lost.md)): every file is written beside the one it replaces, read back and renamed; `write_together` does that for files that belong together (a save and the save before it, a model and its textures), none taking its place before all are whole. What is written counts on the work's watch, and stops with it. **What is wrong** (`trouble`): `Trouble::of` turns a system error into one of seven things a person can act on.
+
 Tests: numbering and keeping the newest, a running session versus a crashed one, order and the untitled case, tidying and ignoring other files, adopting (with its time) and two sessions side by side, the emergency copy (newest, nothing deleted, marked; a stale note; no folder).
 
 **Collision in parts in exports** (`export/collision.rs`, [decision 0151](../../docs/decisions/0151-collision-hulls.md)): with `godot_names`, an object whose collision is `Collision::Parts` carries its parts' hulls (`ExportedObject::collision_parts`, worked out from its exported shape by `Scene::collision_shapes`, placed around its pivot in the file's axes and units, flat normals); `write_glb` writes each as a node of its own beside it, `name-part1-convcolonly` and on (`part_objects`), at its pivot, as *A box*'s `name-convcolonly`. Tested for names, counts, corners and pivots in `gltf/tests.rs`.

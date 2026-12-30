@@ -22,7 +22,9 @@ pub mod preset;
 pub mod project;
 pub mod starter_graphs;
 pub mod stl;
+pub mod trouble;
 pub mod uv_layout;
+pub mod writing;
 
 /// The name written into exported files (an OBJ's object, a game
 /// project's file) for an object with none: the same in every language,

@@ -80,7 +80,7 @@ impl Asleep {
 
 /// "2 minutes", "30 minutes".
 fn minutes(delay: Duration) -> String {
-    crate::trf!("{} minutes", delay.as_secs() / 60)
+    crate::trf!("{} {minute|minutes}", delay.as_secs() / 60)
 }
 
 impl SceneTabs {

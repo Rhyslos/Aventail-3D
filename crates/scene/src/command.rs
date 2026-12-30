@@ -630,7 +630,7 @@ impl Command {
             if n == 1 {
                 tr("object").to_string()
             } else {
-                trf!("{} objects", n)
+                trf!("{} {object|objects}", n)
             }
         };
         match self {
@@ -638,7 +638,7 @@ impl Command {
             Self::Insert { object, .. } => trf!("Add {}", object.name),
             Self::InsertMany(list) => match list.as_slice() {
                 [one] => trf!("Add {}", one.name),
-                many => trf!("Add {} objects", many.len()),
+                many => trf!("Add {} {object|objects}", many.len()),
             },
             Self::Rename { .. } => tr("Rename").into(),
             Self::SetVisible { ids, visible } => {
@@ -749,16 +749,16 @@ impl Command {
                 match (instances, n) {
                     (false, _) => trf!("Duplicate {}", objects(n)),
                     (true, 1) => tr("Instance 1 object").into(),
-                    (true, n) => trf!("Instance {} objects", n),
+                    (true, n) => trf!("Instance {} {object|objects}", n),
                 }
             }
             Self::Paste(clip) => match clip.chosen_count() {
                 1 => tr("Paste object").into(),
-                n => trf!("Paste {} objects", n),
+                n => trf!("Paste {} {object|objects}", n),
             },
             Self::SplitOff { faces, .. } => match faces.len() {
                 1 => tr("Split off 1 polygon").into(),
-                n => trf!("Split off {} polygons", n),
+                n => trf!("Split off {} {polygon|polygons}", n),
             },
             Self::Join(ids) => trf!("Join {}", objects(count(ids))),
             Self::AddBoolean { kind, .. } => kind.name().to_string(),

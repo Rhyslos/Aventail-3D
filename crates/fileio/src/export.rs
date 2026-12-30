@@ -21,6 +21,7 @@
 //! its list of materials (an instance its original's). In a file,
 //! materials of the same name are one material ([`file_materials`]).
 
+use crate::writing::{Source, write_together};
 pub(crate) use collision::part_objects;
 pub use frames::Frames;
 use glam::{Mat4, Vec2, Vec3};
@@ -30,6 +31,7 @@ use mesh::{AttributeElement, FaceId, Hardness, Mesh, Value};
 use scene::{Document, Material, ObjectId};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use words::{text, tr, trf};
 
 pub use crate::stl::PrintUnits;
@@ -398,6 +400,8 @@ pub enum ExportError {
     },
     /// More triangles than an STL file can count (over four billion).
     TooBig,
+    /// It was stopped: no file was written.
+    Stopped,
 }
 
 impl std::fmt::Display for ExportError {
@@ -419,6 +423,7 @@ impl std::fmt::Display for ExportError {
                 "the shapes couldn't be merged into one solid: {}",
                 why
             )),
+            Self::Stopped => f.write_str(tr("it was stopped")),
             Self::TooBig => f.write_str(tr(
                 "there are more triangles than an STL file can hold (over four billion)",
             )),
@@ -439,6 +444,7 @@ pub fn export_bytes(
     file_name: &str,
 ) -> Result<ExportFiles, ExportError> {
     let options = &format.options(options);
+    mesh::watch::stage(tr("getting the shapes ready"), 0.0, 0.4);
     let mut objects = prepare_for(document, options, format.frames());
     // A print is only its shapes (decision 0298): no outlines or textures.
     if format == ExportFormat::Stl {
@@ -459,6 +465,8 @@ pub fn export_bytes(
         (ExportFormat::Glb, _) => TextureFormat::Png,
         (ExportFormat::Obj | ExportFormat::Stl, chosen) => chosen,
     };
+    not_stopped()?;
+    mesh::watch::stage(tr("making the textures"), 0.4, 0.75);
     let textures = textures::make(
         document,
         &objects,
@@ -468,6 +476,7 @@ pub fn export_bytes(
         options,
         generator,
     );
+    not_stopped()?;
     let mut files = write_files_with(&objects, format, options, generator, file_name, &textures)?;
     // For Godot, a ready-made outline shader beside the file too.
     if options.godot_names
@@ -480,6 +489,24 @@ pub fn export_bytes(
         ));
     }
     Ok(files)
+}
+
+/// Whether the export may go on: `Err` once it was stopped.
+pub(crate) fn not_stopped() -> Result<(), ExportError> {
+    match mesh::watch::stopped() {
+        true => Err(ExportError::Stopped),
+        false => Ok(()),
+    }
+}
+
+/// Writes the files of an export, `all` or none ([`write_together`]).
+pub(crate) fn put_down(all: &[(PathBuf, Source<'_>)]) -> Result<(), ExportError> {
+    not_stopped()?;
+    mesh::watch::stage(tr("writing the files"), 0.75, 1.0);
+    write_together(all).map_err(|failed| match mesh::watch::stopped() {
+        true => ExportError::Stopped,
+        false => ExportError::Io(failed.why),
+    })
 }
 
 /// The files `objects` (made with `options`) export to in `format`: the
@@ -572,8 +599,8 @@ pub fn write_files_with(
 }
 
 /// Exports `document` to the file at `path`, and any files that go
-/// beside it (each written safely, never half done; see
-/// [`crate::project::safe_write`]).
+/// beside it: all of them or, when it is stopped or the disk is full, none
+/// ([`write_together`]).
 pub fn export_to(
     path: &std::path::Path,
     document: &Document,
@@ -586,10 +613,13 @@ pub fn export_to(
         .and_then(|n| n.to_str())
         .unwrap_or_default();
     let files = export_bytes(document, format, options, generator, name)?;
-    for (name, bytes) in &files.beside {
-        crate::project::safe_write(&path.with_file_name(name), bytes).map_err(ExportError::Io)?;
-    }
-    crate::project::safe_write(path, &files.main).map_err(ExportError::Io)?;
+    let mut all: Vec<_> = files
+        .beside
+        .iter()
+        .map(|(name, bytes)| (path.with_file_name(name), Source::Bytes(bytes)))
+        .collect();
+    all.push((path.to_path_buf(), Source::Bytes(&files.main)));
+    put_down(&all)?;
     Ok(files.summary)
 }
 
@@ -765,9 +795,10 @@ pub fn prepare_for(
     // Cutters go out as part of what they cut (decision 0135), and
     // hand-made levels as their object's levels (decision 0165).
     let cutters = scene.cutters();
-    scene
-        .walk()
-        .into_iter()
+    let all = scene.walk();
+    let counting = mesh::watch::counting(all.len());
+    all.into_iter()
+        .inspect(|_| counting.step())
         .filter(|(id, _)| scene.is_shown(*id) && !cutters.contains(id))
         .filter(|(id, _)| !scene.is_level_shape(*id))
         .filter(|(id, _)| match options.what {

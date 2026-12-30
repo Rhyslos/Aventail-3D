@@ -1,7 +1,8 @@
 //! The interface's part in updates ([decision 0169](../../../../docs/decisions/0169-installer-and-updates.md),
 //! [0172](../../../../docs/decisions/0172-update-popup-and-splash-check.md)):
 //! when the app around the workbench has downloaded a newer build, a
-//! window in the middle says so, with **Restart now**, **Later** and
+//! window in the middle says so, once nothing has been touched for a minute
+//! ([decision 0368](../../../../docs/decisions/0368-nothing-lost.md)), with **Restart now**, **Later** and
 //! **What's new**. Later (or Esc) puts it away; the app installs the
 //! update when it closes. The workbench never downloads or installs anything: it
 //! shows what it is told ([`Workbench::offer_update`],
@@ -33,7 +34,17 @@ pub(super) struct Updating {
     pub(super) status: Option<String>,
     /// The window's Skip this version box.
     skip: bool,
+    /// When a key, the mouse or a pen was last used.
+    touched: Option<f64>,
+    /// Whether the window has come up: it stays until it is answered.
+    asking: bool,
 }
+
+/// How long (seconds) nothing has been touched before the window comes up:
+/// in the middle of a stroke or of typing it took the keyboard away.
+const STILL_FOR: f64 = 60.0;
+/// How soon (seconds) it is looked at again while something is under way.
+const LOOK_AGAIN: f64 = 5.0;
 
 /// The Skip this version box, here and on the splash screen.
 pub(crate) const SKIP_VERSION: &str = crate::text!("Skip this version");
@@ -56,6 +67,7 @@ impl Workbench {
     pub fn offer_update(&mut self, offer: UpdateOffer) {
         if self.updating.offer.as_ref() != Some(&offer) {
             self.updating.later = false;
+            self.updating.asking = false;
         }
         self.updating.offer = Some(offer);
     }
@@ -86,7 +98,52 @@ impl Workbench {
 
     /// Whether the update window is shown.
     pub(super) fn update_window_shown(&self) -> bool {
-        self.updating.offer.is_some() && !self.updating.later
+        self.updating.offer.is_some() && !self.updating.later && self.updating.asking
+    }
+
+    /// Each frame: notes whether anything is touched, and brings the window
+    /// up once nothing was for a minute and nothing is under way.
+    pub(super) fn note_hands(&mut self, ctx: &egui::Context) {
+        let (now, used) = ctx.input(|i| {
+            let held = i.pointer.any_down() || !i.keys_down.is_empty();
+            (i.time, held || !i.events.is_empty())
+        });
+        if used || self.updating.touched.is_none_or(|t| t > now) {
+            self.updating.touched = Some(now);
+        }
+        if self.updating.offer.is_none() || self.updating.later || self.updating.asking {
+            return;
+        }
+        let still = now - self.updating.touched.unwrap_or(now);
+        let mut wait = STILL_FOR - still;
+        if wait <= 0.0 {
+            if !self.busy_with_something(ctx) {
+                self.updating.asking = true;
+                return;
+            }
+            wait = LOOK_AGAIN;
+        }
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
+    }
+
+    /// Whether something is under way that a question would break into:
+    /// typing, work that takes long, another window or question.
+    fn busy_with_something(&self, ctx: &egui::Context) -> bool {
+        ctx.text_edit_focused()
+            || self.renaming()
+            || self.window_takes_esc(ctx)
+            || self.question_open()
+            || self.long_work.busy()
+            || self.file_work().is_some()
+            || self.bakes.is_baking()
+            || self.baking_to_files()
+            || self.scripts.is_running()
+    }
+
+    /// Has the window come up as if nothing had been touched for a minute.
+    #[cfg(test)]
+    pub(crate) fn nothing_was_touched_for_a_minute(&mut self) {
+        self.updating.asking = true;
     }
 
     /// The window offering the update.

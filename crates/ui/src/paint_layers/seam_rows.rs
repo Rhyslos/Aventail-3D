@@ -59,7 +59,7 @@ pub(crate) fn show(ui: &mut Ui, view: &SeamView, dragging: &mut bool) -> Option<
             )
             .to_string(),
             1 => tr("Blends 1 seam edge.").to_string(),
-            n => crate::trf!("Blends {} seam edges.", n),
+            n => crate::trf!("Blends {} seam {edge|edges}.", n),
         };
         ui.label(text);
         if view.missing > 0 {

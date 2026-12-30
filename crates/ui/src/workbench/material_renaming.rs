@@ -105,7 +105,7 @@ impl Workbench {
     /// The names of `ids`, or how many there are when they are many.
     fn names_of(&self, ids: &[ObjectId]) -> String {
         if ids.len() > 3 {
-            return crate::trf!("{} other shapes", ids.len());
+            return crate::trf!("{} other {shape|shapes}", ids.len());
         }
         let name = |id: &ObjectId| self.document.scene().object(*id).map(|o| o.name.clone());
         let names: Vec<String> = ids.iter().filter_map(name).collect();

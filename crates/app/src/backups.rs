@@ -5,6 +5,7 @@
 
 use crate::branding;
 use fileio::autosave::{self, Leftover, Session};
+use fileio::trouble::Trouble;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 use std::time::SystemTime;
@@ -34,6 +35,8 @@ pub struct Backups {
     /// This run's session; `None` if no folder could be made (backups are
     /// then off, and the workbench is told why).
     session: Option<Session>,
+    /// The folder sessions are made in, to try again when none could be.
+    root: Option<PathBuf>,
     /// A copy being written.
     writing: Option<JoinHandle<std::io::Result<PathBuf>>>,
     /// The project the session has noted.
@@ -152,20 +155,30 @@ impl Backups {
             return Self::default();
         };
         workbench.set_autosave_folder(Some(folder.to_path_buf()));
-        let session = match Session::start(folder) {
-            Ok(session) => Some(session),
-            Err(error) => {
-                workbench.autosave_failed(&trf!(
+        let mut backups = Self {
+            root: Some(folder.to_path_buf()),
+            ..Self::default()
+        };
+        backups.make_session(workbench);
+        backups
+    }
+
+    /// Makes this tab's session, if it has none yet: the folder may be back,
+    /// or have room again. The workbench is told when it can't be made.
+    fn make_session(&mut self, workbench: &mut Workbench) {
+        let (None, Some(folder)) = (&self.session, &self.root) else {
+            return;
+        };
+        match Session::start(folder) {
+            Ok(session) => self.session = Some(session),
+            Err(error) => workbench.autosave_failed_because(
+                Trouble::of(&error),
+                &trf!(
                     "the backup folder {} can't be used ({})",
                     folder.display(),
                     error
-                ));
-                None
-            }
-        };
-        Self {
-            session,
-            ..Self::default()
+                ),
+            ),
         }
     }
 
@@ -178,8 +191,12 @@ impl Backups {
     /// Writes a backup copy of `document` on another thread, keeping the
     /// newest `keep`.
     pub fn write(&mut self, document: scene::Document, keep: usize, workbench: &mut Workbench) {
-        let Some(session) = &self.session else {
+        if self.root.is_none() {
             workbench.autosave_failed(tr("there is no folder for backup copies"));
+            return;
+        }
+        self.make_session(workbench);
+        let Some(session) = &self.session else {
             return;
         };
         let folder = session.folder().to_path_buf();
@@ -212,7 +229,9 @@ impl Backups {
         {
             match handle.join() {
                 Ok(Ok(_)) => workbench.autosaved(),
-                Ok(Err(error)) => workbench.autosave_failed(&error.to_string()),
+                Ok(Err(error)) => {
+                    workbench.autosave_failed_because(Trouble::of(&error), &error.to_string());
+                }
                 Err(_) => workbench.autosave_failed(tr("the backup stopped unexpectedly")),
             }
         }

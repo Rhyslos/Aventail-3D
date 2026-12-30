@@ -271,7 +271,7 @@ impl ShapePicker {
                     let accent = theme::accent(ui.ctx()).colors();
                     let kinds = open.list.kinds();
                     let count = kinds.len();
-                    focus::tell_count(ui, "shapes", &crate::trf!("{} shapes", count));
+                    focus::tell_count(ui, "shapes", &crate::trf!("{} {shape|shapes}", count));
                     for (index, kind) in kinds.into_iter().enumerate() {
                         let (rect, response) = ui
                             .allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());

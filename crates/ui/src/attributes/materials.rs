@@ -193,7 +193,7 @@ impl AttributesPanel {
                             .label(
                                 RichText::new(match n {
                                     1 => tr("1 polygon").to_string(),
-                                    n => crate::trf!("{} polygons", n),
+                                    n => crate::trf!("{} {polygon|polygons}", n),
                                 })
                                 .small()
                                 .color(theme::TEXT_WEAK),
@@ -269,7 +269,7 @@ impl AttributesPanel {
                             (Some(graph), _) => crate::trf!("Made by the graph {}", graph),
                             (None, 0) => tr("No painting").to_string(),
                             (None, 1) => tr("1 paint layer").to_string(),
-                            (None, n) => crate::trf!("{} paint layers", n),
+                            (None, n) => crate::trf!("{} paint {layer|layers}", n),
                         })
                         .small()
                         .color(theme::TEXT_WEAK),

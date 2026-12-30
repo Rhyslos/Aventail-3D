@@ -160,7 +160,7 @@ impl SetExport {
         let job = self.job.take()?;
         let said = match job.handle.join() {
             Ok(Ok(files)) => crate::trf!(
-                "Exported {}'s textures ({} files) into {}.",
+                "Exported {}'s textures ({} {file|files}) into {}.",
                 job.name,
                 files.len(),
                 job.folder.display()
@@ -256,7 +256,7 @@ impl MaterialEditor {
         crate::dialog::help(
             ui,
             crate::trf!(
-                "{} × {} {} files made for {} (the Export window's Made for): {}.",
+                "{} × {} {} {file|files} made for {} (the Export window's Made for): {}.",
                 written,
                 written,
                 format,

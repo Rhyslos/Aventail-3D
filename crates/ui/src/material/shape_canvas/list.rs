@@ -221,7 +221,7 @@ impl MaterialEditor {
             if others > 0 {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
-                        RichText::new(crate::trf!("Linked with {} other pieces", others))
+                        RichText::new(crate::trf!("Linked with {} other {piece|pieces}", others))
                             .color(theme::TEXT_WEAK),
                     );
                     if ui

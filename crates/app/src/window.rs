@@ -104,8 +104,12 @@ const SETTINGS_RULES: Rules = Rules {
 };
 /// Window size on first launch, in logical pixels.
 const FIRST_SIZE: [f32; 2] = [1440.0, 900.0];
-/// The smallest the window may get while staying usable.
+/// The smallest the window may get while staying usable, in the screen's own
+/// pixels.
 const MIN_SIZE: [f32; 2] = [960.0, 600.0];
+/// What Windows' taskbar takes of a screen, in points at 100%: the window has
+/// to fit beside it.
+const TASKBAR: f32 = 48.0;
 
 /// The running app.
 struct App {
@@ -378,6 +382,9 @@ impl Starting {
                 // The Keys window draws the keyboard that goes with the
                 // system language, until one is picked there.
                 workbench.set_system_language(&sys_locale::get_locale().unwrap_or_default());
+                if let Some(gpu) = &self.gpu {
+                    workbench.set_graphics_card(crate::gpu::card_in_words(&gpu.adapter.get_info()));
+                }
                 self.workbench = Some(workbench);
             }
             Step::Open(path) => {
@@ -479,6 +486,20 @@ enum Shell {
 type Slot = Rc<RefCell<Option<Box<App>>>>;
 
 impl eframe::App for Shell {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // While the window is put away nothing is drawn, but work that was
+        // begun goes on, and its end is told (decision 0368).
+        let hidden = ctx.input(|i| {
+            i.viewport().visible() == Some(false) || i.viewport().minimized == Some(true)
+        });
+        if hidden
+            && let Self::Running(slot) = self
+            && let Some(app) = slot.borrow_mut().as_mut()
+        {
+            app.work_while_hidden(ctx);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let (starting, slot) = match self {
             Self::Starting(starting, slot) => (starting, slot),
@@ -626,19 +647,47 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
     outcome.map_err(|why| trf!("{} could not open its window: {}", branding::APP_NAME, why))
 }
 
-/// Keeps the window from getting smaller than [`MIN_SIZE`], whatever the
-/// interface's size. Sizes of windows go by the interface's own points,
-/// so a smallest size given once, as the window opens, would be twice as
-/// large with the interface at 200%: larger than a small screen, and the
-/// window would hang over its edges (decision 0362).
+/// Keeps the window from getting smaller than [`MIN_SIZE`] real pixels,
+/// whatever the interface's size (decision 0362) and whatever scale Windows
+/// shows everything at: counted in the interface's points it would be twice
+/// as large at 200%, more than a full HD screen has, and the window would
+/// hang over its edges (decision 0368). Nor is it ever more than the screen
+/// has room for. Said again when any of that changes, as when the window is
+/// dragged to another screen.
 fn keep_smallest_size(ctx: &egui::Context) {
-    let scale = ctx.zoom_factor();
-    let id = egui::Id::new("the scale the smallest size was set for");
-    if ctx.data(|d| d.get_temp::<f32>(id)) != Some(scale) {
-        ctx.data_mut(|d| d.insert_temp(id, scale));
-        let smallest = egui::Vec2::from(MIN_SIZE) / scale;
-        ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(smallest));
+    let scale = ctx.pixels_per_point();
+    let (screen, frame, native) = ctx.input(|i| {
+        let window = i.viewport();
+        let frame = window.outer_rect.zip(window.inner_rect);
+        (
+            window.monitor_size,
+            frame.map_or(egui::Vec2::ZERO, |(o, i)| {
+                (o.size() - i.size()).max(egui::Vec2::ZERO)
+            }),
+            window.native_pixels_per_point.unwrap_or(1.0),
+        )
+    });
+    let screen = screen.map(|size| size * scale);
+    let smallest = smallest_size(screen, frame * scale, native);
+    let id = egui::Id::new(r"the smallest size as last set");
+    let now = (smallest, scale);
+    if ctx.data(|d| d.get_temp::<(egui::Vec2, f32)>(id)) != Some(now) {
+        ctx.data_mut(|d| d.insert_temp(id, now));
+        ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(smallest / scale));
     }
+}
+
+/// The smallest a window may get, in pixels, on a screen of `screen` pixels
+/// (`None` when that can't be told) that shows everything at `native` times
+/// its size, with a title bar and edges of `frame` pixels.
+fn smallest_size(screen: Option<egui::Vec2>, frame: egui::Vec2, native: f32) -> egui::Vec2 {
+    let wanted = egui::Vec2::from(MIN_SIZE);
+    let Some(screen) = screen.filter(|s| s.is_finite() && s.min_elem() >= 1.0) else {
+        return wanted;
+    };
+    let room = screen - frame - egui::vec2(0.0, TASKBAR * native);
+    // (A screen that says something impossible gets a window all the same.)
+    wanted.min(room.max(egui::Vec2::splat(200.0))).floor()
 }
 
 /// Opens a window with what `make` makes in it, and runs until it closes.
@@ -808,6 +857,90 @@ mod tests {
             let value = &values.0[list.key];
             assert!((list.items)(value).is_some(), "{}: {value}", list.key);
         }
+    }
+
+    /// The smallest size set, in pixels, for a screen of `screen` pixels at
+    /// `native` times its size with the interface at `zoom`; one entry for
+    /// each time it was said in `frames` frames.
+    fn smallest_said(screen: [f32; 2], native: f32, zoom: f32, frames: usize) -> Vec<egui::Vec2> {
+        let ctx = egui::Context::default();
+        ctx.set_zoom_factor(zoom);
+        said_on(&ctx, screen, native, frames)
+    }
+
+    fn said_on(
+        ctx: &egui::Context,
+        screen: [f32; 2],
+        native: f32,
+        frames: usize,
+    ) -> Vec<egui::Vec2> {
+        let mut said = Vec::new();
+        for _ in 0..frames {
+            let mut input = egui::RawInput::default();
+            let scale = native * ctx.zoom_factor();
+            let window = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+            window.native_pixels_per_point = Some(native);
+            window.monitor_size = Some(egui::Vec2::from(screen) / scale);
+            let mut out = ctx.run_ui(input, |ui| keep_smallest_size(ui.ctx()));
+            out.textures_delta.clear();
+            let scale = out.pixels_per_point;
+            for command in out.viewport_output.values().flat_map(|v| &v.commands) {
+                if let egui::ViewportCommand::MinInnerSize(size) = command {
+                    said.push(*size * scale);
+                }
+            }
+        }
+        said
+    }
+
+    #[test]
+    fn the_smallest_window_is_the_same_in_pixels_at_every_scale() {
+        // (F-302: at 200% it was 1920 x 1200, more than a full HD screen.)
+        for native in [1.0, 1.25, 1.5, 2.0, 2.25] {
+            for zoom in [1.0, 2.0] {
+                let said = smallest_said([1920.0, 1080.0], native, zoom, 4);
+                let last = said.last().unwrap();
+                assert!(
+                    (*last - egui::vec2(960.0, 600.0)).length() < 1.0,
+                    "{native}: {last}"
+                );
+            }
+        }
+        // Said once, and again when the window is on another screen.
+        let ctx = egui::Context::default();
+        assert_eq!(said_on(&ctx, [1920.0, 1080.0], 1.0, 5).len(), 1);
+        assert_eq!(said_on(&ctx, [3840.0, 2160.0], 2.0, 5).len(), 1);
+    }
+
+    #[test]
+    fn the_smallest_window_fits_every_screen_beside_the_taskbar() {
+        let screens = [
+            [1366.0, 768.0],
+            [1280.0, 720.0],
+            [1024.0, 768.0],
+            [800.0, 600.0],
+            [640.0, 480.0],
+            [1080.0, 1920.0],
+            [3840.0, 2160.0],
+        ];
+        let frame = egui::vec2(16.0, 39.0);
+        for screen in screens.map(egui::Vec2::from) {
+            for native in [1.0, 1.5, 2.0, 3.0] {
+                let least = smallest_size(Some(screen), frame * native, native);
+                let taskbar = egui::vec2(0.0, TASKBAR * native);
+                let whole = least + frame * native + taskbar;
+                assert!(
+                    whole.x <= screen.x && whole.y <= screen.y || least.y <= 200.0,
+                    "{screen} at {native}: {least}"
+                );
+                assert!(least.x <= MIN_SIZE[0] && least.y <= MIN_SIZE[1]);
+            }
+        }
+        let wanted = egui::Vec2::from(MIN_SIZE);
+        for nonsense in [egui::Vec2::ZERO, egui::Vec2::NAN, egui::Vec2::INFINITY] {
+            assert_eq!(smallest_size(Some(nonsense), frame, 1.0), wanted);
+        }
+        assert_eq!(smallest_size(None, frame, 1.0), wanted);
     }
 
     #[test]

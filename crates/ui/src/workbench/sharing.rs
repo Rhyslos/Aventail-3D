@@ -43,6 +43,7 @@ impl Workbench {
         self.saved_recipes = other.saved_recipes.clone();
         self.used_colours = other.used_colours.clone();
         self.system_keyboard = other.system_keyboard;
+        self.take_graphics_card_from(other);
         self.updating = other.updating.clone();
         // What was copied pastes in any tab (decision 0268).
         self.copied_objects = other.copied_objects.clone();

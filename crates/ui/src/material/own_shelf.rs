@@ -198,8 +198,8 @@ impl MaterialEditor {
                 }
             }
             Some(Asked::Remove(i)) if i < self.library.len() => {
-                let gone = self.library.remove(i);
-                *note = Some(crate::trf!("Took {} out of your library.", gone.main.name));
+                let name = self.take_box_out(i);
+                *note = Some(crate::trf!("Took {} out of your library.", name));
             }
             Some(Asked::Remove(_)) | None => {}
         }

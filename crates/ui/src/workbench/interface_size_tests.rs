@@ -221,3 +221,72 @@ fn going_back_to_100_puts_the_coordinates_band_back() {
         assert!((after - before).abs() < 6.0, "{before}, then {after}");
     }
 }
+
+/// The names in the menu bar, and the rows above it.
+fn menu_bar_parts(harness: &Harness<'static, State>, project: &str) -> Vec<(String, egui::Rect)> {
+    let mut names = vec![
+        "File", "Edit", "Create", "Modes", "Select", "Tools", "Mesh", "UV",
+    ];
+    names.extend([
+        "View", "Window", "Scripts", "Help", "Keys", "Standard", "Material",
+    ]);
+    if !project.is_empty() {
+        names.push(project);
+    }
+    let highest = |name: &str| {
+        let all = harness.get_all_by_label(name).map(|n| n.rect());
+        all.min_by(|a, b| a.top().total_cmp(&b.top())).unwrap()
+    };
+    let parts = names.into_iter();
+    parts.map(|n| (n.to_string(), highest(n))).collect()
+}
+
+#[test]
+fn nothing_lies_over_the_menus_or_the_projects_name_however_small_the_window() {
+    // (F-914: at 823 points the project's name lay over Scripts and Help.)
+    let long = "A chair with a rather long name.avtl";
+    for project in ["", long] {
+        let mut workbench = Workbench::new(info(), None);
+        if !project.is_empty() {
+            workbench.opened(Document::new(), PathBuf::from(project));
+        }
+        let mut harness = harness_for(workbench);
+        for mode in [Mode::Model, Mode::Sculpt] {
+            harness.state_mut().workbench.mode = mode;
+            for wide in [
+                1440.0, 1100.0, 1000.0, 960.0, 900.0, 823.0, 720.0, 640.0, 480.0, 427.0,
+            ] {
+                harness.set_size(egui::vec2(wide, 300.0));
+                harness.run();
+                harness.run();
+                let screen = harness.ctx.content_rect();
+                let parts = menu_bar_parts(&harness, project);
+                for (at, (name, rect)) in parts.iter().enumerate() {
+                    assert!(
+                        screen.expand(1.0).contains_rect(*rect),
+                        "{name} {rect:?} at {wide}"
+                    );
+                    for (other, over) in &parts[at + 1..] {
+                        let both = rect.intersect(*over);
+                        assert!(
+                            both.width() < 1.0 || both.height() < 1.0,
+                            "{name} {rect:?} and {other} {over:?} at {wide}, {mode:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn in_an_ordinary_window_the_tabs_stay_beside_the_menus() {
+    let mut harness = fresh();
+    for wide in [1440.0, 1280.0, 1000.0] {
+        harness.set_size(egui::vec2(wide, 800.0));
+        harness.run();
+        let file = harness.get_by_label("File").rect();
+        let layouts = harness.get_by_label("Standard").rect();
+        assert!(layouts.y_range().intersects(file.y_range()), "{wide}");
+    }
+}

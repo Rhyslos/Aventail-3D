@@ -433,6 +433,10 @@ fn reference_update_offer() {
             build: 4,
             notes_url: "https://github.com/Rhyslos/Aventail-3D/releases/tag/build-4".into(),
         });
+    harness
+        .state_mut()
+        .workbench
+        .nothing_was_touched_for_a_minute();
     compare(&mut harness, "update_offer");
 }
 

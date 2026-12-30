@@ -43,6 +43,7 @@ pub fn app_info() -> ui::AppInfo {
         name: branding::APP_NAME.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         build: updates::build_number(),
+        report_url: branding::REPORT_URL.to_string(),
         manual_url: branding::MANUAL_URL.to_string(),
         manual_file: guide::installed(),
         script_name: branding::SCRIPT_NAME.to_string(),

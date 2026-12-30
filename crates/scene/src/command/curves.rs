@@ -377,11 +377,11 @@ pub(super) fn describe_edit(edit: &CurveEdit) -> String {
         CurveEdit::Insert { .. } => tr("Add curve point").to_string(),
         CurveEdit::Extend { points, .. } => match points.len() {
             1 => tr("Carry on the curve by 1 point").to_string(),
-            n => trf!("Carry on the curve by {} points", n),
+            n => trf!("Carry on the curve by {} {point|points}", n),
         },
         CurveEdit::Reverse => tr("Reverse curve").to_string(),
         CurveEdit::RoundCorners { .. } => tr("Round corners").to_string(),
-        CurveEdit::Resample { count } => trf!("Space {} points evenly", count),
+        CurveEdit::Resample { count } => trf!("Space {} {point|points} evenly", count),
         CurveEdit::CloseEnds { weld: true } => tr("Weld curve ends").to_string(),
         CurveEdit::CloseEnds { weld: false } => tr("Connect curve ends").to_string(),
     }

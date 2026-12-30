@@ -616,7 +616,7 @@ impl Selector<'_> {
         Some(match found {
             0 => crate::trf!("No polygon uses {}.", name),
             1 => crate::trf!("1 polygon using {} selected.", name),
-            n => crate::trf!("{} polygons using {} selected.", n, name),
+            n => crate::trf!("{} {polygon|polygons} using {} selected.", n, name),
         })
     }
 

@@ -43,7 +43,7 @@ impl Workbench {
                 if self.long_work_status(ui) {
                     ui.add_space(12.0);
                 }
-                self.reading_status(ui);
+                self.file_work_status(ui);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     self.status_texts(ui);
                 });
@@ -57,7 +57,7 @@ impl Workbench {
             let selected = match self.document.selection().len() {
                 0 => String::new(),
                 1 => tr(" 1 object selected.").into(),
-                n => crate::trf!(" {} objects selected.", n),
+                n => crate::trf!(" {} {object|objects} selected.", n),
             };
             let under = match (components::kind_for(self.mode), self.components.hovered()) {
                 (Some(_), Some(element)) => crate::trf!(
@@ -81,7 +81,14 @@ impl Workbench {
                 hidden,
                 under
             );
-            let note = match self.note.as_deref() {
+            self.let_go_of_a_hint();
+            // That long work has ended stands until it is seen.
+            let ended = self.ended_work_stands(ui.ctx());
+            let current = match ended {
+                true => self.finished.words.as_deref(),
+                false => self.note.as_deref(),
+            };
+            let note = match current {
                 Some(note) => note.to_string(),
                 None => navigation_hint(self.viewport.options().navigation.scheme),
             };
@@ -101,9 +108,16 @@ impl Workbench {
                 hash.finish()
             };
             let (used, now) = (crate::focus::used(ui.ctx()), ui.input(|i| i.time));
-            let (again, answer) = self.note_seen.look(self.note.as_deref(), scene, used, now);
-            let mistake = self.note.is_some() && self.mistake == self.note;
-            let said = self.note.clone().unwrap_or_default();
+            let (again, answer) = self.note_seen.look(current, scene, used, now);
+            let mistake = !ended && self.note.is_some() && self.mistake == self.note;
+            // (What the bar at the top says is told there, once.)
+            let said = match self.news.says(current) {
+                true => String::new(),
+                false => current.unwrap_or_default().to_string(),
+            };
+            if let Some(note) = current {
+                self.reporting.note(note);
+            }
             let news = News {
                 words: &said,
                 at_once: answer || mistake,
@@ -117,6 +131,24 @@ impl Workbench {
                 self.bring_back();
             }
         });
+    }
+
+    /// How the tool in hand is used stands in the corner until the mode or
+    /// the layout is another: there it was no longer true (F-719). Answers
+    /// and what went wrong stay.
+    fn let_go_of_a_hint(&mut self) {
+        if self.tool_hint.is_none() {
+            return;
+        }
+        // (A tool taken this frame may have changed the mode itself.)
+        let place = (self.mode, self.layout_choice);
+        if *self.hint_place.get_or_insert(place) == place {
+            return;
+        }
+        let hint = self.tool_hint.take();
+        if self.note == hint {
+            self.note = None;
+        }
     }
 
     /// Window → Edit layers: shows the panel, or puts it away.
@@ -158,11 +190,14 @@ impl Workbench {
         }
     }
 
+    /// The menus and the Keys button, and the tabs and layouts on their
+    /// right if there is room `beside` them.
     pub(super) fn menu_bar(
         &mut self,
         ui: &mut Ui,
         actions: &mut Vec<WorkbenchAction>,
         requests: &mut Vec<DocRequest>,
+        beside: bool,
     ) {
         crate::dialog::menu(ui, tr("File"), |ui| {
             let entry = |ui: &mut Ui, label: &str, keys: &KeyboardShortcut, help: &str| {
@@ -462,6 +497,14 @@ impl Workbench {
                 self.shortcuts.open = true;
                 ui.close();
             }
+            if ui
+                .button(tr(super::reporting::REPORT_ENTRY))
+                .on_hover_text(tr(super::reporting::REPORT_HELP))
+                .clicked()
+            {
+                self.start_report();
+                ui.close();
+            }
             ui.separator();
             crate::dialog::menu(ui, tr(DEVELOPER_MENU), |ui| {
                 if ui
@@ -484,18 +527,61 @@ impl Workbench {
             }
         });
         self.keys_button(ui);
-        if !self.narrow(ui.ctx()) {
+        if beside {
             self.tabs_and_layouts(ui);
         }
     }
 
-    /// Whether a larger interface leaves the menu bar too little room for
-    /// the tabs and layouts beside its menus: they then have a row of
-    /// their own, rather than lying over the last menus (decision 0362).
-    /// Never at 100%, where the window can't get that narrow.
-    pub(super) fn narrow(&self, ctx: &egui::Context) -> bool {
-        self.setting(&crate::settings::pages::interface::SIZE) > crate::interface_size::STANDARD
-            && ctx.content_rect().width() < MENU_BAR_ROOM
+    /// Whether the menu bar has too little room for the tabs and layouts
+    /// beside its menus, in a small window or with a large interface: they
+    /// then have a row of their own, rather than lying over the last menus
+    /// (decisions 0362 and 0368).
+    pub(super) fn narrow(&self, ui: &Ui) -> bool {
+        self.menus_width(ui) + self.tabs_and_layouts_width(ui) > ui.available_width()
+    }
+
+    /// How wide the menus and the Keys button are, all on one line.
+    fn menus_width(&self, ui: &Ui) -> f32 {
+        let titles = [tr("File"), tr("Edit"), tr("Create"), tr("Modes")]
+            .into_iter()
+            .chain(MIDDLE_MENUS.map(tr))
+            .chain((self.mode == Mode::Sculpt).then(|| tr("Sculpt")))
+            .chain([tr("View"), tr("Window"), tr("Scripts"), tr("Help")])
+            .chain([tr(super::shortcuts::KEYS_BUTTON)]);
+        // (The space either side of a menu's name is egui's own.)
+        titles
+            .map(|title| {
+                text_width(ui, title, egui::TextStyle::Button) + 4.0 + ui.spacing().item_spacing.x
+            })
+            .sum()
+    }
+
+    /// The least room the tabs (or the project's name) and the layouts take
+    /// on the right of the menu bar.
+    fn tabs_and_layouts_width(&self, ui: &Ui) -> f32 {
+        use crate::viewport::{LayoutSwitch, TabPlacement};
+        let tabs = match &self.tab_strip {
+            Some(strip) if strip.placement == TabPlacement::InMenuBar => super::layouts::TABS_ROOM,
+            Some(_) => 0.0,
+            None => {
+                let badge = match self.has_unsaved_changes() {
+                    true => 12.0 + 6.0 + text_width(ui, tr("Unsaved"), egui::TextStyle::Small),
+                    false => 0.0,
+                };
+                let name = self.file.name();
+                (badge + text_width(ui, &name, egui::TextStyle::Body))
+                    .max(super::layouts::TABS_ROOM)
+            }
+        };
+        let layouts = match self.viewport.options().layout_switch {
+            LayoutSwitch::Buttons => super::layout_buttons::LEAST_WIDTH,
+            LayoutSwitch::SmallTabs => super::layouts::layouts()
+                .iter()
+                .map(|(name, ..)| text_width(ui, name, egui::TextStyle::Body) + 16.0)
+                .sum(),
+        };
+        // The gaps `layout_switch` leaves between them.
+        tabs + layouts + 34.0
     }
 
     /// The tabs and the layouts on a row above the menu bar, when it is
@@ -535,9 +621,14 @@ fn lower_first(text: &str) -> String {
     }
 }
 
-/// How wide the window must be for the menus, tabs and layouts to share
-/// the menu bar: as wide as it can be made at 100%.
-const MENU_BAR_ROOM: f32 = 960.0;
+/// How wide `text` is on one line.
+fn text_width(ui: &Ui, text: &str, style: egui::TextStyle) -> f32 {
+    let font = style.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), font, theme::TEXT);
+    galley.size().x
+}
 
 /// Help → User manual.
 pub(crate) const MANUAL_ENTRY: &str = crate::text!("User manual");

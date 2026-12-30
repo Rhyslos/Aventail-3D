@@ -51,14 +51,7 @@ impl Workbench {
     /// The app wrote the backup copy it was asked for.
     pub fn autosaved(&mut self) {
         self.autosaver.finished(true);
-    }
-
-    /// Writing a backup copy failed: says why (once), and tries again
-    /// after the next interval.
-    pub fn autosave_failed(&mut self, reason: &str) {
-        self.autosaver.finished(false);
-        self.note = Some(crate::trf!("Couldn't save a backup copy: {}.", reason));
-        self.note_is_a_mistake();
+        self.news_of_a_backup();
     }
 
     /// The app brought back `document` from a backup copy, for the

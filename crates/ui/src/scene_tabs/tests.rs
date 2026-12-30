@@ -27,6 +27,7 @@ fn info() -> AppInfo {
         name: "Test App".into(),
         version: "9.9.9".into(),
         build: None,
+        report_url: "https://example.com/report".into(),
         manual_url: "https://example.com/manual".into(),
         manual_file: None,
         script_name: "aventail".into(),
@@ -919,4 +920,86 @@ fn a_large_interface_on_a_small_window_cuts_nothing_off_the_menu_bar() {
     let tab = tab(&harness, "Untitled").rect();
     assert!((tab.center().y - help.center().y).abs() < 6.0);
     assert!((tab.center().y - one_row).abs() < 1.0);
+}
+
+#[test]
+fn in_a_small_window_the_tabs_lie_over_no_menu() {
+    // (F-914, as the app has it: always with tabs.)
+    let mut harness = harness();
+    for _ in 0..3 {
+        new_tab(&mut harness);
+        add_cube(&mut harness);
+    }
+    let menus = [
+        "File", "Create", "Tools", "Window", "Scripts", "Help", "Keys",
+    ];
+    let others = [
+        "Untitled",
+        "Untitled 2",
+        "Untitled 4",
+        NEW_TAB,
+        "Standard",
+        "Material",
+    ];
+    for wide in [
+        1440.0, 1100.0, 960.0, 900.0, 823.0, 720.0, 640.0, 480.0, 427.0,
+    ] {
+        harness.set_size(egui::vec2(wide, 300.0));
+        harness.run();
+        harness.run();
+        for menu in menus {
+            let menu_at = tab(&harness, menu).rect();
+            for other in others {
+                // (Tabs that don't fit are cut off at the row's end.)
+                let at = tab(&harness, other).rect();
+                let both = menu_at.intersect(at);
+                assert!(
+                    both.width() < 1.0 || both.height() < 1.0,
+                    "{menu} {menu_at:?} and {other} {at:?} at {wide}"
+                );
+            }
+        }
+        let layouts = tab(&harness, "Material").rect();
+        assert!(
+            harness.ctx.content_rect().contains_rect(layouts),
+            "{wide}: {layouts:?}"
+        );
+    }
+}
+
+#[test]
+fn what_another_tab_cant_do_is_said_where_the_person_is() {
+    let mut harness = harness();
+    add_cube(&mut harness);
+    let first = harness.state().tabs.active_id();
+    new_tab(&mut harness);
+    let second = harness.state().tabs.active_id();
+    let fail = |h: &mut H| {
+        let left = h.state_mut().tabs.get_mut(first).unwrap();
+        left.save_failed("no room");
+        h.run();
+        h.run();
+    };
+    let shown = |h: &H| h.query_by_label_contains("Untitled isn't saved").is_some();
+    fail(&mut harness);
+    assert!(shown(&harness));
+    harness.get_by_label("Go to its tab").click();
+    harness.run();
+    harness.run();
+    assert_eq!(harness.state().tabs.active_id(), first);
+    assert!(harness.query_by_label("Try again").is_some(), "mended here");
+    // Closed elsewhere, it isn't said there again, but still in its tab.
+    harness.state_mut().tabs.switch_to(second);
+    harness.run();
+    harness.get_by_label("Close this message").click();
+    harness.run();
+    harness.run();
+    assert!(!shown(&harness));
+    harness.state_mut().tabs.switch_to(first);
+    harness.run();
+    assert!(shown(&harness));
+    // The next failure is new.
+    harness.state_mut().tabs.switch_to(second);
+    fail(&mut harness);
+    assert!(shown(&harness));
 }

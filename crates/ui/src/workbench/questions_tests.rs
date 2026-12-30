@@ -104,6 +104,7 @@ fn keys_do_nothing_behind_any_question() {
             build: 12,
             notes_url: "https://example.com".into(),
         });
+        w.nothing_was_touched_for_a_minute();
     });
     nothing_behind(&mut harness, "update");
     let mut harness = asking(|w| {

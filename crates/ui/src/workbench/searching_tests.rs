@@ -115,6 +115,7 @@ fn info_with(file: Option<&str>) -> crate::AppInfo {
         script_name: "aventail".into(),
         script_library: None,
         alpha_library: None,
+        report_url: "https://example.com/report".into(),
         manual_url: "https://example.com/docs/manual/SUMMARY.md".into(),
         ..super::super::tests::info()
     }

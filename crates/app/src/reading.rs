@@ -5,11 +5,12 @@
 //! than a moment. What was read goes into the tab it was asked for in; if
 //! that tab was closed meanwhile, nowhere.
 
-use crate::project::{go_to_its_tab, tab_with};
+use crate::project::{CantOpen, go_to_its_tab, tab_with};
 use fileio::on_disk::OnDisk;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use ui::{FileWork, SceneTabs, TabId, Task};
+use words::tr;
 
 /// How long the window waits for a file: most are read by then, and open
 /// as if at once.
@@ -35,7 +36,7 @@ pub enum Reading {
 enum Read {
     Project(
         Option<OnDisk>,
-        Result<Box<(scene::Document, Vec<String>)>, String>,
+        Result<Box<(scene::Document, Vec<String>)>, CantOpen>,
     ),
     Shapes(Result<fileio::obj::ObjImport, String>),
     Picture(Result<(fileio::image_file::ReadImage, Option<paint::Image>), String>),
@@ -133,6 +134,8 @@ impl Readings {
             }
             let left = until.saturating_duration_since(Instant::now());
             let Some(done) = running.task.finished(left) else {
+                let watch = running.task.watch();
+                workbench.file_work_at(watch.share(), watch.doing());
                 at += 1;
                 continue;
             };
@@ -152,9 +155,11 @@ impl Running {
             return;
         };
         match (self.what, done) {
-            (Reading::Project { path, .. }, Err(why))
-            | (Reading::Project { path, .. }, Ok(Read::Project(_, Err(why)))) => {
-                workbench.open_failed(&path, &why);
+            (Reading::Project { path, .. }, Err(why)) => workbench.open_failed(&path, &why),
+            (Reading::Project { path, .. }, Ok(Read::Project(_, Err(why)))) => {
+                // Said where the person is by now, not where it was asked:
+                // it is about a file, not about the work in that tab.
+                why.say(tabs.active_mut(), &path);
             }
             (Reading::Shapes(path) | Reading::Picture(path, _), Err(why))
             | (Reading::Shapes(path), Ok(Read::Shapes(Err(why))))
@@ -219,10 +224,15 @@ fn read_project(path: &Path) -> Read {
     // Looked at before it is read: changed while it is, it counts as
     // changed since.
     let on_disk = OnDisk::of(path);
-    let read = fileio::project::open_noting(path).map_err(|why| why.to_string());
+    mesh::watch::stage(tr("reading the file"), 0.0, 0.5);
+    let read = fileio::project::open_noting(path).map_err(|why| CantOpen::of(path, &why));
     if let Ok((document, _)) = &read {
         let scene = document.scene();
-        for (id, _) in scene.walk() {
+        mesh::watch::stage(tr("getting the shapes ready"), 0.5, 1.0);
+        let all = scene.walk();
+        let counting = mesh::watch::counting(all.len());
+        for (id, _) in all {
+            counting.step();
             if mesh::watch::stopped() {
                 break;
             }
@@ -238,8 +248,10 @@ pub(crate) fn read_shapes(path: &Path) -> Result<fileio::obj::ObjImport, String>
     if size > fileio::limits::MAX_UNPACKED {
         return Err(ui::text::tr(fileio::limits::TOO_MUCH).to_string());
     }
+    mesh::watch::stage(tr("reading the file"), 0.0, 0.1);
     let bytes = std::fs::read(path).map_err(|why| why.to_string())?;
     let text = String::from_utf8_lossy(&bytes);
+    mesh::watch::stage(tr("making the shapes"), 0.1, 0.9);
     let mut import = fileio::obj::read_obj(
         &text,
         fileio::export::FileUnits::Metres,

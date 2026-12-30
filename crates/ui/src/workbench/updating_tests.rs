@@ -15,6 +15,14 @@ fn offer(build: u32) -> UpdateOffer {
     }
 }
 
+/// Offers build `build`, and lets nothing be touched for a minute.
+fn offered(harness: &mut H, build: u32) {
+    harness.state_mut().workbench.offer_update(offer(build));
+    let w = &mut harness.state_mut().workbench;
+    w.nothing_was_touched_for_a_minute();
+    harness.run();
+}
+
 fn window_shown(harness: &H) -> bool {
     harness.query_by_label(RESTART_NOW).is_some()
 }
@@ -28,8 +36,7 @@ fn no_window_until_an_update_is_offered() {
 #[test]
 fn restart_now_asks_for_the_install_at_once() {
     let mut harness = fresh();
-    harness.state_mut().workbench.offer_update(offer(412));
-    harness.run();
+    offered(&mut harness, 412);
     assert!(window_shown(&harness));
     assert!(
         harness
@@ -55,8 +62,7 @@ fn restart_now_asks_for_the_install_at_once() {
 #[test]
 fn later_puts_the_window_away_until_a_newer_build() {
     let mut harness = fresh();
-    harness.state_mut().workbench.offer_update(offer(412));
-    harness.run();
+    offered(&mut harness, 412);
     harness.get_by_label(LATER).click();
     harness.run();
     assert!(
@@ -69,12 +75,10 @@ fn later_puts_the_window_away_until_a_newer_build() {
     let note = harness.state().workbench.note.clone().unwrap_or_default();
     assert!(note.contains("installs when you close"), "{note}");
     // The same build again (the next look): it stays away.
-    harness.state_mut().workbench.offer_update(offer(412));
-    harness.run();
+    offered(&mut harness, 412);
     assert!(!window_shown(&harness));
     // A newer one: offered again.
-    harness.state_mut().workbench.offer_update(offer(413));
-    harness.run();
+    offered(&mut harness, 413);
     assert!(window_shown(&harness));
 }
 
@@ -108,8 +112,7 @@ fn settings_switch_looking_off_and_say_what_it_found() {
 #[test]
 fn esc_is_later() {
     let mut harness = fresh();
-    harness.state_mut().workbench.offer_update(offer(500));
-    harness.run();
+    offered(&mut harness, 500);
     assert!(window_shown(&harness));
     harness.key_press(egui::Key::Escape);
     harness.run();
@@ -125,8 +128,7 @@ fn esc_is_later() {
 #[test]
 fn skip_this_version_remembers_the_build() {
     let mut harness = fresh();
-    harness.state_mut().workbench.offer_update(offer(600));
-    harness.run();
+    offered(&mut harness, 600);
     harness
         .get_by_label(crate::text::tr(super::SKIP_VERSION))
         .click();
@@ -204,4 +206,51 @@ fn the_splash_screens_question_answers_update_or_open() {
     assert_eq!(run(UPDATE_NOW, false), (false, Some(UpdateAnswer::Update)));
     assert_eq!(run(OPEN_WITHOUT, false), (false, Some(UpdateAnswer::Open)));
     assert_eq!(run(OPEN_WITHOUT, true), (true, Some(UpdateAnswer::Open)));
+}
+
+/// Runs the frames of `seconds`, a quarter of a second each.
+fn wait(harness: &mut H, seconds: usize) {
+    harness.run_steps(seconds * 4);
+}
+
+#[test]
+fn the_window_waits_until_nothing_was_touched_for_a_minute() {
+    let mut harness = fresh();
+    harness.state_mut().workbench.offer_update(offer(412));
+    let middle = harness.ctx.content_rect().center();
+    // Moving the mouse, painting and typing all put it off.
+    for x in 0..40 {
+        harness.hover_at(middle + egui::vec2(x as f32, 0.0));
+        wait(&mut harness, 5);
+        assert!(!window_shown(&harness), "{x}");
+    }
+    harness.drag_at(middle);
+    wait(&mut harness, 90);
+    assert!(!window_shown(&harness), "in the middle of a drag");
+    harness.drop_at(middle);
+    wait(&mut harness, 50);
+    assert!(!window_shown(&harness));
+    wait(&mut harness, 15);
+    assert!(window_shown(&harness));
+    // Up, it stays until it is answered.
+    harness.hover_at(middle);
+    wait(&mut harness, 5);
+    assert!(window_shown(&harness));
+}
+
+#[test]
+fn it_never_breaks_into_typing_or_long_work() {
+    let mut harness = fresh();
+    harness.state_mut().workbench.open_settings();
+    harness.state_mut().workbench.offer_update(offer(412));
+    wait(&mut harness, 90);
+    assert!(!window_shown(&harness), "another window is open");
+    harness.state_mut().workbench.settings.open = false;
+    let work = super::FileWork::Exporting("chair.glb".into());
+    harness.state_mut().workbench.file_work_started(work);
+    wait(&mut harness, 90);
+    assert!(!window_shown(&harness), "an export is under way");
+    harness.state_mut().workbench.file_work_done();
+    wait(&mut harness, 10);
+    assert!(window_shown(&harness));
 }

@@ -60,6 +60,10 @@ impl AutosaveSettings {
     }
 }
 
+/// How long (seconds) after the first change in a project its first backup
+/// is made.
+const FIRST_AFTER: f64 = 60.0;
+
 /// What the timer says this frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Tick {
@@ -83,6 +87,9 @@ pub(crate) struct Autosaver {
     /// The document's revision in the last backup (or when it was
     /// opened: an unchanged document needs no backup).
     backed_up: Option<u64>,
+    /// When the first change since the document was opened was seen, while
+    /// no backup has been made of it: that one comes sooner.
+    first_change: Option<f64>,
     /// `backed_up` before the backup being written, to go back to if it
     /// fails.
     previous: Option<u64>,
@@ -99,7 +106,12 @@ impl Autosaver {
         if !self.settings.on || revision == backed_up {
             return Tick::Idle;
         }
-        let due = since + self.settings.interval();
+        let mut due = since + self.settings.interval();
+        if self.previous.is_none() {
+            // Nothing of the work is on the disk yet: the first copy doesn't
+            // wait for the whole interval (F-727).
+            due = due.min(*self.first_change.get_or_insert(now) + FIRST_AFTER);
+        }
         if self.writing {
             Tick::Wait((due - now).max(1.0))
         } else if now >= due {
@@ -141,9 +153,15 @@ impl Autosaver {
         }
     }
 
+    /// Has the next backup made at once: the person asked for one.
+    pub(crate) fn due_now(&mut self) {
+        self.since = Some(f64::NEG_INFINITY);
+    }
+
     /// A different document is open: the clock starts again, and the
     /// document as opened needs no backup.
     pub(crate) fn restart(&mut self) {
+        self.first_change = None;
         self.since = None;
         self.backed_up = None;
         self.previous = None;
@@ -226,7 +244,7 @@ fn what_was_open(offer: &RecoveryOffer) -> String {
     };
     match &offer.held {
         Some((_, 1)) => crate::trf!("{} (1 object)", name),
-        Some((_, n)) => crate::trf!("{} ({} objects)", name, n),
+        Some((_, n)) => crate::trf!("{} ({} {object|objects})", name, n),
         None => name,
     }
 }
@@ -388,9 +406,12 @@ mod tests {
         // Ctrl + S still gets its backup on time.
         let mut timer = Autosaver::default();
         timer.tick(0.0, 1);
-        assert_eq!(timer.tick(10.0, 2), Tick::Wait(290.0));
-        // (saved here, revision 2 is in the project file)
-        assert_eq!(timer.tick(300.0, 2), Tick::Save);
+        timer.tick(1.0, 2);
+        timer.started(2, 1.0);
+        timer.finished(true);
+        assert_eq!(timer.tick(11.0, 3), Tick::Wait(290.0));
+        // (saved here, revision 3 is in the project file)
+        assert_eq!(timer.tick(301.0, 3), Tick::Save);
     }
 
     #[test]

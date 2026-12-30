@@ -286,7 +286,7 @@ impl Workbench {
                     .filter(|s| s.on(&settings.auto_steps))
                     .count();
                 w.note = Some(crate::trf!(
-                    "Applied the recipe {}: {} steps, each an edit in the Auto-unwrap layer. \
+                    "Applied the recipe {}: {} {step|steps}, each an edit in the Auto-unwrap layer. \
                      Ctrl + Z takes it all back.",
                     name,
                     steps

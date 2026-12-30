@@ -106,6 +106,10 @@ impl App {
                 project::open_in(&mut self.tabs, &mut self.readings, tab, path, false);
                 return;
             }
+            WorkbenchAction::OpenSaveBefore { path, before, when } => {
+                project::open_save_before(&mut self.tabs, tab, path, &before, &when);
+                return;
+            }
             WorkbenchAction::DiscardBackups { folder } => {
                 self.parts.discard_leftover(&mut self.tabs, tab, &folder);
                 return;
@@ -136,6 +140,28 @@ impl App {
             return;
         };
         match action {
+            // Where it goes is asked at once; the rest may wait for paint
+            // and scripts, and comes back with the name.
+            WorkbenchAction::Save { path: None } => {
+                if let Some(path) = project::where_to_save(workbench, None) {
+                    workbench.go_on_with(WorkbenchAction::Save { path: Some(path) });
+                    ctx.request_repaint();
+                }
+            }
+            WorkbenchAction::Export(mut request) if request.path.is_none() => {
+                if let Some(path) = project::export_path(workbench, &request) {
+                    request.path = Some(path);
+                    workbench.go_on_with(WorkbenchAction::Export(request));
+                    ctx.request_repaint();
+                }
+            }
+            WorkbenchAction::ExportKit(mut request) if request.folder.is_none() => {
+                if let Some(folder) = project::kit_folder(workbench, &request) {
+                    request.folder = Some(folder);
+                    workbench.go_on_with(WorkbenchAction::ExportKit(request));
+                    ctx.request_repaint();
+                }
+            }
             WorkbenchAction::Save { path } => {
                 if let Some(path) = project::where_to_save(workbench, path) {
                     if let Err(why) = project::may_save_to(&self.tabs, tab, &path) {
@@ -280,6 +306,13 @@ impl App {
             // Look again shortly for the work to be done.
             ctx.request_repaint_after(Duration::from_millis(50));
         }
+    }
+
+    /// What goes on while the window is put away: saves, exports and other
+    /// long work come in, and the taskbar is told when some has ended.
+    pub(super) fn work_while_hidden(&mut self, ctx: &egui::Context) {
+        self.background_work(ctx);
+        self.tabs.work_while_hidden(ctx);
     }
 
     /// Writes the recent projects at once when they change, so Open recent

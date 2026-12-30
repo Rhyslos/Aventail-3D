@@ -151,7 +151,7 @@ impl Workbench {
                 )
                 .into(),
                 _ => crate::trf!(
-                    "Welded {} points away. Ctrl + Z takes it back; change the Distance under \
+                    "Welded {} {point|points} away. Ctrl + Z takes it back; change the Distance under \
                      Last edit.",
                     went
                 ),

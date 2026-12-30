@@ -62,7 +62,7 @@ impl MaterialEditor {
         help(
             ui,
             crate::trf!(
-                "Made of {} boxes, placed {} times in this project. Every one is linked: \
+                "Made of {} {box|boxes}, placed {} {time|times} in this project. Every one is linked: \
                  change the boxes inside and they all change. Its sliders are each one's own.",
                 own.inner.box_count(),
                 placed

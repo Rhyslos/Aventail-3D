@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (recommended choices: the project lead was asleep, see *Choices to check*)
 - **Date:** 2026-10-25
+- **Changed by:** [0368](0368-nothing-lost.md): files say how far they are, exports have Stop, and what belongs together is written together
 - **Builds on:** [0036](0036-autosave.md) (backup copies already save on another thread), [0041](0041-saves-that-always-reopen.md) (a save is read back before it replaces the file), [0076](0076-engine-export-paths.md) (exporting into a game project on every save), [0078](0078-kit-export.md) (kit export), [0142](0142-modifier-stack-and-remesh.md) (modifiers worked out for an export), [0033](0033-heavy-mesh-safeguard.md) (the heavy-mesh check)
 - **Replaces part of:** [0041](0041-saves-that-always-reopen.md), where saving waited on the window's thread
 

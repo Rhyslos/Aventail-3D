@@ -297,12 +297,7 @@ fn a_pack_of_the_chosen_cards_is_written_and_brought_into_a_library() {
     assert_eq!(other.material.library.len(), 1);
     assert!(other.material.browser.open);
     assert_eq!(other.material.browser.from, Some(Place::Library));
-    assert!(
-        other
-            .note()
-            .unwrap_or_default()
-            .contains("Brought 1 graphs")
-    );
+    assert!(other.note().unwrap_or_default().contains("Brought 1 graph"));
     // Again: replaced, not doubled.
     other.bring_into_library(std::path::Path::new("set.matpack"), text.as_bytes());
     assert_eq!(other.material.library_graphs.len(), 1);

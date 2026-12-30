@@ -528,7 +528,7 @@ impl Workbench {
         } else {
             blend.mark(ids, more);
             self.note = Some(crate::trf!(
-                "Marked the seam between two UV pieces ({} edges): the Seam blend layer blends \
+                "Marked the seam between two UV pieces ({} {edge|edges}): the Seam blend layer blends \
                  it. Shift + click marks more.",
                 count
             ));
@@ -584,7 +584,7 @@ impl Workbench {
         } else {
             their_blend.mark(ids.iter().copied(), true);
             self.note = Some(crate::trf!(
-                "Marked the seam where {} meets {} ({} edges): each material's Seam blend layer \
+                "Marked the seam where {} meets {} ({} {edge|edges}): each material's Seam blend layer \
                  blends its own side. Shift + click marks more.",
                 material,
                 other,
@@ -852,7 +852,7 @@ impl Workbench {
         }
         self.note = Some(if crossing > 0 {
             crate::trf!(
-                "Marked {} seam edges that show, {} of them where {} meets another material: the \
+                "Marked {} seam {edge that shows|edges that show}, {} of them where {} meets another material: the \
                  Seam blend layers blend them.",
                 count,
                 crossing,
@@ -860,7 +860,7 @@ impl Workbench {
             )
         } else {
             crate::trf!(
-                "Marked {} seam edges that show: the Seam blend layer blends them.",
+                "Marked {} seam {edge that shows|edges that show}: the Seam blend layer blends them.",
                 count
             )
         });

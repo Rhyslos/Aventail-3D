@@ -380,7 +380,27 @@ impl SceneTabs {
         let id = self.active_id();
         let strip = self.strip();
         let listing = self.quitting == Some(Quitting::Listing);
+        // What can't be missed is said where the person is.
+        let news = self
+            .tabs
+            .iter()
+            .filter(|t| t.id != id)
+            .filter_map(|t| t.workbench.news_for_another_tab(t.id))
+            .collect();
+        let ended = self
+            .tabs
+            .iter_mut()
+            .filter(|t| t.id != id)
+            .filter_map(|t| {
+                let name = t.workbench.project_name();
+                Some(crate::trf!("{}: {}", name, t.workbench.take_ended_work()?))
+            })
+            .last();
         let workbench = self.active_mut();
+        workbench.set_news_from_other_tabs(news);
+        if let Some(words) = ended {
+            workbench.keep_ended_work(words);
+        }
         workbench.set_tab_strip(strip);
         workbench.set_tabs_asking(listing);
         let actions = workbench.show(ui, renderer);
@@ -395,6 +415,7 @@ impl SceneTabs {
         for tab in self.tabs.iter_mut().filter(|t| t.id != id) {
             tab.workbench.poll_scripts(ui.ctx());
             tab.workbench.poll_long_work(ui.ctx());
+            tab.workbench.watch_long_work(ui.ctx());
             for action in tab.workbench.released_actions() {
                 out.push((tab.id, action));
             }
@@ -421,6 +442,15 @@ impl SceneTabs {
             out.push((self.active_id(), WorkbenchAction::Quit));
         }
         out
+    }
+
+    /// Takes in the long work of every tab while the window is put away and
+    /// draws nothing (decision 0368).
+    pub fn work_while_hidden(&mut self, ctx: &egui::Context) {
+        for tab in &mut self.tabs {
+            tab.workbench.poll_long_work(ctx);
+            tab.workbench.watch_long_work(ctx);
+        }
     }
 
     // -------------------------------------------------------- inside ---
@@ -498,6 +528,11 @@ impl SceneTabs {
                 self.add_tab();
             }
             TabEvent::Move { id, to } => self.move_tab(id, to),
+            TabEvent::Heard { id, number } => {
+                if let Some(workbench) = self.get_mut(id) {
+                    workbench.news_heard(number);
+                }
+            }
         }
     }
 

@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **A save that failed can't be missed** ([decision 0368](docs/decisions/0368-nothing-lost.md)), from the accessibility review:
+  - **A bar over the view says it and stays** until the project is saved or you close it: what is wrong, what to do, and buttons that do it (**Save as…**, **Try again**). It used to be a grey line that the next key wiped out. Screen readers are told at once, and `Tab` goes to its buttons.
+  - **A damaged project offers the save before it,** with one click. It always lay beside the file, but nothing said so.
+  - **When backup copies can't be written,** the same bar says so. A project's first copy is now made a minute after its first change, not after five.
+- **Saving, opening, importing and exporting say how far they are,** and exports can be stopped like imports. A stopped export leaves no file half written.
+- **You see that long work has ended:** after more than ten seconds of work, the line saying so stays until you have looked at the window, and the button in the taskbar is lit once if you were elsewhere.
+- **Help → Report a problem…** shows what helps to find a fault (version, graphics card, the last messages), copies it, and opens the page for it. You can change the text first, and nothing is sent by itself.
+- **Bring back** also works for graphs and boxes you took out of your library.
 - **Every window can be used without a mouse** ([decision 0367](docs/decisions/0367-windows-by-keys.md)), from the accessibility review:
   - **Export, Bake maps, Align, the script manager, every question and every list** take the keyboard as they open. `Tab` goes round in them, a frame shows where the keyboard is, and it is back where it was when they close. With a mouse everything works and looks as before.
   - **The app speaks to screen readers:** what the status bar says is read out as it is said, once, and mistakes at once. Questions tell their name, and lists how many were found and which one is lit.
@@ -91,6 +99,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **The window about a new version waits for a quiet minute.** It could come up in the middle of a stroke or of typing.
+- **Save as and Export ask where at once,** also while paint is still being worked out. The window used to come up seconds later, wherever you were by then.
+- **A new shape says so,** and where it is when you can't see it: *Cylinder made, inside Cube. W moves it.*
 - **Pack leaves 16 pixels between UV pieces** as standard, instead of 8: as much as the export paints beyond them, so colours don't run together in a game's smaller copies of a texture. If you chose a gap yourself, it stays. Nothing you have laid out moves until you pack it again, and a small texture with many pieces still gets 8, so they aren't squeezed ([decision 0364](docs/decisions/0364-the-settings-window.md)).
 - **Big brushes on heavy models no longer stop the window.** On a ball of 200,000 triangles with a 4096-pixel texture, the window stood still for up to a second as you pressed down and again as you let go. Most of that work changed nothing and is now left out; the rest is painted beside the window, so the paint of a very big brush can come a moment after the pointer. The paint itself is the same, to the byte ([decision 0361](docs/decisions/0361-big-dabs-on-heavy-models.md)).
 - **Entering Sculpt mode for the first time is quicker:** the ready brush pictures are made as the app starts, not when they are first shown.
@@ -180,6 +191,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The smallest window fits the screen at every scale Windows shows things at.** At 200% it was larger than a full HD screen. In a small window the project's name no longer lies over the menus.
+- **A tool's hint goes when you change the mode or the layout.** The corner told you to drag a gizmo where there was none.
+- **"1 box", not "1 boxes":** about a hundred texts now have the right word for one.
+- **Two hints of the bake check named the wrong key** for Connect: it is `A`; `J` fills holes.
 - **Shapes with faces in one plane no longer flicker** while the view turns: a copy pasted on its original, a cylinder as high as the cube beside it, a plane on a floor. The selected one shows whole, otherwise always the same one. Shapes that lie close together far away don't flicker either ([decision 0365](docs/decisions/0365-dangers-first.md)).
 - **Esc while you drag a number, a slider or the colour wheel** puts back what was there and keeps your selection. Before, the wrong number stayed and everything was deselected.
 - **Esc in Slit on a painted shape takes the cut back.** It said that nothing was cut, but the cut stayed. The same went for calling off a UV projection, and a third click of the slit's line was refused while the paint was being worked out.

@@ -143,7 +143,7 @@ impl Workbench {
         if self.record_each(&label, ops) {
             self.note = Some(match why {
                 Some(why) => crate::trf!(
-                    "{} on {} of the {} objects; {}, {}. Ctrl + Z takes it back.",
+                    "{} on {} of the {} {object|objects}; {}, {}. Ctrl + Z takes it back.",
                     label,
                     done,
                     total,

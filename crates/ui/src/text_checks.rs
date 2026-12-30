@@ -674,3 +674,125 @@ fn the_english_package_lists_every_text_and_no_more_text_skips_it() {
         "less text skips the layer now ({total}, was {allowed_total}): run with UPDATE_LANG=1"
     );
 }
+
+/// Every text of the English package.
+fn all_texts() -> Vec<String> {
+    let package = crates_dir().join("words").join("lang").join("en.txt");
+    let text = std::fs::read_to_string(package).unwrap();
+    let lines = text.lines().filter(|l| !l.starts_with('#'));
+    lines.map(str::to_string).collect()
+}
+
+#[test]
+fn a_key_named_after_a_command_is_that_commands() {
+    // Two hints of the bake check said "Connect (J)": J closes holes
+    // (F-912). Whoever followed the advice did something else.
+    let ctx = egui::Context::default();
+    // (Two commands share a name now and then: Remesh, a modifier and
+    // Sculpt's own.)
+    let mut keys_of: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
+    for command in crate::commands::ALL {
+        let info = command.info();
+        let own = info
+            .shortcut
+            .map(|s| ctx.format_shortcut(&s).replace('+', " + "));
+        let own = own.map(|s| s.replace("  ", " "));
+        keys_of.entry(info.name).or_default().extend(own);
+    }
+    // Read by Sculpt mode itself, not from the table.
+    keys_of.entry("Remesh").or_default().push("Ctrl + R".into());
+    let mut found = 0;
+    let mut wrong = Vec::new();
+    for text in all_texts() {
+        for (name, own) in &keys_of {
+            let named = format!("{name} (");
+            for (at, _) in text.match_indices(&named) {
+                let before = text[..at].chars().next_back();
+                if before.is_some_and(char::is_alphanumeric) {
+                    continue;
+                }
+                let rest = &text[at + named.len()..];
+                let Some((keys, _)) = rest.split_once(')') else {
+                    continue;
+                };
+                // Only what reads as a key: "J", "Shift + E".
+                let last = keys.rsplit(" + ").next().unwrap_or(keys);
+                let one = last.chars().count() == 1 && last != "=";
+                if !one
+                    || !last
+                        .chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                {
+                    continue;
+                }
+                found += 1;
+                if !own.iter().any(|own| own == keys) {
+                    wrong.push(format!("{name}: {keys}, not {own:?}, in {text:?}"));
+                }
+            }
+        }
+    }
+    assert!(found > 3, "the check finds the keys at all: {found}");
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_counted_thing_has_its_word_for_one() {
+    // "1 boxes, 0 wires" (F-719): a text whose number can be one says so
+    // with {box|boxes}. What stands here is a limit, or is never one.
+    let never_one = [
+        "can hold",
+        "at most",
+        "million",
+        "thousand",
+        "the most is",
+        "opens up to",
+        "more than {}",
+        "holds more",
+        "would make {} copies",
+        "only {} points",
+        "one of its {}",
+        "(2 to {} can",
+        "objects were",
+        "its slit has",
+        "it holds {} objects",
+        "pairs of triangles",
+        "times across this",
+        "times more than",
+    ];
+    let things = [
+        "objects",
+        "boxes",
+        "polygons",
+        "points",
+        "edges",
+        "pieces",
+        "files",
+        "maps",
+        "triangles",
+        "shapes",
+        "layers",
+        "materials",
+        "graphs",
+        "stamps",
+        "steps",
+        "seams",
+        "wires",
+        "copies",
+    ];
+    let mut wrong = Vec::new();
+    for text in all_texts() {
+        if never_one.iter().any(|w| text.contains(w)) {
+            continue;
+        }
+        let words: Vec<&str> = text.split(' ').collect();
+        for pair in words.windows(2) {
+            let counts = pair[0].trim_start_matches('(') == "{}";
+            let thing = pair[1].trim_matches(|c: char| !c.is_alphanumeric());
+            if counts && things.contains(&thing) {
+                wrong.push(text.clone());
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "say {{box|boxes}}: {wrong:#?}");
+}

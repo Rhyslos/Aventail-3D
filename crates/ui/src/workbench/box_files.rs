@@ -101,7 +101,7 @@ impl Workbench {
         browser.open = true;
         browser.from = Some(Place::Library);
         self.note = Some(crate::trf!(
-            "Brought {} graphs and {} own boxes into your library: they are in the Library \
+            "Brought {} {graph|graphs} and {} own {box|boxes} into your library: they are in the Library \
              window, in every project.",
             graphs,
             boxes

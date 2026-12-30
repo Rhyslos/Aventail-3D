@@ -91,7 +91,7 @@ impl Workbench {
                 mesh::uv_sets::MAX_SETS
             )),
             n => Some(crate::trf!(
-                "{} objects already have {} UV sets, as many as a shape can have: delete one \
+                "{} {object already has|objects already have} {} UV sets, as many as a shape can have: delete one \
                  (UV → UV sets) to make room for the lightmap.",
                 n,
                 mesh::uv_sets::MAX_SETS
