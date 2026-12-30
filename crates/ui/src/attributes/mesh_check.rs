@@ -1,10 +1,10 @@
 //! The Mesh section: what the object's final mesh is made of and whether
 //! anything is wrong with it, checked in the background for heavy meshes.
 
-use super::{label, label_width, section};
+use super::{label, section};
 use crate::text::tr;
 use crate::theme;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use mesh::MeshReport;
 use scene::{Mesh, ObjectId};
 use std::sync::Arc;
@@ -119,70 +119,66 @@ pub(super) fn mesh_section(
     let Some(report) = report else {
         return;
     };
-    egui::Grid::new("attributes_mesh")
-        .num_columns(2)
-        .min_col_width(label_width(ui))
-        .spacing(vec2(12.0, 6.0))
-        .show(ui, |ui| {
-            let mut rows = vec![
-                (
-                    tr("Points"),
-                    report.points,
-                    tr("The corners the mesh is made of"),
-                ),
-                (
-                    tr("Edges"),
-                    report.edges,
-                    tr("The lines between the points"),
-                ),
-                (
-                    tr("Polygons"),
-                    report.faces,
-                    tr("The faces, with any number of corners"),
-                ),
-                (
-                    tr("Triangles"),
-                    report.triangles,
-                    tr(
-                        "The triangles a game engine cuts the faces into: the usual measure of \
-                     how heavy a model is",
-                    ),
-                ),
-            ];
-            if report.pieces > 1 {
-                rows.push((
-                    tr("Pieces"),
-                    report.pieces,
-                    tr("Separate parts that don't touch"),
-                ));
-            }
-            for (name, count, help) in rows {
-                label(ui, name, help);
-                ui.label(count.to_string()).widget_info(|| {
-                    egui::WidgetInfo::labeled(
-                        egui::WidgetType::Label,
-                        true,
-                        crate::trf!("{}: {}", name, count),
-                    )
-                });
-                ui.end_row();
-            }
-            label(
-                ui,
-                tr("Surface"),
+    super::SettingsTable("attributes_mesh").show(ui, |ui| {
+        let mut rows = vec![
+            (
+                tr("Points"),
+                report.points,
+                tr("The corners the mesh is made of"),
+            ),
+            (
+                tr("Edges"),
+                report.edges,
+                tr("The lines between the points"),
+            ),
+            (
+                tr("Polygons"),
+                report.faces,
+                tr("The faces, with any number of corners"),
+            ),
+            (
+                tr("Triangles"),
+                report.triangles,
                 tr(
-                    "Closed: no open borders, like a solid. Open: some edges have a face on \
-                 one side only, as on a plane or an open pipe",
+                    "The triangles a game engine cuts the faces into: the usual measure of \
+                     how heavy a model is",
                 ),
-            );
-            let surface = if report.is_closed() {
-                tr("Closed").to_string()
-            } else {
-                crate::trf!("Open ({})", count(report.border_edges, tr("border edge")))
-            };
-            ui.label(surface);
+            ),
+        ];
+        if report.pieces > 1 {
+            rows.push((
+                tr("Pieces"),
+                report.pieces,
+                tr("Separate parts that don't touch"),
+            ));
+        }
+        for (name, count, help) in rows {
+            label(ui, name, help);
+            ui.label(count.to_string()).widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::WidgetType::Label,
+                    true,
+                    crate::trf!("{}: {}", name, count),
+                )
+            });
             ui.end_row();
-        });
+        }
+        label(
+            ui,
+            tr("Surface"),
+            tr(
+                "Closed: no open borders, like a solid. Open: some edges have a face on \
+                 one side only, as on a plane or an open pipe",
+            ),
+        );
+        let surface = if report.is_closed() {
+            tr("Closed").to_string()
+        } else {
+            crate::trf!("Open ({})", count(report.border_edges, tr("border edge")))
+        };
+        ui.label(surface);
+        ui.end_row();
+    });
     let problems = [
         (
             report.non_manifold_edges,

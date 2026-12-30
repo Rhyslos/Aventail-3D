@@ -319,6 +319,10 @@ Under the editor: the [output](concepts.md#script-output) of every script run in
 
 **Clear** empties it. A script can also say how far it has got with `Script:progress(0.5, "Reading shapes")`: the status bar shows a bar while it runs.
 
+### In a small panel
+
+Where the panel is small, it shows one part at a time: **Scripts**, **Editor** or **Output** (with the console line under it). Choose one at its top. Opening a script brings the editor, and running one brings the output.
+
 ### The console line
 
 At the bottom: the **[console](concepts.md#console)** line, for trying one line at a time without making a script. Type a line and press **Enter**: it runs on your project at once, and what it changes is one step you can undo (called "Console line"). Its mistakes show at its own line.

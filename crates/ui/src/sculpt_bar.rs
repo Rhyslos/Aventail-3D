@@ -31,11 +31,14 @@ const LIST_WIDTH: f32 = 200.0;
 /// the voxel size with a Remesh button.
 pub(crate) fn bar(ctx: &egui::Context, area: Rect, top: f32, settings: &mut SculptSettings) {
     let place = ("sculpt_bar", area, top, crate::sculpt_tab::BAR_LABEL);
-    crate::paint_bar::floating(ctx, place, &[0, 1, 2, 3, 4], |ui, g| match g {
+    // (Numbers and lists each on their own, where they are too wide.)
+    let shown: [&[usize]; 2] = [&[0, 1, 2, 3, 4], &[0, 10, 11, 12, 2, 20, 21, 22, 4]];
+    crate::paint_bar::floating(ctx, place, shown, |ui, g| match g {
         0 => brush_list(ui, settings),
-        1 => {
+        1 | 10..20 => {
             let kind = settings.brush;
-            crate::sculpt_tab::numbers(ui, settings.of_mut(kind));
+            let only = g.checked_sub(10);
+            crate::sculpt_tab::numbers(ui, settings.of_mut(kind), only);
         }
         2 => switches(ui, settings),
         4 => {
@@ -45,9 +48,15 @@ pub(crate) fn bar(ctx: &egui::Context, area: Rect, top: f32, settings: &mut Scul
         }
         _ => {
             let kind = settings.brush;
-            crate::sculpt_tab::falloff_choice(ui, settings.of_mut(kind));
-            crate::sculpt_tab::stroke_choice(ui, settings);
-            crate::sculpt_tab::alpha_choice(ui, settings);
+            if matches!(g, 3 | 20) {
+                crate::sculpt_tab::falloff_choice(ui, settings.of_mut(kind));
+            }
+            if matches!(g, 3 | 21) {
+                crate::sculpt_tab::stroke_choice(ui, settings);
+            }
+            if matches!(g, 3 | 22) {
+                crate::sculpt_tab::alpha_choice(ui, settings);
+            }
         }
     });
 }

@@ -277,7 +277,7 @@ impl Workbench {
             }
         });
         // Menu order as in DESIGN.md: File, Edit, Create, Modes, Select,
-        // Tools, Mesh, UV, View, Window, Help.
+        // Tools, Mesh, UV, View, Window, Scripts, Help.
         crate::dialog::menu(ui, tr("Create"), |ui| {
             for shape in Shape::all() {
                 // The basic shapes (B), then the rest (Alt + B), the curves
@@ -356,10 +356,6 @@ impl Workbench {
                     self.mesh_menu(ui, requests);
                 }
             });
-        }
-        // The Sculpt menu, in Sculpt mode only (decision 0310).
-        if self.mode == Mode::Sculpt {
-            crate::dialog::menu(ui, tr("Sculpt"), |ui| self.sculpt_menu(ui));
         }
         crate::dialog::menu(ui, tr("View"), |ui| {
             if ui
@@ -457,6 +453,11 @@ impl Workbench {
             self.scripts_panel_entry(ui, tr(SCRIPTS_ENTRY));
         });
         crate::dialog::menu(ui, tr("Scripts"), |ui| self.scripts_menu(ui, actions));
+        // The Sculpt menu, in Sculpt mode only (decision 0310): the
+        // last before Help, so that the others keep their places (0370).
+        if self.mode == Mode::Sculpt {
+            crate::dialog::menu(ui, tr("Sculpt"), |ui| self.sculpt_menu(ui));
+        }
         crate::dialog::menu(ui, tr("Help"), |ui| {
             if ui
                 .button(tr(MANUAL_ENTRY))
@@ -536,7 +537,8 @@ impl Workbench {
     /// Whether the menu bar has too little room for the tabs and layouts
     /// beside its menus, in a small window or with a large interface: they
     /// then have a row of their own, rather than lying over the last menus
-    /// (decisions 0362 and 0368).
+    /// (decisions 0362 and 0368). Menus that don't fit the line even so are
+    /// behind its » button.
     pub(super) fn narrow(&self, ui: &Ui) -> bool {
         self.menus_width(ui) + self.tabs_and_layouts_width(ui) > ui.available_width()
     }
@@ -546,8 +548,8 @@ impl Workbench {
         let titles = [tr("File"), tr("Edit"), tr("Create"), tr("Modes")]
             .into_iter()
             .chain(MIDDLE_MENUS.map(tr))
-            .chain((self.mode == Mode::Sculpt).then(|| tr("Sculpt")))
             .chain([tr("View"), tr("Window"), tr("Scripts"), tr("Help")])
+            .chain((self.mode == Mode::Sculpt).then(|| tr("Sculpt")))
             .chain([tr(super::shortcuts::KEYS_BUTTON)]);
         // (The space either side of a menu's name is egui's own.)
         titles
@@ -585,9 +587,23 @@ impl Workbench {
         tabs + layouts + 34.0
     }
 
+    /// Whether the window is so low, in points, that the menus stand behind
+    /// one button beside the tabs rather than on a line of their own, which
+    /// the view needs more (decision 0370).
+    pub(super) fn low(&self, ui: &Ui) -> bool {
+        ui.ctx().content_rect().height() < LOW_WINDOW
+    }
+
     /// The tabs and the layouts on a row above the menu bar, when it is
-    /// too narrow for them.
-    pub(super) fn narrow_row(&mut self, ui: &mut Ui) {
+    /// too narrow for them; in a `low` window the menus stand there too,
+    /// behind one button.
+    pub(super) fn narrow_row(
+        &mut self,
+        ui: &mut Ui,
+        low: bool,
+        actions: &mut Vec<WorkbenchAction>,
+        requests: &mut Vec<DocRequest>,
+    ) {
         if let Some(strip) = self.tab_strip.as_mut() {
             // Beside the layouts, wherever Settings has them.
             strip.placement = crate::viewport::TabPlacement::InMenuBar;
@@ -596,7 +612,25 @@ impl Workbench {
             .frame(theme::menu_bar_frame())
             .show(ui, |ui| {
                 ui.spacing_mut().interact_size.y = super::layout_buttons::BAR_HEIGHT;
-                ui.horizontal(|ui| self.tabs_and_layouts(ui));
+                ui.horizontal(|ui| {
+                    if low {
+                        let side = super::layout_buttons::BAR_HEIGHT;
+                        let place =
+                            ui.allocate_exact_size(egui::Vec2::splat(side), egui::Sense::click());
+                        crate::overflow::more_at(
+                            ui,
+                            place,
+                            tr(MENUS_BUTTON),
+                            |painter, rect| {
+                                let icon = crate::icons::Icon::Menu;
+                                let at = rect.shrink(6.0);
+                                crate::icons::paint(painter, at, icon, theme::TEXT);
+                            },
+                            |ui| self.menu_bar(ui, actions, requests, false),
+                        );
+                    }
+                    self.tabs_and_layouts(ui);
+                });
             });
     }
 
@@ -630,6 +664,13 @@ fn text_width(ui: &Ui, text: &str, style: egui::TextStyle) -> f32 {
         .layout_no_wrap(text.to_string(), font, theme::TEXT);
     galley.size().x
 }
+
+/// Under this height, in points, the menus are behind one button: 200% in
+/// the smallest window.
+const LOW_WINDOW: f32 = 330.0;
+
+/// The button that holds all menus in a very low window.
+pub(crate) const MENUS_BUTTON: &str = crate::text!("Menus");
 
 /// Help → User manual.
 pub(crate) const MANUAL_ENTRY: &str = crate::text!("User manual");

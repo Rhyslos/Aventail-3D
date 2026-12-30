@@ -44,10 +44,11 @@ const TOUCHING: f32 = 12.0;
 
 impl PaintPanes {
     /// The painting area: the viewport and the UV Editor joined when they
-    /// sit side by side, else the viewport alone. None without a
-    /// viewport.
+    /// sit side by side, else the viewport alone, or the UV Editor where it
+    /// has the viewport's place (in a small window they are tabs of one
+    /// place, decision 0370).
     pub(crate) fn area(&self) -> Option<PaintArea> {
-        let view = self.viewport?;
+        let view = self.viewport.or(self.uv_editor)?;
         let mut panes = vec![view];
         if let Some(uv) = self.uv_editor.filter(|uv| side_by_side(view.rect, uv.rect)) {
             panes.push(uv);
@@ -149,13 +150,16 @@ mod tests {
     }
 
     #[test]
-    fn no_viewport_no_area_and_the_viewport_alone() {
+    fn nothing_no_area_and_each_view_alone() {
         assert!(PaintPanes::default().area().is_none());
         let only_uv = PaintPanes {
             viewport: None,
             uv_editor: Some(pane(0.0, 0.0, 300.0, 300.0)),
         };
-        assert!(only_uv.area().is_none());
+        assert_eq!(
+            only_uv.area().unwrap().rect,
+            only_uv.uv_editor.unwrap().rect
+        );
         let only_view = PaintPanes {
             viewport: Some(pane(0.0, 0.0, 300.0, 300.0)),
             uv_editor: None,

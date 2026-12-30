@@ -181,7 +181,12 @@ pub(super) fn menus(ui: &mut Ui, panel: &mut ViewportPanel) {
 
 /// The Options menu: how the mouse moves the view.
 pub(crate) fn option_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
-    if ui
+    if panel.picker_left_out {
+        // (Its button has no room in the view's corner: the list is here.)
+        crate::dialog::menu(ui, tr(super::PICKER_LABEL), |ui| {
+            super::picker::list(ui, &mut panel.options.navigation);
+        });
+    } else if ui
         .button(format!("{}…", tr(super::PICKER_LABEL)))
         .on_hover_text(tr("Choose which mouse buttons and keys move the view"))
         .clicked()
@@ -558,10 +563,35 @@ pub(super) fn preparing(ui: &mut Ui, rect: Rect) {
     );
 }
 
+/// What has room over a view's picture, in the corners of which the names,
+/// the dice and the buttons stand: in a small view they would lie over each
+/// other (decision 0370). Whatever is left out is in the menus too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Room {
+    /// The view dice, under the view's name (the Cameras menu has its sides).
+    pub(crate) dice: bool,
+    /// The camera's name in the middle of the top edge.
+    pub(crate) camera: bool,
+    /// How far apart the grid's lines are, over the dice.
+    pub(crate) spacing: bool,
+}
+
+impl Room {
+    pub(crate) fn of(view: Rect) -> Self {
+        let dice = view.height() >= 125.0 && view.width() >= 160.0;
+        Self {
+            dice,
+            camera: view.width() >= 290.0,
+            spacing: dice && view.height() >= 150.0,
+        }
+    }
+}
+
 /// Quiet labels over a view's image: its name, the camera, and the grid
 /// spacing in the bottom-left corner, above the view dice (which the
-/// viewport draws and listens to itself, decision 0084).
-pub(super) fn overlays(ui: &Ui, rect: Rect, view: &View, options: &ViewOptions) {
+/// viewport draws and listens to itself, decision 0084). `drawn` is whether
+/// there is a picture.
+pub(super) fn overlays(ui: &Ui, rect: Rect, view: &View, options: &ViewOptions, drawn: bool) {
     let painter = ui.painter_at(rect);
     let small = FontId::proportional(12.0);
     let kind = view.kind();
@@ -572,7 +602,8 @@ pub(super) fn overlays(ui: &Ui, rect: Rect, view: &View, options: &ViewOptions) 
         small.clone(),
         theme::TEXT_STRONG,
     );
-    if !kind.is_flat() {
+    let room = Room::of(rect);
+    if !kind.is_flat() && room.camera {
         painter.text(
             pos2(rect.center().x, rect.top() + 8.0),
             Align2::CENTER_TOP,
@@ -581,14 +612,17 @@ pub(super) fn overlays(ui: &Ui, rect: Rect, view: &View, options: &ViewOptions) 
             theme::TEXT_WEAK,
         );
     }
-    let spacing = options.grid_detail.spacing_text();
-    painter.text(
-        rect.left_bottom() + vec2(10.0, -96.0),
-        Align2::LEFT_BOTTOM,
-        crate::trf!("Grid spacing: {}", spacing),
-        small,
-        theme::TEXT_WEAK,
-    );
+    // (Why there is no picture stands in the view's middle.)
+    if room.spacing && (drawn || rect.height() >= 280.0) {
+        let spacing = options.grid_detail.spacing_text();
+        painter.text(
+            rect.left_bottom() + vec2(10.0, -96.0),
+            Align2::LEFT_BOTTOM,
+            crate::trf!("Grid spacing: {}", spacing),
+            small,
+            theme::TEXT_WEAK,
+        );
+    }
     if shows_pivot_marker(view.drag, options) {
         pivot_marker(ui, &painter, rect, view);
     }

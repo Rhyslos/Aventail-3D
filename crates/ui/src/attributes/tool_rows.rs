@@ -2,7 +2,7 @@
 //! opened edit: segments, direction, extrude and bend, bridge, angle,
 //! cuts, position, groove, bevel options, profile and Keep together.
 
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::focus::{When, WhyNot};
 use crate::number_field::NumberSlider;
 use crate::text::tr;
@@ -87,7 +87,7 @@ pub(super) fn extrude_rows(
     ui.show_when(enabled, why, |ui| {
         let before = shape.direction;
         let response = egui::ComboBox::from_id_salt("extrude_direction")
-            .width(FIELD_WIDTH)
+            .width(field_width(ui))
             .selected_text(direction_name(shape.direction))
             .show_ui(ui, |ui| {
                 for direction in scene::ExtrudeDirection::ALL {

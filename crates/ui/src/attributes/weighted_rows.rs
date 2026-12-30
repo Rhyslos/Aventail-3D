@@ -5,7 +5,7 @@
 //! modifier after it drops its normals.
 
 use super::curve_rows::Rows;
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::text::tr;
 use crate::theme;
 use egui::Ui;
@@ -36,7 +36,7 @@ pub(super) fn weighted_rows(ui: &mut Ui, options: &mut WeightedNormalsOptions, r
     let current = options.weight_by;
     let response = egui::ComboBox::from_id_salt(ui.id().with("weight_by"))
         .selected_text(weight_name(current))
-        .width(FIELD_WIDTH)
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for by in [WeightBy::Area, WeightBy::Angle, WeightBy::AreaAndAngle] {
                 if ui

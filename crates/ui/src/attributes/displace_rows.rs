@@ -5,7 +5,7 @@
 
 use super::curve_rows::Rows;
 use super::wrap_rows::{PointTexts, points_row};
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::focus::When;
 use crate::text::tr;
 use crate::units::Units;
@@ -141,8 +141,8 @@ fn noise_row(ui: &mut Ui, options: &mut DisplaceOptions, rows: &mut Rows) {
     );
     let current = options.noise;
     let response = egui::ComboBox::from_id_salt(ui.id().with("displace_noise"))
-        .selected_text(current.name())
-        .width(FIELD_WIDTH)
+        .selected_text(crate::fitting::shown_choice(ui, current.name()))
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for noise in NoiseKind::ALL {
                 if ui
@@ -173,8 +173,8 @@ fn direction_row(ui: &mut Ui, options: &mut DisplaceOptions, rows: &mut Rows) {
     );
     let current = options.direction;
     let response = egui::ComboBox::from_id_salt(ui.id().with("displace_direction"))
-        .selected_text(current.name())
-        .width(FIELD_WIDTH)
+        .selected_text(crate::fitting::shown_choice(ui, current.name()))
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for direction in DisplaceDirection::ALL {
                 if ui

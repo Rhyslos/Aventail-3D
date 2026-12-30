@@ -44,10 +44,12 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
     let said = crate::focus::shown_name(&text, tr(SHADING_LABEL));
     let name = ui.painter().layout_no_wrap(text, font, theme::TEXT);
     let size = vec2(name.size().x + 44.0, HEIGHT);
-    let button = Rect::from_min_size(
-        pos2(rect.left() + ROW_LEFT, rect.bottom() - HEIGHT - 8.0),
-        size,
-    );
+    // (Where the dice would be, if the view has no room for them.)
+    let left = match panel.shows_dice(rect) {
+        true => ROW_LEFT,
+        false => 10.0,
+    };
+    let button = Rect::from_min_size(pos2(rect.left() + left, rect.bottom() - HEIGHT - 8.0), size);
     let response = ui.interact(button, ui.id().with("shading_button"), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &said));
     let painter = ui.painter();
@@ -119,6 +121,15 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
 }
 
 impl ViewportPanel {
+    /// Whether the view in the lower left corner of `body` has dice.
+    fn shows_dice(&self, body: Rect) -> bool {
+        let view = match self.four_views() {
+            true => Rect::from_center_size(body.center(), body.size() / 2.0),
+            false => body,
+        };
+        super::chrome::Room::of(view).dice
+    }
+
     /// What the view in `slot` shows, in words: where it looks from, how the
     /// shapes are drawn, and what the workbench says is chosen.
     pub(super) fn in_words(&self, slot: usize) -> String {

@@ -303,7 +303,7 @@ pub(crate) fn show_focused(ui: &mut Ui) {
 /// A pop-up that can be used with the keyboard. Every pop-up the app makes
 /// itself is shown so (a test fails on any other).
 pub(crate) trait WithKeys {
-    /// `show`, with the keyboard kept in it.
+    /// `show`, with the keyboard kept in it, and scrolling in a low window.
     fn show_with_keys<R>(self, add: impl FnOnce(&mut Ui) -> R) -> Option<egui::InnerResponse<R>>;
 }
 
@@ -311,7 +311,7 @@ impl WithKeys for Popup<'_> {
     fn show_with_keys<R>(self, add: impl FnOnce(&mut Ui) -> R) -> Option<egui::InnerResponse<R>> {
         self.show(|ui| {
             keep(ui, Kind::PopUp);
-            add(ui)
+            crate::dialog::scrolls_when_low(ui, add)
         })
     }
 }

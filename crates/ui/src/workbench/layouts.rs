@@ -141,7 +141,12 @@ impl Workbench {
     /// Layout `choice`'s arrangement, in use or kept.
     fn dock_of(&self, choice: LayoutChoice) -> &DockState<Panel> {
         if choice == self.layout_choice {
-            return &self.dock;
+            // (While a small window has them folded together, as they are
+            // in a larger one.)
+            return match &self.folded {
+                Some(folded) => &folded.kept,
+                None => &self.dock,
+            };
         }
         self.other_docks.get(choice)
     }
@@ -149,6 +154,7 @@ impl Workbench {
     /// Gives layout `choice` the arrangement `dock`.
     fn set_dock(&mut self, choice: LayoutChoice, dock: DockState<Panel>) {
         if choice == self.layout_choice {
+            self.folded = None;
             self.dock = dock;
         } else {
             *self.other_docks.get_mut(choice) = dock;
@@ -306,9 +312,11 @@ impl Workbench {
         if choice.is_a_modes_own() && !self.layout_choice.is_a_modes_own() {
             self.layout_before_page = Some(self.layout_choice);
         }
-        std::mem::swap(&mut self.dock, self.other_docks.get_mut(self.layout_choice));
-        std::mem::swap(&mut self.dock, self.other_docks.get_mut(choice));
-        self.layout_choice = choice;
+        self.with_own_arrangement(|w| {
+            std::mem::swap(&mut w.dock, w.other_docks.get_mut(w.layout_choice));
+            std::mem::swap(&mut w.dock, w.other_docks.get_mut(choice));
+            w.layout_choice = choice;
+        });
         self.fit_pending = true;
     }
 
@@ -344,7 +352,7 @@ impl Workbench {
 
     /// Puts every panel back in its standard place (View → Reset panel layout).
     pub fn reset_layout(&mut self) {
-        self.dock = self.layout_choice.fresh();
+        self.with_own_arrangement(|w| w.dock = w.layout_choice.fresh());
         self.fit_pending = true;
         self.note = Some(tr("Panel layout reset to the standard arrangement.").into());
     }
@@ -354,8 +362,14 @@ impl Workbench {
     /// size changes, until the user drags the band to a size of their own;
     /// and once at start for a saved band far taller than needed.
     pub(super) fn keep_coordinates_fitted(&mut self, ctx: &egui::Context) {
+        if self.folded.is_some() {
+            // There is no band while the panels share one place.
+            self.last_screen = Some(ctx.content_rect().size());
+            return;
+        }
         let now = crate::layout::coordinates_height(&mut self.dock);
-        let slim = |h: f32| h <= crate::layout::COORDINATES_HEIGHT * 1.6;
+        let wanted = crate::layout::coordinates_wanted(&mut self.dock);
+        let slim = |h: f32| h <= wanted * 1.6;
         // Another interface size (decision 0362): a slim band stays one,
         // also one from a saved layout. Its share of the window's height
         // would make it tall, or leave it tall when the size goes back.
@@ -364,8 +378,7 @@ impl Workbench {
         if scaled && self.coordinates_last.is_some_and(slim) {
             self.coordinates_fitted = true;
         }
-        let fitted = (self.coordinates_fitted)
-            && now.is_some_and(|h| (h - crate::layout::COORDINATES_HEIGHT).abs() > 0.5);
+        let fitted = (self.coordinates_fitted) && now.is_some_and(|h| (h - wanted).abs() > 0.5);
         let too_tall = self.coordinates_checked.is_none() && now.is_some_and(|h| !slim(h));
         if now.is_some() && self.coordinates_checked.is_none() {
             self.coordinates_checked = now;

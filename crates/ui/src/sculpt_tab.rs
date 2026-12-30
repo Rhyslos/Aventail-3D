@@ -330,8 +330,30 @@ impl SculptSettings {
 }
 
 /// Size, Strength and Spacing of `settings`, as bars filled to their
-/// value.
-pub(crate) fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
+/// value; or `only` one of them, by its place.
+pub(crate) fn numbers(ui: &mut Ui, settings: &mut BrushSettings, only: Option<usize>) {
+    if only.is_none_or(|n| n == 0) {
+        size(ui, settings);
+    }
+    if only.is_none_or(|n| n == 1) {
+        strength(ui, settings);
+    }
+    if only.is_none_or(|n| n == 2) {
+        spacing(ui, settings);
+    }
+    *settings = settings.clamped();
+}
+
+/// How the bar and the tab write shares.
+const PERCENT: Shown = Shown {
+    scale: 100.0,
+    suffix: "%",
+    decimals: 0,
+    eased: false,
+    size: false,
+};
+
+fn size(ui: &mut Ui, settings: &mut BrushSettings) {
     weak(ui, tr("Size"));
     let (low, high) = sculpt::brush::RADIUS_RANGE;
     fill_field(
@@ -351,24 +373,23 @@ pub(crate) fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
         "The brush's radius on screen: drag sideways or click to type. [ and ] change it, as \
          does Ctrl + right drag (sideways)",
     ));
-    let percent = Shown {
-        scale: 100.0,
-        suffix: "%",
-        decimals: 0,
-        eased: false,
-        size: false,
-    };
+}
+
+fn strength(ui: &mut Ui, settings: &mut BrushSettings) {
     weak(ui, tr("Strength"));
     fill_field(
         ui,
         tr(STRENGTH_LABEL),
         &mut settings.strength,
         (0.0, 1.0),
-        percent,
+        PERCENT,
     )
     .on_hover_text(tr(
         "How much each dab changes the surface. Ctrl + right drag (up and down) changes it",
     ));
+}
+
+fn spacing(ui: &mut Ui, settings: &mut BrushSettings) {
     weak(ui, tr("Spacing"));
     let (low, high) = sculpt::brush::SPACING_RANGE;
     fill_field(
@@ -376,13 +397,12 @@ pub(crate) fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
         tr(SPACING_LABEL),
         &mut settings.spacing,
         (low, high),
-        percent,
+        PERCENT,
     )
     .on_hover_text(tr(
         "The gap between the brush's dabs along a stroke, as a share of its radius: small for \
          smooth strokes",
     ));
-    *settings = settings.clamped();
 }
 
 /// The brushes as buttons, the chosen one lit.
@@ -611,7 +631,7 @@ pub(crate) fn panel(ui: &mut Ui, settings: &mut SculptSettings) {
                 // Size, strength and spacing are on the floating brush bar
                 // when it shows, as in the Paint tab (decision 0228).
                 if !bar {
-                    ui.horizontal_wrapped(|ui| numbers(ui, settings.of_mut(kind)));
+                    ui.horizontal_wrapped(|ui| numbers(ui, settings.of_mut(kind), None));
                 }
                 ui.horizontal(|ui| falloff_choice(ui, settings.of_mut(kind)));
             },

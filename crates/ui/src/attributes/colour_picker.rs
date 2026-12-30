@@ -368,7 +368,7 @@ impl ColourPicker {
 
     /// The colour as hex and as red, green and blue, with a copy button.
     fn numbers(&mut self, ui: &mut Ui, colour: &mut [u8; 3]) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let mut text = self.hex_text.clone().unwrap_or_else(|| hex(*colour));
             let response = ui.add(
                 egui::TextEdit::singleline(&mut text)
@@ -425,7 +425,7 @@ impl ColourPicker {
         if self.palette >= palettes.len() {
             self.palette = 0;
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             label(
                 ui,
                 tr("Palette"),

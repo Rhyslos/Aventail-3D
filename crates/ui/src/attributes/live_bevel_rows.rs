@@ -5,7 +5,7 @@
 //! neighbours and Soft bevels (decision 0156).
 
 use super::curve_rows::Rows;
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::text::tr;
 use crate::units::Units;
 use egui::Ui;
@@ -133,7 +133,7 @@ fn edges_row(ui: &mut Ui, options: &mut LiveBevelOptions, rows: &mut Rows) {
     let current = options.edges;
     let response = egui::ComboBox::from_id_salt(ui.id().with("bevel_edges"))
         .selected_text(edges_name(current))
-        .width(FIELD_WIDTH)
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for edges in [BevelEdges::ByAngle, BevelEdges::Hard, BevelEdges::Marked] {
                 if ui

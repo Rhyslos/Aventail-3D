@@ -34,6 +34,8 @@ pub(crate) const MATCHES_LABEL: &str = crate::text!("Matches in the graph");
 
 /// The field's width on the bar.
 const FIELD_WIDTH: f32 = 170.0;
+/// With less than this for it, the bar takes a second line.
+pub(crate) const LEAST_FIELD: f32 = 116.0;
 /// The list's width and most height.
 const LIST_WIDTH: f32 = 300.0;
 const LIST_HEIGHT: f32 = 280.0;

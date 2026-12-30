@@ -4,7 +4,7 @@
 
 use super::super::id_clash_tests::settle;
 use super::super::tests::{fresh, open_modifier};
-use super::places::{self, ids, with_cube};
+use super::places::{ids, with_cube};
 use super::tree::{FAULTS, Wrong, dump, faults, heard};
 use super::{H, write_out};
 use crate::palette::Mode;
@@ -25,7 +25,7 @@ const SIZES: [[f32; 2]; 5] = [
 ];
 
 /// Every place `places` leaves out, one after another.
-fn more(mut look: impl FnMut(&str, &mut H, Option<BTreeSet<u64>>)) {
+pub(super) fn more(mut look: impl FnMut(&str, &mut H, Option<BTreeSet<u64>>)) {
     // Modifiers that need another object.
     let (mut h, shape, curve, plane) = super::super::wrap_tests::cube_curve_and_plane();
     super::super::wrap_tests::pick_in_order(&mut h, shape, curve);
@@ -292,18 +292,22 @@ fn every_layer() -> Vec<paint::Layer> {
 
 /// What is wrong with the words on screen now.
 #[derive(Default)]
-struct Words {
+pub(super) struct Words {
     /// Cut at a side, by its clip or the window.
-    cut: BTreeSet<String>,
+    pub(super) cut: BTreeSet<String>,
+    /// The same, with where the whole of each would be, and its clip.
+    pub(super) cut_at: Vec<(String, egui::Rect, egui::Rect)>,
     /// Shortened with "…".
     short: BTreeSet<String>,
     /// Two texts over each other.
     over: BTreeSet<String>,
+    /// The same, with where they meet.
+    pub(super) over_at: Vec<(String, egui::Rect)>,
     /// The size of every text under 12 points.
     small: BTreeMap<String, String>,
 }
 
-fn words(h: &H, size: [f32; 2]) -> Words {
+pub(super) fn words(h: &H, size: [f32; 2]) -> Words {
     let mut out = Words::default();
     let window = egui::Rect::from_min_size(egui::Pos2::ZERO, size.into());
     let mut flat: Vec<(egui::Rect, Shape)> = Vec::new();
@@ -331,16 +335,16 @@ fn words(h: &H, size: [f32; 2]) -> Words {
                 && clip.height() > 1.0
                 && window.y_range().contains(whole.center().y)
             {
-                out.cut.insert(format!("beside the window: {said}"));
+                let line = format!("beside the window: {said}");
+                out.cut_at.push((line.clone(), whole, *clip));
+                out.cut.insert(line);
             }
             continue;
         }
         if whole.width() - shown.width() > 2.0 {
-            out.cut.insert(format!(
-                "{said} ({:.0} of {:.0} wide)",
-                shown.width(),
-                whole.width()
-            ));
+            let line = format!("{said} ({:.0} of {:.0} wide)", shown.width(), whole.width());
+            out.cut_at.push((line.clone(), whole, *clip));
+            out.cut.insert(line);
         }
         if text.galley.elided {
             out.short.insert(said.clone());
@@ -353,7 +357,12 @@ fn words(h: &H, size: [f32; 2]) -> Words {
                     .or_insert_with(|| said.chars().take(40).collect());
             }
         }
-        seen.push((i, shown, said));
+        // (Line by line: words that wrap may begin beside something.)
+        for row in &text.galley.rows {
+            let line = row.rect_without_leading_space();
+            let line = line.translate(text.pos.to_vec2()).intersect(shown);
+            seen.push((i, line, said.clone()));
+        }
     }
     for (a, (i, one, said)) in seen.iter().enumerate() {
         for (j, two, other) in &seen[a + 1..] {
@@ -367,7 +376,9 @@ fn words(h: &H, size: [f32; 2]) -> Words {
                     && r.rect.intersect(*clip).expand(1.0).contains_rect(both))
             });
             if !hidden {
-                out.over.insert(format!("{said} | {other}"));
+                let line = format!("{said} | {other}");
+                out.over_at.push((line.clone(), both));
+                out.over.insert(line);
             }
         }
     }
@@ -444,28 +455,6 @@ fn the_places_left_out() {
     });
     write_out("faults.tsv", &list);
     write_out("words.tsv", &table);
-}
-
-#[test]
-#[ignore = "writes words cut off or over each other in every place (ACCESS_OUT)"]
-fn words_at_every_size() {
-    let mut table = String::new();
-    let pictured = |name: &str| {
-        name.starts_with("Window")
-            || name.starts_with("Shelf")
-            || name.starts_with("Panel")
-            || name.starts_with("Right click")
-            || !name.contains(',')
-    };
-    places::each(|place| {
-        let all: Vec<usize> = if pictured(place.name) {
-            vec![1, 3]
-        } else {
-            vec![]
-        };
-        sizes(place.harness, place.name, &mut table, &all);
-        write_out("words-every.tsv", &table);
-    });
 }
 
 /// What `places` leaves out has names, kinds, values and reasons too.

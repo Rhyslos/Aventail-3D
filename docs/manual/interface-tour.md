@@ -73,7 +73,7 @@ From top to bottom, left to right:
      - **Weighted normals** (a bevelled box seen from the side, arrows straight up on its top and fanning round its corners)
      - **Triangulate** (a six-sided polygon cut into triangles, one in its middle)
 
-   When the window is too short to show every button, an arrow at the column's foot (or top) says there are more that way: roll the mouse wheel over the column to scroll it. A button you can't use now is dim; click it and the status bar says what it needs.
+   When the window is too short to show every button, an arrow at the column's foot (or top) says there are more that way: click it, or roll the mouse wheel over the column, to get to them. A button you can't use now is dim; click it and the status bar says what it needs.
 6. **Attributes** panel (top right). Shows the settings of whatever is selected: its name and whether it's shown, and for a shape its size, segments and so on. Drag a value and the model changes as you go, or type one and press Enter. Sizes show in the project's units, metres or centimetres; the small arrows beside each value nudge it one step for fine tuning. Its menu line has Edit (copy and paste settings) and Units. See [The Attributes panel](attributes.md).
 7. **Objects** panel (below Attributes). A tree of every object in your scene: click to select, double-click to rename, drag to put objects inside each other (see [Hierarchy](concepts.md#objects-and-scenes)), and click the eye to show or hide. Its menu line has Edit, View and Object menus. See [The Objects panel](objects.md). Beside it, as a second tab, **Edit layers** appears once you select an object with more than one layer of edits, or choose **Window → Edit layers**; see [Edit layers](edit-layers.md). Beside Attributes, the **Levels** tab shows the selected shape's [levels of detail](levels-of-detail.md); **Window → Levels** shows it or puts it away, and it comes back by itself when you select a shape with levels.
 8. **Coordinates** (the slim band under the viewport). The selection's position, size and rotation, side by side on one line: type a value and press Enter (2,5 and 2.5 are the same, and 50cm works in metres too: [typing numbers](attributes.md#typing-numbers)), or drag the number sideways (positions are in the world; sizes and positions in the project's units, metres as standard). See [Move, rotate and scale](transforming.md#typing-exact-values).
@@ -198,7 +198,18 @@ The pictures are the same as the mode buttons on the left palette, because each 
 
 Too small to read, or too large for your screen? **Ctrl + Plus** and **Ctrl + Minus** make the text, buttons and panels larger and smaller, and **Ctrl + 0** goes back to 100%. The status bar says how large it is now. It is also the first setting in **Edit → Settings…**, and is remembered. See [Settings](settings.md).
 
-**In a small window,** or with a large interface, the project tabs and the layout buttons move to a row of their own above the menus, and the menus go on a second line if they must. The window can be made as small as 960 by 600 of your screen's pixels, whatever scale Windows shows things at, so it fits half of a full HD screen.
+The window can be made as small as 960 by 600 of your screen's pixels, whatever scale Windows shows things at, so it fits half of a full HD screen.
+
+### In a small window
+
+A large interface leaves less room, just as a small window does. Everything can still be reached, from 75 to 200%:
+
+- **Look for » at the end of a bar.** The buttons that have no room are in its list, with their pictures and names. Those you use least go there first; the tool you are using always stays on the bar. The tools along the top, the modes on the left, the painting and sculpting tools and the menus all do this.
+- **The project tabs and the layout buttons** get a row of their own above the menus. In a very low window the menus are behind one button, **☰**, to the left of the tabs.
+- **The panels share one place** beside the view, with their names as tabs: click one to bring it to the front. So the view and that panel are both large enough to use.
+- **In a very small window the view is a tab too.** The one place then holds everything, and the view is in front.
+
+Your own arrangement of the panels is kept meanwhile, and is back as soon as the window is large enough. Panels can be dragged about only then.
 
 ## Messages that stay
 

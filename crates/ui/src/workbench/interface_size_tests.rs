@@ -222,8 +222,14 @@ fn going_back_to_100_puts_the_coordinates_band_back() {
     }
 }
 
-/// The names in the menu bar, and the rows above it.
-fn menu_bar_parts(harness: &Harness<'static, State>, project: &str) -> Vec<(String, egui::Rect)> {
+/// The names in the menu bar, and the rows above it: all of them, or in a
+/// window under 600 points `wide`, those that aren't behind the bar's »
+/// (decision 0370).
+fn menu_bar_parts(
+    harness: &Harness<'static, State>,
+    project: &str,
+    wide: f32,
+) -> Vec<(String, egui::Rect)> {
     let mut names = vec![
         "File", "Edit", "Create", "Modes", "Select", "Tools", "Mesh", "UV",
     ];
@@ -234,11 +240,18 @@ fn menu_bar_parts(harness: &Harness<'static, State>, project: &str) -> Vec<(Stri
         names.push(project);
     }
     let highest = |name: &str| {
-        let all = harness.get_all_by_label(name).map(|n| n.rect());
-        all.min_by(|a, b| a.top().total_cmp(&b.top())).unwrap()
+        let all = harness.query_all_by_label(name).map(|n| n.rect());
+        all.min_by(|a, b| a.top().total_cmp(&b.top()))
     };
-    let parts = names.into_iter();
-    parts.map(|n| (n.to_string(), highest(n))).collect()
+    let parts = names.into_iter().filter_map(|name| {
+        let place = highest(name);
+        assert!(place.is_some() || wide < 600.0, "{name} is gone at {wide}");
+        Some((name.to_string(), place?))
+    });
+    let parts: Vec<_> = parts.collect();
+    let more = harness.query_by_label(crate::overflow::MORE_MENUS_LABEL);
+    assert_eq!(more.is_some(), wide < 600.0, "at {wide}");
+    parts
 }
 
 #[test]
@@ -256,11 +269,12 @@ fn nothing_lies_over_the_menus_or_the_projects_name_however_small_the_window() {
             for wide in [
                 1440.0, 1100.0, 1000.0, 960.0, 900.0, 823.0, 720.0, 640.0, 480.0, 427.0,
             ] {
-                harness.set_size(egui::vec2(wide, 300.0));
+                // (Lower, the menus are behind one button.)
+                harness.set_size(egui::vec2(wide, 360.0));
                 harness.run();
                 harness.run();
                 let screen = harness.ctx.content_rect();
-                let parts = menu_bar_parts(&harness, project);
+                let parts = menu_bar_parts(&harness, project, wide);
                 for (at, (name, rect)) in parts.iter().enumerate() {
                     assert!(
                         screen.expand(1.0).contains_rect(*rect),

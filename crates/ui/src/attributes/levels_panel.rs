@@ -7,12 +7,12 @@
 //! value is one undo step.
 
 use super::curve_rows::Rows;
-use super::{AttributesPanel, label, label_width, section, stepper};
+use super::{AttributesPanel, label, section, stepper};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
 use crate::workbench::exporting::thousands;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use scene::{Command, Document, Lods, ObjectId};
 
 /// What one level's rows need besides the level.
@@ -87,26 +87,22 @@ impl AttributesPanel {
         }
         let mut lods = object.lods.clone();
         let mut rows = Rows::default();
-        egui::Grid::new(("levels_panel_top", id))
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                let name = tr("Make levels");
-                label(
-                    ui,
-                    name,
-                    tr(
-                        "Make simpler copies of the shape for a game to draw when it is far away, \
+        super::SettingsTable(("levels_panel_top", id)).show(ui, |ui| {
+            let name = tr("Make levels");
+            label(
+                ui,
+                name,
+                tr(
+                    "Make simpler copies of the shape for a game to draw when it is far away, \
                          where the detail can't be seen anyway. The shape itself doesn't change",
-                    ),
-                );
-                rows.toggle(ui, &mut lods.on, name);
-                ui.end_row();
-                if lods.on {
-                    count_row(ui, &mut lods, &mut rows);
-                }
-            });
+                ),
+            );
+            rows.toggle(ui, &mut lods.on, name);
+            ui.end_row();
+            if lods.on {
+                count_row(ui, &mut lods, &mut rows);
+            }
+        });
         if !lods.on {
             self.finish_lods(id, &object.lods, lods, rows, out);
             return;
@@ -219,7 +215,7 @@ pub(super) fn level_header(
         .corner_radius(3.0)
         .inner_margin(egui::Margin::symmetric(4, 2))
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let name = crate::trf!("Preview {}", level_name(level));
                 let button = ui
                     .add(egui::Button::selectable(previewed, tr("Preview")))

@@ -232,7 +232,7 @@ impl AttributesPanel {
     pub(crate) fn shape_section(&mut self, ui: &mut Ui) {
         section(ui, tr("Shapes"));
         if self.shape_waits {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if let Some(asked) = waiting_buttons(ui) {
                     self.shape_asked = Some(asked);
                 }

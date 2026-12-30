@@ -10,7 +10,11 @@
 //!   widening the panel past its edge (and its scroll bar with it).
 //! - [`side_row`]: a setting's row as dialogs lay it out, its name over
 //!   the control when narrow.
+//! - [`rest_of_panel`]: what stands under something else in its panel, and
+//!   scrolls with it where little height is left.
+//! - [`next_line_under`]: a drop-down or slider goes to the next line whole.
 //! - [`blank_cell`]: an empty name cell, left out when names are stacked.
+//! - [`shown_choice`]: a drop-down's words, cut short in the same way.
 //! - [`elided`]: one line of text cut short with "…" to fit a width.
 
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, ScrollArea, Ui, Vec2};
@@ -60,14 +64,12 @@ pub(crate) fn blank_cell(ui: &mut Ui) {
     }
 }
 
-/// A setting as [`crate::dialog::row`] lays it out (its name in a column
-/// as wide as every other setting's, the control `add` draws beside it),
-/// or, with less than [`ROW_CONTROL_LEAST`] left beside the name, the
-/// name on its own line over the control.
+/// A setting as [`crate::dialog::row`] lays it out, or, with less than
+/// [`ROW_CONTROL_LEAST`] left beside the name (a slider needs as much to be
+/// of use), the name on its own line over the control.
 pub(crate) fn side_row<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     if ui.available_width() < crate::dialog::NAME_WIDTH + ROW_CONTROL_LEAST {
-        ui.label(egui::RichText::new(name).color(crate::theme::TEXT_WEAK));
-        return ui.horizontal_wrapped(|ui| add(ui)).inner;
+        return crate::dialog::row_over(ui, name, add);
     }
     crate::dialog::row(ui, name, add)
 }
@@ -90,6 +92,74 @@ fn mark_stacked(ui: &mut Ui, stacked: bool) {
 /// still wraps.
 pub(crate) fn side_scroll(id: impl egui::AsIdSalt) -> ScrollArea {
     ScrollArea::both().id_salt(id).auto_shrink([false, false])
+}
+
+/// Below this many points, a list under something else in its panel scrolls
+/// with the panel instead of by itself.
+const LEAST_BODY: f32 = 130.0;
+
+/// The rest of a panel, under what stands on top of it: `scroll`s by itself,
+/// or, where hardly any height is left for it, with the whole panel
+/// ([decision 0370](../../../docs/decisions/0370-bars-that-fit.md)). (The
+/// dock scrolls a panel as a whole; a list inside would keep every scroll to
+/// itself and never come up from under the edge.)
+pub(crate) fn rest_of_panel(ui: &mut Ui, scroll: ScrollArea, add: impl FnOnce(&mut Ui)) {
+    if ui.available_height() < LEAST_BODY {
+        add(ui);
+    } else {
+        scroll.show(ui, add);
+    }
+}
+
+/// A line of words and controls that needs `least` points: as a plain line,
+/// or, with less room, on as many as it takes.
+pub(crate) fn line<R>(ui: &mut Ui, least: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if ui.available_width() < least {
+        ui.horizontal_wrapped(add).inner
+    } else {
+        ui.horizontal(add).inner
+    }
+}
+
+/// In a line that wraps, goes to the next one if less than `wide` is left on
+/// this. (The toolkit does so for words and buttons, but not for what is
+/// made of several parts: a drop-down, a slider.)
+pub(crate) fn next_line_under(ui: &mut Ui, wide: f32) {
+    let begun = ui.cursor().left() > ui.max_rect().left() + 1.0;
+    if ui.layout().main_wrap() && begun && ui.available_size_before_wrap().x < wide {
+        ui.end_row();
+    }
+}
+
+/// The words of the choice a drop-down shows, cut short with "…" where the
+/// panel hasn't room for all of them. (Its list has them whole.)
+pub(crate) fn shown_choice(ui: &mut Ui, text: impl AsRef<str>) -> String {
+    let text = text.as_ref();
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let spacing = ui.spacing();
+    let around = 2.0 * spacing.button_padding.x + spacing.icon_spacing + spacing.icon_width;
+    let whole = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), font.clone(), Color32::PLACEHOLDER);
+    next_line_under(ui, whole.size().x + around);
+    let room = ui.available_size_before_wrap().x - around;
+    let mut shown = text.to_string();
+    let wide = |text: &str| {
+        let words =
+            ui.painter()
+                .layout_no_wrap(text.to_string(), font.clone(), Color32::PLACEHOLDER);
+        words.size().x
+    };
+    if wide(&shown) <= room.max(40.0) {
+        return shown;
+    }
+    while shown.pop().is_some() {
+        let cut = format!("{}…", shown.trim_end());
+        if wide(&cut) <= room.max(40.0) {
+            return cut;
+        }
+    }
+    text.to_string()
 }
 
 /// Draws `text` on one line at `pos` (placed by `align`), cut short with

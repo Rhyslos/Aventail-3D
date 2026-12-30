@@ -5,7 +5,7 @@
 //! and which points move.
 
 use super::curve_rows::Rows;
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::focus::{When, WhyNot};
 use crate::objects::DocRequest;
 use crate::text::tr;
@@ -61,7 +61,7 @@ pub(super) fn source_row(
         )
     };
     label(ui, name, note);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let shown = doc
             .scene()
             .object(source)
@@ -92,8 +92,8 @@ pub(super) fn bend_rows(
     );
     let current = options.axis;
     let response = egui::ComboBox::from_id_salt(ui.id().with("bend_axis"))
-        .selected_text(axis_name(current))
-        .width(FIELD_WIDTH)
+        .selected_text(crate::fitting::shown_choice(ui, axis_name(current)))
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for axis in BendAxis::ALL {
                 if ui
@@ -175,8 +175,8 @@ pub(super) fn shrinkwrap_rows(
     );
     let current = options.mode;
     let response = egui::ComboBox::from_id_salt(ui.id().with("wrap_mode"))
-        .selected_text(current.name())
-        .width(FIELD_WIDTH)
+        .selected_text(crate::fitting::shown_choice(ui, current.name()))
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for mode in WrapMode::ALL {
                 if ui.selectable_label(mode == current, mode.name()).clicked() && mode != current {

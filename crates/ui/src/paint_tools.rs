@@ -8,6 +8,7 @@
 
 use crate::attributes::{BrushSettings, PaintTool};
 use crate::icons::{self, Icon};
+use crate::overflow::{self, Use};
 use crate::text::tr;
 use crate::theme;
 use crate::transforming::Tool;
@@ -394,22 +395,92 @@ pub(crate) struct RowPlace<'a> {
 
 /// Draws a row of `buttons` over `place`, above the views: right after
 /// the view's controls when they are drawn, otherwise in the free stretch
-/// along the bottom. Returns the button clicked.
+/// along the bottom. What has no room in a small view is in the list behind
+/// the row's » button (decision 0370). Returns the button clicked.
 pub(crate) fn show_row(
     ctx: &egui::Context,
     place: RowPlace<'_>,
     buttons: &[RowButton],
 ) -> Option<usize> {
     let size = row_size(buttons);
-    let row = match place.after {
+    let whole = match place.after {
         Some(after) => row_after(place.area, after, place.bottom, size),
         None => row_rect(place.area, place.bottom, size),
     };
+    let (row, shown) = fitted(place, whole, buttons);
     egui::Area::new(egui::Id::new(("tool_row", place.label)))
         .order(egui::Order::Middle)
         .fixed_pos(row.min)
-        .show(ctx, |ui| draw_row(ui, row, place.label, buttons))
+        .show(ctx, |ui| draw_row(ui, row, place.label, buttons, &shown))
         .inner
+}
+
+/// Under this height a view spares one line of buttons along its bottom, not
+/// two: the tools stay beside the view's controls, those with no room
+/// behind ».
+const LOW_VIEW: f32 = 330.0;
+/// How long a row beside the controls has to be to be worth it.
+const LEAST_ROW: f32 = 6.0 * (BUTTON + PAD);
+
+/// Where the row goes in a view that may be too small for `whole`, and which
+/// of its buttons are on it.
+fn fitted(place: RowPlace<'_>, whole: Rect, buttons: &[RowButton]) -> (Rect, Vec<bool>) {
+    let area = place.area;
+    let end = area.right() - GAP;
+    let above = place.after.is_some_and(|after| whole.top() < after.top());
+    let fits = whole.left() >= area.left() && whole.right() <= end + 0.5;
+    if fits && !(above && area.height() < LOW_VIEW) {
+        return (whole, vec![true; buttons.len()]);
+    }
+    let beside = place
+        .after
+        .map(|after| {
+            Rect::from_min_max(
+                pos2(after.right() + GAP * 0.75, after.top()),
+                pos2(end, after.bottom()),
+            )
+        })
+        .filter(|room| {
+            let clear =
+                |b: &Rect| Some(*b) == place.after || !b.expand(GAP / 2.0).intersects(*room);
+            room.width() >= LEAST_ROW && place.bottom.iter().all(clear)
+        });
+    let start = whole
+        .left()
+        .clamp(area.left() + GAP, end.max(area.left() + GAP));
+    let room = beside.unwrap_or(Rect::from_min_max(
+        pos2(start, whole.top()),
+        pos2(end, whole.bottom()),
+    ));
+    let long: Vec<(f32, Use)> = buttons
+        .iter()
+        .scan(true, |moving, tool| {
+            *moving &= !tool.line_before;
+            let used = match (tool.on, *moving) {
+                (true, _) => Use::Always,
+                // (The brushes are what the page is for.)
+                (false, false) => Use::Often,
+                (false, true) => Use::Sometimes,
+            };
+            let line = if tool.line_before { DIVIDE } else { 0.0 };
+            Some((BUTTON + PAD + line, used))
+        })
+        .collect();
+    let shown = overflow::fitting(&long, room.width() - PAD, BUTTON + PAD);
+    let mut width: f32 = PAD
+        + long
+            .iter()
+            .zip(&shown)
+            .filter(|(_, shown)| **shown)
+            .map(|((long, _), _)| long)
+            .sum::<f32>();
+    if shown.contains(&false) {
+        width += BUTTON + PAD;
+    }
+    (
+        Rect::from_min_size(room.min, vec2(width, whole.height())),
+        shown,
+    )
 }
 
 /// Draws Paint mode's row over the painting `area`, above both views:
@@ -435,7 +506,13 @@ pub(crate) fn show(
     }
 }
 
-fn draw_row(ui: &mut Ui, row: Rect, label: &'static str, buttons: &[RowButton]) -> Option<usize> {
+fn draw_row(
+    ui: &mut Ui,
+    row: Rect,
+    label: &'static str,
+    buttons: &[RowButton],
+    shown: &[bool],
+) -> Option<usize> {
     ui.allocate_rect(row, Sense::hover());
     crate::focus::part_at(ui, row, Role::Toolbar, tr(label));
     let accent = theme::accent(ui.ctx()).colors();
@@ -443,6 +520,9 @@ fn draw_row(ui: &mut Ui, row: Rect, label: &'static str, buttons: &[RowButton]) 
     let mut x = row.left() + PAD;
     let mut clicked = None;
     for (i, tool) in buttons.iter().enumerate() {
+        if !shown[i] {
+            continue;
+        }
         // A faint line between the transform tools and the brushes.
         if tool.line_before {
             let line_x = x + DIVIDE / 2.0 - PAD / 2.0;
@@ -483,6 +563,37 @@ fn draw_row(ui: &mut Ui, row: Rect, label: &'static str, buttons: &[RowButton]) 
             clicked = Some(i);
         }
     }
+    if shown.contains(&false) {
+        let rect = Rect::from_min_size(pos2(x, row.top() + PAD), vec2(BUTTON, BUTTON));
+        let button = ui.interact(rect, ui.id().with("more tools"), Sense::click());
+        let label = tr(MORE_TOOLS_LABEL);
+        let picked = overflow::more_at(ui, (rect, button), label, overflow::sign, |ui| {
+            entries(ui, buttons, shown)
+        });
+        clicked = clicked.or(picked.flatten());
+    }
+    clicked
+}
+
+/// The accessible name of a tool row's » button.
+pub(crate) const MORE_TOOLS_LABEL: &str = crate::text!("More tools");
+
+/// The tools that have no room, as entries of the list behind ». Returns the
+/// one clicked.
+fn entries(ui: &mut Ui, buttons: &[RowButton], shown: &[bool]) -> Option<usize> {
+    let mut clicked = None;
+    for (i, tool) in buttons.iter().enumerate().filter(|(i, _)| !shown[*i]) {
+        let entry = overflow::entry(ui, tool.label, Ok(()), Some(tool.on), |painter, at| {
+            icons::paint(painter, at, tool.icon, theme::TEXT);
+        });
+        let entry = match tool.explanation {
+            "" => entry,
+            more => entry.on_hover_text(more),
+        };
+        if entry.clicked() {
+            clicked = Some(i);
+        }
+    }
     clicked
 }
 
@@ -495,7 +606,20 @@ pub(crate) fn column_of(ui: &mut Ui, label: &'static str, buttons: &[RowButton])
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.add_space(4.0);
         crate::focus::part(ui, Role::Toolbar, tr(label));
+        let side = crate::palette::BUTTON_SIZE;
+        let long: Vec<(f32, Use)> = buttons
+            .iter()
+            .map(|tool| {
+                let line = if tool.line_before { 11.0 } else { 0.0 };
+                let used = if tool.on { Use::Always } else { Use::Often };
+                (side + 2.0 + line, used)
+            })
+            .collect();
+        let shown = overflow::fitting(&long, ui.available_height(), side + 2.0);
         for (i, tool) in buttons.iter().enumerate() {
+            if !shown[i] {
+                continue;
+            }
             if tool.line_before {
                 crate::palette::divider_line(ui);
             }
@@ -511,6 +635,13 @@ pub(crate) fn column_of(ui: &mut Ui, label: &'static str, buttons: &[RowButton])
             if button.clicked() {
                 clicked = Some(i);
             }
+        }
+        if shown.contains(&false) {
+            let size = egui::Vec2::splat(side);
+            let picked = overflow::more(ui, size, tr(MORE_TOOLS_LABEL), |ui| {
+                entries(ui, buttons, &shown)
+            });
+            clicked = clicked.or(picked.flatten());
         }
     });
     clicked

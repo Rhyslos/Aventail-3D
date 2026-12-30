@@ -53,6 +53,8 @@ pub(crate) const MAX_LIBRARY_GRAPHS: usize = 256;
 /// A card's size, its picture's side, and the gap between cards.
 const CARD: egui::Vec2 = vec2(112.0, 140.0);
 const PICTURE: f32 = 96.0;
+/// How much of the window the cards take, with a scroll bar of their own.
+const CARDS_HEIGHT: f32 = 330.0;
 
 /// One card in the browser.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -380,44 +382,49 @@ impl MaterialEditor {
         crate::dialog::divider(ui);
         let shown: Vec<&Item> = items.iter().filter(|i| self.browser.shows(i)).collect();
         focus::tell_count(ui, "cards", &crate::trf!("{} found", shown.len()));
-        // (The window's own scroll bar takes over where even this is too
-        // tall for the app's window.)
-        egui::ScrollArea::vertical()
+        // Where the window is too low for that, the cards scroll with all the
+        // rest of it.
+        let scroll = egui::ScrollArea::vertical()
             .id_salt("library cards")
-            .max_height(330.0)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                if shown.is_empty() {
-                    crate::dialog::help(
-                        ui,
-                        tr("Nothing here matches: try fewer words or tags, or show \
+            .max_height(CARDS_HEIGHT)
+            .auto_shrink([false, true]);
+        let own_scroll = ui.available_height() > CARDS_HEIGHT;
+        let mut cards = |ui: &mut Ui| {
+            if shown.is_empty() {
+                crate::dialog::help(
+                    ui,
+                    tr("Nothing here matches: try fewer words or tags, or show \
                             everything from everywhere."),
-                    );
+                );
+            }
+            for place in Place::ALL {
+                let here: Vec<&&Item> = shown.iter().filter(|i| i.id.place() == place).collect();
+                if here.is_empty() {
+                    continue;
                 }
-                for place in Place::ALL {
-                    let here: Vec<&&Item> =
-                        shown.iter().filter(|i| i.id.place() == place).collect();
-                    if here.is_empty() {
-                        continue;
-                    }
-                    ui.label(RichText::new(place.name()).color(theme::TEXT_WEAK).small());
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                        for item in here {
-                            let picture = self.card_picture(ui.ctx(), document, &item.id);
-                            let chosen = self.browser.chosen.contains(&item.id);
-                            let response = library_card(ui, item, chosen, picture);
-                            if response.double_clicked() {
-                                asked.push(Asked::Open(item.id.clone()));
-                            } else if response.clicked() {
-                                let modifiers = ui.input(|i| i.modifiers);
-                                asked.push(Asked::Click(item.id.clone(), modifiers));
-                            }
+                ui.label(RichText::new(place.name()).color(theme::TEXT_WEAK).small());
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                    for item in here {
+                        let picture = self.card_picture(ui.ctx(), document, &item.id);
+                        let chosen = self.browser.chosen.contains(&item.id);
+                        let response = library_card(ui, item, chosen, picture);
+                        if response.double_clicked() {
+                            asked.push(Asked::Open(item.id.clone()));
+                        } else if response.clicked() {
+                            let modifiers = ui.input(|i| i.modifiers);
+                            asked.push(Asked::Click(item.id.clone(), modifiers));
                         }
-                    });
-                }
-                focus::show_focused(ui);
-            });
+                    }
+                });
+            }
+            focus::show_focused(ui);
+        };
+        if own_scroll {
+            scroll.show(ui, cards);
+        } else {
+            cards(ui);
+        }
         crate::dialog::divider(ui);
         let focus = (self.browser.focus.as_ref()).and_then(|f| items.iter().find(|i| &i.id == f));
         match focus {
@@ -464,7 +471,7 @@ impl MaterialEditor {
 
     /// The search field, what to show, from where, and the tags in use.
     fn library_filters(&mut self, ui: &mut Ui, items: &[Item]) {
-        ui.horizontal(|ui| {
+        crate::fitting::line(ui, 560.0, |ui| {
             let field = ui.add(
                 egui::TextEdit::singleline(&mut self.browser.query)
                     .desired_width(200.0)
@@ -476,6 +483,7 @@ impl MaterialEditor {
             focus::offer(ui, &field, true);
             field.on_hover_text(tr("Every word typed must be in a card's name or tags"));
             let show = self.browser.show;
+            crate::fitting::next_line_under(ui, 220.0);
             crate::dialog::drop_down(ui, tr(SHOW_LABEL), show.name(), "", 170.0, |ui| {
                 for choice in Show::ALL {
                     if crate::dialog::drop_down_entry(ui, choice == show, choice.name(), "")
@@ -486,6 +494,7 @@ impl MaterialEditor {
                     }
                 }
             });
+            crate::fitting::next_line_under(ui, 190.0);
             let from = self.browser.from;
             let everywhere = tr("Everywhere");
             let chosen = from.map_or(everywhere, Place::name);
@@ -546,7 +555,7 @@ impl MaterialEditor {
     /// The chosen card's details: what it is, its tags (changed here)
     /// and what can be done with it.
     fn library_details(&mut self, ui: &mut Ui, item: &Item, asked: &mut Vec<Asked>) {
-        ui.horizontal(|ui| {
+        crate::fitting::line(ui, 560.0, |ui| {
             ui.label(RichText::new(&item.name).color(theme::TEXT_STRONG).strong());
             ui.label(
                 RichText::new(

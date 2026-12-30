@@ -29,7 +29,8 @@ const VIEWPORT_HEIGHT: f32 = 0.85;
 
 /// The height Coordinates needs to show all its rows, tab bar included, in
 /// logical pixels. The standard layout gives it exactly this, so no empty
-/// space is left under the last row.
+/// space is left under the last row; and more in a panel so narrow that the
+/// fields take two lines or three ([`coordinates_wanted`]).
 pub const COORDINATES_HEIGHT: f32 = 64.0;
 
 /// The smallest a panel can be dragged to, in logical pixels: a tab bar
@@ -503,12 +504,26 @@ pub fn fit_coordinates(dock: &mut DockState<Panel>) -> bool {
     let Some(split) = coordinates_split_mut(dock) else {
         return false;
     };
-    let height = split.rect.height();
-    if !height.is_finite() || height < COORDINATES_HEIGHT + MIN_PANEL_SIZE {
+    let (height, wanted) = (split.rect.height(), wanted_in(split));
+    if !height.is_finite() || height < wanted + MIN_PANEL_SIZE {
         return false;
     }
-    split.fraction = 1.0 - COORDINATES_HEIGHT / height;
+    split.fraction = 1.0 - wanted / height;
     true
+}
+
+/// The height Coordinates needs under another panel for all its lines; what
+/// it needs for one when it isn't there or the sizes aren't known.
+pub fn coordinates_wanted(dock: &mut DockState<Panel>) -> f32 {
+    coordinates_split_mut(dock).map_or(COORDINATES_HEIGHT, |split| wanted_in(split))
+}
+
+fn wanted_in(split: &egui_dock::SplitNode) -> f32 {
+    let width = split.rect.width() - crate::theme::panel_margin().sum().x;
+    match width.is_finite() && width > 0.0 {
+        true => COORDINATES_HEIGHT + crate::coordinates::more_height(width),
+        false => COORDINATES_HEIGHT,
+    }
 }
 
 /// How tall Coordinates is now, when it sits directly below another
@@ -550,6 +565,192 @@ fn split_above_mut(
         return None;
     };
     Some(split)
+}
+
+/// How the panels lie in a window too small for them side by side (decision
+/// 0370).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Fold {
+    /// They have room: as the person has them.
+    #[default]
+    No,
+    /// The view, and all other panels in one place beside it. With `both`,
+    /// the 3D view and the UV Editor still stand side by side.
+    Side {
+        /// Whether there is room for two views.
+        both: bool,
+    },
+    /// One place for them all, the view too.
+    One,
+}
+
+impl Fold {
+    /// What a window of `size` points has room for. (An ordinary window at
+    /// 100% always has room: it can't be made smaller than 960 x 600.)
+    pub fn for_window(size: egui::Vec2) -> Self {
+        /// Under this width a view and the panels beside it are both too
+        /// narrow to use.
+        const ONE: f32 = 620.0;
+        const WIDE: f32 = 880.0;
+        const TALL: f32 = 540.0;
+        if size.x < ONE {
+            Self::One
+        } else if size.x < WIDE || size.y < TALL {
+            Self::Side {
+                both: size.x >= WIDE,
+            }
+        } else {
+            Self::No
+        }
+    }
+}
+
+/// How wide the panels beside the view are in a window `width` wide.
+fn side_width(width: f32) -> f32 {
+    (width * 0.4).clamp(250.0, 290.0)
+}
+
+/// `dock` with its panels folded together as `how` says, in a window `width`
+/// wide. In front are the view, and the panel in front of Attributes' group:
+/// the brush's in the Paint and Sculpt layouts.
+pub fn folded(dock: &DockState<Panel>, how: Fold, width: f32) -> DockState<Panel> {
+    let is_view = |panel: &Panel| {
+        matches!(
+            panel,
+            Panel::Viewport | Panel::UvEditor | Panel::MaterialGraph
+        )
+    };
+    let mut groups: Vec<(&[Panel], Option<Panel>)> = dock
+        .iter_leaves()
+        .map(|(_, leaf)| (leaf.tabs(), leaf.tabs().get(leaf.active.0).copied()))
+        .collect();
+    // The view's group first, then Attributes', and last what lies along the
+    // bottom.
+    groups.sort_by_key(|(tabs, _)| {
+        let has = |panels: &[Panel]| tabs.iter().any(|t| panels.contains(t));
+        match () {
+            () if tabs.iter().any(is_view) => 0,
+            () if has(&[Panel::Attributes]) => 1,
+            () if has(&[Panel::Coordinates, Panel::Brushes, Panel::Scripts]) => 3,
+            () => 2,
+        }
+    });
+    let mut views = Vec::new();
+    let mut rest = Vec::new();
+    for panel in groups.iter().flat_map(|(tabs, _)| tabs.iter()) {
+        match is_view(panel) {
+            true => views.push(*panel),
+            false => rest.push(*panel),
+        }
+    }
+    // The 3D view before the UV Editor beside it.
+    let view = groups
+        .iter()
+        .filter_map(|(_, front)| *front)
+        .filter(is_view)
+        .min_by_key(|panel| *panel == Panel::UvEditor);
+    let side = groups
+        .iter()
+        .filter(|(tabs, _)| tabs.contains(&Panel::Attributes))
+        .find_map(|(_, front)| front.filter(|panel| !is_view(panel)));
+    let small = match how {
+        _ if views.is_empty() || rest.is_empty() => {
+            DockState::new(views.into_iter().chain(rest).collect())
+        }
+        Fold::One | Fold::No => {
+            let all = views.into_iter().chain(rest).collect();
+            return with_front(DockState::new(all), view);
+        }
+        Fold::Side { both } => {
+            let beside = both && views.len() == 2 && views.contains(&Panel::UvEditor);
+            if beside {
+                views.retain(|panel| *panel != Panel::UvEditor);
+            }
+            let mut small = DockState::new(views);
+            let tree = small.main_surface_mut();
+            let share = 1.0 - side_width(width) / width.max(1.0);
+            let [main, _] = tree.split_right(NodeIndex::root(), share, rest);
+            if beside {
+                tree.split_right(main, 0.5, vec![Panel::UvEditor]);
+            }
+            small
+        }
+    };
+    with_front(small, view.into_iter().chain(side))
+}
+
+/// `dock` with the panels `front` in front of their groups: the last one, of
+/// two in one group.
+pub fn with_front(
+    mut dock: DockState<Panel>,
+    front: impl IntoIterator<Item = Panel>,
+) -> DockState<Panel> {
+    for panel in front {
+        if let Some(path) = dock.find_tab(&panel) {
+            let _ = dock.set_active_tab(path);
+        }
+    }
+    dock
+}
+
+/// Gives the panels beside the view their width again, in a window that is
+/// `width` wide now.
+pub fn fit_side(small: &mut DockState<Panel>, width: f32) {
+    if let Node::Horizontal(split) = &mut small.main_surface_mut()[NodeIndex::root()] {
+        split.fraction = 1.0 - side_width(width) / width.max(1.0);
+    }
+}
+
+/// Carries over to the arrangement `kept` what was done while its panels
+/// were folded together in `small`: which are in front, and which were shown
+/// or put away. Returns the panels shown if there was any of that.
+pub fn carry_over(kept: &mut DockState<Panel>, small: &DockState<Panel>) -> Option<Vec<Panel>> {
+    let mut put_away = false;
+    let mut shown = Vec::new();
+    let there: Vec<Panel> = small.iter_all_tabs().map(|(_, panel)| *panel).collect();
+    let gone: Vec<Panel> = (kept.iter_all_tabs())
+        .map(|(_, panel)| *panel)
+        .filter(|panel| !there.contains(panel))
+        .collect();
+    for panel in gone {
+        if let Some(path) = kept.find_tab(&panel) {
+            kept.remove_tab(path);
+            put_away = true;
+        }
+    }
+    for panel in there {
+        if kept.find_tab(&panel).is_some() {
+            continue;
+        }
+        match panel {
+            Panel::UvEditor => {
+                toggle_uv_editor(kept);
+            }
+            Panel::Levels => {
+                add_beside_attributes(kept, panel);
+            }
+            Panel::Scripts => show_beside_coordinates(kept, panel),
+            _ => {
+                add_beside_objects(kept, panel);
+            }
+        }
+        shown.push(panel);
+    }
+    for (_, leaf) in small.iter_leaves() {
+        if let Some(panel) = leaf.tabs().get(leaf.active.0)
+            && let Some(path) = kept.find_tab(panel)
+        {
+            let _ = kept.set_active_tab(path);
+        }
+    }
+    (put_away || !shown.is_empty()).then_some(shown)
+}
+
+/// The panels in front of their groups.
+pub fn in_front(dock: &DockState<Panel>) -> Vec<Panel> {
+    dock.iter_leaves()
+        .filter_map(|(_, leaf)| leaf.tabs().get(leaf.active.0).copied())
+        .collect()
 }
 
 /// How tall the band holding the Scripts panel is made when it's shown
@@ -683,6 +884,84 @@ mod tests {
         assert!(fit_coordinates(&mut dock));
         let fraction = coordinates_split(&mut dock).fraction;
         assert!((800.0 * (1.0 - fraction) - COORDINATES_HEIGHT).abs() < 0.01);
+    }
+
+    #[test]
+    fn folded_together_every_panel_is_there_once_and_the_view_in_front() {
+        for (dock, front) in [
+            (default_layout(), Panel::Attributes),
+            (uv_edit_layout(), Panel::Attributes),
+            (paint_layout(), Panel::Paint),
+            (sculpt_layout(), Panel::Sculpt),
+            (material_layout(), Panel::Attributes),
+        ] {
+            let count = dock.iter_all_tabs().count();
+            let view = match dock.find_tab(&Panel::MaterialGraph) {
+                Some(_) => Panel::MaterialGraph,
+                None => Panel::Viewport,
+            };
+            for how in [
+                Fold::Side { both: false },
+                Fold::Side { both: true },
+                Fold::One,
+            ] {
+                let small = folded(&dock, how, 683.0);
+                assert!(no_repeats(&small), "{how:?}");
+                assert_eq!(small.iter_all_tabs().count(), count, "{how:?}");
+                let shown = in_front(&small);
+                assert!(shown.contains(&view), "{how:?}: {shown:?}");
+                match how {
+                    Fold::One => assert_eq!(shown.len(), 1),
+                    _ => assert!(shown.contains(&front), "{how:?}: {shown:?}"),
+                }
+                // Folded and laid out again, nothing has changed.
+                let mut kept = dock.clone();
+                assert_eq!(carry_over(&mut kept, &small), None);
+                let panels = |dock: &DockState<Panel>| -> Vec<Vec<Panel>> { leaves(dock) };
+                assert_eq!(panels(&kept), panels(&dock));
+            }
+        }
+    }
+
+    #[test]
+    fn two_views_stay_side_by_side_where_there_is_room_for_two() {
+        let small = folded(&paint_layout(), Fold::Side { both: true }, 911.0);
+        assert!(in_front(&small).contains(&Panel::UvEditor));
+        assert_eq!(small.iter_leaves().count(), 3);
+        let small = folded(&paint_layout(), Fold::Side { both: false }, 683.0);
+        assert_eq!(small.iter_leaves().count(), 2);
+    }
+
+    #[test]
+    fn an_arrangement_of_any_kind_can_be_folded() {
+        // Only the view, only panels, and everything in one group.
+        for dock in [
+            DockState::new(vec![Panel::Viewport]),
+            DockState::new(vec![Panel::Objects, Panel::Attributes]),
+            DockState::new(vec![Panel::Objects, Panel::Viewport, Panel::Attributes]),
+        ] {
+            for how in [Fold::Side { both: true }, Fold::One] {
+                let mut small = folded(&dock, how, 700.0);
+                assert_eq!(small.iter_all_tabs().count(), dock.iter_all_tabs().count());
+                fit_side(&mut small, 640.0);
+                assert_eq!(carry_over(&mut dock.clone(), &small), None);
+            }
+        }
+    }
+
+    #[test]
+    fn coordinates_get_a_line_more_in_a_narrow_window() {
+        let mut dock = default_layout();
+        let place = |dock: &mut DockState<Panel>, width: f32| {
+            coordinates_split(dock).rect =
+                egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(width, 500.0));
+            assert!(fit_coordinates(dock));
+            coordinates_height(dock).unwrap()
+        };
+        assert!((place(&mut dock, 1000.0) - COORDINATES_HEIGHT).abs() < 0.01);
+        let two = place(&mut dock, 680.0);
+        assert!(two > COORDINATES_HEIGHT + 20.0 && two < 100.0, "{two}");
+        assert!(place(&mut dock, 400.0) > two);
     }
 
     #[test]

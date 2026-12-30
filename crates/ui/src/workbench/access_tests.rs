@@ -11,16 +11,18 @@
 //! **What runs on every pull request** holds what is mended: every window by
 //! keys, the lists, the console, what is told (`said`), and a walk through
 //! every place there is, which takes a minute and fails with the place and
-//! the control that has no name, kind or value.
+//! the control that has no name, kind or value. `fits` holds that nothing is
+//! cut off, covered or out of reach at any interface size (decision 0370).
 //!
 //! **The tests marked `ignore`** are of two kinds. Some hold what isn't mended
 //! yet: each names its finding, and loses its mark with the fix. The others
 //! walk through every place there is, and write lists to look at into the
-//! folder named by `ACCESS_OUT`: the tree of each takes half a minute, words
-//! at five sizes a minute and a half, Tab through them all seven minutes. They
+//! folder named by `ACCESS_OUT`: the tree of each takes half a minute, what
+//! fits at three sizes seven minutes, Tab through them all seven minutes. They
 //! are run by hand at the end of a phase, with the heavy-mesh check:
 //! `ACCESS_OUT=out cargo test -p ui --lib access_tests -- --ignored`.
 
+mod fits;
 mod held;
 mod keys;
 mod places;

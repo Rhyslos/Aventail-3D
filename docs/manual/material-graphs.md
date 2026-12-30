@@ -596,7 +596,7 @@ On the [painting view](#painting-inside-a-graph), the texture painter's own cont
 ## Tips and common problems
 
 - **Problem:** I pressed Delete and only a note came up. **Why:** no box was selected. On this page Delete never deletes the 3D object, which you may not even see. **Fix:** click a box first; to delete the object, use **Edit → Delete objects** or go back to the Model mode.
-- **Tip:** in a narrow window the bar above the canvas keeps its less used buttons (Rename, Delete graph) in the **···** list, and in a low one the preview shows its picture first, with its settings under it.
+- **Tip:** in a narrow window the bar above the canvas takes a second line and keeps its less used buttons (Rename, Delete graph) in the **···** list, and in a low one the preview shows its picture first, with its settings under it.
 - **Problem:** Bring in a picture says the file can't be read. **Why:** the app reads PNG, JPEG, TGA and BMP; other kinds (HEIC from some phones, WebP, RAW) or a damaged file can't be read, and the note says which. **Fix:** save it as a JPEG or PNG in any photo app and bring that in.
 - **Problem:** the material made from a photo still shows a lighter and a darker side. **Why:** Even out light only takes out patches bigger than its **Light patch size**. **Fix:** lower **Light patch size**, or take the photo in even light.
 - **Problem:** Space opened the command search, not the box search. **Why:** the mouse wasn't over the canvas. **Fix:** point at the canvas first. Away from the canvas, Space keeps its usual job. (Delete takes the selected boxes wherever the mouse is on this page, and never the model.)

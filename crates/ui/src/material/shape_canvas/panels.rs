@@ -22,6 +22,8 @@ use std::sync::Arc;
 const BAR: f32 = 34.0;
 const LIST: f32 = 270.0;
 const STRIP: f32 = 132.0;
+/// The least width and height the drawing keeps beside and over those.
+const LEAST_AREA: f32 = 200.0;
 /// The strip's pictures are this many pixels across.
 const STRIP_SIDE: u32 = 128;
 /// How big a new basic shape is, from its middle (a share of the texture).
@@ -52,10 +54,29 @@ impl MaterialEditor {
             self.shape = None;
             return;
         };
-        let bar = Rect::from_min_size(full.min, egui::vec2(full.width(), BAR));
-        let list = Rect::from_min_max(egui::pos2(full.right() - LIST, bar.bottom()), full.max);
+        let word_bar = crate::overflow::WordBar::across(ui, "shape", full, BAR);
+        let bar = word_bar.rect;
+        // In a small panel the drawing comes first: the pieces come with a
+        // button on the bar, and what the box gives is left to its picture on
+        // the graph (decision 0370).
+        let small = full.width() < LIST + LEAST_AREA;
+        let list_width = match small {
+            false => LIST,
+            true if self.shape.as_ref().is_some_and(|s| s.pieces_shown) => {
+                LIST.min(full.width() - 60.0)
+            }
+            true => 0.0,
+        };
+        let strip_height = match full.height() - bar.height() < STRIP + LEAST_AREA {
+            true => 0.0,
+            false => STRIP,
+        };
+        let list = Rect::from_min_max(
+            egui::pos2(full.right() - list_width, bar.bottom()),
+            full.max,
+        );
         let strip = Rect::from_min_max(
-            egui::pos2(full.left(), full.bottom() - STRIP),
+            egui::pos2(full.left(), full.bottom() - strip_height),
             egui::pos2(list.left(), full.bottom()),
         );
         let area = Rect::from_min_max(
@@ -95,9 +116,16 @@ impl MaterialEditor {
         }
         self.shape_note_overlay(ui, area, document, note);
         self.basic_list(ui, area, document, note);
-        self.shape_bar(ui, bar, &drawing, document, note);
-        self.pieces_list(ui, list, &drawing, document, note);
-        self.what_it_gives(ui, strip, &drawing, document);
+        word_bar.show(ui, |ui| {
+            self.shape_bar(ui, small, &drawing, document, note);
+            true
+        });
+        if list_width > 0.0 {
+            self.pieces_list(ui, list, &drawing, document, note);
+        }
+        if strip_height > 0.0 {
+            self.what_it_gives(ui, strip, &drawing, document);
+        }
     }
 
     /// Middle drag pans; the wheel zooms round the pointer.
@@ -117,21 +145,16 @@ impl MaterialEditor {
         }
     }
 
-    /// The bar over the canvas.
+    /// The bar over the canvas; in a `small` panel with a button for the
+    /// pieces.
     fn shape_bar(
         &mut self,
         ui: &mut Ui,
-        bar: Rect,
+        small: bool,
         drawing: &Arc<Drawing>,
         document: &mut Document,
         note: &mut Option<String>,
     ) {
-        ui.painter().rect_filled(bar, 0.0, theme::HEADER);
-        let mut ui = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(bar.shrink2(egui::vec2(8.0, 3.0)))
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
         if ui.button(tr(BACK_LABEL)).clicked() {
             self.shape = None;
             *note = Some(tr("Back to the graph.").into());
@@ -183,6 +206,16 @@ impl MaterialEditor {
             .clicked()
         {
             self.toggle_mirror(document, note);
+        }
+        if small && let Some(s) = self.shape.as_mut() {
+            ui.separator();
+            let shown = ui.selectable_label(s.pieces_shown, tr("Pieces"));
+            if shown
+                .on_hover_text(tr("Show the pieces and the chosen one's settings"))
+                .clicked()
+            {
+                s.pieces_shown = !s.pieces_shown;
+            }
         }
     }
 

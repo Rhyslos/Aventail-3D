@@ -64,7 +64,9 @@ Either is one step to undo. Shapes that are meant to share a spot, such as [inst
 
 ### The brush bar
 
-While you paint, a small bar floats over the top left of the painting area, under the view's name, with the settings you change most often. The **painting area** is the viewport and the [UV Editor](uv-editor.md) beside it together: you paint in both, so the bar lies across both rather than over the viewport alone. Only when the whole area is narrow do its groups take two or three rows. Keeping them over the views means you don't look away from the painting to change them, as in most painting programs. If you close the UV Editor or move it away from the viewport's side, the bar and the tools stay over the viewport.
+While you paint, a small bar floats over the top left of the painting area, under the view's name, with the settings you change most often. The **painting area** is the viewport and the [UV Editor](uv-editor.md) beside it together: you paint in both, so the bar lies across both rather than over the viewport alone. Keeping them over the views means you don't look away from the painting to change them, as in most painting programs. If you close the UV Editor or move it away from the viewport's side, the bar and the tools stay over the viewport.
+
+**In a narrow area** the bar's groups take two or three rows. In a small one the bar shows only as much as leaves the painting in sight: the **»** button at its end brings the rest, and puts it away again.
 
 - **The two colour squares.** The front one is the brush's colour. Click it to open the colour picker under it (see [Choosing colours](#choosing-colours)); click anywhere else to close it. The one behind is a second colour to keep at hand: click the part of it that shows to swap the two, say to go back and forth between a colour and its shadow. The eraser and the effect brushes paint no colour, so they have no squares.
 - **The brush drop-down**: a small picture of the brush and the tool's name (Paint brush, Eraser, Smudge…). Click it for the ready-made brushes and the ones you kept, the same as in the brush shelf under the views; choose one to paint with it.
@@ -124,7 +126,7 @@ Along the bottom left of the view, one row holds what the view and the brush nee
 - **Lit**: how the model is drawn. It says the [paint preview](#previewing-your-painting) in use (Lit, Unlit, Toon…), or *Wireframe*. The list has Shaded and Wireframe, the previews, and [Seeing it as the player will](#seeing-it-as-the-player-will).
 - **Show**: what is drawn over the model: **Edges**, **Grid** (off as standard while painting), **Cavity**, **[Soft corners](viewport-display.md#soft-corners)**, hard edges, seams, normals, collision and triangles. Your **[reference picture](#a-reference-picture)** is there too.
 
-**The tools**, right after them (above them, when the view is too narrow for one row):
+**The tools**, right after them (above them, when the view is too narrow for one row; in a small view those that have no room are in the list of the **»** button at the end):
 
 - **Select**, **Move**, **Rotate** and **Scale** (`Q`, `W`, `R`, `S`): for a quick adjustment while texturing. With one of them chosen the brush steps aside: a click selects, and a drag moves, turns or sizes the selected objects with the gizmo, as when modelling. Pick a paint tool (or press `1` to `9`) to paint again.
 - **Paint brush**, **eraser**, **projection**, **polygon fill**, **smudge**, **blur**, **clone**: the brushes, each as its key does (below). Blur softens what is under it a little each pass.

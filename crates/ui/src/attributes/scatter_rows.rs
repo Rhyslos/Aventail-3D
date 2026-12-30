@@ -4,7 +4,7 @@
 //! they stand, turn and size, and which polygons of the surface take them.
 
 use super::curve_rows::Rows;
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::focus::{When, WhyNot};
 use crate::objects::DocRequest;
 use crate::text::tr;
@@ -78,8 +78,8 @@ pub(super) fn scatter_rows(
     );
     let current = options.place_on;
     let response = egui::ComboBox::from_id_salt(ui.id().with("scatter_place"))
-        .selected_text(place_name(current))
-        .width(FIELD_WIDTH)
+        .selected_text(crate::fitting::shown_choice(ui, place_name(current)))
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for place in PlaceOn::ALL {
                 if ui

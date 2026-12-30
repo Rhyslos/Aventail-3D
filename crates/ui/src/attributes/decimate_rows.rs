@@ -4,7 +4,7 @@
 //! and whether flat pairs of triangles join into quads.
 
 use super::curve_rows::Rows;
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::text::tr;
 use egui::Ui;
 use scene::{DecimateOptions, ReduceBy};
@@ -33,7 +33,7 @@ pub(super) fn decimate_rows(ui: &mut Ui, options: &mut DecimateOptions, rows: &m
     let current = options.reduce_by;
     let response = egui::ComboBox::from_id_salt(ui.id().with("decimate_by"))
         .selected_text(reduce_by_name(current))
-        .width(FIELD_WIDTH)
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for by in [ReduceBy::Ratio, ReduceBy::Triangles] {
                 if ui

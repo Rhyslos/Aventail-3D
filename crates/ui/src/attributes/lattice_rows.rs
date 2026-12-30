@@ -5,12 +5,12 @@
 //! drag of a value is one undo step.
 
 use super::curve_rows::Rows;
-use super::{AttributesPanel, label, label_width, section, stepper};
+use super::{AttributesPanel, label, section, stepper};
 use crate::focus::When;
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use scene::{Command, Document, Interpolation, Lattice, LatticeEdit, ModifierKind, ObjectId};
 
 impl AttributesPanel {
@@ -29,48 +29,44 @@ impl AttributesPanel {
         let mut divisions = lattice.divisions();
         let mut rows = Rows::default();
         let mut picked = None;
-        egui::Grid::new("attributes_lattice")
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                for (axis, value) in ["X", "Y", "Z"].iter().zip(divisions.iter_mut()) {
-                    let name = crate::trf!("Divisions {}", axis);
-                    label(
-                        ui,
-                        &name,
-                        tr(
-                            "How many points the cage has along this side, 2 to 16: 2 is a \
-                             point at each end; more bend the shape in more places",
-                        ),
-                    );
-                    rows.take(stepper::count(
-                        ui,
-                        value,
-                        (Lattice::MIN_DIVISIONS, Lattice::MAX_DIVISIONS),
-                        &name,
-                    ));
-                    ui.end_row();
-                }
+        super::SettingsTable("attributes_lattice").show(ui, |ui| {
+            for (axis, value) in ["X", "Y", "Z"].iter().zip(divisions.iter_mut()) {
+                let name = crate::trf!("Divisions {}", axis);
                 label(
                     ui,
-                    tr("Interpolation"),
+                    &name,
                     tr(
-                        "How the cage's points pull the shape: Smooth blends them with no \
-                         creases (the shape follows a little less closely); Linear follows \
-                         straight between points, creasing along the cage's lines",
+                        "How many points the cage has along this side, 2 to 16: 2 is a \
+                             point at each end; more bend the shape in more places",
                     ),
                 );
-                ui.horizontal(|ui| {
-                    for choice in Interpolation::ALL {
-                        let on = lattice.interpolation() == choice;
-                        if ui.selectable_label(on, choice.name()).clicked() && !on {
-                            picked = Some(choice);
-                        }
-                    }
-                });
+                rows.take(stepper::count(
+                    ui,
+                    value,
+                    (Lattice::MIN_DIVISIONS, Lattice::MAX_DIVISIONS),
+                    &name,
+                ));
                 ui.end_row();
+            }
+            label(
+                ui,
+                tr("Interpolation"),
+                tr(
+                    "How the cage's points pull the shape: Smooth blends them with no \
+                         creases (the shape follows a little less closely); Linear follows \
+                         straight between points, creasing along the cage's lines",
+                ),
+            );
+            ui.horizontal_wrapped(|ui| {
+                for choice in Interpolation::ALL {
+                    let on = lattice.interpolation() == choice;
+                    if ui.selectable_label(on, choice.name()).clicked() && !on {
+                        picked = Some(choice);
+                    }
+                }
             });
+            ui.end_row();
+        });
         if rows.began {
             self.gesture += 1;
         }

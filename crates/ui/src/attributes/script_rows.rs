@@ -3,12 +3,12 @@
 //! the workbench to run the command again with it, in place of the run
 //! before (one undo step).
 
-use super::{AttributesPanel, label_width, section};
+use super::{AttributesPanel, section};
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use script::{SettingKind, SettingValue};
 
 impl AttributesPanel {
@@ -21,26 +21,22 @@ impl AttributesPanel {
         let mut values = view.values.clone();
         let mut changed = false;
         ui.push_id("script_settings", |ui| {
-            egui::Grid::new("attributes_script")
-                .num_columns(2)
-                .min_col_width(label_width(ui))
-                .spacing(vec2(12.0, 6.0))
-                .show(ui, |ui| {
-                    for setting in &view.settings {
-                        let Some((_, value)) = values.iter_mut().find(|(n, _)| *n == setting.name)
-                        else {
-                            continue;
-                        };
-                        let label = ui.label(RichText::new(&setting.words).color(theme::TEXT_WEAK));
-                        let mut help = crate::trf!("The script's setting {}", setting.name);
-                        if view.count.as_deref() == Some(setting.name.as_str()) {
-                            help.push_str(tr(" (Ctrl + wheel in the view changes it)"));
-                        }
-                        label.on_hover_text(help);
-                        changed |= value_row(ui, &setting.words, &setting.kind, value);
-                        ui.end_row();
+            super::SettingsTable("attributes_script").show(ui, |ui| {
+                for setting in &view.settings {
+                    let Some((_, value)) = values.iter_mut().find(|(n, _)| *n == setting.name)
+                    else {
+                        continue;
+                    };
+                    let label = ui.label(RichText::new(&setting.words).color(theme::TEXT_WEAK));
+                    let mut help = crate::trf!("The script's setting {}", setting.name);
+                    if view.count.as_deref() == Some(setting.name.as_str()) {
+                        help.push_str(tr(" (Ctrl + wheel in the view changes it)"));
                     }
-                });
+                    label.on_hover_text(help);
+                    changed |= value_row(ui, &setting.words, &setting.kind, value);
+                    ui.end_row();
+                }
+            });
         });
         let hidden = view
             .settings

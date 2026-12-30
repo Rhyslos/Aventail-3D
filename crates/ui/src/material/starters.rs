@@ -165,25 +165,20 @@ impl MaterialEditor {
         note: &mut Option<String>,
     ) {
         let mut chosen = None;
-        egui::ScrollArea::horizontal()
-            .id_salt("starter graphs shelf")
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    for starter in &STARTERS {
-                        let texture = self.starter_texture(ui.ctx(), starter);
-                        let name = tr(starter.name);
-                        let label = crate::trf!("{} {}", tr("Starter graph"), name);
-                        let response =
-                            crate::shelf_cards::card(ui, name, label, false, |painter, rect| {
-                                draw_card_picture(painter, rect, texture);
-                            })
-                            .on_hover_text(tr(starter.teaches));
-                        if clicked_once(&response) {
-                            chosen = Some(starter);
-                        }
-                    }
-                });
-            });
+        crate::shelf_cards::sideways(ui, "starter graphs shelf", |ui| {
+            for starter in &STARTERS {
+                let texture = self.starter_texture(ui.ctx(), starter);
+                let name = tr(starter.name);
+                let label = crate::trf!("{} {}", tr("Starter graph"), name);
+                let response = crate::shelf_cards::card(ui, name, label, false, |painter, rect| {
+                    draw_card_picture(painter, rect, texture);
+                })
+                .on_hover_text(tr(starter.teaches));
+                if clicked_once(&response) {
+                    chosen = Some(starter);
+                }
+            }
+        });
         if let Some(starter) = chosen {
             self.open_starter(document, starter, note);
         }

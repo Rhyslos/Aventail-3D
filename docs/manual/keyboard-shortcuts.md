@@ -20,6 +20,8 @@ The app has a lot of keys, and it's easy to forget one, especially when coming b
 5. To find a key by what it does, type in **Find a key or action**: "weld", "hide", "ctrl". The matching keys get a coloured outline, the rest go dark, and the matches are listed on the right.
 6. Click **Keys** again, press **Esc**, or click the window's ×, to close it. (While the window is open, **E** doesn't open the tool menu over it.)
 
+**In a small window,** or with a large [interface size](interface-tour.md#interface-size), there is no room for a keyboard you could read. The window lists every key instead, by where it works, with text as large as everywhere else; the search and the coloured buttons narrow the list. **On a keyboard** draws it all the same, and you scroll about in it. **As a list** goes back.
+
 ### What the colours mean
 
 Keys that do something are lit; dark keys aren't used. The small coloured marks along the bottom of a key say where its jobs work, because many keys do different things in different places:
@@ -107,7 +109,7 @@ Keys can't be changed yet; custom keys are planned.
 
 ## Tips and common problems
 
-- **Tip:** the window opens big, sized to fit your screen (on a very wide monitor it stays about twice as wide as it is tall, so it doesn't stretch). Everything in it, keys and text alike, grows and shrinks with it: drag its corner to make it bigger or smaller, and move it by its title.
+- **Tip:** the window opens big, sized to fit your screen (on a very wide monitor it stays about twice as wide as it is tall, so it doesn't stretch). The keys and the text grow with it: drag its corner to make it bigger, and move it by its title.
 - **Tip:** a key with several marks does several jobs: Esc, for example, deselects, cancels a drag, cancels a slit, closes menus and windows, and stops a running script. Point at it to see which is which.
 - **Problem:** typing in the search field does nothing in the viewport. **Why:** while you type there, keys go to the field, not the tools. **Fix:** click the viewport to use the keys again.
 - **Problem:** a key does nothing while you drag or paint. **Why:** in the middle of a drag only the keys that belong to it count, so a key pressed by accident can't upset it: **Esc** cancels, **Shift + X**, **Y** or **Z** locks the gizmo to an axis, and **[** and **]** change a brush's size. **Fix:** let go of the mouse button, then press the key.

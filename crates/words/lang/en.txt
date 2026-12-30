@@ -582,6 +582,7 @@ Array
 As Godot, Unity and Blender read them
 As Unreal Engine reads them. A glTF's own normal map is always green up, as glTF says; this is for the files beside it
 As View → Reset panel layout does. Undo doesn't bring this back
+As a list
 As in this app; Blender and 3ds Max's own axes
 As it was when the app was new. Undo at the foot of this window brings the settings back while it is open, and a copy of your settings file is kept in its folder.
 As listed
@@ -1733,6 +1734,7 @@ Edit: {}
 Editing points: drag a point or its handles; double-click a point to make it smooth or a corner, or a side to add one. Tab when done.
 Editing the points of {}.
 Editing {} of {}: its own shape, made by hand. The object is hidden meanwhile.
+Editor
 Edits
 Edits are kept apart from the shape's settings, so the settings stay editable: change them and the edits are made again on the new shape.
 Effects
@@ -3391,18 +3393,23 @@ Modifiers at this level
 Modifiers palette
 Modular kit
 More
-More buttons above: turn the mouse wheel here
-More buttons below: turn the mouse wheel here
+More buttons
+More buttons above: click, or turn the mouse wheel here
+More buttons below: click, or turn the mouse wheel here
 More copies let you go further back after a crash. A heavy scene takes tens of MB per copy.
 More for this graph
 More for this page
+More menus
+More modes and switches
 More or fewer copies in a row
+More panels
 More pieces where the curve bends, one along a straight stretch
 More shapes
 More shapes (icosphere, torus, gear, stairs and the rest)
 More steps even stretched UVs out further; a few just smooth them a little.
 More texture where wear is painted
 More than 1: pieces fill tile 1001 (the square) and the tiles to its right (1002, 1003 …), each a texture of its own, for very big models. Never across a tile's side.
+More tools
 More: other kinds of layer (gradient, light and shade, edge highlight, material, colour change, a picture, a decal), moving, copying, grouping and deleting the chosen layer, the realism channels and presets
 Mortar
 Mouse
@@ -3722,6 +3729,7 @@ Old unwraps kept
 Olive
 On
 On (standard): selecting in the UV Editor and the viewport is one selection. Off: the UV Editor keeps its own, so you can pick UVs without losing the viewport's; the gizmo, the brushes and Frame selected in the editor use it.
+On a keyboard
 On a model the sheet is laid once across the texture square, whatever its real-world size or Tiling, so the strips stay on the rows.
 On all its pages. Not what belongs to this project
 On polygons
@@ -3784,6 +3792,7 @@ Only the roughness, as greys: white is rough (a dull, spread reflection), black 
 Only the unwrap
 Only the unwrap: today's paint stays, and moves with its pieces.
 Only what you have changed is looked through: Changed is on.
+Only when no graph uses it; undo brings it back
 Only where
 Only whether the UVs are too big or too small against the rest of the object (its texel density): green where right, red where twice off. Shape doesn't count.
 Only whether the UVs stretch one way more than the other (their angles are off): green where square, red where twice as long one way. Size doesn't count.
@@ -4869,6 +4878,7 @@ Show the model as small as a player sees it in the game: on or off
 Show the perspective, top, front and right views at once (middle click)
 Show the perspective, top, front and right views at once, or only one
 Show the perspective, top, front and right views at once; click again (or middle click a view) to show only the active one
+Show the pieces and the chosen one's settings
 Show the project's reference picture in a corner of the view. Click on it to take a colour
 Show the sculpt brushes
 Show the smart masks
@@ -5686,6 +5696,7 @@ The recipe {} is kept in the app, for every project.
 The recipe {} is kept in the project, saved with it. Ctrl + Z takes it back.
 The reference picture is gone from the project.
 The rest is chosen in the Export window, which remembers the last export.
+The rest of the brush bar
 The result under
 The roughness of the busiest parts: 0 is a mirror, 1 fully matt.
 The roughness of the smoothest parts: 0 is a mirror, 1 fully matt.

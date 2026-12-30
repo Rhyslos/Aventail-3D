@@ -374,9 +374,18 @@ impl ToolMenu {
             self.open = None;
             return None;
         }
+        let window = ctx.content_rect();
         match self.settings.style {
+            // A window too low or too narrow for the ring has the list,
+            // which scrolls (decision 0370); its keys are the same.
             ToolMenuStyle::List => self.show_list(ctx, mode, open, entries),
-            style => self.show_ring(ctx, open, entries, style),
+            _ if window.size().min_elem() < 2.0 * RING_HALF => {
+                self.show_list(ctx, mode, open, entries)
+            }
+            style => {
+                let at = fit_ring(open.at, window);
+                self.show_ring(ctx, Open { at, ..open }, entries, style)
+            }
         }
     }
 
@@ -553,71 +562,83 @@ impl ToolMenu {
                     focus::tell_count(ui, "tools", &crate::trf!("{} tools", entries.len()));
                     let heading = ui.label(egui::RichText::new(title(mode)).strong());
                     ui.add_space(2.0);
-                    for (index, entry) in entries.iter().enumerate() {
-                        let info = entry.slot.command.info();
-                        let (rect, response) = ui
-                            .allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-                        let lit = index == open.highlight;
-                        response.widget_info(|| {
-                            WidgetInfo::selected(
-                                WidgetType::SelectableLabel,
-                                true,
-                                lit,
-                                format!("{}{}", tr(ENTRY_PREFIX), info.name),
-                            )
-                        });
-                        focus::tell_row(&response, index, entries.len(), lit, None);
-                        focus::tell_about(&response, status_text(entry));
-                        let usable = entry.ready == Ready::Yes;
-                        if lit {
-                            ui.painter().rect_filled(rect, 4.0, accent.fill);
-                        } else if response.hovered() {
-                            ui.painter().rect_filled(rect, 4.0, theme::HOVER);
-                        }
-                        let text = match (lit, usable) {
-                            (true, _) => theme::TEXT_STRONG,
-                            (false, true) => theme::TEXT,
-                            (false, false) => theme::TEXT_WEAK,
-                        };
-                        let icon_color = if lit {
-                            Color32::WHITE
-                        } else if usable {
-                            icon_tint(info.icon)
-                        } else {
-                            faint(icon_tint(info.icon))
-                        };
-                        let icon = Rect::from_center_size(
-                            rect.left_center() + vec2(14.0, 0.0),
-                            vec2(16.0, 16.0),
-                        );
-                        icons::paint(ui.painter(), icon, info.icon, icon_color);
-                        ui.painter().text(
-                            rect.left_center() + vec2(30.0, 0.0),
-                            Align2::LEFT_CENTER,
-                            info.name,
-                            FontId::proportional(13.0),
-                            text,
-                        );
-                        if let Some(keys) = info.shortcut {
-                            ui.painter().text(
-                                rect.right_center() - vec2(8.0, 0.0),
-                                Align2::RIGHT_CENTER,
-                                ui.ctx().format_shortcut(&keys),
-                                FontId::proportional(12.0),
+                    // (The room the title, the keys' line and the frame leave.)
+                    let room = (ctx.content_rect().height() - 90.0).max(48.0);
+                    egui::ScrollArea::vertical()
+                        .max_height(room)
+                        .show(ui, |ui| {
+                            for (index, entry) in entries.iter().enumerate() {
+                                let info = entry.slot.command.info();
+                                let (rect, response) = ui.allocate_exact_size(
+                                    vec2(ui.available_width(), 24.0),
+                                    Sense::click(),
+                                );
+                                let lit = index == open.highlight;
+                                let stepped = ctx.input(|i| i.pointer.delta() == Vec2::ZERO);
+                                if lit && stepped && !ui.clip_rect().contains_rect(rect) {
+                                    ui.scroll_to_rect(rect, None);
+                                }
+                                response.widget_info(|| {
+                                    WidgetInfo::selected(
+                                        WidgetType::SelectableLabel,
+                                        true,
+                                        lit,
+                                        format!("{}{}", tr(ENTRY_PREFIX), info.name),
+                                    )
+                                });
+                                focus::tell_row(&response, index, entries.len(), lit, None);
+                                focus::tell_about(&response, status_text(entry));
+                                let usable = entry.ready == Ready::Yes;
                                 if lit {
-                                    theme::TEXT_STRONG
+                                    ui.painter().rect_filled(rect, 4.0, accent.fill);
+                                } else if response.hovered() {
+                                    ui.painter().rect_filled(rect, 4.0, theme::HOVER);
+                                }
+                                let text = match (lit, usable) {
+                                    (true, _) => theme::TEXT_STRONG,
+                                    (false, true) => theme::TEXT,
+                                    (false, false) => theme::TEXT_WEAK,
+                                };
+                                let icon_color = if lit {
+                                    Color32::WHITE
+                                } else if usable {
+                                    icon_tint(info.icon)
                                 } else {
-                                    theme::TEXT_WEAK
-                                },
-                            );
-                        }
-                        if response.hovered() {
-                            hovered = Some(index);
-                        }
-                        if response.on_hover_text(hover_text(entry)).clicked() {
-                            chosen = Some(entry.slot.command);
-                        }
-                    }
+                                    faint(icon_tint(info.icon))
+                                };
+                                let icon = Rect::from_center_size(
+                                    rect.left_center() + vec2(14.0, 0.0),
+                                    vec2(16.0, 16.0),
+                                );
+                                icons::paint(ui.painter(), icon, info.icon, icon_color);
+                                ui.painter().text(
+                                    rect.left_center() + vec2(30.0, 0.0),
+                                    Align2::LEFT_CENTER,
+                                    info.name,
+                                    FontId::proportional(13.0),
+                                    text,
+                                );
+                                if let Some(keys) = info.shortcut {
+                                    ui.painter().text(
+                                        rect.right_center() - vec2(8.0, 0.0),
+                                        Align2::RIGHT_CENTER,
+                                        ui.ctx().format_shortcut(&keys),
+                                        FontId::proportional(12.0),
+                                        if lit {
+                                            theme::TEXT_STRONG
+                                        } else {
+                                            theme::TEXT_WEAK
+                                        },
+                                    );
+                                }
+                                if response.hovered() {
+                                    hovered = Some(index);
+                                }
+                                if response.on_hover_text(hover_text(entry)).clicked() {
+                                    chosen = Some(entry.slot.command);
+                                }
+                            }
+                        });
                     ui.add_space(2.0);
                     ui.label(
                         egui::RichText::new(tr(
@@ -682,10 +703,13 @@ fn count_places(entries: &[Entry]) -> usize {
         .map_or(crate::commands::RING_PLACES, |e| e.slot.places.max(1))
 }
 
+/// Half the room the ring needs, with its keys.
+const RING_HALF: f32 = RING_RADIUS + TILE_HALF + KEY_ROOM * 0.6;
+
 /// Where the ring's centre goes for a mouse at `mouse`, kept inside
 /// `screen` so every tool and key can be seen.
 fn fit_ring(mouse: Pos2, screen: Rect) -> Pos2 {
-    let half = RING_RADIUS + TILE_HALF + KEY_ROOM * 0.6;
+    let half = RING_HALF;
     let inner = screen.shrink2(vec2(
         half.min(screen.width() / 2.0),
         half.min(screen.height() / 2.0),

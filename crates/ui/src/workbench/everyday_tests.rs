@@ -427,22 +427,15 @@ fn the_uv_editors_name_is_under_a_brush_bar_of_several_rows() {
 }
 
 #[test]
-fn a_narrow_coordinates_line_slides_to_its_last_field() {
-    let mut harness = small(LayoutChoice::Standard);
-    let last = |harness: &H| harness.get_by_label("Rotation Z").rect();
-    let panel = harness.get_by_label("Position X").rect();
-    let before = last(&harness);
-    harness.event(Event::PointerMoved(panel.center()));
-    harness.event(Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, -400.0),
-        phase: egui::TouchPhase::Move,
-        modifiers: Modifiers::NONE,
-    });
-    harness.run();
-    let after = last(&harness);
-    assert!(
-        after.right() < before.right() - 50.0,
-        "{before:?} {after:?}"
-    );
+fn in_a_narrow_window_coordinates_takes_two_lines_and_every_field_is_in_sight() {
+    // (Rotation Y and Z were beside the panel, to be scrolled to with the
+    // wheel, and nothing said so: decision 0370.)
+    let harness = small(LayoutChoice::Standard);
+    let first = harness.get_by_label("Position X").rect();
+    let last = harness.get_by_label("Rotation Z").rect();
+    assert!(last.top() >= first.bottom(), "{first:?} {last:?}");
+    let attributes = harness.get_by_label("Attributes").rect();
+    let window = harness.ctx.content_rect();
+    assert!(last.right() < attributes.left(), "{last:?}");
+    assert!(window.contains_rect(last), "{last:?}");
 }

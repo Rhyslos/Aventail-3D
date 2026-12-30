@@ -69,14 +69,19 @@ pub(crate) fn show(
         PaintTool::Shapes => attributes.brush.shape.lays.outlines(),
         PaintTool::Fill | PaintTool::Seams => false,
     };
-    let shown: &[usize] = if brushes { &[0, 1, 2] } else { &[0] };
+    // The numbers as one group, or each on its own where that is too wide.
+    let shown: [&[usize]; 2] = match brushes {
+        true => [&[0, 1, 2], &[0, 10, 11, 12, 13, 2]],
+        false => [&[0], &[0]],
+    };
     floating(
         ctx,
         ("paint_bar", area, top, BAR_LABEL),
         shown,
         |ui, g| match g {
             0 => name_group(ui, attributes, palettes, presets),
-            1 => numbers(ui, &mut attributes.brush),
+            1 => numbers(ui, &mut attributes.brush, None),
+            10.. => numbers(ui, &mut attributes.brush, Some(g - 10)),
             _ => switches(ui, &mut attributes.brush),
         },
     );
@@ -87,10 +92,15 @@ pub(crate) fn show(
 /// `label` and kept by `id`: the `shown` groups (each drawn by `draw` in
 /// the viewport buttons' look) in rows as wide as the area allows, so
 /// narrow views get two or three.
+///
+/// Where the rows would hide too much of a small view, or a group is wider
+/// than the whole of it, the smaller groups are shown instead (`shown`'s
+/// second list), as many as take [`BAR_SHARE`] of the view's height; the
+/// others come with the button at the end (decision 0370).
 pub(crate) fn floating(
     ctx: &egui::Context,
     (id, area, top, label): (&'static str, Rect, f32, &'static str),
-    shown: &[usize],
+    shown: [&[usize]; 2],
     mut draw: impl FnMut(&mut Ui, usize),
 ) {
     let at = Pos2::new(area.left() + INSET, top);
@@ -102,32 +112,100 @@ pub(crate) fn floating(
             let width = (area.width() - 2.0 * INSET).max(SQUARE * 4.0);
             // A frame's width is only known once drawn: each group's width
             // from the frame before decides the rows.
-            let ids: Vec<egui::Id> = shown
-                .iter()
-                .map(|g| ui.id().with(("paint_bar_group", *g)))
-                .collect();
-            let widths: Vec<f32> = ids
-                .iter()
-                .map(|id| ui.ctx().data(|d| d.get_temp(*id)).unwrap_or(0.0))
-                .collect();
-            let rows = rows_of(&widths, width, GAP);
-            let response = ui
-                .vertical(|ui| {
+            let kept = |g: usize| egui::Id::new(id).with(("paint_bar_group", g));
+            let wide = |ui: &Ui, groups: &[usize]| -> Vec<f32> {
+                let of = |g: &usize| ui.ctx().data(|d| d.get_temp(kept(*g))).unwrap_or(0.0);
+                groups.iter().map(of).collect()
+            };
+            let tall = (area.bottom() - top).max(0.0);
+            let most = ((tall * BAR_SHARE + GAP) / (GROUP_HEIGHT + GAP))
+                .floor()
+                .max(1.0) as usize;
+            let whole = wide(ui, shown[0]);
+            let fits = |widths: &[f32]| {
+                widths.iter().all(|w| *w <= width) && rows_of(widths, width, GAP).len() <= most
+            };
+            let split = !fits(&whole);
+            let groups = shown[usize::from(split)];
+            let widths = if split { wide(ui, groups) } else { whole };
+            let mut rows = rows_of(&widths, width, GAP);
+            // Whether some have to wait behind the button at the end, and
+            // whether it was pressed.
+            let folds = split && rows.len() > most;
+            let open_id = egui::Id::new(id).with("the rest is open");
+            let open = ui.ctx().data(|d| d.get_temp(open_id)).unwrap_or(false);
+            if folds && !open {
+                rows.truncate(most);
+                let used = |row: &[usize]| row.iter().map(|k| widths[*k] + GAP).sum::<f32>();
+                while let Some(row) = rows.last_mut()
+                    && row.len() > 1
+                    && used(row) + MORE > width
+                {
+                    row.pop();
+                }
+            }
+            let last = rows.len().saturating_sub(1);
+            // (All of it scrolls, where even the whole view is too low.)
+            let room = (tall - GROUP_HEIGHT - 3.0 * GAP).max(GROUP_HEIGHT);
+            let mut all = |ui: &mut Ui| {
+                ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing = vec2(GAP, GAP);
-                    for row in rows {
+                    for (at, row) in rows.iter().enumerate() {
                         ui.horizontal(|ui| {
                             for k in row {
-                                let drawn = group(ui, |ui| draw(ui, shown[k]));
-                                ui.ctx().data_mut(|d| d.insert_temp(ids[k], drawn));
+                                let drawn = group(ui, |ui| draw(ui, groups[*k]));
+                                if (drawn - widths[*k]).abs() > 0.5 {
+                                    let id = kept(groups[*k]);
+                                    ui.ctx().data_mut(|d| d.insert_temp(id, drawn));
+                                    ui.ctx().request_discard("the brush bar's rows");
+                                }
+                            }
+                            if folds && at == last && the_rest(ui, open) {
+                                ui.ctx().data_mut(|d| d.insert_temp(open_id, !open));
                             }
                         });
                     }
                 })
-                .response;
+                .response
+            };
+            let response = match folds && open {
+                true => {
+                    egui::ScrollArea::vertical()
+                        .max_height(room)
+                        .show(ui, |ui| all(ui))
+                        .inner
+                }
+                false => all(ui),
+            };
             ui.ctx()
                 .data_mut(|d| d.insert_temp(egui::Id::new(BAR_PLACE), response.rect));
             crate::focus::part_at(ui, response.rect, Role::Toolbar, tr(label));
         });
+}
+
+/// How much of a view's height the brush bar may take without being asked.
+const BAR_SHARE: f32 = 0.35;
+/// How tall a group is.
+const GROUP_HEIGHT: f32 = 36.0;
+/// Room for the button at the end of a bar that doesn't show all.
+const MORE: f32 = 30.0;
+/// The accessible name of that button.
+pub(crate) const REST_LABEL: &str = crate::text!("The rest of the brush bar");
+
+/// The button at the end of a bar that has no room for all of it, which
+/// brings the rest and puts it away again. Whether it was clicked.
+fn the_rest(ui: &mut Ui, open: bool) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(MORE, 28.0), Sense::click());
+    response.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, open, tr(REST_LABEL)));
+    let fill = match open || response.hovered() {
+        true => theme::HOVER,
+        false => theme::PALETTE,
+    };
+    let edge = Stroke::new(1.0, theme::BORDER);
+    ui.painter()
+        .rect(rect, 5.0, fill, edge, egui::StrokeKind::Inside);
+    crate::overflow::sign(ui.painter(), rect);
+    response.on_hover_text(tr(REST_LABEL)).clicked()
 }
 
 /// Where the last drawn brush bar is kept, see [`below`].
@@ -637,8 +715,17 @@ fn shown_text(value: f32, shown: Shown) -> String {
     format!("{:.*}{}", shown.decimals, value * shown.scale, shown.suffix)
 }
 
-/// Size, Flow, Hardness and Spacing, as bars filled to their value.
-fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
+/// Size, Flow, Hardness and Spacing, as bars filled to their value; or
+/// `only` one of them, by its place.
+fn numbers(ui: &mut Ui, settings: &mut BrushSettings, only: Option<usize>) {
+    if only.is_none_or(|n| n == 0) {
+        size(ui, settings);
+    }
+    strengths(ui, settings, only);
+}
+
+/// The brush's size, measured as its settings say.
+fn size(ui: &mut Ui, settings: &mut BrushSettings) {
     weak(ui, tr("Size"));
     let size_help = tr(
         "The brush's radius: drag sideways or click to type. [ and ] change it, as does \
@@ -699,6 +786,10 @@ fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
         }
     }
     .on_hover_text(size_help);
+}
+
+/// Flow, Hardness and Spacing.
+fn strengths(ui: &mut Ui, settings: &mut BrushSettings, only: Option<usize>) {
     let percent = Shown {
         scale: 100.0,
         suffix: "%",
@@ -711,7 +802,7 @@ fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
         eased: true,
         ..percent
     };
-    for (name, label, value, range, help) in [
+    for (at, (name, label, value, range, help)) in [
         (
             tr("Flow"),
             tr("Brush flow"),
@@ -742,7 +833,13 @@ fn numbers(ui: &mut Ui, settings: &mut BrushSettings) {
                 lines",
             ),
         ),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if only.is_some_and(|n| n != at + 1) {
+            continue;
+        }
         weak(ui, name);
         // Spacing reaches 400%, but is mostly small: the bar eases.
         let shown = if range.1 > 1.0 { eased } else { percent };

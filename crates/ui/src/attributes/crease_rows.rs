@@ -6,11 +6,11 @@
 //! one asks the workbench to record it as an edit (one drag is one edit
 //! and one undo step).
 
-use super::{AttributesPanel, label, label_width, section, stepper};
+use super::{AttributesPanel, label, section, stepper};
 use crate::edge_values::EdgeValue;
 use crate::text::tr;
 use crate::theme;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 
 /// The selected edges' value of one kind, as the workbench sees it each
 /// frame.
@@ -71,22 +71,17 @@ impl AttributesPanel {
             &crate::trf!("Selected edges: {}", selected.crease.edges),
         );
         let mut asked = None;
-        egui::Grid::new("attributes_creases")
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                for what in EdgeValue::ALL {
-                    let mut value = selected.get(what).value;
-                    label(ui, what.name(), help(what));
-                    let touched =
-                        stepper::number(ui, &mut value, (0.0, 1.0), (0.05, 2), what.name());
-                    ui.end_row();
-                    if touched.began || touched.changed {
-                        asked = Some((what, value, touched));
-                    }
+        super::SettingsTable("attributes_creases").show(ui, |ui| {
+            for what in EdgeValue::ALL {
+                let mut value = selected.get(what).value;
+                label(ui, what.name(), help(what));
+                let touched = stepper::number(ui, &mut value, (0.0, 1.0), (0.05, 2), what.name());
+                ui.end_row();
+                if touched.began || touched.changed {
+                    asked = Some((what, value, touched));
                 }
-            });
+            }
+        });
         let mixed: Vec<&str> = EdgeValue::ALL
             .into_iter()
             .filter(|w| selected.get(*w).mixed)

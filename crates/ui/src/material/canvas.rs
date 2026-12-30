@@ -366,22 +366,32 @@ impl MaterialEditor {
             return;
         }
         let full = ui.max_rect();
-        let bar = Rect::from_min_size(full.min, egui::vec2(full.width(), 34.0));
-        let mut bar_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(bar.shrink2(egui::vec2(8.0, 3.0)))
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
-        ui.painter().rect_filled(bar, 0.0, theme::HEADER);
-        self.graphs_bar(&mut bar_ui, document, note);
-        // Right of the bar: the View menu, variations and the dice, and
-        // finding boxes.
-        bar_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            self.view_menu(ui, document);
-            self.variations_menu(ui, document, note);
-            self.dice_button(ui, document, note);
-            self.find_bar(ui, document);
+        let bar = crate::overflow::WordBar::across(ui, "graphs", full, 34.0);
+        bar.show(ui, |ui| {
+            self.graphs_bar(ui, document, note);
+            if !bar.one_line {
+                // In a narrow panel, on as many lines as they need.
+                self.view_menu(ui, document);
+                self.variations_menu(ui, document, note);
+                self.dice_button(ui, document, note);
+                let room = egui::vec2(ui.available_width().min(300.0), 28.0);
+                let backwards = egui::Layout::right_to_left(egui::Align::Center);
+                ui.allocate_ui_with_layout(room, backwards, |ui| self.find_bar(ui, document));
+                return true;
+            }
+            // Right of the bar: the View menu, variations and the dice, and
+            // finding boxes.
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.view_menu(ui, document);
+                self.variations_menu(ui, document, note);
+                self.dice_button(ui, document, note);
+                let room = ui.available_width() >= super::finding::LEAST_FIELD;
+                self.find_bar(ui, document);
+                room
+            })
+            .inner
         });
+        let bar = bar.rect;
         let rect = Rect::from_min_max(egui::pos2(full.left(), bar.bottom()), full.max);
         ui.advance_cursor_after_rect(full);
         let Some(graph) = self.current(document).cloned() else {

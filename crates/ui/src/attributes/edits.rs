@@ -8,13 +8,13 @@ use super::tool_rows::{
     extrude_rows, groove_rows, keep_together, position_row, profile_row, segments_row, through_row,
 };
 use super::tool_section::{HardAngle, grouping_of};
-use super::{AttributesPanel, label, label_width, section, stepper};
+use super::{AttributesPanel, label, section, stepper};
 use crate::focus::WhyNot;
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use mesh::primitives::MAX_SIZE;
 use scene::{Command, Document, EditId, Grouping, ObjectId, Operation, Stack};
 
@@ -121,35 +121,26 @@ impl AttributesPanel {
             ui.label(RichText::new(problem).color(theme::WARNING));
         }
         ui.push_id("opened_edit_switches", |ui| {
-            egui::Grid::new("attributes_opened_edit")
-                .num_columns(2)
-                .min_col_width(label_width(ui))
-                .spacing(vec2(12.0, 6.0))
-                .show(ui, |ui| {
-                    label(
-                        ui,
-                        tr("On"),
-                        tr("Off: the shape is made as if this edit wasn't there. Nothing is lost."),
-                    );
-                    let mut on = entry.enabled;
-                    let switch = ui.checkbox(&mut on, "");
-                    switch.widget_info(|| {
-                        egui::WidgetInfo::selected(
-                            egui::WidgetType::Checkbox,
-                            true,
-                            on,
-                            tr("Edit on"),
-                        )
-                    });
-                    if switch.changed() {
-                        out.push(DocRequest::Run(Command::SetEditEnabled {
-                            id,
-                            edit,
-                            enabled: on,
-                        }));
-                    }
-                    ui.end_row();
+            super::SettingsTable("attributes_opened_edit").show(ui, |ui| {
+                label(
+                    ui,
+                    tr("On"),
+                    tr("Off: the shape is made as if this edit wasn't there. Nothing is lost."),
+                );
+                let mut on = entry.enabled;
+                let switch = ui.checkbox(&mut on, "");
+                switch.widget_info(|| {
+                    egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, tr("Edit on"))
                 });
+                if switch.changed() {
+                    out.push(DocRequest::Run(Command::SetEditEnabled {
+                        id,
+                        edit,
+                        enabled: on,
+                    }));
+                }
+                ui.end_row();
+            });
         });
         if entry.operation.settings().is_some() {
             self.edit_settings(
@@ -169,7 +160,7 @@ impl AttributesPanel {
             );
         }
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let problem = stack.freeze_problem(edit);
             let count = scene::frozen_count(stack, edit);
             let help = match problem {
@@ -252,217 +243,218 @@ impl AttributesPanel {
         // Its own id scope: its Width field mustn't share ids with the
         // shape's Width below.
         ui.push_id("last_edit", |ui| {
-            egui::Grid::new("attributes_last_edit")
-                .num_columns(2)
-                .min_col_width(label_width(ui))
-                .spacing(vec2(12.0, 6.0))
-                .show(ui, |ui| {
-                    if let Some(mut cuts) = edited.cuts {
-                        let touched = cuts_row(ui, &mut cuts);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.cuts = Some(cuts);
-                            if matches!(kind, Operation::Connect { .. }) {
-                                self.join.connect_cuts = cuts;
-                            } else {
-                                self.loop_cut.cuts = cuts;
-                            }
-                            changed = true;
-                        }
-                        ui.end_row();
-                    }
-                    if let Some(mut angle) = edited.angle {
-                        let touched = angle_row(ui, &mut angle);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.angle = Some(angle);
-                            self.hard_angle = HardAngle(angle);
-                            changed = true;
-                        }
-                        ui.end_row();
-                    }
-                    let quadify =
-                        super::quadify_rows::last_edit_rows(ui, &mut edited, &mut self.quadify);
-                    self.gesture += u64::from(quadify.began);
-                    changed |= quadify.changed;
-                    let weld =
-                        super::weld_rows::last_edit_rows(ui, &mut edited, &mut self.weld);
-                    self.gesture += u64::from(weld.began);
-                    changed |= weld.changed;
-                    if let Some(mut bridge) = edited.bridge {
-                        let touched = bridge_rows(ui, &mut bridge);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.bridge = Some(bridge);
-                            self.join.bridge = bridge;
-                            changed = true;
-                        }
-                    }
-                    if let Some(mut through) = edited.through {
-                        if through_row(ui, &mut through) {
-                            self.gesture += 1;
-                            edited.through = Some(through);
-                            self.slit_through = through;
-                            changed = true;
-                        }
-                        ui.end_row();
-                    }
-                    if let Some(mut position) = edited.position {
-                        let touched = position_row(ui, &mut position);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.position = Some(position);
-                            changed = true;
-                        }
-                        ui.end_row();
-                    }
-                    let Some(mut distance) = edited.distance else {
-                        return;
-                    };
-                    let groove = matches!(kind, Operation::Groove { .. });
-                    let (name, help) = if bevel {
-                        (
-                            tr("Width"),
-                            tr("How far the bevel reaches into each polygon (in the object's own \
-                         size). Change it and the shape follows."),
-                        )
-                    } else if groove {
-                        (
-                            tr("Depth"),
-                            tr("How far the groove goes in (below 0) or the ridge comes out (above \
-                             0), in the object's own size. Change it and the shape follows."),
-                        )
-                    } else {
-                        (
-                            tr("Distance"),
-                            tr("How far it was pushed (in the object's own size). Change it and the \
-                         shape follows."),
-                        )
-                    };
-                    label(ui, name, help);
-                    let touched = stepper::length(ui, &mut distance, (low, MAX_SIZE), units, name);
+            super::SettingsTable("attributes_last_edit").show(ui, |ui| {
+                if let Some(mut cuts) = edited.cuts {
+                    let touched = cuts_row(ui, &mut cuts);
                     if touched.began {
                         self.gesture += 1;
                     }
                     if touched.changed {
-                        edited.distance = Some(distance);
+                        edited.cuts = Some(cuts);
+                        if matches!(kind, Operation::Connect { .. }) {
+                            self.join.connect_cuts = cuts;
+                        } else {
+                            self.loop_cut.cuts = cuts;
+                        }
                         changed = true;
                     }
                     ui.end_row();
-                    if let Some(grouping) = edited.grouping {
-                        let mut together = grouping == Grouping::Together;
-                        if keep_together(ui, &mut together) {
-                            self.gesture += 1;
-                            self.grouping = grouping_of(together);
-                            edited.grouping = Some(self.grouping);
-                            changed = true;
-                        }
-                        ui.end_row();
+                }
+                if let Some(mut angle) = edited.angle {
+                    let touched = angle_row(ui, &mut angle);
+                    if touched.began {
+                        self.gesture += 1;
                     }
-                    if let Some(mut shape) = edited.extrude {
-                        let touched = extrude_rows(ui, &mut shape, None);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.extrude = Some(shape);
-                            self.extrude = shape;
-                            changed = true;
-                        }
-                    } else if matches!(kind, Operation::ExtrudeBent { .. }) {
-                        // The shape rows stay, greyed out, so the bend rows
-                        // below don't jump up the moment the Angle leaves 0.
-                        // They show the shape it takes if the bend is taken
-                        // back to nothing: then it becomes a straight
-                        // extrude shaped as the tool is.
-                        let mut shape = self.extrude;
-                        extrude_rows(ui, &mut shape, Some(tr(BENT_GOES_ITS_OWN_WAY)));
-                        edited.extrude = Some(self.extrude);
+                    if touched.changed {
+                        edited.angle = Some(angle);
+                        self.hard_angle = HardAngle(angle);
+                        changed = true;
                     }
-                    if let Some(bend) = edited.bend {
-                        // A straight extrude shows the tool's bend, turned
-                        // to no angle: give it an angle and it bends so.
-                        let mut bend = if matches!(kind, Operation::ExtrudeBent { .. }) {
-                            bend
-                        } else {
-                            scene::Bend {
-                                angle: 0.0,
-                                ..self.bend
-                            }
+                    ui.end_row();
+                }
+                let quadify =
+                    super::quadify_rows::last_edit_rows(ui, &mut edited, &mut self.quadify);
+                self.gesture += u64::from(quadify.began);
+                changed |= quadify.changed;
+                let weld = super::weld_rows::last_edit_rows(ui, &mut edited, &mut self.weld);
+                self.gesture += u64::from(weld.began);
+                changed |= weld.changed;
+                if let Some(mut bridge) = edited.bridge {
+                    let touched = bridge_rows(ui, &mut bridge);
+                    if touched.began {
+                        self.gesture += 1;
+                    }
+                    if touched.changed {
+                        edited.bridge = Some(bridge);
+                        self.join.bridge = bridge;
+                        changed = true;
+                    }
+                }
+                if let Some(mut through) = edited.through {
+                    if through_row(ui, &mut through) {
+                        self.gesture += 1;
+                        edited.through = Some(through);
+                        self.slit_through = through;
+                        changed = true;
+                    }
+                    ui.end_row();
+                }
+                if let Some(mut position) = edited.position {
+                    let touched = position_row(ui, &mut position);
+                    if touched.began {
+                        self.gesture += 1;
+                    }
+                    if touched.changed {
+                        edited.position = Some(position);
+                        changed = true;
+                    }
+                    ui.end_row();
+                }
+                let Some(mut distance) = edited.distance else {
+                    return;
+                };
+                let groove = matches!(kind, Operation::Groove { .. });
+                let (name, help) = if bevel {
+                    (
+                        tr("Width"),
+                        tr(
+                            "How far the bevel reaches into each polygon (in the object's own \
+                         size). Change it and the shape follows.",
+                        ),
+                    )
+                } else if groove {
+                    (
+                        tr("Depth"),
+                        tr(
+                            "How far the groove goes in (below 0) or the ridge comes out (above \
+                             0), in the object's own size. Change it and the shape follows.",
+                        ),
+                    )
+                } else {
+                    (
+                        tr("Distance"),
+                        tr(
+                            "How far it was pushed (in the object's own size). Change it and the \
+                         shape follows.",
+                        ),
+                    )
+                };
+                label(ui, name, help);
+                let touched = stepper::length(ui, &mut distance, (low, MAX_SIZE), units, name);
+                if touched.began {
+                    self.gesture += 1;
+                }
+                if touched.changed {
+                    edited.distance = Some(distance);
+                    changed = true;
+                }
+                ui.end_row();
+                if let Some(grouping) = edited.grouping {
+                    let mut together = grouping == Grouping::Together;
+                    if keep_together(ui, &mut together) {
+                        self.gesture += 1;
+                        self.grouping = grouping_of(together);
+                        edited.grouping = Some(self.grouping);
+                        changed = true;
+                    }
+                    ui.end_row();
+                }
+                if let Some(mut shape) = edited.extrude {
+                    let touched = extrude_rows(ui, &mut shape, None);
+                    if touched.began {
+                        self.gesture += 1;
+                    }
+                    if touched.changed {
+                        edited.extrude = Some(shape);
+                        self.extrude = shape;
+                        changed = true;
+                    }
+                } else if matches!(kind, Operation::ExtrudeBent { .. }) {
+                    // The shape rows stay, greyed out, so the bend rows
+                    // below don't jump up the moment the Angle leaves 0.
+                    // They show the shape it takes if the bend is taken
+                    // back to nothing: then it becomes a straight
+                    // extrude shaped as the tool is.
+                    let mut shape = self.extrude;
+                    extrude_rows(ui, &mut shape, Some(tr(BENT_GOES_ITS_OWN_WAY)));
+                    edited.extrude = Some(self.extrude);
+                }
+                if let Some(bend) = edited.bend {
+                    // A straight extrude shows the tool's bend, turned
+                    // to no angle: give it an angle and it bends so.
+                    let mut bend = if matches!(kind, Operation::ExtrudeBent { .. }) {
+                        bend
+                    } else {
+                        scene::Bend {
+                            angle: 0.0,
+                            ..self.bend
+                        }
+                    };
+                    let touched = bend_rows(ui, &mut bend, units, true);
+                    if touched.began {
+                        self.gesture += 1;
+                    }
+                    if touched.changed {
+                        edited.bend = Some(bend);
+                        // The rest carries on to the next extrude, but
+                        // not the turn: that starts straight.
+                        self.bend = scene::Bend { angle: 0.0, ..bend };
+                        changed = true;
+                    }
+                }
+                if let Some(mut segments) = edited.segments {
+                    let touched = segments_row(ui, &mut segments);
+                    if touched.began {
+                        self.gesture += 1;
+                    }
+                    if touched.changed {
+                        edited.segments = Some(segments);
+                        self.bevel.segments = segments;
+                        changed = true;
+                    }
+                    ui.end_row();
+                }
+                if let Some(mut profile) = edited.profile {
+                    let touched = profile_row(ui, &mut profile);
+                    if touched.began {
+                        self.gesture += 1;
+                    }
+                    if touched.changed {
+                        edited.profile = Some(profile);
+                        self.bevel.profile = profile;
+                        changed = true;
+                    }
+                    ui.end_row();
+                }
+                if let Some(mut shape) = edited.groove {
+                    let touched = groove_rows(ui, &mut shape.width, &mut shape.sides, units);
+                    if touched.began {
+                        self.gesture += 1;
+                    }
+                    if touched.changed {
+                        edited.groove = Some(shape);
+                        self.groove.sides = shape.sides;
+                        changed = true;
+                    }
+                }
+                if let Some(mut options) = edited.bevel_options {
+                    let touched = bevel_option_rows(ui, &mut options, units);
+                    if touched.began {
+                        self.gesture += 1;
+                    }
+                    if touched.changed {
+                        edited.bevel_options = Some(options);
+                        // The next bevel is always improved, even
+                        // when this one was made before (decision 0141).
+                        self.bevel.options = scene::BevelOptions {
+                            improved: true,
+                            clean_ends: true,
+                            ..options
                         };
-                        let touched = bend_rows(ui, &mut bend, units, true);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.bend = Some(bend);
-                            // The rest carries on to the next extrude, but
-                            // not the turn: that starts straight.
-                            self.bend = scene::Bend { angle: 0.0, ..bend };
-                            changed = true;
-                        }
+                        changed = true;
                     }
-                    if let Some(mut segments) = edited.segments {
-                        let touched = segments_row(ui, &mut segments);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.segments = Some(segments);
-                            self.bevel.segments = segments;
-                            changed = true;
-                        }
-                        ui.end_row();
-                    }
-                    if let Some(mut profile) = edited.profile {
-                        let touched = profile_row(ui, &mut profile);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.profile = Some(profile);
-                            self.bevel.profile = profile;
-                            changed = true;
-                        }
-                        ui.end_row();
-                    }
-                    if let Some(mut shape) = edited.groove {
-                        let touched = groove_rows(ui, &mut shape.width, &mut shape.sides, units);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.groove = Some(shape);
-                            self.groove.sides = shape.sides;
-                            changed = true;
-                        }
-                    }
-                    if let Some(mut options) = edited.bevel_options {
-                        let touched = bevel_option_rows(ui, &mut options, units);
-                        if touched.began {
-                            self.gesture += 1;
-                        }
-                        if touched.changed {
-                            edited.bevel_options = Some(options);
-                            // The next bevel is always improved, even
-                            // when this one was made before (decision 0141).
-                            self.bevel.options = scene::BevelOptions {
-                                improved: true,
-                                clean_ends: true,
-                                ..options
-                            };
-                            changed = true;
-                        }
-                    }
-                });
+                }
+            });
         });
         // Any change is worked out as the object is stretched now, so the
         // edit keeps its shape as seen (decisions 0081 and 0082).

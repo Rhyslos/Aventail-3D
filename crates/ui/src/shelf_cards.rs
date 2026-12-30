@@ -77,12 +77,31 @@ pub(crate) fn card_with(
 
 /// Lays `cards` out in a row that scrolls sideways.
 pub(crate) fn row(ui: &mut Ui, id: &str, cards: impl FnOnce(&mut Ui)) {
-    egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            cards(ui);
-        });
+    sideways(ui, id, |ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+        cards(ui);
     });
+}
+
+/// A row of cards that scrolls sideways, kept by `id`; or as many rows as
+/// they need, where the shelf stands beside the view in a small window or is
+/// lower than a card (decision 0370). The shelf then scrolls down as a
+/// whole: a row of its own would keep every scroll to itself, so that the
+/// cards' lower halves could never be brought up.
+pub(crate) fn sideways(ui: &mut Ui, id: &str, cards: impl FnOnce(&mut Ui)) {
+    let low = ui.available_height() < CARD.y;
+    if low || stands(ui) {
+        ui.horizontal_wrapped(cards);
+        return;
+    }
+    egui::ScrollArea::horizontal()
+        .id_salt(id)
+        .show(ui, |ui| ui.horizontal(cards));
+}
+
+/// Whether the shelf stands beside the view rather than lying under it.
+fn stands(ui: &Ui) -> bool {
+    ui.available_width() < 600.0 && ui.available_height() > 1.6 * CARD.y
 }
 
 /// A note under the header, in the weak colour.

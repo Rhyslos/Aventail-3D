@@ -3,7 +3,7 @@
 //! method (Beauty or Fixed) and whether only quads are cut.
 
 use super::curve_rows::Rows;
-use super::{FIELD_WIDTH, label};
+use super::{field_width, label};
 use crate::text::tr;
 use egui::Ui;
 use scene::{TriangulateMethod, TriangulateOptions};
@@ -26,7 +26,7 @@ pub(super) fn triangulate_rows(ui: &mut Ui, options: &mut TriangulateOptions, ro
     let current = options.method;
     let response = egui::ComboBox::from_id_salt(ui.id().with("triangulate_method"))
         .selected_text(current.name())
-        .width(FIELD_WIDTH)
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for method in TriangulateMethod::ALL {
                 if ui
