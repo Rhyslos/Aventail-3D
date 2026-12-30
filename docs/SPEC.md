@@ -88,6 +88,7 @@ Every shape stands on the ground with its pivot at the middle of its base, keeps
 In the Points, Edges and Polygons modes. Every tool is also in the tool menu (**E**), the **Mesh** menu (in groups: Build, Cut and join, Remove, Shading, Shape and object) and command search.
 
 - **Extrude** (D): drag to push polygons out; border edges and points along an open edge grow new polygons; a selection all round a polygon pushes it out; Direction, End size, Steps, Flat end ([extrude and inset](manual/extrude-and-inset.md)).
+- **Tools by number** (decision 0374): the Tool section's first row is how far the tool in use goes (Extrude and Inset Distance, Bevel Width, Groove Depth, Loop cut Position); Enter in it shows the result, Enter again or **Do it** does it as one undo step, Esc or undo lets go. Loop cut goes across the selected edge (**Which loop**), Weld onto the chosen selected point (**Onto point**, up to 64), Bridge joins what is selected; Slit and Draw curve take their points as X, Y and Z. **Do it again** stands under the last extrude or inset ([Attributes](manual/attributes.md#tools-by-number)).
 - **Pipe bends and spirals:** Extrude's Angle, Direction, Bend radius and Segments; past 360°, a spiral with Rise per turn.
 - **Inset** (I): drag towards the polygons' middle; Keep together or each on its own.
 - **Bevel** (V): edges and points; width, segments, profile, even width, skew, stop at overlaps, weld points; where a bevel ends on a flat side, the edges across that side end on it (decision 0360) ([bevel](manual/bevel.md)).

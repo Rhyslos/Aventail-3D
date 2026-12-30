@@ -93,6 +93,11 @@ impl Workbench {
                 return;
             }
         }
+        // Do it by the tool's numbers, or let go of what they show (decision
+        // 0374).
+        if self.by_number_keys(ui) {
+            return;
+        }
         self.delete_on_a_page(ui, out);
         let popup_open = egui::Popup::is_any_open(ui.ctx());
         let anything = !self.document.selection().is_empty();
@@ -256,6 +261,11 @@ impl Workbench {
                     }
                 }
                 DocRequest::RenameMaterial(id, slot, name) => self.rename_material(id, slot, &name),
+                // What is only shown isn't a step yet: Undo lets go of it.
+                DocRequest::Undo if self.shows_a_result() => {
+                    self.let_go_by_number();
+                    self.note.take()
+                }
                 DocRequest::Undo | DocRequest::Redo if self.document.is_held() => Some(
                     crate::trf!("Can't undo or redo now: {}.", scene::SceneError::Held),
                 ),

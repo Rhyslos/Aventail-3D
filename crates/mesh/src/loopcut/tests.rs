@@ -461,3 +461,27 @@ fn every_edge_of_every_shape_cuts_cleanly() {
         }
     }
 }
+
+#[test]
+fn a_loops_edges_all_cut_the_same_loop() {
+    for mesh in [cube(), plane(3, 4), cylinder(8, false)] {
+        for edge in mesh.edges().iter().copied() {
+            let ring = ring_edges(&mesh, edge);
+            assert_eq!(ring.is_empty(), ring_polygons(&mesh, edge) == 0);
+            if ring.is_empty() {
+                continue;
+            }
+            assert!(ring.contains(&edge));
+            let sorted = |edges: Vec<EdgeKey>| edges.into_iter().collect::<BTreeSet<_>>();
+            let mine = sorted(ring.clone());
+            assert_eq!(mine.len(), ring.len(), "each once");
+            for other in ring {
+                assert_eq!(sorted(ring_edges(&mesh, other)), mine);
+            }
+        }
+    }
+    // An edge that isn't there is on no loop.
+    let far = plane(9, 9);
+    let gone = *far.edges().last().unwrap();
+    assert!(ring_edges(&cube(), gone).is_empty());
+}

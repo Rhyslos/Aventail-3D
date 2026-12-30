@@ -20,6 +20,7 @@
 //! `Operation::Slit` per selected object, in its own space.
 
 use super::Workbench;
+use crate::attributes::amounts::{LineAsk, LineView};
 use crate::components::{self, ViewPointer};
 use crate::drawing::SceneDrawing;
 use crate::text::tr;
@@ -36,6 +37,8 @@ const SLIT_KEYS: u64 = 1 << 58;
 const POINT_REACH: f32 = 9.0;
 /// How near (screen points) the mouse must be to the line to add a point.
 const LINE_REACH: f32 = 6.0;
+/// Where the second point of a line by number goes, from the first.
+const STEP: Vec3 = Vec3::new(10.0, 0.0, 0.0);
 /// Shift keeps a stretch at steps of this many degrees on screen.
 const ANGLE_STEP: f32 = 15.0;
 
@@ -257,6 +260,148 @@ impl Workbench {
         session.steps = self.document.undo_steps();
     }
 
+    /// A line with no point yet, across the selected objects, seen through
+    /// `camera`. Says in the status bar what to select when nothing is.
+    fn new_slit(&mut self, drawing: Vec<(ObjectId, Mat4)>, camera: Camera) -> Option<SlitSession> {
+        if drawing.is_empty() {
+            self.note = Some(tr("Slit: select an object to cut first.").into());
+            return None;
+        }
+        self.sessions += 1;
+        Some(SlitSession {
+            key: SLIT_KEYS | self.sessions,
+            objects: drawing,
+            points: Vec::new(),
+            camera,
+            through: self.attributes.slit_through,
+            dragging: None,
+            pressed_at: None,
+            closed: false,
+            steps: self.document.undo_steps(),
+        })
+    }
+
+    /// The line's points, for the Tool section.
+    pub(super) fn slit_line(&self) -> LineView {
+        let points = self.slit_session.as_ref().map(|s| s.points.clone());
+        LineView {
+            points: points.unwrap_or_default(),
+            fixed: 0,
+        }
+    }
+
+    /// Changes the line by number (decision 0374), beginning one if there
+    /// is none. The cut goes the way the view looks now, as after a click.
+    pub(super) fn change_slit(&mut self, ask: LineAsk) {
+        let camera = *self.viewport.camera();
+        let mut session = match self.slit_session.take() {
+            Some(session) => session,
+            None => {
+                let scene = self.document.scene();
+                let shown = self.document.selection().into_iter();
+                let shown =
+                    shown.filter(|id| scene.is_shown(*id) && scene.evaluated(*id).is_some());
+                let objects: Vec<(ObjectId, Mat4)> = shown
+                    .map(|id| (id, scene.shape_matrix(id)))
+                    .filter(|(_, world)| world.is_finite())
+                    .collect();
+                let Some(session) = self.new_slit(objects, camera) else {
+                    return;
+                };
+                session
+            }
+        };
+        let chosen = match ask {
+            LineAsk::AlongTheSelection => {
+                let places = self.along_the_selection();
+                if places.len() < 2 {
+                    self.note = Some(
+                        tr(
+                            "Slit: select two or more points, edges or polygons for the line to \
+                             go through, or add its points one at a time.",
+                        )
+                        .into(),
+                    );
+                    return;
+                }
+                session.points = places;
+                session.points.len() - 1
+            }
+            LineAsk::Add(after) => {
+                if session.points.len() + 1 >= mesh::slit::MAX_LINE_POINTS {
+                    self.note = Some(crate::trf!(
+                        "Slit: a line can have at most {} points.",
+                        mesh::slit::MAX_LINE_POINTS - 1
+                    ));
+                    self.slit_session = Some(session);
+                    return;
+                }
+                let next = super::by_number::next_place(&session.points, after, STEP);
+                match next {
+                    Some(place) => {
+                        session.points.insert(after + 1, place);
+                        after + 1
+                    }
+                    None => {
+                        let selected = self.along_the_selection().first().copied();
+                        let objects = session.objects.iter().map(|(id, _)| *id);
+                        let middle = self.document.scene().bounds_of(objects);
+                        let middle = middle.map_or(Vec3::ZERO, |b| b.centre());
+                        session.points.push(selected.unwrap_or(middle));
+                        0
+                    }
+                }
+            }
+            LineAsk::Move(at, to) => {
+                if let Some(point) = session.points.get_mut(at) {
+                    *point = to;
+                }
+                at
+            }
+            LineAsk::TakeOut(at) => {
+                if at < session.points.len() {
+                    session.points.remove(at);
+                }
+                at.min(session.points.len().saturating_sub(1))
+            }
+            LineAsk::Close => {
+                session.closed = session.points.len() >= 3;
+                0
+            }
+        };
+        session.camera = camera;
+        self.note = Some(crate::trf!(
+            "Slit: point {} of {}. It cuts what lies under the line as you see it now; Enter \
+             finishes, Esc cancels.",
+            chosen + 1,
+            session.points.len()
+        ));
+        self.record_slit(&mut session);
+        self.attributes.by_number.point = chosen as u32 + 1;
+        let closed = session.closed;
+        self.slit_session = Some(session);
+        if closed {
+            self.finish_slit();
+        }
+    }
+
+    /// Do it, with Slit in use: finishes the line, or, with none begun,
+    /// cuts along what is selected.
+    pub(super) fn do_slit(&mut self) {
+        if self.slit_session.is_none() {
+            self.change_slit(LineAsk::AlongTheSelection);
+        }
+        match self.slit_session.as_ref().map(|s| s.points.len()) {
+            None => {}
+            Some(0 | 1) => {
+                self.note = Some(
+                    tr("Slit: a line needs two points. Add another, or Esc cancels it.").into(),
+                );
+            }
+            Some(_) => self.finish_slit(),
+        }
+    }
+
     /// Finishes the line being drawn, keeping its cut.
     pub(super) fn finish_slit(&mut self) {
         if let Some(session) = self.slit_session.take() {
@@ -421,22 +566,10 @@ impl Workbench {
                     .filter(|i| i.selected && i.transform.is_finite())
                     .map(|i| (i.id, i.transform))
                     .collect();
-                if objects.is_empty() {
-                    self.note = Some(tr("Slit: select an object to cut first.").into());
+                let Some(session) = self.new_slit(objects, pointer.camera) else {
                     return;
-                }
-                self.sessions += 1;
-                SlitSession {
-                    key: SLIT_KEYS | self.sessions,
-                    objects,
-                    points: Vec::new(),
-                    camera: pointer.camera,
-                    through: self.attributes.slit_through,
-                    dragging: None,
-                    pressed_at: None,
-                    closed: false,
-                    steps: self.document.undo_steps(),
-                }
+                };
+                session
             }
         };
         let screen: Vec<Option<Vec2>> = session

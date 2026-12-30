@@ -30,6 +30,16 @@ To push polygons out or make frames, use [Extrude and inset](extrude-and-inset.m
 1. Press **1** for the Points mode and select the corner points.
 2. Press **V** and drag away from them. Each point is replaced by a flat polygon cutting the corner off, as far along each edge as the width.
 
+### Without a drag: by number
+
+1. Select the edges (**2**) or points (**1**) and press **V**.
+2. In the Attributes panel, type the **Width** and press **Enter**. The view shows the bevel, but nothing is done yet. Segments, Profile and the other rows change what is shown.
+3. Press **Enter** once more, or **Do it**. It is the same bevel a drag that wide makes, as one undo step. **Esc** lets go of it instead.
+
+![A bevel shown before it is done: every edge of a cube cut away 0.15 m wide. In the Attributes panel the Width is being typed, with Do it lit beside it.](../screenshots/2026-12-30-bevel-by-number.png)
+
+A width can't be below 0; the status bar says so and keeps the old number. [Tools by number](attributes.md#tools-by-number) tells how to reach the field with the keyboard alone.
+
 ### Segments and profile
 
 Before you drag, the top of the **Attributes panel** shows the tool's **Segments** and **Profile** for the next bevel. After a bevel, the same settings and its **Width** show under **Last edit**, and changing them reshapes the bevel you just made. This works until you make another edit on top.
@@ -119,6 +129,7 @@ On an object stretched in the Model mode (scaled more along one axis than anothe
 | More or fewer segments | `Ctrl` + wheel up / down |
 | Cancel the drag | `Esc` or a right-click |
 | Back to selecting | `Q` |
+| Do it, by the typed Width | `Enter` |
 
 ## Tips and common problems
 

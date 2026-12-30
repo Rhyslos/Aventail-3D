@@ -243,6 +243,7 @@ impl AttributesPanel {
         // Its own id scope: its Width field mustn't share ids with the
         // shape's Width below.
         ui.push_id("last_edit", |ui| {
+            self.take_the_keyboard(ui);
             super::SettingsTable("attributes_last_edit").show(ui, |ui| {
                 if let Some(mut cuts) = edited.cuts {
                     let touched = cuts_row(ui, &mut cuts);

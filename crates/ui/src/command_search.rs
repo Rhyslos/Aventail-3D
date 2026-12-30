@@ -85,6 +85,10 @@ pub(crate) enum MenuAction {
     ReportProblem,
     /// The keyboard into the bar that stays (decision 0368).
     GoToMessage,
+    /// The tool in use, by its numbers (decision 0374).
+    DoIt,
+    /// The keyboard into the tool's first number.
+    TypeAmount,
     Undo,
     Redo,
     SelectAll,
@@ -202,7 +206,7 @@ pub(crate) enum MenuAction {
 pub(crate) const FIND_MATERIAL_BOX_LABEL: &str = crate::text!("Find a box in the graph…");
 
 impl MenuAction {
-    pub(crate) const ALL: [MenuAction; 115] = [
+    pub(crate) const ALL: [MenuAction; 117] = [
         Self::New,
         Self::Open,
         Self::Save,
@@ -217,6 +221,8 @@ impl MenuAction {
         Self::Glossary,
         Self::ReportProblem,
         Self::GoToMessage,
+        Self::DoIt,
+        Self::TypeAmount,
         Self::Undo,
         Self::Redo,
         Self::SelectAll,
@@ -385,6 +391,16 @@ impl MenuAction {
                 tr(
                     "With the keyboard, to the buttons of a message that stays: a save that failed, a damaged project",
                 ),
+            ),
+            Self::DoIt => (
+                tr(crate::attributes::amounts::DO_IT),
+                tr("Tool in use"),
+                tr("What the tool in use is set to, by its numbers in Attributes, without a drag"),
+            ),
+            Self::TypeAmount => (
+                tr("Type the tool's amount"),
+                tr("Tool in use"),
+                tr("The keyboard into the first number of the tool in use, in Attributes"),
             ),
             Self::Undo => (tr("Undo"), tr("Edit"), tr("Take back the last step")),
             Self::Redo => (tr("Redo"), tr("Edit"), tr("Do again what was taken back")),
@@ -904,6 +920,8 @@ impl MenuAction {
             Self::SelectNothing => tr("select nothing none clear"),
             Self::InvertSelection => tr("other"),
             Self::Undo => tr("back"),
+            Self::DoIt => tr("apply confirm carry out"),
+            Self::TypeAmount => tr("number distance width depth position keyboard field"),
             Self::ShowHardEdges => tr("sharp smoothing"),
             Self::Settings => tr(
                 "all settings preferences options layouts tabs autosave backup language keyboard",

@@ -129,6 +129,17 @@ Right after an extrude or inset, the **Attributes panel** shows it at the top, u
 
 This works until you make another edit on top. After that, the extrude is fixed in place, like any other edit.
 
+### Without a drag: by number
+
+You can do all of this without holding the mouse, and exactly as far as you want.
+
+1. Select what to work on and press **D** or **I**.
+2. In the Attributes panel, under the tool's name, type the **Distance** and press **Enter**. The view shows the result, but nothing is done yet. (Below 0 an extrude goes inward. An inset only goes inward, from 0 up.)
+3. Change the numbers until it looks right. Then press **Enter** once more, or press **Do it**. It is the same extrude or inset a drag that far makes, as one undo step.
+4. **Esc** instead lets go: the shape, the undo steps and the number are as they were.
+
+If the number is already right, **D** and **Enter** are enough. Afterwards **Do it again** adds another of the same size. So does **Enter**, unless the keyboard is in a number: there it only takes the number, and **Esc** lets go of the field first. A drag leaves its distance in the field too. [Tools by number](attributes.md#tools-by-number) tells how to reach the field with the keyboard alone.
+
 ### On a stretched object
 
 An object can be stretched in the Model mode: scaled more along one axis than another, such as a cylinder made twice as tall with its height box ([stretched objects](concepts.md#objects-and-scenes)). Extrudes, insets and bends on it are measured **as you see it**: an inset leaves an even border all round, "Straight out" goes straight out from the surface you see, and a bend keeps a pipe round. Without this, the stretch would be added on top of the edit afterwards: a border twice as wide along the stretched side, a pipe that widens as it turns.
@@ -169,6 +180,7 @@ Each edit remembers how the object was stretched when you made it, or when you l
 | Steps (or, with a bend, its segments) | `Ctrl` + wheel (while Extrude is in use) |
 | Cancel the drag | `Esc` or a right-click |
 | Back to selecting | `Q` |
+| Do it, by the typed Distance | `Enter` |
 
 ## Tips and common problems
 

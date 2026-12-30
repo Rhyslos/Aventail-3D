@@ -82,6 +82,7 @@ Keys can't be changed yet; custom keys are planned.
 | See a key's jobs | Point at it on the drawing |
 | Keep a key's jobs shown | Click it on the drawing (again to let go) |
 | Find any command by name, with its key | `Space` ([Command search](command-search.md)) |
+| Do what the tool in use is set to, without a drag; let go of what it shows | `Enter`; `Esc` ([Tools by number](attributes.md#tools-by-number)) |
 | Find a box to add, on the material graph's canvas | `Space` with the mouse over the canvas ([Material graphs](material-graphs.md)) |
 | Come back out of your own box on the material graph's canvas | `Tab` ([Material graphs](material-graphs.md#your-own-boxes)) |
 | On the material graph's canvas: remove the selected [reroute dot](concepts.md#reroute-dot) | `Delete` ([Material graphs](material-graphs.md#reroute-dots)); click a wire to add one, drag it to move it |

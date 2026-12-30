@@ -29,6 +29,16 @@ With one cut, hold **Ctrl** while you point at the edge: the loop jumps between 
 
 Before you cut, hold **Ctrl** and turn the **mouse wheel**: up for more cuts, down for fewer. The loops shown follow at once. You can also type the number in **Cuts** at the top of the **Attributes panel**. Several cuts are spread evenly across the polygons (two cuts at a third and two thirds), and dragging slides them together.
 
+### Without the mouse: by number
+
+1. Select an edge the cut should go across (in the Edges mode). In the Points mode, select the two points at its ends; in the Polygons mode, a polygon beside it.
+2. Press **F**.
+3. In the Attributes panel, type the **Position** and press **Enter**: 50% is the middle of the edge. The view shows the cut, but nothing is done yet.
+4. If the selection lies on more than one loop, **Which loop** steps through them. A polygon always has two, one each way.
+5. Press **Enter** once more, or **Do it**. It is the same cut as a click there. **Esc** lets go of it instead.
+
+**F** and **Enter** alone cut the selected edge where the last cut was, at first in the middle. With several **Cuts**, Position slides them all together. [Tools by number](attributes.md#tools-by-number) tells how to reach the field with the keyboard alone.
+
 ### Change it afterwards
 
 After a cut, the Attributes panel shows it under **Last edit**, with its **Cuts** and **Position**. Change either and the cut you just made follows; **Ctrl + wheel** changes its Cuts too, one undo step per notch. This works until you make another edit on top. Changing Cuts there also sets it for your next cut.
@@ -72,6 +82,7 @@ Every edge the loop crosses is cut at the same share of its length, measured fro
 | Finer steps | Hold `Shift` while dragging |
 | Cancel the drag | `Esc` or a right-click |
 | Back to selecting | `Q` |
+| Cut across the selected edge, by the typed Position | `Enter` |
 
 `F` used to frame the selection: that is **`Z`** now. The axis locks moved to **Shift + X / Y / Z**.
 

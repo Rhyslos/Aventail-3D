@@ -163,6 +163,7 @@ A base colour, dirt in the cavities, worn edges, dust on what faces up, and a la
 A base colour, light and shade, highlights along the edges, and a layer to paint on: a start for stylised, hand-painted textures
 A bent extrude goes out its own way: set the bend's Angle to 0 for these.
 A bent polygon with many corners shades unevenly across its triangles, and the bake shows it. Select them and cut them up with Connect (A) or Slit (X).
+A bevel's width can't be below 0.
 A bigger voxel size makes fewer polygons. Esc: don't remesh
 A box
 A box can have up to {} sliders; {} are chosen. Untick some.
@@ -189,6 +190,7 @@ A curve climbing 1 m in three turns, like a spring
 A curve has no edges or polygons of its own: press 1 to edit its points, or Bake into shape (Ctrl + E) to edit its solid as a mesh.
 A curve needs three points to be closed
 A curve's shape comes from its points and settings, so it has no edit layers: Bake into shape (Ctrl + E) to edit it as a mesh.
+A cut sits between 0% and 100% of the edge.
 A cutter is drawn as an outline and left out of exports: the shape it cuts carries the result. Hidden, it still cuts.
 A cylinder with round ends, 1 m tall
 A dark grey behind, with a softer light: how the material reads against a dark scene
@@ -276,6 +278,7 @@ A piece of pipe bent through 90°, lying on the ground
 A piece's own grain setting (UV → Pieces → Packing for the selection) wins.
 A pipe 1 m across and 1 m tall
 A plain mesh: it has no settings, so its shape changes only by editing its points, edges and polygons (press 1, 2 or 3).
+A point can be {} from the middle of the world at most.
 A point no polygon uses goes into the file for nothing and can confuse the baker. Fix deletes them.
 A polygon an edit changed counts as broken when it is stretched this many times more one way than the other (3× standard). Lower mends more.
 A polygon an edit changed counts as broken when it is stretched this many times more one way than the other. Lower mends more.
@@ -393,6 +396,7 @@ Add a picture of your own (PNG, JPEG, TGA or BMP) as an alpha: its light parts w
 Add a picture of your own (PNG, JPEG, TGA or BMP): its light parts lay paint, its dark and see-through parts none. It's kept for every project, and is on Sculpt mode's Alphas tab too
 Add a picture…
 Add a point
+Add a point after the one chosen, to be given its place by number
 Add a point to a curve, keeping its shape
 Add a reroute dot
 Add a reroute dot to a wire / move it
@@ -507,6 +511,7 @@ Along Y
 Along Z
 Along normals
 Along the normals
+Along the selection
 Along the shape's normals
 Along {}
 Alpha
@@ -536,6 +541,7 @@ An STL file doesn't say what its numbers mean, and slicers read them as millimet
 An STL file's units
 An alpha is a greyscale picture the brush stamps or drags: white works fully, black not at all. Pick one, then stroke, or choose Drag a stamp in the brush bar
 An empty object to hold and organise other objects
+An inset only goes inward: its distance can't be below 0.
 An installed copy looks for a new version when it starts and every few hours, downloads it while you work, and asks before it restarts. Off, the app never looks: download new versions from the project's Releases page instead.
 An instance shows its original's shape and edits: select the original to see its layers.
 An instance shows its original's shape, modifiers and all: select the original, or bake the instance into a shape first
@@ -729,9 +735,10 @@ Bevel
 Bevel the edges whose two polygons meet more sharply than this: 30° takes a box's edges but not the gentle steps round a cylinder
 Bevel the shape's sharp edges (or its hard or marked ones) and keep the bevel live: it follows the shape as you model. Best before Subdivide and Weighted normals.
 Bevel weight
+Bevel width
 Bevel works on edges or points: press 2 for the Edges mode (or 1 for Points) and select some.
 Bevel works on edges or points: press 2 for the Edges mode, or 1 for Points
-Bevel: drag away from the selected edges (or points) to cut them away; back towards them to narrow it. Segments and Profile are in the Attributes panel. Shift for fine steps; Esc or a right click cancels the drag.
+Bevel: drag away from the selected edges (or points) to cut them away; back towards them to narrow it. Segments and Profile are in the Attributes panel. Shift for fine steps; Esc or a right click cancels the drag. Or type the Width there and press Enter.
 Big shapes
 Bigger buttons, each with a picture and a name; the layout in use is filled with the accent colour (the standard)
 Billowy
@@ -790,8 +797,9 @@ Bridge 2 polygons
 Bridge joins open edges: edges with a polygon on one side only.
 Bridge segments
 Bridge works on edges or polygons: press 2 for the Edges mode, or 3 for Polygons
-Bridge: drag from one open edge to another to join them. With two open borders (or two polygons) selected, C bridges them at once.
+Bridge: drag from one open edge to another to join them. With two open borders (or two polygons) selected, C or Enter bridges them at once.
 Bridge: press on an open edge of a selected object and drag to another.
+Bridge: select two open edges or two open borders (press 2 for the Edges mode), or two polygons (3), then Do it.
 Brighten ridges and darken creases on the surfaces, so edges and the shape's form read clearly at a glance. Only how it looks: nothing about the shape changes.
 Brighten ridges and darken creases, so the form reads: on or off
 Brightens a colour (or a material's colour) and strengthens a height, then lets them go again, over and over: glowing embers, a beating heart, a blinking light. The strength goes from Lowest to Highest and back Rate times a second: smoothly, sharply (a quick flash that fades), or in steps. 1 leaves it as it is, 2 doubles it. With nothing plugged in it gives the strength as a flat grey, to drive other boxes. It moves in the preview while the player plays; exports bake the moment chosen there.
@@ -1094,11 +1102,11 @@ Click an edit to open it in the Attributes panel. Right-click a layer or an edit
 Click an object to choose what you paint; nothing is painted
 Click corner after corner; click the first again, or press Enter, to close it
 Click for a corner, drag for a curve; click the first point to close.
-Click for a sharp point, press and drag for a smooth bend. Enter or a right click finishes, Esc cancels, Backspace takes the last point back; click the first point to close the curve. Its sweep or lathe is set once it is made.
+Click for a sharp point, press and drag for a smooth bend, or add points and give their places by number. Enter or a right click finishes, Esc cancels, Backspace takes the last point back; click the first point to close the curve. Its sweep or lathe is set once it is made.
 Click its picture
 Click one to give the chosen layer that smart mask.
 Click one to lay it over the object, above the chosen layer.
-Click or drag points over the shape. Enter finishes the line, Esc cancels it; click the first point to close it into a loop.
+Click or drag points over the shape, or give their places by number: it cuts what lies under the line as you see it now. Enter finishes the line, Esc cancels it; click the first point to close it into a loop.
 Click or press Shift+{} to lock it, so moving, rotating and scaling leave {} alone.
 Click points, or drag a box round them; Ctrl adds, Shift takes away
 Click polygons to fill them with the colour: one at a time, their UV piece or their whole material
@@ -1136,6 +1144,7 @@ Close the app
 Close the app and lose the changes in every project
 Close the box search or a note; cancel a drag
 Close the gap between the two sides along open borders (a plane's edges, a cup's lip) with a strip of polygons, so the result is a closed solid
+Close the line
 Close the open holes touching the selection with a polygon each; with nothing selected, every hole
 Close the script
 Close the script (it's saved)
@@ -1329,6 +1338,7 @@ Couldn't save the pack {}: {}.
 Couldn't save the preset {}: {}.
 Couldn't save: {}.
 Couldn't sculpt: {}.
+Couldn't show that.
 Couldn't show them: {}.
 Couldn't size to the kit grid: {}.
 Couldn't snap: {}.
@@ -1555,6 +1565,9 @@ Distance
 Dither
 Divisions {}
 Do again what was taken back
+Do it
+Do it again
+Do it: the tool in use, by its numbers in the Attributes panel
 Do the last undone change again
 Does
 Dome
@@ -1592,17 +1605,17 @@ Downloading build {}… {}%
 Draft
 Drag
 Drag a box
-Drag a point (or a polygon, in the Polygons mode) onto a point; a selected one brings the whole selection.
+Drag a point (or a polygon, in the Polygons mode) onto a point; a selected one brings the whole selection. Or select the points, choose which one the others melt into, and Do it.
 Drag a stamp
-Drag anywhere in the viewport. Hold Shift for fine steps.
-Drag anywhere in the viewport. Hold Shift for fine steps. Edges grow a flat strip, so the shape and bend rows are for extruding polygons.
-Drag away from the selected edges or points to widen. Hold Shift for fine steps.
+Drag away from the selected edges or points to widen, or type the Width. Hold Shift for fine steps.
 Drag from a box's dot to another box's dot
 Drag from a dot and let go on empty canvas
 Drag from corner to corner: planks, panels, bands
 Drag from corner to corner: rivets, badges, rings
-Drag from one open edge to another. With two borders or two polygons selected, C bridges them at once.
-Drag into the surface for a groove, out of it for a ridge. Hold Shift for fine steps.
+Drag from one open edge to another. Two open edges, two borders or two polygons selected are bridged at once with Do it.
+Drag in the view, or type the Distance. Shift: fine steps.
+Drag in the view, or type the Distance. Shift: fine steps. Edges grow a flat strip, so the shape and bend rows are for extruding polygons.
+Drag into the surface for a groove, out of it for a ridge, or type the Depth. Hold Shift for fine steps.
 Drag it in the Objects panel to change the order; right-click it there to duplicate it, bake it into the shape or remove it. Delete removes it.
 Drag its end away from the dot
 Drag its row
@@ -1639,9 +1652,10 @@ Draw curve: a curve needs two points; nothing was made.
 Draw curve: a sharp point / a smooth bend
 Draw curve: carry a selected curve on from an end
 Draw curve: carrying the curve on from this end. Click to add points; Enter or a right click finishes, Esc cancels.
-Draw curve: click to place a sharp point, press and drag to pull out handles for a smooth bend. Enter or a right click finishes, Esc cancels, Backspace takes the last point back; clicking the first point closes the curve.
+Draw curve: click to place a sharp point, press and drag to pull out handles for a smooth bend. Enter or a right click finishes, Esc cancels, Backspace takes the last point back; clicking the first point closes the curve. The points' places can be typed in the Attributes panel.
 Draw curve: finish / close the curve
 Draw curve: no points were added.
+Draw curve: point {} of {}. Enter finishes, Esc cancels.
 Draw curve: this view looks along the curve's plane; draw in another view.
 Draw curve: {} {point|points}.
 Draw curve: {} {point|points}. Drag for a smooth bend; Enter or a right click finishes, Esc cancels, Backspace takes the last point back.
@@ -1880,10 +1894,11 @@ Exposure
 Extra room between a spiral's loops: how much further each full turn climbs along the spiral's middle. Past one turn the loops already clear each other, so 0 leaves them just apart; under one turn it tilts the bend into a ramp. Needs a bend radius.
 Extrude
 Extrude direction
+Extrude distance
 Extrude steps
 Extrude works on polygons or edges: press 3 for the Polygons mode, or 2 for Edges
 Extrude works on polygons, edges or points: press 3 for the Polygons mode (2 for Edges, 1 for Points) and select some.
-Extrude: drag anywhere in the viewport, the way the selected polygons (or open border edges) should go. Shift for fine steps; Esc or a right click cancels the drag.
+Extrude: drag anywhere in the viewport, the way the selected polygons (or open border edges) should go. Shift for fine steps; Esc or a right click cancels the drag. Or type the Distance in the Attributes panel and press Enter.
 Extrude: edges grow a flat strip, with no steps to change. Steps shape polygons: press 3 for the Polygons mode.
 Extrude: select the points all the way round a polygon (a cap's rim) to push it out, or two or more points next to each other along an open edge (the edge of a plane, or a hole) to grow new polygons from it.
 Fabric
@@ -2172,10 +2187,11 @@ Grime in the creases and over the lower part of the object, as if splashed up fr
 Grime washed down by rain in long, thin streaks below where water gathers: under window sills, rivets, rusty bolts. Plug a whole material into Material; the streaks start at spots of their own, or where the shape in Start from is white (Rust's Rust output gives rust streaks). In the painter they run down the model's sides (Runs: Down the model); in the Material mode, and with Runs at Down the texture, they run down the texture. Streaks gives where they are; a shape in Only where keeps them there.
 Groove
 Groove along
+Groove depth
 Groove width
 Groove works on edges: press 2 for the Edges mode
 Groove works on edges: press 2 for the Edges mode and select some.
-Groove: drag into the surface to cut a groove along the selected edges, or out of it for a ridge. Esc or a right click cancels the drag.
+Groove: drag into the surface to cut a groove along the selected edges, or out of it for a ridge. Esc or a right click cancels the drag. Or type the Depth in the Attributes panel and press Enter.
 Ground
 Group
 Group a paint layer
@@ -2355,6 +2371,8 @@ How far in from the edges it is worn: 0 is none.
 How far in from the outline the edge reaches, in centimetres.
 How far in from the outline the shape rises to its full height, in centimetres: more makes it rounder.
 How far it bends: 90° for a corner, 360° for a whole ring
+How far it goes out; below 0 it goes in
+How far it goes: below 0 a groove into the surface, above 0 a ridge out of it
 How far it moves down, as a share of the texture.
 How far it moves right, as a share of the texture.
 How far it turns, clockwise.
@@ -2369,7 +2387,9 @@ How far round the colour wheel every colour turns, in degrees.
 How far round the edges the stroke reaches: 0 only the edges facing the light straight on, 1 every edge.
 How far round the ring goes: 360° is a whole turn, shared out evenly; less makes a fan with copies at both ends. Below 0 it turns the other way
 How far the bevel reaches into each polygon (in the object's own size). Change it and the shape follows.
+How far the bevel reaches into the polygons beside the edges or points
 How far the bevel reaches into the polygons on each side of an edge. Marked edges get their Bevel weight's share of it.
+How far the border goes in from the polygons' edges
 How far the cross-section turns round the curve from start to end (whole turns on a closed curve)
 How far the dirt spreads out of the crevices: 0 is none.
 How far the extrude turns before going on straight: 0° is straight, 90° a corner. The pipe keeps its full width through the turn. With a bend radius it can go past 360° into a spiral (up to 3600°, ten turns): each loop climbs just clear of the one before.
@@ -2725,9 +2745,10 @@ Inner radius
 Inputs
 Ins
 Inset
+Inset distance
 Inset works on polygons: press 3 for the Polygons mode
 Inset works on polygons: press 3 for the Polygons mode and select some.
-Inset: drag towards the middle of the selected polygons, anywhere in the viewport, to shrink them inward; away from it grows them back. Shift for fine steps; Esc or a right click cancels the drag.
+Inset: drag towards the middle of the selected polygons, anywhere in the viewport, to shrink them inward; away from it grows them back. Shift for fine steps; Esc or a right click cancels the drag. Or type the Distance in the Attributes panel and press Enter.
 Inside
 Inside your own box: changes here change every box of it.
 Inside {}, the box giving {} couldn't run.
@@ -2772,16 +2793,19 @@ It asks to:
 It asks to: {}. You're asked to allow that when it first runs.
 It bends no shapes now: select shapes and use Add lattice for a new cage.
 It bends round edges and curves like a sticker, as far as the surface goes on without a gap
+It changes nothing on what is selected.
 It doesn't use the model: the same material everywhere, laid on at its real-world size times its Tiling. A From the model box in the graph (Curvature, Occlusion…) makes it follow the model's edges and crevices.
 It has a mistake, so it has no commands until it's mended: {}
 It has no height to change
 It has no width to change
 It has unwrap settings of its own (UV → Pieces → Piece settings), used instead of the app's.
 It is already symmetrical.
+It is at
 It is at the bottom already
 It is at the top already
 It is in as many groups as a layer can be
 It is standard already
+It is still {}.
 It is the only layer, so it stays. Its eye hides it
 It lays roughness and metal, so it needs the realism channels: tick Realism channels, further down in ··· under the layers, first
 It lies mirrored (purple): UV → Turn and flip → Flip left to right turns it back.
@@ -2803,6 +2827,7 @@ Its outline
 Its output has no picture yet: wait for the pictures, or fix what can't run.
 Its own texel density
 Its pivot
+Its place in the world
 Its place: where it was laid out, moved by hand, or where Pack put it (biggest pieces first, from the bottom left).
 Its real-world size (how many centimetres the square shows across) is set on Material out, which Make into material adds.
 Its size: {} px/m, the texel density aimed for (Texture menu). Unwrap sizes pieces to it.
@@ -2816,6 +2841,7 @@ Join objects
 Join pairs of triangles into four-sided polygons once, the squarest first: the selected polygons in the Polygons mode, whole shapes in the Model mode. Change its settings under Last edit.
 Join pairs of triangles into four-sided polygons, the squarest first, so a triangulated shape is easy to loop cut and smooth again. UV seams, hard edges and material borders stay.
 Join pairs of triangles lying flat together into four-sided polygons. Off, the result is all triangles.
+Join the last point to the first, and finish
 Join the selected edges where the texture is cut: the smaller piece is moved, turned and sized to meet the other, and the seam goes. C over the UV Editor.
 Join the selected points or edges with a new edge across their polygon
 Join the selected shapes into the first of them, as one plain mesh, each part staying where it was
@@ -3009,6 +3035,7 @@ Length varies
 Less
 Less stretch
 Let go of the drag (or press Esc) first, then Tab.
+Let go of what a tool's numbers show, before it is done
 Let go on another one of the same object to join them.
 Let go over any spot, in any program, to take its colour. Esc: no colour.
 Let go, then pick one of these:
@@ -3138,7 +3165,8 @@ Loop cut
 Loop cut ({} {cut|cuts})
 Loop cut works in the Points, Edges or Polygons mode: press 1, 2 or 3
 Loop cut: point at an edge of a selected object, across four-sided polygons.
-Loop cut: point at an edge to see the new loop, click to cut it, or press and drag along the edge to slide it into place. Cuts is in the Attributes panel. Esc or a right click cancels a drag.
+Loop cut: point at an edge to see the new loop, click to cut it, or press and drag along the edge to slide it into place. Cuts is in the Attributes panel. Esc or a right click cancels a drag. Or select an edge and press Enter.
+Loop cut: select an edge (or two points, or a polygon) for the cut to go across, beside a four-sided polygon.
 Loop length
 Loops
 Loose
@@ -3801,6 +3829,7 @@ Only {} is shown
 Only {} is shown. The other layers are as they were, and exports still have them.
 Only {} of {} is shown
 Onto
+Onto point
 Opacity
 Open
 Open ({})
@@ -4130,11 +4159,15 @@ Player view
 Plugs
 Plugs of {}
 Plum
+Point
+Point X
+Point Y
+Point Z
 Point added: the curve keeps its shape. Drag it to reshape the curve; Delete takes it away again.
 Point at a key to see what it does. Click a key to keep it shown.
 Point at a seam or a piece to see why it's there and how to change it
 Point at a shape (or a UV piece) and press P to take its colour.
-Point at an edge to see the loop; click to cut, or drag along the edge to slide it.
+Point at an edge to see the loop; click to cut, or drag along the edge to slide it. Or select an edge, and Do it cuts across that one.
 Point at one for why and what to do. Show picks where it is; Fix mends it as one step Ctrl + Z can take back.
 Point at one for why. Select shows where it is; Fix mends it as one step Ctrl + Z can take back.
 Point at the model where the line should end.
@@ -4915,6 +4948,7 @@ Shown slower: more than 3 flashes a second can cause seizures in some people, so
 Shown slower: this flashes more than 3 times a second, which can cause seizures in some people. Your numbers stay, and the game gets them.
 Shown uncut: {}. Booleans need closed solids.
 Shown under the paint
+Shown, not done yet: Enter or Do it does it, Esc lets go.
 Shows only where it is darker than what's under it
 Shows only where it is lighter than what's under it
 Shows the shape of: {}
@@ -4971,9 +5005,13 @@ Slit closed: the loop is cut in. Ctrl + Z takes it back.
 Slit finished. Ctrl + Z takes it back.
 Slit through
 Slit works in the Points, Edges or Polygons mode: press 1, 2 or 3
-Slit: click points over the shape to cut along them. Drag a point to move it, Ctrl + click to remove it. Enter finishes, Esc cancels, and clicking the first point closes the line into a loop.
+Slit: a line can have at most {} points.
+Slit: a line needs two points. Add another, or Esc cancels it.
+Slit: click points over the shape to cut along them. Drag a point to move it, Ctrl + click to remove it. Enter finishes, Esc cancels, and clicking the first point closes the line into a loop. The points' places can be typed in the Attributes panel.
 Slit: nothing was cut.
+Slit: point {} of {}. It cuts what lies under the line as you see it now; Enter finishes, Esc cancels.
 Slit: select an object to cut first.
+Slit: select two or more points, edges or polygons for the line to go through, or add its points one at a time.
 Slope blur
 Sloped
 Small tabs
@@ -5113,6 +5151,7 @@ Standard: {}
 Star
 Star depth
 Start a hand-painted layout
+Start a line with a point on each selected point, or in the middle of each selected edge or polygon, from one end to the other
 Start a material graph: boxes joined by wires that make a seamless material
 Start a new project in a new tab
 Start a new, empty project
@@ -5331,6 +5370,8 @@ Tabs sleep
 Tags:
 Take a new picture of your own box
 Take a picture off an Image box
+Take a tool such as Extrude or Bevel first
+Take a tool with an amount, such as Extrude or Bevel, first
 Take all the paint off this box (undo brings it back)
 Take away the polygons at the selection's rim in the texture
 Take away the selection's outer rim
@@ -5363,6 +5404,7 @@ Take paint away from what is clicked instead of filling it
 Take paint away in the shape instead of laying it
 Take paint off the chosen layer
 Take points, edges or polygons away
+Take the chosen point out of the line
 Take the graph back from {}
 Take the graph out of the project (undo brings it back)
 Take the group's layers out of it and remove the group
@@ -5541,6 +5583,7 @@ The dust's colour: pale grey, or sandy for a desert.
 The edge's shape: a rounded curve, a straight slope, or steps.
 The edges have different values ({}): a new value gives them all the same.
 The edits you make now go into this layer: the top layer that is switched on
+The end of the curve that is carried on: it stays where it is.
 The export check above says why
 The export didn't go ahead: {} stopped it ({}).
 The export into the game project didn't go ahead: {} stopped it ({}).
@@ -5586,6 +5629,7 @@ The high-detail object whose bumps and bevels the normal and height maps take. P
 The high-detail shape's bumps and bevels as a tangent-space normal map, lit on the low shape in a game as if they were there
 The highest point of the box around it along each axis (its right, front or top)
 The key light, from the front, above and left: shapes show their form.
+The keyboard into the first number of the tool in use, in Attributes
 The kit grid modular pieces fit on, and its helpers
 The language the console line is written in
 The largest random size a copy gets
@@ -5633,6 +5677,7 @@ The model was made anew since: none of its polygons are left.
 The model's edges and creases. Curvature is light on outer edges, dark in creases and middle grey where the surface is flat; Edges and Creases give each on its own, white where they are. Use Edges to lighten or wear the edges, Creases to fill them with dirt or moss. In the Material mode it shows a stand-in of rounded bumps; in the painter it follows the model.
 The moment to bake must be from 0 to {} seconds.
 The most a polygon may be stretched or off in size.
+The most a tool can go is {}.
 The most any polygon of the piece may be off once laid flat: stretched this many times more one way than the other, or this many times bigger or smaller than the rest. 1.5× is strict; 2× (red in the Stretch view) is loose.
 The most parts it is split into. More follow its dents more closely; fewer are cheaper for the game
 The name shown in the Objects panel
@@ -5730,6 +5775,7 @@ The select tool in use
 The selected boxes become one box. Wires coming in become its inputs, wires going out its outputs; tick the settings to show on it as sliders.
 The selected boxes have no settings.
 The selected curves already make a {}.
+The selected edges lie on more than one loop: the one that is cut
 The selected object has no UVs: unwrap it first.
 The selected objects have no UVs: UV → Lay out → Unwrap makes some.
 The selected objects' UV edges as a {} × {} picture, to paint over in another program
@@ -5969,6 +6015,7 @@ Took out the paint of {}. Ctrl + Z brings it back.
 Took the alpha {} out of your alphas.
 Took the picture {} out of your own. These brushes paint round without it: {}.
 Took {} out of your library.
+Tool in use
 Tool menu
 Tool menu's look
 Tool menu: 
@@ -6082,6 +6129,7 @@ Type a name no other set has
 Type a new name for the layer
 Type a path first.
 Type the file's name too.
+Type the tool's amount
 UDIM tiles across
 UK (QWERTY)
 US (QWERTY)
@@ -6281,11 +6329,13 @@ Weld the points where copies touch into one, so open copies (a fence, a pipe) jo
 Weld works on points or polygons: press 1 for the Points mode or 3 for Polygons.
 Weld works on points: press 1 for the Points mode
 Weld {} {point|points} by distance
-Weld: drag a point (or, in the Polygons mode, a polygon) onto a point to melt it there (the whole selection, if you drag a selected one). M welds the selection at its middle.
+Weld: drag a point (or, in the Polygons mode, a polygon) onto a point to melt it there (the whole selection, if you drag a selected one). Or select points, choose in the Attributes panel which one the others melt into, and press Enter. M welds the selection at its middle.
 Weld: press on a point of a selected object and drag it onto another.
 Weld: press on a polygon of a selected object and drag it onto a point.
 Weld: select a polygon first (its points melt into one at its middle), or press Ctrl + M and drag a polygon onto a point.
 Weld: select two or more points first, or press Ctrl + M and drag a point onto another.
+Weld: select two to {} {point|points} (press 1 for the Points mode), or a polygon, and choose which point the others melt into.
+Weld: that point is the only one selected on its object.
 Welded 1 point away. Ctrl + Z takes it back; change the Distance under Last edit.
 Welded {} {point|points} away. Ctrl + Z takes it back; change the Distance under Last edit.
 What Auto-unwrap does
@@ -6325,6 +6375,7 @@ What the cutters do to this shape
 What the ring turns round: the shape's own pivot, or another object's (it stays live: move that object and the ring follows)
 What the row holds: bolts, a panel edge, a seal
 What the shapes show: their colours, your painting, a checker or how their UVs stretch
+What the tool in use is set to, by its numbers in Attributes, without a drag
 What this part of the graph does, for later
 What you change is listed here, to look over or put back.
 What's new in this build
@@ -6355,6 +6406,7 @@ Where the brush's size is measured. Viewport: on screen, so the brush looks the 
 Where the centre is, from the shape's pivot. The shape bends, twists and tapers away from the centre, which stays where it is: move it (or the pivot) to bend from somewhere else.
 Where the copies go: one on each point, one on the middle of each polygon, or a number spread at random, evenly by area
 Where the cut sits across the polygons: 50% is the middle. With several cuts, it slides them all together.
+Where the cut sits across the selected edge: 50% is the middle. With several cuts, it slides them all together.
 Where the file is going: this picks the right settings for it
 Where the gradient starts along the object, from its low side (0%)
 Where the light comes from and what is behind the shape. Shift + right drag on the picture turns the light too
@@ -6364,6 +6416,7 @@ Where the mirror stands, from the object's centre (its pivot): 0 unless moved.
 Where the panels are
 Where the picture lies: across and down from the view's middle, in points
 Where the player doesn't look
+Where the point is in the world
 Where the row starts, in pixels from the top of the texture
 Where the square sits across a wide picture: 0 at the left edge, 1 at the right.
 Where the square sits down a tall picture: 0 at the top, 1 at the bottom.
@@ -6388,13 +6441,16 @@ Which edges a Live bevel set to Marked edges bevels, and how wide: 0 not at all,
 Which edges are bevelled: those sharper than an angle, those the shading shows hard, or those you give a Bevel weight (in the Edges mode, press 2)
 Which key adds to the selection and which takes away. A plain click or drag always starts a new selection; Alt + double-click selects a ring.
 Which keyboard to draw. Letters follow what is printed on your keys; the number row is always 1 to 0.
+Which loop
 Which mouse buttons turn, slide and zoom the view. Also chosen from the button in the viewport's bottom-right corner.
 Which of the curve's own axes it spins round, through its pivot
 Which of the graph's variations this shows: one graph, several looks. As the graph is follows the graph's own settings
+Which of the line's points the numbers below are the place of
 Which of the project's palettes the colours keep to, with Colours at Palette.
 Which of the project's palettes to colour with. First palette follows whichever is first in the colour picker's list.
 Which of the project's palettes to snap to, with Snap to a palette on.
 Which of the project's palettes, with Limit to a palette on.
+Which of the selected points the others melt into
 Which of the shape's own axes it works along. Z, up, bends a standing shape over, and twists and tapers it from bottom to top. The helper line in the viewport shows it.
 Which of the shape's own axes runs along the curve: its longest side, or X, Y or Z. The shape's start along it goes to the curve's start.
 Which of the shape's own axes the ring turns round. Z, up, lays it on the ground
@@ -6487,6 +6543,7 @@ Write the scene (or the selection) to a file for a game engine or Substance Pain
 Write this material as seamless picture files, to tile in other apps and engines: pick a folder
 X
 X (left and right)
+X {}, Y {}, Z {} {}
 Y
 Y (front and back)
 Y up
@@ -6805,6 +6862,7 @@ another program has the file open
 another shape now: it leaned in a stretched group, and can't without the stretch. To keep it: Ctrl + Z, and apply the shape's own transforms first.
 antialiasing anti-aliasing msaa jagged samples quality
 any program
+apply confirm carry out
 are
 aren't
 as a shape can have at most {} UV sets
@@ -7006,6 +7064,7 @@ it couldn't be packed
 it couldn't be packed ({})
 it couldn't be started: the computer may be short of memory
 it couldn't be taken out of the alpha library ({})
+it couldn't be worked out
 it couldn't be worked out ({})
 it gave no reason
 it goes through a link (a shortcut to somewhere else), which a script may not follow
@@ -7241,6 +7300,7 @@ nothing
 nothing (nil)
 nothing gives it
 nothing is left: the shape is thinner than a voxel. Make Voxel size smaller
+number distance width depth position keyboard field
 number {} of {} on its object
 object
 object "{}": {}
@@ -7715,7 +7775,7 @@ zoom to cursor pivot depth auto camera navigation
 {} Stopped: {} {piece was|pieces were} written by then.
 {} The app closes when it's done.
 {} Try again when it's done.
-{} across {}. Change Cuts and Position in the Attributes panel; Ctrl+Z takes it back.
+{} across {}
 {} alphas in your alpha library couldn't be read: {}, because {}.
 {} and {}
 {} and {} more
@@ -7938,7 +7998,9 @@ zoom to cursor pivot depth auto camera navigation
 {} on {}, but now: {}. Ctrl + Z takes it back.
 {} on {}. Ctrl + Z takes it back.
 {} on {}. Slide along it with W; Ctrl + Z takes it back.
+{} once more, by the same numbers. Enter does it too.
 {} only works while an export is starting: in a component's on ExportStarting() (in Lua, a command's on_ExportStarting function), run by itself when you export.
+{} onto the one at {}
 {} onto the point. Ctrl + Z takes it back.
 {} onto the target. Ctrl + Z takes it back.
 {} or {}
@@ -8077,6 +8139,7 @@ zoom to cursor pivot depth auto camera navigation
 {} × {} {} {file|files} made for {} (the Export window's Made for): {}.
 {} – {}
 {} › {}\n{}\nNot now: {}
+{}%
 {}% of its metal is darker than any real metal (about 180 in 255). Bare metal shows its colour as what it reflects, so dark metal looks like black plastic in the Realistic look and in game engines. Lighten the metal's colour, or make those parts less metal.
 {}% of this material is brighter than fresh snow (about 240 in 255). Lit, it turns plain white and loses its detail, and it glares next to everything else. Darken its brightest colours. (A game showing it unlit can keep them.)
 {}% of this material is darker than charcoal (about 30 in 255). Under light it stays nearly black, so its shading and bumps can't show there; real surfaces are seldom that dark. Lighten its darkest colours. (A game showing it unlit, as many hand-painted ones do, can keep them.)
@@ -8092,6 +8155,7 @@ zoom to cursor pivot depth auto camera navigation
 {}'s {} output gives nothing, because nothing is plugged into its {} input. Plug one in, or connect another of its outputs.
 {}'s {}: changes in the game
 {}, asleep
+{}, by these numbers. Enter does it too.
 {}, cavity
 {}, kept at {} × {} pixels.
 {}, mirrored
@@ -8105,12 +8169,16 @@ zoom to cursor pivot depth auto camera navigation
 {}, {} px apart. Ctrl + Z takes it back.{}{}
 {}, {}, {:.0}%
 {}.
+{}. Change Cuts and Position in the Attributes panel; Ctrl+Z takes it back.
 {}. Ctrl + Z takes it back.
 {}. Ctrl + Z takes it back. A cut that doesn't part a piece opens when you Unwrap.
 {}. Ctrl + Z takes it back.{}
+{}. Its numbers are in the Attributes panel; Ctrl + Z takes it back.
 {}. Not now: {}
 {}. Pack to see it. Ctrl + Z takes it back.
 {}. Segments and Twist are in the Attributes panel; Ctrl + Z takes it back.
+{}. Shown, not done yet: Enter or Do it does it, Esc lets go.
+{}. Working out how it looks…
 {}. {}
 {}. {} smoothed by angle, so it now uses its marked edges: its look was kept as marks, and yours show. Ctrl + Z takes it all back.
 {}.{}
@@ -8118,6 +8186,7 @@ zoom to cursor pivot depth auto camera navigation
 {}: Display → Surface → Vertex colours shows them. Ctrl + Z takes it back.
 {}: a UV set called lightmap, exported as UV2. Ctrl + Z takes it back.
 {}: already there.
+{}: at 0 nothing changes. Type how far it should go.
 {}: back to standard
 {}: both sides have the same seams already (or the shape isn't symmetrical across X).
 {}: changed. Back to standard
@@ -8131,6 +8200,7 @@ zoom to cursor pivot depth auto camera navigation
 {}: how much
 {}: its folder couldn't be made ({})
 {}: its graph is no longer in the project, so its last textures go out as they are. Undo brings the graph back.
+{}: let go. Nothing was changed.
 {}: nothing changed, the selected pieces keep no intents.
 {}: nothing changed, {}.
 {}: nothing changed.

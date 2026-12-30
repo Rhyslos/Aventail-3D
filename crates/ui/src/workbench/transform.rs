@@ -65,54 +65,60 @@ impl Workbench {
             Tool::Extrude => tr(
                 "Extrude: drag anywhere in the viewport, the way the selected \
                  polygons (or open border edges) should go. Shift for fine steps; Esc or a \
-                 right click cancels the drag.",
+                 right click cancels the drag. Or type the Distance in the Attributes panel and \
+                 press Enter.",
             )
             .into(),
             Tool::Bevel => tr(
                 "Bevel: drag away from the selected edges (or points) to cut them \
                  away; back towards them to narrow it. Segments and Profile are in the \
                  Attributes panel. Shift for fine steps; Esc or a right click cancels the \
-                 drag.",
+                 drag. Or type the Width there and press Enter.",
             )
             .into(),
             Tool::Groove => tr(
                 "Groove: drag into the surface to cut a groove along the selected edges, \
-                 or out of it for a ridge. Esc or a right click cancels the drag.",
+                 or out of it for a ridge. Esc or a right click cancels the drag. Or type the \
+                 Depth in the Attributes panel and press Enter.",
             )
             .into(),
             Tool::LoopCut => tr(
                 "Loop cut: point at an edge to see the new loop, click to cut \
                  it, or press and drag along the edge to slide it into place. Cuts is in the \
-                 Attributes panel. Esc or a right click cancels a drag.",
+                 Attributes panel. Esc or a right click cancels a drag. Or select an edge and \
+                 press Enter.",
             )
             .into(),
             Tool::Slit => tr(
                 "Slit: click points over the shape to cut along them. Drag a point to \
                  move it, Ctrl + click to remove it. Enter finishes, Esc cancels, and clicking \
-                 the first point closes the line into a loop.",
+                 the first point closes the line into a loop. The points' places can be typed in \
+                 the Attributes panel.",
             )
             .into(),
             Tool::Bridge => tr(
                 "Bridge: drag from one open edge to another to join them. With two \
-                 open borders (or two polygons) selected, C bridges them at once.",
+                 open borders (or two polygons) selected, C or Enter bridges them at once.",
             )
             .into(),
             Tool::Weld => tr(
                 "Weld: drag a point (or, in the Polygons mode, a polygon) onto a point \
-                 to melt it there (the whole selection, if you drag a selected one). M welds \
-                 the selection at its middle.",
+                 to melt it there (the whole selection, if you drag a selected one). Or select \
+                 points, choose in the Attributes panel which one the others melt into, and press \
+                 Enter. M welds the selection at its middle.",
             )
             .into(),
             Tool::DrawCurve => tr(
                 "Draw curve: click to place a sharp point, press and drag to pull out handles \
                  for a smooth bend. Enter or a right click finishes, Esc cancels, Backspace \
-                 takes the last point back; clicking the first point closes the curve.",
+                 takes the last point back; clicking the first point closes the curve. The points' \
+                 places can be typed in the Attributes panel.",
             )
             .into(),
             Tool::Inset => tr(
                 "Inset: drag towards the middle of the selected polygons, anywhere in the \
                  viewport, to shrink them inward; away from it grows them back. Shift for fine steps; Esc or a right click \
-                 cancels the drag.",
+                 cancels the drag. Or type the Distance in the Attributes panel and press Enter.",
             )
             .into(),
             Tool::Move | Tool::Rotate | Tool::Scale | Tool::All

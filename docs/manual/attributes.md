@@ -105,6 +105,19 @@ See [Changing settings after editing](transforming.md#changing-settings-after-ed
 
 With nothing selected the panel says so; with several objects selected it counts them (pick one to see its settings).
 
+### Tools by number
+
+While a modelling tool is in use, its settings are at the top of the panel, and the first is **how far it goes**: a Distance, Width, Depth or Position. A drag in the view sets it by eye. Typing it sets it exactly, and needs no drag at all.
+
+- **Enter in the field** takes the number, and the view shows what the tool would do. The status bar says *Shown, not done yet*.
+- **Enter again**, or the button **Do it**, does it, as one undo step.
+- **Esc** lets go. So does undo, choosing something else, or another tool. Nothing was changed, so there is nothing to clean up.
+- **Afterwards** the same numbers are under **Last edit**, and can still be changed. The tool stays in hand and remembers them.
+
+A number that can't be is refused, and the status bar says why. Which tools have what is on their own pages: [Extrude and inset](extrude-and-inset.md#without-a-drag-by-number), [Bevel](bevel.md#without-a-drag-by-number), [Groove](groove.md#without-a-drag-by-number), [Loop cut](loop-cut.md#without-the-mouse-by-number), [Slit](slit.md#without-the-mouse-by-number), [Bridge and Weld](connect-bridge-weld.md#without-a-drag-bridge-and-weld-by-what-is-selected) and [Draw curve](curves.md#drawing-by-number).
+
+**With the keyboard alone:** press `Space`, type *amount* and press `Enter`. The keyboard is then in the tool's first number, or, right after using the tool, in the Distance or Width of what was just made. `Tab` goes on to its other settings.
+
 ## Settings
 
 What each shape offers is listed on the [Primitives](primitives.md#settings) page. A few things to know:
@@ -129,6 +142,8 @@ Values are kept within limits (sizes from 1 mm to 10 km; up to 256 segments and 
 | Ten steps with a step arrow | `Shift` + click |
 | Cancel a typed number or name | `Esc` |
 | Undo the last change | `Ctrl + Z` |
+| Do what the tool in use is set to | `Enter`, or **Do it** |
+| Let go of what is shown and not done yet | `Esc` |
 
 ## Tips and common problems
 

@@ -156,6 +156,21 @@ pub fn ring_polygons(mesh: &Mesh, edge: EdgeKey) -> usize {
     Ring::walk(mesh, topology, edge).crossings.len()
 }
 
+/// Every edge a loop cut across `edge` would cut, itself among them: a cut
+/// across any of them is the same loop. Empty for an edge it would skip.
+pub fn ring_edges(mesh: &Mesh, edge: EdgeKey) -> Vec<EdgeKey> {
+    let topology = mesh.topology();
+    if !topology.has_edge(edge) {
+        return Vec::new();
+    }
+    let ring = Ring::walk(mesh, topology, edge);
+    if ring.crossings.is_empty() {
+        return Vec::new();
+    }
+    let keys = ring.edges.iter().map(|(a, b)| EdgeKey::new(*a, *b));
+    keys.collect()
+}
+
 /// The lines a loop cut across `edge` would add, one per cut across each
 /// polygon it crosses: what the tool shows before the click. Empty for an
 /// edge it would skip.

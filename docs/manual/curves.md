@@ -31,6 +31,14 @@ For a short pipe with one bend, a [Pipe elbow](primitives.md) is quicker, and an
 
 The finished curve is one new object called *Curve*, selected, with its pivot in the middle of its points. One **Ctrl + Z** takes the whole curve back. A curve needs at least two points.
 
+### Drawing by number
+
+1. Take **Draw curve** and press **Add a point** in the Attributes panel. The first point is in the middle of the world, and each next one goes on a step further.
+2. **Point X**, **Point Y** and **Point Z** are the place of the point chosen with **Point**: type where it should be. The curve follows in the view. **Take it out** removes the point.
+3. **Enter** or **Do it** makes the curve. **Close the line**, from three points on, closes it into a loop. **Esc** makes nothing.
+
+Points typed so are sharp. To make them smooth, select them afterwards in the Points mode and choose their [handle type](#handle-types).
+
 ### Carrying a curve on from an end
 
 To make an open curve longer, select it, pick **Draw curve**, and **click one of its ends first**: the ends of the selected curves show as dots before you start, and the ring under the mouse snaps onto an end when you're over it. Then place points as usual. They join that curve: after its last point, or, if you started from its first point, in front of it. **Clicking the curve's other end** closes it into a loop. Enter or a right click finishes, Esc cancels (the curve stays as it was), Backspace takes back the last new point. One **Ctrl + Z** takes the whole carrying on back.
