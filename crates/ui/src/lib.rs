@@ -24,6 +24,7 @@ mod drawing;
 mod edge_values;
 mod fitting;
 pub mod icons;
+pub mod interface_size;
 mod keyboard;
 mod kit;
 mod layers;

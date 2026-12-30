@@ -413,7 +413,7 @@ Add the tag typed (a word or two, like stone or wall)
 Add the {} bake as a layer
 Add to / take out of the selection
 Add to the command palette
-Add to the selection, with a click or drag (the standard keys)
+Add to the selection, with a click or drag
 Add to the shape: extrude, inset, bevel, groove, bridge, fill a hole
 Add wear
 Add white mask
@@ -592,6 +592,7 @@ Back out of the box: this is the graph itself.
 Back out of your own box (Tab never leaves the Material mode)
 Back out one box: Tab again goes out another.
 Back to 
+Back to 100%
 Back to the Model mode when nothing is selected
 Back to the graph (Tab)
 Back to the graph outside (Tab)
@@ -1296,11 +1297,13 @@ Ctrl + R
 Ctrl + Shift + click
 Ctrl + Z takes a merge back. Esc: cancel
 Ctrl + Z takes it back.
-Ctrl + click / Shift + click (the standard keys)
+Ctrl + click / Alt + click
+Ctrl + click / Shift + click
 Ctrl + click a curve to bend along: the shape selected first is bent
 Ctrl + click a shape to wrap onto: the shape selected first is wrapped
 Ctrl + click one or more shapes to cut with: the shape selected first is kept
 Ctrl + click one or more shapes to scatter: the shape selected first is the surface
+Ctrl + click or drag
 Ctrl + click or drag adds; Alt + click removes. Ctrl + click on something selected unselects it. Alt + drag moves the view while "Alt + mouse works in every scheme" is on.
 Ctrl + click or drag adds; Shift + click or drag removes. Ctrl + click on something selected unselects it.
 Ctrl + click or drag flips: what was selected is unselected, and the rest selected.
@@ -1568,7 +1571,7 @@ Draw only when something changes: the least power; a screen with a variable refr
 Draw round it freehand; letting go closes it
 Draw round what you want to paint, then let go.
 Draw steadily on every page: for a screen that flickers elsewhere too. Uses a little more power
-Draw steadily on the Paint page, where the most changes with each move of the mouse: stops the flicker some FreeSync and G-Sync screens show (the standard)
+Draw steadily on the Paint and Sculpt pages, where the most changes with each move of the mouse: stops the flicker some FreeSync and G-Sync screens show (the standard)
 Draw the cage over the selected object, in cyan
 Draw the selection larger, with a dark rim
 Draw the shape (double-click the box does the same)
@@ -1707,6 +1710,7 @@ Every preference in one place: look, units, navigation, undo
 Every project's copies stay as they are
 Every seam of the shapes
 Every seam that shows
+Every setting is back to standard.
 Every setting of the automatic UV tools
 Every slider back to 0, where it changes nothing
 Every small part keeps its angles, so a texture's squares stay square. Sizes may drift across a strongly curved piece. Fast: the standard way.
@@ -1884,6 +1888,7 @@ Flip side
 Flip top to bottom
 Flip upside down
 Flip upside down, about their middle
+Flip what is selected and what isn't, with a click or drag
 Flip ↔
 Flip ↕
 Flow
@@ -1924,6 +1929,7 @@ French (AZERTY)
 From
 From 1 second to 10 minutes. Type 90 for 90 seconds, or 2 min.
 From 32 MB to 2,048 MB (2 GB).
+From 50% to 300%. The buttons stop at 75% and 200%.
 From a photo
 From about {} m away, half of this material's light and dark is gone: most of it is detail smaller than {}, which the engine blends into one even colour once the material is small on screen. Up close it looks right; from across a room it reads as a flat smear. Give it bigger shapes as well: larger patches of light and dark, stronger differences between whole pieces (stones, planks, tiles), or deeper gaps between them.
 From each object's bottom to its top
@@ -2292,6 +2298,7 @@ How high the tip is beside its width: 100% as high as wide, 20% a flat brush. Fl
 How high the top of the shape is: 1 is white.
 How high the top step is
 How it is now is kept in Unwrap History first, and Ctrl + Z takes all of it back.
+How large the text, buttons and panels are. The shapes in the 3D view stay as they are. Ctrl + Plus and Ctrl + Minus change it from anywhere, and Ctrl + 0 goes back to 100%.
 How light the colour looks, without its hue: a value check. Shapes read well when their lights and shades differ in lightness, not only in hue
 How like the picked colour something has to be to go along. Too little leaves its darkest or lightest shades behind; too much takes other things with it
 How long a stroke is, in centimetres.
@@ -2620,6 +2627,10 @@ Instance {} objects
 Instances can't stay linked to objects in another project, so these are plain copies.
 Intents
 Interface
+Interface back to 100%
+Interface size
+Interface size: {}%, the standard.
+Interface size: {}%. Ctrl + 0 goes back to 100%.
 Interpolation
 Intersect
 Invert
@@ -2787,6 +2798,7 @@ Laid
 Laid across
 Laid flat, the piece stretched more than its budget of {:.2}×, so it was slit here, from where it was squeezed most.
 Laid out as a leaf sheet: each group, and pieces touching, a card of its own. Layout, Puff and Outline are in Attributes.
+Larger interface
 Largest size
 Lasso
 Lasso mask
@@ -3013,6 +3025,7 @@ Make a point smooth
 Make a shape from the mask
 Make every bevelled edge's new polygon the same width, however sharp or flat the edge is (the width you set is what a right-angled edge gets)
 Make every edit on the other side of the selected objects too: on or off
+Make every setting what it was before Restore standard, until this window is closed
 Make from the model
 Make instances of the selected objects right where they are: they show the original's shape and follow its changes. Or Alt + C, then Alt + V.
 Make into material
@@ -3516,7 +3529,6 @@ Occlusion
 Off
 Off (standard): green up, as Godot and Blender read normal maps. On: green down, as Unreal and other DirectX engines do.
 Off (standard): with nothing selected in the Points, Edges or Polygons mode, click a shape to select it and carry on in the mode. On: selecting nothing there goes back to the Model mode, where a click selects a shape.
-Off as standard: right-clicks in the viewport then do nothing
 Off, the app never looks for new versions; download them from the project's Releases page instead
 Off, the viewport skips this modifier (handy while it is slow); exports and Bake into shape still use it
 Off: only the button turns snapping on and off.
@@ -3532,6 +3544,8 @@ Olive
 On
 On (standard): selecting in the UV Editor and the viewport is one selection. Off: the UV Editor keeps its own, so you can pick UVs without losing the viewport's; the gizmo, the brushes and Frame selected in the editor use it.
 On a model the sheet is laid once across the texture square, whatever its real-world size or Tiling, so the strips stay on the rows.
+On as standard. Off, a right-click in the viewport does nothing
+On every page of this window. Undo restore brings them back while the window is open.
 On polygons
 On save
 On the command palette
@@ -3695,7 +3709,6 @@ Packing group
 Packing the pieces onto one texture…
 Packs
 Packs, graph files and box files
-Padding
 Paint
 Paint (or any top layer) worn off the outer edges in chips, where things get knocked and handled, showing what is under it: bare metal to start with, or a whole material plugged into Under (wood under paint, stone under plaster). Plug the top material into Material. In the painter it follows the model's own edges; in the Material mode it shows on the stand-in of rounded bumps. Wear gives where it is worn; a shape in Only where keeps it there.
 Paint a picture laid over the views onto the model. Choose it at the top of the Paint tab
@@ -4005,7 +4018,8 @@ Put a {} box between them
 Put copies only on the polygons selected now
 Put copies over the whole surface again
 Put every point back where it started, so the cage bends nothing
-Put every setting back as it was when the app was new (the panel layout is kept)
+Put every setting back?
+Put every setting in this window back as it was when the app was new. It asks first. The panel layout, the project's own units and your Custom look's colours are kept.
 Put in this group
 Put it away. Show has it again
 Put its boxes back in the graph in its place (Shift + G)
@@ -4037,7 +4051,6 @@ Quarter turns and mirrors of the selected UVs
 Questions asked before an edit that is easy to get wrong. Each can also be switched off from the question itself.
 Quit
 Radial
-Radial menu
 Radius
 Raise the texture size
 Ramp
@@ -4160,6 +4173,7 @@ Reset view
 Restart now
 Restart now to install it: the app closes (asking about unsaved work first), updates and opens again in a few seconds. Or keep working: it installs when you close the app.
 Restore
+Restore all
 Restore standard
 Restore the UVs of
 Restored work opens in a tab of its own; the next project is asked about after this one.
@@ -4476,6 +4490,7 @@ Select tool
 Select tools
 Select two pieces or more to group them: Ctrl + click adds a piece.
 Select what isn't selected, and unselect what is
+Select what isn't selected, unselect what is
 Select whole pieces
 Select {}
 Select {} objects
@@ -4563,6 +4578,7 @@ Shell
 Shift
 Shift + Alt + drag the Move gizmo
 Shift + click
+Shift + click / Ctrl + click
 Shift + click or drag adds; Ctrl + click or drag removes. Shift + click on something selected unselects it.
 Shift + left drag
 Shift adds, Ctrl removes
@@ -4719,6 +4735,7 @@ Slope blur
 Sloped
 Small tabs
 Small text tabs, the layout in use underlined: a slimmer menu bar
+Smaller interface
 Smaller, bigger
 Smallest size
 Smart mask
@@ -4732,6 +4749,7 @@ Smooth by angle
 Smooth by angle ({:.0}°)
 Smooth by angle: select a shape first.
 Smooth by marked edges only
+Smooth outlines
 Smooth points
 Smooth rises and falls gently; Sharp jumps up and fades, like a flash; Steps holds at even levels, like a blinking light.
 Smooth the shape by subdividing it: every polygon is split into four and the corners rounded off, level by level. Creased edges stay sharp.
@@ -4795,13 +4813,17 @@ Some paint couldn't be kept: pieces lie over each other now, and show the same p
 Some screens with a variable refresh rate (FreeSync, G-Sync) flicker when the app draws unevenly. Drawing at the screen's own steady pace stops it.
 Some selected objects have more than {} polygons: their UVs aren't drawn.
 Some selected objects have no UVs: UV → Lay out → Unwrap makes some.
+Some settings couldn't be read, so they are the standard ones: {} and {} more. All your other settings are as you left them.
+Some settings couldn't be read, so they are the standard ones: {}. All your other settings are as you left them.
 Something in the app went wrong making it. Please report it.
 Something in the app went wrong making this ready to draw: {}. It is shown as it was before, or not at all, until it changes. The shape itself is whole. Please report this.
 Something went wrong checking the shapes.
 Something went wrong counting what goes out. You can still export.
 Space
+Space between pieces
 Space evenly
 Space or a right-click on the canvas adds a box. Drag from a box's dot to another's to connect them; click a box to see its settings here.
+Space painted beyond pieces
 Space {} points evenly
 Spacing
 Spacing X
@@ -5016,7 +5038,6 @@ Switch off {}
 Switch on
 Switch on or off: 
 Switch on {}
-Switch the layouts on the right of the menu bar between the buttons with pictures and the small tabs, to compare them (also in Settings → Interface → Layouts). Here only for now, while the two are tried.
 Switch this modifier off to see the shape without it; it stays, with its settings
 Switch to Paint mode (the Paint tab at the top right) and the brush's settings show up here.
 Switch to orthographic when clicking the dice
@@ -5068,7 +5089,7 @@ Take off
 Take off the tag {}
 Take out
 Take out of its group
-Take out of the selection, with a click or drag (the standard keys)
+Take out of the selection, with a click or drag
 Take out of this project
 Take out of your alphas
 Take out of your pictures
@@ -5115,6 +5136,9 @@ Tells the game to show the textures' pixels as sharp squares, with no smoothing 
 Ten times finer
 Texel density
 Texels per screen pixel
+Text, buttons and panels at their standard size
+Text, buttons and panels one step larger
+Text, buttons and panels one step smaller
 Texture
 Texture budget
 Texture lock
@@ -5662,8 +5686,6 @@ Trim
 Trim row
 Trim rows
 Trim sheet
-Try the layout buttons
-Try the small layout tabs
 Tube
 Tube radius
 Tube sides
@@ -5773,6 +5795,7 @@ Undo brings it back (an own box only goes when no graph uses it)
 Undo keeps steps until they fill this much memory, then forgets the oldest first. There is no limit on the number of steps, and the newest step is always kept.
 Undo memory
 Undo memory is full ({}): the oldest steps are now forgotten as you work. Settings → Undo sets the limit.
+Undo restore
 Undo: {}
 Undone: {}.
 Unfold
@@ -6451,6 +6474,7 @@ bottom right
 bridged
 brush
 brush paint tip
+brushes
 budget give the selection this budget clear the selection's budget
 build {} has no download address
 build {} has no setup program yet
@@ -6508,6 +6532,7 @@ edges with no length
 edit
 every polygon is a triangle already
 exit
+export
 extrude
 face with no area
 faces with no area
@@ -6553,6 +6578,9 @@ in
 in the app
 in this project
 inset
+interface size text bigger zoom scale magnify readable
+interface size text zoom scale
+interface size text zoom scale reset standard
 is
 is stretched {:.1} times more one way than the other, so a texture's squares become long rectangles. Fix: Relax it; if its piece wraps round the shape, add a seam across it and Unwrap.
 island
@@ -6691,6 +6719,7 @@ layouts page workspace tab switch
 lazy steady stabilise stroke paint brush
 left side
 length
+library graphs
 lies mirrored on the texture, so a texture shows back to front on it. Fix: Unwrap its piece, or flip it back.
 light map baking godot
 lighter
@@ -6794,12 +6823,14 @@ origin
 other
 own box in this project
 own box in your library
+own boxes
 packed bytes are damaged
 packing values out of range
 padding turn pieces to fit stack identical pieces a texture per material a texture per object keep the grain more texture where wear is painted pack into a region udim tiles across fit fast standard best margin rotate
 paint layer texture
 paint over what to select; Ctrl + wheel changes the brush size
 paint painting tool texture
+panel layout
 panels windows dock default
 parts missing
 path
@@ -6851,6 +6882,7 @@ read
 read and write a folder you choose
 read and write the project folder
 read the project folder
+recent projects
 recorded move
 recorded place
 recorded turn or scale
@@ -7018,6 +7050,7 @@ the script was stopped
 the script wasn't checked: an earlier check never finished, and is still running. Scripts can be checked again when it ends, or when the app is restarted.
 the selection's UVs
 the selection's middle bottom left of the selection bottom right of the selection top left of the selection top right of the selection each piece's own middle the texture's middle your own point (ctrl + click) corner
+the settings
 the shape
 the shape has no four-sided polygons to cut: switch Quads only off to cut its bigger polygons
 the shape has no hard edges: mark some in the Edges mode, or bevel by angle instead
@@ -7089,6 +7122,8 @@ undo memory
 units
 unlocked
 unwrap
+unwrap recipes
+used colours
 value
 value {}
 version

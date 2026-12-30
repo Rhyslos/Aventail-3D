@@ -327,7 +327,7 @@ fn tap(harness: &mut H, modifiers: Modifiers, key: Key) {
 
 /// Every shortcut the Keys window lists, but for the drag's own.
 fn shortcuts(dragging: drag_keys::Dragging) -> Vec<(Modifiers, Key, String)> {
-    let mut all: Vec<(Modifiers, Key, String)> = shortcuts::bindings()
+    let mut all: Vec<(Modifiers, Key, String)> = shortcuts::bindings(Default::default())
         .into_iter()
         .filter_map(|b| match b.key {
             KeyId::Key(key) => Some((b.modifiers, key, b.action)),

@@ -649,6 +649,8 @@ fn settings_choose_where_the_tabs_sit_and_what_new_does() {
     harness.key_press_modifiers(keys.modifiers, keys.logical_key);
     harness.run();
     harness.get_by_label(crate::settings::PROJECTS_HEADING);
+    harness.get_by_label("On their own row").scroll_to_me();
+    harness.run();
     harness.get_by_label("On their own row").click();
     harness.run();
     let options = harness.state().tabs.active().view_options();
@@ -663,6 +665,8 @@ fn settings_choose_where_the_tabs_sit_and_what_new_does() {
     harness.run();
     assert!(!harness.state().tabs.active().view_options().open_in_new_tab);
     harness.get_by_label("Restore standard").click();
+    harness.run();
+    harness.get_by_label("Restore all").click();
     harness.run();
     let options = harness.state().tabs.active().view_options();
     assert_eq!(options.tab_placement, TabPlacement::InMenuBar);
@@ -883,4 +887,56 @@ fn keys_answer_the_list_of_unsaved_projects_not_the_scene_behind() {
     harness.key_press(Key::Delete);
     harness.run();
     assert_eq!(objects(&harness), 0);
+}
+
+#[test]
+fn a_large_interface_on_a_small_window_cuts_nothing_off_the_menu_bar() {
+    // At 200% the tabs used to lie over the last menus (decision 0362).
+    let mut harness = harness();
+    let one_row = tab(&harness, "Untitled").rect().center().y;
+    let options = harness
+        .state_mut()
+        .tabs
+        .active_mut()
+        .viewport_mut()
+        .options_mut();
+    options.interface_size = Some(200);
+    harness.run_steps(6);
+    // 1366 x 768, and the smallest window there is, 960 x 600, in points
+    // of this size.
+    for size in [egui::vec2(683.0, 384.0), egui::vec2(480.0, 300.0)] {
+        harness.set_size(size);
+        harness.run_steps(6);
+        let screen = harness.ctx.content_rect();
+        assert_eq!(screen.width(), size.x);
+        let tab = tab(&harness, "Untitled").rect();
+        assert!(screen.contains_rect(tab), "{tab:?}");
+        for menu in [
+            "File", "Edit", "Select", "Window", "Scripts", "Help", "Keys",
+        ] {
+            // The menu bar's is the highest of that name.
+            let menu = harness
+                .get_all_by_label(menu)
+                .map(|n| n.rect())
+                .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
+                .unwrap();
+            assert!(screen.contains_rect(menu), "{menu:?} in {screen:?}");
+            assert!(!tab.intersects(menu), "{tab:?} over {menu:?}");
+        }
+    }
+    // Back at 100%, all is on one row again.
+    let options = harness
+        .state_mut()
+        .tabs
+        .active_mut()
+        .viewport_mut()
+        .options_mut();
+    options.interface_size = Some(100);
+    harness.run_steps(6);
+    harness.set_size(egui::vec2(1280.0, 800.0));
+    harness.run_steps(6);
+    let help = harness.get_by_label("Help").rect();
+    let tab = tab(&harness, "Untitled").rect();
+    assert!((tab.center().y - help.center().y).abs() < 6.0);
+    assert!((tab.center().y - one_row).abs() < 1.0);
 }

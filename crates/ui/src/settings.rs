@@ -1,10 +1,12 @@
 //! The Settings window: every app-wide preference in one place, in
-//! sections (Interface, Viewport, Undo, Autosave). Opened from Edit → Settings… or
-//! with `Ctrl + ,`.
+//! sections (Interface, Viewport, Undo, Autosave, Scripts). Opened from
+//! Edit → Settings… or with `Ctrl + ,`.
 //!
-//! Switches you flip while working stay where you use them too (metres or
-//! centimetres beside the Shape title, the navigation picker in the
-//! viewport's corner, the grid button); they show the same values here.
+//! Switches you flip while working stay where you use them too (the units
+//! in Attributes, the navigation picker in the viewport's corner, the grid
+//! button); they show the same values here.
+
+pub(crate) mod restoring;
 
 use crate::autosave::{AutosaveSettings, COPIES, MINUTES};
 use crate::dialog::{self, Dialog};
@@ -69,6 +71,8 @@ impl Section {
 /// values, borrowed for the frame.
 pub(crate) struct Values<'a> {
     pub(crate) accent: &'a mut Accent,
+    /// How large the interface is, in per cent (decision 0362).
+    pub(crate) interface_size: &'a mut u32,
     /// The project's units.
     pub(crate) units: &'a mut Units,
     /// The units new projects start with.
@@ -165,6 +169,8 @@ pub(crate) const HIGH_CONTRAST: &str = crate::text!("High contrast");
 pub(crate) struct SettingsWindow {
     pub(crate) open: bool,
     pub(crate) section: Section,
+    /// Restore standard: waiting, asking, or done with a way back.
+    pub(crate) restoring: restoring::Restoring,
 }
 
 impl SettingsWindow {
@@ -186,6 +192,7 @@ impl SettingsWindow {
             })
             .collect();
         let mut chosen = self.section;
+        let restoring = &mut self.restoring;
         let mut done = false;
         let outcome = Dialog::new(tr(SETTINGS_TITLE), 680.0)
             .body_height(430.0)
@@ -200,15 +207,7 @@ impl SettingsWindow {
                 });
                 d.footer_with(
                     |ui| {
-                        if dialog::plain_button(ui, tr("Restore standard"))
-                            .on_hover_text(tr(
-                                "Put every setting back as it was when the app was new (the \
-                                 panel layout is kept)",
-                            ))
-                            .clicked()
-                        {
-                            restore_standard(values);
-                        }
+                        restoring.show(ui, values);
                     },
                     |ui| {
                         if dialog::main_button(ui, tr("Done"))
@@ -224,40 +223,9 @@ impl SettingsWindow {
         let (enter, escape) = dialog::enter_or_escape(ctx);
         if outcome.closed || done || enter || escape {
             self.open = false;
+            self.restoring = restoring::Restoring::No;
         }
     }
-}
-
-/// Puts every setting back to its standard value.
-fn restore_standard(values: &mut Values<'_>) {
-    *values.accent = Accent::default();
-    // The project's own units are part of the project, not a setting.
-    *values.new_units = Units::default();
-    *values.navigation = NavigationSettings::default();
-    *values.grid = GridDetail::default();
-    *values.layout_switch = crate::viewport::LayoutSwitch::default();
-    *values.tab_placement = crate::viewport::TabPlacement::default();
-    *values.open_in_new_tab = true;
-    *values.tab_sleep = crate::viewport::TabSleep::default();
-    *values.select_visible_only = true;
-    *values.leave_element_modes_when_empty = false;
-    *values.select_keys = SelectKeys::default();
-    *values.snap = SnapSettings::default();
-    *values.undo_memory = UndoMemory::default();
-    *values.autosave = AutosaveSettings::default();
-    *values.tool_menu = ToolMenuSettings::default();
-    *values.dissolve_without_warning = false;
-    *values.high_contrast = false;
-    *values.check_for_updates = true;
-    *values.skipped_update = None;
-    // The person's own colours are kept for when they choose Custom again.
-    *values.look.choice = crate::viewport::LookChoice::default();
-    *values.steady_frames = crate::viewport::SteadyFrames::default();
-    *values.smoothing = crate::viewport::Smoothing::default();
-    // Only the limits: the palette, keys and settings are the person's own.
-    let standard = crate::script_commands::ScriptSettings::default();
-    values.scripts.time_seconds = standard.time_seconds;
-    values.scripts.memory_mb = standard.memory_mb;
 }
 
 /// The Scripts section's time limit's name.
@@ -342,6 +310,8 @@ fn explain(ui: &mut Ui, text: &str) {
 }
 
 fn interface(ui: &mut Ui, values: &mut Values<'_>) {
+    crate::interface_size::section(ui, values.interface_size);
+    ui.add_space(8.0);
     heading(ui, tr("Accent colour"));
     explain(
         ui,
@@ -463,11 +433,11 @@ fn interface(ui: &mut Ui, values: &mut Values<'_>) {
         });
     }
     dialog::divider(ui);
-    radial_menu(ui, values);
+    tool_menu(ui, values);
 }
 
 /// The Interface page's Layouts section (decision 0265): buttons with
-/// pictures or the small tabs. Help has a temporary quick switch too.
+/// pictures or the small tabs.
 fn layouts(ui: &mut Ui, values: &mut Values<'_>) {
     heading(ui, tr(LAYOUTS_HEADING));
     explain(
@@ -548,10 +518,10 @@ pub(crate) const OPEN_IN_NEW_TAB: &str = crate::text!("New and Open start a new 
 /// The heading of the layout switch's choices (decision 0265).
 pub(crate) const LAYOUTS_HEADING: &str = crate::text!("Layouts");
 
-/// The Interface page's Radial menu section: how the tool menu (E) looks
+/// The Interface page's Tool menu section: how the tool menu (E) looks
 /// and opens.
-fn radial_menu(ui: &mut Ui, values: &mut Values<'_>) {
-    dialog::heading(ui, tr("Radial menu"));
+fn tool_menu(ui: &mut Ui, values: &mut Values<'_>) {
+    dialog::heading(ui, tr(TOOL_MENU_HEADING));
     explain(
         ui,
         tr(
@@ -594,7 +564,7 @@ fn radial_menu(ui: &mut Ui, values: &mut Values<'_>) {
     );
     ui.checkbox(&mut values.tool_menu.quad_menu, tr(QUAD_MENU_SWITCH))
         .on_hover_text(tr(
-            "Off as standard: right-clicks in the viewport then do nothing",
+            "On as standard. Off, a right-click in the viewport does nothing",
         ));
     ui.add_space(8.0);
     dialog::heading(ui, tr("Paint tools"));
@@ -618,8 +588,13 @@ pub(crate) const QUAD_MENU_SWITCH: &str = crate::text!("Right-click opens the qu
 /// The heading of the steady frame rate's choices (decision 0231).
 pub(crate) const STEADY_HEADING: &str = crate::text!("Steady frame rate");
 
-/// The heading of the smoothing choices (decision 0316).
-pub(crate) const SMOOTHING_HEADING: &str = crate::text!("Smoothing");
+/// The heading of the smoothing choices (decision 0316): not "Smoothing",
+/// which is what shading and brush strokes have.
+pub(crate) const SMOOTHING_HEADING: &str = crate::text!("Smooth outlines");
+
+/// The heading of the tool menu's settings, called what it is called
+/// everywhere else (decision 0362).
+pub(crate) const TOOL_MENU_HEADING: &str = crate::text!("Tool menu");
 
 /// The heading of the viewport look's settings (decision 0230).
 pub(crate) const LOOK_HEADING: &str = crate::text!("Look");

@@ -641,7 +641,7 @@ fn every_box_gets_a_live_picture_and_problems_are_marked() {
 #[test]
 fn the_keys_window_and_command_search_know_the_canvas() {
     use super::shortcuts::{Situation, bindings};
-    let on_canvas: Vec<_> = bindings()
+    let on_canvas: Vec<_> = bindings(Default::default())
         .into_iter()
         .filter(|b| b.situation == Situation::Material)
         .collect();

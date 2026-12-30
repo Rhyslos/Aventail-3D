@@ -195,6 +195,8 @@ fn restore_standard_puts_everything_back() {
     open(&mut harness);
     harness.get_by_label("Restore standard").click();
     harness.run();
+    harness.get_by_label("Restore all").click();
+    harness.run();
     let workbench = &harness.state().workbench;
     assert_eq!(workbench.accent(), crate::theme::Accent::Red);
     // The project's own units are part of the project; new projects go
@@ -325,9 +327,14 @@ fn the_viewport_look_is_default_as_standard_and_settings_change_it() {
         ("Studio", crate::viewport::LookChoice::Studio),
         ("Classic", crate::viewport::LookChoice::Classic),
         ("Dusk", crate::viewport::LookChoice::Dusk),
-        ("Default", crate::viewport::LookChoice::Standard),
+        ("Standard", crate::viewport::LookChoice::Standard),
     ] {
-        harness.get_by_label(name).click();
+        // (The menu bar's layout button is called Standard too.)
+        harness
+            .get_all_by_label(name)
+            .find(|n| n.accesskit_node().role() == egui::accesskit::Role::RadioButton)
+            .expect("the look")
+            .click();
         harness.run();
         assert_eq!(options(&harness).look, want);
     }
@@ -357,8 +364,10 @@ fn the_viewport_look_is_default_as_standard_and_settings_change_it() {
         options(&harness).custom_look,
         crate::viewport::SceneLook::STUDIO
     );
-    // Restore standard goes back to Default and keeps the custom colours.
-    harness.get_by_label_contains("Restore standard").click();
+    // Restore standard goes back to Standard and keeps the custom colours.
+    harness.get_by_label("Restore standard").click();
+    harness.run();
+    harness.get_by_label("Restore all").click();
     harness.run();
     assert_eq!(
         options(&harness).look,
@@ -420,7 +429,9 @@ fn smoothing_is_automatic_as_standard_and_settings_change_it() {
     assert_eq!(chosen(&harness), Smoothing::Automatic);
     harness.get_by_label("4×").click();
     harness.run();
-    harness.get_by_label_contains("Restore standard").click();
+    harness.get_by_label("Restore standard").click();
+    harness.run();
+    harness.get_by_label("Restore all").click();
     harness.run();
     assert_eq!(chosen(&harness), Smoothing::Automatic);
 }

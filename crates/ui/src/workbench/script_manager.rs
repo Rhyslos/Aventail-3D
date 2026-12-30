@@ -41,7 +41,8 @@ pub(crate) fn taken_by(
     {
         return Some(tr("typing and closing windows").to_string());
     }
-    for binding in super::shortcuts::bindings() {
+    // The selection keys are held, never pressed on their own.
+    for binding in super::shortcuts::bindings(Default::default()) {
         let KeyId::Key(bound) = binding.key else {
             continue;
         };

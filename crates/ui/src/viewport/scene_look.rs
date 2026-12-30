@@ -15,8 +15,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum LookChoice {
     /// One smooth grey gradient, shapes lit from the camera (the standard,
-    /// named "Default").
+    /// named "Default" until decision 0362).
     #[default]
+    #[serde(alias = "Default")]
     Standard,
     /// Lighter, with a key light, a shine and soft shadows.
     Studio,
@@ -41,7 +42,7 @@ impl LookChoice {
     /// Its name in the list.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Standard => tr("Default"),
+            Self::Standard => tr("Standard"),
             Self::Studio => tr("Studio"),
             Self::Dusk => tr("Dusk"),
             Self::Classic => tr("Classic"),
@@ -262,7 +263,7 @@ mod tests {
         assert_eq!(LookChoice::Standard.look(&custom), SceneLook::STANDARD);
         assert_eq!(LookChoice::Studio.look(&custom), SceneLook::STUDIO);
         assert_eq!(LookChoice::Dusk.look(&custom), SceneLook::DUSK);
-        assert_eq!(LookChoice::Standard.label(), "Default");
+        assert_eq!(LookChoice::Standard.label(), "Standard");
         assert_eq!(LookChoice::Classic.look(&custom), SceneLook::CLASSIC);
         assert_eq!(LookChoice::Custom.look(&custom).top, [1, 2, 3]);
         for choice in LookChoice::ALL {

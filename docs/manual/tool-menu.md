@@ -49,9 +49,9 @@ The ring holds every modelling tool: Extrude, Inset, Bevel, [Groove](groove.md),
 
 ## Settings
 
-In **Edit → Settings… → Interface → Radial menu**:
+In **Edit → Settings… → Interface → Tool menu**:
 
-![Settings → Interface → Radial menu](../screenshots/2026-10-13-settings-radial-menu.png)
+![Settings → Interface → Tool menu (called Radial menu when this picture was taken)](../screenshots/2026-10-13-settings-radial-menu.png)
 
 | Setting | What it does |
 |---|---|

@@ -16,6 +16,7 @@ pub mod platform;
 pub mod project;
 pub mod reading;
 mod screen_colour;
+mod settings_blocks;
 pub mod settings_file;
 pub mod tablet;
 pub mod tabs;

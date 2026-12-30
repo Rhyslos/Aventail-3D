@@ -45,6 +45,22 @@ pub enum KeyboardLayout {
 }
 
 impl KeyboardLayout {
+    /// The key to draw `key` on: itself, but for the signs that sit on
+    /// another's key here (a plus above the equals sign, on German's ],
+    /// French's minus on the 6). `None`: a sign this keyboard has only
+    /// with Shift, and that another key does the same as.
+    pub(crate) fn place(self, key: Key) -> Option<Key> {
+        let scandinavian = matches!(self, Self::Norwegian | Self::Danish | Self::SwedishFinnish);
+        match (key, self) {
+            (Key::Plus, Self::German) => Some(Key::CloseBracket),
+            (Key::Plus, _) if !scandinavian => Some(Key::Equals),
+            (Key::Equals, Self::German) => None,
+            (Key::Equals, _) if scandinavian => None,
+            (Key::Minus, Self::French) => Some(Key::Num6),
+            _ => Some(key),
+        }
+    }
+
     /// Every layout, in the order offered.
     pub const ALL: [Self; 7] = [
         Self::Us,
@@ -260,6 +276,9 @@ fn printed(layout: KeyboardLayout) -> Printed {
 fn punctuation(label: &str) -> Option<KeyId> {
     match label {
         "," => k(Key::Comma),
+        "+" => k(Key::Plus),
+        "-" => k(Key::Minus),
+        "=" => k(Key::Equals),
         _ => None,
     }
 }
@@ -311,8 +330,9 @@ pub(crate) fn caps(layout: KeyboardLayout) -> Vec<Cap> {
         for (label, key) in p.numbers.iter().zip(NUMBERS) {
             row.key(label, k(key), 1.0);
         }
-        row.key(p.after_zero[0], None, 1.0)
-            .key(p.after_zero[1], None, 1.0)
+        let [first, second] = p.after_zero;
+        row.key(first, punctuation(first), 1.0)
+            .key(second, punctuation(second), 1.0)
             .key(tr("Backspace"), k(Key::Backspace), 2.0);
     }
     // The top letter row.
@@ -456,13 +476,17 @@ pub(crate) const SIZE: (f32, f32) = (18.5, 6.25);
 
 /// Reads the key right of the two after P as ] when it prints a plus, as a
 /// German keyboard's does: every other keyboard's is read by its place.
+/// Held with Ctrl it stays a plus: that is the key for a larger interface
+/// (decision 0362), and nothing has Ctrl + ].
 pub(crate) fn read_brackets_by_place(events: &mut [egui::Event]) {
     for event in events {
         if let egui::Event::Key {
             key: key @ Key::Plus,
             physical_key: Some(Key::CloseBracket),
+            modifiers,
             ..
         } = event
+            && !modifiers.command
         {
             *key = Key::CloseBracket;
         }

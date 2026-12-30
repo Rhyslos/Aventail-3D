@@ -269,8 +269,8 @@ Phase 12 ([decision 0256](docs/decisions/0256-material-graph-plan.md), the plan 
 | OBJ | Yes | Yes |
 | glTF / GLB | Yes | Yes |
 | FBX | No | Late, optional |
-| `settings.json` (settings, panel layouts, brushes, own boxes, library graphs, recipes; written safely by `app::settings_file`, [decision 0320](docs/decisions/0320-the-settings-file.md)) | Yes | Yes |
-| `app.ron` (window size and place; written by eframe) | Yes | Yes |
+| `settings.json` (settings, panel layouts, brushes, own boxes, library graphs, recipes; written safely by `app::settings_file`, [decision 0320](docs/decisions/0320-the-settings-file.md); a block that can't be read whole is read value by value by `app::settings_blocks`, [decision 0362](docs/decisions/0362-settings-faults-first.md)) | Yes | Yes |
+| `app.ron` (window size and place, folded sections; written by eframe) | Yes | Yes |
 | Backup copies (`autosave/session-*/copy-N.avtl`, ordinary projects, in the app's own data folder; `emergency.txt` names one saved as the app crashed, `saving.txt` the newest one when the last save began) | Yes | Yes |
 
 Painted tiles lie after the scene in the file, each packed on its own ([decision 0319](docs/decisions/0319-painted-tiles-packed-one-by-one.md)). A project is read layer by layer, oldest model first: older layers hold curves and lattice cages as empty groups, which later layers give back, so the whole scene is checked once at the end (`Document::check_opened`). Opening can leave out a modifier that reads an object of the wrong kind, with a note shown in the status bar (`fileio::project::open_noting`, [decision 0162](docs/decisions/0162-kind-changes-and-wrong-sources.md)); a save never writes bytes that would open with a note.

@@ -29,6 +29,7 @@ impl App {
             return;
         }
         crate::platform::keep_keyboard_focus(frame);
+        super::keep_smallest_size(&ctx);
         // Tabs opened or closed since last frame get or lose their parts.
         self.parts.follow(&mut self.tabs);
         // The window's close button: wait for a save or export under way,

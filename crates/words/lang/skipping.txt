@@ -1,5 +1,6 @@
 app/src/lib.rs 1
 app/src/project.rs 1
+app/src/settings_blocks.rs 2
 app/src/tablet.rs 1
 app/src/updates.rs 2
 app/src/window.rs 1
@@ -20,6 +21,7 @@ script/src/pieces.rs 2
 ui/src/attributes/brush_rows.rs 7
 ui/src/attributes/colour_picker.rs 1
 ui/src/colour_shelf.rs 1
+ui/src/interface_size.rs 1
 ui/src/material/box_rows.rs 3
 ui/src/material/canvas.rs 1
 ui/src/material/edits.rs 1
@@ -48,6 +50,7 @@ ui/src/paint_view/small.rs 2
 ui/src/scripts_panel/output.rs 1
 ui/src/sculpt_tab.rs 2
 ui/src/workbench/baker.rs 1
+ui/src/workbench/bars.rs 1
 ui/src/workbench/graph_giving.rs 1
 ui/src/workbench/long_work.rs 1
 ui/src/workbench/paint_bakes.rs 1

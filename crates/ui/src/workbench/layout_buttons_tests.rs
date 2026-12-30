@@ -1,7 +1,6 @@
 //! The layout buttons on the menu bar and the setting that brings back
 //! the small tabs (decision 0265), with Help's temporary quick switch.
 
-use super::bars::{TRY_BUTTONS_ENTRY, TRY_SMALL_TABS_ENTRY};
 use super::layouts::LayoutChoice;
 use super::tests::{State, fresh, main_menu};
 use crate::palette::Mode;
@@ -120,33 +119,19 @@ fn the_menu_bar_is_taller_with_the_buttons() {
 }
 
 #[test]
-fn help_switches_to_the_small_tabs_and_back() {
+fn help_has_no_switch_for_the_layouts_any_more() {
+    // It was there while the two were tried (decision 0265); Settings has
+    // the choice (decision 0362).
     let mut harness = fresh();
     main_menu(&harness, "Help").click();
     harness.run();
-    assert!(harness.query_by_label(TRY_BUTTONS_ENTRY).is_none());
-    harness.get_by_label(TRY_SMALL_TABS_ENTRY).click();
-    harness.run();
-    harness.run();
-    assert_eq!(style(&harness), LayoutSwitch::SmallTabs);
-    // The menu closed; the tabs work.
-    assert!(harness.query_by_label(TRY_SMALL_TABS_ENTRY).is_none());
-    on_the_menu_bar(&harness, "UV Edit").click();
-    harness.run();
-    assert_eq!(
-        harness.state().workbench.layout_choice(),
-        LayoutChoice::UvEdit
+    assert!(harness.query_by_label("User manual").is_some());
+    assert!(
+        harness
+            .query_by_label_contains("small layout tabs")
+            .is_none()
     );
-    // And back, keeping the layout in use.
-    main_menu(&harness, "Help").click();
-    harness.run();
-    harness.get_by_label(TRY_BUTTONS_ENTRY).click();
-    harness.run();
-    assert_eq!(style(&harness), LayoutSwitch::Buttons);
-    assert_eq!(
-        harness.state().workbench.layout_choice(),
-        LayoutChoice::UvEdit
-    );
+    assert!(harness.query_by_label_contains("layout buttons").is_none());
 }
 
 #[test]
@@ -169,6 +154,8 @@ fn settings_choose_and_restore_the_buttons() {
     harness.run();
     harness.get_by_label("Restore standard").click();
     harness.run();
+    harness.get_by_label("Restore all").click();
+    harness.run();
     assert_eq!(style(&harness), LayoutSwitch::Buttons);
 }
 
@@ -188,16 +175,8 @@ fn the_choice_is_remembered_with_the_view_options() {
     assert_eq!(old.layout_switch, LayoutSwitch::Buttons);
     assert!(old.paint_tools_left);
     // A value no version wrote is refused, never guessed at: the app
-    // then starts with the standard view options.
+    // then reads the rest without it (decision 0362).
     assert!(ron::from_str::<ViewOptions>("(layout_switch: Huge)").is_err());
-}
-
-#[test]
-fn the_other_choice_flips_both_ways() {
-    for choice in LayoutSwitch::ALL {
-        assert_ne!(choice.other(), choice);
-        assert_eq!(choice.other().other(), choice);
-    }
 }
 
 #[test]

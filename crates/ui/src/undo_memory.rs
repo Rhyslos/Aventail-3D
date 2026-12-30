@@ -1,5 +1,5 @@
 //! How much memory the undo history may use: the choices offered in
-//! Edit → Undo memory, and how memory sizes are written.
+//! Settings → Undo, and how memory sizes are written.
 
 use crate::text::tr;
 use scene::HistoryLimit;

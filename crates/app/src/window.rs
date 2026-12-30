@@ -8,6 +8,7 @@ use crate::branding;
 use crate::emergency::{Emergency, Snapshots};
 use crate::file_work::FileJobs;
 use crate::project;
+use crate::settings_blocks;
 use crate::settings_file::{self, ListRule, Rules, SettingsFile, Values, items_of};
 use crate::tabs::{AllTabParts, TabParts};
 use crate::updates;
@@ -190,61 +191,75 @@ struct Remembered {
     scripts: ui::ScriptSettings,
 }
 
+/// Reads settings from where they are kept, noting what can't be read.
+struct Reader<'a> {
+    storage: Option<&'a dyn eframe::Storage>,
+    /// Each setting with something left out, by its plain name, and where
+    /// in it that was ([`settings_blocks::note`]).
+    lost: Vec<(&'static str, String)>,
+}
+
+impl Reader<'_> {
+    /// The setting kept as `key`, called `name`: what of it can be read,
+    /// value by value if need be (decision 0362).
+    fn get<T: serde::de::DeserializeOwned>(&mut self, key: &str, name: &'static str) -> Option<T> {
+        let text = self.storage?.get_string(key)?;
+        let read = settings_blocks::read(&text);
+        self.lost
+            .extend(read.lost.into_iter().map(|place| (name, place)));
+        read.value
+    }
+}
+
 impl Remembered {
-    /// The settings in `storage`, or the standard ones.
-    fn read(storage: Option<&dyn eframe::Storage>) -> Self {
-        Self {
-            layout: storage.and_then(|s| eframe::get_value(s, LAYOUT_KEY)),
-            uv_layout: storage.and_then(|s| eframe::get_value(s, UV_LAYOUT_KEY)),
-            paint_layout: storage.and_then(|s| eframe::get_value(s, PAINT_LAYOUT_KEY)),
-            material_layout: storage.and_then(|s| eframe::get_value(s, MATERIAL_LAYOUT_KEY)),
-            sculpt_layout: storage.and_then(|s| eframe::get_value(s, SCULPT_LAYOUT_KEY)),
-            brushes: storage
-                .and_then(|s| eframe::get_value(s, BRUSHES_KEY))
+    /// The settings in `storage`, or the standard ones, and what to say if
+    /// some couldn't be read.
+    fn read(storage: Option<&dyn eframe::Storage>) -> (Self, Option<String>) {
+        let mut from = Reader {
+            storage,
+            lost: Vec::new(),
+        };
+        let panels = tr("panel layout");
+        let read = Self {
+            layout: from.get(LAYOUT_KEY, panels),
+            uv_layout: from.get(UV_LAYOUT_KEY, panels),
+            paint_layout: from.get(PAINT_LAYOUT_KEY, panels),
+            material_layout: from.get(MATERIAL_LAYOUT_KEY, panels),
+            sculpt_layout: from.get(SCULPT_LAYOUT_KEY, panels),
+            brushes: from.get(BRUSHES_KEY, tr("brushes")).unwrap_or_default(),
+            own_boxes: from.get(OWN_BOXES_KEY, tr("own boxes")).unwrap_or_default(),
+            library_graphs: from
+                .get(LIBRARY_GRAPHS_KEY, tr("library graphs"))
                 .unwrap_or_default(),
-            own_boxes: storage
-                .and_then(|s| eframe::get_value(s, OWN_BOXES_KEY))
+            recipes: from
+                .get(RECIPES_KEY, tr("unwrap recipes"))
                 .unwrap_or_default(),
-            library_graphs: storage
-                .and_then(|s| eframe::get_value(s, LIBRARY_GRAPHS_KEY))
+            used_colours: from
+                .get(USED_COLOURS_KEY, tr("used colours"))
                 .unwrap_or_default(),
-            recipes: storage
-                .and_then(|s| eframe::get_value(s, RECIPES_KEY))
+            view: from.get(VIEW_KEY, "").unwrap_or_default(),
+            accent: from
+                .get(ACCENT_KEY, tr("accent colour"))
                 .unwrap_or_default(),
-            used_colours: storage
-                .and_then(|s| eframe::get_value(s, USED_COLOURS_KEY))
+            units: from.get(UNITS_KEY, tr("units")).unwrap_or_default(),
+            recent: from
+                .get(RECENT_KEY, tr("recent projects"))
                 .unwrap_or_default(),
-            view: storage
-                .and_then(|s| eframe::get_value(s, VIEW_KEY))
+            undo_memory: from
+                .get(UNDO_MEMORY_KEY, tr("undo memory"))
                 .unwrap_or_default(),
-            accent: storage
-                .and_then(|s| eframe::get_value(s, ACCENT_KEY))
+            autosave: from
+                .get(AUTOSAVE_KEY, tr("backup copies"))
                 .unwrap_or_default(),
-            units: storage
-                .and_then(|s| eframe::get_value(s, UNITS_KEY))
+            tool_menu: from.get(TOOL_MENU_KEY, tr("tool menu")).unwrap_or_default(),
+            uv: from
+                .get(UV_SETTINGS_KEY, tr("UV settings"))
                 .unwrap_or_default(),
-            recent: storage
-                .and_then(|s| eframe::get_value(s, RECENT_KEY))
-                .unwrap_or_default(),
-            undo_memory: storage
-                .and_then(|s| eframe::get_value(s, UNDO_MEMORY_KEY))
-                .unwrap_or_default(),
-            autosave: storage
-                .and_then(|s| eframe::get_value(s, AUTOSAVE_KEY))
-                .unwrap_or_default(),
-            tool_menu: storage
-                .and_then(|s| eframe::get_value(s, TOOL_MENU_KEY))
-                .unwrap_or_default(),
-            uv: storage
-                .and_then(|s| eframe::get_value(s, UV_SETTINGS_KEY))
-                .unwrap_or_default(),
-            export: storage
-                .and_then(|s| eframe::get_value(s, EXPORT_KEY))
-                .unwrap_or_default(),
-            scripts: storage
-                .and_then(|s| eframe::get_value(s, SCRIPTS_KEY))
-                .unwrap_or_default(),
-        }
+            export: from.get(EXPORT_KEY, tr("export")).unwrap_or_default(),
+            scripts: from.get(SCRIPTS_KEY, tr("scripts")).unwrap_or_default(),
+        };
+        let note = settings_blocks::note(&from.lost);
+        (read, note)
     }
 }
 
@@ -606,6 +621,21 @@ pub fn run(info: AppInfo, open: Option<PathBuf>) -> Result<(), String> {
     outcome.map_err(|why| trf!("{} could not open its window: {}", branding::APP_NAME, why))
 }
 
+/// Keeps the window from getting smaller than [`MIN_SIZE`], whatever the
+/// interface's size. Sizes of windows go by the interface's own points,
+/// so a smallest size given once, as the window opens, would be twice as
+/// large with the interface at 200%: larger than a small screen, and the
+/// window would hang over its edges (decision 0362).
+fn keep_smallest_size(ctx: &egui::Context) {
+    let scale = ctx.zoom_factor();
+    let id = egui::Id::new("the scale the smallest size was set for");
+    if ctx.data(|d| d.get_temp::<f32>(id)) != Some(scale) {
+        ctx.data_mut(|d| d.insert_temp(id, scale));
+        let smallest = egui::Vec2::from(MIN_SIZE) / scale;
+        ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(smallest));
+    }
+}
+
 /// Opens a window with what `make` makes in it, and runs until it closes.
 fn open_window(
     info: &AppInfo,
@@ -615,8 +645,8 @@ fn open_window(
         viewport: egui::ViewportBuilder::default()
             .with_title(format!("{} {}", info.name, info.version))
             .with_app_id(branding::APP_ID)
+            // Its smallest size is set by `keep_smallest_size`.
             .with_inner_size(FIRST_SIZE)
-            .with_min_inner_size(MIN_SIZE)
             .with_icon(window_icon()),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: crate::gpu::wanted(),
@@ -658,15 +688,24 @@ fn start(
         .unwrap_or_default();
     let had_settings = opened.values.is_some();
     // Before the settings had a file of their own, eframe kept them.
-    let remembered = match &opened.values {
+    let (mut remembered, lost) = match &opened.values {
         Some(values) => Remembered::read(Some(values)),
         None => Remembered::read(cc.storage),
     };
+    let notes: Vec<String> = opened.note.into_iter().chain(lost).collect();
+    // Before the interface's size was a setting, only the drawing library
+    // remembered it (decision 0362): that size is taken over, once.
+    let size = remembered
+        .view
+        .interface_size
+        .unwrap_or_else(|| ui::interface_size::from_scale(cc.egui_ctx.zoom_factor()));
+    remembered.view.interface_size = Some(size);
+    ui::interface_size::apply(&cc.egui_ctx, size);
     let accent = remembered.accent;
     let starting = Starting {
         info,
         had_settings,
-        settings_note: opened.note,
+        settings_note: (!notes.is_empty()).then(|| notes.join(" ")),
         remembered: Some(remembered),
         accent,
         steps: steps(open),
@@ -715,6 +754,10 @@ fn explain_panic(payload: &(dyn std::any::Any + Send)) -> String {
 }
 
 #[cfg(test)]
+#[path = "window_settings_tests.rs"]
+mod settings_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -750,7 +793,8 @@ mod tests {
             .with_accent(ui::theme::Accent::Slate);
         let values = running::settings_of(&bench);
         assert_eq!(values.0.len(), 20, "every key is one of its own");
-        let read = Remembered::read(Some(&values));
+        let (read, note) = Remembered::read(Some(&values));
+        assert_eq!(note, None);
         assert_eq!(read.recent, bench.recent_projects());
         assert_eq!(read.used_colours, [[1, 2, 3]]);
         assert_eq!(read.accent, bench.accent());

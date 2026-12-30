@@ -344,15 +344,28 @@ impl Workbench {
     /// and once at start for a saved band far taller than needed.
     pub(super) fn keep_coordinates_fitted(&mut self, ctx: &egui::Context) {
         let now = crate::layout::coordinates_height(&mut self.dock);
+        let slim = |h: f32| h <= crate::layout::COORDINATES_HEIGHT * 1.6;
+        // Another interface size (decision 0362): a slim band stays one,
+        // also one from a saved layout. Its share of the window's height
+        // would make it tall, or leave it tall when the size goes back.
+        let scale = ctx.zoom_factor();
+        let scaled = self.last_scale.replace(scale).is_some_and(|s| s != scale);
+        if scaled && self.coordinates_last.is_some_and(slim) {
+            self.coordinates_fitted = true;
+        }
         let fitted = (self.coordinates_fitted)
             && now.is_some_and(|h| (h - crate::layout::COORDINATES_HEIGHT).abs() > 0.5);
-        let too_tall = self.coordinates_checked.is_none()
-            && now.is_some_and(|h| h > crate::layout::COORDINATES_HEIGHT * 1.6);
+        let too_tall = self.coordinates_checked.is_none() && now.is_some_and(|h| !slim(h));
         if now.is_some() && self.coordinates_checked.is_none() {
             self.coordinates_checked = now;
         }
-        // Still the fitted size the user hasn't dragged away from?
+        // Still the fitted size the user hasn't dragged away from? Only the
+        // mouse drags: in a very low window the panels' least sizes move
+        // the band too.
+        let mouse = ctx.input(|i| i.pointer.any_down() || i.pointer.any_released());
         let dragged = self.coordinates_fitted
+            && mouse
+            && !scaled
             && self
                 .coordinates_last
                 .zip(now)

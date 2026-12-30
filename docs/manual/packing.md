@@ -34,7 +34,7 @@ In **UV → Settings → Packing** (remembered between sessions):
 
 | Setting | What it does |
 |---|---|
-| **Padding** | The gap between pieces, in texture pixels, and half of it to the square's edges. 8 px suits a 2048 texture; use more if the texture will be shown much smaller. |
+| **Space between pieces** | The gap between pieces, in texture pixels, and half of it to the square's edges. 8 px suits a 2048 texture; use more if the texture will be shown much smaller. |
 | **Turn pieces to fit** | On (standard): pieces may be turned (lined up with the square, and a quarter turn) to fit better. Off: they keep their turn. |
 | **Stack identical pieces** | Off (standard). On: identical pieces share pixels. |
 | **A texture per material** | On (standard): each material packs into its own square. |

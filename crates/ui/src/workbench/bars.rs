@@ -440,23 +440,6 @@ impl Workbench {
                     ui.close();
                 }
             });
-            // TEMPORARY (decision 0265): a quick way for the project lead
-            // to compare the layout buttons with the small tabs while
-            // trying them. It flips the same setting as Settings →
-            // Interface → Layouts. Take it out once the choice is settled.
-            let other = self.viewport.options().layout_switch.other();
-            if ui
-                .button(tr(try_layout_switch_entry(other)))
-                .on_hover_text(tr(
-                    "Switch the layouts on the right of the menu bar between the buttons with \
-                     pictures and the small tabs, to compare them (also in Settings → \
-                     Interface → Layouts). Here only for now, while the two are tried.",
-                ))
-                .clicked()
-            {
-                self.viewport.options_mut().layout_switch = other;
-                ui.close();
-            }
             ui.separator();
             if ui.button(crate::trf!("About {}", self.info.name)).clicked() {
                 self.about_open = true;
@@ -464,6 +447,37 @@ impl Workbench {
             }
         });
         self.keys_button(ui);
+        if !self.narrow(ui.ctx()) {
+            self.tabs_and_layouts(ui);
+        }
+    }
+
+    /// Whether a larger interface leaves the menu bar too little room for
+    /// the tabs and layouts beside its menus: they then have a row of
+    /// their own, rather than lying over the last menus (decision 0362).
+    /// Never at 100%, where the window can't get that narrow.
+    pub(super) fn narrow(&self, ctx: &egui::Context) -> bool {
+        self.viewport.options().interface_size() > crate::interface_size::STANDARD
+            && ctx.content_rect().width() < MENU_BAR_ROOM
+    }
+
+    /// The tabs and the layouts on a row above the menu bar, when it is
+    /// too narrow for them.
+    pub(super) fn narrow_row(&mut self, ui: &mut Ui) {
+        if let Some(strip) = self.tab_strip.as_mut() {
+            // Beside the layouts, wherever Settings has them.
+            strip.placement = crate::viewport::TabPlacement::InMenuBar;
+        }
+        egui::Panel::top("tabs and layouts")
+            .frame(theme::menu_bar_frame())
+            .show(ui, |ui| {
+                ui.spacing_mut().interact_size.y = super::layout_buttons::BAR_HEIGHT;
+                ui.horizontal(|ui| self.tabs_and_layouts(ui));
+            });
+    }
+
+    /// The open projects' tabs, and the layouts on their right.
+    fn tabs_and_layouts(&mut self, ui: &mut Ui) {
         let unsaved = self.has_unsaved_changes();
         let style = self.viewport.options().layout_switch;
         let name = self.file.name();
@@ -484,28 +498,15 @@ fn lower_first(text: &str) -> String {
     }
 }
 
+/// How wide the window must be for the menus, tabs and layouts to share
+/// the menu bar: as wide as it can be made at 100%.
+const MENU_BAR_ROOM: f32 = 960.0;
+
 /// Help → User manual.
 pub(crate) const MANUAL_ENTRY: &str = crate::text!("User manual");
 
 /// Help → Words used in the app: the manual's glossary (decision 0126).
 pub(crate) const GLOSSARY_ENTRY: &str = crate::text!("Words used in the app");
-
-/// Help → Try the small layout tabs: TEMPORARY (decision 0265), for
-/// comparing them with the layout buttons.
-pub(crate) const TRY_SMALL_TABS_ENTRY: &str = crate::text!("Try the small layout tabs");
-
-/// Help → Try the layout buttons: TEMPORARY (decision 0265), the way back
-/// from the small tabs.
-pub(crate) const TRY_BUTTONS_ENTRY: &str = crate::text!("Try the layout buttons");
-
-/// The Help menu's temporary entry that switches to `other` (decision
-/// 0265).
-pub(crate) fn try_layout_switch_entry(other: crate::viewport::LayoutSwitch) -> &'static str {
-    match other {
-        crate::viewport::LayoutSwitch::Buttons => TRY_BUTTONS_ENTRY,
-        crate::viewport::LayoutSwitch::SmallTabs => TRY_SMALL_TABS_ENTRY,
-    }
-}
 
 /// Help → Search for a command.
 pub(crate) const SEARCH_ENTRY: &str = crate::text!("Search for a command");

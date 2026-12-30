@@ -366,7 +366,7 @@ pub(crate) const STRAIGHT_STRIPS_HELP: &str = crate::text!(
 pub(crate) type TextureGroup = (Option<ObjectId>, String);
 
 /// The label of the packing padding field.
-pub(crate) const PADDING_LABEL: &str = crate::text!("Padding");
+pub(crate) const PADDING_LABEL: &str = crate::text!("Space between pieces");
 
 /// The UV menu's names for setting and matching texel density, and what
 /// they do (decision 0100).

@@ -18,8 +18,9 @@ use super::{copying, modelling, showing};
 use crate::commands::{self, CommandId};
 use crate::keyboard::{self, Cap, KeyId, KeyboardLayout};
 use crate::palette::Mode;
+use crate::selecting::SelectKeys;
 use crate::text::tr;
-use crate::{objects, project, selecting, settings, theme, transforming, viewport};
+use crate::{interface_size, objects, project, selecting, settings, theme, transforming, viewport};
 use egui::{Color32, Context, Key, KeyboardShortcut, Modifiers, Ui};
 use std::collections::BTreeSet;
 
@@ -136,9 +137,17 @@ impl Binding {
     /// on a Mac).
     pub(crate) fn keys(&self, ctx: &Context) -> String {
         match self.key {
-            // Named as this keyboard prints them (they have no keys held).
-            KeyId::Key(Key::OpenBracket) => crate::text::brackets()[0].to_string(),
-            KeyId::Key(Key::CloseBracket) => crate::text::brackets()[1].to_string(),
+            // Named as this keyboard prints them.
+            KeyId::Key(Key::OpenBracket) if self.modifiers.is_none() => {
+                crate::text::brackets()[0].to_string()
+            }
+            KeyId::Key(Key::CloseBracket) if self.modifiers.is_none() => {
+                crate::text::brackets()[1].to_string()
+            }
+            // The key printed so, wherever it is drawn: German's plus.
+            KeyId::Key(Key::CloseBracket) => {
+                ctx.format_shortcut(&KeyboardShortcut::new(self.modifiers, Key::Plus))
+            }
             KeyId::Key(key) => ctx.format_shortcut(&KeyboardShortcut::new(self.modifiers, key)),
             held => crate::trf!("Hold {}", modifier_name(ctx, held)),
         }
@@ -224,8 +233,68 @@ fn command(id: CommandId, situation: Situation) -> Option<Binding> {
     Some(bind(info.shortcut?, info.name, situation))
 }
 
-/// Every key's every job.
-pub(crate) fn bindings() -> Vec<Binding> {
+/// What each held key does to the selection with `keys` chosen in Settings
+/// (decision 0362): the key, its job and how the mouse line writes it.
+fn select_jobs(keys: SelectKeys) -> Vec<(KeyId, &'static str)> {
+    let add = tr("Add to the selection, with a click or drag");
+    let take = tr("Take out of the selection, with a click or drag");
+    match keys {
+        SelectKeys::CtrlAddsShiftRemoves => vec![(KeyId::Ctrl, add), (KeyId::Shift, take)],
+        SelectKeys::ShiftAddsCtrlRemoves => vec![(KeyId::Shift, add), (KeyId::Ctrl, take)],
+        SelectKeys::CtrlFlips => vec![(
+            KeyId::Ctrl,
+            tr("Flip what is selected and what isn't, with a click or drag"),
+        )],
+        SelectKeys::CtrlAddsAltRemoves => vec![(KeyId::Ctrl, add), (KeyId::Alt, take)],
+    }
+}
+
+/// The mouse line for adding and removing, with `keys` chosen in Settings.
+fn select_line(keys: SelectKeys) -> MouseLine {
+    let (action, how) = match keys {
+        SelectKeys::CtrlAddsShiftRemoves => (
+            tr("Add to / take out of the selection"),
+            tr("Ctrl + click / Shift + click"),
+        ),
+        SelectKeys::ShiftAddsCtrlRemoves => (
+            tr("Add to / take out of the selection"),
+            tr("Shift + click / Ctrl + click"),
+        ),
+        SelectKeys::CtrlFlips => (
+            tr("Select what isn't selected, unselect what is"),
+            tr("Ctrl + click or drag"),
+        ),
+        SelectKeys::CtrlAddsAltRemoves => (
+            tr("Add to / take out of the selection"),
+            tr("Ctrl + click / Alt + click"),
+        ),
+    };
+    MouseLine {
+        action,
+        how,
+        situation: Situation::Anywhere,
+    }
+}
+
+/// `bindings` on the keys they are drawn on with `layout`, each once.
+fn placed(bindings: Vec<Binding>, layout: KeyboardLayout) -> Vec<Binding> {
+    let mut out: Vec<Binding> = Vec::with_capacity(bindings.len());
+    for mut binding in bindings {
+        if let KeyId::Key(key) = binding.key {
+            let Some(key) = layout.place(key) else {
+                continue;
+            };
+            binding.key = KeyId::Key(key);
+        }
+        if !out.contains(&binding) {
+            out.push(binding);
+        }
+    }
+    out
+}
+
+/// Every key's every job, the selection keys being `select_keys`.
+pub(crate) fn bindings(select_keys: SelectKeys) -> Vec<Binding> {
     use Situation::*;
     let mut all = vec![
         bind(project::NEW_SHORTCUT, tr("New project"), Anywhere),
@@ -236,6 +305,26 @@ pub(crate) fn bindings() -> Vec<Binding> {
         bind(objects::REDO_SHORTCUT, tr("Redo"), Anywhere),
         bind(objects::REDO_SHORTCUT_2, tr("Redo"), Anywhere),
         bind(settings::SETTINGS_SHORTCUT, tr("Settings"), Anywhere),
+        bind(
+            interface_size::LARGER,
+            tr(interface_size::LARGER_NAME),
+            Anywhere,
+        ),
+        bind(
+            interface_size::LARGER_WITHOUT_SHIFT,
+            tr(interface_size::LARGER_NAME),
+            Anywhere,
+        ),
+        bind(
+            interface_size::SMALLER,
+            tr(interface_size::SMALLER_NAME),
+            Anywhere,
+        ),
+        bind(
+            interface_size::BACK,
+            tr(interface_size::BACK_NAME),
+            Anywhere,
+        ),
         plain(
             crate::command_search::SEARCH_KEY,
             tr("Search for a command by name"),
@@ -278,17 +367,12 @@ pub(crate) fn bindings() -> Vec<Binding> {
             Anywhere,
         ),
         bind(objects::DESELECT_SHORTCUT, tr("Select nothing"), Anywhere),
-        held(
-            KeyId::Ctrl,
-            tr("Add to the selection, with a click or drag (the standard keys)"),
-            Anywhere,
-        ),
-        held(
-            KeyId::Shift,
-            tr("Take out of the selection, with a click or drag (the standard keys)"),
-            Anywhere,
-        ),
     ]);
+    all.extend(
+        select_jobs(select_keys)
+            .into_iter()
+            .map(|(key, action)| held(key, action, Anywhere)),
+    );
 
     // Move, rotate and scale.
     all.extend(transforming::TOOL_KEYS.iter().map(|(key, tool)| {
@@ -699,7 +783,7 @@ pub(crate) fn bindings() -> Vec<Binding> {
 }
 
 /// Every mouse action.
-pub(crate) fn mouse() -> Vec<MouseLine> {
+pub(crate) fn mouse(select_keys: SelectKeys) -> Vec<MouseLine> {
     use Situation::*;
     let line = |action, how, situation| MouseLine {
         action,
@@ -784,11 +868,7 @@ pub(crate) fn mouse() -> Vec<MouseLine> {
             Painting,
         ),
         line(tr("Move a paint layer"), tr("Drag its row"), Painting),
-        line(
-            tr("Add to / take out of the selection"),
-            tr("Ctrl + click / Shift + click (the standard keys)"),
-            Anywhere,
-        ),
+        select_line(select_keys),
         line(tr("Box, lasso or brush select"), tr("Drag"), Anywhere),
         line(
             tr("Orbit, pan, zoom"),
@@ -1008,7 +1088,8 @@ impl Workbench {
         }
         let mut layout = self.keyboard_layout();
         let picked = layout;
-        let bindings = bindings();
+        let select_keys = self.viewport.options().select_keys;
+        let bindings = placed(bindings(select_keys), layout);
         // Esc closes it, as it closes every window (decision 0126), unless
         // a text box (the search) has the keyboard.
         let typing = ctx.memory(|m| m.focused().is_some());
@@ -1059,7 +1140,7 @@ impl Workbench {
                             });
                         });
                         ui.add_space((unit * 0.3).round());
-                        mouse_section(ui, viewer);
+                        mouse_section(ui, viewer, select_keys);
                     });
             });
         self.shortcuts.open = open;
@@ -1379,10 +1460,10 @@ fn focus_title(caps: &[Cap], id: KeyId, ctx: &Context) -> String {
 
 /// The mouse actions under the keyboard, narrowed by the search and the
 /// chips.
-fn mouse_section(ui: &mut Ui, viewer: &ShortcutViewer) {
+fn mouse_section(ui: &mut Ui, viewer: &ShortcutViewer, select_keys: SelectKeys) {
     ui.label(egui::RichText::new(tr(MOUSE_HEADING)).strong());
     ui.separator();
-    let lines: Vec<MouseLine> = mouse()
+    let lines: Vec<MouseLine> = mouse(select_keys)
         .into_iter()
         .filter(|l| !viewer.hidden.contains(&l.situation))
         .filter(|l| matches(&format!("{} {}", l.action, l.how), &viewer.filter))
@@ -1422,7 +1503,7 @@ mod tests {
 
     #[test]
     fn every_command_with_a_key_is_listed_with_it() {
-        let all = bindings();
+        let all = bindings(SelectKeys::default());
         for command in commands::ALL {
             let Some(keys) = command.info().shortcut else {
                 continue;
@@ -1439,7 +1520,12 @@ mod tests {
     fn every_key_used_is_on_every_keyboard() {
         for layout in KeyboardLayout::ALL {
             let caps = keyboard::caps(layout);
-            for b in bindings() {
+            let placed = placed(bindings(SelectKeys::default()), layout);
+            let larger = placed
+                .iter()
+                .filter(|b| b.action == interface_size::LARGER_NAME);
+            assert_eq!(larger.count(), 1, "{layout:?}: once, wherever the plus is");
+            for b in placed {
                 assert!(
                     caps.iter().any(|c| c.id == Some(b.key)),
                     "{layout:?} has no key for {:?} ({})",
@@ -1453,13 +1539,13 @@ mod tests {
     #[test]
     fn every_binding_reads_well() {
         let ctx = ready_context();
-        for b in bindings() {
+        for b in bindings(SelectKeys::default()) {
             assert!(!b.action.is_empty(), "{b:?}");
             assert!(!b.keys(&ctx).is_empty(), "{b:?}");
         }
         let hold = held(KeyId::Shift, "x", Situation::Dragging);
         assert_eq!(hold.keys(&ctx), "Hold Shift");
-        for l in mouse() {
+        for l in mouse(SelectKeys::default()) {
             assert!(!l.action.is_empty() && !l.how.is_empty());
         }
     }
