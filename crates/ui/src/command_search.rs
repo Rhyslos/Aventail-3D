@@ -1,11 +1,14 @@
 //! Command search ([decision 0126](../../../docs/decisions/0126-rework-and-first-use.md)):
 //! Space opens a box at the top of the window; typing a few letters of a
 //! command's name (or a word from what it does) lists the matches, best
-//! first. Enter or a click runs the highlighted one, the arrow keys move,
-//! Esc closes. Every command the app has is in it, with its key, so it
-//! also teaches the keys.
+//! first. Enter or a click runs the highlighted one, the arrow keys (and
+//! Tab) move, Esc closes. Every command the app has is in it, with its key,
+//! so it also teaches the keys. The keyboard stays in the box: a screen
+//! reader is told how many were found and which one is lit
+//! ([`crate::focus`]).
 
 use crate::commands::CommandId;
+use crate::focus::{self, Kind};
 use crate::palette::Mode;
 use crate::text::tr;
 use egui::{Context, Key, KeyboardShortcut, Modifiers};
@@ -18,6 +21,13 @@ pub(crate) const MAX_SHOWN: usize = 12;
 
 /// The search box's accessible name.
 pub(crate) const SEARCH_LABEL: &str = crate::text!("Command search box");
+
+/// The list of what was found, for screen readers.
+pub(crate) const FOUND_LABEL: &str = crate::text!("Commands found");
+
+/// What the search has above and below what it found: its box, the line of
+/// keys and the margins.
+const AROUND_THE_FOUND: f32 = 76.0;
 
 /// What a found entry does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1049,19 +1059,34 @@ pub(crate) fn score(entry: &SearchEntry, query: &str) -> Option<u32> {
     Some(base * 2 + u32::from(entry.not_now.is_some()))
 }
 
-/// The entries matching `query`, best first (ties keep their order).
+/// The entries matching `query`, best first (ties keep their order), and
+/// no more than fit.
+#[cfg(test)]
 pub(crate) fn matches<'a>(entries: &'a [SearchEntry], query: &str) -> Vec<&'a SearchEntry> {
+    found(entries, query).0
+}
+
+/// The best [`MAX_SHOWN`] entries matching `query`, and how many match.
+pub(crate) fn found<'a>(entries: &'a [SearchEntry], query: &str) -> (Vec<&'a SearchEntry>, usize) {
     let mut found: Vec<(u32, usize, &SearchEntry)> = entries
         .iter()
         .enumerate()
         .filter_map(|(i, e)| score(e, query).map(|s| (s, i, e)))
         .collect();
     found.sort_by_key(|(s, i, _)| (*s, *i));
-    found
-        .into_iter()
-        .map(|(_, _, e)| e)
-        .take(MAX_SHOWN)
-        .collect()
+    let all = found.len();
+    let best = found.into_iter().map(|(_, _, e)| e).take(MAX_SHOWN);
+    (best.collect(), all)
+}
+
+/// How many were found, `all` in all of which `shown` are listed, in words
+/// for a screen reader.
+pub(crate) fn count_words(shown: usize, all: usize) -> String {
+    if all > shown {
+        crate::trf!("{} found, the best {} listed", all, shown)
+    } else {
+        crate::trf!("{} found", all)
+    }
 }
 
 /// The search while open.
@@ -1104,7 +1129,7 @@ impl CommandSearch {
             self.close();
             return None;
         }
-        let found = matches(entries, &self.query);
+        let (found, all) = found(entries, &self.query);
         if down && self.highlight + 1 < found.len() {
             self.highlight += 1;
         }
@@ -1116,17 +1141,22 @@ impl CommandSearch {
         if enter {
             chosen = found.get(self.highlight).map(|e| e.action);
         }
+        let moved = up || down;
         let screen = ctx.content_rect();
         let width = 460.0_f32.min(screen.width() - 32.0);
+        // Down to the window's foot, with the line of keys always in sight:
+        // what is found scrolls.
+        let top = screen.top() + 72.0_f32.min(screen.height() * 0.15);
+        let room = (screen.bottom() - top - AROUND_THE_FOUND).max(60.0);
         egui::Area::new(egui::Id::new("command search"))
             .order(egui::Order::Foreground)
-            .fixed_pos(egui::pos2(
-                screen.center().x - width / 2.0,
-                screen.top() + 72.0,
-            ))
+            .fixed_pos(egui::pos2(screen.center().x - width / 2.0, top))
             .show(ctx, |ui| {
+                focus::keep(ui, Kind::List);
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_width(width);
+                    // (A new overlay starts out 400 points tall at most.)
+                    ui.set_max_height(room + AROUND_THE_FOUND);
                     let edit = egui::TextEdit::singleline(&mut self.query)
                         .hint_text(tr("Type a command, such as extrude or export"))
                         .desired_width(f32::INFINITY);
@@ -1147,43 +1177,42 @@ impl CommandSearch {
                         self.highlight = 0;
                     }
                     ui.add_space(4.0);
+                    focus::tell_count(ui, "commands", &count_words(found.len(), all));
                     if found.is_empty() {
                         ui.label(
                             egui::RichText::new(tr("Nothing found. Try another word."))
                                 .color(crate::theme::TEXT_WEAK),
                         );
                     }
-                    for (i, entry) in found.iter().enumerate() {
-                        let text = match &entry.keys {
-                            Some(keys) => crate::trf!("{}    {}", entry.name, keys),
-                            None => entry.name.clone(),
-                        };
-                        let hint = match &entry.not_now {
-                            Some(why) => crate::trf!(
-                                "{} › {}\n{}\nNot now: {}",
-                                entry.place,
-                                entry.name,
-                                entry.help,
-                                why
-                            ),
-                            None => format!("{} › {}\n{}", entry.place, entry.name, entry.help),
-                        };
-                        let mut label = egui::RichText::new(text);
-                        if entry.not_now.is_some() {
-                            label = label.color(crate::theme::TEXT_WEAK);
-                        }
-                        let row = ui
-                            .add(egui::Button::selectable(i == self.highlight, label))
-                            .on_hover_text(hint);
-                        if row.clicked() {
-                            chosen = Some(entry.action);
-                        }
-                        ui.label(
-                            egui::RichText::new(format!("{} · {}", entry.place, entry.help))
-                                .small()
-                                .color(crate::theme::TEXT_WEAK),
-                        );
-                    }
+                    egui::ScrollArea::vertical()
+                        .max_height(room)
+                        .show(ui, |ui| {
+                            focus::tell_list(ui, tr(FOUND_LABEL), None);
+                            for (i, entry) in found.iter().enumerate() {
+                                let row = show_found(ui, entry, i == self.highlight);
+                                focus::tell_row(
+                                    &row,
+                                    i,
+                                    found.len(),
+                                    i == self.highlight,
+                                    Some(response.id),
+                                );
+                                if row.clicked() {
+                                    chosen = Some(entry.action);
+                                }
+                                let about = ui.label(
+                                    egui::RichText::new(format!(
+                                        "{} · {}",
+                                        entry.place, entry.help
+                                    ))
+                                    .small()
+                                    .color(crate::theme::TEXT_WEAK),
+                                );
+                                if moved && i == self.highlight {
+                                    ui.scroll_to_rect(row.rect.union(about.rect), None);
+                                }
+                            }
+                        });
                     ui.add_space(2.0);
                     ui.label(
                         egui::RichText::new(tr("↑ ↓ choose · Enter run · Esc close"))
@@ -1197,6 +1226,36 @@ impl CommandSearch {
         }
         chosen
     }
+}
+
+/// One found entry's row, `lit` or not, with what it does when pointed at.
+fn show_found(ui: &mut egui::Ui, entry: &SearchEntry, lit: bool) -> egui::Response {
+    let text = match &entry.keys {
+        Some(keys) => crate::trf!("{}    {}", entry.name, keys),
+        None => entry.name.clone(),
+    };
+    let hint = match &entry.not_now {
+        Some(why) => crate::trf!(
+            "{} › {}\n{}\nNot now: {}",
+            entry.place,
+            entry.name,
+            entry.help,
+            why
+        ),
+        None => format!("{} › {}\n{}", entry.place, entry.name, entry.help),
+    };
+    let mut label = egui::RichText::new(text);
+    if entry.not_now.is_some() {
+        label = label.color(crate::theme::TEXT_WEAK);
+    }
+    let row = ui.add(egui::Button::selectable(lit, label));
+    // Why it can't be used, and what it does: read after its name.
+    let about = match &entry.not_now {
+        Some(why) => crate::trf!("{}. Not now: {}", entry.help, why),
+        None => entry.help.clone(),
+    };
+    focus::tell_about(&row, about);
+    row.on_hover_text(hint)
 }
 
 #[cfg(test)]

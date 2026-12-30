@@ -132,7 +132,7 @@ impl Workbench {
                     if crate::dialog::main_button(ui, tr(RESTART_NOW)).clicked() {
                         answer = Some(true);
                     }
-                    if crate::dialog::plain_button(ui, tr(LATER)).clicked() {
+                    if crate::dialog::safe_button(ui, tr(LATER)).clicked() {
                         answer = Some(false);
                     }
                 });

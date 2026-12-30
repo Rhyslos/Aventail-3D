@@ -199,7 +199,10 @@ impl Workbench {
         };
         match self.document.execute_labelled(command, label, None) {
             Ok(()) => self.ask_to_make(material),
-            Err(why) => self.note = Some(crate::trf!("Couldn't change the layers: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't change the layers: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 

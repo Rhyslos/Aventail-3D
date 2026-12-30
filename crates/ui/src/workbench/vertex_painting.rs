@@ -229,6 +229,7 @@ impl Workbench {
                 Ok(_) => done += 1,
                 Err(why) => {
                     self.note = Some(crate::trf!("Couldn't paint the vertex colours: {}.", why));
+                    self.note_is_a_mistake();
                 }
             }
         }
@@ -393,6 +394,7 @@ impl Workbench {
                 .execute_labelled(command, tr("Paint vertex colours"), Some(key))
         {
             self.note = Some(crate::trf!("Couldn't paint the vertex colours: {}.", why));
+            self.note_is_a_mistake();
             self.brushing.vertex = None;
             return;
         }

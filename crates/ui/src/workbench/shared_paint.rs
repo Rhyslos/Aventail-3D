@@ -83,7 +83,10 @@ impl Workbench {
                 self.paint_layers.show_material(&name);
                 self.note = Some(said);
             }
-            Err(why) => self.note = Some(why),
+            Err(why) => {
+                self.note = Some(why);
+                self.note_is_a_mistake();
+            }
         }
     }
 

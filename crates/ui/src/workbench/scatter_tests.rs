@@ -23,7 +23,7 @@ fn modifiers(harness: &H, id: ObjectId) -> Vec<Modifier> {
 
 /// The fresh window's cube with a sphere made beside it, nothing
 /// selected: the cube is the surface, the sphere the shape.
-fn cube_and_sphere() -> (H, ObjectId, ObjectId) {
+pub(super) fn cube_and_sphere() -> (H, ObjectId, ObjectId) {
     let mut harness = fresh();
     let surface = cube(&harness);
     let doc = harness.state_mut().workbench.document_mut();

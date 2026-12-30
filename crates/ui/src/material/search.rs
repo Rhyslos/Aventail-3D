@@ -4,10 +4,11 @@
 //! boxes that take (or give) what the wire carries. Boxes are listed in
 //! the experts' working order (Make, Shape, Detail, Colour, Finish), with
 //! the ones that usually come next first. Typing narrows the list, the
-//! arrow keys move, Enter or a click adds the box, Esc closes.
+//! arrow keys (and Tab) move, Enter or a click adds the box, Esc closes.
 
 use super::MaterialEditor;
 use super::drags::WireEnd;
+use crate::focus::{self, Kind};
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, Id, Key, Modifiers, Order, Rect, RichText};
@@ -186,6 +187,7 @@ impl MaterialEditor {
             .order(Order::Foreground)
             .fixed_pos(at)
             .show(ctx, |ui| {
+                focus::keep(ui, Kind::List);
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_width(WIDTH);
                     let field = ui.add(
@@ -213,9 +215,11 @@ impl MaterialEditor {
                             crate::trf!("Boxes that fit a {} wire", kind.name()),
                         );
                     }
+                    focus::tell_count(ui, "boxes", &crate::trf!("{} found", flat.len()));
                     egui::ScrollArea::vertical()
                         .max_height(LIST_HEIGHT)
                         .show(ui, |ui| {
+                            focus::tell_list(ui, tr("Boxes found"), None);
                             let mut index = 0;
                             for (heading, boxes) in &groups {
                                 ui.add_space(4.0);
@@ -246,6 +250,13 @@ impl MaterialEditor {
                                         None => line(ui),
                                     }
                                     .on_hover_text(&entry.about);
+                                    focus::tell_row(
+                                        &row,
+                                        index,
+                                        flat.len(),
+                                        chosen,
+                                        Some(field.id),
+                                    );
                                     if chosen && (down || up) {
                                         row.scroll_to_me(None);
                                     }

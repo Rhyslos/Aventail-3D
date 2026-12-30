@@ -43,6 +43,7 @@ impl Workbench {
                     "Couldn't change the reference picture: {}.",
                     why
                 ));
+                self.note_is_a_mistake();
             }
         }
     }

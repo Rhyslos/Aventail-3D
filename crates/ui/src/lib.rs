@@ -7,6 +7,7 @@
 //! The app's name is never written here: it arrives in [`AppInfo`] from
 //! the app's branding.
 
+mod announcing;
 mod attributes;
 mod autosave;
 mod background;
@@ -23,6 +24,7 @@ mod dialog;
 mod drawing;
 mod edge_values;
 mod fitting;
+mod focus;
 mod hands;
 pub mod icons;
 pub mod interface_size;

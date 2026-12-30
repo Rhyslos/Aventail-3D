@@ -46,10 +46,15 @@ ui/src/paint_layers/dragging.rs 1
 ui/src/paint_layers/own_texture.rs 1
 ui/src/paint_layers/unused_note.rs 1
 ui/src/paint_view/small.rs 2
-ui/src/scripts_panel/output.rs 1
+ui/src/scripts_panel.rs 1
+ui/src/scripts_panel/output.rs 2
 ui/src/sculpt_tab.rs 2
 ui/src/settings/window/bars.rs 1
 ui/src/settings/window/pieces.rs 1
+ui/src/workbench/access_tests/keys.rs 57
+ui/src/workbench/access_tests/places.rs 73
+ui/src/workbench/access_tests/second.rs 54
+ui/src/workbench/access_tests/tree.rs 15
 ui/src/workbench/baker.rs 1
 ui/src/workbench/bars.rs 1
 ui/src/workbench/graph_giving.rs 1

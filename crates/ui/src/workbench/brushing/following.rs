@@ -574,6 +574,7 @@ impl Workbench {
         let key = session.key;
         if let Err(why) = self.document.execute_labelled(command, label, Some(key)) {
             self.note = Some(crate::trf!("Couldn't paint: {}.", why));
+            self.note_is_a_mistake();
             self.brushing.session = None;
         }
     }

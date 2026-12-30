@@ -77,7 +77,7 @@ impl Workbench {
         // (Nor text being marked in a field, which goes on taking keys.)
         let held = ctx.input(|i| i.pointer.primary_down())
             && ctx.dragged_id().is_some()
-            && ctx.memory(|m| m.focused().is_none());
+            && !crate::focus::in_use(ctx);
         let turning = self.viewport.navigating() || self.uv_editor.navigating();
         (held && !turning).then_some(Dragging::Other)
     }

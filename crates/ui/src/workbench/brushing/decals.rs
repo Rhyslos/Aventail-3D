@@ -513,6 +513,7 @@ impl Workbench {
         };
         if let Err(why) = self.document.execute_labelled(command, tr(label), None) {
             self.note = Some(crate::trf!("Couldn't change the decal: {}.", why));
+            self.note_is_a_mistake();
         } else if to_make {
             let asked = &mut self.paint_layers.gradients_to_make;
             asked.push(material.to_string());

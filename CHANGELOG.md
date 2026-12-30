@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Every window can be used without a mouse** ([decision 0367](docs/decisions/0367-windows-by-keys.md)), from the accessibility review:
+  - **Export, Bake maps, Align, the script manager, every question and every list** take the keyboard as they open. `Tab` goes round in them, a frame shows where the keyboard is, and it is back where it was when they close. With a mouse everything works and looks as before.
+  - **The app speaks to screen readers:** what the status bar says is read out as it is said, once, and mistakes at once. Questions tell their name, and lists how many were found and which one is lit.
+  - **The search** keeps the lit row in sight in a small window, and `Tab` moves down like `↓`. What you type quickly after `Space` always lands in it; it could take tools instead.
+  - **`F11`** puts the keyboard in the console line, and `Tab` leaves it. What a script prints is read out.
+  - **In a question, `Enter` presses the button the keyboard is on:** at first the safe one, so a slip merges or restarts nothing.
+  - **Library, Starter graphs and Make your own box** look like the other windows, with their main button on the right and a button to close them.
 - **For slow, unsteady and stiff hands, and against flashing** ([decision 0365](docs/decisions/0365-dangers-first.md)), the first part of making the app usable for more people:
   - **A press counts however long you hold it.** A button, a menu, a shape in the view or a dab of paint did nothing when the mouse button was held longer than 0.8 seconds.
   - **A shaking hand still presses the button it is on,** and the same small slip (6 points) counts as a click everywhere. The brush's numbers used to change at a slip of two points and then couldn't be typed.

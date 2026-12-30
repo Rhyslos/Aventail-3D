@@ -57,7 +57,7 @@ impl Workbench {
     /// Ctrl + C, Ctrl + V, Alt + C and Alt + V. Not while typing (text
     /// fields copy and paste text).
     pub(super) fn copying_keys(&mut self, ui: &Ui) {
-        if ui.ctx().memory(|m| m.focused().is_some()) || self.renaming() {
+        if crate::focus::in_use(ui.ctx()) || self.renaming() {
             return;
         }
         let (copy, paste, paste_instances) = ui.input_mut(|i| {
@@ -227,6 +227,7 @@ impl Workbench {
         // happened.
         if let Err(why) = self.document.execute(Command::Duplicate { ids, instances }) {
             self.note = Some(crate::trf!("Couldn't paste: {}.", why));
+            self.note_is_a_mistake();
             return;
         }
         self.note = Some(if instances {
@@ -259,11 +260,13 @@ impl Workbench {
             Ok(plan) => plan,
             Err(why) => {
                 self.note = Some(crate::trf!("Couldn't paste: {}.", why));
+                self.note_is_a_mistake();
                 return;
             }
         };
         if let Err(why) = self.document.execute(Command::Paste(Arc::clone(clipping))) {
             self.note = Some(crate::trf!("Couldn't paste: {}.", why));
+            self.note_is_a_mistake();
             return;
         }
         self.note = Some(pasted_message(copied, &plan, instances));

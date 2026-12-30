@@ -7,9 +7,63 @@ use crate::text::tr;
 use egui::{RichText, Ui};
 use script::Line;
 
+/// What scripts printed and what went wrong since the output was last
+/// drawn, for screen readers.
+#[derive(Debug, Default)]
+pub(crate) struct Said {
+    /// The latest lines, as they are told.
+    words: String,
+    /// Whether they haven't been told.
+    new: bool,
+    /// Whether something in them went wrong.
+    mistake: bool,
+}
+
+impl Said {
+    /// The most characters told at once: the rest is read in the output.
+    const MOST: usize = 600;
+
+    /// Takes in `row`, if it is something a script said.
+    pub(super) fn add(&mut self, row: &Row) {
+        let words = match row {
+            Row::Line(Line::Said(text) | Line::Note(text)) => text.clone(),
+            Row::Line(Line::Warning(text)) => crate::trf!("Warning: {}", text),
+            Row::Line(Line::Mistake(problem)) => problem.to_string(),
+            Row::Started(_) | Row::Typed(_) | Row::Ended(..) => return,
+        };
+        if !std::mem::replace(&mut self.new, true) {
+            self.words.clear();
+            self.mistake = false;
+        }
+        self.mistake |= matches!(row, Row::Line(Line::Mistake(_)));
+        if self.words.chars().count() < Self::MOST {
+            if !self.words.is_empty() {
+                self.words.push('\n');
+            }
+            let room = Self::MOST.saturating_sub(self.words.chars().count());
+            self.words.extend(words.chars().take(room));
+        }
+    }
+
+    /// Has it told.
+    fn tell(&mut self, ui: &Ui) {
+        crate::announcing::tell_unseen(
+            ui,
+            "script output",
+            crate::announcing::News {
+                words: &self.words,
+                at_once: self.mistake,
+                again: self.new,
+            },
+        );
+        self.new = false;
+    }
+}
+
 impl ScriptsPanel {
     /// Draws the output.
     pub(crate) fn show_output(&mut self, ui: &mut Ui) {
+        self.said.tell(ui);
         ui.horizontal(|ui| {
             ui.label(RichText::new(tr("Output")).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

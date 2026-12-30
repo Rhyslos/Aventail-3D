@@ -130,6 +130,9 @@ impl Workbench {
     pub(crate) fn poll_scripts(&mut self, ctx: &egui::Context) {
         if let Some(ended) = self.scripts.poll() {
             self.note = Some(ended.words.clone());
+            if !ended.ok {
+                self.note_is_a_mistake();
+            }
             let ok = ended.ok;
             let moment = self.scripts.moments.running;
             if moment {
@@ -175,7 +178,9 @@ impl Workbench {
     }
 
     /// Shows the Scripts panel, or puts it away (F11, Window → Scripts).
+    /// Shown with a key, its console line has the keyboard.
     pub(crate) fn toggle_scripts_panel(&mut self) {
+        self.scripts.console.take_keyboard = self.dock.find_tab(&Panel::Scripts).is_none();
         match self.dock.find_tab(&Panel::Scripts) {
             Some(path) => {
                 self.dock.remove_tab(path);
@@ -203,6 +208,7 @@ impl Workbench {
             );
             self.scripts.push(Row::Line(Line::Note(why.clone())));
             self.note = Some(why);
+            self.note_is_a_mistake();
             return Landed::Refused;
         }
         let Landing { changes, scene } = *landing;
@@ -232,6 +238,7 @@ impl Workbench {
                 );
                 self.scripts.push(Row::Line(Line::Note(why.clone())));
                 self.note = Some(why);
+                self.note_is_a_mistake();
                 Landed::Refused
             }
         }
@@ -255,9 +262,13 @@ impl Workbench {
             && ui.input_mut(|i| i.consume_shortcut(&SCRIPTS_PANEL_KEY))
         {
             self.toggle_scripts_panel();
+            // Put away: the keyboard goes back to where it was.
+            if let Some(before) = self.scripts.console.before.take() {
+                ui.memory_mut(|m| m.request_focus(before));
+            }
         }
         self.script_command_keys(ui);
-        if !self.scripts.is_running() || ui.ctx().memory(|m| m.focused().is_some()) {
+        if !self.scripts.is_running() || crate::focus::in_use(ui.ctx()) {
             return;
         }
         if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
@@ -418,7 +429,10 @@ impl Workbench {
                     super::files::file_name(&path)
                 ));
             }
-            Err(why) => self.note = Some(why),
+            Err(why) => {
+                self.note = Some(why);
+                self.note_is_a_mistake();
+            }
         }
     }
 

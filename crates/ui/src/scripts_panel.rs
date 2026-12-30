@@ -110,6 +110,9 @@ pub(crate) struct Ended {
 #[derive(Default)]
 pub(crate) struct ScriptsPanel {
     pub(crate) rows: Vec<Row>,
+    /// What scripts have said since the output was last drawn, for screen
+    /// readers.
+    said: output::Said,
     pub(crate) running: Option<Running>,
     /// The limits runs get.
     pub(crate) limits: Limits,
@@ -288,6 +291,7 @@ impl ScriptsPanel {
 
     /// Adds a row, letting the oldest go past [`MAX_ROWS`].
     pub(crate) fn push(&mut self, row: Row) {
+        self.said.add(&row);
         self.rows.push(row);
         if self.rows.len() > MAX_ROWS {
             let extra = self.rows.len() - MAX_ROWS;
@@ -448,12 +452,15 @@ impl ScriptsPanel {
             };
             // Room is left for the buttons on the right.
             let room = (ui.available_width() - 330.0).max(80.0);
+            // (Where Esc in the editor puts the keyboard: `Tab` goes on
+            // from here.)
             let status = ui.add_sized(
                 [room, ui.spacing().interact_size.y],
                 egui::Label::new(RichText::new(words).color(colour))
                     .truncate()
                     .sense(egui::Sense::click()),
             );
+            editor.way_out = Some(status.id);
             if let Some(first) = first {
                 first_mistake = status
                     .on_hover_text(crate::trf!("{} (click to go there)", first))
@@ -474,6 +481,16 @@ impl ScriptsPanel {
                     .clicked();
             });
         });
+        let mistake = editor.problems.first().map(|p| p.to_string());
+        crate::announcing::tell_unseen(
+            ui,
+            "script mistake",
+            crate::announcing::News {
+                words: mistake.as_deref().unwrap_or_default(),
+                at_once: false,
+                again: false,
+            },
+        );
         if first_mistake && let Some(line) = editor.problems.first().map(|p| p.line) {
             editor.go_to(line);
         }
@@ -497,7 +514,18 @@ impl ScriptsPanel {
                 }
             });
         }
-        let run = editor.show(ui, now);
+        let foot = ui.spacing().item_spacing.y + ui.text_style_height(&egui::TextStyle::Small);
+        let room = ui.available_size() - egui::vec2(0.0, foot);
+        let run = ui
+            .allocate_ui(room.max(egui::Vec2::ZERO), |ui| editor.show(ui, now))
+            .inner;
+        ui.label(
+            RichText::new(tr(
+                "Tab writes a tab here. Esc, then Tab, leaves the script.",
+            ))
+            .small()
+            .weak(),
+        );
         self.say(notice);
         if close {
             self.editor = None;

@@ -201,6 +201,7 @@ impl Workbench {
                 }
                 if let Err(why) = self.document.execute(Command::SetRecipes(list)) {
                     self.note = Some(crate::trf!("Couldn't keep the recipe: {}.", why));
+                    self.note_is_a_mistake();
                     return;
                 }
                 self.note = Some(crate::trf!(
@@ -323,6 +324,7 @@ impl Workbench {
                 list.retain(|r| r.name != name);
                 if let Err(why) = self.document.execute(Command::SetRecipes(list)) {
                     self.note = Some(crate::trf!("Couldn't delete the recipe: {}.", why));
+                    self.note_is_a_mistake();
                     return;
                 }
                 self.note = Some(crate::trf!(

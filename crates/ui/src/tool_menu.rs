@@ -27,6 +27,7 @@
 //! so the mouse is already near them ([decision 0109](../../../docs/decisions/0109-pins-and-unwrap-methods.md)).
 
 use crate::commands::{CommandId, Slot};
+use crate::focus::{self, Kind};
 use crate::icons::{self, Icon};
 use crate::palette::{Mode, icon_tint};
 use crate::text::tr;
@@ -419,6 +420,8 @@ impl ToolMenu {
             .order(egui::Order::Foreground)
             .fixed_pos(bounds.min)
             .show(ctx, |ui| {
+                focus::keep(ui, Kind::List);
+                focus::tell_count(ui, "tools", &crate::trf!("{} tools", entries.len()));
                 let (_, _) = ui.allocate_exact_size(bounds.size(), Sense::hover());
                 let painter = ui.painter();
                 if style == ToolMenuStyle::ContinuousRing {
@@ -464,6 +467,8 @@ impl ToolMenu {
                             format!("{}{}", tr(ENTRY_PREFIX), info.name),
                         )
                     });
+                    focus::tell_row(&response, index, entries.len(), lit, None);
+                    focus::tell_about(&response, status_text(entry));
                     ring.button(painter, entry.slot.place, style, lit, accent);
                     let usable = entry.ready == Ready::Yes;
                     let icon_color = if lit {
@@ -501,6 +506,7 @@ impl ToolMenu {
                 // The same in words for screen readers (and tests).
                 ui.interact(middle, ui.id().with("caption"), Sense::hover())
                     .widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+                focus::tell_list(ui, tr("Tool menu"), None);
             });
         // A click anywhere in a tool's slice uses it; in the middle or far
         // away, it closes the menu.
@@ -541,9 +547,11 @@ impl ToolMenu {
             .fixed_pos(open.at)
             .constrain(true)
             .show(ctx, |ui| {
+                focus::keep(ui, Kind::List);
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_min_width(230.0);
-                    ui.label(egui::RichText::new(title(mode)).strong());
+                    focus::tell_count(ui, "tools", &crate::trf!("{} tools", entries.len()));
+                    let heading = ui.label(egui::RichText::new(title(mode)).strong());
                     ui.add_space(2.0);
                     for (index, entry) in entries.iter().enumerate() {
                         let info = entry.slot.command.info();
@@ -558,6 +566,8 @@ impl ToolMenu {
                                 format!("{}{}", tr(ENTRY_PREFIX), info.name),
                             )
                         });
+                        focus::tell_row(&response, index, entries.len(), lit, None);
+                        focus::tell_about(&response, status_text(entry));
                         let usable = entry.ready == Ready::Yes;
                         if lit {
                             ui.painter().rect_filled(rect, 4.0, accent.fill);
@@ -616,6 +626,7 @@ impl ToolMenu {
                         .small()
                         .color(theme::TEXT_WEAK),
                     );
+                    focus::tell_list(ui, &title(mode), Some(&heading));
                 });
             });
         let moved = ctx.input(|i| i.pointer.delta() != Vec2::ZERO);
@@ -958,12 +969,16 @@ fn caption_text(ctx: &Context, entry: &Entry) -> String {
     if let Some(keys) = info.shortcut {
         text.push_str(&crate::trf!(". Key: {}", ctx.format_shortcut(&keys)));
     }
-    let status = match &entry.ready {
-        Ready::Yes => info.help.to_string(),
+    crate::trf!("{}. {}", text, status_text(entry))
+}
+
+/// What a tool does, or why it can't be used now.
+fn status_text(entry: &Entry) -> String {
+    match &entry.ready {
+        Ready::Yes => entry.slot.command.info().help.to_string(),
         Ready::NotNow(why) => why.clone(),
         Ready::Later(when) => (*when).to_string(),
-    };
-    crate::trf!("{}. {}", text, status)
+    }
 }
 
 /// The middle of the ring: the highlighted tool's name above the cancel

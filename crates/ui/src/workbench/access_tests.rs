@@ -1,0 +1,40 @@
+//! What a screen reader is given, and where the keyboard can go, in every
+//! panel, window, question, mode and menu (the accessibility review of
+//! December 2026).
+//!
+//! `places` opens each place with as much in it as possible; `tree` reads
+//! what the app hands to Windows there (each thing's kind, name, value and
+//! state, as AccessKit passes it on) and finds what is missing; `keys`
+//! walks through with Tab; `held` lets go of Ctrl, Shift and Alt as soon as
+//! a mouse button is down, as Windows' Sticky Keys may.
+//!
+//! **What runs on every pull request** holds what is mended, and takes
+//! seconds: every window by keys, the lists, the console, what is told.
+//!
+//! **The tests marked `ignore`** are of two kinds. Some hold what isn't mended
+//! yet: each names its finding, and loses its mark with the fix. The others
+//! walk through every place there is, and write lists to look at into the
+//! folder named by `ACCESS_OUT`: the tree of each takes half a minute, words
+//! at five sizes a minute and a half, Tab through them all seven minutes. They
+//! are run by hand at the end of a phase, with the heavy-mesh check:
+//! `ACCESS_OUT=out cargo test -p ui --lib access_tests -- --ignored`.
+
+mod held;
+mod keys;
+mod places;
+mod second;
+mod tree;
+
+use super::tests::State;
+
+/// The workbench, run without a window.
+type H = egui_kittest::Harness<'static, State>;
+
+/// Writes `text` as `name` into the folder `ACCESS_OUT`, when it is set.
+fn write_out(name: &str, text: &str) {
+    if let Some(folder) = std::env::var_os("ACCESS_OUT") {
+        let path = std::path::PathBuf::from(folder).join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+}

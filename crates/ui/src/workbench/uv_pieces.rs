@@ -357,7 +357,7 @@ impl Workbench {
 
     /// C and X over the UV Editor.
     pub(super) fn uv_piece_keys(&mut self, ui: &Ui) {
-        if !self.uv_editor.hovered(ui.ctx()) || ui.ctx().egui_wants_keyboard_input() {
+        if !self.uv_editor.hovered(ui.ctx()) || crate::focus::in_use(ui.ctx()) {
             return;
         }
         if crate::components::kind_for(self.mode).is_none() && self.mode != Mode::Uv {
@@ -618,7 +618,7 @@ impl Workbench {
             self.stop_lattice();
             return;
         }
-        if !ui.ctx().egui_wants_keyboard_input()
+        if !crate::focus::in_use(ui.ctx())
             && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
         {
             self.stop_lattice();

@@ -540,6 +540,7 @@ impl Workbench {
         };
         if let Err(why) = self.document.execute_with_last(command) {
             self.note = Some(crate::trf!("Couldn't blend the seams: {}.", why));
+            self.note_is_a_mistake();
         }
     }
 }

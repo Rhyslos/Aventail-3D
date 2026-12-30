@@ -19,6 +19,7 @@
 
 use super::MaterialEditor;
 use super::library_pictures::CardPictures;
+use crate::focus;
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, RichText, Sense, Ui, vec2};
@@ -305,118 +306,30 @@ impl MaterialEditor {
         {
             self.browser.focus = None;
         }
-        let mut open = true;
         let mut asked = Vec::new();
+        let mut close = false;
         let rect = self.canvas.rect.or(self.canvas.last_rect);
-        let mut window = egui::Window::new(tr(LIBRARY_LABEL))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(true)
-            .default_width(620.0)
-            .max_height(rect.map_or(700.0, |r| r.height() - 20.0));
-        if let Some(rect) = rect {
-            window = window.default_pos(rect.center() - vec2(310.0, 300.0));
-        }
-        window.show(ctx, |ui| {
-            self.library_filters(ui, &items);
-            ui.separator();
-            let shown: Vec<&Item> = items.iter().filter(|i| self.browser.shows(i)).collect();
-            egui::ScrollArea::vertical()
-                .id_salt("library cards")
-                .max_height(330.0)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    if shown.is_empty() {
-                        crate::dialog::help(
-                            ui,
-                            tr("Nothing here matches: try fewer words or tags, or show \
-                                everything from everywhere."),
-                        );
-                    }
-                    for place in Place::ALL {
-                        let here: Vec<&&Item> =
-                            shown.iter().filter(|i| i.id.place() == place).collect();
-                        if here.is_empty() {
-                            continue;
-                        }
-                        ui.label(RichText::new(place.name()).color(theme::TEXT_WEAK).small());
-                        ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                            for item in here {
-                                let picture = self.card_picture(ui.ctx(), document, &item.id);
-                                let chosen = self.browser.chosen.contains(&item.id);
-                                let response = library_card(ui, item, chosen, picture);
-                                if response.double_clicked() {
-                                    asked.push(Asked::Open(item.id.clone()));
-                                } else if response.clicked() {
-                                    let modifiers = ui.input(|i| i.modifiers);
-                                    asked.push(Asked::Click(item.id.clone(), modifiers));
-                                }
-                            }
-                        });
-                    }
+        let middle = rect.unwrap_or(ctx.content_rect()).center();
+        let outcome = crate::dialog::Dialog::new(tr(LIBRARY_LABEL), 640.0)
+            .id("material library")
+            .beside()
+            .loose(middle)
+            .show(ctx, |d| {
+                d.header(true, |_| {});
+                d.body(|ui| self.library_body(ui, document, &items, &mut asked));
+                let chosen = crate::trf!("{} chosen", self.browser.chosen.len());
+                d.footer(Some(&chosen), |ui| {
+                    close = crate::dialog::plain_button(ui, tr("Close")).clicked();
+                    self.library_buttons(ui, &mut asked);
                 });
-            ui.separator();
-            let focus = self
-                .browser
-                .focus
-                .as_ref()
-                .and_then(|f| items.iter().find(|i| &i.id == f));
-            match focus {
-                Some(item) => self.library_details(ui, item, &mut asked),
-                None => {
-                    crate::dialog::help(
-                        ui,
-                        tr(
-                            "Click a card to see it here; double-click to open it. Ctrl + \
-                            click chooses more, to export together as a pack.",
-                        ),
-                    );
-                }
-            }
-            ui.separator();
-            ui.horizontal(|ui| {
-                let packable = self
-                    .browser
-                    .chosen
-                    .iter()
-                    .filter(|c| c.place() != Place::Starters)
-                    .count();
-                ui.label(
-                    RichText::new(crate::trf!("{} chosen", self.browser.chosen.len()))
-                        .color(theme::TEXT_WEAK),
-                );
-                if ui
-                    .add_enabled(packable > 0, egui::Button::new(tr(EXPORT_PACK)))
-                    .on_hover_text(tr(
-                        "Write the chosen graphs and own boxes to one file, to share or keep",
-                    ))
-                    .on_disabled_hover_text(tr(
-                        "Choose graphs or own boxes of this project or your library first \
-                         (starter graphs come with the app)",
-                    ))
-                    .clicked()
-                {
-                    asked.push(Asked::ExportPack);
-                }
-                if ui
-                    .button(tr(BRING_IN))
-                    .on_hover_text(tr(
-                        "Add a pack, a graph file or a box file someone shared to your library",
-                    ))
-                    .clicked()
-                {
-                    asked.push(Asked::BringIn);
-                }
             });
-        });
         // Enter opens the card shown below the list, as a double-click on
         // it does.
         let (enter, escape) = self.window_keys(ctx);
         if enter && let Some(focus) = &self.browser.focus {
             asked.push(Asked::Open(focus.clone()));
         }
-        if !open || escape {
+        if close || outcome.closed || escape {
             self.browser.open = false;
         }
         let busy = ctx.input(|i| i.pointer.any_down());
@@ -424,6 +337,100 @@ impl MaterialEditor {
         for ask in asked {
             self.carry_out_library_ask(document, ask, &items, note);
         }
+    }
+
+    /// The filters, the cards that pass them, and the chosen one's details.
+    fn library_body(
+        &mut self,
+        ui: &mut Ui,
+        document: &Document,
+        items: &[Item],
+        asked: &mut Vec<Asked>,
+    ) {
+        self.library_filters(ui, items);
+        crate::dialog::divider(ui);
+        let shown: Vec<&Item> = items.iter().filter(|i| self.browser.shows(i)).collect();
+        focus::tell_count(ui, "cards", &crate::trf!("{} found", shown.len()));
+        // (The window's own scroll bar takes over where even this is too
+        // tall for the app's window.)
+        egui::ScrollArea::vertical()
+            .id_salt("library cards")
+            .max_height(330.0)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                if shown.is_empty() {
+                    crate::dialog::help(
+                        ui,
+                        tr("Nothing here matches: try fewer words or tags, or show \
+                            everything from everywhere."),
+                    );
+                }
+                for place in Place::ALL {
+                    let here: Vec<&&Item> =
+                        shown.iter().filter(|i| i.id.place() == place).collect();
+                    if here.is_empty() {
+                        continue;
+                    }
+                    ui.label(RichText::new(place.name()).color(theme::TEXT_WEAK).small());
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                        for item in here {
+                            let picture = self.card_picture(ui.ctx(), document, &item.id);
+                            let chosen = self.browser.chosen.contains(&item.id);
+                            let response = library_card(ui, item, chosen, picture);
+                            if response.double_clicked() {
+                                asked.push(Asked::Open(item.id.clone()));
+                            } else if response.clicked() {
+                                let modifiers = ui.input(|i| i.modifiers);
+                                asked.push(Asked::Click(item.id.clone(), modifiers));
+                            }
+                        }
+                    });
+                }
+                focus::show_focused(ui);
+            });
+        crate::dialog::divider(ui);
+        let focus = (self.browser.focus.as_ref()).and_then(|f| items.iter().find(|i| &i.id == f));
+        match focus {
+            Some(item) => self.library_details(ui, item, asked),
+            None => {
+                crate::dialog::help(
+                    ui,
+                    tr(
+                        "Click a card to see it here; double-click to open it. Ctrl + \
+                        click chooses more, to export together as a pack.",
+                    ),
+                );
+            }
+        }
+    }
+
+    /// The buttons at the window's foot.
+    fn library_buttons(&self, ui: &mut Ui, asked: &mut Vec<Asked>) {
+        if crate::dialog::plain_button(ui, tr(BRING_IN))
+            .on_hover_text(tr(
+                "Add a pack, a graph file or a box file someone shared to your library",
+            ))
+            .clicked()
+        {
+            asked.push(Asked::BringIn);
+        }
+        let chosen = &self.browser.chosen;
+        let packable = chosen.iter().any(|c| c.place() != Place::Starters);
+        ui.add_enabled_ui(packable, |ui| {
+            if crate::dialog::plain_button(ui, tr(EXPORT_PACK))
+                .on_hover_text(tr(
+                    "Write the chosen graphs and own boxes to one file, to share or keep",
+                ))
+                .on_disabled_hover_text(tr(
+                    "Choose graphs or own boxes of this project or your library first \
+                     (starter graphs come with the app)",
+                ))
+                .clicked()
+            {
+                asked.push(Asked::ExportPack);
+            }
+        });
     }
 
     /// The search field, what to show, from where, and the tags in use.
@@ -437,6 +444,7 @@ impl MaterialEditor {
             field.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, tr(SEARCH_LABEL))
             });
+            focus::offer(ui, &field, true);
             field.on_hover_text(tr("Every word typed must be in a card's name or tags"));
             let show = self.browser.show;
             crate::dialog::drop_down(ui, tr(SHOW_LABEL), show.name(), "", 170.0, |ui| {

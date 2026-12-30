@@ -218,6 +218,7 @@ impl Workbench {
             let command = Command::SetVersions(list);
             if let Err(why) = self.document.execute_in_step(step, command) {
                 self.note = Some(crate::trf!("Couldn't keep a version: {}.", why));
+                self.note_is_a_mistake();
             }
             self.unwrap_history.kept_in = step;
         }
@@ -477,6 +478,7 @@ impl Workbench {
         let command = Command::SetVersions(list);
         if let Err(why) = self.document.execute_labelled(command, label, key) {
             self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            self.note_is_a_mistake();
         }
     }
 
@@ -1114,4 +1116,4 @@ fn lies_over(taken: &paint::Coverage, uvs: [Vec2; 3]) -> bool {
 
 #[cfg(test)]
 #[path = "unwrap_history_tests.rs"]
-mod tests;
+pub(super) mod tests;

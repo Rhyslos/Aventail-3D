@@ -384,6 +384,7 @@ impl Workbench {
                 }
                 Err(why) => {
                     self.note = Some(crate::trf!("Couldn't move the paint: {}.", why));
+                    self.note_is_a_mistake();
                     let set = Arc::clone(&work.set);
                     self.paint_is_up_to_date(work, set);
                     false
@@ -438,6 +439,7 @@ impl Workbench {
             }
             Err(why) => {
                 self.note = Some(crate::trf!("Couldn't move the paint: {}.", why));
+                self.note_is_a_mistake();
                 false
             }
         };

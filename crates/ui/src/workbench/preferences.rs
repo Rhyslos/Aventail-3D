@@ -219,6 +219,7 @@ impl Workbench {
             }
             if let Err(why) = self.document.execute_merging(command, key) {
                 self.note = Some(crate::trf!("Couldn't change that: {}.", why));
+                self.note_is_a_mistake();
             }
         }
     }

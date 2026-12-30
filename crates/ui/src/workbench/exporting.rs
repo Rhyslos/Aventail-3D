@@ -721,6 +721,7 @@ impl Workbench {
             .execute(scene::Command::SetExportTarget(Some(target)))
         {
             self.note = Some(crate::trf!("Couldn't use that folder: {}.", why));
+            self.note_is_a_mistake();
             return;
         }
         let engine = self.detected_engine();
@@ -838,6 +839,7 @@ impl Workbench {
                 "Couldn't change the game project folder: {}.",
                 why
             ));
+            self.note_is_a_mistake();
         }
     }
 
@@ -891,6 +893,7 @@ impl Workbench {
     pub fn export_failed(&mut self, reason: &str) {
         self.file_work_done();
         self.note = Some(crate::trf!("Couldn't export: {}.", reason));
+        self.note_is_a_mistake();
         self.add_moments_said();
     }
 
@@ -950,7 +953,10 @@ impl Workbench {
                 self.note = Some(note);
                 self.viewport.frame(crate::Frame::Selected);
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't import: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't import: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -961,6 +967,7 @@ impl Workbench {
             file_name(path),
             reason
         ));
+        self.note_is_a_mistake();
     }
 }
 

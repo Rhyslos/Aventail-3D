@@ -66,6 +66,8 @@ pub(crate) struct Editor {
     coloured: Coloured,
     /// The text box's id, once drawn.
     pub(crate) id: Option<egui::Id>,
+    /// Where Esc puts the keyboard.
+    pub(crate) way_out: Option<egui::Id>,
 }
 
 impl Editor {
@@ -90,6 +92,7 @@ impl Editor {
             go_to: None,
             coloured: Coloured::default(),
             id: None,
+            way_out: None,
         })
     }
 
@@ -287,6 +290,15 @@ impl Editor {
         let id = ui.id().with(r"script editor").with(&self.path);
         self.id = Some(id);
         let focused = ui.ctx().memory(|m| m.has_focus(id));
+        // Tab writes a tab here, so Esc is the way out: on to the line above
+        // the editor, from which Tab goes on.
+        let left = ui.memory(|m| m.focused().is_none() && m.had_focus_last_frame(id));
+        if left
+            && crate::focus::escaped(ui.ctx())
+            && let Some(out) = self.way_out
+        {
+            ui.memory_mut(|m| m.request_focus(out));
+        }
         let mut run = None;
         if focused && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter)) {
             run = Some(selected_lines(&self.text, id, ui.ctx()));

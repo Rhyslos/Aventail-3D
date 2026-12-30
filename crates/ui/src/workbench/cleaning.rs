@@ -260,7 +260,7 @@ impl Workbench {
                     {
                         answer = Some(true);
                     }
-                    if crate::dialog::plain_button(ui, tr("Cancel")).clicked() {
+                    if crate::dialog::safe_button(ui, tr("Cancel")).clicked() {
                         answer = Some(false);
                     }
                 });

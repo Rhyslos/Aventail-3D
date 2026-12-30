@@ -477,7 +477,9 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 **The accessibility review** (the project lead, 2026-12-30: "We can not leave disability as an afterthought"): the whole app gone through for every need, and what it finds fixed, worst first.
 
 - [x] 1. What can harm or shut out: slow and shaking hands, held keys, flicker and flashing, Esc in drags, deletions that can be brought back ([decision 0365](docs/decisions/0365-dangers-first.md))
-- [ ] 2 onward. Screen readers and the keyboard, seeing, reading, and settings for each
+- [x] 2. Every window, question and list by keys alone, and the status bar, searches and scripts told to screen readers ([decision 0367](docs/decisions/0367-windows-by-keys.md))
+- [x] 3. The user guide for everyone ([decision 0366](docs/decisions/0366-a-guide-everyone-can-use.md))
+- [ ] 4 onward. Names for every control, the keyboard in the main window, seeing, reading, and settings for each
 
 **The settings overhaul** (the project lead, 2026-12-27): every setting other 3D programs have that applies here, in 16 rounds and 5 features after them ([plan](docs/plans/settings-overhaul.md)). Built with the recommended choices, as he asked.
 
@@ -517,6 +519,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-30 | The accessibility review: **every window by keys, and the app says what it does** ([decision 0367](docs/decisions/0367-windows-by-keys.md)) |
 | 2026-12-30 | The accessibility review, first fixes: **slow and shaking hands, held keys, flicker and flashing**, and nothing lost at a slip ([decision 0365](docs/decisions/0365-dangers-first.md)) |
 | 2026-12-30 | The settings overhaul, round 3: the window ([decision 0364](docs/decisions/0364-the-settings-window.md)) |
 | 2026-12-30 | Texture painter: **big brushes on heavy models no longer stop the window**, with the same paint to the byte ([decision 0361](docs/decisions/0361-big-dabs-on-heavy-models.md)) |

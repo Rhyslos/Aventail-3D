@@ -214,11 +214,12 @@ impl MaterialEditor {
             {
                 step = Some(-1);
             }
-            ui.label(
+            let count = ui.label(
                 RichText::new(self.canvas.finding.count())
                     .color(theme::TEXT_WEAK)
                     .small(),
             );
+            crate::focus::tell_changes(&count);
         }
         let finding = &mut self.canvas.finding;
         // Narrower when the bar is crowded, so it never covers the graph

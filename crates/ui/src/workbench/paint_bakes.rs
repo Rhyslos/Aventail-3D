@@ -467,7 +467,10 @@ impl Workbench {
         };
         match self.document.execute_labelled(command, label, None) {
             Ok(()) => self.paint_layers.choose(material, path, as_mask),
-            Err(why) => self.note = Some(crate::trf!("Couldn't change the layers: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't change the layers: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 }

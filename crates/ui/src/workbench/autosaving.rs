@@ -58,6 +58,7 @@ impl Workbench {
     pub fn autosave_failed(&mut self, reason: &str) {
         self.autosaver.finished(false);
         self.note = Some(crate::trf!("Couldn't save a backup copy: {}.", reason));
+        self.note_is_a_mistake();
     }
 
     /// The app brought back `document` from a backup copy, for the
@@ -81,6 +82,7 @@ impl Workbench {
     /// Restoring a backup copy failed: says why. The copies are kept.
     pub fn recovery_failed(&mut self, reason: &str) {
         self.note = Some(crate::trf!("Couldn't restore the backup copy: {}.", reason));
+        self.note_is_a_mistake();
     }
 
     /// Asks about work left by a crash, and when it is due, has a backup

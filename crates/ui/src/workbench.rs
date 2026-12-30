@@ -6,6 +6,7 @@ use crate::autosave::{Autosaver, RecoveryQuestion};
 use crate::components::{self, ComponentTracker};
 use crate::coordinates::Interaction;
 use crate::drawing::{DrawingCache, SceneSummary};
+use crate::focus::WithKeys;
 use crate::layout::{hide_viewport_tab, restore_or_default};
 use crate::objects::{DocRequest, ObjectManager};
 use crate::palette::{Mode, PaletteCommand, PaletteState, command_palette, mode_palette};
@@ -58,6 +59,8 @@ pub(crate) use unwrapping::{
 };
 pub(crate) use uv_pieces::{CUT_HELP, CUT_LABEL, STITCH_HELP, STITCH_LABEL};
 pub(crate) use uv_pieces::{LATTICE_LABEL as UV_LATTICE_LABEL, ORIENT_LABEL};
+#[cfg(test)]
+mod access_tests;
 mod autosaving;
 mod bars;
 mod deleted;
@@ -734,6 +737,11 @@ pub struct Workbench {
     system_keyboard: crate::KeyboardLayout,
     /// A message for the status bar, such as "Panel layout reset".
     note: Option<String>,
+    /// The last note that reported something gone wrong: screen readers are
+    /// told it at once.
+    mistake: Option<String>,
+    /// The note as last drawn, for [`status_line`].
+    note_seen: status_line::NoteSeen,
     /// What was deleted last from what the app keeps: the status bar has a
     /// button to bring it back (F-514).
     last_deleted: Option<deleted::TakenOut>,
@@ -808,6 +816,8 @@ impl Workbench {
             seam_picking: Default::default(),
             paint_layers: Default::default(),
             material: Default::default(),
+            mistake: None,
+            note_seen: Default::default(),
             brush_bar: Default::default(),
             saved_brushes: Vec::new(),
             last_deleted: None,
@@ -939,6 +949,11 @@ impl Workbench {
         self.note = Some(note);
     }
 
+    /// Marks the note just made as one that says what went wrong.
+    fn note_is_a_mistake(&mut self) {
+        self.mistake = self.note.clone();
+    }
+
     /// The status bar's message, if any.
     pub fn note(&self) -> Option<&str> {
         self.note.as_deref()
@@ -1018,6 +1033,8 @@ impl Workbench {
             self.wake();
         }
         let mut actions = Vec::new();
+        // Windows by keys: it comes before everything else that reads keys.
+        crate::focus::install(ui.ctx());
         self.begin_brush_frame(ui.ctx());
         let revision_at_start = self.document.revision();
         // Esc while a number is typed is the field's alone.
@@ -1091,9 +1108,8 @@ impl Workbench {
                 crate::dialog::HeldForWindow::hold(ui.ctx(), self.window_takes_esc(ui.ctx()));
             // A window open (Settings, Keys, Export…) takes the keys too: the
             // tool menu and shape list don't open over it (decision 0126).
-            let typing = ui.ctx().memory(|m| m.focused().is_some())
-                || self.objects.is_renaming()
-                || self.window_open();
+            let typing =
+                crate::focus::in_use(ui.ctx()) || self.objects.is_renaming() || self.window_open();
             // Over the node canvas, its keys come first (decision 0258):
             // Space finds boxes, Delete removes them, and so on.
             if self.mode == Mode::Material {
@@ -1587,7 +1603,7 @@ impl Workbench {
         if let Some(button) = uv_menu_button {
             egui::Popup::menu(&button)
                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-                .show(|ui| {
+                .show_with_keys(|ui| {
                     ui.set_min_width(crate::dialog::MENU_WIDTH);
                     self.uv_menu_entries(ui, &mut requests);
                 });

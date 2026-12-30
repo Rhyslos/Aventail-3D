@@ -289,6 +289,7 @@ impl Workbench {
                 .execute_all_labelled([Command::AddLayer(ids.to_vec())], label, key)
         {
             self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            self.note_is_a_mistake();
             return false;
         }
         let renames: Vec<Command> = ids
@@ -304,6 +305,7 @@ impl Workbench {
             .collect();
         if let Err(why) = self.document.execute_all_labelled(renames, label, key) {
             self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            self.note_is_a_mistake();
             return false;
         }
         true
@@ -654,7 +656,10 @@ impl Workbench {
         let key = self.new_step_key();
         match self.document.execute_all_labelled(commands, &label, key) {
             Ok(()) => self.note = Some(crate::trf!("{}. Ctrl + Z takes it back.", label)),
-            Err(why) => self.note = Some(crate::trf!("Couldn't do that: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 }

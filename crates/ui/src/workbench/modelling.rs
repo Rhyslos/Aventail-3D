@@ -303,7 +303,7 @@ impl Workbench {
     /// Slit, Connect, Bridge, Weld and Fill hole, from the command list,
     /// and Ctrl + M for welding onto a target. Not while typing.
     pub(super) fn modelling_keys(&mut self, ui: &Ui) {
-        if ui.ctx().memory(|m| m.focused().is_some()) || self.renaming() {
+        if crate::focus::in_use(ui.ctx()) || self.renaming() {
             return;
         }
         if ui.input_mut(|i| i.consume_shortcut(&WELD_TARGET_KEYS)) {
@@ -654,6 +654,7 @@ impl Workbench {
             };
             if let Err(why) = self.run_or_rework(command, None) {
                 self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
             }
         }
     }
@@ -820,6 +821,7 @@ impl Workbench {
         let ids: Vec<ObjectId> = parts.iter().map(|p| p.id).collect();
         if let Some(why) = self.long_work.reworking.in_the_way(&ids, slow) {
             self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            self.note_is_a_mistake();
             return None;
         }
         let before = slow.then(|| Arc::new(self.document.copy_for_work()));

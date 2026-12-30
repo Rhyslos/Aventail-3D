@@ -115,6 +115,7 @@ impl Workbench {
                     graph.name(),
                     material
                 ));
+                self.note_is_a_mistake();
                 continue;
             };
             let label = crate::trf!("Give {} to {}", graph.name(), material);
@@ -131,6 +132,7 @@ impl Workbench {
                         material,
                         why
                     ));
+                    self.note_is_a_mistake();
                 }
             }
         }
@@ -190,6 +192,7 @@ impl Workbench {
             }
             Err(why) => {
                 self.note = Some(crate::trf!("Couldn't take the graph back: {}.", why));
+                self.note_is_a_mistake();
             }
         }
     }
@@ -210,6 +213,7 @@ impl Workbench {
                 graph.name(),
                 checks.join(" ")
             ));
+            self.note_is_a_mistake();
             return;
         }
         let size = self.material.budget_size(&self.document);

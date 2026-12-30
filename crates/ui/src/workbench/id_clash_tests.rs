@@ -48,7 +48,7 @@ fn no_clashes(harness: &mut H, where_: &str) {
 
 /// The cube with levels of detail (the most levels), every kind of
 /// modifier with standard settings that a cube can take, and a lattice.
-fn rich_cube(harness: &mut H) -> ObjectId {
+pub(super) fn rich_cube(harness: &mut H) -> ObjectId {
     let id = cube(harness);
     let doc = harness.state_mut().workbench.document_mut();
     let lods = Lods {
@@ -79,7 +79,7 @@ fn rich_cube(harness: &mut H) -> ObjectId {
 }
 
 /// Runs the window until nothing is worked out elsewhere.
-fn settle(harness: &mut H) {
+pub(super) fn settle(harness: &mut H) {
     harness.run_steps(1);
     for _ in 0..1500 {
         if !harness.state().workbench.drawing.busy() {

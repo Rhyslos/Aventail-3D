@@ -25,7 +25,7 @@ fn modifiers(harness: &H, id: ObjectId) -> Vec<Modifier> {
 
 /// The fresh window's cube, with a circle curve and a plane made beside
 /// it, nothing selected.
-fn cube_curve_and_plane() -> (H, ObjectId, ObjectId, ObjectId) {
+pub(super) fn cube_curve_and_plane() -> (H, ObjectId, ObjectId, ObjectId) {
     let mut harness = fresh();
     let shape = cube(&harness);
     let doc = harness.state_mut().workbench.document_mut();
@@ -45,7 +45,7 @@ fn cube_curve_and_plane() -> (H, ObjectId, ObjectId, ObjectId) {
 }
 
 /// Selects `first`, then adds `then` (as Ctrl + click does).
-fn pick_in_order(harness: &mut H, first: ObjectId, then: ObjectId) {
+pub(super) fn pick_in_order(harness: &mut H, first: ObjectId, then: ObjectId) {
     let doc = harness.state_mut().workbench.document_mut();
     doc.set_selection([first]);
     doc.set_selection([first, then]);
@@ -58,7 +58,7 @@ fn enabled(harness: &H, name: &str) -> bool {
         .any(|n| !n.accesskit_node().is_disabled())
 }
 
-fn click(harness: &mut H, name: &str) {
+pub(super) fn click(harness: &mut H, name: &str) {
     harness
         .get_all_by_label(name)
         .find(|n| !n.accesskit_node().is_disabled())

@@ -8,7 +8,7 @@ use paint::{Blend, Layer, TextureSet};
 
 /// The cube with a wood fill, a shade that multiplies and a red fill, the
 /// top one chosen.
-fn three_layers() -> H {
+pub(super) fn three_layers() -> H {
     let mut harness = painting_the_cube();
     let mut three = TextureSet::new(128).unwrap();
     let mut shade = Layer::fill("Shade", [120, 120, 160, 255]);

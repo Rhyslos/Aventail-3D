@@ -62,7 +62,7 @@ impl Workbench {
     /// `Q` steps through the select tools; Ctrl + A selects all and
     /// Ctrl + I inverts. Not while typing.
     pub(super) fn select_keys(&mut self, ui: &Ui) {
-        if ui.ctx().memory(|m| m.focused().is_some()) || self.renaming() {
+        if crate::focus::in_use(ui.ctx()) || self.renaming() {
             return;
         }
         let (next, all, invert, connected) = ui.input_mut(|i| {

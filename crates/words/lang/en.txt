@@ -756,6 +756,7 @@ Box selection
 Box, lasso or brush select
 Box-project from the world's axes at the project's texel density, so modular kit pieces placed side by side get a texture that runs on across the joins. Recorded at once.
 Box-project onto
+Boxes found
 Boxes that fit a {} wire
 Boxes you made, in this project and your library
 Boxes, lassos and the brush pass over what lies behind
@@ -1161,6 +1162,7 @@ Comes back to the start every Loop length seconds without a jump, so a game can 
 Command palette
 Command search
 Command search box
+Commands found
 Comment
 Comment frame
 Compare
@@ -2834,6 +2836,7 @@ Keep this way up
 Keep together
 Keep with this project
 Keep your own brushes in a preset file, to use in another project or on another computer, or to share
+Keep {}
 Keeps colours from bleeding from one piece to the next
 Keeps the colour around a piece from showing at its seams
 Keeps the picture shown now, to compare the material with as you change it
@@ -2868,6 +2871,7 @@ Laid
 Laid across
 Laid flat, the piece stretched more than its budget of {:.2}×, so it was slit here, from where it was squeezed most.
 Laid out as a leaf sheet: each group, and pieces touching, a card of its own. Layout, Puff and Outline are in Attributes.
+Language of the console line
 Larger interface
 Largest size
 Lasso
@@ -3414,6 +3418,9 @@ Multiply
 My box
 My brush
 Name
+Name of input {}
+Name of output {}
+Name of slider {}
 Name of the brush to keep
 Named looks of this graph (Clean, Mossy, Ruined…): flip between them, or save a new one
 Named looks of this graph: the settings shown in the painter, every seed and the moment baked. A paint layer or a material using the graph can pick one, so one graph gives several looks.
@@ -5206,6 +5213,7 @@ Symmetry: sculpt one side and the other follows, across the object's own axis th
 Symmetry: select the objects to mirror first.
 TGA
 Tab
+Tab writes a tab here. Esc, then Tab, leaves the script.
 Tabs never sleep: each keeps everything ready, even when the computer runs low on memory
 Tabs sleep
 Tags:
@@ -5924,7 +5932,7 @@ Turns the alpha this far (anticlockwise). Drag a stamp turns it by the drag inst
 Twist
 Two smaller pictures next to each other, turned together
 Type a command, such as extrude or export
-Type a line and press Enter to run it. Up and Down go through earlier lines; Shift + Enter adds a line.
+Type a line and press Enter to run it. Up and Down go through earlier lines; Shift + Enter adds a line; Tab leaves it.
 Type a new name for the layer
 Type a path first.
 Type the file's name too.
@@ -7556,6 +7564,7 @@ zoom to cursor pivot depth auto camera navigation
 {} folded over or squashed flat in the UVs
 {} follows the model it is on, and a texture set on its own has no model: its stand-in of rounded bumps is baked instead. To bake it on a model, give the graph to the shape and export the model.
 {} found
+{} found, the best {} listed
 {} from mask
 {} from {}
 {} goes from {} to {}.
@@ -7662,6 +7671,7 @@ zoom to cursor pivot depth auto camera navigation
 {} minutes
 {} mode
 {} mode (again: back to Model; with a tool in use: selecting in it)
+{} mode.{}{}{}
 {} mode: selecting ({} put away; its key brings it back).
 {} mode: {}.{}{}{}{}
 {} more came along because they need {} (cutters, cages or curves).
@@ -7746,6 +7756,7 @@ zoom to cursor pivot depth auto camera navigation
 {} things that may look wrong.
 {} this edit: see the shape {} it
 {} to {}
+{} tools
 {} triangles
 {} view
 {} waits for {}, which can't run.
@@ -7802,6 +7813,7 @@ zoom to cursor pivot depth auto camera navigation
 {} {} {}. Alt + H shows everything again.
 {} {} {}s
 {} {} · {} {}{}
+{} {}%
 {} {}'s pivot
 {} {}: see the shape {} its edits
 {} {}: {} steps, each an edit in the Auto-unwrap layer. Ctrl + Z takes it all back.
@@ -7844,10 +7856,12 @@ zoom to cursor pivot depth auto camera navigation
 {}. Ctrl + Z takes it back.
 {}. Ctrl + Z takes it back. A cut that doesn't part a piece opens when you Unwrap.
 {}. Ctrl + Z takes it back.{}
+{}. Not now: {}
 {}. Pack to see it. Ctrl + Z takes it back.
 {}. Segments and Twist are in the Attributes panel; Ctrl + Z takes it back.
 {}. {}
 {}. {} smoothed by angle, so it now uses its marked edges: its look was kept as marks, and yours show. Ctrl + Z takes it all back.
+{}.{}
 {}:
 {}: Display → Surface → Vertex colours shows them. Ctrl + Z takes it back.
 {}: a UV set called lightmap, exported as UV2. Ctrl + Z takes it back.

@@ -47,7 +47,10 @@ impl Workbench {
                 }
                 self.note = Some(note);
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't add the game bevel: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't add the game bevel: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 }

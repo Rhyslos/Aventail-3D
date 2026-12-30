@@ -5,6 +5,7 @@
 //! the Edges switch ([decision 0220](../../../../docs/decisions/0220-edges-switch.md)).
 
 use super::{PaintPreview, Shading, Surface, ViewportPanel};
+use crate::focus::WithKeys;
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
@@ -97,7 +98,7 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
                 .inner_margin(Margin::symmetric(8, 8))
                 .shadow(ui.visuals().popup_shadow),
         )
-        .show(|ui| {
+        .show_with_keys(|ui| {
             ui.set_width(LIST_WIDTH - 16.0);
             choices(ui, &mut panel.options);
             if panel.options.surface == Surface::Painted {

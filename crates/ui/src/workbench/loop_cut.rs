@@ -287,7 +287,10 @@ impl Workbench {
         let text = crate::trf!("{}: {}%", label(session.cuts), percent);
         match session.show(&mut self.document) {
             Ok(()) => self.viewport.set_tool_label(Some(text)),
-            Err(why) => self.note = Some(crate::trf!("Couldn't do that: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 }

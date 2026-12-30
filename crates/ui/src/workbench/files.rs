@@ -201,6 +201,7 @@ impl Workbench {
     pub fn save_failed(&mut self, reason: &str) {
         self.file_work_done();
         self.note = Some(crate::trf!("Couldn't save: {}.", reason));
+        self.note_is_a_mistake();
         self.file.after_save = None;
         self.scripts.moments.skip_save_export = None;
         self.scripts.moments.said = None;
@@ -250,6 +251,7 @@ impl Workbench {
             file_name(path),
             reason
         ));
+        self.note_is_a_mistake();
         if !path.exists() {
             self.file.recent.retain(|p| p != path);
         }
@@ -377,13 +379,9 @@ impl Workbench {
                     }
                 });
             });
-        let (save, discard, cancel) = ctx.input_mut(|i| {
-            (
-                i.consume_key(Modifiers::NONE, Key::Enter),
-                i.consume_shortcut(&DISCARD_SHORTCUT),
-                i.consume_key(Modifiers::NONE, Key::Escape),
-            )
-        });
+        // (Enter on a button is that button's.)
+        let discard = ctx.input_mut(|i| i.consume_shortcut(&DISCARD_SHORTCUT));
+        let (save, cancel) = crate::dialog::enter_or_escape(ctx);
         if save {
             answer = Some(UnsavedAnswer::Save);
         } else if discard {

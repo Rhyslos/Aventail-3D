@@ -5,6 +5,7 @@
 //! the views (P); the project's palettes; and the colour as hex and RGB.
 
 use super::{label, section};
+use crate::focus::WithKeys;
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
@@ -660,7 +661,7 @@ pub(crate) fn swatch(ui: &mut Ui, id: egui::Id, colour: &mut [u8; 4], label: &st
         .id(id)
         .open_memory(response.clicked().then_some(egui::SetOpenCommand::Toggle))
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .show(|ui| {
+        .show_with_keys(|ui| {
             // As wide as the brush's picker, so the wheel is easy to use.
             ui.set_width(SWATCH_PICKER_WIDTH);
             let mut picker: ColourPicker = ui

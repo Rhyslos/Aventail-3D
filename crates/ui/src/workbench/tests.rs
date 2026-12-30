@@ -290,7 +290,7 @@ fn clicking_a_mode_selects_it() {
     harness.get_by_label("Polygons mode").click();
     harness.run();
     assert_eq!(harness.state().workbench.mode(), Mode::Polygons);
-    assert!(harness.query_by_label_contains("Polygons mode:").is_some());
+    assert!(harness.query_by_label_contains("Polygons mode.").is_some());
 }
 
 #[test]

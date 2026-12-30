@@ -243,6 +243,7 @@ impl Workbench {
             .map(|(id, edit)| Command::EditCurve { id, edit });
         if let Err(why) = self.document.execute_all_labelled(commands, label, key) {
             self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            self.note_is_a_mistake();
             return false;
         }
         self.note = Some(crate::trf!("{}. Ctrl + Z takes it back.", label));
@@ -264,6 +265,7 @@ impl Workbench {
                     // Curves split already are put back: one step or none.
                     self.take_back(key);
                     self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                    self.note_is_a_mistake();
                     return;
                 }
             }
@@ -327,7 +329,10 @@ impl Workbench {
                         + tr("Ctrl + Z takes it back."),
                 );
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't do that: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
         true
     }

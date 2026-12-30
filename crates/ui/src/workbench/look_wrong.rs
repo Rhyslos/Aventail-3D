@@ -351,6 +351,7 @@ impl Workbench {
                     None,
                 ) {
                     self.note = Some(crate::trf!("Couldn't change the texture size: {}.", why));
+                    self.note_is_a_mistake();
                 }
             }
             Finding::FlatLight { .. } => {
@@ -389,6 +390,7 @@ impl Workbench {
                     }
                     Err(why) => {
                         self.note = Some(crate::trf!("Couldn't add the layer: {}.", why));
+                        self.note_is_a_mistake();
                     }
                 }
             }

@@ -20,7 +20,7 @@ impl Workbench {
     pub(super) fn document_keys(&mut self, ui: &Ui, out: &mut Vec<DocRequest>) {
         // (While a name is typed, Esc means "keep the old name", even on
         // the frame egui has already taken the keyboard away.)
-        if ui.ctx().memory(|m| m.focused().is_some()) || self.objects.is_renaming() {
+        if crate::focus::in_use(ui.ctx()) || self.objects.is_renaming() {
             return;
         }
         // While the gizmo is dragged, Esc cancels the drag, and nothing
@@ -207,6 +207,7 @@ impl Workbench {
     /// saying in the status bar what happened when it isn't plain to see.
     pub(super) fn carry_out(&mut self, requests: Vec<DocRequest>) {
         for request in requests {
+            let mut refused = false;
             self.note = match request {
                 DocRequest::Run(command) => {
                     let what = command.describe(self.document.scene());
@@ -233,14 +234,20 @@ impl Workbench {
                             }
                             places.and_then(|p| p.note(self.document.scene()))
                         }
-                        Err(why) => Some(crate::trf!("Couldn't {}: {}.", what.to_lowercase(), why)),
+                        Err(why) => {
+                            refused = true;
+                            Some(crate::trf!("Couldn't {}: {}.", what.to_lowercase(), why))
+                        }
                     }
                 }
                 DocRequest::RunMerging(command, key) => {
                     let what = command.describe(self.document.scene());
                     match self.run_or_rework(command, Some(key)) {
                         Ok(()) => None,
-                        Err(why) => Some(crate::trf!("Couldn't {}: {}.", what.to_lowercase(), why)),
+                        Err(why) => {
+                            refused = true;
+                            Some(crate::trf!("Couldn't {}: {}.", what.to_lowercase(), why))
+                        }
                     }
                 }
                 DocRequest::RenameMaterial(id, slot, name) => self.rename_material(id, slot, &name),
@@ -266,6 +273,9 @@ impl Workbench {
                     None
                 }
             };
+            if refused {
+                self.note_is_a_mistake();
+            }
         }
         if self.document.forgotten_steps() > 0 && !self.forgotten_told && self.note.is_none() {
             self.forgotten_told = true;
@@ -307,7 +317,7 @@ impl Workbench {
     /// goes back to the Model mode. Tab steps straight back ([`BACK_KEY`]).
     /// Not while typing (there Tab moves to the next field).
     pub(super) fn mode_keys(&mut self, ui: &Ui) {
-        if ui.ctx().memory(|m| m.focused().is_some()) || self.objects.is_renaming() {
+        if crate::focus::in_use(ui.ctx()) || self.objects.is_renaming() {
             return;
         }
         for (key, mode) in MODE_KEYS {

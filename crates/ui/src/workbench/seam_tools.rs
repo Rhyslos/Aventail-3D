@@ -301,7 +301,7 @@ impl Workbench {
         let left = self.mode != Mode::Edges
             || self.viewport.select_tool() != SelectTool::Brush
             || self.tool != crate::transforming::Tool::Select;
-        let typing = ui.ctx().memory(|m| m.focused().is_some());
+        let typing = crate::focus::in_use(ui.ctx());
         if left || (!typing && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))) {
             self.stop_seam_brush();
             return;

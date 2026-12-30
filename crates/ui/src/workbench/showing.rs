@@ -45,7 +45,7 @@ impl Workbench {
     /// the viewport's H (frame all), which would otherwise take Shift + H
     /// and Alt + H too.
     pub(super) fn showing_keys(&mut self, ui: &Ui) {
-        if ui.ctx().memory(|m| m.focused().is_some()) || self.renaming() {
+        if crate::focus::in_use(ui.ctx()) || self.renaming() {
             return;
         }
         // Ctrl + Shift + H first, then Ctrl + H, as the others would
@@ -117,6 +117,7 @@ impl Workbench {
             visible: false,
         }) {
             self.note = Some(crate::trf!("Couldn't hide that: {}.", why));
+            self.note_is_a_mistake();
             return;
         }
         let things = if n == 1 { tr("object") } else { tr("objects") };
@@ -234,6 +235,7 @@ impl Workbench {
                     .execute(Command::SetVisible { ids, visible: true })
             {
                 self.note = Some(crate::trf!("Couldn't show them: {}.", why));
+                self.note_is_a_mistake();
                 return;
             }
         }

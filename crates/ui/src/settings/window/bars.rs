@@ -2,6 +2,7 @@
 //! side list (or one button, where it is narrow), and its foot.
 
 use super::*;
+use crate::focus::WithKeys;
 
 impl SettingsWindow {
     /// Everything in the window's `rect`.
@@ -339,7 +340,7 @@ impl SettingsWindow {
             dialog::keyboard_frame(ui, rect);
         }
         let button = button.on_hover_text(name);
-        Popup::menu(&button).show(|ui| {
+        Popup::menu(&button).show_with_keys(|ui| {
             let page = pages::of(self.page);
             if let Some(page) = page {
                 let ids: Vec<&'static str> = page
@@ -413,10 +414,6 @@ impl SettingsWindow {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let done = dialog::main_button(ui, tr("Done"))
                 .on_hover_text(tr("Changes apply as you make them"));
-            if self.goto == Some(Goto::Done) {
-                self.goto = None;
-                done.request_focus();
-            }
             if done.has_focus() {
                 dialog::keyboard_frame(ui, done.rect);
             }

@@ -14,6 +14,7 @@
 //! The workbench draws the tools right after them ([`crate::paint_tools`]).
 
 use super::{PaintPreview, Shading, Surface, ViewKind, ViewportPanel};
+use crate::focus::WithKeys;
 use crate::icons::{self, Icon};
 use crate::text::tr;
 use crate::theme;
@@ -309,7 +310,7 @@ fn list(response: &egui::Response, shadow: egui::epaint::Shadow, add: impl FnOnc
                 .inner_margin(Margin::symmetric(8, 8))
                 .shadow(shadow),
         )
-        .show(|ui| {
+        .show_with_keys(|ui| {
             ui.set_width(LIST_WIDTH - 16.0);
             // Rows as wide as the list, to click anywhere on.
             ui.with_layout(Layout::top_down_justified(Align::LEFT), add);

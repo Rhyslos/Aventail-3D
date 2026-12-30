@@ -416,7 +416,10 @@ impl Workbench {
                     if closed { tr(", closed") } else { "" }
                 ));
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't do that: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -537,6 +540,7 @@ impl Workbench {
         // One step: if closing is refused, the points aren't added either.
         if let Err(why) = self.document.execute_all_labelled(commands, label, key) {
             self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            self.note_is_a_mistake();
             return;
         }
         self.note = Some(crate::trf!(

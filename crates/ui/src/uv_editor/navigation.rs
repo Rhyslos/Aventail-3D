@@ -80,7 +80,7 @@ impl UvEditor {
     /// Takes H and Z while the mouse is over the editor (before the
     /// viewport, which would take them otherwise), so they frame here.
     pub(crate) fn take_keys(&mut self, ctx: &egui::Context) {
-        if !self.hovered(ctx) || ctx.egui_wants_keyboard_input() {
+        if !self.hovered(ctx) || crate::focus::in_use(ctx) {
             return;
         }
         for what in [UvFrame::Square, UvFrame::Selected] {

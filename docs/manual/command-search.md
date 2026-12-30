@@ -13,9 +13,9 @@ For the commands you use all the time, the [tool menu](tool-menu.md) (**E**) and
 ## How to use it
 
 1. **Press Space** (not while typing in a field), or click the **magnifying glass** at the right end of the top palette, or choose **Help → Search for a command**. A box opens near the top of the window.
-2. **Type part of the name**, such as *ext* for Extrude or *export*. A word from what a command does finds it too: *border* finds Inset. Capitals don't matter, and with several words every word must be there (*pull polygons*).
+2. **Type part of the name**, such as *ext* for Extrude or *export*. A word from what a command does finds it too: *border* finds Inset. Start typing straight away: what you type after Space always lands in the box. Capitals don't matter, and with several words every word must be there (*pull polygons*).
 3. The matches are listed best first: names that start with what you typed, then names with a word starting with it, then the rest. Each shows where it lives (such as *Mesh* or *File*), what it does, and its key if it has one. At most 12 are listed, so type a little more if what you want isn't there.
-4. **Press Enter** to run the highlighted one (the first, until you move), or **click** any of them. **↑** and **↓** move the highlight. **Esc** closes the box without running anything.
+4. **Press Enter** to run the highlighted one (the first, until you move), or **click** any of them. **↑** and **↓** move the highlight, and so do **Tab** and **Shift + Tab**; the list scrolls along in a small window. **Esc** closes the box without running anything.
 
 What it finds:
 
@@ -39,7 +39,7 @@ None.
 | Action | Shortcut |
 |---|---|
 | Open command search | `Space`, the search button on the top palette, or Help → Search for a command |
-| Move the highlight | `↑` `↓` |
+| Move the highlight | `↑` `↓`, or `Tab` and `Shift + Tab` |
 | Run the highlighted command | `Enter` (or click one) |
 | Close without running anything | `Esc` |
 
