@@ -146,6 +146,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Two security notices about `zbus` and `zvariant`** (RUSTSEC-2026-0740 and 0741) are mended by taking their newer versions, and so is the one accepted on 27 December (RUSTSEC-2026-0724). They are only part of the app when it is built on Linux.
 - **One setting that couldn't be read no longer resets sixty others** ([decision 0362](docs/decisions/0362-settings-faults-first.md)). Only that one goes back to standard, and the status bar names it.
 - **Restore standard** left nine settings as they were: the paint tools' place and all eight display switches.
 - **The Keys window** shows the selection keys you have chosen, not always the standard ones.
