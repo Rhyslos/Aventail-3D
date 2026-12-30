@@ -634,6 +634,12 @@ impl ViewportPanel {
         std::mem::take(&mut self.tool_events)
     }
 
+    /// Whether a modelling tool was used in a view this frame, or is being
+    /// dragged.
+    pub(crate) fn uses_tool(&self) -> bool {
+        !self.tool_events.is_empty() || self.dragging_tool()
+    }
+
     /// Whether a brush stroke is under way in a view.
     pub(crate) fn stroking(&self) -> bool {
         self.brush.stroking()

@@ -39,6 +39,7 @@ pub(crate) use bars::{EDIT_LAYERS_ENTRY, LEVELS_ENTRY};
 pub(crate) use copying::{COPY_KEYS, PASTE_INSTANCES_KEYS, PASTE_KEYS};
 pub(crate) use in_words::names_in_words;
 pub(crate) use lightmap::MAKE_LIGHTMAP_LABEL;
+pub(crate) use modelling::average_scale;
 pub(crate) use piece_settings::{LOCK_LABEL, UNLOCK_LABEL};
 pub(crate) use reporting::{REPORT_ENTRY, REPORT_HELP};
 pub(crate) use script_sharing::INSTALL_ENTRY;
@@ -672,6 +673,14 @@ pub struct Workbench {
     edge_values_seen: Option<creases::EdgeValuesSeen>,
     /// A drag editing UVs on the model, if one is going on (decision 0103).
     uv_model_drag: Option<uv_on_model::UvModelDrag>,
+    /// How a tool's result by number would look, not done yet (decision
+    /// 0374).
+    trying: Option<by_number::Trying>,
+    /// Whether something by number changed after this frame's views were
+    /// drawn.
+    shows_anew: bool,
+    /// What the tools can choose among in the selection, as last found.
+    chosen_seen: Option<by_number::ChosenSeen>,
     /// A loop cut being placed (decision 0047).
     loop_cut_session: Option<loop_cut::LoopCutSession>,
     /// A drag of the Attributes panel's Crease or Bevel weight field
@@ -919,6 +928,9 @@ impl Workbench {
             placed_for: None,
             edge_values_seen: None,
             uv_model_drag: None,
+            trying: None,
+            shows_anew: false,
+            chosen_seen: None,
             loop_cut_session: None,
             crease_drag: None,
             slit_session: None,
@@ -1432,6 +1444,8 @@ impl Workbench {
             .update_with_guides(&self.document, editing, &self.hidden, &self.bakes.guides);
         // The live sculpt under a stroke (decision 0304).
         self.show_live_sculpt();
+        // What a tool would make, while it is only shown (decision 0374).
+        let trying = self.show_trying(ui.ctx());
         let mut summary: SceneSummary = self.drawing.summary().clone();
         if self.drawing.busy() || self.components.busy() {
             // A heavy boolean or modifier is being worked out: look again
@@ -1456,7 +1470,9 @@ impl Workbench {
             self.brushing.picking_for_swatch = false;
             self.attributes.picking = false;
         }
-        self.let_go_of_surfaces(&summary.drawing);
+        if !trying {
+            self.let_go_of_surfaces(&summary.drawing);
+        }
         self.uv_editor.rest_while_closed(ui.ctx());
         self.update_paint_mode(&summary.drawing);
         self.update_sculpt_brush();
@@ -1468,13 +1484,15 @@ impl Workbench {
         }
         let button_down = ui.input(|i| i.pointer.any_down());
         self.take_history_ask();
-        if self.follow_paint(&summary.drawing, button_down) {
+        // (What is only shown is nobody's shape yet: no paint follows it and
+        // nothing is made from it.)
+        if self.follow_paint(&summary.drawing, button_down || trying) {
             ui.ctx().request_repaint();
         }
         self.make_gradients(&summary.drawing);
         // What looks at painted shapes' surfaces waits until they are
         // ready (decision 0330).
-        if self.surfaces_ready(&summary.drawing, button_down) {
+        if !trying && self.surfaces_ready(&summary.drawing, button_down) {
             self.update_bakes(&summary.drawing, ui.ctx());
             self.update_graph_fills(&summary.drawing, ui.ctx());
             self.carry_out_seam_asks(&summary.drawing);
@@ -1493,6 +1511,7 @@ impl Workbench {
         self.attributes.tool = self.tool;
         self.attributes.track_last_edit(&self.document);
         self.attributes.extrude_grows_strips = self.extrude_grows_strips();
+        self.tell_by_number();
         self.attributes.polygons_selected = self.polygons_selected_for_attributes();
         self.attributes.selected_edges = self.edge_values_for_attributes();
         self.attributes.curve.points_mode = self.mode == Mode::Points;
@@ -1787,6 +1806,9 @@ impl Workbench {
         let keys = ui.input(|i| i.modifiers);
         self.carry_out_tool_drag(&summary.drawing, keys);
         self.show_loop_cut_preview(&summary.drawing, keys.command);
+        if std::mem::take(&mut self.shows_anew) {
+            ui.ctx().request_repaint();
+        }
         self.show_projection();
         self.projection_buttons(ui);
         self.show_slit(&summary.drawing);
@@ -1796,6 +1818,7 @@ impl Workbench {
         let options = self.viewport.options();
         self.components
             .set_outside_hover(self.uv_editor.under_mouse(ui.ctx()));
+        self.components.set_tried(self.drawing.tried());
         let overlay = self.components.update(
             self.mode,
             &summary.drawing,
@@ -2013,6 +2036,9 @@ pub(crate) use brushing::screen_picking;
 mod brushing_laying_tests;
 #[cfg(test)]
 mod brushing_tests;
+mod by_number;
+#[cfg(test)]
+mod by_number_tests;
 mod cage;
 #[cfg(test)]
 mod cage_tests;

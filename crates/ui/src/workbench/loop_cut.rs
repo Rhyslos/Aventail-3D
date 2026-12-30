@@ -20,12 +20,14 @@
 use super::Workbench;
 use crate::components::{self, ViewPointer};
 use crate::drawing::SceneDrawing;
+use crate::palette::Mode;
 use crate::text::tr;
 use crate::transforming::Tool;
 use crate::viewport::ToolDragEvent;
 use glam::{Mat4, Vec2, Vec3};
 use mesh::Anchors;
 use scene::{Command, Document, EdgeKey, Element, ElementKind, Mesh, ObjectId, Operation};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// Merge keys for loop cuts: kept apart from other merge keys.
@@ -105,6 +107,57 @@ impl LoopTarget {
     }
 }
 
+/// How many edges are looked at for the loops across a selection: enough for
+/// every edge chosen by hand, and quick on a heavy shape with all of it
+/// selected.
+const EDGES_LOOKED_AT: usize = 20_000;
+/// The most loops found: more can't be told apart by number, and each one of
+/// a heavy shape is long.
+const MOST_LOOPS: usize = 100;
+
+/// The loops across the edges of `mesh` in `selected`, one edge of each: in
+/// the Edges mode the selected edges, in the Points mode those between two
+/// selected points, in the Polygons mode the sides of the selected polygons.
+pub(super) fn loops_across(
+    mesh: &Mesh,
+    selected: &scene::ElementSelection,
+    mode: Mode,
+) -> Vec<EdgeKey> {
+    let topology = mesh.topology();
+    let point = |v| selected.contains(Element::Point(v));
+    let edges: Vec<EdgeKey> = match mode {
+        Mode::Edges => selected.edges().take(EDGES_LOOKED_AT).collect(),
+        Mode::Points => {
+            let round = |v| topology.vertex_edges(v).to_vec();
+            let near = selected.points().take(EDGES_LOOKED_AT).flat_map(round);
+            near.filter(|e| point(e.ends().0) && point(e.ends().1))
+                .collect()
+        }
+        Mode::Polygons => {
+            let sides = |f| topology.face_edges(f).to_vec();
+            let polygons = selected.polygons().take(EDGES_LOOKED_AT);
+            polygons.flat_map(sides).collect()
+        }
+        _ => Vec::new(),
+    };
+    let mut seen = BTreeSet::new();
+    let mut loops = Vec::new();
+    for edge in edges {
+        if loops.len() == MOST_LOOPS {
+            break;
+        }
+        if seen.contains(&edge) {
+            continue;
+        }
+        let ring = mesh::loopcut::ring_edges(mesh, edge);
+        if !ring.is_empty() {
+            loops.push(edge);
+            seen.extend(ring);
+        }
+    }
+    loops
+}
+
 /// A loop cut being placed: from the press until the button is let go.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct LoopCutSession {
@@ -144,7 +197,58 @@ fn label(cuts: u32) -> String {
     }
 }
 
+/// What was cut, and where to change it.
+fn done_note(target: &LoopTarget, cuts: u32) -> String {
+    crate::trf!(
+        "{}. Change Cuts and Position in the Attributes panel; Ctrl+Z takes it back.",
+        described(target, cuts)
+    )
+}
+
+/// "Loop cut across 4 polygons".
+fn described(target: &LoopTarget, cuts: u32) -> String {
+    let crossed = mesh::loopcut::ring_polygons(&target.mesh, target.edge);
+    crate::trf!("{} across {}", label(cuts), polygons(crossed))
+}
+
 impl Workbench {
+    /// The cut by number: across the chosen one of the loops the selected
+    /// edges lie on. Says in the status bar why not, if there is none.
+    pub(super) fn loop_cut_by_number(&mut self) -> Option<super::by_number::Plan> {
+        use super::by_number::{Plan, Work};
+        let loops = self.chosen_among().loops;
+        let amounts = self.attributes.by_number.amounts;
+        let which = (amounts.across.max(1) as usize - 1).min(loops.len().saturating_sub(1));
+        let place = loops.get(which).copied();
+        let shape = place.and_then(|(id, _)| self.document.scene().evaluated(id));
+        let (Some((id, edge)), Some(shape)) = (place, shape) else {
+            self.note = Some(
+                tr(
+                    "Loop cut: select an edge (or two points, or a polygon) for the cut to go \
+                     across, beside a four-sided polygon.",
+                )
+                .into(),
+            );
+            return None;
+        };
+        let target = LoopTarget {
+            id,
+            edge,
+            mesh: shape.mesh,
+            transform: self.document.scene().shape_matrix(id),
+            position: amounts.position,
+        };
+        let cuts = self.attributes.loop_cut.cuts;
+        let percent = (target.position * 100.0).round();
+        Some(Plan {
+            label: label(cuts),
+            shown: crate::trf!("{}: {}%", described(&target, cuts), percent),
+            done: done_note(&target, cuts),
+            lines: target.preview(cuts),
+            work: Work::Edits(vec![(id, target.operation(cuts))]),
+        })
+    }
+
     /// The edge of a selected object under `pointer`, with where a cut
     /// there would sit. `None` when there is none, or the edge has no
     /// four-sided polygon to cut.
@@ -190,13 +294,14 @@ impl Workbench {
         let hovering = self.tool == Tool::LoopCut
             && self.loop_cut_session.is_none()
             && components::kind_for(self.mode).is_some();
-        let lines = match self.viewport.pointer() {
+        let pointed = match self.viewport.pointer() {
             Some(pointer) if hovering => self
                 .loop_target(drawing, pointer, snap)
-                .map(|t| t.preview(self.attributes.loop_cut.cuts))
-                .unwrap_or_default(),
-            _ => Vec::new(),
+                .map(|t| t.preview(self.attributes.loop_cut.cuts)),
+            _ => None,
         };
+        // Where a cut by number would go, unless the mouse shows another.
+        let lines = pointed.unwrap_or_else(|| self.trying_lines());
         self.components.set_tool_lines(lines);
     }
 
@@ -230,15 +335,8 @@ impl Workbench {
                 }
                 ToolDragEvent::End => {
                     if let Some(session) = self.loop_cut_session.take() {
-                        self.note = Some(crate::trf!(
-                            "{} across {}. Change Cuts and Position in the Attributes panel; \
-                             Ctrl+Z takes it back.",
-                            label(session.cuts),
-                            polygons(mesh::loopcut::ring_polygons(
-                                &session.target.mesh,
-                                session.target.edge
-                            ))
-                        ));
+                        self.attributes.by_number.amounts.position = session.target.position;
+                        self.note = Some(done_note(&session.target, session.cuts));
                     }
                     self.viewport.set_tool_label(None);
                 }

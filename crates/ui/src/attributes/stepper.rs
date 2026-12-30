@@ -63,6 +63,111 @@ pub(crate) fn length(
     touched
 }
 
+/// How a tool's amount is shown: what it is times `per`, with `sign` after
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Shown {
+    /// Centimetres, in the project's units.
+    Length(Units),
+    /// A share, as a percentage.
+    Percent,
+}
+
+impl Shown {
+    fn of(self, value: f32) -> f64 {
+        match self {
+            Self::Length(units) => units.from_cm(value),
+            Self::Percent => f64::from(value) * 100.0,
+        }
+    }
+
+    fn back(self, shown: f64) -> f32 {
+        match self {
+            Self::Length(units) => units.to_cm(shown),
+            Self::Percent => (shown / 100.0) as f32,
+        }
+    }
+
+    /// `value` in words: "20 cm", "50%".
+    pub(super) fn words(self, value: f32) -> String {
+        match self {
+            Self::Length(units) => units.format(value),
+            Self::Percent => crate::trf!("{}%", whole_or_tenth(f64::from(value) * 100.0)),
+        }
+    }
+}
+
+/// What was done to an [`amount`] this frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Entered {
+    /// It is another number now.
+    pub(super) changed: bool,
+    /// Enter was pressed on it with nothing new typed: do it.
+    pub(super) done: bool,
+}
+
+/// A number a tool works by, with step arrows ([decision 0374](../../../../docs/decisions/0374-tools-by-number.md)).
+/// Steps and drags stop at `low` and `high`; a number typed outside them
+/// isn't bent to fit but refused, with `refusal` (told whether it was too
+/// low) saying why.
+pub(super) fn amount(
+    ui: &mut Ui,
+    value: &mut f32,
+    (low, high): (f32, f32),
+    shown_as: Shown,
+    label: &str,
+    refusal: impl Fn(bool) -> String,
+) -> Entered {
+    let was = *value;
+    let mut shown = shown_as.of(was);
+    let (least, most) = (shown_as.of(low), shown_as.of(high));
+    let mut out = Entered::default();
+    crate::fitting::next_line_under(ui, super::FIELD_WIDTH);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        let field = NumberField::new(&mut shown);
+        let field = match shown_as {
+            Shown::Length(units) => field
+                .speed(units.drag_speed())
+                .max_decimals(units.decimals())
+                .custom_formatter(move |value, _| units.number(value))
+                .suffix(format!(" {}", units.symbol())),
+            Shown::Percent => field
+                .speed(0.5)
+                .max_decimals(1)
+                .custom_formatter(|v, _| whole_or_tenth(v))
+                .suffix("%"),
+        };
+        let response = ui.add_sized(vec2(NUMBER_WIDTH, HEIGHT), field);
+        response.widget_info(|| WidgetInfo::labeled(WidgetType::DragValue, true, label));
+        let steps = arrows(ui, label, response.id);
+        let step = match shown_as {
+            Shown::Length(units) => units.step(),
+            Shown::Percent => 1.0,
+        };
+        let typed = response.changed() && !response.dragged() && !response.drag_stopped();
+        if steps != 0 {
+            shown += step * f64::from(steps);
+        } else if typed && !(least..=most).contains(&shown) {
+            let still = crate::trf!("It is still {}.", shown_as.words(was));
+            crate::number_field::say(
+                ui.ctx(),
+                crate::trf!("{} {}", refusal(shown < least), still),
+            );
+            return;
+        }
+        if steps != 0 || response.changed() {
+            *value = shown_as.back(shown.clamp(least, most));
+            out.changed = *value != was;
+        }
+        out.done = response.lost_focus()
+            && ui.input(|i| i.key_pressed(egui::Key::Enter))
+            && !out.changed
+            && !crate::number_field::was_refused(ui.ctx());
+    });
+    out
+}
+
 /// An angle field in degrees with step arrows (a degree a step), kept
 /// between `low` and `high`.
 pub(super) fn degrees(

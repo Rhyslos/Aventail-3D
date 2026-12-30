@@ -6,6 +6,7 @@
 //! hands back commands. Dragging a value changes it every frame, so those
 //! commands are merged into one undo step per drag (or per value typed).
 
+pub(crate) mod amounts;
 mod array_rows;
 mod axis_deform_rows;
 pub(crate) mod brush_rows;
@@ -163,6 +164,9 @@ pub(crate) struct AttributesPanel {
     /// The tool in use (set by the workbench each frame): Extrude and
     /// Inset show their settings at the top.
     pub(crate) tool: Tool,
+    /// The tools' amounts by number, and what was asked of them (decision
+    /// 0374).
+    pub(crate) by_number: amounts::ByNumber,
     /// Whether Extrude and Inset keep neighbours together (the Keep
     /// together switch), for the next drag (decision 0038).
     pub(crate) grouping: Grouping,
@@ -497,7 +501,16 @@ impl AttributesPanel {
                         out,
                     ),
                     None if self.last_edit_is_live(doc, id) => {
+                        let asked = out.len();
                         self.last_edit_section(ui, id, &object, units, stretch, out);
+                        if last_shown {
+                            for request in &out[asked..] {
+                                if let DocRequest::RunMerging(command, _) = request {
+                                    self.keep_changed_amount(doc, id, command);
+                                }
+                            }
+                            self.again_button(ui);
+                        }
                     }
                     None => self.left_edit_line(ui, doc, id, &object),
                 }

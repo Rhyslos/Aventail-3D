@@ -320,6 +320,8 @@ impl Workbench {
             MenuAction::Glossary => self.open_glossary(ctx),
             MenuAction::ReportProblem => self.start_report(),
             MenuAction::GoToMessage => self.go_to_news(ctx),
+            MenuAction::DoIt => self.attributes.by_number.do_it = true,
+            MenuAction::TypeAmount => self.go_to_the_amount(),
             MenuAction::Undo => requests.push(DocRequest::Undo),
             MenuAction::Redo => requests.push(DocRequest::Redo),
             MenuAction::SelectAll => self.select_requests.push(SelectRequest::All),
@@ -565,6 +567,12 @@ impl Workbench {
                 if self.document.scene().graphs().is_empty() =>
             {
                 Some(tr("Make a material graph first").to_string())
+            }
+            MenuAction::DoIt if !self.has_do_it() => {
+                Some(tr("Take a tool such as Extrude or Bevel first").to_string())
+            }
+            MenuAction::TypeAmount if !self.has_a_number() => {
+                Some(tr("Take a tool with an amount, such as Extrude or Bevel, first").to_string())
             }
             MenuAction::ExportAgain if !self.can_export_again() => {
                 Some(tr("Export once first; this then repeats it").to_string())

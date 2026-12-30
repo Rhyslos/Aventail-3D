@@ -124,6 +124,8 @@ pub(crate) struct ComponentTracker {
     /// Whether a tool that finds its own elements under the mouse is in
     /// use (Loop cut): the mode's element isn't looked up or highlighted.
     quiet: bool,
+    /// The drawing the marks go by while a tool's result is only shown.
+    tried: Option<Arc<SceneDrawing>>,
     /// Lines a tool shows over the shapes (Loop cut's new loop), in the
     /// world, and a count that goes up whenever they change.
     tool_lines: (Vec<[Vec3; 2]>, u64),
@@ -175,6 +177,9 @@ impl ComponentTracker {
             self.collision.revision,
         );
         if self.built_for != Some(wanted) {
+            // The marks go by what a tool would make, while that is shown.
+            let tried = self.tried.clone();
+            let drawing = tried.as_deref().unwrap_or(drawing);
             let made_for = Some((drawing.version, kind, guides, self.collision.revision));
             if self.guides.1 != made_for {
                 // The triangles' faint lines and collision outlines
@@ -250,6 +255,12 @@ impl ComponentTracker {
         self.building.clear();
         self.given_up.clear();
         self.let_go_for = None;
+    }
+
+    /// Has the marks go by `tried`, a result only shown and not done yet;
+    /// what is under the mouse is still looked up in the real shapes.
+    pub(crate) fn set_tried(&mut self, tried: Option<Arc<SceneDrawing>>) {
+        self.tried = tried;
     }
 
     /// Whether a tool that finds its own elements under the mouse is in

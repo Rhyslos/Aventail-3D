@@ -54,6 +54,17 @@ A closed loop doesn't have to stay inside one polygon. Across several polygons i
 
 The line also finishes by itself when you pick another tool, go back to Model mode (Tab does both), or undo.
 
+### Without the mouse: by number
+
+1. Select the points the line should go through (or edges or polygons: it goes through their middles) and press **X**.
+2. Press **Along the selection** in the Attributes panel. The line goes from one end of the selection to the other, and the shape is cut as you see it now.
+3. To put a point somewhere else, choose it with **Point** and type its **Point X**, **Point Y** and **Point Z**, its place in the world. **Add a point** adds one after it, and **Take it out** removes it. With three or more points, **Close the line** makes a loop of it.
+4. **Enter** or **Do it** finishes the line. **Esc** takes it back.
+
+**X** and **Enter** alone cut along the selection at once. The points you click show in the same fields, so you can also click roughly and then type the exact places.
+
+The cut goes straight away from you, as with clicks, so the view matters: look from the side the line should be seen from. `F2`, `F3` and `F4` look straight from above, from the right and from the front.
+
 ### Visible only, or through
 
 As standard, Slit cuts only what you can see: polygons facing you that aren't hidden behind others. Switch **Cut through** on at the top of the Attributes panel to cut everything under the line, the far side of the shape too, like a knife going all the way through. After a slit, the switch shows under **Last edit**, and changing it re-cuts the slit you just made.

@@ -338,6 +338,28 @@ pub(crate) fn take_note(ctx: &Context) -> Option<String> {
     ctx.data_mut(|d| d.remove_temp(note_id()))
 }
 
+/// Has the status bar say `note` about a number that was typed: one that
+/// can be read and can't be used.
+pub(crate) fn say(ctx: &Context, note: String) {
+    ctx.data_mut(|d| d.insert_temp(note_id(), note));
+    ctx.request_repaint();
+}
+
+/// Whether something typed this frame couldn't be read or used.
+pub(crate) fn was_refused(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp::<String>(note_id())).is_some()
+}
+
+fn next_id() -> Id {
+    Id::new("number_field_next")
+}
+
+/// Gives the keyboard to the next [`NumberField`] drawn, its number
+/// selected, so what is typed takes its place.
+pub(crate) fn keyboard_to_the_next(ctx: &Context) {
+    ctx.data_mut(|d| d.insert_temp(next_id(), true));
+}
+
 /// Whether a number is being typed: a field had the keyboard in the frame
 /// before this one, or has it in this one.
 fn typing(ctx: &Context) -> bool {
@@ -496,7 +518,8 @@ impl Widget for NumberField<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let reading = &self.reading;
         let ctx = ui.ctx().clone();
-        if self.take_keyboard {
+        let asked = ctx.data_mut(|d| d.remove_temp::<bool>(next_id())) == Some(true);
+        if self.take_keyboard || asked {
             let id = ui.next_auto_id();
             ui.memory_mut(|m| m.request_focus(id));
         }

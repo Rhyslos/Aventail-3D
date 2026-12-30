@@ -47,6 +47,13 @@ Polygons squeezed to fewer than three corners disappear.
 
 ![A cube with its four top points selected and welded with M: they melt into one at their middle, making a pyramid.](../screenshots/2026-10-14-weld.png)
 
+### Without a drag: Bridge and Weld by what is selected
+
+- **Bridge:** select two open edges, two open borders, or two polygons, and press **C**. With Bridge already in hand, **Enter** or **Do it** in the Attributes panel does the same.
+- **Weld onto a point:** in the Points mode, select the points, the one they should melt into among them. Press **Ctrl + M**. **Onto point** in the Attributes panel steps through the selected points, with the place of each written below it. The view rings the point and shows the result. **Enter** or **Do it** welds, and **Esc** lets go.
+
+Up to 64 points can be chosen among by number. In the Polygons mode the polygon's own corners are offered; to weld a polygon onto a point elsewhere, select its corners and that point in the Points mode instead.
+
 ## Settings
 
 | Setting | What it does |
@@ -68,6 +75,7 @@ Polygons squeezed to fewer than three corners disappear.
 | Weld a polygon at its middle | `M` in the Polygons mode |
 | Weld onto a point | `Ctrl + M`, then drag a point (or, in the Polygons mode, a polygon) onto a point |
 | Bridge's segments | `Ctrl` + wheel (Bridge tool) |
+| Do it: bridge or weld what is selected | `Enter`, with the tool in use |
 
 ## Tips and common problems
 

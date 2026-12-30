@@ -334,6 +334,16 @@ impl Hidden {
     }
 }
 
+/// How an object would look with an edit that isn't done yet.
+#[derive(Debug, Clone)]
+pub(crate) struct TriedShape {
+    pub(crate) id: ObjectId,
+    /// Its own shape, without the polygons hidden on it.
+    pub(crate) mesh: Arc<Mesh>,
+    /// The same with its booleans, mirror and modifiers.
+    pub(crate) drawn: Arc<Mesh>,
+}
+
 /// Keeps the summary up to date with the document, rebuilding as little
 /// What a summary was built for: the document's revision and selection,
 /// the elements shown, the hidden polygons' revision and the guides'.
@@ -353,6 +363,8 @@ pub(crate) struct DrawingCache {
     /// summary was built for.
     built_for: Option<BuiltFor>,
     summary: SceneSummary,
+    /// The drawing the marks go by while something is only tried.
+    tried: Option<Arc<SceneDrawing>>,
     /// Heavy cuts being worked out on other threads (decision 0135).
     cutting: std::collections::HashMap<ObjectId, std::thread::JoinHandle<scene::CutDone>>,
     /// Each kept object's last cut shown, to show while a newer one is
@@ -540,6 +552,7 @@ impl DrawingCache {
         if self.built_for.as_ref() == Some(&key) {
             return &self.summary;
         }
+        self.tried = None;
         self.find_export_problems(document);
         let scene = document.scene();
         // (With a line or shape tried out, before it is painted.)
@@ -815,6 +828,44 @@ impl DrawingCache {
             item.mask = mask.clone();
         }
         drawing.version += 1;
+    }
+
+    /// Draws each of `shapes` in its object's place until the summary is
+    /// next rebuilt: how a tool's result would look, before it is done
+    /// (decision 0374). What is picked, selected and measured stays the
+    /// document's own shape.
+    pub(crate) fn show_tried(&mut self, shapes: &[TriedShape]) {
+        let tried = |id: ObjectId| shapes.iter().find(|shape| shape.id == id);
+        let new = |item: &DrawItem| {
+            tried(item.id).is_some_and(|shape| !Arc::ptr_eq(&shape.drawn, &item.drawn))
+        };
+        if !self.summary.drawing.items.iter().any(new) {
+            return;
+        }
+        let drawing = Arc::make_mut(&mut self.summary.drawing);
+        drawing.version += 1;
+        let mut marked = drawing.clone();
+        for (item, marked) in drawing.items.iter_mut().zip(&mut marked.items) {
+            if let Some(shape) = tried(item.id) {
+                item.drawn = Arc::clone(&shape.drawn);
+                marked.mesh = Arc::clone(&shape.mesh);
+                marked.shown = Arc::clone(&shape.mesh);
+            }
+        }
+        self.tried = Some(Arc::new(marked));
+    }
+
+    /// The drawing with what is only tried in place of the document's own
+    /// shapes, for the marks drawn over it (the selection, hard edges);
+    /// `None` while nothing is.
+    pub(crate) fn tried(&self) -> Option<Arc<SceneDrawing>> {
+        self.tried.clone()
+    }
+
+    /// Has the summary rebuilt from the document next time, though nothing
+    /// changed in it: what was only tried ([`Self::show_tried`]) goes.
+    pub(crate) fn look_again(&mut self) {
+        self.built_for = None;
     }
 
     /// Whether heavy cuts or modifiers are being worked out on other

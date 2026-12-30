@@ -24,6 +24,7 @@
 //! start end), as one undo step; clicking its other end closes it.
 
 use super::Workbench;
+use crate::attributes::amounts::{LineAsk, LineView};
 use crate::components::ViewPointer;
 use crate::drawing::SceneDrawing;
 use crate::objects::DocRequest;
@@ -40,6 +41,8 @@ use scene::{
 /// How near (screen points) the mouse must be to the first point to close
 /// the curve on it.
 pub(super) const POINT_REACH: f32 = 9.0;
+/// Where the second point of a curve by number goes, from the first.
+const STEP: Vec3 = Vec3::new(100.0, 0.0, 0.0);
 /// How finely the curve is followed while drawing: pieces per stretch.
 const PREVIEW_DETAIL: u32 = 24;
 
@@ -308,6 +311,64 @@ impl Workbench {
         {
             point.handle = pulled.map_or(Vec3::ZERO, |p| p - point.at);
         }
+    }
+
+    /// The curve's points, for the Tool section.
+    pub(super) fn curve_line(&self) -> LineView {
+        let Some(session) = &self.curve_session else {
+            return LineView::default();
+        };
+        LineView {
+            points: session.points.iter().map(|p| p.at).collect(),
+            fixed: usize::from(session.continuing.is_some()),
+        }
+    }
+
+    /// Changes the curve's points by number (decision 0374), beginning one
+    /// in the middle of the world if there is none.
+    pub(super) fn change_curve(&mut self, ask: LineAsk) {
+        let session = self.curve_session.get_or_insert_with(|| CurveSession {
+            points: Vec::new(),
+            continuing: None,
+            plane: (Vec3::ZERO, Vec3::Z),
+            pressing: None,
+        });
+        let fixed = usize::from(session.continuing.is_some());
+        let places: Vec<Vec3> = session.points.iter().map(|p| p.at).collect();
+        let chosen = match ask {
+            LineAsk::Add(_) if places.len() >= mesh::curve::MAX_CURVE_POINTS => {
+                self.note = Some(tr("Draw curve: a curve can have at most 4096 points.").into());
+                return;
+            }
+            LineAsk::Add(after) => {
+                let next = super::by_number::next_place(&places, after, STEP);
+                let place = if next.is_some() { after + 1 } else { 0 };
+                let point = Placed {
+                    at: next.unwrap_or(Vec3::ZERO),
+                    handle: Vec3::ZERO,
+                };
+                session.points.insert(place, point);
+                place
+            }
+            LineAsk::Move(at, to) if at >= fixed => {
+                if let Some(point) = session.points.get_mut(at) {
+                    point.at = to;
+                }
+                at
+            }
+            LineAsk::TakeOut(at) if at >= fixed && at < places.len() => {
+                session.points.remove(at);
+                at.min(session.points.len().saturating_sub(1))
+            }
+            LineAsk::Close if session.closing_point().is_some() => return self.close_curve(),
+            _ => return,
+        };
+        self.attributes.by_number.point = chosen as u32 + 1;
+        self.note = Some(crate::trf!(
+            "Draw curve: point {} of {}. Enter finishes, Esc cancels.",
+            chosen + 1,
+            self.curve_session.as_ref().map_or(0, |s| s.points.len())
+        ));
     }
 
     /// Backspace: takes the last point back.

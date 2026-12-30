@@ -31,6 +31,14 @@ Before you drag, the top of the **Attributes panel** shows the next groove's **G
 - Let go where you started and nothing is recorded.
 - A **click** without dragging still selects.
 
+### Without a drag: by number
+
+1. Press **2**, select the edges the groove should follow, and take **Groove**.
+2. In the Attributes panel, type the **Depth** and press **Enter**: below 0 cuts a groove, above 0 raises a ridge. **Groove width** and **Sides** are below it. The view shows the result, but nothing is done yet.
+3. Press **Enter** once more, or **Do it**. It is one undo step, the same as a drag that deep. **Esc** lets go of it instead.
+
+The groove's way is the edges you select, so there is nothing to draw. [Tools by number](attributes.md#tools-by-number) tells how to reach the field with the keyboard alone.
+
 ### Where a groove ends
 
 - **Inside a surface** (a line of edges that stops in the middle of a face), the groove is closed off with a clean wall, like the end of a slot.
@@ -56,6 +64,7 @@ On an object with a live mirror ([Symmetry](symmetry.md)), the mirrored half sho
 | Groove tool | `K` |
 | Finer steps while dragging | Hold `Shift` |
 | Cancel while dragging | `Esc` or right-click |
+| Do it, by the typed Depth | `Enter` |
 
 ## Tips and common problems
 

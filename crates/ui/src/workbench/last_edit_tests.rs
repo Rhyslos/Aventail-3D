@@ -89,7 +89,12 @@ fn the_panel_shows_the_tools_settings_and_a_way_back_to_the_old_edit() {
     );
     // The tool's own rows are shown, for the next extrude.
     assert!(harness.query_all_by_label("Extrude steps").count() >= 1);
-    // Change it opens the old extrude, to change it on purpose.
+    // Change it opens the old extrude, to change it on purpose. (Under the
+    // tool's rows; the panel scrolls to it.)
+    harness
+        .get_by_label(crate::attributes::CHANGE_LAST_EDIT_LABEL)
+        .scroll_to_me();
+    harness.run();
     harness
         .get_by_label(crate::attributes::CHANGE_LAST_EDIT_LABEL)
         .click();

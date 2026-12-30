@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **The modelling tools work without a drag** ([decision 0374](docs/decisions/0374-tools-by-number.md)), from the accessibility review. Extrude, Inset, Bevel, Groove, Loop cut, Slit and Weld onto a point could be taken with a key, but only the mouse could use them. Dragging stays as it was; now you can also:
+  - **Type how far a tool goes** at the top of the Attributes panel, see the result, and press **Enter** or **Do it**. It is exactly what a drag that far makes, in one undo step, and **Esc** lets go without a trace.
+  - **Cut a loop across the selected edge** at a Position you type, and choose which loop when the selection lies on several.
+  - **Weld the selected points onto one of them,** chosen by number, and bridge two selected edges with **Enter**.
+  - **Place the points of a slit or a drawn curve by number,** or let a slit go along what is selected.
+  - **Do it again** after an extrude or inset, and find *Type the tool's amount* in the search (`Space`), which puts the keyboard into the number.
+  - A number that can't be is refused, and the status bar says why.
 - **The keyboard in the main window** ([decision 0371](docs/decisions/0371-the-keyboard-kept.md)), from the accessibility review:
   - **You see where it is.** Every button, row, tab and card has the frame that windows have, once you use a key, and panels, lists and shelves scroll to it. With a mouse nothing looks different.
   - **It isn't lost any more:** after Enter in a number it stays there, after renaming it is on the object, after a menu or a window it is back where it was, and when a button greys out it is on the one beside it. If you clicked the number with the mouse, the tools' keys work again at once, as before.

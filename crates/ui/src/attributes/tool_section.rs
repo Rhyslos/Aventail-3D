@@ -98,25 +98,34 @@ impl Default for BevelLook {
 }
 
 impl AttributesPanel {
-    /// Extrude's, Inset's, Bevel's or Loop cut's own settings, while it is
-    /// the tool in use: they apply to the next drag or cut.
+    /// The settings of the tool in use, for its next drag or cut: its amount
+    /// first ([`super::amounts`]), and Do it, which needs no drag.
     pub(super) fn tool_section(&mut self, ui: &mut Ui, units: Units) {
         section(ui, self.tool.name());
-        // Weld and Draw curve have nothing to set: no empty grid, only the
-        // hint.
-        let has_rows = !matches!(self.tool, Tool::Weld | Tool::DrawCurve);
+        // Weld and Draw curve have nothing to set of their own: no empty
+        // grid, only the hint and the button.
+        let by = &self.by_number;
+        let has_rows = match self.tool {
+            Tool::Weld => by.targets.len() > 1,
+            Tool::DrawCurve => !by.line.points.is_empty(),
+            _ => true,
+        };
         ui.push_id("tool", |ui| {
             if !has_rows {
                 return;
             }
             super::SettingsTable("attributes_tool").show(ui, |ui| {
+                self.amount_rows(ui, units);
                 if self.tool == Tool::Slit {
                     through_row(ui, &mut self.slit_through);
                     ui.end_row();
+                    self.line_rows(ui, units);
                 } else if self.tool == Tool::Bridge {
                     bridge_rows(ui, &mut self.join.bridge);
-                } else if self.tool == Tool::Weld || self.tool == Tool::DrawCurve {
-                    // Nothing to set: the hint says how.
+                } else if self.tool == Tool::DrawCurve {
+                    self.line_rows(ui, units);
+                } else if self.tool == Tool::Weld {
+                    // Only the point it goes onto, above.
                 } else if self.tool == Tool::LoopCut {
                     cuts_row(ui, &mut self.loop_cut.cuts);
                     ui.end_row();
@@ -144,40 +153,58 @@ impl AttributesPanel {
                 }
             });
         });
-        let hint = if self.tool == Tool::Bridge {
+        if matches!(self.tool, Tool::Slit | Tool::DrawCurve) {
+            self.line_buttons(ui);
+        }
+        if !super::amounts::has_amount(self.tool) {
+            ui.add_space(2.0);
+            self.do_it_button(ui);
+        }
+        let hint = if self.by_number.shown {
+            tr(super::amounts::NOT_DONE_YET)
+        } else if self.tool == Tool::Bridge {
             tr(
-                "Drag from one open edge to another. With two borders or two polygons selected, C \
-             bridges them at once.",
+                "Drag from one open edge to another. Two open edges, two borders or two polygons \
+             selected are bridged at once with Do it.",
             )
         } else if self.tool == Tool::Weld {
             tr(
                 "Drag a point (or a polygon, in the Polygons mode) onto a point; a selected one \
-             brings the whole selection.",
+             brings the whole selection. Or select the points, choose which one the others melt \
+             into, and Do it.",
             )
         } else if self.tool == Tool::Slit {
             tr(
-                "Click or drag points over the shape. Enter finishes the line, Esc cancels it; click the first point to close it into a loop.",
+                "Click or drag points over the shape, or give their places by number: it cuts what \
+             lies under the line as you see it now. Enter finishes the line, Esc cancels it; click \
+             the first point to close it into a loop.",
             )
         } else if self.tool == Tool::LoopCut {
             tr(
-                "Point at an edge to see the loop; click to cut, or drag along the edge to slide it.",
+                "Point at an edge to see the loop; click to cut, or drag along the edge to slide it. \
+             Or select an edge, and Do it cuts across that one.",
             )
         } else if self.tool == Tool::DrawCurve {
             tr(
-                "Click for a sharp point, press and drag for a smooth bend. Enter or a right click \
-                 finishes, Esc cancels, Backspace takes the last point back; click the first point \
-                 to close the curve. Its sweep or lathe is set once it is made.",
+                "Click for a sharp point, press and drag for a smooth bend, or add points and give \
+                 their places by number. Enter or a right click finishes, Esc cancels, Backspace \
+                 takes the last point back; click the first point to close the curve. Its sweep or \
+                 lathe is set once it is made.",
             )
         } else if self.tool == Tool::Bevel {
-            tr("Drag away from the selected edges or points to widen. Hold Shift for fine steps.")
+            tr(
+                "Drag away from the selected edges or points to widen, or type the Width. Hold \
+             Shift for fine steps.",
+            )
         } else if self.tool == Tool::Groove {
             tr(
-                "Drag into the surface for a groove, out of it for a ridge. Hold Shift for fine steps.",
+                "Drag into the surface for a groove, out of it for a ridge, or type the Depth. Hold \
+             Shift for fine steps.",
             )
         } else if self.tool == Tool::Extrude && self.extrude_grows_strips {
             tr(STRIPS_HINT)
         } else {
-            tr("Drag anywhere in the viewport. Hold Shift for fine steps.")
+            tr("Drag in the view, or type the Distance. Shift: fine steps.")
         };
         ui.label(RichText::new(hint).small().color(theme::TEXT_WEAK));
         // A line between the tool's settings and the selected object's
@@ -193,8 +220,8 @@ impl AttributesPanel {
 /// The Tool section's hint while Extrude's next drag grows strips from
 /// edges or points: why its shape and bend rows are greyed out.
 pub(super) const STRIPS_HINT: &str = crate::text!(
-    "Drag anywhere in the viewport. Hold Shift for fine steps. Edges grow a flat strip, so the \
-     shape and bend rows are for extruding polygons."
+    "Drag in the view, or type the Distance. Shift: fine steps. Edges grow a \
+     flat strip, so the shape and bend rows are for extruding polygons."
 );
 
 impl AttributesPanel {

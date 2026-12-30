@@ -195,7 +195,7 @@ impl<K: PartialEq + Clone, T: Send + 'static> Answer<K, T> {
     }
 
     /// Whether the answer to `key` is known.
-    fn has(&self, key: &K) -> bool {
+    pub(crate) fn has(&self, key: &K) -> bool {
         self.known.as_ref().is_some_and(|(k, _)| k == key)
     }
 

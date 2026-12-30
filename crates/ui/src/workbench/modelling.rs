@@ -242,8 +242,24 @@ impl ModellingSession {
         }
     }
 
+    /// The session as it is once dragged to `distance` (world centimetres).
+    pub(super) fn at(mut self, distance: f32) -> Self {
+        self.shown = Some(distance);
+        self
+    }
+
+    /// The merge key of its undo step.
+    pub(super) fn key(&self) -> u64 {
+        self.key
+    }
+
+    /// The objects it works on.
+    pub(super) fn ids(&self) -> impl Iterator<Item = ObjectId> + '_ {
+        self.parts.iter().map(|p| p.id)
+    }
+
     /// The undo step's name: "Extrude 4 polygons".
-    fn label(&self) -> String {
+    pub(super) fn label(&self) -> String {
         let (polygons, edges, points) =
             self.parts
                 .iter()
@@ -270,7 +286,7 @@ impl ModellingSession {
     }
 
     /// The edit at `distance` (world centimetres), one command an object.
-    fn commands(&self, distance: f32) -> Vec<Command> {
+    pub(super) fn commands(&self, distance: f32) -> Vec<Command> {
         if distance.abs() < 1e-4 {
             return Vec::new();
         }
@@ -283,7 +299,7 @@ impl ModellingSession {
 
     /// Makes the scene show the edit at `distance` (world centimetres),
     /// instead of what was shown before.
-    fn show(&self, document: &mut Document, distance: f32) -> Result<(), String> {
+    pub(super) fn show(&self, document: &mut Document, distance: f32) -> Result<(), String> {
         document.abandon(self.key);
         let label = self.label();
         for command in self.commands(distance) {
@@ -400,6 +416,7 @@ impl Workbench {
         if steps != 0 {
             self.wheel_count(steps);
         }
+        self.carry_out_by_number(drawing);
         if self.tool == Tool::DrawCurve || self.curve_session.is_some() {
             return self.carry_out_curve(drawing, keys);
         }
@@ -449,6 +466,11 @@ impl Workbench {
                 ToolDragEvent::End => {
                     if let Some(session) = self.modelling_session.take() {
                         let tool = session.tool;
+                        if let Some(distance) = session.shown.filter(|d| d.abs() >= 1e-4) {
+                            // Do it repeats it (decision 0374).
+                            let amounts = &mut self.attributes.by_number.amounts;
+                            amounts.set_distance(tool, distance);
+                        }
                         // Esc no longer cancels anything: say what it does
                         // now, and that the tool is still in use.
                         if self
@@ -661,7 +683,11 @@ impl Workbench {
 
     /// Shows the edit of `session` at `distance`: at once, or, on a shape
     /// that takes long to work out, as soon as it is.
-    fn show_modelling(&mut self, session: &ModellingSession, distance: f32) -> Result<(), String> {
+    pub(super) fn show_modelling(
+        &mut self,
+        session: &ModellingSession,
+        distance: f32,
+    ) -> Result<(), String> {
         let Some(before) = &session.before else {
             return session.show(&mut self.document, distance);
         };
@@ -677,7 +703,7 @@ impl Workbench {
     /// Starts a drag of the modelling tool in use, on the selected
     /// polygons (or, for Extrude in the Edges mode, edges). Says in the
     /// status bar why not, when there is nothing to work on.
-    fn begin_modelling(&mut self, drawing: &SceneDrawing) -> Option<ModellingSession> {
+    pub(super) fn begin_modelling(&mut self, drawing: &SceneDrawing) -> Option<ModellingSession> {
         let tool = self.tool;
         let kind = match kind_for(self.mode, tool) {
             Some(kind) => kind,
@@ -1191,7 +1217,7 @@ fn to_segment(at: Vec2, a: Vec2, b: Vec2) -> f32 {
 
 /// An object's size compared with its own space: its world matrix's scale,
 /// averaged over the three axes (1 when it isn't scaled).
-fn average_scale(world: Mat4) -> f32 {
+pub(crate) fn average_scale(world: Mat4) -> f32 {
     let scale = (world.x_axis.truncate().length()
         + world.y_axis.truncate().length()
         + world.z_axis.truncate().length())

@@ -227,6 +227,13 @@ impl Workbench {
     /// borders, or two polygons); otherwise makes Bridge the tool for
     /// dragging from one open edge to another.
     pub(super) fn run_bridge(&mut self) {
+        if !self.bridge_selected() {
+            self.set_tool(Tool::Bridge);
+        }
+    }
+
+    /// Bridges the selection. Whether it could be.
+    pub(super) fn bridge_selected(&mut self) -> bool {
         let (segments, twist) = self.attributes.join.bridge;
         let mut ops = Vec::new();
         for (id, selected, mesh) in self.selected_parts() {
@@ -282,8 +289,7 @@ impl Workbench {
             }
         }
         if ops.is_empty() {
-            self.set_tool(Tool::Bridge);
-            return;
+            return false;
         }
         let label = if self.mode == Mode::Polygons {
             tr("Bridge 2 polygons")
@@ -296,6 +302,42 @@ impl Workbench {
                 label
             ));
         }
+        true
+    }
+
+    /// Weld onto a point, by number: the selected points (in the Polygons
+    /// mode, the selected polygons' corners) melt into the chosen one of
+    /// them. Says in the status bar why not, if there are none.
+    pub(super) fn weld_by_number(&mut self) -> Option<super::by_number::Plan> {
+        use super::by_number::{Plan, Work};
+        let targets = self.chosen_among().targets;
+        let onto = self.attributes.by_number.amounts.onto.max(1) as usize - 1;
+        let onto = onto.min(targets.len().saturating_sub(1));
+        let Some((id, target, at)) = targets.get(onto).copied().filter(|_| targets.len() > 1)
+        else {
+            self.note = Some(crate::trf!(
+                "Weld: select two to {} {point|points} (press 1 for the Points mode), or a polygon, and \
+                 choose which point the others melt into.",
+                super::by_number::MOST_TARGETS
+            ));
+            return None;
+        };
+        let mine = targets.iter().filter(|(of, ..)| *of == id);
+        let points: Vec<VertexId> = mine.map(|(_, v, _)| *v).filter(|v| *v != target).collect();
+        let shape = self.document.scene().evaluated(id)?;
+        if points.is_empty() {
+            self.note = Some(tr("Weld: that point is the only one selected on its object.").into());
+            return None;
+        }
+        let label = counted(tr("Weld"), points.len() + 1, tr("point"));
+        let place = crate::attributes::amounts::place_words(at, self.units);
+        Some(Plan {
+            shown: crate::trf!("{} onto the one at {}", label, place),
+            done: crate::trf!("{} onto the target. Ctrl + Z takes it back.", label),
+            lines: Vec::new(),
+            work: Work::Edits(vec![(id, weld_onto(&shape.mesh, points, target))]),
+            label,
+        })
     }
 
     /// M: welds the selected points at their middle; in the Polygons
@@ -529,6 +571,7 @@ impl Workbench {
                 ..ToolPath::default()
             }
         });
+        let path = path.or_else(|| self.target_mark());
         if matches!(self.tool, Tool::Bridge | Tool::Weld) || path.is_some() {
             self.viewport.set_tool_path(path);
         }
@@ -585,14 +628,8 @@ impl Workbench {
                 } else {
                     vec![v]
                 };
-                let mut places: Vec<Vec<VertexId>> = points.iter().map(|p| vec![*p]).collect();
-                places.push(vec![target]);
                 let label = counted(tr("Weld"), points.len() + 1, tr("point"));
-                let op = Operation::Weld {
-                    points,
-                    target: Some(target),
-                    anchors: Anchors::record(&mesh, ElementKind::Points, &places),
-                };
+                let op = weld_onto(&mesh, points, target);
                 if self.record_each(&label, vec![(from.id, op)]) {
                     self.note = Some(crate::trf!(
                         "{} onto the target. Ctrl + Z takes it back.",
@@ -624,14 +661,8 @@ impl Workbench {
                 if points.is_empty() {
                     return;
                 }
-                let mut places: Vec<Vec<VertexId>> = points.iter().map(|p| vec![*p]).collect();
-                places.push(vec![target]);
                 let label = counted(tr("Weld"), faces.len(), tr("polygon"));
-                let op = Operation::Weld {
-                    points,
-                    target: Some(target),
-                    anchors: Anchors::record(&mesh, ElementKind::Points, &places),
-                };
+                let op = weld_onto(&mesh, points, target);
                 if self.record_each(&label, vec![(from.id, op)]) {
                     self.note = Some(crate::trf!(
                         "{} onto the point. Ctrl + Z takes it back.",
@@ -641,6 +672,17 @@ impl Workbench {
             }
             _ => {}
         }
+    }
+}
+
+/// `points` of `mesh` melting into `target`.
+fn weld_onto(mesh: &scene::Mesh, points: Vec<VertexId>, target: VertexId) -> Operation {
+    let mut places: Vec<Vec<VertexId>> = points.iter().map(|p| vec![*p]).collect();
+    places.push(vec![target]);
+    Operation::Weld {
+        points,
+        target: Some(target),
+        anchors: Anchors::record(mesh, ElementKind::Points, &places),
     }
 }
 

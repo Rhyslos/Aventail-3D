@@ -452,6 +452,16 @@ pub(crate) fn bindings(select_keys: SelectKeys) -> Vec<Binding> {
         ),
         plain(Key::Enter, tr("Finish a slit"), Editing),
         plain(
+            Key::Enter,
+            tr("Do it: the tool in use, by its numbers in the Attributes panel"),
+            Editing,
+        ),
+        plain(
+            Key::Escape,
+            tr("Let go of what a tool's numbers show, before it is done"),
+            Editing,
+        ),
+        plain(
             super::uv_pieces::STITCH_KEY,
             tr("Stitch the selected edges (over the UV Editor)"),
             Editing,
