@@ -413,19 +413,22 @@ fn a_thousand_random_files_start_the_app_and_lose_nothing_in_them() {
     }
 }
 
-/// How long reading the settings takes at the start, before and now, for
-/// one who changed everything. Run by hand: `--ignored --nocapture`.
+/// How long reading the settings takes at the start, for one who changed
+/// everything and one who changed one thing, from an older file and from
+/// one of today. Run by hand: `--ignored --nocapture`.
 #[test]
 #[ignore = "a measurement"]
 fn how_long_reading_takes() {
     let _one = crate::one_at_a_time();
-    let old = file(ALL_CHANGED);
-    let new = started_and_left(&old);
-    for (name, values) in [("in blocks", &old), ("each on its own", &new)] {
-        let start = Instant::now();
-        for _ in 0..200 {
-            std::hint::black_box(InUse::of(&settings_from(values)));
+    for (who, text) in [("all changed", ALL_CHANGED), ("one changed", DECEMBER)] {
+        let old = file(text);
+        let new = started_and_left(&old);
+        for (form, values) in [("in blocks", &old), ("each on its own", &new)] {
+            let start = Instant::now();
+            for _ in 0..200 {
+                std::hint::black_box(InUse::of(&settings_from(values)));
+            }
+            println!("{who}, {form}: {:?}", start.elapsed() / 200);
         }
-        println!("{name}: {:?}", start.elapsed() / 200);
     }
 }
