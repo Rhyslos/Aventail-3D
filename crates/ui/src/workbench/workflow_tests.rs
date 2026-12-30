@@ -616,7 +616,7 @@ fn save_a_project_and_open_it_again() {
     harness.run();
     harness
         .get_all_by_label_contains("New")
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::MenuItem)
         .expect("File → New")
         .click();
     harness.run();
@@ -628,7 +628,7 @@ fn save_a_project_and_open_it_again() {
     harness.run();
     harness
         .get_all_by_label_contains("Open…")
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::MenuItem)
         .expect("File → Open…")
         .click();
     harness.run();

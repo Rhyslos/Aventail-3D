@@ -640,6 +640,7 @@ pub(crate) fn colour_button(ui: &mut Ui, colour: &mut [u8; 3]) -> Response {
     points_for_commas(ui);
     let (before, list) = (colour.map(f64::from), list_of_next(ui));
     let response = ui.color_edit_button_srgb(colour);
+    tell_colour(&response, list, *colour);
     held_in_list(response, list, &before, |old| {
         *colour = [0, 1, 2].map(|i| old(i) as u8)
     })
@@ -650,6 +651,8 @@ pub(crate) fn colour_button_srgba(ui: &mut Ui, colour: &mut egui::Color32) -> Re
     points_for_commas(ui);
     let (before, list) = (colour.to_array().map(f64::from), list_of_next(ui));
     let response = ui.color_edit_button_srgba(colour);
+    let [r, g, b, _] = colour.to_srgba_unmultiplied();
+    tell_colour(&response, list, [r, g, b]);
     held_in_list(response, list, &before, |old| {
         let [r, g, b, a] = [0, 1, 2, 3].map(|i| old(i) as u8);
         *colour = egui::Color32::from_rgba_premultiplied(r, g, b, a);
@@ -661,9 +664,19 @@ pub(crate) fn colour_button_rgba(ui: &mut Ui, colour: &mut [f32; 4]) -> Response
     points_for_commas(ui);
     let (before, list) = (colour.map(f64::from), list_of_next(ui));
     let response = ui.color_edit_button_rgba_unmultiplied(colour);
+    let [r, g, b, a] = *colour;
+    let shown = egui::Rgba::from_rgba_unmultiplied(r, g, b, a);
+    let [r, g, b, _] = egui::Color32::from(shown).to_srgba_unmultiplied();
+    tell_colour(&response, list, [r, g, b]);
     held_in_list(response, list, &before, |old| {
         *colour = [0, 1, 2, 3].map(|i| old(i) as f32)
     })
+}
+
+/// Says which colour a button shows, in words, and that `list` is its own.
+fn tell_colour(button: &Response, list: Id, colour: [u8; 3]) {
+    crate::focus::tell_value(button, crate::colour_words::named(colour));
+    crate::focus::tell_opener(list, button);
 }
 
 /// The name of the list of the colour button drawn next.

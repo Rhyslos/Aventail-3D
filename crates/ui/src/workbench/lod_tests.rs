@@ -66,18 +66,24 @@ fn press(harness: &mut H, name: &str) {
 /// Clicks widget `n` (from 0) of those named `name`, scrolled into view
 /// first.
 fn press_nth(harness: &mut H, name: &str, n: usize) {
-    harness
-        .get_all_by_label(name)
-        .nth(n)
-        .unwrap_or_else(|| panic!("no {name} {n}"))
-        .scroll_to_me();
+    named(harness, name, n).scroll_to_me();
     // Long enough for the scroll to finish moving.
     harness.run_steps(30);
+    named(harness, name, n).click();
+}
+
+/// Widget `n` of those named `name`, or `name` and whose it is ("Same as
+/// the model: Subdivide, Level 1").
+fn named<'h>(harness: &'h H, name: &str, n: usize) -> egui_kittest::Node<'h> {
+    let (whole, first) = (name.to_string(), [", ", ": "].map(|s| format!("{name}{s}")));
+    let said = egui_kittest::kittest::by().predicate(move |node| {
+        let label = node.label().unwrap_or_default();
+        label == whole || first.iter().any(|f| label.starts_with(f))
+    });
     harness
-        .get_all_by_label(name)
+        .query_all(said)
         .nth(n)
         .unwrap_or_else(|| panic!("no {name} {n}"))
-        .click();
 }
 
 fn lods(harness: &H, id: ObjectId) -> Lods {

@@ -1,11 +1,13 @@
 //! How the keyboard is kept ([`super`] says what for): what the plugin does
 //! before, at the start and at the end of each frame.
 
+use super::tree::{self, Notes};
 use super::{Keeper, Kind, PATIENCE, Scope, Stop, TRAIL};
+use egui::accesskit::NodeId;
 use egui::{
     Context, Event, FullOutput, Id, Key, LayerId, Modifiers, Pos2, Rect, Ui, Vec2, ViewportId, vec2,
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 impl Scope {
     fn has(&self, id: Id) -> bool {
@@ -54,6 +56,17 @@ impl Scope {
         }
         best.map(|(_, id)| id)
     }
+}
+
+/// Puts the stops in `place`, which stand one after the other, the other way
+/// round.
+fn turn_round(stops: &mut [Stop], place: Rect) {
+    let inside = |s: &Stop| place.expand(1.0).contains(s.rect.center());
+    let Some(first) = stops.iter().position(inside) else {
+        return;
+    };
+    let count = stops[first..].iter().take_while(|s| inside(s)).count();
+    stops[first..first + count].reverse();
 }
 
 /// `Tab` (`1`) or `Shift + Tab` (`-1`), pressed.
@@ -345,6 +358,8 @@ impl egui::Plugin for Keeper {
         if let Some((towards, from)) = self.arrow.take() {
             to = to.or_else(|| self.kept_in(&ctx, focused, from, towards));
         }
+        self.notes = Notes::default();
+        self.backwards.clear();
         let steps = std::mem::take(&mut self.steps);
         if steps != 0
             && let Some(at) = self.holder(focused)
@@ -383,12 +398,14 @@ impl egui::Plugin for Keeper {
         self.had = focused;
         self.arrow = arrow.zip(focused);
         self.draw_frame(&ctx, focused, pass);
+        self.note_what_floats(&ctx);
     }
 
     fn output_hook(&mut self, _ctx: &Context, output: &mut FullOutput) {
         let Some(update) = &mut output.platform_output.accesskit_update else {
             return;
         };
+        tree::finish(update, &self.notes);
         if let Some(lit) = self.lit.take() {
             update.focus = lit;
         }
@@ -443,7 +460,39 @@ impl Keeper {
                         rect: w.rect,
                     });
                 scope.stops = stops.collect();
+                for (layer, place) in &self.backwards {
+                    if *layer == scope.layer {
+                        turn_round(&mut scope.stops, *place);
+                    }
+                }
             }
+        });
+    }
+
+    /// Notes what floats over the window, and what opened each list, for the
+    /// last look at the tree a screen reader gets.
+    fn note_what_floats(&mut self, ctx: &Context) {
+        if !super::listened_to(ctx) {
+            return;
+        }
+        let layers = ctx.memory(|m| m.areas().visible_layer_ids());
+        let whole = |layer: &LayerId| layer.id.with("move").accesskit_id();
+        // (And the name of a window with the toolkit's own title bar.)
+        let title = |layer: &LayerId| layer.id.with("__title_click").accesskit_id();
+        self.notes.floating = layers.iter().map(whole).collect();
+        self.notes.floating.extend(layers.iter().map(title));
+        let lists: HashMap<Id, NodeId> = layers.iter().map(|l| (l.id, whole(l))).collect();
+        self.notes.opened = ctx.viewport(|v| {
+            let all = v.this_pass.widgets.layers();
+            all.flat_map(|(_, widgets)| widgets.iter())
+                .flat_map(|w| {
+                    // (The names the toolkit gives a button's list, and a
+                    // menu entry's.)
+                    ["popup", "submenu"].map(|kind| (w.id.with(kind), w.id))
+                })
+                .chain(self.notes.openers.iter().copied())
+                .filter_map(|(list, by)| Some((*lists.get(&list)?, by.accesskit_id())))
+                .collect()
         });
     }
 

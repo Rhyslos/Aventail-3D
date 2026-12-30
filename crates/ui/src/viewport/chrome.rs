@@ -4,6 +4,7 @@
 //! spacing).
 
 use super::{FOUR_VIEWS_KEY, VIEW_KEYS, View, ViewOptions, ViewportPanel, cursor_for};
+use crate::focus::When;
 use crate::icons::{self, Icon};
 use crate::settings::pages::Page;
 use crate::text::tr;
@@ -221,8 +222,9 @@ fn surface_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
         }
     }
     // Each object's own colours (decision 0243).
-    ui.add_enabled_ui(
+    ui.show_when(
         panel.options.surface == super::Surface::NumberedChecker,
+        tr("Choose the numbered checker first"),
         |ui| {
             ui.checkbox(
                 &mut panel.options.checker_per_object,

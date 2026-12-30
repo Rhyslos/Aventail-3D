@@ -13,6 +13,7 @@
 use super::MaterialEditor;
 use super::own_boxes::Target;
 use crate::dialog::help;
+use crate::focus::WhyNot;
 use crate::number_field::NumberField;
 use crate::text::tr;
 use matgraph::stamp::MAX_WEIGHT;
@@ -127,7 +128,7 @@ impl MaterialEditor {
                  and BMP work too). Big pictures are made smaller (512 pixels at most) and kept \
                  in the project.",
             ))
-            .on_disabled_hover_text(tr(
+            .greyed_because(tr(
                 "A Stamps box holds at most 16 stamps: take one off first, or use a second \
                  Stamps box.",
             ));

@@ -7,6 +7,7 @@
 
 use super::report;
 use crate::dialog::help;
+use crate::focus::When;
 use crate::material::MaterialEditor;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
@@ -51,7 +52,10 @@ impl MaterialEditor {
                 egui::ScrollArea::vertical()
                     .id_salt("shape pieces")
                     .max_height(list.height() * 0.35)
-                    .show(ui, |ui| self.piece_lines(ui, drawing, modifiers));
+                    .show(ui, |ui| {
+                        crate::focus::tell_rows(ui, tr("Pieces drawn"), false, true);
+                        self.piece_lines(ui, drawing, modifiers);
+                    });
                 self.chosen_rows(ui, drawing, document, note);
                 crate::attributes::section(ui, tr("Reference image"));
                 self.reference_controls(ui, drawing, document, note);
@@ -85,6 +89,7 @@ impl MaterialEditor {
                     .is_some_and(|s| members.iter().all(|id| s.selected.contains(id)));
                 let text = crate::trf!("▾ {} · group of {}", group.name, members.len());
                 let r = ui.selectable_label(chosen, RichText::new(text).color(theme::TEXT_STRONG));
+                crate::focus::tell_option(&r, chosen);
                 if r.clicked() {
                     self.choose_many(&members, modifiers);
                 }
@@ -105,7 +110,9 @@ impl MaterialEditor {
             let indent = if piece.group.is_some() { INDENT } else { 0.0 };
             ui.horizontal(|ui| {
                 ui.add_space(indent);
-                if ui.selectable_label(chosen, text).clicked() {
+                let row = ui.selectable_label(chosen, text);
+                crate::focus::tell_option(&row, chosen);
+                if row.clicked() {
                     self.choose_many(&[piece.id], modifiers);
                 }
             });
@@ -141,7 +148,11 @@ impl MaterialEditor {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(!chosen.is_empty(), egui::Button::new(tr("Copy")))
+                .add_when(
+                    !chosen.is_empty(),
+                    tr("Choose a piece first"),
+                    egui::Button::new(tr("Copy")),
+                )
                 .on_hover_text(tr("Copy the selected pieces (Ctrl + C)"))
                 .clicked()
             {
@@ -149,14 +160,22 @@ impl MaterialEditor {
             }
             let can_paste = self.pieces_clipboard.is_some();
             if ui
-                .add_enabled(can_paste, egui::Button::new(tr("Paste")))
+                .add_when(
+                    can_paste,
+                    tr("Copy a piece first"),
+                    egui::Button::new(tr("Paste")),
+                )
                 .on_hover_text(tr("Paste copies with shapes of their own (Ctrl + V)"))
                 .clicked()
             {
                 self.paste_pieces(document, false, None, note);
             }
             if ui
-                .add_enabled(can_paste, egui::Button::new(tr("Paste linked")))
+                .add_when(
+                    can_paste,
+                    tr("Copy a piece first"),
+                    egui::Button::new(tr("Paste linked")),
+                )
                 .on_hover_text(tr(
                     "Paste linked copies: change the shape of one and every one changes \
                      (Alt + V)",
@@ -193,7 +212,11 @@ impl MaterialEditor {
                 self.flip_chosen(document, false, note);
             }
             if ui
-                .add_enabled(chosen.len() > 1, egui::Button::new(tr("Group")))
+                .add_when(
+                    chosen.len() > 1,
+                    tr("Choose two pieces or more first"),
+                    egui::Button::new(tr("Group")),
+                )
                 .on_hover_text(tr("Gather them into a group that moves as one (Alt + G)"))
                 .clicked()
             {
@@ -203,7 +226,11 @@ impl MaterialEditor {
                 .iter()
                 .any(|id| drawing.piece(*id).is_some_and(|p| p.group.is_some()));
             if ui
-                .add_enabled(grouped, egui::Button::new(tr("Ungroup")))
+                .add_when(
+                    grouped,
+                    tr("The chosen pieces are in no group"),
+                    egui::Button::new(tr("Ungroup")),
+                )
                 .on_hover_text(tr("Take their groups apart (Shift + G)"))
                 .clicked()
             {

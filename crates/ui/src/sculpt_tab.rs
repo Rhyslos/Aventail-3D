@@ -12,6 +12,7 @@
 //! the brush bar in [`crate::sculpt_bar`].
 
 use crate::attributes::folds::fold;
+use crate::focus::When;
 use crate::number_field::NumberField;
 use crate::paint_bar::{Shown, fill_field, weak};
 use crate::pen::{Curve, PressureCurve};
@@ -517,10 +518,14 @@ fn pen_rows(ui: &mut Ui, settings: &mut SculptSettings) {
     ] {
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut curve.on, name).on_hover_text(help);
-            ui.add_enabled_ui(curve.on, |ui| {
-                crate::attributes::stepper::percent(ui, &mut curve.least, (0.0, 1.0), least);
-                crate::attributes::brush_rows::curve_list(ui, least, &mut curve.curve);
-            });
+            ui.show_when(
+                curve.on,
+                tr("Tick the pen's pressure before it first"),
+                |ui| {
+                    crate::attributes::stepper::percent(ui, &mut curve.least, (0.0, 1.0), least);
+                    crate::attributes::brush_rows::curve_list(ui, least, &mut curve.curve);
+                },
+            );
         });
     }
     ui.horizontal_wrapped(|ui| {
@@ -530,7 +535,7 @@ fn pen_rows(ui: &mut Ui, settings: &mut SculptSettings) {
                  wobbles are left out. D turns it on and off; the number is how long the string \
                  is",
             ));
-        ui.add_enabled_ui(settings.smoothing_on, |ui| {
+        ui.show_when(settings.smoothing_on, tr("Turn smoothing on first"), |ui| {
             crate::attributes::stepper::percent(
                 ui,
                 &mut settings.smoothing,
@@ -553,26 +558,30 @@ fn stroke_rows(ui: &mut Ui, settings: &mut SculptSettings) {
         alpha_choice(ui, settings);
     });
     ui.label(RichText::new(settings.stroke.explanation()).color(theme::TEXT_WEAK));
-    ui.add_enabled_ui(settings.alpha.is_some(), |ui| {
-        ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut settings.alpha_follows, tr("Follow the stroke"))
-                .on_hover_text(tr(
-                    "The alpha's top points the way the stroke goes, as a stamp drags along. \
+    ui.show_when(
+        settings.alpha.is_some(),
+        tr("Choose an alpha first"),
+        |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.checkbox(&mut settings.alpha_follows, tr("Follow the stroke"))
+                    .on_hover_text(tr(
+                        "The alpha's top points the way the stroke goes, as a stamp drags along. \
                      Off: it points up the view",
-                ));
-            weak(ui, tr("Angle"));
-            ui.add(
-                NumberField::new(&mut settings.alpha_angle)
-                    .range(-180.0..=180.0)
-                    .speed(1.0)
-                    .suffix("°"),
-            )
-            .on_hover_text(tr(
-                "Turns the alpha this far (anticlockwise). Drag a stamp turns it by the drag \
+                    ));
+                weak(ui, tr("Angle"));
+                ui.add(
+                    NumberField::new(&mut settings.alpha_angle)
+                        .range(-180.0..=180.0)
+                        .speed(1.0)
+                        .suffix("°"),
+                )
+                .on_hover_text(tr(
+                    "Turns the alpha this far (anticlockwise). Drag a stamp turns it by the drag \
                  instead",
-            ));
-        });
-    });
+                ));
+            });
+        },
+    );
 }
 
 /// The Sculpt tab beside Attributes (decision 0304): what is sculpted,
@@ -594,7 +603,10 @@ pub(crate) fn panel(ui: &mut Ui, settings: &mut SculptSettings) {
             &falloff,
             true,
             |ui| {
-                ui.horizontal_wrapped(|ui| brush_buttons(ui, settings));
+                ui.horizontal_wrapped(|ui| {
+                    crate::focus::part(ui, egui::accesskit::Role::Group, tr("Brushes"));
+                    brush_buttons(ui, settings);
+                });
                 ui.label(RichText::new(tr(settings.brush.explanation())).color(theme::TEXT_WEAK));
                 // Size, strength and spacing are on the floating brush bar
                 // when it shows, as in the Paint tab (decision 0228).
@@ -691,6 +703,7 @@ pub(crate) fn panel(ui: &mut Ui, settings: &mut SculptSettings) {
 /// The Look section: the matcaps and cavity.
 fn look_rows(ui: &mut Ui, settings: &mut SculptSettings) {
     ui.horizontal_wrapped(|ui| {
+        crate::focus::part(ui, egui::accesskit::Role::Group, tr("Looks"));
         for look in SculptLook::ALL {
             ui.selectable_value(&mut settings.look, look, look.name())
                 .on_hover_text(tr(

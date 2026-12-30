@@ -10,6 +10,7 @@
 
 use super::MaterialEditor;
 use super::canvas::Places;
+use crate::focus::{When, WhyNot};
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, Id, Order, Pos2, Rect, RichText, Ui};
@@ -208,7 +209,11 @@ impl MaterialEditor {
                         tr(BYPASS_LABEL)
                     };
                     if ui
-                        .add_enabled(outputs || b.bypassed, egui::Button::new(words))
+                        .add_when(
+                            outputs || b.bypassed,
+                            tr("A box with no outputs can't be left out"),
+                            egui::Button::new(words),
+                        )
                         .clicked()
                     {
                         picked = Some(Picked::Bypass);
@@ -221,7 +226,7 @@ impl MaterialEditor {
                         .on_hover_text(tr(
                             "Give this box's seed a new number: another take on its pattern",
                         ))
-                        .on_disabled_hover_text(tr("This box has no seed: nothing random in it"))
+                        .greyed_because(tr("This box has no seed: nothing random in it"))
                         .clicked()
                     {
                         picked = Some(Picked::Roll);

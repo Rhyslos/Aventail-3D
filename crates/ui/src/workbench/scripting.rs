@@ -12,6 +12,7 @@
 //! tabs stay free, and a run in a tab not in use still lands when it ends.
 
 use super::{Workbench, WorkbenchAction};
+use crate::focus::{When, WhyNot};
 use crate::palette::Mode;
 use crate::panel::Panel;
 use crate::scripts_panel::{Ended, Request, Row};
@@ -284,15 +285,16 @@ impl Workbench {
             .on_hover_text(tr(
                 "Run a LustScript (.lsc) or Lua (.lua) file on this project. What it changes lands as one step you can undo; what it prints shows in the Scripts panel.",
             ))
-            .on_disabled_hover_text(tr("A script is running: stop it first."))
+            .greyed_because(tr("A script is running: stop it first."))
             .clicked()
         {
             actions.push(WorkbenchAction::RunScript { path: None });
             ui.close();
         }
         if ui
-            .add_enabled(
+            .add_when(
                 running,
+                tr("No script is running"),
                 egui::Button::new(tr("Stop the script")).shortcut_text(tr("Esc")),
             )
             .on_hover_text(tr("Stop the script that's running"))
@@ -335,7 +337,7 @@ impl Workbench {
     fn export_menu(&mut self, ui: &mut Ui, actions: &mut Vec<WorkbenchAction>) {
         let any =
             !self.scripts.registry.scripts.is_empty() || !self.scripts.project.entries.is_empty();
-        ui.add_enabled_ui(any, |ui| {
+        ui.show_when(any, tr("There are no scripts to export yet"), |ui| {
             ui.menu_button(tr("Export a script"), |ui| {
                 self.export_script_entries(ui, actions);
             })
@@ -387,7 +389,7 @@ impl Workbench {
     /// Example scripts: each added to your library and opened in the
     /// editor (decision 0309).
     fn examples_menu(&mut self, ui: &mut Ui) {
-        ui.add_enabled_ui(self.scripts.library.is_some(), |ui| {
+        ui.show_when(self.scripts.library.is_some(), tr("Your scripts folder can't be used"), |ui| {
             ui.menu_button(tr(EXAMPLES_ENTRY), |ui| self.example_entries(ui))
             .response
             .on_hover_text(tr(

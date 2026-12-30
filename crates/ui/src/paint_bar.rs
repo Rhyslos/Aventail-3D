@@ -17,6 +17,7 @@ use crate::focus::WithKeys;
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
+use egui::accesskit::Role;
 use egui::{
     Color32, Frame, Margin, Popup, PopupCloseBehavior, Pos2, Rect, RectAlign, RichText, Sense,
     Stroke, Ui, WidgetInfo, WidgetType, vec2,
@@ -125,7 +126,7 @@ pub(crate) fn floating(
                 .response;
             ui.ctx()
                 .data_mut(|d| d.insert_temp(egui::Id::new(BAR_PLACE), response.rect));
-            response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(label)));
+            crate::focus::part_at(ui, response.rect, Role::Toolbar, tr(label));
         });
 }
 
@@ -267,7 +268,7 @@ fn brush_list(
             "The brush: click for the ready-made brushes and those you kept. All of them \
              are in the shelf under the views too",
         ));
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, tr(BRUSH_LIST_LABEL)));
+    crate::focus::tell_choice(&response, true, tr(BRUSH_LIST_LABEL), &name);
     let at = response.rect.left_center() + vec2(14.0, 0.0);
     let shown = (settings.brush.kind, &settings.brush);
     picture(ui, at, shown, settings.picture, (&mut *pictures, own));
@@ -350,6 +351,8 @@ fn colour_squares(
     let behind = ui.interact(below, ui.id().with("second_colour"), Sense::click());
     behind.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr(SECOND_COLOUR_LABEL)));
     let beside = ui.interact(right, ui.id().with("second_colour_right"), Sense::click());
+    // (The same colour's other edge.)
+    crate::focus::quiet(&beside);
     let behind = behind.union(beside);
     let [r2, g2, b2, _] = attributes.brush.second_color;
     ui.painter()
@@ -512,6 +515,11 @@ pub(crate) fn fill_field(
     // hand that shakes can click it too (F-506). From there on it follows
     // the mouse.
     let before = f64::from(*value);
+    // A screen reader's own keys for "more", "less" and a number.
+    if let Some(asked) = asked_for(ui, response.id, *value, (low, high), shown) {
+        *value = asked;
+        response.mark_changed();
+    }
     if response.dragged() {
         let dx = response.drag_delta().x;
         if dx != 0.0 {
@@ -555,12 +563,7 @@ pub(crate) fn fill_field(
         theme::BORDER
     };
     painter.rect_stroke(rect, 3.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-    let text = format!(
-        "{:.*}{}",
-        shown.decimals,
-        *value * shown.scale,
-        shown.suffix
-    );
+    let text = shown_text(*value, shown);
     painter.text(
         rect.right_center() - vec2(6.0, 0.0),
         egui::Align2::RIGHT_CENTER,
@@ -571,7 +574,67 @@ pub(crate) fn fill_field(
     if response.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
     }
-    named(response, label)
+    let response = named(response, label);
+    tell_number(&response, *value, (low, high), shown);
+    response
+}
+
+/// How far one step of a screen reader's "more" goes in a number: about a
+/// twentieth of an eased one's own size, a hundredth of the others' range.
+fn step(value: f32, (low, high): (f32, f32), shown: Shown) -> f32 {
+    let least = 10_f32.powi(-(shown.decimals as i32)) / shown.scale;
+    let step = if shown.eased {
+        value * 0.05
+    } else {
+        (high - low) * 0.01
+    };
+    step.max(least)
+}
+
+/// The value a screen reader or another helper asks this frame for the
+/// number `id`, which is `value` now.
+fn asked_for(ui: &Ui, id: egui::Id, value: f32, range: (f32, f32), shown: Shown) -> Option<f32> {
+    use egui::accesskit::{Action, ActionData};
+    let asked = ui.input(|i| {
+        let count = |action| i.num_accesskit_action_requests(id, action) as f32;
+        let steps = count(Action::Increment) - count(Action::Decrement);
+        let to = i
+            .accesskit_action_requests(id, Action::SetValue)
+            .filter_map(|request| match request.data {
+                Some(ActionData::NumericValue(n)) => Some(n as f32 / shown.scale),
+                _ => None,
+            })
+            .last();
+        let stepped = (steps != 0.0).then(|| value + steps * step(value, range, shown));
+        to.or(stepped)
+    })?;
+    asked
+        .is_finite()
+        .then(|| asked.clamp(range.0, range.1))
+        .filter(|asked| *asked != value)
+}
+
+/// Tells the number `value` as it is shown, its ends, and that it can be
+/// set.
+fn tell_number(response: &egui::Response, value: f32, range: (f32, f32), shown: Shown) {
+    use egui::accesskit::Action;
+    let scaled = |v: f32| f64::from(v * shown.scale);
+    let step = step(value, range, shown);
+    response.ctx.accesskit_node_builder(response.id, |node| {
+        node.set_value(shown_text(value, shown));
+        node.set_numeric_value(scaled(value));
+        node.set_min_numeric_value(scaled(range.0));
+        node.set_max_numeric_value(scaled(range.1));
+        node.set_numeric_value_step(scaled(step));
+        node.add_action(Action::SetValue);
+        node.add_action(Action::Increment);
+        node.add_action(Action::Decrement);
+    });
+}
+
+/// `value` as its bar writes it: "35%", "4.0 cm".
+fn shown_text(value: f32, shown: Shown) -> String {
+    format!("{:.*}{}", shown.decimals, value * shown.scale, shown.suffix)
 }
 
 /// Size, Flow, Hardness and Spacing, as bars filled to their value.
@@ -743,7 +806,7 @@ fn switches(ui: &mut Ui, settings: &mut BrushSettings) {
     if mirror.clicked() {
         settings.mirror_on = !settings.mirror_on;
     }
-    egui::ComboBox::from_id_salt("paint_bar_mirror_axis")
+    let axes = egui::ComboBox::from_id_salt("paint_bar_mirror_axis")
         .selected_text("")
         .width(14.0)
         .show_ui(ui, |ui| {
@@ -757,8 +820,13 @@ fn switches(ui: &mut Ui, settings: &mut BrushSettings) {
                 }
             }
         })
-        .response
-        .widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, tr("Mirror axis")));
+        .response;
+    crate::focus::tell_choice(
+        &axes,
+        true,
+        tr("Mirror axis"),
+        settings.mirror_axis.described(),
+    );
     let pen = icon_switch(
         ui,
         crate::icons::Icon::PaintPen,

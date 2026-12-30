@@ -18,6 +18,7 @@
 
 use super::Workbench;
 use crate::components::kind_for;
+use crate::focus::WhyNot;
 use crate::objects::DocRequest;
 use crate::text::tr;
 use egui::{Event, Key, KeyboardShortcut, Modifiers, Ui};
@@ -126,7 +127,7 @@ impl Workbench {
             if ui
                 .add_enabled(enabled, egui::Button::new(name).shortcut_text(text))
                 .on_hover_text(help)
-                .on_disabled_hover_text(tr("Works on objects in the Model mode: select some first"))
+                .greyed_because(tr("Works on objects in the Model mode: select some first"))
                 .clicked()
             {
                 match index {
@@ -145,7 +146,7 @@ impl Workbench {
             if ui
                 .add_enabled(anything, egui::Button::new(info.name))
                 .on_hover_text(info.help)
-                .on_disabled_hover_text(tr("Works on objects in the Model mode: select some first"))
+                .greyed_because(tr("Works on objects in the Model mode: select some first"))
                 .clicked()
             {
                 self.run_command(command, ui.ctx(), out);

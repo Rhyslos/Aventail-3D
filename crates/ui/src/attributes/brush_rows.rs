@@ -6,6 +6,7 @@
 use super::folds::fold;
 use super::form_rows::{form_rows, grow_section, vary_section};
 use super::{AttributesPanel, label, section, stepper};
+use crate::focus::When;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
@@ -131,6 +132,7 @@ fn paint_on_row(ui: &mut Ui, settings: &mut BrushSettings, from_texture: &mut bo
             PaintOn::VertexColours,
             tr("Vertex colours"),
         );
+        crate::focus::choices(ui, "");
     });
     ui.end_row();
     if settings.paint_on == PaintOn::VertexColours {
@@ -429,15 +431,20 @@ fn mirror_row(ui: &mut Ui, settings: &mut BrushSettings) {
     ui.horizontal_wrapped(|ui| {
         ui.checkbox(&mut settings.mirror_on, "")
             .on_hover_text(tr("Mirror painting on or off (L)"));
-        ui.add_enabled_ui(settings.mirror_on, |ui| {
-            for axis in MirrorAxis::ALL {
-                ui.selectable_value(&mut settings.mirror_axis, axis, axis.name())
-                    .on_hover_text(crate::trf!(
-                        "Mirror across the object's {} axis",
-                        axis.name()
-                    ));
-            }
-        });
+        ui.show_when(
+            settings.mirror_on,
+            tr("Turn mirror painting on first"),
+            |ui| {
+                for axis in MirrorAxis::ALL {
+                    let choice = ui.selectable_value(&mut settings.mirror_axis, axis, axis.name());
+                    crate::focus::call(choice, crate::trf!("Mirror across {}", axis.name()))
+                        .on_hover_text(crate::trf!(
+                            "Mirror across the object's {} axis",
+                            axis.name()
+                        ));
+                }
+            },
+        );
     });
     ui.end_row();
 }
@@ -785,6 +792,7 @@ impl AttributesPanel {
                             for space in SizeSpace::ALL {
                                 ui.selectable_value(&mut settings.size_space, space, space.label());
                             }
+                            crate::focus::choices(ui, "");
                         });
                         ui.end_row();
                         label(
@@ -1038,19 +1046,30 @@ impl AttributesPanel {
                             let beside = ui.available_width() >= PEN_ROW_WIDTH;
                             ui.horizontal(|ui| {
                                 ui.checkbox(&mut curve.on, "");
-                                ui.add_enabled_ui(curve.on, |ui| {
-                                    stepper::percent(ui, &mut curve.least, (0.0, 1.0), least_label);
-                                    if beside {
-                                        curve_list(ui, name, &mut curve.curve);
-                                    }
-                                });
+                                ui.show_when(
+                                    curve.on,
+                                    tr("Tick the pen's pressure before it first"),
+                                    |ui| {
+                                        stepper::percent(
+                                            ui,
+                                            &mut curve.least,
+                                            (0.0, 1.0),
+                                            least_label,
+                                        );
+                                        if beside {
+                                            curve_list(ui, name, &mut curve.curve);
+                                        }
+                                    },
+                                );
                             });
                             ui.end_row();
                             if !beside {
                                 crate::fitting::blank_cell(ui);
-                                ui.add_enabled_ui(curve.on, |ui| {
-                                    curve_list(ui, name, &mut curve.curve)
-                                });
+                                ui.show_when(
+                                    curve.on,
+                                    tr("Tick the pen's pressure before it first"),
+                                    |ui| curve_list(ui, name, &mut curve.curve),
+                                );
                                 ui.end_row();
                             }
                         }
@@ -1065,14 +1084,18 @@ impl AttributesPanel {
                         );
                         ui.horizontal_wrapped(|ui| {
                             ui.checkbox(&mut settings.smoothing_on, "");
-                            ui.add_enabled_ui(settings.smoothing_on, |ui| {
-                                stepper::percent(
-                                    ui,
-                                    &mut settings.smoothing,
-                                    (0.0, 1.0),
-                                    tr("Smoothing"),
-                                );
-                            });
+                            ui.show_when(
+                                settings.smoothing_on,
+                                tr("Turn smoothing on first"),
+                                |ui| {
+                                    stepper::percent(
+                                        ui,
+                                        &mut settings.smoothing,
+                                        (0.0, 1.0),
+                                        tr("Smoothing"),
+                                    );
+                                },
+                            );
                         });
                         ui.end_row();
                     },
@@ -1290,7 +1313,7 @@ const PEN_ROW_WIDTH: f32 = 230.0;
 
 /// A pressure curve's drop-down list.
 pub(crate) fn curve_list(ui: &mut Ui, name: &str, curve: &mut crate::pen::Curve) {
-    egui::ComboBox::from_id_salt(name)
+    let list = egui::ComboBox::from_id_salt(name)
         .selected_text(curve_name(*curve))
         .width(CURVE_LIST_WIDTH)
         .show_ui(ui, |ui| {
@@ -1299,6 +1322,7 @@ pub(crate) fn curve_list(ui: &mut Ui, name: &str, curve: &mut crate::pen::Curve)
                     .on_hover_text(curve_help(c));
             }
         });
+    crate::focus::call(list.response, crate::trf!("Pressure curve, {}", name));
 }
 
 /// The brush's keys, one per line, for the Keys section (decision 0228:

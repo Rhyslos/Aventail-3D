@@ -7,6 +7,7 @@
 use super::window::{COUNTING, counting, custom_settings, objects_row, settings_line};
 use super::{Counting, ExportChoice, plural, thousands};
 use crate::dialog;
+use crate::focus::WhyNot;
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Ui};
@@ -62,7 +63,7 @@ pub(super) fn printing(
                 ))
         })
         .response
-        .on_disabled_hover_text(tr("Only one shape goes out: there is nothing to merge"));
+        .greyed_because(tr("Only one shape goes out: there is nothing to merge"));
     });
     dialog::help(
         ui,

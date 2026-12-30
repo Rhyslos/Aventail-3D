@@ -18,6 +18,7 @@
 
 use super::Workbench;
 use super::joining::counted;
+use crate::focus::WhyNot;
 use crate::palette::Mode;
 use crate::text::tr;
 use egui::{Key, Modifiers};
@@ -253,9 +254,7 @@ impl Workbench {
                             crate::dialog::main_button(ui, tr("Dissolve"))
                         })
                         .inner
-                        .on_disabled_hover_text(tr(
-                            "Tick \"I know what I'm doing, proceed\" first.",
-                        ))
+                        .greyed_because(tr("Tick \"I know what I'm doing, proceed\" first."))
                         .clicked()
                     {
                         answer = Some(true);

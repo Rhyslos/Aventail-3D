@@ -2,7 +2,7 @@
 
 use super::H;
 use super::places::{self, Place};
-use egui::accesskit::{Live, Role, Toggled};
+use egui::accesskit::{Action, Live, Role, Toggled};
 use egui_kittest::kittest::NodeT;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -18,12 +18,23 @@ pub(super) struct Heard {
     pub(super) number: Option<f64>,
     pub(super) range: Option<(f64, f64)>,
     pub(super) on: Option<Toggled>,
+    /// Whether it is the chosen one of a list, a tree or a row of tabs.
+    pub(super) chosen: Option<bool>,
+    /// Which one it is of how many, as Windows says it: counted from 1, the
+    /// number of all taken from the list round it.
+    pub(super) place: Option<(usize, usize)>,
+    /// How deep it is in a tree, from 1.
+    pub(super) level: Option<usize>,
+    /// Whether it can be pressed.
+    pub(super) pressed: bool,
     pub(super) disabled: bool,
     pub(super) live: bool,
     /// What it is for, beyond its name.
     pub(super) description: Option<String>,
     /// The nearest thing round it that has a name.
     pub(super) inside: String,
+    /// Which that is, and its kind.
+    part: (u64, Role),
     pub(super) depth: usize,
     pub(super) rect: egui::Rect,
 }
@@ -46,7 +57,51 @@ impl Heard {
                 | Role::Tab
                 | Role::Splitter
                 | Role::Unknown
+                | Role::MenuItem
+                | Role::MenuItemCheckBox
+                | Role::MenuItemRadio
+                | Role::ListBoxOption
+                | Role::TreeItem
+                | Role::Canvas
+        ) || (self.role == Role::Label && self.pressed)
+    }
+
+    /// Whether it holds other things and has to say which: a list, a bar, a
+    /// panel, a window.
+    fn is_part(&self) -> bool {
+        matches!(
+            self.role,
+            Role::ListBox
+                | Role::Tree
+                | Role::Menu
+                | Role::MenuBar
+                | Role::Toolbar
+                | Role::TabPanel
+                | Role::Group
+                | Role::RadioGroup
+                | Role::Dialog
+                | Role::AlertDialog
+                | Role::Window
+                | Role::Status
         )
+    }
+
+    /// What a control of its kind has to tell besides its name, if it
+    /// doesn't.
+    fn keeps_quiet(&self) -> bool {
+        match self.role {
+            Role::ComboBox | Role::ColorWell => self.value.is_none(),
+            Role::Slider | Role::SpinButton => self.value.is_none() && self.number.is_none(),
+            Role::CheckBox | Role::RadioButton | Role::MenuItemCheckBox | Role::MenuItemRadio => {
+                self.on.is_none()
+            }
+            Role::Tab | Role::ListBoxOption | Role::TreeItem => {
+                self.chosen.is_none() || self.place.is_none()
+            }
+            // What it shows, in a sentence.
+            Role::Canvas => self.description.is_none(),
+            _ => false,
+        }
     }
 
     /// Whether its name says nothing without looking at what is beside it:
@@ -67,14 +122,21 @@ impl Heard {
 /// Everything in the tree, in the order a reader goes through it. What
 /// AccessKit leaves out for a reader (plain containers, runs of text,
 /// hidden things) is left out here.
-pub(super) fn heard(harness: &H) -> Vec<Heard> {
+pub(super) fn heard<S>(harness: &egui_kittest::Harness<'_, S>) -> Vec<Heard> {
     let mut out = Vec::new();
     let root = harness.root();
-    walk(&root, "", 0, &mut out);
+    walk(&root, ("", (0, Role::Window), None), 0, &mut out);
     out
 }
 
-fn walk(at: &egui_kittest::Node<'_>, inside: &str, depth: usize, out: &mut Vec<Heard>) {
+/// Goes through what is in `at`; `inside` is the part it is in, and how many
+/// that says are in it.
+fn walk(
+    at: &egui_kittest::Node<'_>,
+    (inside, part, count): (&str, (u64, Role), Option<usize>),
+    depth: usize,
+    out: &mut Vec<Heard>,
+) {
     for child in at.children() {
         let node = child.accesskit_node();
         if node.is_hidden() {
@@ -82,7 +144,7 @@ fn walk(at: &egui_kittest::Node<'_>, inside: &str, depth: usize, out: &mut Vec<H
         }
         let role = node.role();
         if matches!(role, Role::GenericContainer | Role::TextRun) {
-            walk(&child, inside, depth, out);
+            walk(&child, (inside, part, count), depth, out);
             continue;
         }
         let name = if node.label_comes_from_value() {
@@ -101,19 +163,27 @@ fn walk(at: &egui_kittest::Node<'_>, inside: &str, depth: usize, out: &mut Vec<H
             number: node.numeric_value(),
             range: node.min_numeric_value().zip(node.max_numeric_value()),
             on: node.toggled(),
+            chosen: node.is_selected(),
+            // (AccessKit's Windows side adds one, and asks the list.)
+            place: node.position_in_set().map(|p| p + 1).zip(count),
+            level: node.level(),
+            pressed: node.data().supports_action(Action::Click),
             disabled: node.is_disabled(),
             live: node.live() != Live::Off,
             description: node.description(),
             inside: inside.to_string(),
+            part,
             depth,
             rect: child.rect(),
         });
-        let within = if name.is_empty() || role == Role::Label {
-            inside
+        let id = u64::from(node.locate().0);
+        let (within, part) = if name.is_empty() || role == Role::Label {
+            (inside, part)
         } else {
-            &name
+            (name.as_str(), (id, role))
         };
-        walk(&child, within, depth + 1, out);
+        let count = node.size_of_set().or(count);
+        walk(&child, (within, part, count), depth + 1, out);
     }
 }
 
@@ -122,20 +192,24 @@ fn walk(at: &egui_kittest::Node<'_>, inside: &str, depth: usize, out: &mut Vec<H
 pub(super) enum Fault {
     /// It has no name at all.
     NoName,
-    /// Its kind isn't told.
+    /// Its kind isn't told, or it is told as plain text and can be pressed.
     NoKind,
-    /// It holds something, and doesn't say what.
+    /// It holds something, is on or off, or is one of several, and doesn't
+    /// say what, whether or which.
     NoValue,
+    /// It is greyed out and doesn't say why.
+    NoReason,
     /// Its name is only signs, digits and units.
     SaysNothing,
-    /// Another of its kind here has the same name.
+    /// Another of its kind in the same part has the same name.
     SameName,
 }
 
-pub(super) const FAULTS: [Fault; 5] = [
+pub(super) const FAULTS: [Fault; 6] = [
     Fault::NoName,
     Fault::NoKind,
     Fault::NoValue,
+    Fault::NoReason,
     Fault::SaysNothing,
     Fault::SameName,
 ];
@@ -143,27 +217,34 @@ pub(super) const FAULTS: [Fault; 5] = [
 /// The faults of everything a person can use in `all`.
 pub(super) fn faults(all: &[Heard]) -> Vec<(Fault, Heard)> {
     let mut out = Vec::new();
-    let mut names: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let mut names: BTreeMap<(String, String, u64), usize> = BTreeMap::new();
+    let key = |h: &Heard| (format!("{:?}", h.role), h.name.clone(), h.part.0);
     for h in all.iter().filter(|h| h.is_control()) {
-        *names
-            .entry((format!("{:?}", h.role), h.name.clone()))
-            .or_default() += 1;
+        *names.entry(key(h)).or_default() += 1;
+    }
+    // (A choice is read with the name of its group: "Smooth outlines, 4×".)
+    let grouped = |h: &Heard| h.part.1 == Role::RadioGroup;
+    for h in all.iter().filter(|h| h.is_part() && h.name.is_empty()) {
+        out.push((Fault::NoName, h.clone()));
     }
     for h in all.iter().filter(|h| h.is_control()) {
         let mut found = |fault| out.push((fault, h.clone()));
         if h.name.is_empty() {
             found(Fault::NoName);
-        } else if h.says_nothing() {
+        } else if h.says_nothing() && !(h.role == Role::RadioButton && grouped(h)) {
             found(Fault::SaysNothing);
         }
-        if h.role == Role::Unknown {
+        if matches!(h.role, Role::Unknown | Role::Label) {
             found(Fault::NoKind);
         }
-        let holds = matches!(h.role, Role::ComboBox | Role::Slider | Role::SpinButton);
-        if holds && h.value.is_none() && h.number.is_none() {
+        if h.keeps_quiet() {
             found(Fault::NoValue);
         }
-        if !h.name.is_empty() && names[&(format!("{:?}", h.role), h.name.clone())] > 1 {
+        if h.disabled && h.description.is_none() {
+            found(Fault::NoReason);
+        }
+        // (Rows have the names people gave them, and say where they stand.)
+        if !h.name.is_empty() && h.place.is_none() && names[&key(h)] > 1 {
             found(Fault::SameName);
         }
     }
@@ -192,6 +273,15 @@ pub(super) fn dump(all: &[Heard]) -> String {
         }
         if let Some(on) = h.on {
             let _ = write!(out, " on={on:?}");
+        }
+        if let Some(chosen) = h.chosen {
+            let _ = write!(out, " chosen={chosen}");
+        }
+        if let Some((at, count)) = h.place {
+            let _ = write!(out, " {at} of {count}");
+        }
+        if let Some(level) = h.level {
+            let _ = write!(out, " level={level}");
         }
         if h.disabled {
             out.push_str(" greyed");
@@ -289,7 +379,7 @@ fn what_the_status_bar_says_is_announced() {
     let all = heard(&harness);
     let note = all
         .iter()
-        .find(|h| h.name.contains("Nothing selected"))
+        .find(|h| h.inside == "Status bar" && h.name.contains("Nothing selected"))
         .expect("the note is in the tree");
     assert!(note.live, "{note:?}");
 }
@@ -297,17 +387,43 @@ fn what_the_status_bar_says_is_announced() {
 /// Every control in every place has a name and a kind, and says what it
 /// holds.
 #[test]
-#[ignore = "F-132 to F-134: some have no name, kind or value yet"]
 fn everything_has_a_name_a_kind_and_a_value() {
-    let mut wrong = std::collections::BTreeSet::new();
-    places::each(|Place { name, harness, .. }| {
+    let mut wrong = Wrong::default();
+    places::each(|Place { name, harness, .. }| wrong.look(name, harness));
+    wrong.none();
+}
+
+/// What is wrong over many places: each fault once, with the first place it
+/// was found in.
+#[derive(Default)]
+pub(super) struct Wrong(BTreeMap<String, String>);
+
+impl Wrong {
+    /// Looks at all of `harness`, now showing the place `name`.
+    pub(super) fn look<S>(&mut self, name: &str, harness: &egui_kittest::Harness<'_, S>) {
         for (fault, h) in faults(&heard(harness)) {
-            if matches!(fault, Fault::NoName | Fault::NoKind | Fault::NoValue) {
-                wrong.insert(format!("{fault:?} {:?} \"{}\" ({name})", h.role, h.name));
-            }
+            let what = format!("{fault:?}: {:?} \"{}\" in \"{}\"", h.role, h.name, h.inside);
+            let holds = h.value.map(|v| format!(" ({v})")).unwrap_or_default();
+            let at = format!("{name}, at {:.0}, {:.0}", h.rect.min.x, h.rect.min.y);
+            self.0.entry(format!("{what}{holds}")).or_insert(at);
         }
-    });
-    assert!(wrong.is_empty(), "{} faults: {wrong:#?}", wrong.len());
+    }
+
+    /// Fails with every fault and its place, if there is one. CONTRIBUTING.md
+    /// ("Every control says what it is") has what to do about each.
+    pub(super) fn none(self) {
+        let list: Vec<String> = (self.0.iter())
+            .map(|(what, place)| format!("{what}: {place}"))
+            .collect();
+        super::write_out("wrong.txt", &list.join("\n"));
+        assert!(
+            list.is_empty(),
+            "{} controls don't say what they are (CONTRIBUTING.md, Every control says what it \
+             is):\n{}",
+            list.len(),
+            list.join("\n")
+        );
+    }
 }
 
 /// A question tells that it is one, by its own title.

@@ -5,6 +5,7 @@
 
 use super::folds::fold;
 use super::{BrushSettings, label};
+use crate::focus::{When, WhyNot};
 use crate::number_field::NumberField;
 use crate::paint_bar::{Shown, fill_field, weak};
 use crate::sculpt_tab::{SculptSettings, alpha_name};
@@ -141,7 +142,7 @@ pub(super) fn form_rows(ui: &mut Ui, settings: &mut BrushSettings, sculpt: &mut 
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::DragValue, true, tr(ANGLE))
         });
-        response.on_disabled_hover_text(tr("A round brush looks the same however it is turned"));
+        response.greyed_because(tr("A round brush looks the same however it is turned"));
     });
     ui.end_row();
     label(
@@ -161,7 +162,7 @@ pub(super) fn form_rows(ui: &mut Ui, settings: &mut BrushSettings, sculpt: &mut 
             })
             .response
             .on_hover_text(turns_help(settings.brush.form.turns))
-            .on_disabled_hover_text(tr("A round brush looks the same however it is turned"));
+            .greyed_because(tr("A round brush looks the same however it is turned"));
     });
     ui.end_row();
     if matches!(settings.brush.tip, Tip::Chalk | Tip::DryBrush) {
@@ -410,7 +411,11 @@ pub(super) fn vary_section(ui: &mut Ui, settings: &mut BrushSettings) {
             ui.horizontal(|ui| {
                 let any = settings.brush.form.vary.is_any();
                 if ui
-                    .add_enabled(any, egui::Button::new(tr("All to 0")))
+                    .add_when(
+                        any,
+                        tr("Nothing varies now"),
+                        egui::Button::new(tr("All to 0")),
+                    )
                     .on_hover_text(tr("Every dab like the brush again"))
                     .clicked()
                 {

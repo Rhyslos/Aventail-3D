@@ -102,7 +102,7 @@ fn the_texture_menu_changes_the_size_as_one_undo_step() {
         .unwrap()
         .click();
     harness.run();
-    harness.get_by_label("4096 × 4096 px").click();
+    harness.get_by_label("Texture size 4096 × 4096 px").click();
     harness.run();
     let doc = harness.state().workbench.document();
     assert_eq!(doc.scene().texture().size, 4096);

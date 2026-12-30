@@ -480,7 +480,8 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 - [x] 2. Every window, question and list by keys alone, and the status bar, searches and scripts told to screen readers ([decision 0367](docs/decisions/0367-windows-by-keys.md))
 - [x] 3. The user guide for everyone ([decision 0366](docs/decisions/0366-a-guide-everyone-can-use.md))
 - [x] 4. Nothing lost, nothing hidden: a failed save can't be missed, how far long work is and that it ended, and a window that fits small screens ([decision 0368](docs/decisions/0368-nothing-lost.md))
-- [ ] 5 onward. Names for every control, the keyboard in the main window, seeing, reading, and settings for each
+- [x] 5. Every control says what it is: a name, a kind, a number and a state for screen readers, why something is greyed out, and what the canvases show ([decision 0369](docs/decisions/0369-every-control-says-what-it-is.md))
+- [ ] 6 onward. The keyboard in the main window, seeing, reading, and settings for each
 
 **The settings overhaul** (the project lead, 2026-12-27): every setting other 3D programs have that applies here, in 16 rounds and 5 features after them ([plan](docs/plans/settings-overhaul.md)). Built with the recommended choices, as he asked.
 
@@ -520,6 +521,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-30 | The accessibility review: **every control says what it is** ([decision 0369](docs/decisions/0369-every-control-says-what-it-is.md)) |
 | 2026-12-30 | The accessibility review: **a failed save can't be missed, and the window fits small screens** ([decision 0368](docs/decisions/0368-nothing-lost.md)) |
 | 2026-12-30 | The accessibility review: **every window by keys, and the app says what it does** ([decision 0367](docs/decisions/0367-windows-by-keys.md)) |
 | 2026-12-30 | The accessibility review, first fixes: **slow and shaking hands, held keys, flicker and flashing**, and nothing lost at a slip ([decision 0365](docs/decisions/0365-dangers-first.md)) |

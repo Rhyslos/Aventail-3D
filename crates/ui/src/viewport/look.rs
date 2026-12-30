@@ -5,7 +5,7 @@
 //! the Edges switch ([decision 0220](../../../../docs/decisions/0220-edges-switch.md)).
 
 use super::{PaintPreview, Shading, Surface, ViewportPanel};
-use crate::focus::WithKeys;
+use crate::focus::{WhyNot, WithKeys};
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
@@ -41,6 +41,7 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
     } else {
         shading.label().to_string()
     };
+    let said = crate::focus::shown_name(&text, tr(SHADING_LABEL));
     let name = ui.painter().layout_no_wrap(text, font, theme::TEXT);
     let size = vec2(name.size().x + 44.0, HEIGHT);
     let button = Rect::from_min_size(
@@ -48,7 +49,7 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
         size,
     );
     let response = ui.interact(button, ui.id().with("shading_button"), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr(SHADING_LABEL)));
+    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &said));
     let painter = ui.painter();
     let fill = if response.hovered() {
         theme::HOVER
@@ -115,6 +116,20 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
             look_choices(ui, &mut panel.options);
         });
     button
+}
+
+impl ViewportPanel {
+    /// What the view in `slot` shows, in words: where it looks from, how the
+    /// shapes are drawn, and what the workbench says is chosen.
+    pub(super) fn in_words(&self, slot: usize) -> String {
+        crate::trf!(
+            "{} view, {}, {}. {}",
+            self.views[slot].kind().name(),
+            self.options.shading.label(),
+            self.options.surface.label(),
+            self.told
+        )
+    }
 }
 
 /// The viewport looks' heading in the shading button's list.
@@ -327,7 +342,7 @@ pub(crate) fn edges_switch(ui: &mut Ui, options: &mut super::ViewOptions) {
         "Draw every edge over the surfaces, to see how the shape is built. The Points, \
          Edges and Polygons modes tick it while you use them",
     ))
-    .on_disabled_hover_text(tr("Wireframe always shows every edge"));
+    .greyed_because(tr("Wireframe always shows every edge"));
 }
 
 /// A small square showing the look: filled for shaded, filled and crossed

@@ -7,6 +7,7 @@
 //! draws.
 
 use crate::AppInfo;
+use crate::focus::{When, WhyNot};
 use crate::icons::{Icon, paint};
 use crate::theme::{self, Accent};
 use egui::{Align2, FontId, Rect, Sense, Ui, pos2, vec2};
@@ -131,12 +132,14 @@ pub fn update_question(
                 );
             });
             d.footer(None, |ui| {
-                let update = ui.add_enabled_ui(!*skip, |ui| {
-                    crate::dialog::main_button(ui, crate::text::tr(UPDATE_NOW))
-                });
+                let update = ui.show_when(
+                    !*skip,
+                    crate::text::tr("Untick Skip this version to update"),
+                    |ui| crate::dialog::main_button(ui, crate::text::tr(UPDATE_NOW)),
+                );
                 if update
                     .inner
-                    .on_disabled_hover_text(crate::text::tr("Untick Skip this version to update"))
+                    .greyed_because(crate::text::tr("Untick Skip this version to update"))
                     .clicked()
                 {
                     answer = Some(UpdateAnswer::Update);

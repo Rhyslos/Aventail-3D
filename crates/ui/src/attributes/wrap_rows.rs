@@ -6,6 +6,7 @@
 
 use super::curve_rows::Rows;
 use super::{FIELD_WIDTH, label, stepper};
+use crate::focus::{When, WhyNot};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::units::Units;
@@ -256,7 +257,7 @@ pub(super) fn points_row(
                 egui::Button::new(tr("Use selected")).small(),
             )
             .on_hover_text(note)
-            .on_disabled_hover_text(note)
+            .greyed_because(note)
             .clicked()
             && let Some(selected) = selected
         {
@@ -265,8 +266,9 @@ pub(super) fn points_row(
             rows.began = true;
         }
         if ui
-            .add_enabled(
+            .add_when(
                 !points.is_empty(),
+                tr("It moves every point already"),
                 egui::Button::new(tr("All points")).small(),
             )
             .on_hover_text(texts.all)

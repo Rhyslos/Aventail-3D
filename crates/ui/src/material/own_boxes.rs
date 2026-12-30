@@ -13,6 +13,7 @@
 use super::MaterialEditor;
 use super::pictures::PictureJob;
 use super::view::View;
+use crate::focus::When;
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, RichText, Ui};
@@ -677,7 +678,10 @@ fn plug_row(
         });
         tick.on_hover_text(help);
         let edit = egui::TextEdit::singleline(name).desired_width(140.0);
-        named(&ui.add_enabled(*keep, edit), field);
+        named(
+            &ui.add_when(*keep, tr("Tick it first, to have it on the box"), edit),
+            field,
+        );
         ui.label(RichText::new(kind.name()).color(super::look::kind_colour(kind)));
     });
 }

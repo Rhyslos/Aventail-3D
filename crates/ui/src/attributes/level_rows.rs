@@ -7,6 +7,7 @@
 use super::curve_rows::Rows;
 use super::levels_panel::{LevelContext, level_header, level_name};
 use super::{AttributesPanel, label, label_width, stepper};
+use crate::focus::{self, Folds};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -39,6 +40,8 @@ impl AttributesPanel {
             triangles_label(ui, cx.triangles, budget);
         });
         let level = &mut lods.levels[k];
+        // Every level has the same rows: a name that stands alone says which.
+        let at = |name: &str| crate::trf!("{}, {}", name, level_name(k + 1));
         egui::Grid::new(("level_settings", cx.id, k))
             .num_columns(2)
             .min_col_width(label_width(ui))
@@ -58,7 +61,7 @@ impl AttributesPanel {
                     &mut level.distance,
                     (0.0, Lods::MAX_DISTANCE),
                     cx.units,
-                    from,
+                    &at(from),
                 ));
                 ui.end_row();
                 let name = tr("Budget");
@@ -75,7 +78,7 @@ impl AttributesPanel {
                     &mut level.budget,
                     (0, Lods::MAX_BUDGET),
                     100,
-                    name,
+                    &at(name),
                 ));
                 ui.end_row();
                 if hand.is_none() {
@@ -90,7 +93,7 @@ impl AttributesPanel {
                         ),
                     );
                     ui.horizontal(|ui| {
-                        rows.toggle(ui, &mut level.reduce, reduce);
+                        rows.toggle(ui, &mut level.reduce, &at(reduce));
                         if level.reduce {
                             rows.take(stepper::percent(
                                 ui,
@@ -106,7 +109,8 @@ impl AttributesPanel {
         match hand {
             None => {
                 self.modifier_changes(ui, cx, lods, rows);
-                let button = ui.button(tr(MAKE_BY_HAND)).on_hover_text(tr(
+                let button = ui.button(tr(MAKE_BY_HAND));
+                let button = focus::call(button, at(tr(MAKE_BY_HAND))).on_hover_text(tr(
                     "Copy what this level shows into a shape of its own, to model by hand. It no \
                      longer follows the model; the viewport shows it while you edit it",
                 ));
@@ -169,7 +173,9 @@ impl AttributesPanel {
                                 .small()
                                 .color(theme::WARNING),
                         );
-                        let back = ui.small_button(tr("Same as the model")).on_hover_text(tr(
+                        let back = ui.small_button(tr("Same as the model"));
+                        let said = crate::trf!("{}: {}", tr("Same as the model"), name);
+                        let back = focus::call(back, said).on_hover_text(tr(
                             "Take this level's change away: the modifier is as the model has it",
                         ));
                         if back.clicked() {
@@ -182,29 +188,33 @@ impl AttributesPanel {
                 if !here.on {
                     return;
                 }
-                egui::CollapsingHeader::new(RichText::new(tr("Settings here")).small())
-                    .id_salt(("level_modifier_settings", cx.id, cx.k, m.id.0))
-                    .show(ui, |ui| {
-                        let mut kind = here.kind.clone();
-                        let mut edited = Rows::default();
-                        egui::Grid::new(("level_modifier_grid", cx.id, cx.k, m.id.0))
-                            .num_columns(2)
-                            .min_col_width(label_width(ui))
-                            .spacing(vec2(12.0, 6.0))
-                            .show(ui, |ui| {
-                                super::modifier_rows::level_kind_rows(
-                                    ui,
-                                    &mut kind,
-                                    cx.units,
-                                    &mut edited,
-                                );
-                            });
-                        rows.began |= edited.began;
-                        if edited.changed && kind != here.kind {
-                            *level = level.with_override(&modifiers, m.id, here.on, Some(kind));
-                            rows.changed = true;
-                        }
-                    });
+                let folded =
+                    egui::CollapsingHeader::new(RichText::new(tr("Settings here")).small())
+                        .id_salt(("level_modifier_settings", cx.id, cx.k, m.id.0))
+                        .show_told(ui, |ui| {
+                            let mut kind = here.kind.clone();
+                            let mut edited = Rows::default();
+                            egui::Grid::new(("level_modifier_grid", cx.id, cx.k, m.id.0))
+                                .num_columns(2)
+                                .min_col_width(label_width(ui))
+                                .spacing(vec2(12.0, 6.0))
+                                .show(ui, |ui| {
+                                    super::modifier_rows::level_kind_rows(
+                                        ui,
+                                        &mut kind,
+                                        cx.units,
+                                        &mut edited,
+                                    );
+                                });
+                            rows.began |= edited.began;
+                            if edited.changed && kind != here.kind {
+                                *level = level.with_override(&modifiers, m.id, here.on, Some(kind));
+                                rows.changed = true;
+                            }
+                        });
+                let place = crate::trf!("{}, {}", m.kind.name(), level_name(cx.k + 1));
+                let said = crate::trf!("{}: {}", tr("Settings here"), place);
+                focus::call(folded.header_response, said);
             });
         }
     }

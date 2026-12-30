@@ -7,6 +7,7 @@ use super::{MIDDLE_MENUS, Workbench, WorkbenchAction, showing};
 use crate::announcing::News;
 use crate::commands::CommandId;
 use crate::components;
+use crate::focus::WhyNot;
 use crate::objects::{self, DocRequest};
 use crate::palette::Mode;
 use crate::panel::Panel;
@@ -225,7 +226,7 @@ impl Workbench {
                 })
             })
             .response
-            .on_disabled_hover_text(tr("Projects you save or open are listed here"));
+            .greyed_because(tr("Projects you save or open are listed here"));
             ui.separator();
             if entry(ui, tr("Save"), &SAVE_SHORTCUT, tr("Save the project")) {
                 actions.push(WorkbenchAction::Save {
@@ -677,7 +678,7 @@ pub(super) fn commands_entries(ui: &mut Ui, list: &[CommandId]) -> Option<Comman
         let response = ui.add_enabled(built, button);
         match info.arrives {
             Some(when) => {
-                response.on_disabled_hover_text(format!("{}\n{when}", info.help));
+                response.greyed_because(format!("{}\n{when}", info.help));
             }
             None => {
                 if response.on_hover_text(info.help).clicked() {

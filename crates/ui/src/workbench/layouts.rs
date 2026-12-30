@@ -5,6 +5,7 @@
 //! changes size.
 
 use super::Workbench;
+use crate::focus::WhyNot;
 use crate::layout::{default_layout, fit_coordinates};
 use crate::palette::Mode;
 use crate::panel::Panel;
@@ -453,6 +454,7 @@ pub(super) fn layout_switch(
             // On their own row: they name the project there.
             Some(_) => {}
         }
+        crate::focus::read_backwards(ui);
         picked
     })
     .inner
@@ -544,7 +546,7 @@ fn layout_tab_labels(
             }
             Err(when) => {
                 ui.add_enabled(false, egui::Label::new(*name).selectable(false))
-                    .on_disabled_hover_text(*when);
+                    .greyed_because(*when);
             }
         }
     }

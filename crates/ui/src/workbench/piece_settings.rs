@@ -178,7 +178,8 @@ impl Workbench {
         ui.label(tr("Method")).on_hover_text(tr(
             "How these pieces are laid flat, whatever UV → Settings → Unwrapping says",
         ));
-        ui.radio_value(&mut s.piece_method, None, tr(APPS_OWN));
+        let own = ui.radio_value(&mut s.piece_method, None, tr(APPS_OWN));
+        crate::focus::call(own, crate::trf!("{}: {}", tr(APPS_OWN), tr("Method")));
         for way in UnwrapWay::ALL {
             ui.radio_value(&mut s.piece_method, Some(way), way.name())
                 .on_hover_text(way.help());
@@ -187,7 +188,9 @@ impl Workbench {
         ui.label(tr("Straighten as a strip")).on_hover_text(tr(
             "Whether these pieces, when they're strips of square quads, come out as straight grids",
         ));
-        ui.radio_value(&mut s.piece_strips, None, tr(APPS_OWN));
+        let own = ui.radio_value(&mut s.piece_strips, None, tr(APPS_OWN));
+        let strips = tr("Straighten as a strip");
+        crate::focus::call(own, crate::trf!("{}: {}", tr(APPS_OWN), strips));
         ui.radio_value(&mut s.piece_strips, Some(true), tr("Straighten"));
         ui.radio_value(&mut s.piece_strips, Some(false), tr("Don't straighten"));
         ui.separator();

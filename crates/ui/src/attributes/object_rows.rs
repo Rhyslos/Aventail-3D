@@ -156,6 +156,12 @@ pub(super) fn heading(ui: &mut Ui, kind: &ObjectKind, name: &str) {
 }
 
 /// "Cube", "Group" and so on, for the heading.
+pub(crate) fn kind_words(kind: &ObjectKind) -> String {
+    let words = kind_label(kind);
+    words.trim_matches(['(', ')']).to_string()
+}
+
+/// [`kind_words`] in brackets, as it stands behind the object's name.
 fn kind_label(kind: &ObjectKind) -> String {
     match kind {
         ObjectKind::Primitive(p) => format!("({})", p.name().to_lowercase()),

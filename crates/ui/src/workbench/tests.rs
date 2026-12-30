@@ -150,6 +150,18 @@ pub(super) fn main_menu<'h>(
         .unwrap_or_else(|| panic!("no menu {name}"))
 }
 
+/// The button that opens the list for `what` and shows what is chosen: "Lit
+/// (Look)".
+pub(super) fn that_sets<'h>(
+    harness: &'h Harness<'static, State>,
+    what: &str,
+) -> egui_kittest::Node<'h> {
+    let what = format!(" ({what})");
+    let said = egui_kittest::kittest::by()
+        .predicate(move |n| n.label().is_some_and(|name| name.ends_with(&what)));
+    harness.get(said)
+}
+
 /// Opens the Mesh menu and its group `group` (decision 0126).
 pub(super) fn mesh_group(harness: &mut Harness<'static, State>, group: &str) {
     use egui_kittest::kittest::NodeT;
@@ -157,7 +169,7 @@ pub(super) fn mesh_group(harness: &mut Harness<'static, State>, group: &str) {
     harness.run();
     harness
         .get_all_by_label_contains(group)
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::MenuItem)
         .unwrap_or_else(|| panic!("no Mesh group {group}"))
         .hover();
     harness.run_steps(8);
@@ -833,7 +845,7 @@ fn an_old_fine_grid_setting_is_restored_as_the_finest_grid() {
 // ------------------------------------------------- navigation controls ---
 
 fn open_picker(harness: &mut Harness<'static, State>) {
-    harness.get_by_label(crate::PICKER_LABEL).click();
+    that_sets(harness, crate::PICKER_LABEL).click();
     harness.run();
 }
 
@@ -866,7 +878,7 @@ fn the_picker_lists_every_scheme_and_switches_between_them() {
 #[test]
 fn the_picker_sits_in_the_bottom_right_of_the_viewport() {
     let harness = fresh();
-    let picker = harness.get_by_label(crate::PICKER_LABEL).rect();
+    let picker = that_sets(&harness, crate::PICKER_LABEL).rect();
     let viewport = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
     assert!(viewport.contains_rect(picker));
     assert!(picker.max.x > viewport.max.x - 30.0);
@@ -1022,7 +1034,7 @@ fn display_menu_and_the_corner_button_choose_the_shading() {
         Shading::Wireframe
     );
     // The button in the bottom-left corner opens the same list.
-    harness.get_by_label(crate::viewport::SHADING_LABEL).click();
+    that_sets(&harness, crate::viewport::SHADING_LABEL).click();
     harness.run();
     harness.get_by_label(Shading::Shaded.label()).click();
     harness.run();
@@ -1031,7 +1043,7 @@ fn display_menu_and_the_corner_button_choose_the_shading() {
         Shading::Shaded
     );
     // It sits in the bottom-left corner of the viewport, beside the axes.
-    let button = harness.get_by_label(crate::viewport::SHADING_LABEL).rect();
+    let button = that_sets(&harness, crate::viewport::SHADING_LABEL).rect();
     let view = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
     assert!(button.left() < view.center().x && button.bottom() > view.center().y);
 }
@@ -1047,7 +1059,7 @@ fn cavity_is_on_and_sits_with_hard_edges_in_the_display_menu() {
     assert!(on(&harness), "on as standard");
     // Not in the corner: no button, and not in the Shading list.
     assert!(harness.query_by_label(CAVITY_ENTRY).is_none());
-    harness.get_by_label(crate::viewport::SHADING_LABEL).click();
+    that_sets(&harness, crate::viewport::SHADING_LABEL).click();
     harness.run();
     assert!(harness.query_by_label(CAVITY_ENTRY).is_none());
     harness.key_press(egui::Key::Escape);
@@ -1273,7 +1285,7 @@ fn the_shading_list_keeps_its_size_while_pointing_at_its_choices() {
     // shrink, so this guards the outcome: one line each, tooltips showing.
     use crate::Shading;
     let mut harness = fresh();
-    harness.get_by_label(crate::viewport::SHADING_LABEL).click();
+    that_sets(&harness, crate::viewport::SHADING_LABEL).click();
     harness.run();
     let size = |h: &egui_kittest::Harness<'static, State>| {
         h.get_by_label(Shading::Shaded.label()).rect().size()

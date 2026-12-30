@@ -9,6 +9,7 @@ use super::tool_rows::{
 };
 use super::tool_section::{HardAngle, grouping_of};
 use super::{AttributesPanel, label, label_width, section, stepper};
+use crate::focus::WhyNot;
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -187,7 +188,7 @@ impl AttributesPanel {
             if ui
                 .add_enabled(problem.is_none(), egui::Button::new(tr(FREEZE_LABEL)))
                 .on_hover_text(&help)
-                .on_disabled_hover_text(&help)
+                .greyed_because(&help)
                 .clicked()
             {
                 out.push(DocRequest::Run(Command::Freeze { id, edit }));

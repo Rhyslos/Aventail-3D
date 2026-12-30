@@ -225,7 +225,8 @@ pub(super) fn heading(ui: &mut Ui, text: &str) {
     ui.horizontal(|ui| {
         ui.add_space(GUTTER);
         let font = dialog::heading_font(ui.ctx());
-        ui.label(RichText::new(text).font(font).color(theme::TEXT_STRONG));
+        let words = ui.label(RichText::new(text).font(font).color(theme::TEXT_STRONG));
+        crate::focus::heading(&words, 2);
     });
 }
 

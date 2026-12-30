@@ -16,6 +16,7 @@
 //! A change to a field is carried out by the workbench as a move, a scale
 //! or a turn, one undo step per drag or typed value.
 
+use crate::focus::WhyNot;
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme::{self, tint};
@@ -221,7 +222,8 @@ fn field_widget(
     let Some(value) = value.filter(|v| v.is_finite()) else {
         let response = ui.add_enabled(false, egui::Button::new("—").min_size(size));
         response.widget_info(|| WidgetInfo::labeled(WidgetType::DragValue, false, label));
-        response.on_disabled_hover_text(match field {
+        crate::focus::tell_value(&response, tr("none"));
+        response.greyed_because(match field {
             Field::Rotation(_) => {
                 tr("Rotation shows for one object, in the Model mode or with Edit pivot on")
             }

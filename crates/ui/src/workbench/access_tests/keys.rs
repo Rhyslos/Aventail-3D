@@ -718,6 +718,9 @@ fn enter_answers_a_question_as_the_button_it_is_on() {
         all.filter(|h| Some(h.id) == id).map(|h| h.name).next()
     };
     assert_eq!(on(&harness).as_deref(), Some("Save"));
+    // Round to the first, then on from left to right.
+    tab(&mut harness, false);
+    assert_eq!(on(&harness).as_deref(), Some("Don't save"));
     tab(&mut harness, false);
     assert_eq!(on(&harness).as_deref(), Some("Cancel"));
     harness.key_press(Key::Enter);

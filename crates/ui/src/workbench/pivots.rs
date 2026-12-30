@@ -7,6 +7,7 @@
 //! instead (see `transforming`); these are the ready-made places.
 
 use super::Workbench;
+use crate::focus::WhyNot;
 use crate::selecting::Gesture;
 use crate::text::tr;
 use glam::Vec3;
@@ -133,7 +134,7 @@ impl Workbench {
         if ui
             .add_enabled(ready, egui::Button::new(command.name()))
             .on_hover_text(command.info().help)
-            .on_disabled_hover_text(tr("Select one or more objects first"))
+            .greyed_because(tr("Select one or more objects first"))
             .clicked()
         {
             self.run_command(command, ui.ctx(), &mut Vec::new());

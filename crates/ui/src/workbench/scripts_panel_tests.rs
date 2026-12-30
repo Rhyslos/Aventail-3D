@@ -263,7 +263,7 @@ fn a_new_script_is_made_in_the_library_and_opened() {
     harness.run();
     // The description files are written for outside editors.
     assert!(dir.join("aventail").join("scene.lsc").is_file());
-    harness.get_by_label("+").click();
+    harness.get_by_label("New script").click();
     harness.run();
     harness
         .get_by_role(egui::accesskit::Role::TextInput)
@@ -295,7 +295,7 @@ fn a_new_script_is_made_in_the_library_and_opened() {
         "listed, and named over the editor"
     );
     // The same name again is refused, saying why.
-    harness.get_by_label("+").click();
+    harness.get_by_label("New script").click();
     harness.run_steps(3);
     harness
         .get_by_role(egui::accesskit::Role::TextInput)

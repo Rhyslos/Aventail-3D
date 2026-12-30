@@ -4,6 +4,7 @@
 //! library, exported, or taken out of the project.
 
 use super::{Request, ScriptsPanel, Viewer};
+use crate::focus::When;
 use crate::script_sharing::Source;
 use crate::text::tr;
 use egui::{RichText, Ui};
@@ -57,6 +58,7 @@ impl ScriptsPanel {
             let response = ui
                 .add(egui::Button::selectable(viewing, shown).truncate())
                 .on_hover_text(tr("Double-click to look at it; right-click for more"));
+            crate::focus::tell_option(&response, viewing);
             if response.double_clicked() {
                 self.look_at(&entry.name);
             }
@@ -67,7 +69,7 @@ impl ScriptsPanel {
                 }
                 if trusted {
                     if ui
-                        .add_enabled(!self.is_running(), egui::Button::new(tr("Run")))
+                        .add_when(!self.is_running(), tr("A script is running: stop it first."), egui::Button::new(tr("Run")))
                         .clicked()
                     {
                         self.run_project_script(&entry.name);

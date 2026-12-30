@@ -440,8 +440,8 @@ fn the_script_manager_switches_a_script_on_for_the_moments_it_reacts_to() {
     harness.run_steps(20);
     harness.get_by_label_contains("Runs by itself when");
     // Only the moment it reacts to has a switch.
-    assert!(harness.query_by_label("a project opens").is_none());
-    harness.get_by_label("a project is saved").click();
+    assert!(harness.query_by_label_contains("a project opens").is_none());
+    harness.get_by_label("a project is saved: tidy.lua").click();
     harness.run_steps(4);
     let settings = &harness.state().workbench.scripts.settings;
     assert!(settings.runs_when(&ScriptId::Library("tidy.lua".into()), Moment::ProjectSaved));

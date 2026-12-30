@@ -8,8 +8,10 @@
 //! walks through with Tab; `held` lets go of Ctrl, Shift and Alt as soon as
 //! a mouse button is down, as Windows' Sticky Keys may.
 //!
-//! **What runs on every pull request** holds what is mended, and takes
-//! seconds: every window by keys, the lists, the console, what is told.
+//! **What runs on every pull request** holds what is mended: every window by
+//! keys, the lists, the console, what is told (`said`), and a walk through
+//! every place there is, which takes a minute and fails with the place and
+//! the control that has no name, kind or value.
 //!
 //! **The tests marked `ignore`** are of two kinds. Some hold what isn't mended
 //! yet: each names its finding, and loses its mark with the fix. The others
@@ -22,6 +24,7 @@
 mod held;
 mod keys;
 mod places;
+mod said;
 mod second;
 mod tree;
 

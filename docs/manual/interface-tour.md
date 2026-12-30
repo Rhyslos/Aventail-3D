@@ -168,7 +168,11 @@ A screen reader, such as Windows' own Narrator (`Ctrl + Windows + Enter` turns i
 - **in a [search](command-search.md)**, how many were found, and the one that is lit;
 - **what a [script](scripts.md#the-console-line) prints.**
 
-What is drawn in the 3D view itself can't be read out. The [console line](scripts.md#the-console-line) (`F11`) makes, moves and changes shapes by typing.
+Everything you can press or fill in says what it is as you come to it: its name, its number with the unit, whether it is on or chosen, and **why it is greyed out** if it is. Rows of a list say where they stand, such as *Leg, 3 of 12*. The window has parts with names (the menu bar, the command palette, each panel), so your screen reader can go from one to the next.
+
+The 3D view, the UV Editor and the [material graph](material-graphs.md) say in a sentence what they show: *Perspective view, Shaded. Points mode, Move tool. Chosen: Table (mesh). 4 points selected. 1 m wide, 60 cm deep, 0 m high, at X 0 m, Y 0 m, Z 75 cm.* Ask your reader for the description of the view to hear it again after a change.
+
+What a picture looks like can't be put into words, and painting or sculpting by hand needs eyes. The [console line](scripts.md#the-console-line) (`F11`) makes, moves and changes shapes by typing.
 
 The menus on the menu bars have the same calm look: roomy rows, keys lined up on the right, and lines between groups of entries.
 

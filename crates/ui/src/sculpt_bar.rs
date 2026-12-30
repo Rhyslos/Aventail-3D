@@ -13,10 +13,7 @@ use crate::paint_bar::{icon_switch, switch_named};
 use crate::sculpt_tab::{SculptSettings, brush_key_text};
 use crate::text::tr;
 use crate::theme;
-use egui::{
-    Frame, Margin, Popup, PopupCloseBehavior, Rect, RectAlign, RichText, Stroke, Ui, WidgetInfo,
-    WidgetType, vec2,
-};
+use egui::{Frame, Margin, Popup, PopupCloseBehavior, Rect, RectAlign, RichText, Stroke, Ui, vec2};
 use sculpt::BrushKind;
 
 /// Accessible name of the brush button, which opens the list of brushes.
@@ -65,7 +62,12 @@ fn brush_list(ui: &mut Ui, settings: &mut SculptSettings) {
             "The sculpting brush: click for every brush. 1 to 7 pick the main ones, and the \
              shelf and the tool menu (E) hold them all. Hold Shift to smooth with any brush",
         ));
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, true, tr(BRUSH_LIST_LABEL)));
+    crate::focus::tell_choice(
+        &response,
+        true,
+        tr(BRUSH_LIST_LABEL),
+        tr(settings.brush.name()),
+    );
     let picture = Rect::from_center_size(
         response.rect.left_center() + vec2(14.0, 0.0),
         vec2(16.0, 16.0),

@@ -29,7 +29,7 @@ fn the_trim_menu_makes_even_rows_as_one_undo_step() {
     harness.get_by_label_contains("Trim sheet").click();
     harness.run();
     assert!(harness.query_by_label("No rows yet.").is_some());
-    harness.get_by_label("4").click();
+    harness.get_by_label("4 even rows").click();
     harness.run();
     assert_eq!(rows(&harness), scene::TrimSheet::even(4));
     // Add a row: there's no room under the lowest of four even rows.

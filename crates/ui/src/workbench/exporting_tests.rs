@@ -16,7 +16,9 @@ fn file_entry(harness: &mut super::modelling_tests::H, name: &str) {
 
 /// Picks `name` from the Export window's Made for list.
 fn made_for(harness: &mut super::modelling_tests::H, name: &str) {
-    harness.get_by_label_contains("Made for:").click();
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::ComboBox, "Made for")
+        .click();
     harness.run();
     harness.get_by_label(name).click();
     harness.run();
@@ -612,7 +614,8 @@ fn the_last_export_is_what_the_next_launch_starts_with() {
     ));
     harness.run();
     file_entry(&mut harness, "Export…");
-    assert!(harness.query_by_label_contains("Made for: Unity").is_some());
+    let made_for = harness.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Made for");
+    assert_eq!(made_for.value().as_deref(), Some("Unity"));
     harness.get_all_by_label("Export…").last().unwrap().click();
     harness.run();
     assert_eq!(

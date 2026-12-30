@@ -12,6 +12,7 @@
 
 use super::MaterialEditor;
 use super::look;
+use crate::focus::When;
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, Id, Order, Rect, RichText, Ui};
@@ -193,8 +194,9 @@ impl MaterialEditor {
         let typed = !self.canvas.finding.query.trim().is_empty();
         if typed {
             if ui
-                .add_enabled(
+                .add_when(
                     !self.canvas.finding.found.is_empty(),
+                    tr("No box is found by these words"),
                     egui::Button::new("›").min_size(egui::vec2(22.0, 0.0)),
                 )
                 .on_hover_text(tr("The next match (Enter in the field)"))
@@ -204,8 +206,9 @@ impl MaterialEditor {
                 step = Some(1);
             }
             if ui
-                .add_enabled(
+                .add_when(
                     !self.canvas.finding.found.is_empty(),
+                    tr("No box is found by these words"),
                     egui::Button::new("‹").min_size(egui::vec2(22.0, 0.0)),
                 )
                 .on_hover_text(tr("The previous match"))

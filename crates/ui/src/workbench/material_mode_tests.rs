@@ -698,11 +698,7 @@ fn a_gradient_is_edited_in_attributes_and_undone() {
     harness.get_by_label("Add a colour").click();
     harness.run();
     assert_eq!(colours(&harness), 4);
-    harness
-        .get_all_by_label("×")
-        .next()
-        .expect("each colour can be taken out")
-        .click();
+    harness.get_by_label("Take out colour 1").click();
     harness.run();
     assert_eq!(colours(&harness), 3);
     undo(&mut harness);

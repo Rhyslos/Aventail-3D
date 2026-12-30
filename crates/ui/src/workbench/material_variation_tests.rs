@@ -344,8 +344,9 @@ fn a_graph_fill_picking_a_variation_is_made_with_its_look() {
     harness.run();
     assert!(
         harness
-            .query_by_label_contains("Variation: As the graph is")
-            .is_some()
+            .get_by_role_and_label(egui::accesskit::Role::ComboBox, "Variation")
+            .value()
+            .is_some_and(|v| v == "As the graph is")
     );
     // Picked (as the drop-down does): made again, blue.
     let variation = graph_of(&harness, id).variations().next().unwrap().0;

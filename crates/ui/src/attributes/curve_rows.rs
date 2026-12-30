@@ -5,6 +5,7 @@
 //! Every change is a command; one drag of a value is one undo step.
 
 use super::{AttributesPanel, FIELD_WIDTH, label, label_width, section, stepper};
+use crate::focus::When;
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -220,7 +221,11 @@ impl AttributesPanel {
                 );
                 let mut closed = points.closed();
                 let can = points.points().len() >= 3;
-                let response = ui.add_enabled(can, egui::Checkbox::new(&mut closed, ""));
+                let response = ui.add_when(
+                    can,
+                    tr("A curve needs three points to be closed"),
+                    egui::Checkbox::new(&mut closed, ""),
+                );
                 response.widget_info(|| {
                     egui::WidgetInfo::selected(
                         egui::WidgetType::Checkbox,

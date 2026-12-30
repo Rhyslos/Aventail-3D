@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Every control tells a screen reader what it is** ([decision 0369](docs/decisions/0369-every-control-says-what-it-is.md)), from the accessibility review:
+  - **Its name, its number with the unit, and whether it is on, chosen or open.** Ninety-four fields had no name, among them every setting of the material boxes, and the brush's size, flow and hardness told no number.
+  - **What is greyed out says why,** in the hint too. Many greyed-out buttons said nothing to anybody.
+  - **Lists say where you are in them,** such as *Leg, 3 of 12, chosen*, and the window has parts with names to go through.
+  - **The 3D view, the UV Editor and the material canvases say in a sentence** what they show, what is chosen, how big it is and where.
+- **Colours have words** beside their number, in hints: *dark orange, #C8783C*.
 - **A save that failed can't be missed** ([decision 0368](docs/decisions/0368-nothing-lost.md)), from the accessibility review:
   - **A bar over the view says it and stays** until the project is saved or you close it: what is wrong, what to do, and buttons that do it (**Save as…**, **Try again**). It used to be a grey line that the next key wiped out. Screen readers are told at once, and `Tab` goes to its buttons.
   - **A damaged project offers the save before it,** with one click. It always lay beside the file, but nothing said so.
@@ -99,6 +105,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **A right click on a palette's colour opens a menu,** with *Use this colour* and *Take it out of the palette*. It took the colour out at once, which a finger held on it a little long did too.
 - **The window about a new version waits for a quiet minute.** It could come up in the middle of a stroke or of typing.
 - **Save as and Export ask where at once,** also while paint is still being worked out. The window used to come up seconds later, wherever you were by then.
 - **A new shape says so,** and where it is when you can't see it: *Cylinder made, inside Cube. W moves it.*

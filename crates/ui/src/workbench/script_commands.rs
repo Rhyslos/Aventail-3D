@@ -6,6 +6,7 @@
 //! winning), and Ctrl + wheel changes its count.
 
 use super::Workbench;
+use crate::focus::WhyNot;
 use crate::script_commands::{CommandKey, CommandRun, LiveCommand, SavedKey, ScriptCommand};
 use crate::scripts_panel::Row;
 use crate::text::tr;
@@ -389,7 +390,7 @@ impl Workbench {
             if ui
                 .add_enabled(!running, button)
                 .on_hover_text(help)
-                .on_disabled_hover_text(tr("A script is running: stop it first."))
+                .greyed_because(tr("A script is running: stop it first."))
                 .clicked()
             {
                 self.run_script_command(&command.key);

@@ -255,7 +255,7 @@ fn alt_or_the_cut_switch_makes_a_cut_out() {
     let mut harness = canvas_page();
     pen_triangle(&mut harness, TRIANGLE, Modifiers::ALT);
     assert_eq!(drawing(&harness).pieces()[0].kind, PieceKind::Cut);
-    harness.get_by_label("Cut").click();
+    harness.get_by_label("Cut: new shapes cut out").click();
     harness.run();
     assert!(shape(&mut harness).cut);
     let moved = TRIANGLE.map(|c| c + Vec2::new(0.0, 0.05));

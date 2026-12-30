@@ -73,8 +73,8 @@ impl MaterialEditor {
             }
         }
         let response = ui.interact(area, ui.id().with("shape_canvas"), Sense::click_and_drag());
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Other, true, tr(SHAPE_CANVAS_LABEL))
+        crate::focus::tell_canvas(&response, tr(SHAPE_CANVAS_LABEL), || {
+            self.drawing_in_words(&drawing)
         });
         self.navigate_shapes(ui, area, &response);
         self.use_shape_keys(ui.ctx(), document, note);
@@ -158,16 +158,16 @@ impl MaterialEditor {
         let cut = self.shape.as_ref().is_some_and(|s| s.cut);
         let add_hint = tr("New shapes add to the shape");
         let cut_hint = tr("New shapes cut out of those under them (or hold Alt while drawing)");
-        if ui
-            .selectable_label(!cut, tr("Add"))
+        let add = ui.selectable_label(!cut, tr("Add"));
+        if crate::focus::call(add, tr("Add: new shapes add"))
             .on_hover_text(add_hint)
             .clicked()
             && let Some(s) = self.shape.as_mut()
         {
             s.cut = false;
         }
-        if ui
-            .selectable_label(cut, tr("Cut"))
+        let cuts = ui.selectable_label(cut, tr("Cut"));
+        if crate::focus::call(cuts, tr("Cut: new shapes cut out"))
             .on_hover_text(cut_hint)
             .clicked()
             && let Some(s) = self.shape.as_mut()

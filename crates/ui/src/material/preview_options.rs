@@ -11,6 +11,7 @@
 use super::MaterialEditor;
 use super::comparing::{CompareHow, CompareWith};
 use super::preview::{PreviewLook, PreviewShape};
+use crate::focus::WhyNot;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::viewport::{Environment, SceneLook};
@@ -208,7 +209,7 @@ impl MaterialEditor {
                     "Turn the light round the shape to see the bumps and the shine from every \
                      side. Shift + right drag on the picture does the same",
                 ))
-                .on_disabled_hover_text(tr(
+                .greyed_because(tr(
                     "Unlit has no light to turn: choose Lit, Toon or Realistic",
                 ));
             slider.widget_info(|| {

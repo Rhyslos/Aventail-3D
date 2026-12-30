@@ -11,6 +11,7 @@
 //! what stops it (no Material out, boxes from a newer app).
 
 use super::MaterialEditor;
+use crate::focus::WhyNot;
 use crate::text::tr;
 use crate::theme;
 use crate::workbench::ExportSettings;
@@ -216,7 +217,7 @@ impl MaterialEditor {
                  shows it at its real-world size, it follows the graph as you change it, and \
                  exporting the model bakes it into textures. Ctrl + Z takes it back",
             ))
-            .on_disabled_hover_text(tr(
+            .greyed_because(tr(
                 "Select one or more shapes first (in Objects, or in the viewport)",
             ));
         if give.clicked() {
@@ -235,7 +236,7 @@ impl MaterialEditor {
                 "Write this material as seamless picture files, to tile in other apps and \
                  engines: pick a folder",
             ))
-            .on_disabled_hover_text(if busy {
+            .greyed_because(if busy {
                 tr("Exporting…")
             } else {
                 tr("The export check above says why")

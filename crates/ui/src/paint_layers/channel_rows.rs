@@ -2,6 +2,7 @@
 //! each on or off with its value, for a fill layer in the Paint layers
 //! panel and for the brush in Attributes.
 
+use crate::focus::When;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use egui::Ui;
@@ -58,7 +59,7 @@ pub(crate) fn channel_row(
             .checkbox(on, "")
             .on_hover_text(tr("Whether it changes this channel"))
             .changed();
-        ui.add_enabled_ui(*on, |ui| {
+        ui.show_when(*on, tr("Tick the channel first"), |ui| {
             if channel.is_grey() {
                 // Shown in whole percents: only a different percent is a
                 // change (the slider rounding what it shows isn't one).

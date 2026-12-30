@@ -5,6 +5,7 @@
 //! step.
 
 use super::Workbench;
+use crate::focus::When;
 use crate::text::tr;
 use egui::Ui;
 use mesh::uv_sets::{self, SetChange};
@@ -50,7 +51,11 @@ impl Workbench {
         let usable = uv_sets::is_name(&name) && !names.contains(&name);
         let active = names[0].clone();
         if ui
-            .add_enabled(usable, egui::Button::new(tr("Add a set with this name")))
+            .add_when(
+                usable,
+                tr("Type a name no other set has"),
+                egui::Button::new(tr("Add a set with this name")),
+            )
             .on_hover_text(tr(
                 "A new UV set, starting as a copy of the one worked on: for a second layout (a \
                  lightmap, a detail texture)",
@@ -61,7 +66,11 @@ impl Workbench {
             ui.close();
         }
         if ui
-            .add_enabled(usable, egui::Button::new(tr("Rename the set worked on")))
+            .add_when(
+                usable,
+                tr("Type a name no other set has"),
+                egui::Button::new(tr("Rename the set worked on")),
+            )
             .clicked()
         {
             self.run_uv_set(SetChange::Rename {
@@ -71,8 +80,9 @@ impl Workbench {
             ui.close();
         }
         if ui
-            .add_enabled(
+            .add_when(
                 names.len() > 1,
+                tr("A shape keeps one UV set at least"),
                 egui::Button::new(tr("Delete the set worked on")),
             )
             .on_hover_text(tr("The next set takes its place"))

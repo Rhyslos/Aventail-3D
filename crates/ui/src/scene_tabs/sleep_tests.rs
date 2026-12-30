@@ -7,7 +7,6 @@
 //! closing or quitting.
 
 use super::sleep::{Asleep, SleepReason};
-use super::strip::ASLEEP;
 use super::tests::{H, add_cube, harness, new_tab, objects, quits, tab};
 use super::*;
 use crate::palette::Mode;
@@ -212,10 +211,10 @@ fn a_tab_whose_save_is_under_way_stays_awake_until_it_is_done() {
 #[test]
 fn a_sleeping_tab_shows_a_moon_saying_why_and_that_nothing_is_lost() {
     let (mut harness, first, _) = left_with_work();
-    assert!(harness.query_by_label(ASLEEP).is_none());
+    assert!(harness.query_by_label_contains(", asleep").is_none());
     sleep_at(&mut harness, Duration::from_secs(121), false);
     // One moon, on the first tab (left of the second).
-    let moon = harness.get_by_label(ASLEEP).rect();
+    let moon = harness.get_by_label_contains(", asleep").rect();
     assert!(moon.right() < tab(&harness, "Untitled 2").rect().left());
     let asleep = harness
         .state()
@@ -233,7 +232,7 @@ fn a_sleeping_tab_shows_a_moon_saying_why_and_that_nothing_is_lost() {
     // Woken, the moon goes.
     tab(&harness, "Untitled").click();
     harness.run();
-    assert!(harness.query_by_label(ASLEEP).is_none());
+    assert!(harness.query_by_label_contains(", asleep").is_none());
 }
 
 #[test]

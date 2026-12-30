@@ -150,21 +150,34 @@ fn the_levels_of_detail_rows_have_their_own_ids() {
     crate::layout::show_levels(&mut harness.state_mut().workbench.dock);
     settle(&mut harness);
     no_clashes(&mut harness, "the Levels panel");
-    let headers = harness.query_all_by_label("Settings here").count();
+    let headers = harness
+        .query_all_by_label_contains("Settings here: ")
+        .count();
     assert!(headers > 0);
     // Some of them, scrolled into view first so each click lands on its
     // header: settings of several kinds, on every level.
     for at in (0..headers).step_by(6) {
-        if let Some(header) = harness.query_all_by_label("Settings here").nth(at) {
+        if let Some(header) = harness
+            .query_all_by_label_contains("Settings here: ")
+            .nth(at)
+        {
             header.scroll_to_me();
         }
         harness.run_steps(30);
-        if let Some(header) = harness.query_all_by_label("Settings here").nth(at) {
+        if let Some(header) = harness
+            .query_all_by_label_contains("Settings here: ")
+            .nth(at)
+        {
             header.click();
         }
         harness.run_steps(2);
     }
-    assert_eq!(harness.query_all_by_label("Settings here").count(), headers);
+    assert_eq!(
+        harness
+            .query_all_by_label_contains("Settings here: ")
+            .count(),
+        headers
+    );
     no_clashes(&mut harness, "the Levels panel's settings opened");
     // Editing the level: the banner and the panel's note.
     let shape = harness

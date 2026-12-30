@@ -25,6 +25,7 @@ pub(crate) use list::GIVE_KEY;
 pub(crate) use list::{ADD_TO_PALETTE, OFF_PALETTE};
 pub(crate) use viewer::Viewer;
 
+use crate::focus::When;
 use crate::script_sharing::Source;
 use crate::text::tr;
 use egui::{RichText, Ui};
@@ -384,6 +385,9 @@ impl ScriptsPanel {
         let now = Instant::now();
         self.refresh_list(now);
         let id = ui.id();
+        for part in [r"scripts list", r"scripts output"] {
+            crate::focus::quiet_edge(ui.ctx(), id.with(part));
+        }
         egui::Panel::left(id.with(r"scripts list"))
             .resizable(true)
             .default_size(170.0)
@@ -454,6 +458,7 @@ impl ScriptsPanel {
             let room = (ui.available_width() - 330.0).max(80.0);
             // (Where Esc in the editor puts the keyboard: `Tab` goes on
             // from here.)
+            let said = words.clone();
             let status = ui.add_sized(
                 [room, ui.spacing().interact_size.y],
                 egui::Label::new(RichText::new(words).color(colour))
@@ -462,13 +467,14 @@ impl ScriptsPanel {
             );
             editor.way_out = Some(status.id);
             if let Some(first) = first {
+                crate::focus::tell_link(&status, &said);
                 first_mistake = status
                     .on_hover_text(crate::trf!("{} (click to go there)", first))
                     .clicked();
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                close = ui
-                    .small_button("×")
+                let button = ui.small_button("×");
+                close = crate::focus::call(button, tr("Close the script"))
                     .on_hover_text(tr("Close the script (it's saved)"))
                     .clicked();
                 outside = ui
@@ -476,7 +482,7 @@ impl ScriptsPanel {
                     .on_hover_text(tr("Open it in the program your computer uses for this kind of file. Changes saved there are loaded here."))
                     .clicked();
                 run_all = ui
-                    .add_enabled(!running, egui::Button::new(tr("Run")).small())
+                    .add_when(!running, tr("A script is running: stop it first."), egui::Button::new(tr("Run")).small())
                     .on_hover_text(tr("Run the whole script. Ctrl + Enter in the editor runs it too, or only the lines selected."))
                     .clicked();
             });

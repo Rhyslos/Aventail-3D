@@ -244,16 +244,16 @@ impl MaterialEditor {
                 self.player.seek(0.0);
             }
             let mut time = self.player.time;
-            let slider = ui
-                .add(
+            let slider = crate::focus::called(ui, tr(TIME), |ui| {
+                ui.add(
                     NumberSlider::new(&mut time, 0.0..=LENGTH)
                         .suffix(" s")
                         .fixed_decimals(1),
                 )
-                .on_hover_text(tr(
-                    "Drag to see any moment of the animation; it plays on from there",
-                ));
-            slider.widget_info(|| egui::WidgetInfo::slider(true, f64::from(time), tr(TIME)));
+            });
+            let slider = slider.on_hover_text(tr(
+                "Drag to see any moment of the animation; it plays on from there",
+            ));
             if slider.changed() {
                 self.player.seek(time);
             }

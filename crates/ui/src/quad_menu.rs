@@ -8,6 +8,7 @@
 //! workbench fills it and carries the pick out.
 
 use crate::commands::CommandId;
+use crate::focus::WhyNot;
 use crate::palette::Mode;
 use crate::theme;
 use egui::{Id, Pos2, Rect, RichText, Ui, Vec2, pos2, vec2};
@@ -249,7 +250,7 @@ fn list(ui: &mut Ui, quadrant: &Quadrant) -> Option<QuadAction> {
         }
         let response = ui.add_enabled(item.unavailable.is_none(), button);
         let response = match &item.unavailable {
-            Some(why) => response.on_disabled_hover_text(why),
+            Some(why) => response.greyed_because(why),
             None => response,
         };
         if response.clicked() {

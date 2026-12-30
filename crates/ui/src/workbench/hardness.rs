@@ -8,6 +8,7 @@
 
 use super::Workbench;
 use super::joining::counted;
+use crate::focus::WhyNot;
 use crate::palette::Mode;
 use crate::text::tr;
 use mesh::Anchors;
@@ -123,7 +124,7 @@ impl Workbench {
                  Attributes panel shows its angle).",
                 scene::STANDARD_SMOOTHING_ANGLE
             ))
-            .on_disabled_hover_text(tr("Select the objects to set how they're smoothed"));
+            .greyed_because(tr("Select the objects to set how they're smoothed"));
         if response.changed() {
             self.set_smoothing(
                 ids,

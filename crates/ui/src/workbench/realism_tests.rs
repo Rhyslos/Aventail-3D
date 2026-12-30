@@ -240,7 +240,7 @@ fn the_realism_masks_add_dirt_wear_and_rust_in_one_step_each() {
     }
     // Hand-painted sets can't have them yet (in the ··· menu).
     let mut harness = painting_the_cube();
-    press(&mut harness, crate::paint_layers::more_menu::MORE_LABEL);
+    press(&mut harness, crate::paint_layers::more_menu::MORE_NAME);
     // Listed, but greyed, until the channels are on (decision 0344).
     assert!(
         (harness.get_by_label("+ Wear").accesskit_node()).is_disabled(),

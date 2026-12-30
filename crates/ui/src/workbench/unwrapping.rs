@@ -9,6 +9,7 @@
 
 use super::Workbench;
 use super::joining::counted;
+use crate::focus::WhyNot;
 use crate::palette::Mode;
 use crate::text::tr;
 use mesh::Anchors;
@@ -952,7 +953,7 @@ impl Workbench {
         let sheet = self.document.scene().trim().clone();
         if sheet.rows.is_empty() {
             ui.add_enabled(false, egui::Button::new(tr("No rows yet")))
-                .on_disabled_hover_text(tr(
+                .greyed_because(tr(
                     "Make the trim sheet's rows first: the UV Editor's Trim menu, or UV → Trim \
                      sheet",
                 ));

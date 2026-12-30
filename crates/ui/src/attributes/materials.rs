@@ -9,6 +9,7 @@
 //! selected polygons it knows about).
 
 use super::{AttributesPanel, label, section};
+use crate::focus::{When, WhyNot};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -133,9 +134,11 @@ impl AttributesPanel {
                 for (slot, material) in list.iter().enumerate() {
                     // Its colour.
                     let mut bytes = to_bytes(material.color);
-                    let swatch = ui.add_enabled_ui(!instance, |ui| {
-                        crate::number_field::colour_button(ui, &mut bytes)
-                    });
+                    let swatch = ui.show_when(
+                        !instance,
+                        tr("An instance uses its original's materials"),
+                        |ui| crate::number_field::colour_button(ui, &mut bytes),
+                    );
                     let swatch = swatch.inner;
                     let name = material.name.clone();
                     swatch.widget_info(|| {
@@ -159,12 +162,16 @@ impl AttributesPanel {
                         && let Some(draft) = drafts.get_mut(slot)
                     {
                         let response = ui
-                            .add_enabled_ui(!instance, |ui| {
-                                ui.add_sized(
-                                    [NAME_WIDTH, ui.spacing().interact_size.y],
-                                    egui::TextEdit::singleline(draft),
-                                )
-                            })
+                            .show_when(
+                                !instance,
+                                tr("An instance uses its original's materials"),
+                                |ui| {
+                                    ui.add_sized(
+                                        [NAME_WIDTH, ui.spacing().interact_size.y],
+                                        egui::TextEdit::singleline(draft),
+                                    )
+                                },
+                            )
                             .inner;
                         let label_name = material.name.clone();
                         response.widget_info(|| {
@@ -214,7 +221,7 @@ impl AttributesPanel {
                             "Give the selected polygons the material {}",
                             material.name
                         ))
-                        .on_disabled_hover_text(if instance {
+                        .greyed_because(if instance {
                             tr("An instance uses its original's materials").to_string()
                         } else {
                             tr(
@@ -308,7 +315,7 @@ impl AttributesPanel {
                 if ui
                     .add_enabled(!full, egui::Button::new(tr("Add material")))
                     .on_hover_text(tr("Add a material to the list, to assign to polygons"))
-                    .on_disabled_hover_text(crate::trf!(
+                    .greyed_because(crate::trf!(
                         "An object can have at most {} materials",
                         mesh::material::MAX_SLOTS
                     ))
@@ -328,7 +335,7 @@ impl AttributesPanel {
                     .on_hover_text(tr(
                         "Remove the last material in the list, if no polygon uses it",
                     ))
-                    .on_disabled_hover_text(tr("The first material can't be removed"))
+                    .greyed_because(tr("The first material can't be removed"))
                     .clicked()
                 {
                     let last = list.len() - 1;
@@ -510,7 +517,7 @@ fn graph_menu(
             "Make {} with one of the project's material graphs, without painting",
             material
         ))
-        .on_disabled_hover_text(tr(
+        .greyed_because(tr(
             "Make a material graph in the Material mode first; this then lists it",
         ));
     picked

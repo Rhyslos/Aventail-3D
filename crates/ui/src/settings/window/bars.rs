@@ -2,7 +2,7 @@
 //! side list (or one button, where it is narrow), and its foot.
 
 use super::*;
-use crate::focus::WithKeys;
+use crate::focus::{When, WithKeys};
 
 impl SettingsWindow {
     /// Everything in the window's `rect`.
@@ -351,7 +351,11 @@ impl SettingsWindow {
                     .filter(|r| r.in_window() && shown.settings.is_changed(r.id()))
                     .map(|r| r.id())
                     .collect();
-                let back = ui.add_enabled(!ids.is_empty(), egui::Button::new(tr(PAGE_BACK)));
+                let back = ui.add_when(
+                    !ids.is_empty(),
+                    tr("Everything on this page is standard already"),
+                    egui::Button::new(tr(PAGE_BACK)),
+                );
                 if back.clicked() {
                     let said = crate::trf!("{}: back to standard", tr(page.name));
                     self.put_back(&ids, said, shown.settings);
@@ -381,7 +385,7 @@ impl SettingsWindow {
         let ui = &mut ui;
         ui.spacing_mut().item_spacing.x = 12.0;
         let undo = ui
-            .add_enabled_ui(!self.steps.is_empty(), |ui| {
+            .show_when(!self.steps.is_empty(), tr("Nothing to undo"), |ui| {
                 dialog::plain_button(ui, tr("Undo"))
             })
             .inner

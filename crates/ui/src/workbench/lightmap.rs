@@ -24,12 +24,10 @@ impl Workbench {
     pub(super) fn lightmap_entries(&mut self, ui: &mut Ui) {
         ui.label(egui::RichText::new(tr("Lightmap size")).strong());
         for size in uv::lightmap::LIGHTMAP_SIZES {
-            ui.radio_value(
-                &mut self.uv_settings.lightmap_size,
-                size,
-                crate::trf!("{} × {} px", size, size),
-            )
-            .on_hover_text(tr(
+            let words = crate::trf!("{} × {} px", size, size);
+            let name = crate::trf!("Lightmap size {}", words);
+            let choice = ui.radio_value(&mut self.uv_settings.lightmap_size, size, words);
+            crate::focus::call(choice, name).on_hover_text(tr(
                 "The lightmap Godot will bake, per object: 512 suits most props; bigger for \
                  large walls and floors",
             ));

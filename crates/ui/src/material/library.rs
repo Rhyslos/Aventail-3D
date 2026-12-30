@@ -19,7 +19,7 @@
 
 use super::MaterialEditor;
 use super::library_pictures::CardPictures;
-use crate::focus;
+use crate::focus::{self, WhyNot};
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, RichText, Sense, Ui, vec2};
@@ -451,7 +451,7 @@ impl MaterialEditor {
                 .on_hover_text(tr(
                     "Write the chosen graphs and own boxes to one file, to share or keep",
                 ))
-                .on_disabled_hover_text(tr(
+                .greyed_because(tr(
                     "Choose graphs or own boxes of this project or your library first \
                      (starter graphs come with the app)",
                 ))

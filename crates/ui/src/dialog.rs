@@ -338,7 +338,8 @@ impl<'u> DialogUi<'u> {
                 .layout(Layout::top_down_justified(Align::Min)),
         );
         side_ui.spacing_mut().item_spacing.y = 2.0;
-        for section in sections {
+        focus::tell_rows(&side_ui, tr("Sections"), false, false);
+        for (at, section) in sections.iter().enumerate() {
             if section.apart {
                 side_ui.add_space(6.0);
                 let y = side_ui.cursor().min.y;
@@ -349,7 +350,15 @@ impl<'u> DialogUi<'u> {
                 );
                 side_ui.add_space(8.0);
             }
-            if side_entry(&mut side_ui, section, *chosen == section.id).clicked() {
+            let lit = *chosen == section.id;
+            let entry = side_entry(&mut side_ui, section, lit);
+            let place = focus::Place {
+                at,
+                count: sections.len(),
+                depth: None,
+            };
+            focus::tell_entry(&entry, place, lit);
+            if entry.clicked() {
                 *chosen = section.id;
             }
         }
@@ -449,7 +458,9 @@ impl<'u> DialogUi<'u> {
                     left(ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 8.0;
-                        add(ui)
+                        let added = add(ui);
+                        focus::read_backwards(ui);
+                        added
                     })
                     .inner
                 })
@@ -546,22 +557,24 @@ fn side_entry<S>(ui: &mut Ui, section: &Section<'_, S>, chosen: bool) -> Respons
 /// A section heading inside a window, with a little space above it.
 pub(crate) fn heading(ui: &mut Ui, text: &str) {
     ui.add_space(4.0);
-    ui.label(
+    let heading = ui.label(
         RichText::new(text)
             .font(heading_font(ui.ctx()))
             .color(theme::TEXT_STRONG),
     );
+    focus::heading(&heading, 2);
 }
 
 /// A section heading with a word beside it ("On", "Off").
 pub(crate) fn heading_with_pill(ui: &mut Ui, text: &str, on: bool) {
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(
+        let heading = ui.label(
             RichText::new(text)
                 .font(heading_font(ui.ctx()))
                 .color(theme::TEXT_STRONG),
         );
+        focus::heading(&heading, 2);
         pill(ui, on);
     });
 }
@@ -656,6 +669,17 @@ pub(crate) fn segmented<T: PartialEq + Copy>(
     value: &mut T,
     choices: &[(T, &str, &str)],
 ) -> bool {
+    segmented_called(ui, "", value, choices)
+}
+
+/// [`segmented`] with no words before it on its line: a screen reader is
+/// told that they choose `label`.
+pub(crate) fn segmented_called<T: PartialEq + Copy>(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut T,
+    choices: &[(T, &str, &str)],
+) -> bool {
     let mut changed = false;
     Frame::new()
         .fill(theme::FIELD)
@@ -678,6 +702,7 @@ pub(crate) fn segmented<T: PartialEq + Copy>(
                         changed = true;
                     }
                 }
+                focus::choices(ui, label);
             });
         });
     changed
@@ -701,6 +726,7 @@ pub(crate) fn choice_box<T: crate::settings::choices::Choice>(
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             ui.horizontal(|ui| {
+                focus::part(ui, egui::accesskit::Role::RadioGroup, label);
                 for choice in T::all() {
                     let (name, meaning) = about(*choice);
                     let mut response = segment(ui, name, *choice == shown, Sense::CLICK);
@@ -747,13 +773,7 @@ pub(crate) fn keyboard_stop(ui: &mut Ui, rect: Rect, label: &str, chosen: &str) 
         Sense::hover()
     };
     let response = ui.interact(rect, ui.id().with(("choices", label)), sense);
-    response.widget_info(|| {
-        WidgetInfo::labeled(
-            WidgetType::ComboBox,
-            ui.is_enabled(),
-            crate::trf!("{}: {}", label, chosen),
-        )
-    });
+    focus::tell_choice(&response, ui.is_enabled(), label, chosen);
     response
 }
 
@@ -767,8 +787,7 @@ fn segment(ui: &mut Ui, name: &str, chosen: bool, sense: Sense) -> Response {
     let size = vec2(galley.size().x + 24.0, 24.0);
     let (rect, response) = ui.allocate_exact_size(size, sense);
     let enabled = ui.is_enabled();
-    response
-        .widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, enabled, chosen, name));
+    response.widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, enabled, chosen, name));
     let painter = ui.painter();
     if chosen {
         painter.rect_filled(rect, 4.0, Color32::from_rgb(0x3d, 0x3d, 0x3d));
@@ -799,13 +818,7 @@ pub(crate) fn drop_down(
     add: impl FnOnce(&mut Ui),
 ) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(width, 28.0), Sense::click());
-    response.widget_info(|| {
-        WidgetInfo::labeled(
-            WidgetType::ComboBox,
-            ui.is_enabled(),
-            crate::trf!("{}: {}", label, chosen),
-        )
-    });
+    focus::tell_choice(&response, ui.is_enabled(), label, chosen);
     let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&response));
     let painter = ui.painter();
     let border = if response.hovered() || open {
@@ -1128,7 +1141,7 @@ pub(crate) fn menu<R>(
     add: impl FnOnce(&mut Ui) -> R,
 ) -> egui::InnerResponse<Option<R>> {
     let room = menu_room(ui);
-    ui.menu_button(title, |ui| {
+    let menu = ui.menu_button(title, |ui| {
         ui.set_min_width(MENU_WIDTH);
         // (A new popup starts out 400 points tall at most otherwise.)
         ui.set_max_height(room);
@@ -1139,5 +1152,7 @@ pub(crate) fn menu<R>(
                 add(ui)
             })
             .inner
-    })
+    });
+    focus::tell_menu(&menu.response);
+    menu
 }

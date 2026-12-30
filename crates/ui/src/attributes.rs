@@ -31,6 +31,7 @@ mod materials;
 mod mesh_check;
 pub(crate) mod modifier_rows;
 mod object_rows;
+pub(crate) use object_rows::kind_words;
 pub(crate) mod outline_rows;
 mod paint_panel;
 mod picture_rows;
@@ -49,6 +50,7 @@ mod weighted_rows;
 mod weld_rows;
 mod wrap_rows;
 
+use crate::focus::WhyNot;
 use crate::objects::DocRequest;
 use crate::panels::placeholder;
 use crate::text::tr;
@@ -315,7 +317,7 @@ pub(crate) fn settings_entries(
     if ui
         .add_enabled(single.is_some(), egui::Button::new(tr("Copy settings")))
         .on_hover_text(tr("Copy the selected shape's settings"))
-        .on_disabled_hover_text(tr("Select one shape to copy its settings"))
+        .greyed_because(tr("Select one shape to copy its settings"))
         .clicked()
     {
         *clipboard = single;
@@ -338,7 +340,7 @@ pub(crate) fn settings_entries(
         .on_hover_text(tr(
             "Give the selected shapes of the same kind the copied settings",
         ))
-        .on_disabled_hover_text(tr(
+        .greyed_because(tr(
             "Copy a shape's settings, then select shapes of the same kind",
         ))
         .clicked()
@@ -566,7 +568,8 @@ pub(crate) struct Shared<'a> {
 /// A section title with a thin line under it.
 pub(crate) fn section(ui: &mut Ui, title: &str) {
     ui.add_space(6.0);
-    ui.label(RichText::new(title).strong());
+    let heading = ui.label(RichText::new(title).strong());
+    crate::focus::heading(&heading, 2);
     ui.separator();
 }
 

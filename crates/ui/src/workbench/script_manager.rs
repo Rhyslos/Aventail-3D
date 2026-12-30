@@ -7,6 +7,7 @@
 
 use super::Workbench;
 use crate::dialog::{self, Dialog};
+use crate::focus;
 use crate::keyboard::KeyId;
 use crate::script_commands::{CommandKey, KeyAsk, LibraryScript, SavedKey, commands_of};
 use crate::scripts_panel::Request;
@@ -218,8 +219,8 @@ impl Workbench {
         let off = self.scripts.settings.is_off(&script.file);
         ui.horizontal(|ui| {
             let mut on = !off;
-            if ui
-                .checkbox(&mut on, "")
+            let switch = ui.checkbox(&mut on, "");
+            if focus::call(switch, crate::trf!("{} is on", script.shown_name()))
                 .on_hover_text(tr("On: its commands are in the Scripts menu, command search, the command palette and their keys. Off: they're not, though it still runs from the Scripts panel."))
                 .changed()
             {
@@ -260,8 +261,12 @@ impl Workbench {
                 );
                 let id = crate::script_sharing::ScriptId::Library(script.file.clone());
                 let wanted = described.header.asks.clone();
-                self.approval_line(ui, id.clone(), &script.shown_name(), &wanted);
-                self.moment_switches(ui, &id, &described.moments);
+                focus::told_apart(ui, &script.file, |ui| {
+                    self.approval_line(ui, id.clone(), &script.shown_name(), &wanted);
+                });
+                focus::told_apart(ui, &script.file, |ui| {
+                    self.moment_switches(ui, &id, &described.moments);
+                });
                 if let Some(problem) = described.problems.first() {
                     ui.label(
                         RichText::new(crate::trf!(
@@ -284,10 +289,12 @@ impl Workbench {
             ui.horizontal(|ui| {
                 ui.add_space(12.0);
                 ui.label(&command.name);
-                self.command_buttons(ui, &command.key, &command.name);
+                focus::told_apart(ui, &command.name, |ui| {
+                    self.command_buttons(ui, &command.key, &command.name);
+                });
             });
         }
-        self.manager_actions(ui, script);
+        focus::told_apart(ui, &script.file, |ui| self.manager_actions(ui, script));
     }
 
     /// The scripts kept with the project: whether they're on, what each

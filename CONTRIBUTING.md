@@ -80,6 +80,29 @@ A pull request that breaks one of these is sent back, however good the feature.
 
 16. **Drags follow the pull.** A viewport drag is measured from what it changes (its facing, axis or middle), not a fixed screen direction; "right for more" is only the fallback when there is no way to follow ([decision 0039](docs/decisions/0039-drags-follow-the-pull.md)). New tools follow this, and their pull request says how.
 
+## Every control says what it is
+
+A screen reader has to be told what everybody else sees: a control's **name**, its **kind**, its **value** with the unit, whether it is **on, chosen or open**, and **why** it is greyed out ([decision 0369](docs/decisions/0369-every-control-says-what-it-is.md)). A test walks through the whole app and fails with the place of any control that doesn't.
+
+**Nothing to do** for the toolkit's own controls with a label before them (`ui.label`, then `NumberField`, `NumberSlider`, a drop-down, a tick or a text field, on one line): the label names them. `dialog::row`, `segmented`, `drop_down`, `paint_bar::fill_field`, `palette::icon_button` and the steppers do all of it too.
+
+| What you make | How it is told |
+| --- | --- |
+| A control drawn by hand | `response.widget_info(...)` with its kind and name, right after `allocate` or `interact` |
+| One whose words say nothing alone ("16", "×") | `focus::call(response, "Remove row 2")` |
+| A switch, or one of several tools | `WidgetInfo::selected`; on the palettes `ButtonState::Active` and `Off` |
+| A choice, name and value apart | `focus::tell_choice` |
+| Something that is greyed out | `ui.add_when(ready, why, widget)`, `ui.show_when(ready, why, ...)`, or `.greyed_because(why)` |
+| A section that folds, a button that opens a list | `show_told` for a `CollapsingHeader`, `focus::tell_open`, `focus::tell_menu` |
+| A list or a tree | `focus::tell_rows` for the whole, `focus::tell_entry` for each row, `focus::tell_about` for what else the row shows |
+| A bar or a panel | `focus::part`, with a name no control has |
+| A canvas | `focus::tell_canvas`, with a sentence that says what is on it |
+| Words that go somewhere | `focus::tell_link` |
+| A line or a ground that is only drawn | `focus::quiet` |
+| A colour | `colour_words::named` |
+
+A new panel, window, tool or page is opened in `crates/ui/src/workbench/access_tests/` (`places.rs`, or `second.rs`), so that the walk comes past it.
+
 ## Documentation rule
 
 A change is not done until its documentation is.

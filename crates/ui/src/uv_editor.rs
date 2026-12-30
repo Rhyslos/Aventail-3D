@@ -17,12 +17,13 @@
 //! selecting (see [`brushing`]); with Blend seams it marks seams, drawn
 //! by [`seam_lines`].
 
+use crate::focus;
 use crate::palette::Mode;
 use crate::selecting::SelectKeys;
 use crate::text::tr;
 use crate::theme;
 use crate::transforming::{SnapSettings, Tool};
-use egui::{Align2, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, WidgetInfo, WidgetType, vec2};
+use egui::{Align2, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, vec2};
 use glam::Vec2;
 pub(crate) use menus::{density_text, texture_menu, trim_menu};
 pub(crate) use navigation::UvFrame;
@@ -47,6 +48,7 @@ pub(crate) mod comparing;
 pub(crate) mod explain;
 pub(crate) mod gizmo;
 pub(crate) mod history;
+mod in_words;
 mod kept;
 mod menus;
 mod navigation;
@@ -668,11 +670,14 @@ impl UvEditor {
         let (rect, panel) = self.split_for_history(full);
         let response = if let Some(panel) = panel {
             self.show_history(ui, panel, doc);
+            focus::quiet(&whole);
             ui.interact(rect, ui.id().with("uv_editor"), Sense::click_and_drag())
         } else {
             whole
         };
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(UV_EDITOR_LABEL)));
+        crate::focus::tell_canvas(&response, tr(UV_EDITOR_LABEL), || {
+            self.in_words(doc, cx.mode)
+        });
         self.rect = Some(rect);
         self.notes = [None, None];
         self.plain = cx.mode == Mode::Paint;

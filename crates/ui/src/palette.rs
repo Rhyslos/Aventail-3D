@@ -6,7 +6,7 @@
 //! which phase brings them, so the layout is complete from the start.
 
 use crate::commands::CommandId;
-use crate::focus::WithKeys;
+use crate::focus::{self, WhyNot, WithKeys};
 use crate::icons::{self, Icon};
 use crate::selecting::SelectTool;
 use crate::text::tr;
@@ -150,9 +150,12 @@ impl Mode {
 pub enum ButtonState {
     /// Not available yet: drawn faint, cannot be clicked.
     Unavailable,
-    /// Available, not active.
+    /// Available: a button that does something.
     Normal,
-    /// The active tool or mode.
+    /// A switch, or one of several tools or modes, that isn't on now. Looks
+    /// as [`Self::Normal`]; screen readers are told that it is off.
+    Off,
+    /// The active tool or mode, or a switch that is on.
     Active,
 }
 
@@ -185,7 +188,16 @@ pub fn tinted_button(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(BUTTON_SIZE), sense);
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, label));
+    response.widget_info(|| match state {
+        ButtonState::Active | ButtonState::Off => {
+            let on = state == ButtonState::Active;
+            WidgetInfo::selected(WidgetType::Button, enabled, on, label)
+        }
+        _ => WidgetInfo::labeled(WidgetType::Button, enabled, label),
+    });
+    if !enabled {
+        focus::tell_why(ui.ctx(), response.id, note);
+    }
     if ui.is_rect_visible(rect) {
         let visuals = ui.visuals();
         let painter = ui.painter();
@@ -200,8 +212,10 @@ pub fn tinted_button(
         }
         let color = match state {
             ButtonState::Active => Color32::WHITE,
-            ButtonState::Normal if response.hovered() => crate::theme::TEXT_STRONG,
-            ButtonState::Normal => tint,
+            ButtonState::Normal | ButtonState::Off if response.hovered() => {
+                crate::theme::TEXT_STRONG
+            }
+            ButtonState::Normal | ButtonState::Off => tint,
             ButtonState::Unavailable => dimmed(tint),
         };
         let icon_rect = egui::Rect::from_center_size(rect.center(), Vec2::splat(ICON_SIZE));
@@ -437,6 +451,7 @@ fn select_tool_menu(ui: &mut Ui, current: SelectTool, in_use: bool) -> Option<Se
     let (rect, response) = ui.allocate_exact_size(vec2(14.0, BUTTON_SIZE), Sense::click());
     response
         .widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr(SELECT_TOOL_MENU_LABEL)));
+    focus::tell_menu(&response);
     if response.hovered() {
         ui.painter()
             .rect_filled(rect, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
@@ -634,8 +649,18 @@ pub fn command_palette(
                     | PaletteCommand::Script(_)
                     | PaletteCommand::Unpin(_) => (true, command.arrives.to_string()),
                 };
+                let one_of_several = matches!(
+                    action,
+                    PaletteCommand::NextSelectTool
+                        | PaletteCommand::Tool(_)
+                        | PaletteCommand::ToggleSnapping
+                        | PaletteCommand::ToggleTextureLock
+                        | PaletteCommand::ToggleSymmetry
+                );
                 let button_state = if active {
                     ButtonState::Active
+                } else if available && one_of_several {
+                    ButtonState::Off
                 } else if available {
                     ButtonState::Normal
                 } else {
@@ -683,7 +708,16 @@ pub fn command_palette(
                         tr("Now: the gizmo follows the object's own axes.\nClick or press L for the world's axes."),
                     ),
                 };
-                if icon_button(ui, Icon::World, tr(AXES_LABEL), axes_note, axes_state).clicked() {
+                let axes = icon_button(ui, Icon::World, tr(AXES_LABEL), axes_note, axes_state);
+                // (No switch that is on or off: which of the two it is.)
+                focus::tell_which(
+                    &axes,
+                    match state.axes {
+                        Axes::World => tr("the world's axes"),
+                        Axes::Object => tr("the object's own axes"),
+                    },
+                );
+                if axes.clicked() {
                     clicked = Some(PaletteCommand::ToggleAxes);
                 }
             }
@@ -749,6 +783,7 @@ fn symmetry_menu(
 ) -> SymmetryClick {
     let (rect, response) = ui.allocate_exact_size(vec2(14.0, BUTTON_SIZE), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr(SYMMETRY_MENU_LABEL)));
+    focus::tell_menu(&response);
     if response.hovered() {
         ui.painter()
             .rect_filled(rect, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
@@ -819,7 +854,7 @@ pub(crate) fn symmetry_settings(
             "Make the mirrored half part of the shape for real, as Blender's Apply: the mirror \
              is gone, both halves stay, and each half can be changed on its own from then on",
         ))
-        .on_disabled_hover_text(tr("Turn symmetry on first: there's no mirror to apply"))
+        .greyed_because(tr("Turn symmetry on first: there's no mirror to apply"))
         .clicked();
     ui.add_space(4.0);
     ui.label(tr("Mirror across"));
@@ -973,7 +1008,7 @@ pub fn mode_palette(ui: &mut Ui, current: Mode, options: &mut ViewOptions) -> Op
             let state = if mode == shown {
                 ButtonState::Active
             } else {
-                ButtonState::Normal
+                ButtonState::Off
             };
             let label = crate::trf!("{} mode", mode.name());
             // Mode icons are always soft white, even Model's cube.
@@ -995,7 +1030,7 @@ pub fn mode_palette(ui: &mut Ui, current: Mode, options: &mut ViewOptions) -> Op
                     )
                 } else {
                     (
-                        ButtonState::Normal,
+                        ButtonState::Off,
                         tr(
                             "Edit pivot: move and turn the selected objects' pivots (the point \
                          they turn and scale around), not their shapes",
@@ -1031,7 +1066,7 @@ pub fn mode_palette(ui: &mut Ui, current: Mode, options: &mut ViewOptions) -> Op
         let visible = if options.select_visible_only {
             ButtonState::Active
         } else {
-            ButtonState::Normal
+            ButtonState::Off
         };
         let note = crate::trf!(
             "{}\nNow: {}.",
@@ -1064,6 +1099,7 @@ pub fn mode_palette(ui: &mut Ui, current: Mode, options: &mut ViewOptions) -> Op
             detail.next().explanation().to_lowercase()
         );
         let response = icon_button(ui, Icon::GridDetail, tr(GRID_DETAIL_LABEL), &note, state);
+        focus::tell_which(&response, detail.explanation());
         if response.clicked() {
             options.grid_detail = detail.next();
         }

@@ -2,6 +2,7 @@
 //! on it.
 
 use super::*;
+use crate::focus::When;
 
 impl SettingsWindow {
     /// One setting: its dot, its name with what it says under it, and its
@@ -166,7 +167,11 @@ impl SettingsWindow {
         both.context_menu(|ui| {
             if !project
                 && ui
-                    .add_enabled(changed, egui::Button::new(tr(BACK)))
+                    .add_when(
+                        changed,
+                        tr("It is standard already"),
+                        egui::Button::new(tr(BACK)),
+                    )
                     .clicked()
             {
                 shown.settings.put_back(id);

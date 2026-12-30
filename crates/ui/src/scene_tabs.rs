@@ -33,7 +33,7 @@ mod sleep;
 mod sleep_tests;
 pub(crate) mod strip;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use sleep::SleepReason;
 pub(crate) use strip::TabStrip;

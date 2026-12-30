@@ -6,6 +6,7 @@
 use super::curve_rows::Rows;
 use super::wrap_rows::{PointTexts, points_row};
 use super::{FIELD_WIDTH, label, stepper};
+use crate::focus::When;
 use crate::text::tr;
 use crate::units::Units;
 use egui::Ui;
@@ -111,15 +112,19 @@ pub(super) fn displace_rows(
              surface. 0 gives a sharp edge. Every point is pushed fully when none are chosen.",
         ),
     );
-    ui.add_enabled_ui(!settings.points.is_empty(), |ui| {
-        rows.take(stepper::length(
-            ui,
-            &mut settings.options.falloff,
-            (0.0, DisplaceOptions::MAX_FALLOFF),
-            units,
-            tr("Falloff"),
-        ));
-    });
+    ui.show_when(
+        !settings.points.is_empty(),
+        tr("Choose the points it moves first: with all of them there is no edge to fade at"),
+        |ui| {
+            rows.take(stepper::length(
+                ui,
+                &mut settings.options.falloff,
+                (0.0, DisplaceOptions::MAX_FALLOFF),
+                units,
+                tr("Falloff"),
+            ));
+        },
+    );
     ui.end_row();
 }
 

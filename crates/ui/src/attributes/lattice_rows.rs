@@ -6,6 +6,7 @@
 
 use super::curve_rows::Rows;
 use super::{AttributesPanel, label, label_width, section, stepper};
+use crate::focus::When;
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
@@ -85,7 +86,11 @@ impl AttributesPanel {
         if let Some(choice) = picked {
             out.push(edit(id, LatticeEdit::Interpolation(choice)));
         }
-        let reset = ui.add_enabled(!lattice.is_at_rest(), egui::Button::new(tr("Reset points")));
+        let reset = ui.add_when(
+            !lattice.is_at_rest(),
+            tr("No point of the cage has been moved"),
+            egui::Button::new(tr("Reset points")),
+        );
         if reset
             .on_hover_text(tr(
                 "Put every point back where it started, so the cage bends nothing",

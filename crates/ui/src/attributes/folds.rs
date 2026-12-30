@@ -28,9 +28,12 @@ pub(crate) fn fold(
         ui.allocate_exact_size(vec2(ui.available_width(), HEADER), Sense::click());
     let shown = state.is_open();
     let title = tr(title);
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, shown, title)
-    });
+    response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::CollapsingHeader, true, title));
+    crate::focus::tell_open(&response, shown);
+    if !aside.is_empty() {
+        crate::focus::tell_about(&response, aside);
+    }
     let painter = ui.painter();
     painter.hline(
         rect.x_range(),

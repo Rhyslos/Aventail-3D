@@ -18,6 +18,7 @@ use crate::focus::WithKeys;
 use crate::icons::{self, Icon};
 use crate::text::tr;
 use crate::theme;
+use egui::accesskit::Role;
 use egui::{
     Align, FontId, Frame, Layout, Margin, Popup, PopupCloseBehavior, Rect, RectAlign, Sense,
     Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2,
@@ -122,8 +123,10 @@ pub(super) fn show(ui: &mut Ui, body: Rect, panel: &mut ViewportPanel) -> Rect {
     );
     // Its ground takes presses, so that none between its buttons reaches
     // the view under it.
-    let response = ui.allocate_rect(group, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(VIEW_CONTROLS_LABEL)));
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(group).id_salt("controls"));
+    let ui = &mut ui;
+    crate::focus::part(ui, Role::Toolbar, tr(VIEW_CONTROLS_LABEL));
+    crate::focus::quiet(&ui.allocate_rect(group, Sense::click()));
     group_frame(ui.painter(), group);
     // ☰: the view's menus.
     let mut x = group.left() + PAD;
@@ -160,7 +163,12 @@ pub(super) fn show(ui: &mut Ui, body: Rect, panel: &mut ViewportPanel) -> Rect {
     ];
     for i in 0..3 {
         let rect = Rect::from_min_size(pos2(x, group.top() + PAD), vec2(widths[i], BUTTON));
-        let response = button(ui, rect, ids[i], names[i]);
+        // (Show says what it is; the others show what is chosen.)
+        let name = match i {
+            2 => names[i].to_string(),
+            _ => crate::focus::shown_name(&words[i], names[i]),
+        };
+        let response = button(ui, rect, ids[i], &name);
         let text = ui
             .painter()
             .layout_no_wrap(words[i].clone(), font.clone(), theme::TEXT);

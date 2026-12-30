@@ -1298,7 +1298,7 @@ fn draw_keyboard(
             } else {
                 egui::Sense::hover()
             };
-            let response = ui.interact(rect, ui.id().with(("key", index)), sense);
+            let mut response = ui.interact(rect, ui.id().with(("key", index)), sense);
             response.widget_info(|| {
                 egui::WidgetInfo::labeled(
                     egui::WidgetType::Button,
@@ -1306,6 +1306,15 @@ fn draw_keyboard(
                     crate::trf!("Key {}", label),
                 )
             });
+            // (Two keys can have one word: Shift, Ctrl, Enter.)
+            let twins = caps.iter().filter(|c| cap_label(c, &ctx) == label).count();
+            if twins > 1 {
+                let side = match rect.center().x < area.center().x {
+                    true => tr("on the left"),
+                    false => tr("on the right"),
+                };
+                response = focus::call(response, crate::trf!("Key {}, {}", label, side));
+            }
             if response.hovered() {
                 hovered = cap.id;
                 is_hovered = cap.id.is_some();
@@ -1654,7 +1663,7 @@ mod tests {
     #[test]
     fn a_modifier_shows_what_holding_it_does_and_what_it_is_held_with() {
         let mut harness = open_window();
-        key(&harness, "Shift").click();
+        key(&harness, "Shift, on the left").click();
         harness.run();
         assert!(harness.query_by_label("Ten times finer").is_some());
         assert!(harness.query_by_label("Held with").is_some());

@@ -7,6 +7,7 @@
 
 use super::Workbench;
 use super::joining::counted;
+use crate::focus::When;
 use crate::text::tr;
 use egui::Ui;
 use scene::{Command, EditId, FaceId, LayerChange, ObjectId, Operation};
@@ -178,8 +179,9 @@ impl Workbench {
             .as_ref()
             .is_some_and(|r| !r.steps.is_empty());
         if ui
-            .add_enabled(
+            .add_when(
                 has_report,
+                tr("Auto-unwrap hasn't run yet"),
                 egui::Button::new(tr("Show the last auto-unwrap")),
             )
             .clicked()
@@ -570,8 +572,9 @@ impl Workbench {
                         let mut shown = on;
                         ui.horizontal(|ui| {
                             let response = ui
-                                .add_enabled(
+                                .add_when(
                                     !done.edits.is_empty(),
+                                    tr("This step changed nothing"),
                                     egui::Checkbox::new(&mut shown, tr(done.step.label())),
                                 )
                                 .on_hover_text(tr(done.step.help()));

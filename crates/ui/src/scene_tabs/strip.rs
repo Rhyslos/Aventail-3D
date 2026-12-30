@@ -184,6 +184,10 @@ fn tabs(
         let active = place == strip.active;
         let shrunk = rect.width() + 0.5 < wanted[place].clamp(TAB_MIN, TAB_MAX);
         let events = one_tab(ui, tab, *rect, (active, shrunk), font);
+        let id = egui::Id::new("scene_tab").with(tab.id);
+        if let Some(drawn) = ui.ctx().read_response(id) {
+            crate::focus::tell_tab(&drawn, place, labels.len(), active);
+        }
         for event in events {
             match event {
                 Drag::Event(event) => strip.events.push(event),
@@ -238,7 +242,7 @@ fn one_tab(
 ) -> Vec<Drag> {
     let id = egui::Id::new("scene_tab").with(tab.id);
     let response = ui.interact(rect, id, Sense::click_and_drag());
-    response.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, active, &tab.name));
+    response.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, active, tab.said()));
     let accent = theme::accent(ui.ctx()).colors();
     let hovered = response.hovered() || response.dragged();
     let fill = if active {
@@ -263,8 +267,7 @@ fn one_tab(
         painter.circle_filled(centre, DOT, accent.fill);
         let dot = Rect::from_center_size(centre, vec2(DOT_ROOM, DOT_ROOM));
         ui.interact(dot, id.with("unsaved"), Sense::hover())
-            .on_hover_text(tr("Unsaved changes"))
-            .widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, tr("Unsaved changes")));
+            .on_hover_text(tr("Unsaved changes"));
     }
     left += DOT_ROOM;
     if let Some(asleep) = &tab.asleep {
@@ -276,8 +279,7 @@ fn one_tab(
         painter.add(moon(centre, MOON, theme::TEXT_WEAK));
         let room = Rect::from_center_size(centre, vec2(MOON_ROOM, MOON_ROOM.max(DOT_ROOM)));
         ui.interact(room, id.with("asleep"), Sense::hover())
-            .on_hover_text(asleep.explanation(tab.unsaved))
-            .widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, tr(ASLEEP)));
+            .on_hover_text(asleep.explanation(tab.unsaved));
         left += MOON_ROOM;
     }
     // × shows on every tab with room for its whole name; on shrunk tabs,
@@ -370,8 +372,20 @@ fn one_tab(
     done
 }
 
-/// The accessible name (and kittest label) of a sleeping tab's moon.
-pub(crate) const ASLEEP: &str = crate::text!("Asleep");
+impl TabLabel {
+    /// What a tab is called for a screen reader: its name, and what the dot
+    /// and the moon before it say.
+    pub(crate) fn said(&self) -> String {
+        let mut said = self.name.clone();
+        if self.unsaved {
+            said = crate::trf!("{}, unsaved", said);
+        }
+        if self.asleep.is_some() {
+            said = crate::trf!("{}, asleep", said);
+        }
+        said
+    }
+}
 
 /// A crescent moon at `centre`, `radius` round, lit on its left: the
 /// space between the circle's left half and a narrow ellipse sharing its

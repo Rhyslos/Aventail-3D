@@ -9,6 +9,7 @@
 use super::exporting::{ExportRequest, KitRequest};
 use super::{Workbench, WorkbenchAction};
 use crate::dialog;
+use crate::focus::When;
 use crate::text::tr;
 use crate::theme;
 use egui::{Key, Modifiers, RichText};
@@ -339,6 +340,7 @@ impl Workbench {
         };
         let home = home();
         let check = checked(&entry.purpose, &entry.text, home.as_deref());
+        let why = check.as_ref().err().map_or("", String::as_str);
         let mut go = false;
         let mut cancel = false;
         let title = entry.purpose.title();
@@ -397,7 +399,7 @@ impl Workbench {
                 d.footer(None, |ui| {
                     let ready = check.is_ok();
                     if ui
-                        .add_enabled_ui(ready, |ui| dialog::main_button(ui, button))
+                        .show_when(ready, why, |ui| dialog::main_button(ui, button))
                         .inner
                         .clicked()
                     {

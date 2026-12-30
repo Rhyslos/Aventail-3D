@@ -98,7 +98,7 @@ fn the_select_menu_and_the_uv_menu_have_it_too() {
     harness.run();
     harness
         .get_all_by_label_contains(UV_PIECES_MENU)
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::MenuItem)
         .unwrap()
         .hover();
     harness.run_steps(8);

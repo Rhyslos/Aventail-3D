@@ -6,6 +6,7 @@
 use super::brush_rows::{PICTURE_SCALES, PLACE_LABEL, PictureFor, THROUGH_LABEL};
 use super::folds::fold;
 use super::{AttributesPanel, label, stepper};
+use crate::focus::When;
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
@@ -77,7 +78,7 @@ impl AttributesPanel {
             ui.label(RichText::new(name).color(theme::TEXT_WEAK));
         });
         // They place the picture: with none there is nothing to place.
-        ui.add_enabled_ui(some, |ui| {
+        ui.show_when(some, tr("Choose a picture first"), |ui| {
             let placing = &mut self.projection.placing;
             ui.toggle_value(placing, tr(PLACE_LABEL)).on_hover_text(tr(
                 "Take out the picture's handles: drag it to move it, a corner to size it, the \
