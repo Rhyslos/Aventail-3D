@@ -266,6 +266,8 @@ impl Workbench {
             // Put away: the keyboard goes back to where it was.
             if let Some(before) = self.scripts.console.before.take() {
                 ui.memory_mut(|m| m.request_focus(before));
+            } else if self.dock.find_tab(&Panel::Scripts).is_none() {
+                crate::focus::let_go(ui.ctx());
             }
         }
         self.script_command_keys(ui);
@@ -338,7 +340,7 @@ impl Workbench {
         let any =
             !self.scripts.registry.scripts.is_empty() || !self.scripts.project.entries.is_empty();
         ui.show_when(any, tr("There are no scripts to export yet"), |ui| {
-            ui.menu_button(tr("Export a script"), |ui| {
+            crate::focus::menu_button(ui, tr("Export a script"), |ui| {
                 self.export_script_entries(ui, actions);
             })
             .response
@@ -390,7 +392,7 @@ impl Workbench {
     /// editor (decision 0309).
     fn examples_menu(&mut self, ui: &mut Ui) {
         ui.show_when(self.scripts.library.is_some(), tr("Your scripts folder can't be used"), |ui| {
-            ui.menu_button(tr(EXAMPLES_ENTRY), |ui| self.example_entries(ui))
+            crate::focus::menu_button(ui, tr(EXAMPLES_ENTRY), |ui| self.example_entries(ui))
             .response
             .on_hover_text(tr(
                 "Scripts to learn from and change: each is added to your library and opened in the editor. The manual's Scripting page explains each one.",

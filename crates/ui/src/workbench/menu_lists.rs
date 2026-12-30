@@ -8,6 +8,7 @@
 //! choice made beside it, is found here by its list.
 
 use super::{Workbench, WorkbenchAction};
+use crate::focus::InSight;
 use crate::objects::DocRequest;
 use crate::text::tr;
 use egui::Ui;
@@ -430,7 +431,7 @@ impl Workbench {
                     egui::ScrollArea::vertical()
                         .max_height(height)
                         .auto_shrink([false, true])
-                        .show(ui, |ui| {
+                        .show_in_sight(ui, |ui| {
                             let inner = ui.scope_builder(
                                 egui::UiBuilder::new()
                                     .closable()

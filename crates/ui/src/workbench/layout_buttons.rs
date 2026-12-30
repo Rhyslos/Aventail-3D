@@ -98,16 +98,18 @@ pub(super) fn layout_buttons(
     crate::focus::part(ui, egui::accesskit::Role::Toolbar, tr(LAYOUTS_LABEL));
     let mut picked = None;
     let mut left = bar.left() + BAR_MARGIN;
-    for (entry, width) in entries.iter().zip(widths) {
-        let rect = Rect::from_min_size(
-            egui::pos2(left, bar.top() + BAR_MARGIN),
-            vec2(width, BUTTON_HEIGHT),
-        );
-        left += width + GAP;
-        if let Some(choice) = button(ui, rect, entry, current, names.then_some(&font)) {
-            picked = Some(choice);
+    crate::focus::one_stop(ui, "layouts", |ui| {
+        for (entry, width) in entries.iter().zip(widths) {
+            let rect = Rect::from_min_size(
+                egui::pos2(left, bar.top() + BAR_MARGIN),
+                vec2(width, BUTTON_HEIGHT),
+            );
+            left += width + GAP;
+            if let Some(choice) = button(ui, rect, entry, current, names.then_some(&font)) {
+                picked = Some(choice);
+            }
         }
-    }
+    });
     picked
 }
 

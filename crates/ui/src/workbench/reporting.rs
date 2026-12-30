@@ -5,6 +5,7 @@
 //! the page where problems are written down. Nothing is sent by itself.
 
 use super::Workbench;
+use crate::focus::InSight;
 use crate::text::tr;
 use egui::Id;
 use std::collections::VecDeque;
@@ -111,14 +112,13 @@ impl Workbench {
                     let height = (ui.ctx().content_rect().height() * 0.4).clamp(60.0, 260.0);
                     egui::ScrollArea::vertical()
                         .max_height(height)
-                        .show(ui, |ui| {
+                        .show_in_sight(ui, |ui| {
                             ui.add(
                                 egui::TextEdit::multiline(&mut text)
                                     .id(Id::new("what a report tells"))
                                     .desired_width(f32::INFINITY),
                             )
                             .labelled_by(name.id);
-                            crate::focus::show_focused(ui);
                         });
                     crate::dialog::help(
                         ui,

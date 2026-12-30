@@ -13,6 +13,7 @@ use super::Workbench;
 use super::joining::counted;
 use crate::background::Answer;
 use crate::dialog::{self, Dialog};
+use crate::focus::InSight;
 use crate::palette::Mode;
 use crate::text::tr;
 use crate::theme;
@@ -694,7 +695,7 @@ impl Workbench {
                 ui.add_space(4.0);
                 egui::ScrollArea::vertical()
                     .max_height(420.0)
-                    .show(ui, |ui| {
+                    .show_in_sight(ui, |ui| {
                         egui::Grid::new("bake_problems")
                             .num_columns(3)
                             .spacing([10.0, 6.0])

@@ -133,17 +133,6 @@ fn press(harness: &mut H, name: &str) {
     key(harness, Key::Enter);
 }
 
-/// The frames that show where the keyboard is, now on screen.
-fn frames(harness: &H) -> usize {
-    let color = crate::theme::accent(&harness.ctx).colors().light;
-    let framed = |shape: &egui::Shape| {
-        matches!(shape, egui::Shape::Rect(r)
-            if r.stroke.color == color && r.stroke.width == 1.5 && r.fill.a() == 0)
-    };
-    let shapes = &harness.output().shapes;
-    shapes.iter().filter(|s| framed(&s.shape)).count()
-}
-
 #[test]
 fn a_window_takes_the_keyboard_keeps_it_and_gives_it_back() {
     let mut harness = app();
@@ -190,11 +179,11 @@ fn enter_is_the_main_button_but_on_another_it_is_that_ones() {
 fn what_gets_the_keyboard_is_framed_and_scrolled_to() {
     let mut harness = app();
     press(&mut harness, "Open");
-    assert_eq!(frames(&harness), 1, "round the title");
+    assert_eq!(frames(&harness).len(), 1, "round the title");
     for _ in 0..24 {
         key(&mut harness, Key::Tab);
         harness.run_steps(20);
-        assert_eq!(frames(&harness), 1, "{}", on(&harness));
+        assert_eq!(frames(&harness).len(), 1, "{}", on(&harness));
     }
     assert_eq!(on(&harness), "Row 20");
     let row = harness.get_by_label("Row 20").rect();
@@ -233,7 +222,7 @@ fn with_the_mouse_nothing_is_framed_and_enter_still_presses_the_main_button() {
     harness.get_by_label("Open").click();
     harness.run_steps(4);
     assert!(harness.state().window);
-    assert_eq!(frames(&harness), 0);
+    assert_eq!(frames(&harness).len(), 0);
     // Typing in a field chosen with the mouse frames nothing either.
     let field = harness
         .get_all_by_role(Role::TextInput)
@@ -248,7 +237,7 @@ fn with_the_mouse_nothing_is_framed_and_enter_still_presses_the_main_button() {
     harness.key_press(Key::A);
     harness.run_steps(2);
     assert_eq!(harness.state().text, "a");
-    assert_eq!(frames(&harness), 0);
+    assert_eq!(frames(&harness).len(), 0);
     key(&mut harness, Key::Enter);
     assert!(harness.state().done.is_empty(), "only the typing ended");
     key(&mut harness, Key::Enter);
@@ -313,7 +302,10 @@ fn a_pop_up_opened_with_the_mouse_leaves_the_keyboard_alone() {
     harness.get_by_label("Colours").click();
     harness.run_steps(4);
     assert!(harness.state().pop_up);
-    assert_eq!((on(&harness).as_str(), frames(&harness)), ("nothing", 0));
+    assert_eq!(
+        (on(&harness).as_str(), frames(&harness).len()),
+        ("nothing", 0)
+    );
 }
 
 fn event(key: Key, pressed: bool) -> Event {
@@ -379,10 +371,10 @@ fn what_follows_a_key_that_opens_something_waits_a_frame() {
     }
 }
 
-#[test]
-fn every_pop_up_of_the_app_is_one_for_keys() {
+/// Calls `look` with the name and the text of every file of this crate that
+/// isn't a test.
+pub(super) fn each_source(mut look: impl FnMut(&str, &str)) {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut left = Vec::new();
     let mut folders = vec![folder];
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).unwrap() {
@@ -392,25 +384,37 @@ fn every_pop_up_of_the_app_is_one_for_keys() {
                 continue;
             }
             let name = path.display().to_string();
-            if !name.ends_with(".rs") || name.contains("tests") {
-                continue;
-            }
-            let text = std::fs::read_to_string(&path).unwrap();
-            for start in [
-                "Popup::menu(",
-                "Popup::from_toggle",
-                "Popup::from_response(",
-            ] {
-                for (at, _) in text.match_indices(start) {
-                    let rest = &text[at..];
-                    let plain = rest.find(".show(").unwrap_or(usize::MAX);
-                    let ours = rest.find(".show_with_keys(").unwrap_or(usize::MAX);
-                    if ours >= plain {
-                        left.push(name.clone());
-                    }
-                }
+            if name.ends_with(".rs") && !name.contains("tests") {
+                look(&name, &std::fs::read_to_string(&path).unwrap());
             }
         }
     }
+}
+
+#[test]
+fn every_pop_up_of_the_app_is_one_for_keys() {
+    let mut left = Vec::new();
+    each_source(|name, text| {
+        for start in [
+            "Popup::menu(",
+            "Popup::from_toggle",
+            "Popup::from_response(",
+        ] {
+            for (at, _) in text.match_indices(start) {
+                let rest = &text[at..];
+                let plain = rest.find(".show(").unwrap_or(usize::MAX);
+                let ours = rest.find(".show_with_keys(").unwrap_or(usize::MAX);
+                if ours >= plain {
+                    left.push(name.to_string());
+                }
+            }
+        }
+    });
+    each_source(|name, text| {
+        // (`focus::menu_button` is what makes them.)
+        if text.contains("ui.menu_button(") && !name.ends_with("focus.rs") {
+            left.push(name.to_string());
+        }
+    });
     assert!(left.is_empty(), "shown without its keys: {left:?}");
 }

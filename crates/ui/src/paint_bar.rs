@@ -13,7 +13,7 @@
 //! change, click to type), and the switches as small icons.
 
 use crate::attributes::{AttributesPanel, BrushSettings, MirrorAxis, PaintTool, SizeSpace};
-use crate::focus::WithKeys;
+use crate::focus::{InSight, WithKeys};
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
@@ -149,22 +149,24 @@ pub(crate) fn floating(
             let room = (tall - GROUP_HEIGHT - 3.0 * GAP).max(GROUP_HEIGHT);
             let mut all = |ui: &mut Ui| {
                 ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(GAP, GAP);
-                    for (at, row) in rows.iter().enumerate() {
-                        ui.horizontal(|ui| {
-                            for k in row {
-                                let drawn = group(ui, |ui| draw(ui, groups[*k]));
-                                if (drawn - widths[*k]).abs() > 0.5 {
-                                    let id = kept(groups[*k]);
-                                    ui.ctx().data_mut(|d| d.insert_temp(id, drawn));
-                                    ui.ctx().request_discard("the brush bar's rows");
+                    crate::focus::one_stop(ui, "bar", |ui| {
+                        ui.spacing_mut().item_spacing = vec2(GAP, GAP);
+                        for (at, row) in rows.iter().enumerate() {
+                            ui.horizontal(|ui| {
+                                for k in row {
+                                    let drawn = group(ui, |ui| draw(ui, groups[*k]));
+                                    if (drawn - widths[*k]).abs() > 0.5 {
+                                        let id = kept(groups[*k]);
+                                        ui.ctx().data_mut(|d| d.insert_temp(id, drawn));
+                                        ui.ctx().request_discard("the brush bar's rows");
+                                    }
                                 }
-                            }
-                            if folds && at == last && the_rest(ui, open) {
-                                ui.ctx().data_mut(|d| d.insert_temp(open_id, !open));
-                            }
-                        });
-                    }
+                                if folds && at == last && the_rest(ui, open) {
+                                    ui.ctx().data_mut(|d| d.insert_temp(open_id, !open));
+                                }
+                            });
+                        }
+                    });
                 })
                 .response
             };
@@ -172,7 +174,7 @@ pub(crate) fn floating(
                 true => {
                     egui::ScrollArea::vertical()
                         .max_height(room)
-                        .show(ui, |ui| all(ui))
+                        .show_in_sight(ui, |ui| all(ui))
                         .inner
                 }
                 false => all(ui),
@@ -368,7 +370,7 @@ fn brush_list(
             egui::ScrollArea::vertical()
                 // (Room for all that come with the app.)
                 .max_height(560.0)
-                .show(ui, |ui| {
+                .show_in_sight(ui, |ui| {
                     for preset in presets {
                         let on = preset.matches(settings);
                         let row = ui.add(
@@ -567,6 +569,10 @@ pub(crate) fn fill_field(
                 // The old number selected, as in every other field.
                 .take_keyboard(begins),
         );
+        // Afterwards the keyboard is on the bar again.
+        if let Some(bar) = ui.ctx().data(|d| d.get_temp(id.with("bar"))) {
+            crate::focus::then_to(ui.ctx(), response.id, bar);
+        }
         if response.changed() {
             *value = (typed / shown.scale).clamp(low, high);
         }
@@ -580,6 +586,8 @@ pub(crate) fn fill_field(
     }
     let (rect, mut response) =
         ui.allocate_exact_size(vec2(FIELD_WIDTH, FIELD_HEIGHT), Sense::click_and_drag());
+    let bar = response.id;
+    ui.ctx().data_mut(|d| d.insert_temp(id.with("bar"), bar));
     let span = (high - low).max(1e-6);
     let share = |v: f32| {
         let t = ((v - low) / span).clamp(0.0, 1.0);

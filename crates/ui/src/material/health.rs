@@ -120,6 +120,7 @@ impl MaterialEditor {
                         .size(12.0),
                 );
                 ui.horizontal_wrapped(|ui| {
+                    crate::focus::together(ui);
                     for remedy in &warning.remedies {
                         if ui.button(&remedy.words).clicked() {
                             picked = Some(remedy.clone());

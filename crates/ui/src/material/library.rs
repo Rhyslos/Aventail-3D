@@ -19,7 +19,7 @@
 
 use super::MaterialEditor;
 use super::library_pictures::CardPictures;
-use crate::focus::{self, WhyNot};
+use crate::focus::{self, InSight, WhyNot};
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, RichText, Sense, Ui, vec2};
@@ -405,23 +405,24 @@ impl MaterialEditor {
                 ui.label(RichText::new(place.name()).color(theme::TEXT_WEAK).small());
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                    for item in here {
-                        let picture = self.card_picture(ui.ctx(), document, &item.id);
-                        let chosen = self.browser.chosen.contains(&item.id);
-                        let response = library_card(ui, item, chosen, picture);
-                        if response.double_clicked() {
-                            asked.push(Asked::Open(item.id.clone()));
-                        } else if response.clicked() {
-                            let modifiers = ui.input(|i| i.modifiers);
-                            asked.push(Asked::Click(item.id.clone(), modifiers));
+                    focus::one_stop(ui, "cards", |ui| {
+                        for item in here {
+                            let picture = self.card_picture(ui.ctx(), document, &item.id);
+                            let chosen = self.browser.chosen.contains(&item.id);
+                            let response = library_card(ui, item, chosen, picture);
+                            if response.double_clicked() {
+                                asked.push(Asked::Open(item.id.clone()));
+                            } else if response.clicked() {
+                                let modifiers = ui.input(|i| i.modifiers);
+                                asked.push(Asked::Click(item.id.clone(), modifiers));
+                            }
                         }
-                    }
+                    });
                 });
             }
-            focus::show_focused(ui);
         };
         if own_scroll {
-            scroll.show(ui, cards);
+            scroll.show_in_sight(ui, cards);
         } else {
             cards(ui);
         }
@@ -530,6 +531,7 @@ impl MaterialEditor {
         }
         let mut flip = None;
         ui.horizontal_wrapped(|ui| {
+            focus::together(ui);
             ui.label(RichText::new(tr("Tags:")).color(theme::TEXT_WEAK).small());
             for tag in &tags {
                 let on = self.browser.tags.contains(tag);
@@ -572,6 +574,7 @@ impl MaterialEditor {
         }
         let fixed = item.id.place() == Place::Starters;
         ui.horizontal_wrapped(|ui| {
+            focus::together(ui);
             ui.label(RichText::new(tr("Tags:")).color(theme::TEXT_WEAK).small());
             if item.tags.is_empty() {
                 ui.label(

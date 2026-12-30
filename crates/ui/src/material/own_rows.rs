@@ -278,6 +278,7 @@ impl MaterialEditor {
                 tr("Ticked settings show on every box of it, so each can set them its own way."),
             );
             ui.horizontal_wrapped(|ui| {
+                crate::focus::together(ui);
                 for spec in &info.settings {
                     let at = own
                         .sliders

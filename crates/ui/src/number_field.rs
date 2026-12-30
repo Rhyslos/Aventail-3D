@@ -504,7 +504,9 @@ impl Widget for NumberField<'_> {
             .drag
             .custom_formatter(formatted(reading, ui))
             .custom_parser(|text| reading.parse(&ctx, text));
-        let response = held_field(&self.value, || drag.ui(ui));
+        let response = held_field(&self.value, || {
+            crate::focus::with_arrows(ui, |ui| drag.ui(ui))
+        });
         reading.report(ui, &response);
         response
     }
@@ -628,7 +630,9 @@ impl Widget for NumberSlider<'_> {
             .slider
             .custom_formatter(formatted(reading, ui))
             .custom_parser(|text| reading.parse(&ctx, text));
-        let response = held_field(&self.value, || slider.ui(ui));
+        let response = held_field(&self.value, || {
+            crate::focus::with_arrows(ui, |ui| slider.ui(ui))
+        });
         reading.report(ui, &response);
         response
     }

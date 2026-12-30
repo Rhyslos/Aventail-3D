@@ -217,6 +217,7 @@ impl MaterialEditor {
                     );
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
+                        crate::focus::together(ui);
                         ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
                         for starter in &STARTERS {
                             let texture = self.starter_texture(ui.ctx(), starter);

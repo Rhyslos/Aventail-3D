@@ -42,6 +42,9 @@ pub const HOVER: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
 /// apart: an empty box to tick, the choice taken. At least 3 to 1 against
 /// both (decision 0364).
 pub const OUTLINE: Color32 = Color32::from_rgb(0x78, 0x78, 0x78);
+/// The dark line inside the frame that shows where the keyboard is, so that
+/// it shows on a light or a coloured ground too.
+pub const KEYBOARD_DARK: Color32 = Color32::from_rgb(0x06, 0x06, 0x06);
 /// The tab in front, in a tab strip: the same as the panel below it, so
 /// the two read as one sheet.
 pub const ACTIVE_TAB: Color32 = PANEL;

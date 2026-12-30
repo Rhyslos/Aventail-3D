@@ -1156,8 +1156,10 @@ impl Workbench {
         if self.file.asking.is_none() && self.dissolve_question.is_none() {
             // Esc and Enter are the window's while one is open (decision
             // 0332).
-            let held =
-                crate::dialog::HeldForWindow::hold(ui.ctx(), self.window_takes_esc(ui.ctx()));
+            // So is the Esc that took the keyboard off a button or a field:
+            // it doesn't deselect too (F-107).
+            let theirs = self.window_takes_esc(ui.ctx()) || focus::left_by_escape(ui.ctx());
+            let held = crate::dialog::HeldForWindow::hold(ui.ctx(), theirs);
             // A window open (Settings, Keys, Export…) takes the keys too: the
             // tool menu and shape list don't open over it (decision 0126).
             let typing =
@@ -1221,15 +1223,17 @@ impl Workbench {
             egui::MenuBar::new()
                 .config(crate::dialog::menu_config())
                 .ui(ui, |ui| {
-                    if narrow {
-                        // Those that don't fit are behind ».
-                        let room = ui.available_width();
-                        crate::overflow::menus(ui, room, |ui| {
-                            self.menu_bar(ui, &mut actions, &mut requests, false);
-                        });
-                    } else {
-                        self.menu_bar(ui, &mut actions, &mut requests, true);
-                    }
+                    focus::one_stop(ui, "menus", |ui| {
+                        if narrow {
+                            // Those that don't fit are behind ».
+                            let room = ui.available_width();
+                            crate::overflow::menus(ui, room, |ui| {
+                                self.menu_bar(ui, &mut actions, &mut requests, false);
+                            });
+                        } else {
+                            self.menu_bar(ui, &mut actions, &mut requests, true);
+                        }
+                    });
                 });
         };
         if !low {
@@ -1269,8 +1273,10 @@ impl Workbench {
                 .exact_size(40.0)
                 .show(ui, |ui| {
                     focus::part(ui, Role::Toolbar, tr("Command palette"));
-                    if let Some(command) = command_palette(ui, &palette_state, &mut symmetry, units)
-                    {
+                    let command = focus::one_stop(ui, "commands", |ui| {
+                        command_palette(ui, &palette_state, &mut symmetry, units)
+                    });
+                    if let Some(command) = command {
                         requests.push(match command {
                             PaletteCommand::SetSelectTool(tool) => {
                                 self.set_tool(Tool::Select);
@@ -1379,7 +1385,9 @@ impl Workbench {
                     let pick = if plain {
                         None
                     } else {
-                        mode_palette(ui, self.mode, self.viewport.options_mut())
+                        focus::one_stop(ui, "modes", |ui| {
+                            mode_palette(ui, self.mode, self.viewport.options_mut())
+                        })
                     };
                     match pick {
                         // With a modelling tool in use, picking a mode puts it
@@ -1398,12 +1406,16 @@ impl Workbench {
                     // bottom when chosen in Settings (decision 0213).
                     if self.mode == Mode::Paint && self.viewport.options().paint_tools_left {
                         let mut hands = self.paint_hands();
-                        crate::paint_tools::column(ui, &mut self.attributes.brush, &mut hands);
+                        focus::one_stop(ui, "paint tools", |ui| {
+                            crate::paint_tools::column(ui, &mut self.attributes.brush, &mut hands);
+                        });
                         self.set_paint_hands(hands);
                     }
                     if self.mode == Mode::Sculpt && self.viewport.options().paint_tools_left {
                         let mut hands = self.sculpt_hands();
-                        crate::sculpt_tools::column(ui, &mut hands);
+                        focus::one_stop(ui, "sculpt tools", |ui| {
+                            crate::sculpt_tools::column(ui, &mut hands);
+                        });
                         self.set_sculpt_hands(hands);
                     }
                 });

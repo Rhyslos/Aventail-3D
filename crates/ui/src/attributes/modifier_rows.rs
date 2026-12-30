@@ -35,22 +35,25 @@ impl AttributesPanel {
         section(ui, tr("Modifiers"));
         let problems = scene.modifier_problems(id);
         ui.horizontal_wrapped(|ui| {
-            for (index, modifier) in modifiers.iter().enumerate() {
-                let mut text = RichText::new(modifier.kind.name());
-                if !modifier.on {
-                    text = text.color(theme::TEXT_WEAK).strikethrough();
-                } else if problems
-                    .iter()
-                    .any(|(i, why)| *i == index && !scene::has_nothing_to_do(why))
-                {
-                    text = text.color(theme::WARNING);
+            // (One stop for `Tab`, however many there are.)
+            crate::focus::one_stop(ui, "modifiers", |ui| {
+                for (index, modifier) in modifiers.iter().enumerate() {
+                    let mut text = RichText::new(modifier.kind.name());
+                    if !modifier.on {
+                        text = text.color(theme::TEXT_WEAK).strikethrough();
+                    } else if problems
+                        .iter()
+                        .any(|(i, why)| *i == index && !scene::has_nothing_to_do(why))
+                    {
+                        text = text.color(theme::WARNING);
+                    }
+                    let link = crate::focus::unbroken(ui, |ui| ui.link(text))
+                        .on_hover_text(tr("Show this modifier's settings"));
+                    if link.clicked() {
+                        self.picked_modifier = Some((id, modifier.id));
+                    }
                 }
-                let link = crate::focus::unbroken(ui, |ui| ui.link(text))
-                    .on_hover_text(tr("Show this modifier's settings"));
-                if link.clicked() {
-                    self.picked_modifier = Some((id, modifier.id));
-                }
-            }
+            });
         });
         ui.label(
             RichText::new(tr(

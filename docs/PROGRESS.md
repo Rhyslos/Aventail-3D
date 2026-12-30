@@ -452,7 +452,8 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 - [x] 4. Nothing lost, nothing hidden: a failed save can't be missed, how far long work is and that it ended, and a window that fits small screens ([decision 0368](decisions/0368-nothing-lost.md))
 - [x] 5. Every control says what it is: a name, a kind, a number and a state for screen readers, why something is greyed out, and what the canvases show ([decision 0369](decisions/0369-every-control-says-what-it-is.md))
 - [x] 6. Bars and panels that fit from 75 to 200%, in every window: nothing cut off, covered or out of reach ([decision 0370](decisions/0370-bars-that-fit.md))
-- [ ] 7 onward. The keyboard in the main window, seeing, reading, and settings for each
+- [x] 7. The keyboard in the main window: seen, kept in sight, never lost, and one stop for each row and list ([decision 0371](decisions/0371-the-keyboard-kept.md))
+- [ ] 8 onward. Getting into the panels with a key, seeing, reading, and settings for each
 
 **The settings overhaul** (the project lead, 2026-12-27): every setting other 3D programs have that applies here, in 16 rounds and 5 features after them ([plan](plans/settings-overhaul.md)). Built with the recommended choices, as he asked.
 
@@ -492,6 +493,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-30 | The accessibility review: **the keyboard is seen, kept and quicker in the main window** ([decision 0371](decisions/0371-the-keyboard-kept.md)) |
 | 2026-12-30 | The accessibility review and settings round 4: **bars and panels fit at every interface size** ([decision 0370](decisions/0370-bars-that-fit.md)) |
 | 2026-12-30 | The accessibility review: **every control says what it is** ([decision 0369](decisions/0369-every-control-says-what-it-is.md)) |
 | 2026-12-30 | The accessibility review: **a failed save can't be missed, and the window fits small screens** ([decision 0368](decisions/0368-nothing-lost.md)) |

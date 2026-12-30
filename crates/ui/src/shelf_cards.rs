@@ -3,6 +3,7 @@
 //! mockup draws them: a small square picture with the name under it, the
 //! chosen one outlined in the accent colour.
 
+use crate::focus::{self, InSight};
 use crate::paint_layers::{ShelfAsk, material_kind_name, smart_kind_hint, smart_kind_name};
 use crate::text::tr;
 use crate::theme;
@@ -87,16 +88,19 @@ pub(crate) fn row(ui: &mut Ui, id: &str, cards: impl FnOnce(&mut Ui)) {
 /// they need, where the shelf stands beside the view in a small window or is
 /// lower than a card (decision 0370). The shelf then scrolls down as a
 /// whole: a row of its own would keep every scroll to itself, so that the
-/// cards' lower halves could never be brought up.
+/// cards' lower halves could never be brought up. For `Tab` they are one
+/// stop, with the arrows between them.
 pub(crate) fn sideways(ui: &mut Ui, id: &str, cards: impl FnOnce(&mut Ui)) {
     let low = ui.available_height() < CARD.y;
     if low || stands(ui) {
-        ui.horizontal_wrapped(cards);
+        ui.horizontal_wrapped(|ui| focus::one_stop(ui, "cards", cards));
         return;
     }
     egui::ScrollArea::horizontal()
         .id_salt(id)
-        .show(ui, |ui| ui.horizontal(cards));
+        .show_in_sight(ui, |ui| {
+            ui.horizontal(|ui| focus::one_stop(ui, "cards", cards));
+        });
 }
 
 /// Whether the shelf stands beside the view rather than lying under it.

@@ -8,6 +8,7 @@
 //! The strip only draws and notes what was done ([`TabEvent`]); the
 //! [`super::SceneTabs`] carry it out after the frame.
 
+use crate::focus::InSight;
 use crate::text::tr;
 use crate::theme;
 use crate::viewport::TabPlacement;
@@ -141,17 +142,19 @@ pub(crate) fn show(ui: &mut Ui, strip: &mut TabStrip) {
     let sizes = widths(&wanted, room);
     let row = sizes.iter().sum::<f32>() + GAP * sizes.len().saturating_sub(1) as f32;
     ui.spacing_mut().item_spacing.x = GAP;
-    egui::ScrollArea::horizontal()
-        .id_salt("scene_tabs_row")
-        .max_width(row.min(room))
-        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = GAP;
-                tabs(ui, strip, (&sizes, &wanted), height, &font);
+    crate::focus::one_stop(ui, "projects", |ui| {
+        egui::ScrollArea::horizontal()
+            .id_salt("scene_tabs_row")
+            .max_width(row.min(room))
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show_in_sight(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = GAP;
+                    tabs(ui, strip, (&sizes, &wanted), height, &font);
+                });
             });
-        });
-    plus_button(ui, strip, height);
+        plus_button(ui, strip, height);
+    });
 }
 
 /// The tabs, left to right.

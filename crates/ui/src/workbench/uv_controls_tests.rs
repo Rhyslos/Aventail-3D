@@ -366,7 +366,7 @@ fn tab_during_a_brush_stroke_waits() {
         egui::vec2(20.0, 0.0),
     );
     press(&mut harness, Modifiers::NONE, Key::Tab);
-    eprintln!("note after Tab: {}", note(&harness));
+    assert!(note(&harness).contains("Let go"), "{}", note(&harness));
     assert_eq!(harness.state().workbench.mode, Mode::Edges);
     let_go(
         &mut harness,

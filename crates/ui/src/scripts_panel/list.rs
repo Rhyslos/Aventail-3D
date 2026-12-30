@@ -3,7 +3,7 @@
 
 use super::console::language_name;
 use super::{Request, ScriptsPanel};
-use crate::focus::When;
+use crate::focus::{InSight, When};
 use crate::text::tr;
 use egui::{RichText, Ui};
 use script::Language;
@@ -103,7 +103,7 @@ impl ScriptsPanel {
         egui::ScrollArea::vertical()
             .id_salt(ui.id().with(r"script list"))
             .auto_shrink([false, false])
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 crate::focus::tell_rows(ui, tr("Scripts in your library"), false, false);
                 if self.listed.is_empty() {
                     ui.label(RichText::new(tr("None yet: + makes one.")).weak());

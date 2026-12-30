@@ -10,7 +10,7 @@
 //! command ([`scene::Command::AddLayer`], [`scene::Command::ChangeLayer`]).
 
 use crate::attributes::OpenedEdit;
-use crate::focus::{self, When, WhyNot};
+use crate::focus::{self, InSight, When, WhyNot};
 use crate::icons::{self, Icon};
 use crate::objects::DocRequest;
 use crate::palette::{ButtonState, icon_button};
@@ -111,7 +111,9 @@ pub(crate) fn modifiers_palette(ui: &mut Ui, doc: &Document) -> Option<ModifierP
         .id_salt("modifiers palette scroll")
         .auto_shrink([false, false])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-        .show(&mut inner, |ui| palette_column(ui, doc, &mut pick));
+        .show_in_sight(&mut inner, |ui| {
+            focus::one_stop(ui, "modifiers", |ui| palette_column(ui, doc, &mut pick));
+        });
     let mut state = shown.state;
     let before = state.offset.y;
     let end = (shown.content_size.y - shown.inner_rect.height()).max(0.0);
@@ -182,6 +184,8 @@ fn more_that_way(ui: &Ui, column: egui::Rect, up: bool) -> bool {
         egui::Sense::click(),
     );
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    // (With keys the column scrolls by itself.)
+    focus::for_the_mouse(&response);
     response.on_hover_text(label).clicked()
 }
 
@@ -508,7 +512,7 @@ impl LayersPanel {
         ui.add_space(4.0);
         egui::ScrollArea::vertical()
             .auto_shrink([false, true])
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 if layers.is_empty() {
                     ui.label(
                         RichText::new(tr(
@@ -700,7 +704,7 @@ impl LayersPanel {
             .as_ref()
             .is_some_and(|r| r.id == id && r.index == index);
         if renaming_here {
-            self.rename_box(ui, name_rect, out);
+            self.rename_box(ui, (name_rect, response.id), out);
         } else {
             let color = match (chosen, layer.enabled) {
                 (true, _) => theme::TEXT_STRONG,
@@ -929,8 +933,14 @@ impl LayersPanel {
     }
 
     /// The text box for a layer's new name. Enter (or clicking elsewhere)
-    /// keeps the name; Esc goes back to the old one.
-    fn rename_box(&mut self, ui: &mut Ui, rect: Rect, out: &mut Vec<DocRequest>) {
+    /// keeps the name; Esc goes back to the old one. The keyboard goes to
+    /// `row` afterwards.
+    fn rename_box(
+        &mut self,
+        ui: &mut Ui,
+        (rect, row): (Rect, egui::Id),
+        out: &mut Vec<DocRequest>,
+    ) {
         let Some(renaming) = self.renaming.as_mut() else {
             return;
         };
@@ -942,6 +952,7 @@ impl LayersPanel {
             .margin(vec2(4.0, 1.0))
             .show(&mut child);
         let response = output.response;
+        focus::then_to(ui.ctx(), box_id, row);
         response.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, tr("Layer name")));
         if ui.input(|i| i.key_pressed(Key::Escape)) {
             self.renaming = None;

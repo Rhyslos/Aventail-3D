@@ -147,69 +147,73 @@ impl AttributesPanel {
         ));
         let level = &mut lods.levels[cx.k];
         let at_level = level.applied(&modifiers);
-        for (m, here) in modifiers.iter().zip(at_level) {
-            ui.push_id(("level_modifier", m.id.0), |ui| {
-                let changed = level.override_for(m.id).is_some();
-                ui.horizontal_wrapped(|ui| {
-                    let mut on = here.on;
-                    let name = crate::trf!("{} at {}", m.kind.name(), level_name(cx.k + 1));
-                    let switch = ui.checkbox(&mut on, m.kind.name());
-                    switch.widget_info(|| {
-                        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, &name)
-                    });
-                    if switch.changed() {
-                        let settings = level.override_for(m.id).and_then(|o| o.settings.clone());
-                        *level = level.with_override(&modifiers, m.id, on, settings);
-                        rows.changed = true;
-                        rows.began = true;
-                    }
-                    if changed {
-                        ui.label(
-                            RichText::new(tr("changed here"))
-                                .small()
-                                .color(theme::WARNING),
-                        );
-                        let back = ui.small_button(tr("Same as the model"));
-                        let said = crate::trf!("{}: {}", tr("Same as the model"), name);
-                        let back = focus::call(back, said).on_hover_text(tr(
-                            "Take this level's change away: the modifier is as the model has it",
-                        ));
-                        if back.clicked() {
-                            *level = level.with_override(&modifiers, m.id, m.on, None);
+        crate::focus::one_stop(ui, "modifiers here", |ui| {
+            for (m, here) in modifiers.iter().zip(at_level) {
+                ui.push_id(("level_modifier", m.id.0), |ui| {
+                    let changed = level.override_for(m.id).is_some();
+                    ui.horizontal_wrapped(|ui| {
+                        let mut on = here.on;
+                        let name = crate::trf!("{} at {}", m.kind.name(), level_name(cx.k + 1));
+                        let switch = ui.checkbox(&mut on, m.kind.name());
+                        switch.widget_info(|| {
+                            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, &name)
+                        });
+                        if switch.changed() {
+                            let settings =
+                                level.override_for(m.id).and_then(|o| o.settings.clone());
+                            *level = level.with_override(&modifiers, m.id, on, settings);
                             rows.changed = true;
                             rows.began = true;
                         }
-                    }
-                });
-                if !here.on {
-                    return;
-                }
-                let folded =
-                    egui::CollapsingHeader::new(RichText::new(tr("Settings here")).small())
-                        .id_salt(("level_modifier_settings", cx.id, cx.k, m.id.0))
-                        .show_told(ui, |ui| {
-                            let mut kind = here.kind.clone();
-                            let mut edited = Rows::default();
-                            super::SettingsTable(("level_modifier_grid", cx.id, cx.k, m.id.0))
-                                .show(ui, |ui| {
-                                    super::modifier_rows::level_kind_rows(
-                                        ui,
-                                        &mut kind,
-                                        cx.units,
-                                        &mut edited,
-                                    );
-                                });
-                            rows.began |= edited.began;
-                            if edited.changed && kind != here.kind {
-                                *level = level.with_override(&modifiers, m.id, here.on, Some(kind));
+                        if changed {
+                            ui.label(
+                                RichText::new(tr("changed here"))
+                                    .small()
+                                    .color(theme::WARNING),
+                            );
+                            let back = ui.small_button(tr("Same as the model"));
+                            let said = crate::trf!("{}: {}", tr("Same as the model"), name);
+                            let back = focus::call(back, said).on_hover_text(tr(
+                            "Take this level's change away: the modifier is as the model has it",
+                        ));
+                            if back.clicked() {
+                                *level = level.with_override(&modifiers, m.id, m.on, None);
                                 rows.changed = true;
+                                rows.began = true;
                             }
-                        });
-                let place = crate::trf!("{}, {}", m.kind.name(), level_name(cx.k + 1));
-                let said = crate::trf!("{}: {}", tr("Settings here"), place);
-                focus::call(folded.header_response, said);
-            });
-        }
+                        }
+                    });
+                    if !here.on {
+                        return;
+                    }
+                    let folded =
+                        egui::CollapsingHeader::new(RichText::new(tr("Settings here")).small())
+                            .id_salt(("level_modifier_settings", cx.id, cx.k, m.id.0))
+                            .show_told(ui, |ui| {
+                                let mut kind = here.kind.clone();
+                                let mut edited = Rows::default();
+                                super::SettingsTable(("level_modifier_grid", cx.id, cx.k, m.id.0))
+                                    .show(ui, |ui| {
+                                        super::modifier_rows::level_kind_rows(
+                                            ui,
+                                            &mut kind,
+                                            cx.units,
+                                            &mut edited,
+                                        );
+                                    });
+                                rows.began |= edited.began;
+                                if edited.changed && kind != here.kind {
+                                    *level =
+                                        level.with_override(&modifiers, m.id, here.on, Some(kind));
+                                    rows.changed = true;
+                                }
+                            });
+                    let place = crate::trf!("{}, {}", m.kind.name(), level_name(cx.k + 1));
+                    let said = crate::trf!("{}: {}", tr("Settings here"), place);
+                    focus::call(folded.header_response, said);
+                });
+            }
+        });
     }
 }
 

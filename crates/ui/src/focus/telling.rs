@@ -84,7 +84,11 @@ pub(crate) fn called<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R)
 /// broken over two lines is one to a reader, not one and an empty one.
 pub(crate) fn unbroken(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> Response) -> Response {
     let (link, new) = new_in(ui, add);
+    let (id, rect) = (link.id, link.rect);
+    with(ui.ctx(), |k| k.marks.place(id, rect));
     for id in new.into_iter().filter(|id| *id != link.id) {
+        // (One stop, too.)
+        with(&link.ctx, |k| k.marks.skip(id));
         ui.ctx().accesskit_node_builder(id, |node| {
             node.set_role(Role::GenericContainer);
         });
@@ -108,7 +112,7 @@ pub(crate) fn told_apart<R>(ui: &mut Ui, whose: &str, add: impl FnOnce(&mut Ui) 
 }
 
 /// What `add` draws, and all of it that the keyboard can go to.
-fn new_in<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> (R, Vec<Id>) {
+pub(super) fn new_in<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> (R, Vec<Id>) {
     let (ctx, layer) = (ui.ctx().clone(), ui.layer_id());
     let before = ctx.viewport(|v| v.this_pass.widgets.get_layer(layer).count());
     let added = add(ui);
@@ -176,8 +180,9 @@ fn tell_whole(ui: &Ui, role: Role, name: &str) {
 
 /// Tells that `ui` holds a few choices side by side, of which one is on. They
 /// are called `name`, or, when that is empty, by the words before them on
-/// their line.
+/// their line. For `Tab` they are one stop, with the arrows between them.
 pub(crate) fn choices(ui: &Ui, name: &str) {
+    super::together(ui);
     ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
         node.set_role(Role::RadioGroup);
         if !name.is_empty() {
@@ -188,7 +193,8 @@ pub(crate) fn choices(ui: &Ui, name: &str) {
 
 /// Names the part of the window drawn in `ui`: a panel, a bar, a row of
 /// tools. A reader says the name on the way in, and can go from part to
-/// part. Call it first in it.
+/// part. Call it first in it. (The buttons drawn straight into a row of
+/// tools are one stop for `Tab`; [`super::one_stop`] is for others.)
 pub(crate) fn part(ui: &Ui, role: Role, name: &str) {
     let rect = ui.max_rect().intersect(ui.ctx().content_rect());
     part_at(ui, rect, role, name);
@@ -196,6 +202,9 @@ pub(crate) fn part(ui: &Ui, role: Role, name: &str) {
 
 /// [`part`] for one that fills only `rect`.
 pub(crate) fn part_at(ui: &Ui, rect: Rect, role: Role, name: &str) {
+    if matches!(role, Role::Toolbar | Role::RadioGroup | Role::Group) {
+        super::together(ui);
+    }
     ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
         node.set_role(role);
         node.set_label(name);
@@ -248,6 +257,7 @@ pub(crate) fn tell_link(label: &Response, words: &str) {
 /// `part` is only drawn: a line to pull, a ground that takes clicks, the
 /// second half of a link. Readers aren't told of it.
 pub(crate) fn quiet(part: &Response) {
+    super::for_the_mouse(part);
     part.ctx.accesskit_node_builder(part.id, |node| {
         node.set_role(Role::GenericContainer);
         node.clear_label();
@@ -323,6 +333,8 @@ pub(crate) fn tell_opener(list: Id, part: &Response) {
 /// Tells that `part` opens a menu. (While it is open, that is told as well:
 /// the keeper knows which button opened what.)
 pub(crate) fn tell_menu(part: &Response) {
+    let id = part.id;
+    with(&part.ctx, |k| k.marks.a_button(id));
     part.ctx.accesskit_node_builder(part.id, |node| {
         node.set_has_popup(egui::accesskit::HasPopup::Menu);
         set_open(node, false);
@@ -343,6 +355,8 @@ pub(super) fn set_open(node: &mut Node, open: bool) {
 /// Tells that `tab` is number `at` (from 0) of `count` tabs, `front` if its
 /// page is the one shown.
 pub(crate) fn tell_tab(tab: &Response, at: usize, count: usize, front: bool) {
+    let id = tab.id;
+    with(&tab.ctx, |k| k.marks.tab(id, at, front));
     tab.ctx.accesskit_node_builder(tab.id, |node| {
         node.set_role(Role::Tab);
         node.clear_toggled();
@@ -366,6 +380,8 @@ pub(crate) struct Place {
 /// Tells that `row` of a list or a tree is at `place`, and whether it is
 /// `chosen`. The list itself is told with [`tell_rows`].
 pub(crate) fn tell_entry(row: &Response, place: Place, chosen: bool) {
+    let (id, layer) = (row.id, row.layer_id);
+    with(&row.ctx, |k| k.marks.row(layer, id, chosen));
     row.ctx.accesskit_node_builder(row.id, |node| {
         match place.depth {
             Some(depth) => {
@@ -384,6 +400,8 @@ pub(crate) fn tell_entry(row: &Response, place: Place, chosen: bool) {
 /// Tells that `row` is one of a plain list, and whether it is `chosen`:
 /// where it stands is counted by itself ([`tell_rows`] tells the list).
 pub(crate) fn tell_option(row: &Response, chosen: bool) {
+    let (id, layer) = (row.id, row.layer_id);
+    with(&row.ctx, |k| k.marks.row(layer, id, chosen));
     row.ctx.accesskit_node_builder(row.id, |node| {
         node.set_role(Role::ListBoxOption);
         node.clear_toggled();
@@ -394,6 +412,7 @@ pub(crate) fn tell_option(row: &Response, chosen: bool) {
 /// The edges by which the panel `panel` can be made larger with the mouse:
 /// they say nothing.
 pub(crate) fn quiet_edge(ctx: &egui::Context, panel: Id) {
+    with(ctx, |k| k.marks.skip(panel.with("__resize")));
     ctx.accesskit_node_builder(panel.with("__resize"), |node| {
         node.set_role(Role::GenericContainer);
     });
@@ -404,6 +423,8 @@ pub(crate) fn quiet_edge(ctx: &egui::Context, panel: Id) {
 pub(crate) fn tell_rows(ui: &Ui, name: &str, tree: bool, many: bool) {
     let role = if tree { Role::Tree } else { Role::ListBox };
     part(ui, role, name);
+    let (layer, list) = (ui.layer_id(), ui.unique_id());
+    with(ui.ctx(), |k| k.marks.list(layer, list));
     if many {
         ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
             node.set_multiselectable();
@@ -499,7 +520,11 @@ pub(crate) fn read_backwards(ui: &Ui) {
 /// `ui` holds the dock: its lines and handles are only drawn.
 pub(crate) fn dock(ui: &Ui) {
     let id = ui.unique_id().accesskit_id();
-    with(ui.ctx(), |k| k.notes.docks.push(id));
+    let (layer, rect) = (ui.layer_id(), ui.max_rect());
+    with(ui.ctx(), |k| {
+        k.notes.docks.push(id);
+        k.marks.dock(layer, rect);
+    });
 }
 
 /// Whether anybody is given the tree: a screen reader, a speech program, or

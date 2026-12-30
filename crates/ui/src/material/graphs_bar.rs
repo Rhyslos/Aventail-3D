@@ -98,7 +98,7 @@ impl MaterialEditor {
                 self.show_graph(Some(id));
             }
             if narrow {
-                let more = ui.menu_button("···", |ui| {
+                let more = crate::focus::menu_button(ui, "···", |ui| {
                     ui.set_min_width(crate::dialog::MENU_WIDTH);
                     rename = rename_button(ui);
                     delete = delete_button(ui);

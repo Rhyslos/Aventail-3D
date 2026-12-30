@@ -9,6 +9,7 @@
 //! the script is.
 
 use super::code_view::{Coloured, gutter_width, paint_line_numbers};
+use crate::focus::InSight;
 use egui::{Key, Modifiers, Ui};
 use script::library::{Stamp, save, stamp};
 use script::{Language, Names, Problem, ScriptFile};
@@ -289,6 +290,7 @@ impl Editor {
     pub(crate) fn show(&mut self, ui: &mut Ui, now: Instant) -> Option<Option<(usize, usize)>> {
         let id = ui.id().with(r"script editor").with(&self.path);
         self.id = Some(id);
+        crate::focus::writes_tabs(ui.ctx(), id);
         let focused = ui.ctx().memory(|m| m.has_focus(id));
         // Tab writes a tab here, so Esc is the way out: on to the line above
         // the editor, from which Tab goes on.
@@ -328,7 +330,7 @@ impl Editor {
         let output = egui::ScrollArea::both()
             .id_salt(id.with(r"scroll"))
             .auto_shrink([false, false])
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 ui.horizontal_top(|ui| {
                     let (gutter_rect, _) =
                         ui.allocate_exact_size(egui::vec2(gutter, 0.0), egui::Sense::hover());

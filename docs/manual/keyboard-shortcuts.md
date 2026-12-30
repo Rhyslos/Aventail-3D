@@ -101,6 +101,7 @@ Keys can't be changed yet; custom keys are planned.
 | Leave editing points, then the shape canvas, back to the graph | `Tab` (`Esc` only cancels a pen line or a drag) |
 | Stop a running script | `Esc`, only while a script runs (or **Stop** in the status bar) ([Scripting](scripts.md#stopping-a-script)) |
 | Go round in an open window or question | `Tab`, `Shift + Tab` ([Windows without a mouse](interface-tour.md#windows-without-a-mouse)) |
+| Go round the main window's bars and panels, once the keyboard is in one; move inside a row or a list | `Tab`, `Shift + Tab`; the arrows, `Home`, `End` ([The main window with the keyboard](interface-tour.md#the-main-window-with-the-keyboard)) |
 | Show the Scripts panel, the keyboard in its console line, or put it away | `F11` (or **Window → Scripts**) ([Scripting](scripts.md#the-scripts-panel)) |
 | Run the script you're editing, or only its selected lines | `Ctrl + Enter`, in the Scripts panel's editor ([Scripting](scripts.md#the-editor)) |
 | Run the console line; a new line in it; earlier lines | `Enter`; `Shift + Enter`; `Up` and `Down`, on the Scripts panel's console line ([Scripting](scripts.md#the-console-line)) |

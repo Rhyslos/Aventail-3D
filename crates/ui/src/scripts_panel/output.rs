@@ -3,7 +3,7 @@
 //! mistake in the script being edited is clicked to go to its line.
 
 use super::{Row, ScriptsPanel};
-use crate::focus::When;
+use crate::focus::{InSight, When};
 use crate::text::tr;
 use egui::{RichText, Ui};
 use script::Line;
@@ -103,7 +103,7 @@ impl ScriptsPanel {
             .id_salt(ui.id().with(r"script output"))
             .auto_shrink([false, false])
             .stick_to_bottom(true)
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 for row in &self.rows {
                     let text = match row {
                         Row::Started(name) => {

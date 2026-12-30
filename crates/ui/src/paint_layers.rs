@@ -30,7 +30,7 @@ pub(crate) mod thumbs;
 pub(crate) mod unused_note;
 
 use crate::attributes::colour_picker::swatch;
-use crate::focus::When;
+use crate::focus::{InSight, When};
 use crate::icons::{self, Icon};
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
@@ -480,14 +480,14 @@ impl PaintLayersPanel {
             crate::fitting::side_scroll("paint_layer_list")
                 .max_height(list_most)
                 .auto_shrink([false, true])
-                .show(ui, |ui| self.list_part(ui, &parts, &mut changes));
+                .show_in_sight(ui, |ui| self.list_part(ui, &parts, &mut changes));
             self.footer_part(ui, &parts, &mut changes);
-            crate::fitting::side_scroll("paint_layer_settings").show(ui, |ui| {
+            crate::fitting::side_scroll("paint_layer_settings").show_in_sight(ui, |ui| {
                 self.settings_part(ui, &parts, &mut changes);
                 self.unused_paint(ui, doc, note);
             });
         } else {
-            crate::fitting::side_scroll("paint_layers_all").show(ui, |ui| {
+            crate::fitting::side_scroll("paint_layers_all").show_in_sight(ui, |ui| {
                 self.list_part(ui, &parts, &mut changes);
                 self.footer_part(ui, &parts, &mut changes);
                 self.settings_part(ui, &parts, &mut changes);

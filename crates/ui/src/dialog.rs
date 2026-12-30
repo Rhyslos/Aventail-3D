@@ -21,7 +21,7 @@
 //! A question goes to its main button first; one whose main button changes
 //! something that is better thought over has a [`safe_button`].
 
-use crate::focus::{self, Kind, WithKeys};
+use crate::focus::{self, InSight, Kind, WithKeys};
 use crate::text::tr;
 use crate::theme;
 use egui::{
@@ -293,11 +293,9 @@ impl<'u> DialogUi<'u> {
                         egui::ScrollArea::vertical()
                             .max_height(height)
                             .auto_shrink([false, true])
-                            .show(ui, |ui| {
+                            .show_in_sight(ui, |ui| {
                                 ui.set_min_height(height);
-                                let added = add(ui);
-                                focus::show_focused(ui);
-                                added
+                                add(ui)
                             })
                             .inner
                     }
@@ -306,11 +304,7 @@ impl<'u> DialogUi<'u> {
                         egui::ScrollArea::vertical()
                             .max_height(most)
                             .auto_shrink([false, true])
-                            .show(ui, |ui| {
-                                let added = add(ui);
-                                focus::show_focused(ui);
-                                added
-                            })
+                            .show_in_sight(ui, add)
                             .inner
                     }
                 }
@@ -397,18 +391,14 @@ impl<'u> DialogUi<'u> {
             .id_salt("dialog section")
             .max_height(height)
             .auto_shrink([false, false])
-            .show(&mut body_ui, |ui| {
+            .show_in_sight(&mut body_ui, |ui| {
                 // Room for the scroll bar on the right.
                 Frame::new()
                     .inner_margin(Margin {
                         right: 12,
                         ..Margin::ZERO
                     })
-                    .show(ui, |ui| {
-                        let added = add(ui, chosen);
-                        focus::show_focused(ui);
-                        added
-                    })
+                    .show(ui, |ui| add(ui, chosen))
                     .inner
             })
             .inner;
@@ -804,10 +794,19 @@ pub(crate) fn keyboard_frame(ui: &Ui, rect: Rect) {
     focus::framed(ui.ctx());
 }
 
+/// How thick the two lines of the keyboard's frame are, in points.
+const FRAME_LIGHT: f32 = 2.0;
+const FRAME_DARK: f32 = 1.0;
+
 /// The frame that shows where the keyboard is, everywhere the same.
 pub(crate) fn draw_keyboard_frame(painter: &egui::Painter, rect: Rect) {
-    let color = theme::accent(painter.ctx()).colors().light;
-    painter.rect_stroke(rect, 5.0, Stroke::new(1.5, color), StrokeKind::Inside);
+    // Light, with dark inside it: one of the two shows on any ground, on the
+    // accent of a chosen button too.
+    let light = theme::accent(painter.ctx()).colors().light;
+    let dark = Stroke::new(FRAME_DARK, theme::KEYBOARD_DARK);
+    painter.rect_stroke(rect.shrink(FRAME_LIGHT), 3.0, dark, StrokeKind::Inside);
+    let light = Stroke::new(FRAME_LIGHT, light);
+    painter.rect_stroke(rect, 5.0, light, StrokeKind::Inside);
 }
 
 /// Somewhere for the keyboard to stop: the choices in `rect`, called
@@ -1197,7 +1196,7 @@ pub(crate) fn scrolls_when_low<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -
     ui.set_max_height(room);
     egui::ScrollArea::vertical()
         .max_height(room)
-        .show(ui, add)
+        .show_in_sight(ui, add)
         .inner
 }
 
@@ -1220,25 +1219,18 @@ pub(crate) fn menu<R>(
         return egui::InnerResponse::new(None, response);
     }
     let room = menu_room(ui);
-    let inside = egui::containers::menu::is_in_menu(ui);
-    let menu = ui.menu_button(title, |ui| {
-        if inside {
-            // Opened with a key, the keyboard goes in.
-            focus::keep(ui, focus::Kind::PopUp);
-        }
+    focus::menu_button(ui, title, |ui| {
         ui.set_min_width(MENU_WIDTH);
         // (A new popup starts out 400 points tall at most otherwise.)
         ui.set_max_height(room);
         egui::ScrollArea::vertical()
             .max_height(room)
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 ui.set_min_width(MENU_WIDTH);
                 add(ui)
             })
             .inner
-    });
-    focus::tell_menu(&menu.response);
-    menu
+    })
 }
 
 /// A list inside a menu whose settings can be changed one after another: it
@@ -1257,7 +1249,7 @@ pub(crate) fn menu_that_stays<R>(
             ui.set_max_height(room);
             egui::ScrollArea::vertical()
                 .max_height(room)
-                .show(ui, |ui| {
+                .show_in_sight(ui, |ui| {
                     ui.set_min_width(MENU_WIDTH);
                     add(ui)
                 })

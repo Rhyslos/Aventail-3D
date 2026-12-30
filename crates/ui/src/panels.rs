@@ -59,7 +59,9 @@ pub(crate) fn menus_in(line: &mut Ui, room: f32, mut add_menus: impl FnMut(&mut 
             // (All on the line while they are looser, to see how wide that
             // is; what has no room goes behind » once they are tight.)
             let room = if tight { room } else { f32::INFINITY };
-            crate::overflow::menus(ui, room, &mut add_menus)
+            crate::focus::one_stop(ui, "menus", |ui| {
+                crate::overflow::menus(ui, room, &mut add_menus)
+            })
         })
         .inner;
     if !tight {

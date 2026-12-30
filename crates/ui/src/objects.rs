@@ -8,7 +8,7 @@
 //! Only the selection, which is not an undo step yet, is changed directly.
 
 use crate::commands::CommandId;
-use crate::focus::{self, When, WhyNot};
+use crate::focus::{self, InSight, When, WhyNot};
 use crate::icons::{self, Icon};
 use crate::text::tr;
 use crate::theme::{self, tint};
@@ -202,7 +202,7 @@ impl ObjectManager {
         let mut row_rects = Vec::with_capacity(rows.len());
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 focus::tell_rows(ui, tr(LIST_LABEL), true, true);
                 let mut place = focus::Place {
@@ -406,7 +406,7 @@ impl ObjectManager {
         );
         let renaming_here = self.renaming.as_ref().is_some_and(|r| r.id == id);
         if renaming_here {
-            self.rename_box(ui, name_rect, out);
+            self.rename_box(ui, (name_rect, response.id), out);
         } else {
             let color = if selected {
                 theme::TEXT_STRONG
@@ -505,8 +505,14 @@ impl ObjectManager {
     }
 
     /// The text box for a new name. Enter (or clicking elsewhere) keeps
-    /// the name; Esc goes back to the old one.
-    fn rename_box(&mut self, ui: &mut Ui, rect: Rect, out: &mut Vec<DocRequest>) {
+    /// the name; Esc goes back to the old one. The keyboard goes to `row`
+    /// afterwards.
+    fn rename_box(
+        &mut self,
+        ui: &mut Ui,
+        (rect, row): (Rect, egui::Id),
+        out: &mut Vec<DocRequest>,
+    ) {
         let Some(renaming) = self.renaming.as_mut() else {
             return;
         };
@@ -518,6 +524,7 @@ impl ObjectManager {
             .margin(vec2(4.0, 1.0))
             .show(&mut child);
         let response = output.response;
+        focus::then_to(ui.ctx(), box_id, row);
         response.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, tr("New name")));
         if ui.input(|i| i.key_pressed(Key::Escape)) {
             // Esc: keep the old name. (The box gives up the keyboard on

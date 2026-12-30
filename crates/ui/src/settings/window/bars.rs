@@ -2,7 +2,7 @@
 //! side list (or one button, where it is narrow), and its foot.
 
 use super::*;
-use crate::focus::{When, WithKeys};
+use crate::focus::{InSight, When, WithKeys};
 
 impl SettingsWindow {
     /// Everything in the window's `rect`.
@@ -172,7 +172,7 @@ impl SettingsWindow {
         egui::ScrollArea::vertical()
             .id_salt("settings pages")
             .auto_shrink([false, false])
-            .show(&mut ui, |ui| {
+            .show_in_sight(&mut ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let mut entry = |ui: &mut Ui, page: Page, name: &'static str| {
                     let number = if searching {
@@ -267,7 +267,7 @@ impl SettingsWindow {
         egui::ScrollArea::vertical()
             .id_salt(("settings page", (!searching).then_some(self.page as u32)))
             .auto_shrink([false, false])
-            .show(&mut ui, |ui| {
+            .show_in_sight(&mut ui, |ui| {
                 // Even air on both sides, the dots in the left one.
                 let inside = egui::Margin {
                     left: 2,

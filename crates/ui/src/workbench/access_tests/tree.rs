@@ -407,6 +407,9 @@ impl Wrong {
             let at = format!("{name}, at {:.0}, {:.0}", h.rect.min.x, h.rect.min.y);
             self.0.entry(format!("{what}{holds}")).or_insert(at);
         }
+        for (what, at) in super::stops::faults(harness) {
+            self.0.entry(what).or_insert(format!("{name}, at {at}"));
+        }
     }
 
     /// Fails with every fault and its place, if there is one. CONTRIBUTING.md

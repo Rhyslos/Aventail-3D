@@ -151,12 +151,30 @@ Every window, question and list can be used with the keyboard alone. **Why it is
 | `↑` `↓` `←` `→` | To what lies that way, in a list and between buttons |
 | `Esc` | Closes the window. In a number or a list, it leaves that first |
 
-- **A frame** in the accent colour shows where the keyboard is, once you have used a key. With a mouse you never see it.
+- **A frame** in the accent colour, with a dark line inside it, shows where the keyboard is, once you have used a key. With a mouse you never see it.
 - **A window opens with the keyboard on its title**, so `Enter` works at once. A question opens on its safe button.
 - **Closing it** puts the keyboard back where it was.
 - [Search](command-search.md) with `Space` is the quickest way to open a window: *export*, `Enter`.
 
-The menus and panels of the main window can't be reached with `Tab` yet: there it steps [back to the Model mode](modes.md).
+### The main window with the keyboard
+
+In the bars and panels of the main window the same keys work, once the keyboard is in one of them. **What belongs together is one stop for `Tab`**, so you get past it with one press: a row of tools, a panel's menus, its tabs, a shelf of brushes, a list.
+
+| Key | What it does in a bar or a panel |
+|---|---|
+| `Tab`, `Shift + Tab` | To the next bar, list or field, or the one before. You come back to where you were in it |
+| `←` `→` `↑` `↓` | From button to button in a row, from row to row in a list |
+| `→`, `←` in a list | Into the row's own buttons, such as the eye, and back |
+| `Home`, `End` | To the first and the last of the row or list |
+| `↑` `↓` in a number | A step more or less, as its small arrows do |
+| `Enter` in a number or a name | Takes what you typed; the keyboard stays there |
+| `Esc` | In a field, puts back what was there. On a button, or with nothing typed, it goes back to the 3D view. Your selection stays |
+
+![Left: the frame round a number the panel scrolled to. Right: the view dice's sides as a list, the first one framed.](../screenshots/2026-12-30-keyboard-frame.png)
+
+A panel scrolls by itself to what the keyboard is on. After you rename an object the keyboard is on its row, and when a button greys out or goes, on the one next to it.
+
+**Getting there from the 3D view** isn't possible with a key yet: there `Tab` steps [back to the Model mode](modes.md). Click a field first, or let your screen reader go there. The [command search](command-search.md) (`Space`) finds every command from anywhere.
 
 ### With a screen reader
 

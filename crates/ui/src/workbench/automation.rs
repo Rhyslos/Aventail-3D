@@ -14,7 +14,7 @@ use super::unwrapping::{
     LIVE_UNWRAP_HELP, LIVE_UNWRAP_LABEL, MAX_PADDING, PADDING_LABEL, PackQuality,
     STRAIGHT_STRIPS_HELP, STRAIGHT_STRIPS_LABEL, SeamHiding, UnwrapWay,
 };
-use crate::focus::{Folds, When};
+use crate::focus::{Folds, InSight, When};
 use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
@@ -78,7 +78,7 @@ impl UvSettingsView<'_> {
     /// The UV settings panel (issue #115): the same five groups as the UV
     /// menu's Settings, each a section that folds open.
     pub(crate) fn panel(&mut self, ui: &mut Ui) {
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        egui::ScrollArea::vertical().show_in_sight(ui, |ui| {
             ui.label(
                 egui::RichText::new(tr(
                     "How the automatic UV tools work: the same settings as UV → Settings.",
@@ -105,24 +105,24 @@ impl UvSettingsView<'_> {
 
     /// The five settings submenus.
     pub(crate) fn menus(&mut self, ui: &mut Ui) {
-        ui.menu_button(tr(SEAMS_SETTINGS_LABEL), |ui| self.seams_settings(ui))
+        crate::focus::menu_button(ui, tr(SEAMS_SETTINGS_LABEL), |ui| self.seams_settings(ui))
             .response
             .on_hover_text(tr("How Suggest seams picks seams"));
-        ui.menu_button(tr(UNWRAP_SETTINGS_LABEL), |ui| self.unwrap_settings(ui))
+        crate::focus::menu_button(ui, tr(UNWRAP_SETTINGS_LABEL), |ui| self.unwrap_settings(ui))
             .response
             .on_hover_text(tr("How Unwrap lays pieces flat"));
-        ui.menu_button(tr(RELAX_SETTINGS_LABEL), |ui| self.relax_settings(ui))
+        crate::focus::menu_button(ui, tr(RELAX_SETTINGS_LABEL), |ui| self.relax_settings(ui))
             .response
             .on_hover_text(tr("How much Relax evens UVs out"));
-        ui.menu_button(tr(PACK_SETTINGS_LABEL), |ui| self.packing_menu(ui))
+        crate::focus::menu_button(ui, tr(PACK_SETTINGS_LABEL), |ui| self.packing_menu(ui))
             .response
             .on_hover_text(tr("How Pack fits pieces into the square"));
-        ui.menu_button(tr(super::player_view::PLAYER_VIEW_LABEL), |ui| {
+        crate::focus::menu_button(ui, tr(super::player_view::PLAYER_VIEW_LABEL), |ui| {
             self.player_settings(ui)
         })
         .response
         .on_hover_text(tr("How the player sees your assets, for seams and packing"));
-        ui.menu_button(tr(MEND_SETTINGS_LABEL), |ui| self.mending_settings(ui))
+        crate::focus::menu_button(ui, tr(MEND_SETTINGS_LABEL), |ui| self.mending_settings(ui))
             .response
             .on_hover_text(tr(
                 "How modelling edits fix the UVs they break (saved with the project)",

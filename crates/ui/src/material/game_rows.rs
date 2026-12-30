@@ -50,6 +50,7 @@ impl MaterialEditor {
             ),
         );
         ui.horizontal_wrapped(|ui| {
+            crate::focus::together(ui);
             for spec in markable {
                 let mut on = b.in_game.contains(spec.key.as_ref());
                 let name = spec.name.show();

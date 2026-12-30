@@ -3,6 +3,7 @@
 //! the editor; nothing in it runs, and it can't be typed into.
 
 use super::code_view::{Coloured, gutter_width, paint_line_numbers};
+use crate::focus::InSight;
 use egui::Ui;
 use script::{Language, ScriptFile};
 
@@ -42,7 +43,7 @@ impl Viewer {
         egui::ScrollArea::both()
             .id_salt(id.with(r"scroll"))
             .auto_shrink([false, false])
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 ui.horizontal_top(|ui| {
                     let (gutter_rect, _) =
                         ui.allocate_exact_size(egui::vec2(gutter, 0.0), egui::Sense::hover());

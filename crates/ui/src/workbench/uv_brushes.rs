@@ -206,7 +206,9 @@ impl Workbench {
             .fixed_pos(rect.min)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
-                let response = ui.allocate_rect(rect, Sense::drag());
+                // (Nowhere for the keyboard to stop: `Tab` is the app's here,
+                // as over the view.)
+                let response = ui.allocate_rect(rect, Sense::DRAG);
                 if let Some(at) = response.hover_pos().or(response.interact_pointer_pos()) {
                     ui.painter_at(rect).circle_stroke(
                         at,

@@ -7,7 +7,7 @@
 
 use super::report;
 use crate::dialog::help;
-use crate::focus::When;
+use crate::focus::{InSight, When};
 use crate::material::MaterialEditor;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
@@ -40,7 +40,7 @@ impl MaterialEditor {
         egui::ScrollArea::vertical()
             .id_salt("shape pieces panel")
             .auto_shrink([false, false])
-            .show(&mut ui, |ui| {
+            .show_in_sight(&mut ui, |ui| {
                 crate::attributes::section(ui, tr("Pieces"));
                 if drawing.is_empty() {
                     help(
@@ -52,7 +52,7 @@ impl MaterialEditor {
                 egui::ScrollArea::vertical()
                     .id_salt("shape pieces")
                     .max_height(list.height() * 0.35)
-                    .show(ui, |ui| {
+                    .show_in_sight(ui, |ui| {
                         crate::focus::tell_rows(ui, tr("Pieces drawn"), false, true);
                         self.piece_lines(ui, drawing, modifiers);
                     });

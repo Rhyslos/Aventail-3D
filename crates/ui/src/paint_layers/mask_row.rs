@@ -23,7 +23,7 @@ pub(super) fn show(
     ui.label(tr("Mask"));
     ui.horizontal_wrapped(|ui| match &mut changed.mask {
         None => {
-            ui.menu_button(tr(ADD_MASK_LABEL), |ui| {
+            crate::focus::menu_button(ui, tr(ADD_MASK_LABEL), |ui| {
                 for op in LayerOp::MASKS {
                     let (text, hint, _) = op.info();
                     if ui.button(tr(text)).on_hover_text(tr(hint)).clicked() {

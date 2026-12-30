@@ -47,6 +47,7 @@ impl MaterialEditor {
             .unwrap_or(store.own_count() == 0 && self.library.is_empty());
         let mut picked = None;
         ui.horizontal(|ui| {
+            crate::focus::together(ui);
             if ui
                 .selectable_label(starters, tr(super::starters::STARTERS_LABEL))
                 .on_hover_text(tr("Ready-made graphs to open a copy of"))
