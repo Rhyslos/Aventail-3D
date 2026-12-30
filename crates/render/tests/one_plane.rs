@@ -328,6 +328,22 @@ fn what_lies_a_hair_further_out_still_hides_what_is_under_it() {
     }
 }
 
+/// How many pixels' worth of black lines `with` has more than `without`:
+/// a line lying across two pixels counts as much as one that fills one.
+fn ink(with: &[u8], without: &[u8]) -> f32 {
+    let darker = |(a, b): (&[u8], &[u8])| {
+        // As light, not as the screen's numbers: that is what is mixed.
+        let light = |p: &[u8]| -> f32 {
+            p[..3]
+                .iter()
+                .map(|c| (f32::from(*c) / 255.0).powf(2.2))
+                .sum()
+        };
+        (1.0 - light(a) / light(b).max(1e-3)).max(0.0)
+    };
+    with.chunks(4).zip(without.chunks(4)).map(darker).sum()
+}
+
 #[test]
 fn a_shapes_edges_lie_on_it_wherever_it_stands() {
     // Places far from the middle of the world round more coarsely: the
@@ -337,26 +353,38 @@ fn a_shapes_edges_lie_on_it_wherever_it_stands() {
     meshes(&gpu, &mut renderer);
     for flat in [false, true] {
         for step in 0..STEPS {
-            let mut dark = Vec::new();
+            let mut found = Vec::new();
             for middle in [Vec3::ZERO, Vec3::new(20_000.0, -30_000.0, 0.0)] {
-                let mut draw = shape(0, 1, Mat4::from_translation(middle));
-                draw.edges = true;
-                draw.edge_color = [0.0, 0.0, 0.0, 1.0];
-                renderer.set_draws(&gpu.device, &gpu.queue, 0, &[draw]);
                 // Straight at a side, where a face has no slope.
                 let look_at = middle + Vec3::new(0.0, 0.0, 50.0);
                 let view = camera(step as f32 * TURN - 3.0, 0.5, 260.0, look_at, flat);
-                let picture = picture(&gpu, &renderer, &setup(&view));
-                let is_dark = |p: &[u8]| p[0] < 60 && p[1] < 60 && p[2] < 60;
-                dark.push(picture.chunks(4).filter(|p| is_dark(p)).count());
+                let setup = setup(&view);
+                let mut draw = shape(0, 1, Mat4::from_translation(middle));
+                draw.edge_color = [0.0, 0.0, 0.0, 1.0];
+                let [without, with] = [false, true].map(|edges| {
+                    draw.edges = edges;
+                    renderer.set_draws(&gpu.device, &gpu.queue, 0, &[draw]);
+                    picture(&gpu, &renderer, &setup)
+                });
+                // The four edges round the side it looks at are in full
+                // sight: so many pixels long.
+                let half = Vec2::new(SIZE[0] as f32, SIZE[1] as f32) * 0.5;
+                let corners =
+                    [(-50.0, 0.0), (50.0, 0.0), (50.0, 100.0), (-50.0, 100.0)].map(|(y, z)| {
+                        let clip = setup.frame.view_projection
+                            * (middle + Vec3::new(50.0, y, z)).extend(1.0);
+                        Vec2::new(clip.x, clip.y) / clip.w * half
+                    });
+                let round: f32 = (0..4)
+                    .map(|i| corners[i].distance(corners[(i + 1) % 4]))
+                    .sum();
+                found.push(ink(&with, &without) / round);
             }
-            let [here, there] = dark[..] else {
-                panic!("two pictures");
-            };
-            assert!(here > 150, "the edges show: {here}");
+            eprintln!("step {step}, flat {flat}: {found:?}");
+            // (A little of a line is lost where one ends on another.)
             assert!(
-                here.abs_diff(there) <= here / 20,
-                "{here} dark pixels, {there} far away; step {step}, flat: {flat}"
+                found.iter().all(|share| *share > 0.9),
+                "edges come and go: {found:?} of them shown; step {step}, flat: {flat}"
             );
         }
     }
