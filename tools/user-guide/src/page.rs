@@ -104,14 +104,54 @@ pub(crate) fn render(stem: &str, markdown: &str, kind: Kind, site: &mut Site<'_>
         column: 0,
         next_column: 0,
         cell_text: String::new(),
+        heading_level: if kind == Kind::Page { 2 } else { 1 },
+        heading_words: String::new(),
+        tables: Vec::new(),
+        link_more: None,
     };
     r.run(events);
     let mut html = String::new();
     pulldown_cmark::html::push_html(&mut html, r.out.into_iter());
     Rendered {
         title: r.title,
-        html,
+        html: named_tables(&html, &r.tables),
     }
+}
+
+/// What stands before every table of the manual.
+const TABLE_WRAP: &str = "<div class=\"table-wrap\">\n";
+
+/// Gives each table its name and tells its heads which way they reach, so
+/// a screen reader can say what a table is and what each cell is under.
+fn named_tables(html: &str, names: &[String]) -> String {
+    let mut out = String::with_capacity(html.len() + names.len() * 48);
+    let start = format!("{TABLE_WRAP}<table>");
+    let mut parts = html.split(start.as_str());
+    out.push_str(parts.next().unwrap_or_default());
+    let mut names = names.iter();
+    for part in parts {
+        let name = names.next().map(String::as_str).unwrap_or_default();
+        out.push_str(TABLE_WRAP);
+        out.push_str(&format!("<table aria-label=\"{}\">", crate::escape(name)));
+        out.push_str(
+            &part
+                .replace("<th>", "<th scope=\"col\">")
+                .replace("<th style=", "<th scope=\"col\" style="),
+        );
+    }
+    out
+}
+
+/// The short words for a picture: what its description says first, up to
+/// the first colon or full stop. The description itself stands under the
+/// picture, so a screen reader needn't hear all of it twice.
+fn short_words(description: &str) -> &str {
+    let end = [": ", ". ", "; "]
+        .iter()
+        .filter_map(|mark| description.find(mark))
+        .filter(|&at| description[..at].split_whitespace().count() >= 3)
+        .min();
+    end.map_or(description, |at| &description[..at])
 }
 
 struct Renderer<'s, 'a, 'b> {
@@ -141,6 +181,13 @@ struct Renderer<'s, 'a, 'b> {
     column: usize,
     next_column: usize,
     cell_text: String,
+    /// The last heading drawn: its level in the guide, and its words.
+    heading_level: usize,
+    heading_words: String,
+    /// The name of each table so far.
+    tables: Vec<String>,
+    /// Words only a screen reader hears at the end of the open link.
+    link_more: Option<String>,
 }
 
 impl<'s> Renderer<'s, '_, '_> {
@@ -220,9 +267,21 @@ impl<'s> Renderer<'s, '_, '_> {
                 self.new_block();
                 self.out.push(event);
             }
+            Event::Start(Tag::Table(_)) => {
+                self.lead_pending = false;
+                self.depth += 1;
+                let name = self.table_name();
+                self.tables.push(name);
+                self.html(TABLE_WRAP);
+                self.out.push(event);
+            }
+            Event::End(TagEnd::Table) => {
+                self.depth = self.depth.saturating_sub(1);
+                self.out.push(event);
+                self.html("</div>\n");
+            }
             Event::Start(
                 Tag::List(None)
-                | Tag::Table(_)
                 | Tag::FootnoteDefinition(_)
                 | Tag::DefinitionList
                 | Tag::CodeBlock(_)
@@ -234,7 +293,6 @@ impl<'s> Renderer<'s, '_, '_> {
             }
             Event::End(
                 TagEnd::List(false)
-                | TagEnd::Table
                 | TagEnd::FootnoteDefinition
                 | TagEnd::DefinitionList
                 | TagEnd::CodeBlock
@@ -305,12 +363,23 @@ impl<'s> Renderer<'s, '_, '_> {
                 id,
             }) => {
                 let href = self.site.link(self.stem, &dest_url);
+                let words = plain_text(&events[i + 1..end_of(events, i, &TagEnd::Link)]);
+                self.link_more = self.site.more_words(self.stem, &dest_url, &href, &words);
                 self.out.push(Event::Start(Tag::Link {
                     link_type,
                     dest_url: CowStr::from(href),
                     title,
                     id,
                 }));
+            }
+            Event::End(TagEnd::Link) => {
+                if let Some(more) = self.link_more.take() {
+                    self.inline(format!(
+                        "<span class=\"vh\">{}</span>",
+                        crate::escape(&more)
+                    ));
+                }
+                self.out.push(event);
             }
             Event::Html(html) => {
                 let html = self.page_ids(&html);
@@ -339,6 +408,33 @@ impl<'s> Renderer<'s, '_, '_> {
         out
     }
 
+    /// What a table is called: its page and the heading it stands under,
+    /// numbered when that heading has several.
+    fn table_name(&self) -> String {
+        let name = match &self.title {
+            Some(title) if *title != self.heading_words => {
+                format!("{title}: {}", self.heading_words)
+            }
+            _ => self.heading_words.clone(),
+        };
+        let numbered = |n: usize| format!("{name}, table {n}");
+        if !self.tables.contains(&name) {
+            return name;
+        }
+        (2..)
+            .map(numbered)
+            .find(|n| !self.tables.contains(n))
+            .unwrap_or_default()
+    }
+
+    /// The level a heading gets: never more than one below the heading
+    /// before it, so none is missing when they are read as a list.
+    fn level(&mut self, wanted: usize) -> usize {
+        let n = wanted.clamp(2, 6).min(self.heading_level + 1);
+        self.heading_level = n;
+        n
+    }
+
     fn heading(&mut self, events: &[Event<'s>], i: usize, level: HeadingLevel) -> usize {
         self.new_block();
         self.lead_pending = false;
@@ -346,10 +442,12 @@ impl<'s> Renderer<'s, '_, '_> {
         let slug = self.slugs.next(&text);
         let id = crate::escape(&self.site.anchor(self.stem, &slug));
         let level = level_number(level);
+        self.heading_words.clone_from(&text);
         match self.kind {
             Kind::Page if level == 1 && self.title.is_none() => {
                 self.title = Some(text);
                 self.title_open = true;
+                self.heading_level = 3;
                 self.html("<h3>");
                 self.heading_closer = Some("</h3>\n".into());
             }
@@ -358,16 +456,17 @@ impl<'s> Renderer<'s, '_, '_> {
                     self.html("</section>\n");
                 }
                 self.part_open = true;
+                self.heading_level = 4;
                 self.html(format!("<section class=\"part\" id=\"{id}\">\n<h4>"));
                 self.heading_closer = Some("</h4>\n".into());
             }
             Kind::Page => {
-                let n = (level + 2).clamp(4, 6);
+                let n = self.level((level + 2).max(4));
                 self.html(format!("<h{n} id=\"{id}\">"));
                 self.heading_closer = Some(format!("</h{n}>\n"));
             }
             Kind::Welcome => {
-                let n = level.clamp(3, 6);
+                let n = self.level(level);
                 self.html(format!("<h{n} id=\"{id}\">"));
                 self.heading_closer = Some(format!("</h{n}>\n"));
             }
@@ -416,7 +515,8 @@ impl<'s> Renderer<'s, '_, '_> {
     }
 
     /// A paragraph that is only a picture becomes a figure with its
-    /// words as the caption. Returns the index after the paragraph.
+    /// words as the caption, and the first of them as what a screen reader
+    /// calls it. Words short enough to be both are only heard once. Returns the index after the paragraph.
     fn figure(&mut self, events: &[Event<'s>], i: usize) -> Option<usize> {
         let start = skip_blank(events, i + 1);
         let Some(Event::Start(Tag::Image {
@@ -436,9 +536,19 @@ impl<'s> Renderer<'s, '_, '_> {
         } else {
             title.to_string()
         };
-        let img = self.image(dest_url, &alt, true);
+        let short = if caption == alt {
+            short_words(&alt)
+        } else {
+            &alt
+        };
+        let heard = if caption == short {
+            " aria-hidden=\"true\""
+        } else {
+            ""
+        };
+        let img = self.image(dest_url, short, true);
         self.html(format!(
-            "<figure>{img}<figcaption>{}</figcaption></figure>\n",
+            "<figure>{img}<figcaption{heard}>{}</figcaption></figure>\n",
             crate::escape(&caption)
         ));
         Some(after + 1)

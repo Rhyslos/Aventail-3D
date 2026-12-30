@@ -38,7 +38,11 @@ On a big shape (from about 19 000 square polygons) the normals are worked out in
 
 ### Why it should come last
 
-The normals it makes are worked out for the exact shape it was given. A modifier after it changes the shape (Subdivide adds polygons, a bend moves points), so the normals no longer fit: they're dropped there (except by [Triangulate](triangulate.md), which only cuts polygons into triangles and keeps each corner's normal), and the shading is worked out the usual way again. The same happens to normals baked into a shape when you then edit it: move a point, extrude, mark an edge hard, and the shape goes back to the usual shading (undo brings them back). Changes that don't touch the shading, such as UVs, seams and materials, keep them. The live [mirror](symmetry.md) and [booleans](booleans.md) drop them too, since they join new surface to the shape.
+The normals it makes are worked out for the exact shape it was given. A modifier after it changes the shape (Subdivide adds polygons, a bend moves points), so the normals no longer fit: they're dropped there (except by [Triangulate](triangulate.md), which only cuts polygons into triangles and keeps each corner's normal), and the shading is worked out the usual way again.
+
+The same happens to normals baked into a shape when you then edit it: move a point, extrude, mark an edge hard, and the shape goes back to the usual shading (undo brings them back).
+
+Changes that don't touch the shading, such as UVs, seams and materials, keep them. The live [mirror](symmetry.md) and [booleans](booleans.md) drop them too, since they join new surface to the shape.
 
 ### What the bake check sees
 

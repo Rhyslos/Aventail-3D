@@ -45,7 +45,7 @@ Under **Reference image** in the pieces list, **Reference image…** brings in a
 ### Moving, turning and sizing pieces
 
 - **Q** select: click a piece to select it (**Ctrl** adds, **Shift** takes away), drag round pieces to select several, or click them in the pieces list. Dragging a piece moves it.
-- **W** move, **R** rotate, **S** scale, **T** all: the same keys as in the viewport, with a gizmo round the selected pieces. Drag anywhere to move, turn or size them; drag the red arrow or square for across only, the blue one for up and down only; with **T**, drag the ring to turn.
+- **W** move, **R** rotate, **S** scale, **T** all: the same keys as in the viewport, with a gizmo round the selected pieces. Drag anywhere to move, turn or size them; drag the red arrow or square (pointing right) for across only, the blue one (pointing up) for up and down only; with **T**, drag the ring to turn.
 - **Flip ↔** and **Flip ↕** in the pieces list turn the selected pieces over, left for right or upside down, about their middle. (There is no key for flipping: the common ones are taken in the app.)
 - **Delete** removes the selected pieces.
 

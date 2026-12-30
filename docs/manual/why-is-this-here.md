@@ -13,7 +13,7 @@ It's off as standard, so the UV Editor stays quiet while you work (the project l
 ## How to use it
 
 1. In the UV Editor, open **View** and tick **Explain choices**.
-2. Point at a **seam** (the orange lines). It lights up green, and a box by the mouse says why it's there:
+2. Point at a **seam** (the orange lines, where two pieces meet). It lights up green, and a box by the mouse says why it's there:
    - **a hard edge**: seams where the shading turns hard keep normal maps clean;
    - **a sharp corner**: the polygons meet at a sharper angle than **UV → Settings → Seam suggestions → Cut corners sharper than**;
    - **to lie flat**: the piece is closed (a box, a ball) or loops round (a tube), so it needs a cut; this is the most hidden one, as **Hide cuts** says;

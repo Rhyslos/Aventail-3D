@@ -33,7 +33,7 @@ Projections are saved with the project and recorded on the object's [edit list](
 
 | Setting | What it does |
 |---|---|
-| **The projection's size** (S) | How big the texture square is on the model: double the size and the texture is half as big on the surface. A Flat or Box projection keeps the texture square (no stretching one way). A Ball doesn't: like a world map, the texture's width goes once round the ball and its height from bottom to top (half as far), so the texture lands about **twice as wide as tall** round the middle, and squeezed narrower towards the top and bottom. Use a texture drawn twice as wide as tall (an *equirectangular* picture, as planet and sky textures are), or Unwrap instead. |
+| **The projection's size** (S) | How big the texture square is on the model: double the size and the texture is half as big on the surface.<br><br>A Flat or Box projection keeps the texture square (no stretching one way). A Ball doesn't: like a world map, the texture's width goes once round the ball and its height from bottom to top (half as far), so the texture lands about **twice as wide as tall** round the middle, and squeezed narrower towards the top and bottom.<br><br>Use a texture drawn twice as wide as tall (an *equirectangular* picture, as planet and sky textures are), or Unwrap instead. |
 | **Its place and turn** (W, R) | Where the texture lands, and which way it runs. |
 | **Texel density** (UV → Texture) | World-aligned uses it: how many texture pixels per metre. Set it before world-aligning a kit. |
 

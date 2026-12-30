@@ -13,6 +13,7 @@
   var crumbSep = doc.querySelector("#crumb .sep");
   var toTop = doc.getElementById("to-top");
   var toast = doc.getElementById("toast");
+  var heard = doc.getElementById("heard");
   var each = function (list, f) { Array.prototype.forEach.call(list, f); };
   var store = {
     get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
@@ -29,6 +30,17 @@
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(function () { toast.classList.remove("shown"); }, 1600);
   }
+
+  /* Words for a screen reader alone. The same words twice in a row are
+     told again, so the line is emptied first. */
+  var heardTimer = null;
+  function tell(text, wait) {
+    window.clearTimeout(heardTimer);
+    heard.textContent = "";
+    if (text) { heardTimer = window.setTimeout(function () { heard.textContent = text; }, wait || 60); }
+  }
+  /* Somebody who asked the system for less movement gets none. */
+  function calm() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
 
   /* Theme: as the system (Auto), light or dark. The <head> script has
      already set the stored one, so this only keeps the button right. */
@@ -49,39 +61,14 @@
   themeButton.addEventListener("click", function () {
     theme = applyTheme(modes[(modes.indexOf(theme) + 1) % modes.length]);
     store.set("guide-theme", theme);
-  });
-
-  /* Tables scroll sideways on their own on a narrow screen. */
-  each(main.querySelectorAll("table"), function (t) {
-    if (t.parentNode.classList.contains("table-wrap")) { return; }
-    var wrap = doc.createElement("div");
-    wrap.className = "table-wrap";
-    t.parentNode.insertBefore(wrap, t);
-    wrap.appendChild(t);
+    tell("Theme: " + names[theme]);
   });
 
   function headingOf(el) {
-    if (/^H[1-5]$/.test(el.tagName)) { return el; }
-    return el.querySelector("h1, h2, h3, h4, h5");
+    if (/^H[1-6]$/.test(el.tagName)) { return el; }
+    return el.querySelector("h1, h2, h3, h4, h5, h6");
   }
-  function titleOf(h) {
-    var c = h.cloneNode(true);
-    each(c.querySelectorAll(".anchor"), function (a) { a.remove(); });
-    return c.textContent.replace(/\s+/g, " ").trim();
-  }
-
-  /* Every heading with a place to link to gets its "#". */
-  each(main.querySelectorAll("h2, h3, h4, h5"), function (h) {
-    if (h.querySelector(".anchor")) { return; }
-    var id = h.id || (h.parentNode.id && h.parentNode.firstElementChild === h ? h.parentNode.id : "");
-    if (!id) { return; }
-    var a = doc.createElement("a");
-    a.className = "anchor";
-    a.href = "#" + id;
-    a.setAttribute("aria-label", "Link to this section");
-    a.textContent = "#";
-    h.appendChild(a);
-  });
+  function titleOf(h) { return h.textContent.replace(/\s+/g, " ").trim(); }
 
   /* Contents: the chapters, numbered, each with its sections. Only the
      chapter being read is opened out, so the list stays short. */
@@ -98,7 +85,7 @@
     var a = doc.createElement("a");
     a.href = "#" + chapter.id;
     a.innerHTML = '<span class="num">' + (i > 0 ? i : "") + "</span>";
-    a.appendChild(doc.createTextNode(title));
+    a.appendChild(doc.createTextNode(" " + title));
     li.appendChild(a);
     chapter.tocItem = li;
     places.push({ id: chapter.id, el: chapter, chapter: chapter, link: a, title: title, sub: false });
@@ -126,34 +113,37 @@
   places.forEach(function (p) { placeById[p.id] = p; });
 
   /* At the end of each chapter: the one before and the one after. */
+  function card(pager, dir, id, where, name) {
+    var a = doc.createElement("a");
+    a.className = dir;
+    a.href = "#" + id;
+    a.innerHTML = '<span class="dir"></span> <span class="name"></span>';
+    a.firstChild.textContent = (dir === "prev" ? "← Previous" : "Next →") + where;
+    a.lastChild.textContent = name;
+    pager.appendChild(a);
+  }
   chapters.forEach(function (chapter, i) {
     var pager = doc.createElement("nav");
     pager.className = "pager";
-    pager.setAttribute("aria-label", "Chapters before and after");
-    function card(other, dir) {
-      var a = doc.createElement("a");
-      a.className = dir;
-      a.href = "#" + other.id;
-      var label = dir === "prev" ? "← Previous" : "Next →";
-      if (other.guideNum > 0) { label += " · Chapter " + other.guideNum; }
-      a.innerHTML = '<span class="dir"></span><span class="name"></span>';
-      a.firstChild.textContent = label;
-      a.lastChild.textContent = other.guideTitle;
-      pager.appendChild(a);
-    }
-    if (i > 0) { card(chapters[i - 1], "prev"); }
-    if (i < chapters.length - 1) { card(chapters[i + 1], "next"); }
+    pager.setAttribute("aria-label", "Before and after " + chapter.guideTitle);
+    function to(other, dir) { card(pager, dir, other.id, other.guideNum > 0 ? " · Chapter " + other.guideNum : "", other.guideTitle); }
+    if (i > 0) { to(chapters[i - 1], "prev"); }
+    if (i < chapters.length - 1) { to(chapters[i + 1], "next"); }
     chapter.appendChild(pager);
   });
 
   /* Where you are: lit in the contents, named in the top bar, kept in the
      address (replaced, never added, so Back still leaves the page). */
-  function topBar() { return doc.querySelector(".top").getBoundingClientRect().height; }
+  /* How much of the window it covers: nothing once it has scrolled away,
+     as it does on a very low window. */
+  function topBar() { return Math.max(0, doc.querySelector(".top").getBoundingClientRect().bottom); }
   var current = null;
+  var only = null;      /* the one place shown, with one page at a time */
   var hashTimer = null;
   var userScrolled = false;
   function readingLine() { return topBar() + 64; }
   function findCurrent() {
+    if (only) { return only; }
     var line = readingLine();
     var best = places[0];
     for (var i = 0; i < places.length; i++) {
@@ -178,12 +168,14 @@
   function show(place) {
     if (place === current) { return; }
     var oldChapter = current && current.chapter;
-    if (current && current.sub) { current.link.classList.remove("current"); current.link.removeAttribute("aria-current"); }
+    if (current) { current.link.classList.remove("current"); current.link.removeAttribute("aria-current"); }
     if (oldChapter && oldChapter !== place.chapter) { oldChapter.tocItem.classList.remove("open", "active"); }
     current = place;
     var ch = place.chapter;
     ch.tocItem.classList.add("open", "active");
-    if (place.sub) { place.link.classList.add("current"); place.link.setAttribute("aria-current", "location"); }
+    if (place.sub) { place.link.classList.add("current"); }
+    place.link.setAttribute("aria-current", "location");
+    printButton.textContent = place.sub || place === places[0] ? "Print page" : "Print chapter";
     crumbChapter.textContent = "";
     if (ch.guideNum > 0) {
       var n = doc.createElement("span");
@@ -220,26 +212,155 @@
   });
   window.addEventListener("resize", onScroll);
   window.addEventListener("load", onScroll);
+
+  /* One page of the manual at a time, for whoever finds all of it at once
+     too much, and for screen readers, which else read in the whole manual
+     first. Off as standard. What is put away can still be found with the
+     browser's own search, where the browser can do that. */
+  var single = false;
+  var singlePager = doc.createElement("nav");
+  singlePager.className = "pager single-pager";
+  singlePager.setAttribute("aria-label", "Pages before and after");
+  chapters[chapters.length - 1].insertAdjacentElement("afterend", singlePager);
+  function placeOf(el) {
+    var s = el.closest("section.topic") || el.closest("section.chapter");
+    return s ? placeById[s.id] : null;
+  }
+  /* Shows one place alone: a page, or a chapter's opening (with `whole`,
+     all its pages too, for printing). Without a place, everything. */
+  function showOnly(place, whole) {
+    only = place;
+    root.classList.toggle("single", !!place);
+    chapters.forEach(function (c) {
+      var mine = !place || c === place.chapter;
+      c.classList.toggle("away", !mine);
+      c.classList.toggle("page-only", mine && !!place && place.sub);
+      each(c.querySelectorAll(":scope > section"), function (s) {
+        if (!place || (mine && (whole || s === place.el))) { s.removeAttribute("hidden"); }
+        else { s.setAttribute("hidden", "until-found"); }
+      });
+    });
+    singlePager.textContent = "";
+    if (!place) { return; }
+    var at = places.indexOf(place);
+    if (at > 0) { card(singlePager, "prev", places[at - 1].id, "", places[at - 1].title); }
+    if (at < places.length - 1) { card(singlePager, "next", places[at + 1].id, "", places[at + 1].title); }
+  }
+  /* Before going to an element: its page is the one shown. */
+  function reveal(el) {
+    var place = single && placeOf(el);
+    if (place && place !== only) { showOnly(place); checkScrollers(); }
+  }
+  main.addEventListener("beforematch", function (e) { if (single) { reveal(e.target); onScroll(); } });
+  function toolButton(id, text, f) {
+    var b = doc.createElement("button");
+    b.type = "button";
+    b.id = id;
+    b.textContent = text;
+    b.addEventListener("click", f);
+    return b;
+  }
+  var singleButton = toolButton("one-page", "One page at a time", function () {
+    setSingle(!single);
+    store.set("guide-single", single ? "yes" : "no");
+    if (current.el !== places[0].el) { current.el.scrollIntoView({ block: "start" }); } else { window.scrollTo(0, 0); }
+    onScroll();
+    tell(single ? "Showing " + current.title + " alone" : "Showing the whole manual");
+  });
+  function setSingle(on) {
+    single = on;
+    singleButton.setAttribute("aria-pressed", on ? "true" : "false");
+    showOnly(on ? current || places[0] : null);
+    checkScrollers();
+  }
+  /* Printing: only the page (or the chapter) being read. Its pictures are
+     loaded first; what was shown comes back afterwards. */
+  var printButton = toolButton("print-page", "Print page", function () {
+    var place = current, y = window.scrollY, was = only;
+    showOnly(place, !place.sub);
+    var waits = Array.prototype.map.call(place.el.querySelectorAll("img"), function (img) {
+      img.loading = "eager";
+      return img.decode ? img.decode().catch(function () { /* printed without it */ }) : null;
+    });
+    var enough = new Promise(function (go) { window.setTimeout(go, 5000); });
+    Promise.race([Promise.all(waits), enough]).then(function () {
+      window.addEventListener("afterprint", function back() {
+        window.removeEventListener("afterprint", back);
+        showOnly(was);
+        window.scrollTo(0, y);
+        onScroll();
+      });
+      window.print();
+    });
+  });
+  var tools = doc.createElement("div");
+  tools.className = "toc-tools";
+  tools.appendChild(singleButton);
+  tools.appendChild(printButton);
+  toc.insertBefore(tools, list);
+
+  /* Wide tables and code scroll sideways on their own. Where one does, it
+     is a stop for Tab, so the arrow keys can move it. */
+  var scrollers = main.querySelectorAll(".table-wrap, pre");
+  function checkScrollers() {
+    var over = Array.prototype.map.call(scrollers, function (s) { return s.scrollWidth > s.clientWidth + 1; });
+    each(scrollers, function (s, i) {
+      if (over[i] === (s.tabIndex === 0)) { return; }
+      if (over[i]) {
+        var t = s.querySelector("table");
+        s.tabIndex = 0;
+        s.setAttribute("role", "group");
+        s.setAttribute("aria-label", (t ? "Table " + (t.getAttribute("aria-label") || "") : "Code") + ", scrolls sideways");
+      } else { ["tabindex", "role", "aria-label"].forEach(function (k) { s.removeAttribute(k); }); }
+    });
+  }
+  var scrollersTimer = null;
+  window.addEventListener("resize", function () {
+    window.clearTimeout(scrollersTimer);
+    scrollersTimer = window.setTimeout(checkScrollers, 150);
+  });
   onScroll();
+  setSingle(store.get("guide-single") === "yes");
 
   /* Landing somewhere lights its heading for a moment, so the eye finds it. */
-  function landed(el) {
-    var h = el && headingOf(el);
-    if (!h) { return; }
-    h.classList.remove("landed");
-    void h.offsetWidth;
-    h.classList.add("landed");
+  var BLOCK = "h1, h2, h3, h4, h5, h6, p, li, td, th, dt, dd, figcaption, pre";
+  function lit(el, name, time) {
+    each(main.querySelectorAll("." + name), function (o) { o.classList.remove(name); });
+    void el.offsetWidth;
+    el.classList.add(name);
+    window.setTimeout(function () { el.classList.remove(name); }, time);
+  }
+  function landed(el) { lit(landing(el), "landed", 1800); }
+  /* What to read on arriving at an element: its heading, or for a word
+     explained in the middle of a page, the paragraph it is in. */
+  function landing(el) { return headingOf(el) || el.closest(BLOCK) || el; }
+  /* The keyboard's place, and a screen reader's, goes along with the page.
+     Without this the next Tab would jump back to where the link was. */
+  function focusOn(el) {
+    if (el.tabIndex < 0 && !el.hasAttribute("tabindex")) {
+      el.setAttribute("tabindex", "-1");
+      el.addEventListener("blur", function gone() {
+        if (doc.activeElement === el) { return; }   /* only the window lost it */
+        el.removeEventListener("blur", gone);
+        el.removeAttribute("tabindex");
+      });
+    }
+    el.focus({ preventScroll: true });
   }
   function goTo(id) {
     var el = doc.getElementById(id);
     if (!el) { return; }
+    reveal(el);
     el.scrollIntoView({ block: "start" });
     landed(el);
+    focusOn(landing(el));
   }
   doc.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest('a[href^="#"]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
     var id = decodeURIComponent(a.getAttribute("href").slice(1));
+    /* "Skip to the text" goes to the page being read, not to the top. */
+    if (a.id === "skip") { id = current.id; }
     if (!doc.getElementById(id)) { return; }
     e.preventDefault();
     if (a.classList.contains("anchor")) {
@@ -253,25 +374,53 @@
       return;
     }
     /* A link inside the page is a step you may want to go back from. */
-    try { history.pushState(null, "", "#" + id); } catch (err) { /* refused */ }
+    try {
+      steps.push({ el: a, y: window.scrollY });
+      history.replaceState({ step: steps.length - 1 }, "", location.href);
+      history.pushState(null, "", "#" + id);
+    } catch (err) { /* refused */ }
     setToc(false);
     goTo(id);
     userScrolled = true;
     onScroll();
   });
-  window.addEventListener("hashchange", function () { goTo(decodeURIComponent(location.hash.slice(1))); });
-  window.addEventListener("popstate", function () {
+  /* Going back leads to the link one came from, page and keyboard both.
+     The browser moves both once more itself after "popstate", so it is
+     done again at the "hashchange" that follows. */
+  var steps = [];
+  var returned = null;
+  function stepBack(step) {
+    reveal(step.el);
+    window.scrollTo(0, step.y);
+    focusOn(step.el);
+    return doc.activeElement === step.el;
+  }
+  window.addEventListener("hashchange", function () {
+    if (returned) { stepBack(returned); returned = null; } else { goTo(decodeURIComponent(location.hash.slice(1))); }
+  });
+  window.addEventListener("popstate", function (e) {
+    var step = e.state && steps[e.state.step];
+    returned = step && stepBack(step) ? step : null;
+    if (returned) { window.setTimeout(function () { returned = null; }, 100); return; }
     var id = decodeURIComponent(location.hash.slice(1));
-    if (id) { goTo(id); } else { window.scrollTo(0, 0); }
+    if (id) { goTo(id); } else { goTo("welcome"); window.scrollTo(0, 0); }
   });
   if (location.hash.length > 1) {
     var start = doc.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (start) { window.requestAnimationFrame(function () { start.scrollIntoView({ block: "start" }); landed(start); onScroll(); }); }
+    if (start) {
+      window.requestAnimationFrame(function () { goTo(start.id); onScroll(); });
+      /* The browser goes there itself once all is loaded, and lets go of
+         the focus as it does. */
+      window.addEventListener("load", function () {
+        window.setTimeout(function () { if (doc.activeElement === doc.body && !userScrolled) { goTo(start.id); } }, 60);
+      });
+    }
   }
 
   toTop.addEventListener("click", function () {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    setHash("");
+    window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+    focusOn(headingOf(only ? only.el : places[0].el));
+    setHash(only ? only.id : "");
     toc.scrollTop = 0;
   });
 
@@ -281,12 +430,23 @@
   function setToc(open) {
     doc.body.classList.toggle("toc-open", open);
     tocButton.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open && current) { keepInView(current.sub ? current.link : current.chapter.tocItem.firstChild); }
+    /* While it lies over the page, the page behind it is out of reach. */
+    [doc.querySelector(".top"), main, toTop, doc.getElementById("skip")].forEach(function (el) { el.inert = open; });
+    if (open) { keepInView(current.link); current.link.focus({ preventScroll: true }); }
   }
+  function closeToc() {
+    if (!doc.body.classList.contains("toc-open")) { return; }
+    setToc(false);
+    tocButton.focus({ preventScroll: true });
+  }
+  function narrow() { return window.getComputedStyle(tocButton).display !== "none"; }
+  window.addEventListener("resize", function () { if (doc.body.classList.contains("toc-open") && !narrow()) { setToc(false); } });
   tocButton.addEventListener("click", function () { setToc(!doc.body.classList.contains("toc-open")); });
-  doc.getElementById("scrim").addEventListener("click", function () { setToc(false); });
+  doc.getElementById("scrim").addEventListener("click", closeToc);
+  doc.getElementById("toc-close").addEventListener("click", closeToc);
   doc.getElementById("crumb").addEventListener("click", function (e) {
-    if (window.getComputedStyle(tocButton).display === "none") { return; }
+    /* A click only: with Enter it is the link it says it is. */
+    if (!narrow() || e.detail === 0) { return; }
     e.preventDefault();
     e.stopPropagation();
     setToc(true);
@@ -322,13 +482,32 @@
     });
   });
   units.forEach(function (u) {
-    u.text = u.nodes.map(function (n) { return n.textContent; }).join(" ").replace(/\s+/g, " ").replace(/#(?=\s|$)/g, "").trim();
+    u.text = u.nodes.map(function (n) { return n.textContent; }).join(" ").replace(/\s+/g, " ").trim();
     u.lower = u.text.toLowerCase();
     /* The words after the heading, for the result's preview. */
     u.body = u.text.indexOf(u.title) === 0 ? u.text.slice(u.title.length).trim() : u.text;
     u.bodyLower = u.body.toLowerCase();
   });
   var MOST = 50;
+
+  /* Every heading with a place to link to gets its "#": beside it, not in
+     it, so the heading is read as its own words alone. It is no stop for
+     Tab; the address follows along while one reads anyway. */
+  each(main.querySelectorAll("h2, h3, h4, h5"), function (h) {
+    var id = h.id || (h.parentNode.id && h.parentNode.firstElementChild === h ? h.parentNode.id : "");
+    if (!id) { return; }
+    var a = doc.createElement("a");
+    a.className = "anchor";
+    a.href = "#" + id;
+    a.tabIndex = -1;
+    a.setAttribute("aria-label", "Link to " + titleOf(h));
+    a.textContent = "#";
+    var head = doc.createElement("div");
+    head.className = "head head-" + h.tagName.slice(1);
+    h.parentNode.insertBefore(head, h);
+    head.appendChild(h);
+    head.appendChild(a);
+  });
 
   function escapeHtml(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
@@ -379,20 +558,28 @@
     return escapeHtml(piece).replace(new RegExp("(" + words.map(function (w) { return escapeRe(escapeHtml(w)); }).join("|") + ")", "gi"), "<mark>$1</mark>");
   }
 
+  var panel = doc.getElementById("results-panel");
+  var count = doc.getElementById("results-count");
   var hits = [];
   var selected = 0;
+  function shown() { return panel.classList.contains("shown"); }
   function setResults(open) {
-    results.classList.toggle("shown", open);
-    input.setAttribute("aria-expanded", open ? "true" : "false");
+    if (!open && !shown()) { return; }
+    panel.classList.toggle("shown", open);
+    input.setAttribute("aria-expanded", open && hits.length ? "true" : "false");
+    if (!open) { input.removeAttribute("aria-activedescendant"); tell(""); }
   }
-  function select(i) {
+  /* The result Enter goes to. Chosen with the arrow keys it is also told
+     to a screen reader; while typing, the line with the number is. */
+  function select(i, told) {
     var items = results.querySelectorAll("a.result");
     if (!items.length) { return; }
     selected = (i + items.length) % items.length;
     each(items, function (a, k) { a.classList.toggle("selected", k === selected); a.setAttribute("aria-selected", k === selected ? "true" : "false"); });
-    var a = items[selected], rr = results.getBoundingClientRect(), ar = a.getBoundingClientRect();
-    if (ar.top < rr.top + 30) { results.scrollTop += ar.top - rr.top - 30; }
-    else if (ar.bottom > rr.bottom - 40) { results.scrollTop += ar.bottom - rr.bottom + 40; }
+    if (told) { tell(""); input.setAttribute("aria-activedescendant", items[selected].id); }
+    var a = items[selected], rr = panel.getBoundingClientRect(), ar = a.getBoundingClientRect();
+    if (ar.top < rr.top + 30) { panel.scrollTop += ar.top - rr.top - 30; }
+    else if (ar.bottom > rr.bottom - 40) { panel.scrollTop += ar.bottom - rr.bottom + 40; }
   }
   function search(query) {
     clearMarks();
@@ -400,7 +587,7 @@
     each(toc.querySelectorAll("li.has-hits"), function (li) { li.classList.remove("has-hits"); });
     hits = [];
     var words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) { results.innerHTML = ""; setResults(false); return; }
+    if (!words.length) { results.innerHTML = ""; count.textContent = ""; setResults(false); return; }
     var re = new RegExp(words.map(escapeRe).join("|"), "gi");
     var inTitle = [], inText = [];
     units.forEach(function (u) {
@@ -421,31 +608,30 @@
       if (hitIds[p.id]) { p.link.classList.add("hit"); }
       else if (p.sub || !p.chapter.tocItem.classList.contains("has-hits")) { p.link.classList.add("dim"); }
     });
-    var html = "";
-    if (hits.length) {
-      html += '<div class="count">' + (all.length > hits.length ? "The first " + hits.length + " of " + all.length + " places that match" : all.length + (all.length === 1 ? " place matches" : " places match")) + "</div>";
-      hits.forEach(function (u, i) {
-        var num = u.chapter.guideNum > 0 ? "Chapter " + u.chapter.guideNum : "Start";
-        var where = u.intro ? num : num + " · " + (u.part ? u.page : u.chapter.guideTitle);
-        html += '<a class="result" role="option" href="#' + escapeHtml(u.id) + '" data-i="' + i + '">' +
-          '<span class="where">' + escapeHtml(where) + "</span>" +
-          '<span class="title">' + escapeHtml(u.title) + "</span>" +
-          '<span class="snippet">' + snippet(u, words) + "</span></a>";
-      });
-      html += '<div class="keys-help"><span><kbd>↑</kbd> <kbd>↓</kbd> choose</span><span><kbd>Enter</kbd> go there</span><span><kbd>Esc</kbd> clear</span></div>';
-    } else {
-      html = '<div class="empty">Nothing in the manual matches that. Try fewer or other words, such as “bevel”, “seam” or “export”.</div>';
-    }
-    results.innerHTML = html;
-    results.scrollTop = 0;
+    results.innerHTML = hits.map(function (u, i) {
+      var num = u.chapter.guideNum > 0 ? "Chapter " + u.chapter.guideNum : "Start";
+      var where = u.intro ? num : num + " · " + (u.part ? u.page : u.chapter.guideTitle);
+      return '<a class="result" role="option" id="result:' + i + '" tabindex="-1" href="#' + escapeHtml(u.id) + '" data-i="' + i + '">' +
+        '<span class="where">' + escapeHtml(where) + "</span> " +
+        '<span class="title">' + escapeHtml(u.title) + "</span> " +
+        '<span class="snippet">' + snippet(u, words) + "</span></a>";
+    }).join("");
+    count.textContent = !hits.length ? "Nothing in the manual matches that. Try fewer or other words, such as “bevel”, “seam” or “export”."
+      : all.length > hits.length ? "The first " + hits.length + " of " + all.length + " places that match"
+      : all.length + (all.length === 1 ? " place matches" : " places match");
+    panel.classList.toggle("none-found", !hits.length);
+    panel.scrollTop = 0;
     setResults(true);
     select(0);
+    /* Told once the typing rests, not at every letter. */
+    tell(count.textContent + (hits.length ? ". Enter goes to the first, " + hits[0].title + ". The arrow keys choose another." : ""), 700);
   }
   function jump(i) {
     var u = hits[i];
     if (!u) { return; }
     setResults(false);
     input.blur();
+    reveal(u.nodes[0]);
     var target = null;
     for (var k = 0; k < u.nodes.length && !target; k++) { target = u.nodes[k].querySelector("mark.hl"); }
     var el = target || u.nodes[0];
@@ -455,11 +641,12 @@
     var start = u.nodes[0].getBoundingClientRect().top + window.scrollY;
     var y = Math.max(at - window.innerHeight * 0.3, start - readingLine() + 1);
     window.scrollTo(0, Math.max(0, Math.min(y, at - topBar() - 24)));
-    if (target) {
-      each(main.querySelectorAll("mark.flash"), function (m) { m.classList.remove("flash"); });
-      void target.offsetWidth;
-      target.classList.add("flash");
-    } else { landed(u.nodes[0]); }
+    if (target) { lit(target, "flash", 2200); } else { landed(u.nodes[0]); }
+    /* Reading goes on at the section's heading; where that is out of
+       sight, at the paragraph with the words. */
+    var head = landing(u.nodes[0]);
+    var top = head.getBoundingClientRect().top;
+    focusOn(target && (top < topBar() || top > window.innerHeight) ? landing(target) : head);
     userScrolled = true;
     setHash(u.id);
     onScroll();
@@ -476,22 +663,22 @@
     search("");
   }
   input.addEventListener("keydown", function (e) {
-    if (e.key === "ArrowDown") { e.preventDefault(); if (!results.classList.contains("shown")) { search(input.value); } else { select(selected + 1); } }
-    else if (e.key === "ArrowUp") { e.preventDefault(); select(selected - 1); }
+    if (e.key === "ArrowDown") { e.preventDefault(); if (!shown()) { search(input.value); select(0, true); } else { select(selected + 1, true); } }
+    else if (e.key === "ArrowUp") { e.preventDefault(); if (shown()) { select(selected - 1, true); } }
     else if (e.key === "Enter") {
       e.preventDefault();
       window.clearTimeout(timer);
-      if (!results.classList.contains("shown") || !hits.length) { search(input.value); }
+      if (!shown() || !hits.length) { search(input.value); }
       jump(selected);
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      if (results.classList.contains("shown") && input.value) { setResults(false); }
+      if (shown() && input.value) { setResults(false); }
       else { clearSearch(); input.blur(); }
     }
   });
   input.addEventListener("focus", function () { if (input.value) { search(input.value); } });
-  results.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  panel.addEventListener("mousedown", function (e) { e.preventDefault(); });
   results.addEventListener("click", function (e) {
     var a = e.target.closest("a.result");
     if (!a) { return; }
@@ -505,51 +692,60 @@
   });
   input.addEventListener("blur", function () { window.setTimeout(function () { setResults(false); }, 120); });
 
+  function toSearch() {
+    if (lightbox.classList.contains("open")) { closeLightbox(); }
+    setToc(false);
+    input.focus();
+    input.select();
+  }
   doc.addEventListener("keydown", function (e) {
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(doc.activeElement && doc.activeElement.tagName);
     if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault(); setToc(false); input.focus(); input.select();
+      e.preventDefault(); toSearch();
     } else if (e.key === "/" && !typing) {
-      e.preventDefault(); setToc(false); input.focus(); input.select();
+      e.preventDefault(); toSearch();
     } else if (e.key === "Escape") {
       if (lightbox.classList.contains("open")) { closeLightbox(); }
-      else if (doc.body.classList.contains("toc-open")) { setToc(false); }
+      else if (doc.body.classList.contains("toc-open")) { closeToc(); }
       else if (!typing && input.value) { clearSearch(); }
     }
   });
 
-  /* Pictures: click to see them large, with their caption. */
+  /* Pictures: a real button round each, to see it large with its caption. */
   var lightbox = doc.getElementById("lightbox");
   var big = lightbox.querySelector("img");
   var bigCaption = lightbox.querySelector("p");
   var closeButton = lightbox.querySelector("button");
+  var behind = doc.querySelectorAll("#skip, .top, .page, #to-top");
   var opener = null;
   function closeLightbox() {
     lightbox.classList.remove("open");
     lightbox.setAttribute("aria-hidden", "true");
+    each(behind, function (el) { el.inert = false; });
     big.removeAttribute("src");
     if (opener) { opener.focus({ preventScroll: true }); opener = null; }
   }
-  each(main.querySelectorAll("figure img"), function (img) {
-    img.tabIndex = 0;
-    img.setAttribute("role", "button");
-    img.title = "Click to see it large";
-  });
-  function openLightbox(img) {
-    opener = img;
+  function openLightbox(button) {
+    var img = button.querySelector("img");
+    var cap = button.parentNode.querySelector("figcaption");
+    opener = button;
     big.src = img.currentSrc || img.src;
-    big.alt = img.alt;
-    var cap = img.closest("figure").querySelector("figcaption");
-    bigCaption.textContent = cap ? cap.textContent : img.alt;
+    big.alt = cap ? cap.textContent : img.alt;
+    bigCaption.textContent = big.alt;
     lightbox.classList.add("open");
     lightbox.setAttribute("aria-hidden", "false");
+    each(behind, function (el) { el.inert = true; });
     closeButton.focus({ preventScroll: true });
   }
-  main.addEventListener("click", function (e) {
-    if (e.target.tagName === "IMG" && e.target.closest("figure")) { openLightbox(e.target); }
-  });
-  main.addEventListener("keydown", function (e) {
-    if ((e.key === "Enter" || e.key === " ") && e.target.tagName === "IMG" && e.target.closest("figure")) { e.preventDefault(); openLightbox(e.target); }
+  each(main.querySelectorAll("figure > img"), function (img) {
+    var button = doc.createElement("button");
+    button.type = "button";
+    button.className = "enlarge";
+    button.title = "Click to see it large";
+    button.setAttribute("aria-label", "Enlarge picture: " + img.alt);
+    img.parentNode.insertBefore(button, img);
+    button.appendChild(img);
+    button.addEventListener("click", function () { openLightbox(button); });
   });
   lightbox.addEventListener("click", closeLightbox);
 }());

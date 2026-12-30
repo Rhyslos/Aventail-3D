@@ -114,6 +114,12 @@ jobs:
       # tests; here it gets its own line in the list of checks.
       - name: User guide
         run: cargo run --locked -p user-guide -- --check
+      # The guide walked with the keyboard in a real browser (Chrome is
+      # part of GitHub's Linux machines); elsewhere the walk is left out.
+      - name: User guide in a browser
+        env:
+          REQUIRE_BROWSER: "1"
+        run: cargo test --locked -p user-guide
 
   window-smoke:
     name: Window and GPU tests (Linux)

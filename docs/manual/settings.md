@@ -273,7 +273,13 @@ In the order of the window. *→ More* is where a section's seldom changed setti
 
 ## Where your settings are kept
 
-In one file, `settings.json`, in the app's own folder (on Windows `%APPDATA%\\aventail\\data`): every setting on this page, the panel layouts, and what you made for every project: your brushes, own boxes, library graphs and unwrap recipes. **Open the settings folder**, on **Saving and backups**, shows it. To move them to another computer, close the app there and copy the file. Of the settings, only those you changed are in it, so when a new version comes with a better standard value, you get it unless you chose another yourself. Beside it, `settings.json.bak` is the one before, and `settings.json.damaged` one that couldn't be read, if that ever happened. `settings.json.before-standard` is the one from before you last put everything back. `settings.json.form-1` is a copy from before a version of December 2026 changed how the file is laid out; you can delete it once you're content. Kept apart, in `app.ron`, are the window's size and place and which sections of the panels are folded.
+In one file, `settings.json`, in the app's own folder (on Windows `%APPDATA%\\aventail\\data`): every setting on this page, the panel layouts, and what you made for every project: your brushes, own boxes, library graphs and unwrap recipes. **Open the settings folder**, on **Saving and backups**, shows it.
+
+To move them to another computer, close the app there and copy the file. Of the settings, only those you changed are in it, so when a new version comes with a better standard value, you get it unless you chose another yourself.
+
+Beside it, `settings.json.bak` is the one before, and `settings.json.damaged` one that couldn't be read, if that ever happened. `settings.json.before-standard` is the one from before you last put everything back. `settings.json.form-1` is a copy from before a version of December 2026 changed how the file is laid out; you can delete it once you're content.
+
+Kept apart, in `app.ron`, are the window's size and place and which sections of the panels are folded.
 
 ## Related
 

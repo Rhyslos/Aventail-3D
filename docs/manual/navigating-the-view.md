@@ -10,7 +10,9 @@ All the time: looking at a model from different sides is how you judge its shape
 
 Every movement happens around one point, the **pivot** (see [Orbit, pan and zoom](concepts.md#viewing-the-scene)): orbiting turns around it, zooming moves towards it, and panning carries it along with the view. The grid on the ground is drawn around it too, so it follows you.
 
-**The pivot is whatever you point at.** When you start to orbit, the view turns around the exact spot on the model under the mouse, and that spot stays still on screen while everything turns around it; a small ring marks it while you drag (switch the ring off with **Show the turning point while orbiting**). When you pan, the spot you grabbed stays under the mouse, so a small part close by moves as slowly as your hand and a faraway hill as fast. When you zoom, the view moves towards whatever is under the mouse, which stays under the mouse as you get closer: point at a corner and roll the wheel to get a close look at that corner.
+**The pivot is whatever you point at.** When you start to orbit, the view turns around the exact spot on the model under the mouse, and that spot stays still on screen while everything turns around it; a small ring marks it while you drag (switch the ring off with **Show the turning point while orbiting**).
+
+When you pan, the spot you grabbed stays under the mouse, so a small part close by moves as slowly as your hand and a faraway hill as fast. When you zoom, the view moves towards whatever is under the mouse, which stays under the mouse as you get closer: point at a corner and roll the wheel to get a close look at that corner.
 
 **Over empty space, the view still turns around something you can see:** the spot you last pointed at on a model, if it's still in view; otherwise the middle of the selection; otherwise the middle of everything shown; otherwise the middle of the view. It never swings around a point you can't see. Zooming over empty ground heads for the ground under the mouse when it's nearer than what you were looking at (otherwise straight into the view at the same distance), so a far-off spot never makes the next zoom, pan or orbit huge. Rolling the wheel while you hold a button to orbit or pan zooms towards the point you're already turning around, so nothing jumps.
 
@@ -26,7 +28,11 @@ The Alt + mouse moves work too, unless you switch them off (see [Settings](#sett
 
 **Without the mouse buttons:** the three buttons on the right of the viewport's menu line (four arrows, an up-and-down arrow, a circular arrow) pan, zoom and orbit when you drag them. Handy on a laptop touchpad.
 
-**Framing: fit things in the view.** Press **H** (*frame all*) to fit the whole scene in the view, or **Z** (*frame selected*) to fit what you've selected. The view keeps looking the same way and glides forwards or back until everything fits, with a little room around it, so you never lose your bearings. Both are also in the **View** menus. With nothing selected, Z frames everything too. (Frame selected used to be **F**; F is [Loop cut](loop-cut.md) now.) Hidden objects are left out; with nothing shown at all, both go back to the middle of the scene. Framing takes in the shape as drawn, [modifiers](modifiers.md) and all: an Array's copies or a Shell's thickness fit in the view too. The keys work anywhere in the app, except while you're typing in a field.
+**Framing: fit things in the view.** Press **H** (*frame all*) to fit the whole scene in the view, or **Z** (*frame selected*) to fit what you've selected. The view keeps looking the same way and glides forwards or back until everything fits, with a little room around it, so you never lose your bearings. Both are also in the **View** menus.
+
+With nothing selected, Z frames everything too. (Frame selected used to be **F**; F is [Loop cut](loop-cut.md) now.) Hidden objects are left out; with nothing shown at all, both go back to the middle of the scene.
+
+Framing takes in the shape as drawn, [modifiers](modifiers.md) and all: an Array's copies or a Shell's thickness fit in the view too. The keys work anywhere in the app, except while you're typing in a field.
 
 ## The view dice
 
@@ -69,7 +75,11 @@ The viewport can show four views: **Perspective** (the ordinary 3D view), **Top*
 - **The active view:** the last view you clicked is the active one, marked with a thin line in the accent colour. The viewport's menus (View, Cameras) and keys such as **H** act on it.
 - **Change what a view shows:** **Cameras** lists the kinds (Perspective, Orthographic, Top, Front, Right); picking one turns the active view into that kind, starting from its opening camera. Between Perspective and Orthographic the view keeps looking where it looked, as **P** does.
 
-Each view keeps its own camera, so moving around in one never disturbs the others. In a flat view you can pan and zoom as usual, and **orbiting turns it into a free orthographic view**: the Top view becomes *Orthographic*, still flat, from wherever you turn it. Press **F2** (or F3, F4) to get the exact Top (or Right, Front) view back. Zooming a flat view shows more or less of the scene (the spot under the mouse stays put), and **H** fits everything in it. Each flat view's grid stands facing you: the top view shows the ground grid from above, the front view an upright grid along X and Z, and the right view one along Y and Z. The view's name is in its top-left corner. Whether you last used one view or four is remembered.
+Each view keeps its own camera, so moving around in one never disturbs the others. In a flat view you can pan and zoom as usual, and **orbiting turns it into a free orthographic view**: the Top view becomes *Orthographic*, still flat, from wherever you turn it. Press **F2** (or F3, F4) to get the exact Top (or Right, Front) view back.
+
+Zooming a flat view shows more or less of the scene (the spot under the mouse stays put), and **H** fits everything in it.
+
+Each flat view's grid stands facing you: the top view shows the ground grid from above, the front view an upright grid along X and Z, and the right view one along Y and Z. The view's name is in its top-left corner. Whether you last used one view or four is remembered.
 
 ### Orthographic: no perspective, from any direction
 
@@ -106,7 +116,7 @@ Every setting here is also in **Edit → Settings… → Mouse and pen** (the di
 | **Invert orbit direction** (in the controls list, or **Options**) | Orbiting turns the other way: the model moves against your hand instead of with it. |
 | **Switch to orthographic when clicking the dice** (Display menu; off as standard) | Clicking the view dice, or snapping to it with Ctrl while orbiting, also makes the view orthographic; orbiting away freely makes it perspective again. Remembered next time. |
 | **Show the turning point while orbiting** (in the controls list, or **Options**; on by standard) | While you orbit, a small ring marks the point the view turns around (and, when zooming with a drag, the point it moves towards). Remembered next time. |
-| **Grid lines** (the grid button at the bottom of the left palette, **Display → Grid lines**, or **View → Grid lines** on the main menu bar) | Three levels. **Every 1 m** (standard): a line every metre, plus stronger 10 m lines further out, for a calm ground. **Every 50 cm (quarters)**: each metre square is cut into four by fainter lines, handy for halves and quarters of a metre. **Every 10 cm (fine)**: thin lines every 10 cm, for placing things precisely up close. Each click on the grid button moves to the next level, and from the finest back to the calmest; the menus let you pick one directly. The bottom-left corner of the view shows the spacing, above the view dice. Remembered next time. |
+| **Grid lines** (the grid button at the bottom of the left palette, **Display → Grid lines**, or **View → Grid lines** on the main menu bar) | Three levels. **Every 1 m** (standard): a line every metre, plus stronger 10 m lines further out, for a calm ground.<br><br>**Every 50 cm (quarters)**: each metre square is cut into four by fainter lines, handy for halves and quarters of a metre.<br><br>**Every 10 cm (fine)**: thin lines every 10 cm, for placing things precisely up close.<br><br>Each click on the grid button moves to the next level, and from the finest back to the calmest; the menus let you pick one directly. The bottom-left corner of the view shows the spacing, above the view dice. Remembered next time. |
 | **Display → Show hard edges**, **Display → Show normals** | Mark hard edges in light cyan while editing points, edges or polygons (on by standard), and show which way each polygon of the selected objects faces. See [Hard and soft edges](hard-and-soft-edges.md#seeing-them). Remembered next time. |
 | **View → Frame all** (`H`), **Frame selected** (`Z`) | Fit everything shown, or the selected objects, in the view, keeping the direction you're looking in. |
 | **View → Reset view** | Puts the active view's camera back where it starts when the app opens. |

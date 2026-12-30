@@ -31,7 +31,7 @@ Changes to points, edges and polygons are recorded on top of the shape's [base](
 3. **Drag a part of the gizmo.** The part under the mouse lights up yellow, so you can see what you're about to grab.
    - **Move:**
      - Drag an **arrow** to move along that axis only (X red, Y blue, Z green).
-     - Drag a small **square** between two arrows to move flat in that plane. For example, the green square moves across the ground, keeping the height.
+     - Drag a small **square** between two arrows to move flat in that plane. For example, the green square (between the **X** and **Y** arrows) moves across the ground, keeping the height.
      - Drag the **centre dot** to move freely, facing you.
    - **Rotate:**
      - Drag a **ring** to turn around that axis. The green ring turns around Z, like a turntable.
@@ -71,7 +71,7 @@ Because your moves, turns and scaling are kept apart from the shape's settings, 
 - **More segments:** the shape's points are made afresh, so the old point numbers no longer fit. Each edit remembers *where* its points, edges or polygons were, and finds them there again. A polygon you pulled up finds every smaller polygon now inside it, so the whole area stays lifted; an edge finds every piece of edge along it. The Attributes panel says so in its **Edits** section (*1 edit found its points again on the changed shape*).
 - **Fewer segments:** points that were moved may have no place left on the simpler shape. Those edits apply to what they can find, and the **Edits** section warns in amber. Go back to the earlier settings and everything returns.
 
-*Example:* make a cube, press `3`, select its top polygon, press `W` and drag the green arrow up. Then select the cube in Model mode and raise its segments in the Attributes panel: the top stays lifted, now cut into a grid.
+*Example:* make a cube, press `3`, select its top polygon, press `W` and drag the green **Z** arrow up. Then select the cube in Model mode and raise its segments in the Attributes panel: the top stays lifted, now cut into a grid.
 
 New rows follow the shape's settings, not your edits: lift a cube's top a long way, then add height segments, and the new rows are spread over the cube's original height, below the lift. To add rows where you need them on an edited shape, use [Loop cut](loop-cut.md).
 
@@ -156,7 +156,7 @@ What the fields show:
 - **Problem:** an arrow is missing. **Why:** it points almost straight at you, so it would be too short to grab, or its axis is locked. **Fix:** orbit the view a little, or unlock the axis.
 - **Problem:** scaling a turned shape along X looks skewed or wrong. **Why:** with the world's axes, X isn't the shape's own length. **Fix:** press **L** for the object's own axes.
 - **Problem:** a move won't land between grid lines. **Why:** snapping is on. **Fix:** hold **Ctrl** while dragging, or turn snapping off.
-- **Tip:** to lift a polygon straight up, select it in Polygons mode, press **W** and drag the green arrow. The polygons around it stretch to follow, which is the start of many hard-surface shapes.
+- **Tip:** to lift a polygon straight up, select it in Polygons mode, press **W** and drag the green **Z** arrow, the one pointing up. The polygons around it stretch to follow, which is the start of many hard-surface shapes.
 - **Problem:** after changing a shape's segments, an edit moved the wrong points, or the Edits section warns. **Why:** with fewer segments, some edited points have no place left; an edit that moved points onto exactly the same spot as others can also pick the nearest one. **Fix:** go back to the earlier settings (Ctrl + Z), or make the change before editing.
 - **Tip:** to scale a panel wider and deeper without making it taller, drag the Scale gizmo's square for those two axes: both grow by the same amount.
 - **Tip:** to flatten points (to make them all the same height), select them, press **S**, lock X and Y, and drag the centre dot left until the status bar says 0%. With snapping on it stops neatly on 0%.

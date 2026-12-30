@@ -35,7 +35,15 @@ use std::path::{Path, PathBuf};
 const MAX_PAGE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Anchors the page itself uses, which no chapter or page may take.
-const RESERVED: [&str; 16] = [
+const RESERVED: [&str; 24] = [
+    "skip",
+    "toc-close",
+    "results-panel",
+    "results-count",
+    "results-keys",
+    "heard",
+    "one-page",
+    "print-page",
     "welcome",
     "main",
     "toc",
@@ -128,11 +136,25 @@ pub fn build(manual: &Path) -> Result<Guide, Vec<Problem>> {
     used.extend(sources.keys().cloned());
     let mut order: Vec<&String> = sources.keys().collect();
     order.sort();
+    let short_names: HashMap<&str, &str> = chapters
+        .iter()
+        .flat_map(|c| &c.pages)
+        .map(|(stem, entry)| (stem.as_str(), short_name(&entry.text).0))
+        .collect();
     let welcome = ("SUMMARY".to_string(), "welcome".to_string());
     for (stem, id, text) in std::iter::once((&welcome.0, welcome.1.clone(), &summary.preamble))
         .chain(order.into_iter().map(|s| (s, s.clone(), &sources[s])))
     {
-        pages.insert(stem.clone(), page_ids(&id, text, &mut used));
+        let (mut ids, twice) = page_ids(&id, text, &mut used);
+        ids.names
+            .extend(short_names.get(stem.as_str()).map(|n| n.to_string()));
+        pages.insert(stem.clone(), ids);
+        problems.extend(twice.into_iter().map(|place| Problem {
+            file: format!("{stem}.md"),
+            message: format!(
+                "two places on it are both called `{place}`, so a link can only find the first"
+            ),
+        }));
     }
 
     let mut site = Site {
@@ -292,12 +314,29 @@ fn unlisted(manual: &Path, sources: &HashMap<String, String>, problems: &mut Vec
     }
 }
 
-/// A page's anchor and its headings' anchors, each unused elsewhere.
-fn page_ids(id: &str, markdown: &str, used: &mut HashSet<String>) -> PageIds {
+/// A page's name in the contents and what is said about it there, from
+/// "Bevel: round edges".
+pub(crate) fn short_name(entry: &str) -> (&str, Option<&str>) {
+    match entry.split_once(": ") {
+        Some((name, about)) => (name, Some(about)),
+        None => (entry, None),
+    }
+}
+
+/// A page's anchor and its headings' anchors, each unused elsewhere, and
+/// the places it names twice.
+fn page_ids(id: &str, markdown: &str, used: &mut HashSet<String>) -> (PageIds, Vec<String>) {
     let mut slugs = slug::PageSlugs::default();
     let mut anchors = HashMap::new();
-    for (_, text) in page::headings(markdown) {
+    let mut headings = HashMap::new();
+    let mut names = Vec::new();
+    let mut twice = Vec::new();
+    for (level, text) in page::headings(markdown) {
+        if level == 1 && names.is_empty() {
+            names.push(text.clone());
+        }
         let slug = slugs.next(&text);
+        headings.insert(slug.clone(), text);
         let base = if slug.is_empty() {
             format!("{id}-part")
         } else {
@@ -313,6 +352,7 @@ fn page_ids(id: &str, markdown: &str, used: &mut HashSet<String>) -> PageIds {
     }
     for raw in page::raw_ids(markdown) {
         if anchors.contains_key(&raw) {
+            twice.push(raw);
             continue;
         }
         let base = format!("{id}-{raw}");
@@ -324,10 +364,13 @@ fn page_ids(id: &str, markdown: &str, used: &mut HashSet<String>) -> PageIds {
         }
         anchors.insert(raw, anchor);
     }
-    PageIds {
+    let ids = PageIds {
         id: id.to_string(),
         anchors,
-    }
+        headings,
+        names,
+    };
+    (ids, twice)
 }
 
 fn read(path: &Path) -> Result<String, String> {

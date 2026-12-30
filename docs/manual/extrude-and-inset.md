@@ -146,7 +146,7 @@ Each edit remembers how the object was stretched when you made it, or when you l
 
 | Setting | What it does |
 |---|---|
-| **Keep together** (Attributes panel) | **On** (the standard): polygons that touch move as **one piece**, like a slab pulled out of a wall; the edges between them stay and no walls form between them. **Off**: **each polygon on its own**, so every one becomes a separate bump (extrude) or gets its own ring (inset). The switch shows at the top of the Attributes panel while Extrude or Inset is the tool in use, and on the last edit; changing it on the last edit also sets it for the next one. For edges, on means edges that meet at a point grow as one strip. |
+| **Keep together** (Attributes panel) | **On** (the standard): polygons that touch move as **one piece**, like a slab pulled out of a wall; the edges between them stay and no walls form between them. **Off**: **each polygon on its own**, so every one becomes a separate bump (extrude) or gets its own ring (inset).<br><br>The switch shows at the top of the Attributes panel while Extrude or Inset is the tool in use, and on the last edit; changing it on the last edit also sets it for the next one. For edges, on means edges that meet at a point grow as one strip. |
 | **Direction** | **Straight out** (standard), **Along normals**, **Along X**, **Along Y** or **Along Z**. See [Shape it](#shape-it-direction-end-size-steps-flat-end). |
 | **End size** | 0% to 1000% (standard 100%): the new end's size compared with the start. |
 | **Steps** | 1 to 64 rows along the walls (standard 1). **Ctrl + wheel** changes it while Extrude is in use (the bend's Segments instead while a bend is set; nothing, with a note, while the next drag grows a strip from edges). |

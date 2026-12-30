@@ -33,7 +33,7 @@ Every change is one undo step (**Ctrl + Z**).
 | Setting | What it does |
 |---|---|
 | **On** | Off: the shape is made as if this edit wasn't there. Nothing is lost. A switched-off edit shows "(off)" in the list. |
-| **Bake into shape up to here** | Bakes the shape's settings and every edit up to and including this one (in its layer and the layers below) into the shape. The shape looks the same, the edits after it still work, and the model gets quicker to change, because those edits no longer have to be made again. A primitive becomes a plain mesh: its Width, Segments and other settings go, as with **Bake into shape** on the whole object. Layers whose edits were all baked go too. |
+| **Bake into shape up to here** | Bakes the shape's settings and every edit up to and including this one (in its layer and the layers below) into the shape. The shape looks the same, the edits after it still work, and the model gets quicker to change, because those edits no longer have to be made again.<br><br>A primitive becomes a plain mesh: its Width, Segments and other settings go, as with **Bake into shape** on the whole object. Layers whose edits were all baked go too. |
 | **Delete edit** | Takes the edit out. The edits after it are made again without it. |
 
 ## Shortcuts

@@ -55,7 +55,7 @@ In **Edit → Settings… → Interface → Tool menu**:
 
 | Setting | What it does |
 |---|---|
-| **Look** | **Continuous ring** (standard): one solid band split by thin lines, like a dial; the slice you point at lights up, with an accent edge on its outside. **Inner edge**: dark tiles, and the one you point at gets an accent bar along the edge facing the middle. **Outlined**: dark tiles with a crisp edge; the one you point at glows in your accent colour. **Solid tiles**: grey tiles with a white border; the one you point at fills with your accent colour. **List**: a plain list by the mouse, like the shape list (B), with each tool's key on the right. All hold the same tools, in the same order. |
+| **Look** | **Continuous ring** (standard): one solid band split by thin lines, like a dial; the slice you point at lights up, with an accent edge on its outside.<br><br>**Inner edge**: dark tiles, and the one you point at gets an accent bar along the edge facing the middle.<br><br>**Outlined**: dark tiles with a crisp edge; the one you point at glows in your accent colour.<br><br>**Solid tiles**: grey tiles with a white border; the one you point at fills with your accent colour.<br><br>**List**: a plain list by the mouse, like the shape list (B), with each tool's key on the right.<br><br>All hold the same tools, in the same order. |
 | **Show keys around the ring** | On (standard): each tool's key sits just outside its button. Off: the key shows in the middle, under the name of the tool you point at. |
 | **Tap E to open** | On (standard): a tap opens the menu and keeps it open. Off: the menu shows only while you hold E, and letting go over a tool uses it. |
 

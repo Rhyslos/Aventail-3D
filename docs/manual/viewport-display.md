@@ -30,7 +30,11 @@ Working on points, edges or polygons, you need to see the edges, so entering the
 
 ![A selected cube. Left, Edges off: clean surfaces and a thin accent outline round it. Right, in the Edges mode: the switch ticked and every edge showing (a cube's edges are all hard, so they are marked in cyan).](../screenshots/2026-10-29-edges-switch.png)
 
-**How the selection shows:** with Edges off, a selected object gets a thin outline in the accent colour round it on screen. Only the part you can see is outlined, so an object in front cuts the outline. With Edges on (and in Wireframe), the selected objects' edges are drawn in the accent colour as well, so the selection always shows. In the Points, Edges and Polygons modes the object you're editing isn't outlined: its points, edges and polygons show instead. The selection is drawn thickest and brightest, on top of everything else; for it to stand out even more, switch on **High contrast** in **Edit → Settings… → Interface** (larger, with a dark rim; see [Settings](settings.md)). In the Points, Edges and Polygons modes, points, selected elements and hard edges are drawn over the shape as usual.
+**How the selection shows:** with Edges off, a selected object gets a thin outline in the accent colour round it on screen. Only the part you can see is outlined, so an object in front cuts the outline. With Edges on (and in Wireframe), the selected objects' edges are drawn in the accent colour as well, so the selection always shows.
+
+In the Points, Edges and Polygons modes the object you're editing isn't outlined: its points, edges and polygons show instead.
+
+The selection is drawn thickest and brightest, on top of everything else; for it to stand out even more, switch on **High contrast** in **Edit → Settings… → Interface** (larger, with a dark rim; see [Settings](settings.md)). In the Points, Edges and Polygons modes, points, selected elements and hard edges are drawn over the shape as usual.
 
 **On a high-resolution screen:** every line and point the viewport draws (edges, the outline, selected points, hard edges, seams) follows your system's display scaling, as the rest of the window does. At 200% they are twice as many pixels wide, so they look the same as on an ordinary screen.
 
@@ -70,7 +74,14 @@ Under **Display → Surface**, a list of its own in the viewport's menu, **Check
 
 **Cavity** brightens ridges and darkens creases on the surfaces: a thin light line where a shape turns outward (a box's outer corner, the rim of a raised panel) and a soft shadow where it turns inward (the inside corner of a recess, a groove). It's like light catching the edges and dust settling in the cracks. It makes a shape's form easy to read at a glance, especially flat hard-surface parts in a single grey. It changes only how the shape looks, never the shape.
 
-It's **on as standard**. Switch it with **Display → Cavity**, in the viewport's menu line, where it sits with **Show hard edges**, **Show seams**, **Show normals**, **Show collision** and **Show triangles** and **Bake seams**: the things drawn over the surfaces. **Show seams** marks, in orange, where the surface is cut open for its UVs, while editing points, edges or polygons; the UV mode always shows them ([The UV Editor](uv-editor.md)). **Show collision** outlines, in yellow, every object's collision shape, not only the selected objects' ([Collision shapes](collision-shapes.md)). **Show triangles** draws faint lines inside every shape's polygons where the export cuts them into triangles for a game engine ([Triangles](triangulate.md)). **Bake seams** shows, before you bake a normal map, where it will show on the selected objects: **red** where a seam runs along a smoothly shaded edge (the bake shows a thin line there) and **yellow** where a hard edge has no seam (the bake smears the shading across it). The fix for both is the same: put seams on hard edges, and make edges with seams hard, or move the seam ([Seams](seams.md), [Hard and soft edges](concepts.md#shading-and-normals)). Remembered.
+It's **on as standard**. Switch it with **Display → Cavity**, in the viewport's menu line, where it sits with **Show hard edges**, **Show seams**, **Show normals**, **Show collision** and **Show triangles** and **Bake seams**: the things drawn over the surfaces.
+
+- **Show seams** marks, in orange, where the surface is cut open for its UVs, while editing points, edges or polygons; the UV mode always shows them ([The UV Editor](uv-editor.md)).
+- **Show collision** outlines, in yellow, every object's collision shape, not only the selected objects' ([Collision shapes](collision-shapes.md)).
+- **Show triangles** draws faint lines inside every shape's polygons where the export cuts them into triangles for a game engine ([Triangles](triangulate.md)).
+- **Bake seams** shows, before you bake a normal map, where it will show on the selected objects: **red** where a seam runs along a smoothly shaded edge (the bake shows a thin line there) and **yellow** where a hard edge has no seam (the bake smears the shading across it).
+
+  The fix for both is the same: put seams on hard edges, and make edges with seams hard, or move the seam ([Seams](seams.md), [Hard and soft edges](concepts.md#shading-and-normals)). Remembered.
 
 ![The viewport's Display menu: Shaded or Wireframe and Edges, what the surfaces show, the grid lines, then Cavity, Soft corners and the other switches for what is drawn over the shapes.](../screenshots/2026-12-24-display-menu.png)
 
