@@ -470,11 +470,7 @@ impl SteadyFrames {
 /// How smooth the edges of what the views draw are (Settings → Viewport →
 /// Smooth outlines; [decision 0316](../../../../docs/decisions/0316-viewport-overhaul-plan.md)):
 /// how many samples each pixel is drawn from.
-///
-/// Saved with the view options. A value this version doesn't know (one a
-/// newer version wrote, or a mistyped one) reads as Automatic, so the
-/// other options beside it are kept.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Smoothing {
     /// 4×, except where the computer draws without a graphics card, which
     /// 4× would slow down many times over (the standard).
@@ -484,25 +480,6 @@ pub enum Smoothing {
     Four,
     /// One: the least work. Lines and dots still smooth themselves.
     Off,
-}
-
-impl<'de> Deserialize<'de> for Smoothing {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        /// What the setting is saved as.
-        #[derive(Deserialize)]
-        #[serde(rename = "Smoothing")]
-        enum Saved {
-            Four,
-            Off,
-            #[serde(other)]
-            Automatic,
-        }
-        Ok(match Saved::deserialize(deserializer)? {
-            Saved::Four => Self::Four,
-            Saved::Off => Self::Off,
-            Saved::Automatic => Self::Automatic,
-        })
-    }
 }
 
 impl Smoothing {

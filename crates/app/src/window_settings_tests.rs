@@ -322,8 +322,7 @@ fn every_block_gives_up_only_the_value_that_is_wrong() {
             let mut damaged = values.clone();
             damaged.0.insert(key.into(), bad.clone());
             let (read, note) = read(&damaged);
-            // One value has a guard of its own, from before.
-            assert!(note.is_some() || bad.contains("smoothing:Zebra"), "{bad}");
+            assert!(note.is_some(), "{bad}");
             let kept: Vec<_> = read.settings.texts().collect();
             // The most in one value are the eleven of one's own look.
             assert!(kept.len() + 11 >= EXPECTED.len(), "{key}: {bad}");

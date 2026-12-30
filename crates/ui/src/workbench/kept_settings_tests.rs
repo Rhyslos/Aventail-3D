@@ -57,16 +57,18 @@ fn what_a_menu_changes_is_in_the_settings_by_the_next_frame() {
 #[test]
 fn the_edges_a_mode_ticks_for_itself_are_not_a_choice() {
     let mut harness = fresh();
+    let before = harness.state().workbench.kept_settings();
     harness.state_mut().workbench.mode = crate::palette::Mode::Points;
     harness.run();
     harness.run();
     let bench = &mut harness.state_mut().workbench;
     assert!(bench.viewport.options().show_edges, "ticked by the mode");
-    assert_eq!(bench.kept_settings(), Settings::default());
+    assert_eq!(bench.kept_settings(), before);
     // Changing something else leaves them ticked.
     bench.change_setting(&general::OPEN_IN_NEW_TAB, false);
     assert!(bench.viewport.options().show_edges);
-    assert_eq!(bench.kept_settings().texts().count(), 1);
+    bench.change_setting(&general::OPEN_IN_NEW_TAB, true);
+    assert_eq!(bench.kept_settings(), before);
 }
 
 #[test]
