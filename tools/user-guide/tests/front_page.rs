@@ -80,7 +80,10 @@ fn missing(html: &str, folder: &Path) -> Vec<String> {
 #[test]
 fn the_front_page_stays_short() {
     let count = words(&drawn(&read("README.md")));
-    assert!(count > 50, "only {count} words: is it still the front page?");
+    assert!(
+        count > 50,
+        "only {count} words: is it still the front page?"
+    );
     assert!(
         count < FEWER_THAN,
         "README.md has {count} words, and must have fewer than {FEWER_THAN}. What is \
