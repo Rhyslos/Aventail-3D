@@ -16,6 +16,7 @@
 //!
 //! Every change is a command, so Ctrl + Z takes it back.
 
+use crate::focus::WhyNot;
 use crate::icons;
 use crate::objects::DocRequest;
 use crate::text::tr;
@@ -82,19 +83,20 @@ pub(crate) struct ModifierRows {
 
 impl ModifierRows {
     /// Draws `id`'s modifiers, a row each, their icons `indent` from the
-    /// left, and handles clicks, ticks, drags and right-clicks.
+    /// left, the first at `stands` in the whole list, and handles clicks,
+    /// ticks, drags and right-clicks. Gives back how many there are.
     pub(crate) fn show(
         &mut self,
         ui: &mut Ui,
         doc: &Document,
         id: ObjectId,
-        indent: f32,
+        (indent, mut stands): (f32, crate::focus::Place),
         picked: &mut Picked,
         out: &mut Vec<DocRequest>,
-    ) {
+    ) -> usize {
         let modifiers = doc.scene().modifiers(id).to_vec();
         if modifiers.is_empty() {
-            return;
+            return 0;
         }
         let problems = doc.scene().modifier_problems(id);
         let chosen = picked_place(doc, *picked);
@@ -110,15 +112,17 @@ impl ModifierRows {
                 (id, index),
                 modifier,
                 modifiers.len(),
-                indent,
+                (indent, stands),
                 chosen == Some((id, index)),
                 problem,
                 picked,
                 out,
             );
             rects.push(rect);
+            stands.at += 1;
         }
         self.follow_drag(ui, id, &rects, out);
+        modifiers.len()
     }
 
     /// One modifier's row: icon, name, a mark if it can't do its work, and
@@ -131,7 +135,7 @@ impl ModifierRows {
         (id, index): (ObjectId, usize),
         modifier: &Modifier,
         count: usize,
-        indent: f32,
+        (indent, stands): (f32, crate::focus::Place),
         chosen: bool,
         problem: Option<&str>,
         picked: &mut Picked,
@@ -155,6 +159,15 @@ impl ModifierRows {
                 format!("{}{}", tr(ROW_PREFIX), name),
             )
         });
+        crate::focus::tell_entry(&response, stands, chosen);
+        let mut about = crate::trf!("number {} of {} on its object", index + 1, count);
+        if !modifier.on {
+            about = format!("{about}, {}", tr("off"));
+        }
+        if let Some(why) = problem {
+            about = format!("{about}. {}", problem_words(why));
+        }
+        crate::focus::tell_about(&response, about);
         let painter = ui.painter_at(rect);
         let accent = theme::accent(ui.ctx()).colors();
         if chosen {
@@ -252,11 +265,7 @@ impl ModifierRows {
                 };
                 painter.circle_filled(mark, 3.5, fill);
             }
-            response = response.on_hover_text(if calm {
-                crate::trf!("Nothing to do: {}.", why)
-            } else {
-                crate::trf!("Not worked out: {}.", why)
-            });
+            response = response.on_hover_text(problem_words(why));
         } else {
             response = response.on_hover_text(tr(
                 "Click to see its settings in the Attributes panel. Drag to change the order; \
@@ -321,6 +330,15 @@ impl ModifierRows {
     }
 }
 
+/// Why a modifier does nothing now, as its row says it.
+fn problem_words(why: &str) -> String {
+    if scene::has_nothing_to_do(why) {
+        crate::trf!("Nothing to do: {}.", why)
+    } else {
+        crate::trf!("Not worked out: {}.", why)
+    }
+}
+
 /// A small tick box: ticked when the modifier is on.
 fn paint_tick(painter: &egui::Painter, centre: egui::Pos2, on: bool, color: egui::Color32) {
     let size = 12.0;
@@ -358,7 +376,7 @@ fn menu_entries(
         };
         ui.add_enabled(enabled, button)
             .on_hover_text(help)
-            .on_disabled_hover_text(help)
+            .greyed_because(help)
             .clicked()
     };
     let (word, help) = if modifier.on {

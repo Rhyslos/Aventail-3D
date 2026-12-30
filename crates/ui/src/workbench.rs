@@ -6,7 +6,7 @@ use crate::autosave::{Autosaver, RecoveryQuestion};
 use crate::components::{self, ComponentTracker};
 use crate::coordinates::Interaction;
 use crate::drawing::{DrawingCache, SceneSummary};
-use crate::focus::WithKeys;
+use crate::focus::{self, WithKeys};
 use crate::layout::{hide_viewport_tab, restore_or_default};
 use crate::objects::{DocRequest, ObjectManager};
 use crate::palette::{Mode, PaletteCommand, PaletteState, command_palette, mode_palette};
@@ -23,6 +23,7 @@ use crate::transforming::Tool;
 use crate::undo_memory::UndoMemory;
 use crate::units::Units;
 use crate::viewport::{ViewOptions, ViewportPanel, ViewportRenderer};
+use egui::accesskit::Role;
 use egui::{Key, Ui};
 use egui_dock::{DockArea, DockState};
 use scene::{Command, Document, ObjectKind};
@@ -36,6 +37,7 @@ pub(crate) use auto_unwrap::RUN_LABEL as RUN_AUTO_UNWRAP;
 pub(crate) use baker::BAKER_ENTRY;
 pub(crate) use bars::{EDIT_LAYERS_ENTRY, LEVELS_ENTRY};
 pub(crate) use copying::{COPY_KEYS, PASTE_INSTANCES_KEYS, PASTE_KEYS};
+pub(crate) use in_words::names_in_words;
 pub(crate) use lightmap::MAKE_LIGHTMAP_LABEL;
 pub(crate) use piece_settings::{LOCK_LABEL, UNLOCK_LABEL};
 pub(crate) use reporting::{REPORT_ENTRY, REPORT_HELP};
@@ -74,6 +76,7 @@ pub(crate) mod file_work;
 mod files;
 mod finished;
 mod heavy_shape;
+mod in_words;
 mod layout_buttons;
 mod layouts;
 mod leaning;
@@ -114,7 +117,7 @@ pub(crate) use layouts::LayoutChoice;
 pub(crate) use levels::STOP_EDITING_LEVEL;
 pub use news_bar::SaveTrouble;
 pub use path_entry::FilePurpose;
-use tabs::PanelViewer;
+use tabs::{PanelViewer, tab_places};
 pub use updating::UpdateOffer;
 pub(crate) use updating::{SKIP_HELP, SKIP_VERSION};
 // The tests reach these through `super::`, as when they were defined or
@@ -1198,6 +1201,7 @@ impl Workbench {
         egui::Panel::top("menu_bar")
             .frame(theme::menu_bar_frame())
             .show(ui, |ui| {
+                focus::part(ui, Role::MenuBar, tr("Menu bar"));
                 // The layout buttons are taller than a menu's name: the
                 // whole bar grows to fit them, so everything on it stays
                 // centred (decision 0265).
@@ -1250,6 +1254,7 @@ impl Workbench {
                 .frame(theme::palette_frame())
                 .exact_size(40.0)
                 .show(ui, |ui| {
+                    focus::part(ui, Role::Toolbar, tr("Command palette"));
                     if let Some(command) = command_palette(ui, &palette_state, &mut symmetry, units)
                     {
                         requests.push(match command {
@@ -1339,7 +1344,11 @@ impl Workbench {
         egui::Panel::bottom("status_bar")
             .frame(theme::status_bar_frame())
             .exact_size(24.0)
-            .show(ui, |ui| self.status_bar(ui));
+            .show(ui, |ui| {
+                focus::part(ui, Role::Status, tr("Status bar"));
+                focus::read_last(ui);
+                self.status_bar(ui);
+            });
         // The plain page has no mode column either (decisions 0223 and
         // 0311): the layout tabs (top right) and Esc leave it. The left bar
         // stays only for the paint or sculpt tools, when Settings puts them
@@ -1351,6 +1360,7 @@ impl Workbench {
                 .exact_size(44.0)
                 .resizable(false)
                 .show(ui, |ui| {
+                    focus::part(ui, Role::Toolbar, tr("Left bar"));
                     ui.add_space(6.0);
                     let pick = if plain {
                         None
@@ -1450,6 +1460,9 @@ impl Workbench {
         self.place_gizmo(&summary.drawing);
         self.place_drag_tool();
         let coordinates = self.coordinates_view(&summary.drawing);
+        if focus::listened_to(ui.ctx()) {
+            self.viewport.told = self.scene_in_words(&coordinates);
+        }
         let mut coordinates_done = Interaction::default();
         self.attributes.tool = self.tool;
         self.attributes.track_last_edit(&self.document);
@@ -1490,7 +1503,9 @@ impl Workbench {
             .then(|| crate::layout::modifiers_palette_host(&self.dock));
         let mut paint_panes = crate::paint_area::PaintPanes::default();
         let mut brush_deleted = None;
+        let tabs = tab_places(&self.dock);
         theme::dock_frame().show(ui, |ui| {
+            focus::dock(ui);
             DockArea::new(&mut self.dock)
                 .style(style)
                 .hidable_tab_bars(true)
@@ -1547,6 +1562,7 @@ impl Workbench {
                         uv_settings: &mut self.uv_settings,
                         palette_host,
                         scripts: &mut self.scripts,
+                        tabs,
                     },
                 );
         });

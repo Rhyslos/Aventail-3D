@@ -45,8 +45,7 @@ impl AttributesPanel {
                 {
                     text = text.color(theme::WARNING);
                 }
-                let link = ui
-                    .link(text)
+                let link = crate::focus::unbroken(ui, |ui| ui.link(text))
                     .on_hover_text(tr("Show this modifier's settings"));
                 if link.clicked() {
                     self.picked_modifier = Some((id, modifier.id));

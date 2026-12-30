@@ -21,6 +21,7 @@ use super::Workbench;
 use super::brush_surfaces::PaintedShape;
 use super::paint_following::Shapes;
 use crate::background::Task;
+use crate::focus::When;
 use crate::settings::pages::uvs::{HISTORY_KEPT, HISTORY_ON};
 use crate::text::tr;
 use glam::Vec2;
@@ -549,15 +550,19 @@ impl Workbench {
                     );
                 });
                 d.footer(None, |ui| {
-                    let only = ui.add_enabled_ui(unwrap_too, |ui| {
-                        crate::dialog::main_button(ui, tr(ONLY_UNWRAP))
-                    });
+                    let only = ui.show_when(
+                        unwrap_too,
+                        tr("The unwrap is the same: only the painting differs"),
+                        |ui| crate::dialog::main_button(ui, tr(ONLY_UNWRAP)),
+                    );
                     if only.inner.clicked() {
                         answer = Some(Some(Bring::OnlyUnwrap));
                     }
-                    let both = ui.add_enabled_ui(asking.has_painting, |ui| {
-                        crate::dialog::plain_button(ui, tr(AND_PAINTING))
-                    });
+                    let both = ui.show_when(
+                        asking.has_painting,
+                        tr("This version holds no painting"),
+                        |ui| crate::dialog::plain_button(ui, tr(AND_PAINTING)),
+                    );
                     if both.inner.clicked() {
                         answer = Some(Some(Bring::Painting));
                     }

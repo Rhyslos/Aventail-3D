@@ -29,7 +29,10 @@ end
 ";
 
 /// A harness whose library holds `files` (name, text), read.
-fn with_library(test: &str, files: &[(&str, &str)]) -> (Harness<'static, State>, PathBuf) {
+pub(super) fn with_library(
+    test: &str,
+    files: &[(&str, &str)],
+) -> (Harness<'static, State>, PathBuf) {
     let dir =
         std::env::temp_dir().join(format!("script-commands-ui-{}-{test}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -410,7 +413,7 @@ fn the_manager_opens_from_the_scripts_menu() {
     // The window settles on its size over a few frames.
     harness.run_steps(20);
     harness.get_by_label_contains("Makes some cubes.");
-    harness.get_by_label("Remove…").click();
+    harness.get_by_label("Remove…: cubes.lua").click();
     harness.run_steps(4);
     assert!(
         harness.state().workbench.scripts.manager.removing.is_some(),
@@ -418,7 +421,7 @@ fn the_manager_opens_from_the_scripts_menu() {
         harness.state().workbench.scripts.manager
     );
     harness.run_steps(20);
-    harness.get_by_label("Keep it").click();
+    harness.get_by_label("Keep it: cubes.lua").click();
     harness.run_steps(4);
     assert!(harness.state().workbench.scripts.manager.removing.is_none());
 }

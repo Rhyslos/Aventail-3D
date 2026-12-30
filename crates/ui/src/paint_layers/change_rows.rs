@@ -4,6 +4,7 @@
 
 use crate::attributes::colour_picker;
 use crate::attributes::section;
+use crate::focus::{When, WhyNot};
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
@@ -156,7 +157,11 @@ fn look_row(ui: &mut Ui, change: &mut ColourChange, did: &mut Option<Did>) {
             ..ColourChange::default()
         };
         if ui
-            .add_enabled(middle != *change, egui::Button::new(tr(MIDDLE_LABEL)))
+            .add_when(
+                middle != *change,
+                tr("Every slider is at 0 already"),
+                egui::Button::new(tr(MIDDLE_LABEL)),
+            )
             .on_hover_text(tr("Every slider back to 0, where it changes nothing"))
             .clicked()
         {
@@ -265,7 +270,8 @@ fn swap_rows(
                     ui.label("→");
                 }
                 let mut rgba = [colour[0], colour[1], colour[2], 255];
-                if colour_picker::swatch(ui, id, &mut rgba, label) {
+                let label = crate::trf!("{} {}", label, n + 1);
+                if colour_picker::swatch(ui, id, &mut rgba, &label) {
                     *colour = [rgba[0], rgba[1], rgba[2]];
                     *did = Some(Did {
                         label: crate::text!("Change a colour into another"),
@@ -273,8 +279,8 @@ fn swap_rows(
                     });
                 }
             }
-            if ui
-                .small_button("×")
+            let leave = ui.small_button("×");
+            if crate::focus::call(leave, crate::trf!("Leave colour {} as it was", n + 1))
                 .on_hover_text(tr("Leave this colour as it was"))
                 .clicked()
             {
@@ -320,7 +326,7 @@ fn swap_rows(
         .on_hover_text(tr(
             "Then click the colour on the model or in the UV Editor, and choose what it becomes",
         ))
-        .on_disabled_hover_text(tr(
+        .greyed_because(tr(
             "A layer changes four colours at most: add another Colour change layer for more",
         ))
         .clicked()

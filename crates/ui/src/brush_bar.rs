@@ -11,10 +11,12 @@
 
 use crate::attributes::BrushSettings;
 use crate::brush_pictures::{BrushPictures, CARD_PICTURE};
+use crate::focus::{self, WhyNot};
 use crate::icons::Icon;
 use crate::pen::Curve;
 use crate::text::tr;
 use crate::theme;
+use egui::accesskit::Role;
 use egui::{Rect, Ui};
 use fileio::preset::{BrushForm, TipRef};
 use paint::tip::Tip;
@@ -520,10 +522,11 @@ impl BrushBar {
                     .map(|(i, p)| (Some(i), p)),
             );
         }
-        let response = egui::ScrollArea::horizontal()
+        egui::ScrollArea::horizontal()
             .id_salt("brush_bar_cards")
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
+                    focus::part(ui, Role::Toolbar, tr(BRUSH_ROW_LABEL));
                     if cards.is_empty() {
                         ui.label(
                             egui::RichText::new(tr("No brushes match.")).color(theme::TEXT_WEAK),
@@ -544,13 +547,8 @@ impl BrushBar {
                             });
                         }
                     }
-                })
-                .response
-            })
-            .inner;
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Other, true, tr(BRUSH_ROW_LABEL))
-        });
+                });
+            });
         change
     }
 
@@ -602,7 +600,7 @@ impl BrushBar {
                     egui::WidgetInfo::labeled(egui::WidgetType::Button, any, tr("Save brushes…"))
                 });
                 if save
-                    .on_disabled_hover_text(tr(
+                    .greyed_because(tr(
                         "You have no brushes of your own yet: + keeps the brush as it is set now",
                     ))
                     .on_hover_text(tr(

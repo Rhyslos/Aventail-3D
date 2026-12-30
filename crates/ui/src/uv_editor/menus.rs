@@ -1,6 +1,7 @@
 //! The UV Editor's Texture and Trim menus (decisions 0100 and 0106), and
 //! the texture and texel density line.
 
+use crate::focus::{self, WhyNot};
 use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
@@ -17,11 +18,10 @@ pub(crate) fn texture_menu(ui: &mut Ui, doc: &mut Document) {
     let mut changed = false;
     ui.label(egui::RichText::new(tr("Texture size")).strong());
     for size in scene::TEXTURE_SIZES {
-        if ui
-            .add(egui::Button::selectable(
-                texture.size == size,
-                crate::trf!("{} × {} px", size, size),
-            ))
+        let words = crate::trf!("{} × {} px", size, size);
+        let name = crate::trf!("Texture size {}", words);
+        let entry = ui.add(egui::Button::selectable(texture.size == size, words));
+        if focus::call(entry, name)
             .on_hover_text(tr(
                 "The size of the texture this project's UVs are made for",
             ))
@@ -94,8 +94,9 @@ pub(crate) fn trim_menu(ui: &mut Ui, doc: &mut Document) {
             for i in order {
                 let row = &mut sheet.rows[i];
                 let mut name = row.name.clone();
-                if ui
-                    .add_sized([110.0, 20.0], egui::TextEdit::singleline(&mut name))
+                let called = crate::trf!("row {}", i + 1);
+                let field = ui.add_sized([110.0, 20.0], egui::TextEdit::singleline(&mut name));
+                if focus::call(field, crate::trf!("Name of {}", called))
                     .on_hover_text(tr("What the row holds: bolts, a panel edge, a seal"))
                     .changed()
                     && !name.trim().is_empty()
@@ -106,13 +107,13 @@ pub(crate) fn trim_menu(ui: &mut Ui, doc: &mut Document) {
                 }
                 let mut from_top = ((1.0 - row.top) * size).round();
                 let mut height = (row.height() * size).round();
-                if ui
-                    .add(
-                        NumberField::new(&mut from_top)
-                            .range(0.0..=size - 1.0)
-                            .speed(1.0)
-                            .suffix(tr(" px")),
-                    )
+                let field = ui.add(
+                    NumberField::new(&mut from_top)
+                        .range(0.0..=size - 1.0)
+                        .speed(1.0)
+                        .suffix(tr(" px")),
+                );
+                if focus::call(field, crate::trf!("From top, {}", called))
                     .on_hover_text(tr(
                         "Where the row starts, in pixels from the top of the texture",
                     ))
@@ -123,21 +124,21 @@ pub(crate) fn trim_menu(ui: &mut Ui, doc: &mut Document) {
                     row.bottom = row.top - h;
                     changed = true;
                 }
-                if ui
-                    .add(
-                        NumberField::new(&mut height)
-                            .range(1.0..=size)
-                            .speed(1.0)
-                            .suffix(tr(" px")),
-                    )
+                let field = ui.add(
+                    NumberField::new(&mut height)
+                        .range(1.0..=size)
+                        .speed(1.0)
+                        .suffix(tr(" px")),
+                );
+                if focus::call(field, crate::trf!("Height, {}", called))
                     .on_hover_text(tr("How tall the row is, in pixels"))
                     .changed()
                 {
                     row.bottom = row.top - height / size;
                     changed = true;
                 }
-                if ui
-                    .small_button("×")
+                let gone = ui.small_button("×");
+                if focus::call(gone, crate::trf!("Remove {}", called))
                     .on_hover_text(tr("Remove this row"))
                     .clicked()
                 {
@@ -162,7 +163,7 @@ pub(crate) fn trim_menu(ui: &mut Ui, doc: &mut Document) {
     if ui
         .add_enabled(room, egui::Button::new(tr("Add a row")))
         .on_hover_text(tr("A new row under the lowest one, as tall as it"))
-        .on_disabled_hover_text(tr(
+        .greyed_because(tr(
             "There's no room under the lowest row: make it shorter first",
         ))
         .clicked()
@@ -177,8 +178,8 @@ pub(crate) fn trim_menu(ui: &mut Ui, doc: &mut Document) {
     ui.horizontal(|ui| {
         ui.label(tr("Even rows:"));
         for n in [2, 4, 8, 16] {
-            if ui
-                .small_button(n.to_string())
+            let even = ui.small_button(n.to_string());
+            if focus::call(even, crate::trf!("{} even rows", n))
                 .on_hover_text(crate::trf!(
                     "{} rows of the same height, filling the texture",
                     n

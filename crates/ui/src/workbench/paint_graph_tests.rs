@@ -306,12 +306,14 @@ fn the_menu_and_the_shelf_add_a_graph_fill_and_open_in_the_graph_opens_it() {
     let (mut harness, id) = with_graph(moss_on_top());
     // ··· then + Graph fill, a menu of the project's graphs.
     harness
-        .get_by_label(crate::paint_layers::more_menu::MORE_LABEL)
+        .get_by_label(crate::paint_layers::more_menu::MORE_NAME)
         .click();
     harness.run();
-    harness.get_by_label_contains(GRAPH_FILL_MENU).hover();
+    // (Its list has its name too.)
+    let role = egui::accesskit::Role::MenuItem;
+    harness.get_by_role_and_label(role, GRAPH_FILL_MENU).hover();
     harness.run();
-    harness.get_by_label_contains(GRAPH_FILL_MENU).click();
+    harness.get_by_role_and_label(role, GRAPH_FILL_MENU).click();
     harness.run();
     harness.get_by_label("Mossy stone").click();
     harness.step();

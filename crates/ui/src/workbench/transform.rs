@@ -6,6 +6,7 @@ use super::Workbench;
 use crate::commands::CommandId;
 use crate::coordinates::{CoordinatesView, Field, Interaction};
 use crate::drawing::SceneDrawing;
+use crate::focus::WhyNot;
 use crate::text::tr;
 use crate::transforming::{
     AXES_KEY, Axes, LOCK_KEYS, Placed, Session, Snapping, TOOL_KEYS, Target, Tool, describe,
@@ -419,7 +420,7 @@ impl Workbench {
             if ui
                 .add_enabled(ready, egui::Button::new(label))
                 .on_hover_text(help)
-                .on_disabled_hover_text(tr("Select one or more objects first"))
+                .greyed_because(tr("Select one or more objects first"))
                 .clicked()
             {
                 self.start_target_pick(what);

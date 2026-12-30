@@ -39,7 +39,8 @@ impl SettingsWindow {
                 ui.add_space(GUTTER);
                 let font = theme::semibold(ui.ctx(), 16.0);
                 let title = RichText::new(tr(page.name)).font(font);
-                ui.label(title.color(theme::TEXT_STRONG));
+                let title = ui.label(title.color(theme::TEXT_STRONG));
+                crate::focus::heading(&title, 1);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     self.page_menu(ui, shown);
                 });

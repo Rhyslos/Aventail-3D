@@ -105,7 +105,10 @@ fn the_palette_button_says_why_it_cant_be_used() {
 fn the_mesh_menu_and_command_search_add_it_too() {
     let (mut harness, id) = selected_cube();
     mesh_group(&mut harness, super::mesh_menu::MESH_MODIFIERS_MENU);
-    assert!(harness.query_by_label("Clean up").is_some(), "family name");
+    assert!(
+        harness.query_all_by_label("Clean up").count() > 1,
+        "family name"
+    );
     harness
         .get_all_by_label("Remesh")
         .find(|n| !n.accesskit_node().is_disabled())
@@ -143,7 +146,7 @@ fn the_attributes_panel_shows_the_modifier_picked() {
     assert_eq!(
         harness
             .query_all_by_label("Remesh")
-            .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::Label)
+            .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::Link)
             .count(),
         2
     );
@@ -171,7 +174,7 @@ fn the_attributes_panel_shows_the_modifier_picked() {
     // A link opens one too.
     harness
         .get_all_by_label("Remesh")
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Label)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Link)
         .unwrap()
         .click();
     harness.run();

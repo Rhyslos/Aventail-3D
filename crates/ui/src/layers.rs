@@ -10,6 +10,7 @@
 //! command ([`scene::Command::AddLayer`], [`scene::Command::ChangeLayer`]).
 
 use crate::attributes::OpenedEdit;
+use crate::focus::{self, When, WhyNot};
 use crate::icons::{self, Icon};
 use crate::objects::DocRequest;
 use crate::palette::{ButtonState, icon_button};
@@ -33,6 +34,9 @@ pub(crate) const ADD_LAYER_HELP: &str = crate::text!(
 
 /// The Edit layers panel's menu.
 pub(crate) const LAYER_MENU: &str = crate::text!("Layer");
+
+/// The list's name, for screen readers.
+const LIST_LABEL: &str = crate::text!("Edit layers and their edits");
 
 /// The mark on the layer new edits go into.
 pub(crate) const NEW_EDITS_MARK: &str = crate::text!("new edits");
@@ -151,6 +155,7 @@ fn more_that_way(ui: &Ui, column: egui::Rect, up: bool) {
 /// The modifiers palette's buttons, top to bottom.
 fn palette_column(ui: &mut Ui, doc: &Document, pick: &mut Option<ModifierPick>) {
     ui.vertical_centered(|ui| {
+        focus::part(ui, egui::accesskit::Role::Toolbar, tr("Modifiers palette"));
         ui.add_space(6.0);
         let any = !layer_targets(doc).is_empty();
         let (state, note) = if any {
@@ -199,6 +204,28 @@ pub(crate) struct LayersPanel {
     /// The object and layer (from the bottom) clicked last.
     chosen: Option<(ObjectId, usize)>,
     renaming: Option<Renaming>,
+}
+
+/// How many edits a layer holds, as its row says it.
+fn edits_in(layer: &scene::Layer) -> String {
+    match layer.entries.len() {
+        // A Sculpt layer holds its sculpting (decision 0304).
+        1 if layer.is_sculpt() => tr("sculpt").to_string(),
+        1 => tr("1 edit").to_string(),
+        n => crate::trf!("{} edits", n),
+    }
+}
+
+/// What a layer's row shows beside its name, for screen readers.
+fn layer_about(layer: &scene::Layer, recording: bool) -> String {
+    let mut about = edits_in(layer);
+    if recording {
+        about = format!("{about}, {}", tr(NEW_EDITS_MARK));
+    }
+    if !layer.enabled {
+        about = format!("{about}, {}", tr("off"));
+    }
+    about
 }
 
 /// Which object the panel shows, or why it shows none.
@@ -280,7 +307,11 @@ impl LayersPanel {
         crate::dialog::menu(ui, tr(LAYER_MENU), |ui| {
             let targets = layer_targets(doc);
             if ui
-                .add_enabled(!targets.is_empty(), egui::Button::new(tr(ADD_LAYER_LABEL)))
+                .add_when(
+                    !targets.is_empty(),
+                    tr("Select a shape first"),
+                    egui::Button::new(tr(ADD_LAYER_LABEL)),
+                )
                 .on_hover_text(tr(ADD_LAYER_HELP))
                 .clicked()
             {
@@ -321,7 +352,7 @@ impl LayersPanel {
         let entry = |ui: &mut Ui, name: &str, enabled: bool, help: &str| {
             ui.add_enabled(enabled, egui::Button::new(name))
                 .on_hover_text(help)
-                .on_disabled_hover_text(help)
+                .greyed_because(help)
                 .clicked()
         };
         if entry(ui, tr("Rename"), true, tr("Type a new name for the layer")) {
@@ -456,11 +487,25 @@ impl LayersPanel {
                     );
                     return;
                 }
-                for index in (0..layers.len()).rev() {
-                    self.layer_row(ui, doc, id, index, recording == Some(index), out);
-                    self.edit_rows(ui, doc, id, index, &layers[index], opened, out);
-                    ui.add_space(4.0);
-                }
+                ui.vertical(|ui| {
+                    focus::tell_rows(ui, tr(LIST_LABEL), true, false);
+                    let edits: usize = layers.iter().map(|l| l.entries.len()).sum();
+                    let mut place = focus::Place {
+                        at: 0,
+                        count: layers.len() + edits,
+                        depth: Some(0),
+                    };
+                    for index in (0..layers.len()).rev() {
+                        place.depth = Some(0);
+                        self.layer_row(ui, doc, id, index, (recording == Some(index), place), out);
+                        place.at += 1;
+                        place.depth = Some(1);
+                        let layer = &layers[index];
+                        self.edit_rows(ui, doc, id, index, (layer, place), opened, out);
+                        place.at += layer.entries.len();
+                        ui.add_space(4.0);
+                    }
+                });
                 if recording.is_none() && layers.iter().any(|l| l.enabled) {
                     // A Sculpt layer is on, but it takes only sculpting.
                     ui.label(
@@ -496,7 +541,7 @@ impl LayersPanel {
         doc: &Document,
         id: ObjectId,
         index: usize,
-        recording: bool,
+        (recording, stands): (bool, focus::Place),
         out: &mut Vec<DocRequest>,
     ) {
         let Some(layer) = doc
@@ -520,6 +565,8 @@ impl LayersPanel {
                 &layer.name,
             )
         });
+        focus::tell_entry(&response, stands, self.chosen == Some((id, index)));
+        focus::tell_about(&response, layer_about(&layer, recording));
         let painter = ui.painter_at(rect);
         let chosen = self.chosen == Some((id, index));
         if chosen {
@@ -582,12 +629,7 @@ impl LayersPanel {
         }
 
         // On the right: how many edits, and the "new edits" mark.
-        let count = match layer.entries.len() {
-            // A Sculpt layer holds its sculpting (decision 0304).
-            1 if layer.is_sculpt() => tr("sculpt").to_string(),
-            1 => tr("1 edit").to_string(),
-            n => crate::trf!("{} edits", n),
-        };
+        let count = edits_in(&layer);
         let mut right = rect.right() - 6.0;
         let count_rect = painter.text(
             pos2(right, rect.center().y),
@@ -665,7 +707,7 @@ impl LayersPanel {
         doc: &Document,
         id: ObjectId,
         index: usize,
-        layer: &scene::Layer,
+        (layer, mut stands): (&scene::Layer, focus::Place),
         opened: &mut Option<OpenedEdit>,
         out: &mut Vec<DocRequest>,
     ) {
@@ -700,6 +742,11 @@ impl LayersPanel {
             response.widget_info(|| {
                 WidgetInfo::selected(WidgetType::SelectableLabel, true, is_open, &text)
             });
+            focus::tell_entry(&response, stands, is_open);
+            stands.at += 1;
+            if !entry.enabled {
+                focus::tell_about(&response, tr("off"));
+            }
             let painter = ui.painter_at(rect);
             let accent = theme::accent(ui.ctx()).colors();
             if is_open {
@@ -947,7 +994,7 @@ fn edit_entries(
             egui::Button::new(tr(crate::attributes::FREEZE_LABEL)),
         )
         .on_hover_text(&help)
-        .on_disabled_hover_text(&help)
+        .greyed_because(&help)
         .clicked()
     {
         out.push(DocRequest::Run(Command::Freeze { id, edit }));

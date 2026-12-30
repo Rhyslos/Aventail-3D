@@ -162,10 +162,10 @@ fn a_window_takes_the_keyboard_keeps_it_and_gives_it_back() {
     }
     assert_eq!(seen[1], "a field");
     assert_eq!(seen[2], "Row 0", "what is greyed out is passed over");
-    assert_eq!(seen[42..46], ["Go", "Cancel", "Close window", "Format"]);
+    assert_eq!(seen[42..46], ["Cancel", "Go", "Close window", "Format"]);
     back(&mut harness);
     back(&mut harness);
-    assert_eq!(on(&harness), "Cancel");
+    assert_eq!(on(&harness), "Go");
     key(&mut harness, Key::Escape);
     assert!(!harness.state().window);
     assert_eq!(on(&harness), "Open");
@@ -177,6 +177,8 @@ fn enter_is_the_main_button_but_on_another_it_is_that_ones() {
     press(&mut harness, "Open");
     key(&mut harness, Key::Enter);
     assert_eq!(harness.state().done, ["go"]);
+    // (The buttons at the foot are gone through as they are read.)
+    back(&mut harness);
     back(&mut harness);
     assert_eq!(on(&harness), "Cancel");
     key(&mut harness, Key::Enter);
@@ -209,7 +211,7 @@ fn arrows_stay_in_the_window() {
     let mut harness = app();
     press(&mut harness, "Open");
     back(&mut harness);
-    assert_eq!(on(&harness), "Cancel");
+    assert_eq!(on(&harness), "Go");
     for way in [
         Key::ArrowDown,
         Key::ArrowLeft,

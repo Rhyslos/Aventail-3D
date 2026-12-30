@@ -16,6 +16,7 @@ mod booleans;
 pub mod brush_bar;
 mod brush_pictures;
 mod colour_shelf;
+mod colour_words;
 mod command_search;
 pub mod commands;
 mod components;

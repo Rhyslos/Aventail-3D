@@ -6,7 +6,7 @@
 use super::alone::SHOW_ONLY_LABEL;
 use super::{Change, GRAPH_FILL_MENU, PaintLayersPanel, Parts};
 use super::{add_mask, add_smart_mask, delete_layer, graph_layer, presets, remove_mask};
-use crate::focus::WithKeys;
+use crate::focus::{WhyNot, WithKeys};
 use crate::text::tr;
 use crate::theme;
 use egui::containers::menu::MenuConfig;
@@ -15,6 +15,9 @@ use paint::{Layer, LayerPath, SmartKind, TextureSet};
 
 /// The button under the list with everything else (decision 0227).
 pub(crate) const MORE_LABEL: &str = crate::text!("···");
+
+/// What that button is called: three dots say nothing alone.
+pub(crate) const MORE_NAME: &str = crate::text!("··· More for layers");
 
 /// The entry that brings a picture in as a layer.
 pub(crate) const PICTURE_LABEL: &str = crate::text!("+ Picture…");
@@ -447,7 +450,7 @@ fn entry(ui: &mut Ui, text: &str, hint: &str, not_now: Option<&str>) -> bool {
         .add_enabled(not_now.is_none(), egui::Button::new(text))
         .on_hover_text(hint);
     match not_now {
-        Some(why) => response.on_disabled_hover_text(why).clicked(),
+        Some(why) => response.greyed_because(why).clicked(),
         None => response.clicked(),
     }
 }
@@ -479,6 +482,8 @@ impl PaintLayersPanel {
             // close it themselves.
             let stays = MenuConfig::new().close_behavior(PopupCloseBehavior::CloseOnClickOutside);
             let button = ui.button(tr(MORE_LABEL));
+            let button = crate::focus::call(button, tr(MORE_NAME));
+            crate::focus::tell_menu(&button);
             // Beside the panel, not over it: moving a layer shows in the
             // list.
             let beside = egui::Rect::from_x_y_ranges(

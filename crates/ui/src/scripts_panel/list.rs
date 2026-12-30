@@ -3,6 +3,7 @@
 
 use super::console::language_name;
 use super::{Request, ScriptsPanel};
+use crate::focus::When;
 use crate::text::tr;
 use egui::{RichText, Ui};
 use script::Language;
@@ -80,8 +81,8 @@ impl ScriptsPanel {
         ui.horizontal(|ui| {
             ui.label(RichText::new(tr("Your scripts")).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .small_button("+")
+                let new = ui.small_button("+");
+                if crate::focus::call(new, tr("New script"))
                     .on_hover_text(tr("New script: a LustScript or Lua script in your library, from a short starter"))
                     .clicked()
                 {
@@ -103,6 +104,7 @@ impl ScriptsPanel {
             .id_salt(ui.id().with(r"script list"))
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                crate::focus::tell_rows(ui, tr("Scripts in your library"), false, false);
                 if self.listed.is_empty() {
                     ui.label(RichText::new(tr("None yet: + makes one.")).weak());
                 }
@@ -124,6 +126,7 @@ impl ScriptsPanel {
         let response = ui
             .add(egui::Button::selectable(editing, &name).truncate())
             .on_hover_text(tr("Double-click to edit it; right-click for more"));
+        crate::focus::tell_option(&response, editing);
         if response.double_clicked() {
             self.edit(path, now);
         }
@@ -133,7 +136,7 @@ impl ScriptsPanel {
                 ui.close();
             }
             if ui
-                .add_enabled(!self.is_running(), egui::Button::new(tr("Run")))
+                .add_when(!self.is_running(), tr("A script is running: stop it first."), egui::Button::new(tr("Run")))
                 .clicked()
             {
                 self.run_path(path);

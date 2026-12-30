@@ -19,6 +19,7 @@
 
 use super::MaterialEditor;
 use super::shape_canvas::ShapeView;
+use crate::focus::When;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
@@ -357,8 +358,8 @@ impl MaterialEditor {
         let bar = Rect::from_min_size(full.min, egui::vec2(full.width(), BAR));
         let area = Rect::from_min_max(egui::pos2(full.left(), bar.bottom()), full.max);
         let response = ui.interact(area, ui.id().with("paint_canvas"), Sense::click_and_drag());
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Other, true, tr(PAINT_VIEW_LABEL))
+        crate::focus::tell_canvas(&response, tr(PAINT_VIEW_LABEL), || {
+            self.painting_in_words(painting.as_deref())
         });
         let Some(p) = self.paint.as_mut() else { return };
         p.rect = Some(full);
@@ -524,7 +525,7 @@ impl MaterialEditor {
             || self.paint.as_ref().map_or(0, |p| p.new_size),
             Painting::size,
         );
-        egui::ComboBox::from_id_salt("painted box resolution")
+        let kept_at = egui::ComboBox::from_id_salt("painted box resolution")
             .selected_text(crate::trf!("{} pixels", size))
             .show_ui(&mut ui, |ui| {
                 for s in PAINTING_SIZES {
@@ -537,35 +538,40 @@ impl MaterialEditor {
                     }
                 }
             })
-            .response
-            .on_hover_text(tr(
-                "How many pixels across the paint is kept at. It is scaled to the graph's size \
+            .response;
+        crate::focus::call(kept_at, tr("Pixels across")).on_hover_text(tr(
+            "How many pixels across the paint is kept at. It is scaled to the graph's size \
                  when the graph is worked out; more pixels keep finer detail and take more memory",
-            ));
+        ));
         ui.separator();
         let Some(p) = self.paint.as_mut() else { return };
-        egui::ComboBox::from_id_salt("painted box underlay")
+        let under = egui::ComboBox::from_id_salt("painted box underlay")
             .selected_text(tr(p.underlay.label()))
             .show_ui(&mut ui, |ui| {
                 for u in Underlay::ALL {
                     ui.selectable_value(&mut p.underlay, u, tr(u.label()));
                 }
             })
-            .response
-            .on_hover_text(tr(
-                "Shown faintly under the paint, to paint over: what is plugged into the box, or \
+            .response;
+        crate::focus::call(under, tr("Shown under the paint")).on_hover_text(tr(
+            "Shown faintly under the paint, to paint over: what is plugged into the box, or \
                  the graph's result. It is only shown here; the box itself paints over its input",
-            ));
+        ));
         if p.underlay != Underlay::Nothing {
-            ui.add(
+            let faint = ui.add(
                 NumberSlider::new(&mut p.underlay_strength, 0.0..=1.0)
                     .show_value(false)
                     .text(tr("Faint")),
             );
+            crate::focus::call(faint, tr("Faint: how clearly it shows under the paint"));
         }
         ui.separator();
         if ui
-            .add_enabled(painting.is_some(), egui::Button::new(tr(CLEAR_LABEL)))
+            .add_when(
+                painting.is_some(),
+                tr("Nothing is painted on it yet"),
+                egui::Button::new(tr(CLEAR_LABEL)),
+            )
             .on_hover_text(tr("Take all the paint off this box (undo brings it back)"))
             .clicked()
         {

@@ -31,6 +31,7 @@ use std::collections::HashSet;
 mod bar;
 mod keeper;
 mod telling;
+mod tree;
 
 pub(crate) use bar::{go_to_bar, keep_bar};
 #[cfg(test)]
@@ -135,6 +136,10 @@ struct Keeper {
     put_off: Vec<Event>,
     /// The lit row of an open list that has no field of its own.
     lit: Option<NodeId>,
+    /// What was noted this frame for the last look at the tree.
+    notes: tree::Notes,
+    /// Places laid out from the right: `Tab` goes from the left in them.
+    backwards: Vec<(LayerId, Rect)>,
 }
 
 /// Has `ctx` keep the keyboard as said above. Called each frame, before

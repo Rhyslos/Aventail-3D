@@ -62,7 +62,7 @@ fn a_click_paints_with_a_used_colour_and_a_double_click_opens_the_picker() {
     paint_a_stroke(&mut harness);
     set_colour(&mut harness, [0, 0, 0]);
     press(&mut harness, COLOURS_TAB);
-    let used = "Used #C80A0A";
+    let used = &format!("Used {}", crate::colour_words::named([200, 10, 10]));
     press(&mut harness, used);
     assert_eq!(colour(&harness), [200, 10, 10]);
     let wheel = crate::attributes::colour_picker::WHEEL_LABEL;

@@ -187,17 +187,18 @@ fn ctrl_click_adds_and_shift_click_selects_a_run() {
     assert_eq!(selected_names(&harness), ["Group 2", "Group", "Cube"]);
 }
 
+/// A place under the last row of the Objects panel.
+fn empty_space(harness: &Harness<'static, State>) -> Pos2 {
+    let list = harness.get_by_role_and_label(egui::accesskit::Role::Tree, "Objects in the scene");
+    list.rect().center_bottom() - egui::vec2(0.0, 20.0)
+}
+
 #[test]
 fn clicking_empty_space_or_esc_selects_nothing() {
     let mut harness = fresh();
     click_row(&mut harness, "Cube", Modifiers::NONE);
-    let below = harness.get_by_label("Empty space below the objects").rect();
-    click_at(
-        &mut harness,
-        below.center(),
-        PointerButton::Primary,
-        Modifiers::NONE,
-    );
+    let below = empty_space(&harness);
+    click_at(&mut harness, below, PointerButton::Primary, Modifiers::NONE);
     assert!(selected_names(&harness).is_empty());
     click_row(&mut harness, "Cube", Modifiers::NONE);
     key(&mut harness, Modifiers::NONE, Key::Escape);
@@ -520,9 +521,9 @@ fn dragging_into_empty_space_moves_it_out_to_the_top_level() {
     let from = row(&harness, "Cube").center();
     let to = row(&harness, "Group").center();
     drag(&mut harness, from, to);
-    let below = harness.get_by_label("Empty space below the objects").rect();
+    let below = empty_space(&harness);
     let from = row(&harness, "Cube").center();
-    drag(&mut harness, from, below.center());
+    drag(&mut harness, from, below);
     assert_eq!(top_level_names(&harness), ["Group", "Cube"]);
 }
 
@@ -893,7 +894,7 @@ fn help_offers_a_heavy_test_shape_that_undoes_in_one_step() {
     // In Help → Developer (decision 0126).
     harness
         .get_all_by_label_contains(super::DEVELOPER_MENU)
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::MenuItem)
         .unwrap()
         .hover();
     harness.run_steps(8);

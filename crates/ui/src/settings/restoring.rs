@@ -9,6 +9,7 @@ use super::held;
 use super::rows::tick;
 use super::window::Ask;
 use crate::dialog;
+use crate::focus::When;
 use crate::text::tr;
 use config::Settings;
 use egui::Ui;
@@ -71,11 +72,12 @@ impl Ticks {
         ] {
             ui.horizontal(|ui| {
                 let response = tick(ui, on, name);
-                if ui
+                let words = ui
                     .add(egui::Label::new(name).sense(egui::Sense::CLICK))
-                    .on_hover_text(help)
-                    .clicked()
-                {
+                    .on_hover_text(help);
+                // (The tick has the same words already.)
+                crate::focus::quiet(&words);
+                if words.clicked() {
                     *on = !*on;
                 }
                 response.on_hover_text(help);
@@ -85,7 +87,7 @@ impl Ticks {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             let any = self.settings || self.own_look || self.layouts;
-            ui.add_enabled_ui(any, |ui| {
+            ui.show_when(any, tr("Tick what to put back first"), |ui| {
                 if dialog::main_button(ui, tr(PUT_BACK)).clicked() {
                     answer = Some(true);
                 }

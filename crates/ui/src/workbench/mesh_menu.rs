@@ -4,6 +4,7 @@
 use super::Workbench;
 use super::bars::commands_entries;
 use crate::commands::CommandId;
+use crate::focus::{When, WhyNot};
 use crate::objects::{self, DocRequest};
 use crate::text::tr;
 use egui::Ui;
@@ -45,7 +46,7 @@ impl Workbench {
             };
             let response = ui.add_enabled(why.is_none(), egui::Button::new(info.name));
             let response = match &why {
-                Some(why) => response.on_disabled_hover_text(format!("{}\n{why}.", info.help)),
+                Some(why) => response.greyed_because(format!("{}\n{why}.", info.help)),
                 None => response.on_hover_text(info.help),
             };
             if response.clicked() {
@@ -242,7 +243,7 @@ impl Workbench {
                     "Make the mirrored half part of the shape for real: symmetry goes off and \
                      both halves stay",
                 ))
-                .on_disabled_hover_text(tr("Select an object with symmetry on"))
+                .greyed_because(tr("Select an object with symmetry on"))
                 .clicked()
             {
                 self.apply_mirror();
@@ -250,8 +251,9 @@ impl Workbench {
             }
             let layer_targets = crate::layers::layer_targets(&self.document);
             if ui
-                .add_enabled(
+                .add_when(
                     !layer_targets.is_empty(),
+                    tr("Select a shape first"),
                     egui::Button::new(tr(crate::layers::ADD_LAYER_LABEL)),
                 )
                 .on_hover_text(tr(crate::layers::ADD_LAYER_HELP))

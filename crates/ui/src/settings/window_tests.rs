@@ -31,20 +31,14 @@ pub(crate) fn page<S>(harness: &mut H<S>, name: &str) {
 
 /// Chooses `choice` in the row called `row`: side by side, or in a list.
 pub(crate) fn choose<S>(harness: &mut H<S>, row: &str, choice: &str) {
-    let label = format!("{row}: ");
     let stop = |h: &H<S>| {
-        h.query_all_by_label_contains(&label)
-            .find(|n| {
-                n.accesskit_node()
-                    .label()
-                    .is_some_and(|l| l.starts_with(&label))
-                    && n.accesskit_node().role() == egui::accesskit::Role::ComboBox
-            })
+        h.query_all_by_label(row)
+            .find(|n| n.accesskit_node().role() == egui::accesskit::Role::ComboBox)
             .unwrap_or_else(|| panic!("no row {row}"))
             .rect()
     };
     harness
-        .query_all_by_label_contains(&label)
+        .query_all_by_label(row)
         .next()
         .expect("the row")
         .scroll_to_me();
@@ -817,7 +811,7 @@ fn every_control_can_be_heard_and_is_large_enough() {
             let value = match node.role() {
                 Role::CheckBox => node.toggled().is_some(),
                 Role::Slider => node.numeric_value().is_some(),
-                Role::ComboBox => label.ends_with(&row.value(store)),
+                Role::ComboBox => node.value().is_some_and(|v| v == row.value(store)),
                 Role::ColorWell | Role::Button => true,
                 other => panic!("{label}: {other:?}"),
             };

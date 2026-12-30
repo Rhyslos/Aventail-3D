@@ -14,9 +14,9 @@ use egui::{Event, Key, Modifiers, PointerButton};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
-pub(super) type H = Harness<'static, State>;
+pub(crate) type H = Harness<'static, State>;
 
-pub(super) struct State {
+pub(crate) struct State {
     pub(super) tabs: SceneTabs,
     pub(super) actions: Vec<(TabId, WorkbenchAction)>,
     pub(super) renderer: NoRenderer,
@@ -37,7 +37,7 @@ fn info() -> AppInfo {
 }
 
 /// A window with one tab, its project empty and untouched.
-pub(super) fn harness() -> H {
+pub(crate) fn harness() -> H {
     let mut workbench = Workbench::new(info(), None);
     // Tests run frames until the window rests (decision 0231).
     workbench.viewport_mut().options_mut().steady_frames = crate::viewport::SteadyFrames::Off;
@@ -82,12 +82,25 @@ pub(super) fn objects(harness: &H) -> usize {
         .len()
 }
 
-/// The tab called `name` on the row: the highest widget with that name.
+/// The tab called `name` on the row, whatever it says of its state behind its
+/// name.
 pub(super) fn tab<'h>(harness: &'h H, name: &'h str) -> egui_kittest::Node<'h> {
+    let tabs = egui_kittest::kittest::by().predicate(move |n| {
+        let said = n.label().unwrap_or_default();
+        let after = said.strip_prefix(name);
+        n.role() == egui::accesskit::Role::Tab
+            && after.is_some_and(|a| a.is_empty() || a.starts_with(", "))
+    });
     harness
-        .get_all_by_label(name)
+        .query_all(tabs)
         .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
         .unwrap_or_else(|| panic!("no tab {name}"))
+}
+
+/// Where the menu, layout or button `name` is: the highest with that name.
+fn top_place(harness: &H, name: &str) -> egui::Rect {
+    let all = harness.get_all_by_label(name).map(|n| n.rect());
+    all.min_by(|a, b| a.min.y.total_cmp(&b.min.y)).unwrap()
 }
 
 fn names(harness: &H) -> Vec<String> {
@@ -100,7 +113,7 @@ fn names(harness: &H) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn new_tab(harness: &mut H) {
+pub(crate) fn new_tab(harness: &mut H) {
     harness.get_by_label(NEW_TAB).click();
     harness.run();
 }
@@ -556,7 +569,7 @@ fn the_window_title_and_the_dot_follow_the_tab_in_use() {
     add_cube(&mut harness);
     assert!(harness.state().tabs.title().starts_with("● Untitled 2"));
     // The dot on the tab with changes only.
-    assert_eq!(harness.get_all_by_label("Unsaved changes").count(), 1);
+    assert_eq!(harness.get_all_by_label_contains(", unsaved").count(), 1);
     tab(&harness, "Untitled").click();
     harness.run();
     assert!(harness.state().tabs.title().starts_with("Untitled —"));
@@ -933,14 +946,8 @@ fn in_a_small_window_the_tabs_lie_over_no_menu() {
     let menus = [
         "File", "Create", "Tools", "Window", "Scripts", "Help", "Keys",
     ];
-    let others = [
-        "Untitled",
-        "Untitled 2",
-        "Untitled 4",
-        NEW_TAB,
-        "Standard",
-        "Material",
-    ];
+    let tabs = ["Untitled", "Untitled 2", "Untitled 4"];
+    let others = [NEW_TAB, "Standard", "Material"];
     for wide in [
         1440.0, 1100.0, 960.0, 900.0, 823.0, 720.0, 640.0, 480.0, 427.0,
     ] {
@@ -948,10 +955,11 @@ fn in_a_small_window_the_tabs_lie_over_no_menu() {
         harness.run();
         harness.run();
         for menu in menus {
-            let menu_at = tab(&harness, menu).rect();
-            for other in others {
+            let menu_at = top_place(&harness, menu);
+            let tabs = tabs.map(|name| (name, tab(&harness, name).rect()));
+            let others = others.map(|name| (name, top_place(&harness, name)));
+            for (other, at) in tabs.into_iter().chain(others) {
                 // (Tabs that don't fit are cut off at the row's end.)
-                let at = tab(&harness, other).rect();
                 let both = menu_at.intersect(at);
                 assert!(
                     both.width() < 1.0 || both.height() < 1.0,
@@ -959,7 +967,7 @@ fn in_a_small_window_the_tabs_lie_over_no_menu() {
                 );
             }
         }
-        let layouts = tab(&harness, "Material").rect();
+        let layouts = top_place(&harness, "Material");
         assert!(
             harness.ctx.content_rect().contains_rect(layouts),
             "{wide}: {layouts:?}"

@@ -61,7 +61,7 @@ fn light_and_shade_is_made_on_the_shape_in_one_undo_step() {
     assert_eq!(layer.name, "Light and shade");
     assert_eq!(layer.blend, paint::Blend::Overlay);
     // Its settings include how warm and cool (decision 0199).
-    assert!(harness.query_by_label("Warm and cool").is_some());
+    assert!(harness.query_all_by_label("Warm and cool").next().is_some());
     let lighting = layer.lighting.unwrap();
     // The default sun is high: the top is lit (a little less than full,
     // as it doesn't face the sun straight on), the back in shade.

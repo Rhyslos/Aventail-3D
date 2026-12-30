@@ -7,6 +7,7 @@
 
 use super::{AttributesPanel, label, label_width, section, stepper};
 use crate::commands::CommandId;
+use crate::focus::{When, WhyNot};
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
@@ -121,13 +122,14 @@ impl AttributesPanel {
             ui.spacing_mut().item_spacing.x = 2.0;
             for kind in PointKind::ALL {
                 let command = command_for(kind);
-                let response = ui.add_enabled(
+                let response = ui.add_when(
                     !chosen.is_empty(),
+                    tr("Select some of the curve's points first"),
                     egui::Button::selectable(shared == Some(kind), kind.name()),
                 );
                 let response = response
                     .on_hover_text(command.info().help)
-                    .on_disabled_hover_text(tr("Select some of the curve's points first"));
+                    .greyed_because(tr("Select some of the curve's points first"));
                 if response.clicked() {
                     self.curve.asked = Some(command);
                 }
@@ -158,7 +160,7 @@ impl AttributesPanel {
             let response = ui
                 .add_enabled(can, egui::Button::new(tr("Round")))
                 .on_hover_text(CommandId::CurveRound.info().help)
-                .on_disabled_hover_text(tr(
+                .greyed_because(tr(
                     "Select sharp corners inside the curve: not its ends, not points with \
                      handles (they are round already), not points in a straight line",
                 ));

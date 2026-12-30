@@ -385,7 +385,8 @@ fn attributes_shows_the_tiling_of_a_material_made_by_a_graph() {
     harness.run();
     assert!(
         harness
-            .query_by_label(crate::material::tiling::TILING_LABEL)
+            .query_all_by_label(crate::material::tiling::TILING_LABEL)
+            .next()
             .is_some(),
         "Attributes → Materials shows Tiling"
     );
@@ -434,8 +435,9 @@ fn attributes_picks_a_variation_for_a_material_made_by_a_graph() {
     harness.state_mut().workbench.mode = Mode::Object;
     harness.run();
     // No variations yet: no picker.
-    let picker = format!("{}: ", crate::material::variations::PICKER_LABEL);
-    assert!(harness.query_by_label_contains(&picker).is_none());
+    let picker = crate::material::variations::PICKER_LABEL;
+    let role = egui::accesskit::Role::ComboBox;
+    assert!(harness.query_by_role_and_label(role, picker).is_none());
     {
         let doc = harness.state_mut().workbench.document_mut();
         let registry = doc.scene().graphs().registry().clone();
@@ -452,8 +454,10 @@ fn attributes_picks_a_variation_for_a_material_made_by_a_graph() {
         .unwrap();
     }
     harness.run();
-    let shown = format!("{}{}", picker, crate::material::variations::AS_IT_IS_LABEL);
-    harness.get_by_label(&shown).click();
+    let shown = |h: &H| h.get_by_role_and_label(role, picker).value();
+    let as_it_is = crate::material::variations::AS_IT_IS_LABEL;
+    assert_eq!(shown(&harness).as_deref(), Some(as_it_is));
+    harness.get_by_role_and_label(role, picker).click();
     harness.run();
     let steps = harness.state().workbench.document().undo_steps();
     harness.get_by_label("Worn").click();
@@ -473,9 +477,5 @@ fn attributes_picks_a_variation_for_a_material_made_by_a_graph() {
         "Worn"
     );
     assert_eq!(harness.state().workbench.document().undo_steps(), steps + 1);
-    assert!(
-        harness
-            .query_by_label_contains(&format!("{picker}Worn"))
-            .is_some()
-    );
+    assert_eq!(shown(&harness).as_deref(), Some("Worn"));
 }

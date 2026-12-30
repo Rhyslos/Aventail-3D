@@ -207,7 +207,9 @@ pub(crate) fn show(
             );
             let grip = Rect::from_two_pos(inner, inner + inwards * GRAB);
             let size = ui.interact(grip, id.with("size"), Sense::drag());
-            size.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(SIZE_LABEL)));
+            size.widget_info(|| {
+                WidgetInfo::labeled(WidgetType::ResizeHandle, true, tr(SIZE_LABEL))
+            });
             if size.dragged() {
                 // From the width it shows, so that it follows the mouse at
                 // once however wide it was asked to be.

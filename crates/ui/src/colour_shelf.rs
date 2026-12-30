@@ -4,12 +4,13 @@
 //! the project's palettes. Click a colour to paint with it; double-click
 //! to paint with it and open the colour picker on the brush bar.
 
-use crate::attributes::colour_picker::{PaletteRequest, free_palette_name, to_color};
+use crate::attributes::colour_picker::{
+    ColourPick, PaletteRequest, free_palette_name, palette_colour_menu, to_color,
+};
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Sense, Stroke, Ui, vec2};
 use paint::palette::Palette;
-use paint::palette::hex;
 
 /// How many colours Used lately keeps.
 pub(crate) const USED_KEPT: usize = 16;
@@ -115,7 +116,7 @@ impl ColourShelf {
                 );
             }
             for c in used {
-                let label = crate::trf!("Used {}", hex(*c));
+                let label = crate::trf!("Used {}", crate::colour_words::named(*c));
                 if let Some(open) = swatch(ui, *c, *c == *colour, &label) {
                     *colour = *c;
                     click.open_picker |= open;
@@ -146,15 +147,16 @@ impl ColourShelf {
             }
             if let Some(palette) = palettes.get(self.palette) {
                 for (i, c) in palette.colours.iter().enumerate() {
-                    let label = hex(*c);
+                    let label = crate::colour_words::named(*c);
                     let response = swatch_response(ui, *c, *c == *colour, &label);
+                    let picked = palette_colour_menu(&response, *c);
                     if response.double_clicked() || response.triple_clicked() {
                         *colour = *c;
                         click.open_picker = true;
-                    } else if response.clicked() {
+                    } else if response.clicked() || picked == Some(ColourPick::Use) {
                         *colour = *c;
                     }
-                    if response.secondary_clicked() {
+                    if picked == Some(ColourPick::TakeOut) {
                         let mut all = palettes.to_vec();
                         all[self.palette].colours.remove(i);
                         requests.push(PaletteRequest::Set(
@@ -187,7 +189,7 @@ impl ColourShelf {
         let shown = palettes
             .get(self.palette)
             .map_or_else(|| tr("Palette").to_string(), |p| p.name.clone());
-        egui::ComboBox::from_id_salt("shelf_palette")
+        let list = egui::ComboBox::from_id_salt("shelf_palette")
             .selected_text(shown)
             .width(120.0)
             .show_ui(ui, |ui| {
@@ -239,9 +241,10 @@ impl ColourShelf {
             .response
             .on_hover_text(tr(
                 "Colours kept with the project. Click a colour to paint with it, double-click to \
-                 open the colour picker too, right click to remove it. Palettes read and write \
+                 open the colour picker too, right click for more. Palettes read and write \
                  GIMP palette files (.gpl)",
             ));
+        crate::focus::call(list, tr("Palette"));
     }
 }
 
@@ -284,7 +287,7 @@ fn swatch_response(ui: &mut Ui, c: [u8; 3], chosen: bool, label: &str) -> egui::
         .rect_stroke(rect, 3.0, ring, egui::StrokeKind::Outside);
     let label = label.to_string();
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
-    response.on_hover_text(hex(c))
+    response.on_hover_text(crate::colour_words::named(c))
 }
 
 /// `used` with `colour` put first (moved there if it was already in),
@@ -315,12 +318,12 @@ mod tests {
             });
         harness.run();
         use egui_kittest::kittest::Queryable;
-        harness.get_by_label("Used #0AC80A").click();
+        harness.get_by_label("Used green, #0AC80A").click();
         harness.run();
         assert_eq!(state.borrow().0, [10, 200, 10]);
         assert!(!state.borrow().1.open_picker);
-        harness.get_by_label("Used #C80A0A").click();
-        harness.get_by_label("Used #C80A0A").click();
+        harness.get_by_label("Used red, #C80A0A").click();
+        harness.get_by_label("Used red, #C80A0A").click();
         harness.run();
         assert_eq!(state.borrow().0, [200, 10, 10]);
         assert!(

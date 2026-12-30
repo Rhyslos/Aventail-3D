@@ -200,8 +200,12 @@ pub(super) fn show(ui: &Ui, rect: Rect, slot: usize, camera: &tools::Camera) -> 
     let reach = HALF * 1.8;
     let area = Rect::from_center_size(centre, vec2(reach, reach) * 2.0);
     let response = ui.interact(area, ui.id().with(("view_dice", slot)), Sense::click());
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tr(DICE_LABEL)));
+    // (In four views each has one.)
+    let name = match slot {
+        0 => tr(DICE_LABEL).to_string(),
+        n => crate::trf!("{}, view {}", tr(DICE_LABEL), n + 1),
+    };
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
     let hovered = response
         .hover_pos()
         .and_then(|p| side_at(camera, centre, p));

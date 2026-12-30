@@ -177,7 +177,7 @@ fn palettes_keep_colours_with_the_project() {
     assert_eq!(palettes(&harness)[0].colours, [[1, 2, 3]]);
     // A swatch click uses its colour.
     set_colour(&mut harness, [9, 9, 9]);
-    press(&mut harness, "#010203");
+    press(&mut harness, &crate::colour_words::named([1, 2, 3]));
     assert_eq!(colour(&harness), [1, 2, 3]);
     // One undo step each.
     harness.state_mut().workbench.document_mut().undo().unwrap();

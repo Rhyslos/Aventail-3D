@@ -13,6 +13,7 @@ use super::MaterialEditor;
 use super::canvas::Places;
 use super::look;
 use super::view::View;
+use crate::focus::When;
 use crate::text::tr;
 use crate::theme;
 use egui::{Color32, Context, Painter, Pos2, Rect, Stroke, StrokeKind};
@@ -251,8 +252,9 @@ impl MaterialEditor {
                 ui.close();
             }
             if ui
-                .add_enabled(
+                .add_when(
                     !self.canvas.selected.is_empty(),
+                    tr("Choose a box first"),
                     egui::Button::new(tr(FRAME_SELECTED_LABEL))
                         .shortcut_text(super::FRAME_KEY.name()),
                 )

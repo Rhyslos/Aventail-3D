@@ -4,7 +4,7 @@
 
 use super::layer_dragging_tests::{fill, give};
 use super::paint_layers_tests::{names, paint_front, painting_the_cube, press, set};
-use crate::paint_layers::more_menu::{COPY_TO_LABEL, MORE_LABEL, NewLayer, PICTURE_LABEL};
+use crate::paint_layers::more_menu::{COPY_TO_LABEL, MORE_NAME, NewLayer, PICTURE_LABEL};
 use crate::paint_layers::{REALISM_LABEL, mask_row::ADD_MASK_LABEL};
 use egui::{Event, Key, Modifiers, PointerButton, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -13,7 +13,7 @@ use paint::{Blend, Layer, TextureSet};
 type H = egui_kittest::Harness<'static, super::tests::State>;
 
 fn open_more(harness: &mut H) {
-    harness.get_by_label(MORE_LABEL).click();
+    harness.get_by_label(MORE_NAME).click();
     harness.run();
 }
 

@@ -5,6 +5,7 @@
 //! another program.
 
 use super::{Workbench, WorkbenchAction};
+use crate::focus::When;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::viewport::{MAX_MIP, Picture, Surface};
@@ -44,7 +45,11 @@ impl Workbench {
             ui.close();
         }
         if ui
-            .add_enabled(shown.is_some(), egui::Button::new(tr(CLEAR_PICTURE_LABEL)))
+            .add_when(
+                shown.is_some(),
+                tr("No picture is shown"),
+                egui::Button::new(tr(CLEAR_PICTURE_LABEL)),
+            )
             .clicked()
         {
             self.clear_uv_texture();

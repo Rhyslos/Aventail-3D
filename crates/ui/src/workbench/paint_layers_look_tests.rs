@@ -6,7 +6,7 @@
 use super::paint_layers_tests::{names, paint_front, painting_the_cube, press, set};
 use crate::layout;
 use crate::paint_layers::kind_text;
-use crate::paint_layers::more_menu::MORE_LABEL;
+use crate::paint_layers::more_menu::MORE_NAME;
 use crate::panel::Panel;
 use egui_dock::{DockState, NodeIndex};
 use egui_kittest::kittest::Queryable;
@@ -61,7 +61,7 @@ fn a_paint_layout_saved_with_the_layers_underneath_gets_the_new_arrangement() {
 #[test]
 fn the_list_has_paint_fill_and_group_under_it_and_the_rest_in_the_more_menu() {
     let mut harness = painting_the_cube();
-    for shown in ["+ Paint", "+ Fill", "+ Group", MORE_LABEL] {
+    for shown in ["+ Paint", "+ Fill", "+ Group", MORE_NAME] {
         assert!(
             harness.query_by_label(shown).is_some(),
             "{shown} under the list"
@@ -75,7 +75,7 @@ fn the_list_has_paint_fill_and_group_under_it_and_the_rest_in_the_more_menu() {
     ] {
         assert!(harness.query_by_label(hidden).is_none(), "{hidden} is in ⋯");
     }
-    press(&mut harness, MORE_LABEL);
+    press(&mut harness, MORE_NAME);
     for listed in [
         "+ Gradient",
         "+ Edge highlight",

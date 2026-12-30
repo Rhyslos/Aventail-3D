@@ -106,7 +106,7 @@ fn the_glow_strength_shows_with_realism_and_is_kept() {
     let mut harness = painting_the_cube();
     press(&mut harness, "+ Fill");
     harness
-        .get_by_label(crate::paint_layers::more_menu::MORE_LABEL)
+        .get_by_label(crate::paint_layers::more_menu::MORE_NAME)
         .click();
     harness.run();
     assert!(
@@ -145,9 +145,7 @@ fn the_glow_strength_shows_with_realism_and_is_kept() {
 #[test]
 fn the_look_is_in_the_lit_list() {
     let mut harness = painting_the_cube();
-    harness
-        .get_by_label(crate::viewport::paint_row::LOOK_LABEL)
-        .click();
+    super::tests::that_sets(&harness, crate::viewport::paint_row::LOOK_LABEL).click();
     harness.run();
     harness.get_by_label("Studio").click();
     harness.run();
@@ -187,9 +185,7 @@ fn the_realistic_preview_offers_surroundings_and_exposure() {
         .options_mut()
         .paint_preview = crate::viewport::PaintPreview::Realistic;
     harness.run();
-    harness
-        .get_by_label(crate::viewport::paint_row::LOOK_LABEL)
-        .click();
+    super::tests::that_sets(&harness, crate::viewport::paint_row::LOOK_LABEL).click();
     harness.run();
     harness.get_by_label("Outdoors").click();
     harness.run();
@@ -199,7 +195,8 @@ fn the_realistic_preview_offers_surroundings_and_exposure() {
     assert_eq!(view.environment, crate::viewport::Environment::Sky);
     assert!(
         harness
-            .query_by_label(crate::viewport::look::EXPOSURE_LABEL)
+            .query_all_by_label(crate::viewport::look::EXPOSURE_LABEL)
+            .next()
             .is_some()
     );
     // Remembered with the view's other choices.

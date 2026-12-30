@@ -194,12 +194,7 @@ fn the_look_and_show_lists_change_the_sculpts_look() {
     let mut harness = sculpting();
     // The tool row's Look button (the Sculpt tab's Look section has the
     // same name).
-    let view = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
-    harness
-        .query_all_by_label(crate::viewport::paint_row::LOOK_LABEL)
-        .find(|n| view.contains_rect(n.rect()))
-        .expect("the Look button")
-        .click();
+    super::tests::that_sets(&harness, crate::viewport::paint_row::LOOK_LABEL).click();
     harness.run();
     harness.get_by_label("Red wax").click();
     harness.run();
@@ -255,11 +250,7 @@ fn every_matcap_is_offered_and_drawn_by_its_own_picture() {
     );
     for (i, look) in SculptLook::ALL.into_iter().enumerate() {
         let view = harness.get_by_label(crate::VIEWPORT_LABEL).rect();
-        harness
-            .query_all_by_label(crate::viewport::paint_row::LOOK_LABEL)
-            .find(|n| view.contains_rect(n.rect()))
-            .expect("the Look button")
-            .click();
+        super::tests::that_sets(&harness, crate::viewport::paint_row::LOOK_LABEL).click();
         harness.run();
         // The list is over the view; the Sculpt tab has the same names.
         harness

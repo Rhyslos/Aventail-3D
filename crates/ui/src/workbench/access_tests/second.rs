@@ -5,7 +5,7 @@
 use super::super::id_clash_tests::settle;
 use super::super::tests::{fresh, open_modifier};
 use super::places::{self, ids, with_cube};
-use super::tree::{FAULTS, dump, faults, heard};
+use super::tree::{FAULTS, Wrong, dump, faults, heard};
 use super::{H, write_out};
 use crate::palette::Mode;
 use crate::panel::Panel;
@@ -468,27 +468,210 @@ fn words_at_every_size() {
     });
 }
 
-/// Every kind of box in the material graph, its settings in Attributes.
+/// What `places` leaves out has names, kinds, values and reasons too.
 #[test]
-#[ignore = "writes every box's settings, to look at (ACCESS_OUT)"]
-fn the_settings_of_every_box() {
+fn the_rest_has_a_name_a_kind_and_a_value() {
+    let mut wrong = Wrong::default();
+    more(|name, h, _| wrong.look(name, h));
+    wrong.none();
+}
+
+/// So has all that holds more once something is in it: a scripts library,
+/// a drawing, a reference picture, several projects.
+#[test]
+fn what_holds_more_has_a_name_a_kind_and_a_value() {
+    use crate::text::tr;
+    let mut wrong = Wrong::default();
+
+    // Every page of the settings.
+    let mut h = with_cube(Mode::Model);
+    let pages = crate::settings::pages::all().map(|p| p.page);
+    let pages: Vec<_> = pages
+        .chain([crate::settings::pages::Page::Project])
+        .collect();
+    for page in pages {
+        h.state_mut().workbench.settings.open_page(page);
+        h.run_steps(4);
+        wrong.look(&format!("Settings, {page:?}"), &h);
+    }
+
+    // The bar that stays, and a problem to report.
+    let mut h = with_cube(Mode::Model);
+    h.state_mut().workbench.save_failed("the disk is full");
+    h.run_steps(3);
+    wrong.look("The bar at the top", &h);
+    h.state_mut().workbench.start_report();
+    h.run_steps(4);
+    wrong.look("Window, Report a problem", &h);
+
+    // Scripts: some in the library, one open in the editor.
+    let files = [("cubes.lsc", "print(1);"), ("tables.lsc", "print(2);")];
+    let (mut h, folder) = super::super::script_commands_tests::with_library("names", &files);
+    crate::layout::show_tab(&mut h.state_mut().workbench.dock, Panel::Scripts);
+    h.run_steps(4);
+    wrong.look("Scripts, a library", &h);
+    h.state_mut().workbench.scripts.manager.open = true;
+    h.run_steps(4);
+    wrong.look("Scripts, the manager", &h);
+    h.state_mut().workbench.scripts.manager.open = false;
+    if let Some(edit) = h.query_all_by_label(tr("Edit")).last() {
+        edit.click_accesskit();
+    }
+    h.run_steps(4);
+    wrong.look("Scripts, one being edited", &h);
+    let _ = std::fs::remove_dir_all(folder);
+
+    // A drawing with a chosen piece.
+    let mut h = super::super::material_shape_tests::canvas_page();
+    super::super::material_shape_tests::with_square(&mut h);
+    let piece = super::super::material_shape_tests::drawing(&h).pieces()[0].id;
+    super::super::material_shape_tests::shape(&mut h).selected = [piece].into();
+    h.run_steps(4);
+    wrong.look("Shape canvas, a piece chosen", &h);
+
+    // The painter: each tool, each with every section open, and a picture
+    // to paint by.
+    let mut h = super::super::reference_tests::with_reference();
+    for tool in crate::paint_tools::PaintToolButton::ALL {
+        let bench = &mut h.state_mut().workbench;
+        let mut hands = bench.paint_hands();
+        tool.choose(&mut bench.attributes.brush, &mut hands);
+        bench.set_paint_hands(hands);
+        h.run_steps(3);
+        wrong.look(&format!("Painting, {tool:?}"), &h);
+    }
+
+    // The sculpting brushes.
+    let mut h = with_cube(Mode::Sculpt);
+    for brush in sculpt::BrushKind::ALL {
+        h.state_mut().workbench.attributes.sculpt.brush = brush;
+        h.run_steps(2);
+        wrong.look(&format!("Sculpting, {}", brush.name()), &h);
+    }
+
+    // Four views, and every kind of shape.
+    let mut h = with_cube(Mode::Model);
+    h.state_mut().workbench.viewport.options_mut().four_views = true;
+    h.run_steps(3);
+    wrong.look("Four views", &h);
+    h.state_mut().workbench.viewport.options_mut().four_views = false;
+    for kind in scene::PrimitiveKind::ALL {
+        let bench = &mut h.state_mut().workbench;
+        let made = scene::Command::Create(scene::ObjectKind::Primitive(kind.standard()));
+        bench.document_mut().execute(made).unwrap();
+        h.run_steps(3);
+        wrong.look(&format!("Shape, {kind:?}"), &h);
+    }
+
+    // A trim sheet with rows, and Unwrap History beside the UVs.
+    let mut h = with_cube(Mode::Uv);
+    let bench = &mut h.state_mut().workbench;
+    let sheet = scene::TrimSheet::even(4);
+    bench
+        .document_mut()
+        .execute(scene::Command::SetTrim(sheet))
+        .unwrap();
+    bench.uv_editor.open_history(true);
+    h.run_steps(4);
+    wrong.look("UV Edit, a trim sheet and the history", &h);
+    let list = super::super::menu_lists::MenuList::ALL;
+    let trim = list.into_iter().find(|l| l.info().name == tr("Trim sheet"));
+    h.state_mut().workbench.open_menu_list(trim.unwrap());
+    h.run_steps(4);
+    wrong.look("List, Trim sheet with rows", &h);
+
+    // Several projects.
+    let mut h = crate::scene_tabs::tests::harness();
+    crate::scene_tabs::tests::new_tab(&mut h);
+    h.run_steps(3);
+    wrong.look("Two projects", &h);
+    wrong.none();
+}
+
+/// Every kind of box: each setting has the name of its row.
+#[test]
+fn every_box_has_a_name_a_kind_and_a_value() {
+    let mut wrong = Wrong::default();
+    boxes(|kind, h| {
+        h.run_steps(1);
+        wrong.look(&format!("Material box, {kind}"), h);
+    });
+    wrong.none();
+}
+
+/// A panel, a window or a pop-up that comes later is walked through as well:
+/// each file that makes a window stands here, with where it is opened.
+#[test]
+fn no_window_is_left_out() {
+    const OPENED: [&str; 28] = [
+        // `places::WINDOWS` and the lists of `places::each`.
+        "autosave.rs",
+        "workbench.rs",
+        "material/library.rs",
+        "material/starters.rs",
+        "workbench/material_renaming.rs",
+        "workbench/path_entry.rs",
+        "workbench/baker.rs",
+        "workbench/updating.rs",
+        "workbench/aligning.rs",
+        "workbench/files.rs",
+        "workbench/exporting/window.rs",
+        "workbench/sculpting.rs",
+        "workbench/script_manager.rs",
+        "workbench/baking.rs",
+        "workbench/menu_lists.rs",
+        "workbench/look_wrong.rs",
+        "workbench/script_sharing.rs",
+        "workbench/auto_unwrap.rs",
+        // `more`.
+        "paint_layers/merging.rs",
+        "material/own_boxes.rs",
+        "workbench/unwrap_history.rs",
+        "workbench/sculpt_remeshing.rs",
+        "workbench/cleaning.rs",
+        // Here above.
+        "workbench/reporting.rs",
+        // Before the app itself is there, or while it closes: built from the
+        // same parts, with nothing but buttons.
+        "splash.rs",
+        "scene_tabs/quitting.rs",
+        // The shared parts themselves.
+        "dialog.rs",
+        "settings/restoring.rs",
+    ];
+    let mut found = Vec::new();
+    for (path, text) in crate::text_checks::sources() {
+        let path = path.to_string_lossy().replace('\\', "/");
+        let known = OPENED
+            .iter()
+            .any(|file| path.ends_with(&format!("src/{file}")));
+        // (This file isn't one of them, though it speaks of it.)
+        if text.contains("Dialog::new(") && !known && !path.contains("access_tests") {
+            found.push(path);
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "open these windows in access_tests, so that what is in them is checked too: {found:?}"
+    );
+}
+
+/// Shows every kind of box in the material graph, its settings in
+/// Attributes.
+fn boxes(mut look: impl FnMut(&str, &mut H)) {
     use matgraph::{BoxId, GraphEdit, Registry};
     let kinds: Vec<String> = Registry::standard()
         .iter()
         .map(|b| b.info().id.to_string())
         .collect();
-    let mut list = String::new();
-    let mut table = String::new();
     let mut h = super::super::material_mode_tests::page();
-    crate::theme::apply(&h.ctx);
-    for (n, kind) in kinds.iter().enumerate() {
+    for kind in &kinds {
         let mut graph = matgraph::Graph::new("One");
         let edit = GraphEdit::AddBox {
             kind: kind.as_str().into(),
             at: glam::Vec2::ZERO,
         };
         if graph.apply(Registry::standard(), &edit).is_err() {
-            let _ = writeln!(list, "{kind}\tnot added");
             continue;
         }
         let bench = &mut h.state_mut().workbench;
@@ -499,8 +682,21 @@ fn the_settings_of_every_box() {
         let id = bench.document().scene().graphs().iter().last().unwrap().0;
         bench.material().show_graph(Some(id));
         bench.material().canvas.selected = [BoxId(1)].into();
-        h.run_steps(4);
-        let all = heard(&h);
+        h.run_steps(3);
+        look(kind, &mut h);
+        h.state_mut().workbench.document_mut().undo();
+        h.run_steps(2);
+    }
+}
+
+#[test]
+#[ignore = "writes every box's settings, to look at (ACCESS_OUT)"]
+fn the_settings_of_every_box() {
+    let mut list = String::new();
+    let mut table = String::new();
+    let mut n = 0;
+    boxes(|kind, h| {
+        let all = heard(h);
         write_out(&format!("boxes/{kind}.txt"), &dump(&all));
         for (fault, x) in faults(&all) {
             if x.rect.min.x > 900.0 {
@@ -514,7 +710,7 @@ fn the_settings_of_every_box() {
         for size in [[1440.0_f32, 900.0_f32], [960.0, 600.0]] {
             h.set_size(vec2(size[0], size[1]));
             h.run_steps(2);
-            let found = words(&h, size);
+            let found = words(h, size);
             for (what, lines) in [("cut", &found.cut), ("over", &found.over)] {
                 for line in lines {
                     let _ = writeln!(table, "{kind}\t{}\t{what}\t{line}", size[0]);
@@ -524,11 +720,10 @@ fn the_settings_of_every_box() {
         h.set_size(vec2(1440.0, 900.0));
         h.run_steps(2);
         if n % 9 == 0 {
-            picture(&mut h, &format!("pictures/box {kind}"));
+            picture(h, &format!("pictures/box {kind}"));
         }
-        h.state_mut().workbench.document_mut().undo();
-        h.run_steps(2);
-    }
+        n += 1;
+    });
     write_out("box-faults.tsv", &list);
     write_out("box-words.tsv", &table);
 }

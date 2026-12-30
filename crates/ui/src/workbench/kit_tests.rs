@@ -74,7 +74,7 @@ fn sized_cube(size: Vec3, at: Vec3, turn: f32) -> (H, scene::ObjectId) {
 fn open_submenu(harness: &mut H, label: &str) {
     harness
         .get_all_by_label_contains(label)
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::MenuItem)
         .unwrap_or_else(|| panic!("no submenu {label}"))
         .hover();
     harness.run_steps(8);
@@ -386,7 +386,7 @@ fn the_modular_kit_list_sets_the_grid_and_the_switches() {
     main_menu(&harness, "Create").click();
     harness.run();
     open_submenu(&mut harness, "Modular kit");
-    harness.get_by_label("2 m").click();
+    harness.get_by_label("Kit grid 2 m").click();
     harness.run();
     assert_eq!(kit_grid(&harness).step, 200.0);
     assert_eq!(

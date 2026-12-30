@@ -12,6 +12,7 @@ use super::UvEditor;
 use super::comparing::{Comparing, Way};
 use super::shape::UvShape;
 use crate::background::Task;
+use crate::focus::{self, WhyNot};
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
@@ -200,8 +201,8 @@ impl UvEditor {
         ui.horizontal(|ui| {
             ui.label(RichText::new(tr(HISTORY_TITLE)).strong());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui
-                    .small_button("×")
+                let close = ui.small_button("×");
+                if focus::call(close, tr("Close Unwrap History"))
                     .on_hover_text(tr("Close Unwrap History"))
                     .clicked()
                 {
@@ -237,7 +238,7 @@ impl UvEditor {
             ui.label(tr("This is how it is now. Click a version to look at it."));
             ui.horizontal_wrapped(|ui| {
                 ui.add_enabled(false, egui::Button::new(tr(GO_BACK)))
-                    .on_disabled_hover_text(tr("Click a version in the list first"));
+                    .greyed_because(tr("Click a version in the list first"));
                 if ui
                     .button(tr(KEEP_THIS))
                     .on_hover_text(tr(
@@ -285,7 +286,7 @@ impl UvEditor {
             let keep = ui.add_enabled(!version.by_hand, egui::Button::new(tr(KEEP_THIS)));
             if keep
                 .on_hover_text(tr("It stays then until you delete it"))
-                .on_disabled_hover_text(tr("You keep this one already"))
+                .greyed_because(tr("You keep this one already"))
                 .clicked()
             {
                 self.history.ask(HistoryAsk::Keep(version.id));
@@ -330,6 +331,7 @@ impl UvEditor {
             .auto_shrink([false, true])
             .max_height(height)
             .show(ui, |ui| {
+                focus::tell_rows(ui, tr("Kept unwraps"), false, false);
                 let row = Row {
                     id: None,
                     name: tr(NOW),
@@ -440,6 +442,7 @@ impl UvEditor {
                 format!("{}, {}", row.name, row.about),
             )
         });
+        focus::tell_option(&response, row.chosen);
         let painter = ui.painter_at(rect);
         let fill = if row.chosen {
             theme::HISTORY_CHOSEN
@@ -491,12 +494,10 @@ impl UvEditor {
                     .id_salt(("delete", row.id))
                     .max_rect(at),
             );
-            let delete = corner
-                .add(egui::Button::new("×").small().frame(false))
-                .on_hover_text(crate::trf!(
-                    "Delete “{}”. The unwrap doesn't change",
-                    row.name
-                ));
+            let delete = corner.add(egui::Button::new("×").small().frame(false));
+            let delete = focus::call(delete, crate::trf!("Delete {}", row.name)).on_hover_text(
+                crate::trf!("Delete “{}”. The unwrap doesn't change", row.name),
+            );
             if delete.clicked() {
                 clicked = Some(Clicked::Delete);
             }

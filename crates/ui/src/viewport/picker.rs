@@ -34,7 +34,8 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
     let size = vec2(name.size().x + 46.0, 26.0);
     let button = Rect::from_min_size(rect.right_bottom() - size - vec2(10.0, 8.0), size);
     let response = ui.interact(button, ui.id().with("navigation_picker"), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr(PICKER_LABEL)));
+    let said = crate::focus::shown_name(scheme.name(), tr(PICKER_LABEL));
+    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &said));
 
     let painter = ui.painter();
     let fill = if response.hovered() {

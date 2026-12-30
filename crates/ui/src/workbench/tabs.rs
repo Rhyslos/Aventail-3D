@@ -93,6 +93,35 @@ pub(super) struct PanelViewer<'a> {
     pub(super) palette_host: Option<Panel>,
     /// The scripts' output (decision 0301).
     pub(super) scripts: &'a mut crate::scripts_panel::ScriptsPanel,
+    /// Where each panel's tab stands, for screen readers.
+    pub(super) tabs: Vec<TabPlace>,
+}
+
+/// Where a panel's tab stands in its row of tabs.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct TabPlace {
+    panel: Panel,
+    /// Its number in the row, from 0, and how many there are.
+    at: usize,
+    count: usize,
+    /// Whether its panel is the one in front.
+    front: bool,
+}
+
+/// Where every panel's tab stands.
+pub(super) fn tab_places(dock: &egui_dock::DockState<Panel>) -> Vec<TabPlace> {
+    dock.iter_leaves()
+        .flat_map(|(_, leaf)| {
+            let count = leaf.tabs().len();
+            let place = move |(at, panel): (usize, &Panel)| TabPlace {
+                panel: *panel,
+                at,
+                count,
+                front: leaf.active.0 == at,
+            };
+            leaf.tabs().iter().enumerate().map(place)
+        })
+        .collect()
 }
 
 impl TabViewer for PanelViewer<'_> {
@@ -107,6 +136,8 @@ impl TabViewer for PanelViewer<'_> {
     }
 
     fn ui(&mut self, ui: &mut Ui, tab: &mut Panel) {
+        let name = crate::trf!("{} panel", tab.title());
+        crate::focus::part(ui, egui::accesskit::Role::TabPanel, &name);
         if *tab == Panel::UvEditor && self.palette_host == Some(Panel::UvEditor) {
             // The modifiers palette on the UV Editor's right, beside
             // Attributes (decision 0176), and the editor in the rest.
@@ -338,6 +369,9 @@ impl TabViewer for PanelViewer<'_> {
         // the title without labelling the button.
         let title = tab.title();
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
+        if let Some(place) = self.tabs.iter().find(|t| t.panel == *tab) {
+            crate::focus::tell_tab(response, place.at, place.count, place.front);
+        }
     }
 
     fn allowed_in_windows(&self, _tab: &mut Panel) -> bool {

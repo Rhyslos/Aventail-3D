@@ -7,6 +7,7 @@ use super::{
     thousands,
 };
 use crate::dialog::{self, Badge, Dialog, Section};
+use crate::focus::{When, WhyNot};
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
@@ -145,8 +146,11 @@ impl Workbench {
                 d.footer(
                     nothing.then_some(tr("Nothing to export: nothing shown is a shape.")),
                     |ui| {
-                        let response = ui
-                            .add_enabled_ui(!nothing, |ui| dialog::main_button(ui, tr("Export…")));
+                        let response = ui.show_when(
+                            !nothing,
+                            tr("Nothing goes out: tick something to export first"),
+                            |ui| dialog::main_button(ui, tr("Export…")),
+                        );
                         if response.inner.clicked() {
                             go = true;
                         }
@@ -318,7 +322,7 @@ fn general(
             dialog::chip(ui, &mut true, tr("Materials"));
         })
         .response
-        .on_disabled_hover_text(tr(
+        .greyed_because(tr(
             "Shapes and their materials always go out. Skeletons and animations will be \
              listed here once the app has them, to leave out when you don't need them.",
         ));
@@ -456,7 +460,7 @@ fn texture_row(ui: &mut Ui, choice: &mut ExportChoice) {
         TextureFormat::None => tr("Leave out"),
     };
     dialog::row(ui, tr("Textures"), |ui| {
-        let label = ui.label("");
+        ui.add_space(ui.spacing().item_spacing.x);
         egui::ComboBox::from_id_salt("export_textures")
             .selected_text(name(choice.textures))
             .show_ui(ui, |ui| {
@@ -465,7 +469,6 @@ fn texture_row(ui: &mut Ui, choice: &mut ExportChoice) {
                 }
             })
             .response
-            .labelled_by(label.id)
             .on_hover_text(tr(
                 "How your painted textures go out: inside a glTF file (always PNG, as glTF \
                  wants), or beside an OBJ file and named in its materials",
@@ -473,12 +476,13 @@ fn texture_row(ui: &mut Ui, choice: &mut ExportChoice) {
         if choice.textures != TextureFormat::None {
             // Its name is long: the two stay together on a line of their own.
             ui.end_row();
-            ui.label(tr("Space painted beyond pieces"));
+            let label = ui.label(tr("Space painted beyond pieces"));
             ui.add(
                 NumberField::new(&mut choice.padding)
                     .range(0..=fileio::export::textures::MAX_PADDING)
                     .suffix(tr(" px")),
             )
+            .labelled_by(label.id)
             .on_hover_text(tr(
                 "How far each piece's colours are spread past its edges, so the game's \
                  smaller copies of the texture don't pull in the colour around it. 8 px suits \
@@ -521,7 +525,7 @@ fn packing_row(ui: &mut Ui, choice: &mut ExportChoice) {
         ),
     };
     dialog::row(ui, tr("Realism maps"), |ui| {
-        let label = ui.label("");
+        ui.add_space(ui.spacing().item_spacing.x);
         egui::ComboBox::from_id_salt("export_packing")
             .selected_text(name(choice.packing))
             .show_ui(ui, |ui| {
@@ -531,7 +535,6 @@ fn packing_row(ui: &mut Ui, choice: &mut ExportChoice) {
                 }
             })
             .response
-            .labelled_by(label.id)
             .on_hover_text(tr(
                 "How the roughness, metal and glow you painted go out. Glow always goes as \
                  an emissive map",
@@ -684,51 +687,55 @@ pub(super) fn custom_settings(ui: &mut Ui, choice: &mut ExportChoice) {
         );
     });
     let fixed = choice.format.fixes_space();
-    ui.add_enabled_ui(!fixed, |ui| {
-        dialog::row(ui, tr("Units"), |ui| {
-            dialog::segmented(
-                ui,
-                &mut choice.units,
-                &[
-                    (
-                        FileUnits::Metres,
-                        tr("Metres"),
-                        tr("1 unit in the file is 1 m: Godot, Unity, Substance Painter"),
-                    ),
-                    (
-                        FileUnits::Centimetres,
-                        tr("Centimetres"),
-                        tr("1 unit in the file is 1 cm: Unreal Engine"),
-                    ),
-                ],
-            );
-        });
-        dialog::row(ui, tr("Up axis"), |ui| {
-            dialog::segmented(
-                ui,
-                &mut choice.up,
-                &[
-                    (
-                        UpAxis::Y,
-                        tr("Y up"),
-                        tr("Godot, Unity, Unreal's OBJ import and Substance Painter"),
-                    ),
-                    (
-                        UpAxis::Z,
-                        tr("Z up"),
-                        tr("As in this app; Blender and 3ds Max's own axes"),
-                    ),
-                ],
-            );
-        });
-        dialog::row(ui, tr("Triangles"), |ui| {
-            ui.checkbox(&mut choice.triangulate, tr("Cut polygons into triangles"))
-                .on_hover_text(tr(
-                    "Cut every polygon into triangles the same way the viewport does, so a \
+    ui.show_when(
+        !fixed,
+        tr("This kind of file always has the same units and axes"),
+        |ui| {
+            dialog::row(ui, tr("Units"), |ui| {
+                dialog::segmented(
+                    ui,
+                    &mut choice.units,
+                    &[
+                        (
+                            FileUnits::Metres,
+                            tr("Metres"),
+                            tr("1 unit in the file is 1 m: Godot, Unity, Substance Painter"),
+                        ),
+                        (
+                            FileUnits::Centimetres,
+                            tr("Centimetres"),
+                            tr("1 unit in the file is 1 cm: Unreal Engine"),
+                        ),
+                    ],
+                );
+            });
+            dialog::row(ui, tr("Up axis"), |ui| {
+                dialog::segmented(
+                    ui,
+                    &mut choice.up,
+                    &[
+                        (
+                            UpAxis::Y,
+                            tr("Y up"),
+                            tr("Godot, Unity, Unreal's OBJ import and Substance Painter"),
+                        ),
+                        (
+                            UpAxis::Z,
+                            tr("Z up"),
+                            tr("As in this app; Blender and 3ds Max's own axes"),
+                        ),
+                    ],
+                );
+            });
+            dialog::row(ui, tr("Triangles"), |ui| {
+                ui.checkbox(&mut choice.triangulate, tr("Cut polygons into triangles"))
+                    .on_hover_text(tr(
+                        "Cut every polygon into triangles the same way the viewport does, so a \
                      bake in Substance Painter matches the game exactly",
-                ));
-        });
-    });
+                    ));
+            });
+        },
+    );
     let note = match choice.format {
         ExportFormat::Glb => {
             tr("glTF is always metres, Y up and triangles: every program reads it that way.")

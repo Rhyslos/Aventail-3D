@@ -2,6 +2,7 @@
 //! mirroring, order and removing it, and the reference image's.
 
 use super::report;
+use crate::focus::When;
 use crate::material::MaterialEditor;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
@@ -136,8 +137,9 @@ impl MaterialEditor {
             tr("Turn the mirror line on (M) to use this")
         };
         if ui
-            .add_enabled(
+            .add_when(
                 mirror_on,
+                tr("Turn the mirror line on first"),
                 egui::Checkbox::new(&mut mirrored, tr("Mirrored")),
             )
             .on_hover_text(hint)

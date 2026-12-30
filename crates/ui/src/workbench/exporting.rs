@@ -6,6 +6,7 @@
 
 use super::{Workbench, WorkbenchAction, file_name};
 use crate::background::Answer;
+use crate::focus::WhyNot;
 use crate::text::tr;
 use egui::Ui;
 use fileio::engine::Engine;
@@ -465,7 +466,7 @@ impl Workbench {
         let again = self.exporting.last.clone();
         let response = ui
             .add_enabled(again.is_some(), egui::Button::new(tr("Export again")))
-            .on_disabled_hover_text(tr("Export once first; this then repeats it"));
+            .greyed_because(tr("Export once first; this then repeats it"));
         let response = match &again {
             Some((path, _)) => response.on_hover_text(crate::trf!(
                 "Export to {} again, the same way",
@@ -497,7 +498,7 @@ impl Workbench {
                 target.is_some(),
                 egui::Button::new(tr("Export to game project")),
             )
-            .on_disabled_hover_text(tr(
+            .greyed_because(tr(
                 "Choose a game project folder in the Export window first; this then exports \
                  straight into it",
             ));

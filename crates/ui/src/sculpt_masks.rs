@@ -4,6 +4,7 @@
 //! in the Sculpt menu, the Sculpt tab and command search), and the Sculpt
 //! tab's Symmetry and Mask sections.
 
+use crate::focus::When;
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
@@ -256,29 +257,31 @@ pub(crate) fn symmetry_rows(
     ui.horizontal_wrapped(|ui| {
         ui.checkbox(&mut settings.on, tr("Symmetry"))
             .on_hover_text(tr(SculptAction::Symmetry.explanation()));
-        ui.add_enabled_ui(settings.on, |ui| {
+        ui.show_when(settings.on, tr("Turn symmetry on first"), |ui| {
             for (axis, name) in ["X", "Y", "Z"].iter().enumerate() {
-                ui.toggle_value(&mut settings.axes[axis], *name)
+                let switch = ui.toggle_value(&mut settings.axes[axis], *name);
+                crate::focus::call(switch, crate::trf!("Symmetry across {}", name))
                     .on_hover_text(tr(
                         "Reflect across the plane square to this axis: X left and right, Y front and back, Z up and down",
                     ));
             }
         });
     });
-    ui.add_enabled_ui(settings.on, |ui| {
+    ui.show_when(settings.on, tr("Turn symmetry on first"), |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut settings.radial, tr("Radial"))
                 .on_hover_text(tr(
                     "Repeats each stroke round an axis, for flowers, wheels, crowns and tentacles",
                 ));
-            ui.add_enabled_ui(settings.radial, |ui| {
+            ui.show_when(settings.radial, tr("Tick Radial first"), |ui| {
                 ui.add(
                     NumberField::new(&mut settings.radial_count)
                         .range(2..=sculpt::symmetry::MOST_RADIAL)
                         .suffix(tr(" copies")),
                 );
                 for (axis, name) in ["X", "Y", "Z"].iter().enumerate() {
-                    ui.selectable_value(&mut settings.radial_axis, axis, *name)
+                    let choice = ui.selectable_value(&mut settings.radial_axis, axis, *name);
+                    crate::focus::call(choice, crate::trf!("Copies round {}", name))
                         .on_hover_text(tr("The axis the copies turn round"));
                 }
             });

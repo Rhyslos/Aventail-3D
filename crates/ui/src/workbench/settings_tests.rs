@@ -252,7 +252,7 @@ fn the_viewport_display_switches_have_their_home_in_settings() {
     // On the page about it, not the one it was left on.
     assert!(
         harness
-            .query_by_label("Look of the view: Standard")
+            .query_by_role_and_label(egui::accesskit::Role::ComboBox, "Look of the view")
             .is_some()
     );
     assert!(!harness.state().workbench.view_options().show_seams);
@@ -280,7 +280,7 @@ fn the_options_menu_links_to_settings_too() {
     assert!(harness.state().workbench.is_settings_open());
     assert!(
         harness
-            .query_by_label_contains("How you move the view: ")
+            .query_by_role_and_label(egui::accesskit::Role::ComboBox, "How you move the view")
             .is_some(),
         "on the page about the mouse"
     );

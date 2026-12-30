@@ -363,8 +363,9 @@ impl MaterialEditor {
     /// What the material is shown on, how it is lit, and the preview's other
     /// options.
     fn preview_controls(&mut self, ui: &mut Ui, document: &Document) {
-        crate::dialog::segmented(
+        crate::dialog::segmented_called(
             ui,
+            tr("Shown on"),
             &mut self.preview.shape,
             &[
                 (
@@ -401,8 +402,9 @@ impl MaterialEditor {
                      so you can see whether the joins show",
                 ));
         } else {
-            crate::dialog::segmented(
+            crate::dialog::segmented_called(
                 ui,
+                tr("Light"),
                 &mut self.preview.look,
                 &[
                     (

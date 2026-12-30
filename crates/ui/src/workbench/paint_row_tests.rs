@@ -68,12 +68,12 @@ fn the_view_controls_replace_the_menu_line_dice_and_buttons() {
     );
     assert!(
         harness
-            .query_by_label(crate::viewport::SHADING_LABEL)
+            .query_by_label_contains(&format!(" ({})", crate::viewport::SHADING_LABEL))
             .is_none()
     );
     assert!(
         harness
-            .query_by_label(crate::viewport::PICKER_LABEL)
+            .query_by_label_contains(&format!(" ({})", crate::viewport::PICKER_LABEL))
             .is_none()
     );
     // The tools sit right after the controls, level with them.
@@ -90,10 +90,10 @@ fn the_menus_and_cameras_are_in_the_controls() {
     harness.get_by_label(VIEW_MENUS_LABEL).click();
     harness.run();
     // The view's menus, as submenus.
-    assert!(harness.query_by_label("Cameras ⏵").is_some());
+    assert!(harness.query_by_label("Cameras").is_some());
     harness.key_press(egui::Key::Escape);
     harness.run();
-    harness.get_by_label(CAMERA_LABEL).click();
+    super::tests::that_sets(&harness, CAMERA_LABEL).click();
     harness.run();
     harness
         .get_by_label(&format!("{} F2", tools::ViewKind::Top.name()))

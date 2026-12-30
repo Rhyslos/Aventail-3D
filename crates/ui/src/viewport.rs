@@ -172,6 +172,8 @@ pub struct ViewportPanel {
     /// bottom left and right: the paint tools sit between them (decision
     /// 0213).
     bottom_buttons: Option<(Rect, Rect)>,
+    /// What is chosen, in words, for screen readers (the workbench says it).
+    pub(crate) told: String,
     /// The four views, in layout order: perspective top left, top top
     /// right, front bottom left, right bottom right (each can be switched
     /// to another kind from the Cameras menu).
@@ -299,6 +301,7 @@ impl Default for ViewportPanel {
     fn default() -> Self {
         Self {
             bottom_buttons: None,
+            told: String::new(),
             views: ViewKind::ALL.map(View::new),
             active: 0,
             options: ViewOptions::default(),
@@ -966,8 +969,7 @@ impl ViewportPanel {
             } else {
                 tr(VIEWPORT_LABEL).to_string()
             };
-            response
-                .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, &label));
+            crate::focus::tell_canvas(&response, &label, || self.in_words(slot));
             // Pressing any button in a view makes it the active one.
             if response.contains_pointer() && ui.input(|i| i.pointer.any_pressed()) {
                 self.active = slot;

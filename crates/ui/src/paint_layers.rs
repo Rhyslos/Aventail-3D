@@ -30,6 +30,7 @@ pub(crate) mod thumbs;
 pub(crate) mod unused_note;
 
 use crate::attributes::colour_picker::swatch;
+use crate::focus::When;
 use crate::icons::{self, Icon};
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
@@ -950,7 +951,7 @@ impl PaintLayersPanel {
                         }
                         let id = ui.id().with("fill_colour");
                         let shown = color[3] > 0 || !set.realism;
-                        ui.add_enabled_ui(shown, |ui| {
+                        ui.show_when(shown, tr("Tick the colour before it first"), |ui| {
                             if swatch(ui, id, color, tr("Fill layer colour")) {
                                 label = Some((crate::text!("Fill layer colour"), Some(key)));
                             }
@@ -1305,57 +1306,61 @@ fn layer_list(
     let listed = set.listed(false);
     let mut rows = Vec::with_capacity(listed.len());
     let mut begun = None;
-    let response = ui
-        .vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            if listed.is_empty() {
-                ui.label(
-                    egui::RichText::new(tr(
-                        "No layers yet: paint on the model, or add one with + Paint.",
-                    ))
-                    .color(theme::TEXT_WEAK),
-                );
+    ui.vertical(|ui| {
+        crate::focus::tell_rows(ui, tr(LAYER_LIST_LABEL), true, false);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if listed.is_empty() {
+            ui.label(
+                egui::RichText::new(tr(
+                    "No layers yet: paint on the model, or add one with + Paint.",
+                ))
+                .color(theme::TEXT_WEAK),
+            );
+        }
+        for (at, (path, depth)) in listed.iter().enumerate() {
+            let Some(layer) = set.layer(path) else {
+                continue;
+            };
+            let place = crate::focus::Place {
+                at,
+                count: listed.len(),
+                depth: Some(*depth),
+            };
+            let row = Row {
+                place,
+                set,
+                path,
+                depth: *depth,
+                layer,
+                chosen: (look.active == Some(path)).then_some(look.mask_chosen),
+                alone: look.alone.map(|alone| {
+                    let it = alone.path == *path;
+                    (alone.shows(path), it)
+                }),
+            };
+            let (rect, dragged) = layer_row(ui, &row, thumbs, material, out);
+            if dragged {
+                begun = Some(path.clone());
             }
-            for (path, depth) in &listed {
-                let Some(layer) = set.layer(path) else {
-                    continue;
-                };
-                let row = Row {
-                    set,
-                    path,
-                    depth: *depth,
-                    layer,
-                    chosen: (look.active == Some(path)).then_some(look.mask_chosen),
-                    alone: look.alone.map(|alone| {
-                        let it = alone.path == *path;
-                        (alone.shows(path), it)
-                    }),
-                };
-                let (rect, dragged) = layer_row(ui, &row, thumbs, material, out);
-                if dragged {
-                    begun = Some(path.clone());
-                }
-                if look.scroll_to.as_ref() == Some(path) {
-                    ui.scroll_to_rect(rect, None);
-                }
-                rows.push(dragging::RowAt {
-                    path: path.clone(),
-                    rect,
-                    group: (layer.children().is_some()).then_some(layer.expanded),
-                });
+            if look.scroll_to.as_ref() == Some(path) {
+                ui.scroll_to_rect(rect, None);
             }
-        })
-        .response;
-    thumbs.end_frame();
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Other, true, tr(LAYER_LIST_LABEL))
+            rows.push(dragging::RowAt {
+                path: path.clone(),
+                rect,
+                group: (layer.children().is_some()).then_some(layer.expanded),
+            });
+        }
     });
+    thumbs.end_frame();
     (rows, begun)
 }
 
 /// One row of the list: the layer at `path` of `set`, `depth` groups
 /// in; `chosen` is `Some(mask)` for the chosen layer (or its mask).
 struct Row<'a> {
+    /// Where it stands in the list.
+    place: crate::focus::Place,
     set: &'a TextureSet,
     path: &'a [usize],
     depth: usize,
@@ -1400,6 +1405,21 @@ pub(crate) fn kind_text(layer: &Layer) -> String {
     text
 }
 
+/// What a layer is and how it lies on those under it, for screen readers:
+/// all that its row shows beside its name.
+fn about_text(layer: &Layer) -> String {
+    let mut about = crate::trf!(
+        "{}, {}, {:.0}%",
+        kind_text(layer).replace(" · ", ", "),
+        tr(blend_name(layer.blend)),
+        layer.opacity * 100.0
+    );
+    if !layer.visible {
+        about = format!("{about}, {}", tr("hidden"));
+    }
+    about
+}
+
 fn layer_row(
     ui: &mut Ui,
     row_of: &Row<'_>,
@@ -1408,6 +1428,7 @@ fn layer_row(
     out: &mut Vec<Change>,
 ) -> (Rect, bool) {
     let Row {
+        place,
         set,
         path,
         depth,
@@ -1502,6 +1523,7 @@ fn layer_row(
                 crate::trf!("{} {}", tr("Open or close"), layer.name),
             )
         });
+        crate::focus::tell_open(&toggle, layer.expanded);
         if toggle.clicked() {
             toggled = true;
             let mut changed = set.clone();
@@ -1685,6 +1707,8 @@ fn layer_row(
             crate::trf!("{} {}", tr("Layer"), layer.name),
         )
     });
+    crate::focus::tell_entry(&row, place, chosen == Some(false));
+    crate::focus::tell_about(&row, about_text(layer));
     let clicked = row.clicked();
     let dragged = row.drag_started_by(egui::PointerButton::Primary);
     if name_cut {

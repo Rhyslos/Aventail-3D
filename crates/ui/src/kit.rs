@@ -9,6 +9,7 @@
 //! `workbench::pivots` for the presets).
 
 use crate::commands::{CommandId, Info};
+use crate::focus::{self, WhyNot};
 use crate::icons::Icon;
 use crate::text::tr;
 use crate::units::Units;
@@ -107,8 +108,8 @@ pub(crate) fn kit_entries(
             "The step a modular kit's pieces are sized to, saved with the project",
         ));
     for step in KIT_GRID_CHOICES {
-        if ui
-            .radio(grid.step == step, units.format(step))
+        let choice = ui.radio(grid.step == step, units.format(step));
+        if focus::call(choice, crate::trf!("Kit grid {}", units.format(step)))
             .on_hover_text(crate::trf!(
                 "Kit pieces in whole steps of {}",
                 units.format(step)
@@ -159,7 +160,7 @@ pub(crate) fn kit_entries(
         .add_enabled(can_size.is_ok(), egui::Button::new(info.name))
         .on_hover_text(info.help);
     if let Err(why) = can_size {
-        response.clone().on_disabled_hover_text(why);
+        response.clone().greyed_because(why);
     }
     if response.clicked() {
         chosen = Some(KitChoice::SizeNow);

@@ -14,6 +14,7 @@ use super::unwrapping::{
     LIVE_UNWRAP_HELP, LIVE_UNWRAP_LABEL, MAX_PADDING, PADDING_LABEL, PackQuality,
     STRAIGHT_STRIPS_HELP, STRAIGHT_STRIPS_LABEL, SeamHiding, UnwrapWay,
 };
+use crate::focus::{Folds, When};
 use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
@@ -87,18 +88,18 @@ impl UvSettingsView<'_> {
             );
             egui::CollapsingHeader::new(tr(SEAMS_SETTINGS_LABEL))
                 .default_open(true)
-                .show(ui, |ui| self.seams_settings(ui));
+                .show_told(ui, |ui| self.seams_settings(ui));
             egui::CollapsingHeader::new(tr(UNWRAP_SETTINGS_LABEL))
                 .default_open(true)
-                .show(ui, |ui| self.unwrap_settings(ui));
+                .show_told(ui, |ui| self.unwrap_settings(ui));
             egui::CollapsingHeader::new(tr(RELAX_SETTINGS_LABEL))
-                .show(ui, |ui| self.relax_settings(ui));
+                .show_told(ui, |ui| self.relax_settings(ui));
             egui::CollapsingHeader::new(tr(PACK_SETTINGS_LABEL))
-                .show(ui, |ui| self.packing_menu(ui));
+                .show_told(ui, |ui| self.packing_menu(ui));
             egui::CollapsingHeader::new(tr(super::player_view::PLAYER_VIEW_LABEL))
-                .show(ui, |ui| self.player_settings(ui));
+                .show_told(ui, |ui| self.player_settings(ui));
             egui::CollapsingHeader::new(tr(MEND_SETTINGS_LABEL))
-                .show(ui, |ui| self.mending_settings(ui));
+                .show_told(ui, |ui| self.mending_settings(ui));
         });
     }
 
@@ -155,8 +156,8 @@ impl UvSettingsView<'_> {
                  its worst place to its border, until no polygon is more than this many times \
                  off. Pieces given a budget of their own (UV → Pieces → Stretch budget) keep theirs."),
             );
-            ui.add_enabled(
-                s.budget_on,
+            ui.add_when(
+                s.budget_on, tr("Tick the budget first"),
                 NumberField::new(&mut s.budget)
                     .range(scene::BUDGET_RANGE)
                     .speed(0.01)
@@ -186,22 +187,26 @@ impl UvSettingsView<'_> {
         ui.separator();
         ui.checkbox(&mut s.straighten_strips, tr(STRAIGHT_STRIPS_LABEL))
             .on_hover_text(tr(STRAIGHT_STRIPS_HELP));
-        ui.add_enabled_ui(s.straighten_strips, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(tr(STRIP_ANGLE_LABEL));
-                ui.add(
-                    NumberField::new(&mut s.strip_angle)
-                        .range(0.0..=uv::unwrap::MAX_STRIP_ANGLE)
-                        .speed(0.5)
-                        .suffix(tr("° of square")),
-                )
-                .on_hover_text(tr(
-                    "How far a quad's corners may be from square for its piece to count as a \
+        ui.show_when(
+            s.straighten_strips,
+            tr("Tick Straighten strips first"),
+            |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(tr(STRIP_ANGLE_LABEL));
+                    ui.add(
+                        NumberField::new(&mut s.strip_angle)
+                            .range(0.0..=uv::unwrap::MAX_STRIP_ANGLE)
+                            .speed(0.5)
+                            .suffix(tr("° of square")),
+                    )
+                    .on_hover_text(tr(
+                        "How far a quad's corners may be from square for its piece to count as a \
                      strip (25° standard). Raise it for strips round tight curves; lower it to \
                      straighten only truly square ones.",
-                ));
-            });
-        });
+                    ));
+                });
+            },
+        );
         ui.checkbox(&mut s.live_unwrap, tr(LIVE_UNWRAP_LABEL))
             .on_hover_text(tr(LIVE_UNWRAP_HELP));
         ui.label(
@@ -250,7 +255,7 @@ impl UvSettingsView<'_> {
                  Off: edits leave UVs as they come out, for you to unwrap.",
             ))
             .changed();
-        ui.add_enabled_ui(mending.on, |ui| {
+        ui.show_when(mending.on, tr("Turn mending on first"), |ui| {
             for (label, value, help) in [
                 (
                     tr(UNEVEN_LABEL),

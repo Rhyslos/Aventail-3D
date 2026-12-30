@@ -5,6 +5,7 @@
 //! while the Blend seams tool (9) is in use.
 
 use crate::dialog::help;
+use crate::focus::WhyNot;
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use egui::{RichText, Ui};
@@ -114,7 +115,7 @@ pub(crate) fn show(ui: &mut Ui, view: &SeamView, dragging: &mut bool) -> Option<
         }
         if ui
             .add_enabled(view.marked > 0, egui::Button::new(tr(UNMARK_LABEL)))
-            .on_disabled_hover_text(tr("No seams are marked yet"))
+            .greyed_because(tr("No seams are marked yet"))
             .on_hover_text(tr("Blend no seams: the layer turns see-through"))
             .clicked()
         {

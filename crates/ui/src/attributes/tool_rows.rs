@@ -3,6 +3,7 @@
 //! cuts, position, groove, bevel options, profile and Keep together.
 
 use super::{FIELD_WIDTH, label, stepper};
+use crate::focus::{When, WhyNot};
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
@@ -83,7 +84,7 @@ pub(super) fn extrude_rows(
         tr("Direction"),
         tr("Which way the polygons go. Straight out is the standard."),
     );
-    ui.add_enabled_ui(enabled, |ui| {
+    ui.show_when(enabled, why, |ui| {
         let before = shape.direction;
         let response = egui::ComboBox::from_id_salt("extrude_direction")
             .width(FIELD_WIDTH)
@@ -96,7 +97,7 @@ pub(super) fn extrude_rows(
             })
             .response
             .on_hover_text(direction_help(shape.direction))
-            .on_disabled_hover_text(why);
+            .greyed_because(why);
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, tr("Extrude direction"))
         });
@@ -116,7 +117,7 @@ pub(super) fn extrude_rows(
          it in (0% to a point), more flares it out.",
         ),
     );
-    ui.add_enabled_ui(enabled, |ui| {
+    ui.show_when(enabled, why, |ui| {
         add(stepper::percent(
             ui,
             &mut shape.end_size,
@@ -133,7 +134,7 @@ pub(super) fn extrude_rows(
          wheel changes it.",
         ),
     );
-    ui.add_enabled_ui(enabled, |ui| {
+    ui.show_when(enabled, why, |ui| {
         add(stepper::count(
             ui,
             &mut shape.steps,
@@ -147,7 +148,7 @@ pub(super) fn extrude_rows(
         tr("Flat end"),
         tr("Lay the new end flat, square to the way it went: a curved patch ends in a flat face."),
     );
-    ui.add_enabled_ui(enabled, |ui| {
+    ui.show_when(enabled, why, |ui| {
         let response = ui.checkbox(&mut shape.flat_end, "");
         response.widget_info(|| {
             egui::WidgetInfo::selected(
@@ -184,6 +185,7 @@ pub(super) fn bend_rows(
     ui.label(RichText::new(tr("Bend")).small().color(theme::TEXT_WEAK));
     ui.end_row();
     let mut out = stepper::Touched::default();
+    let why = tr("Edges grow a flat strip, which doesn't bend");
     let mut add = |t: stepper::Touched| {
         out.changed |= t.changed;
         out.began |= t.began;
@@ -191,7 +193,9 @@ pub(super) fn bend_rows(
     let degrees = |ui: &mut Ui, value: &mut f32, most: f32, name: &str, help: &str| {
         label(ui, name, help);
         let touched = ui
-            .add_enabled_ui(enabled, |ui| stepper::degrees(ui, value, (0.0, most), name))
+            .show_when(enabled, why, |ui| {
+                stepper::degrees(ui, value, (0.0, most), name)
+            })
             .inner;
         ui.end_row();
         touched
@@ -231,7 +235,7 @@ pub(super) fn bend_rows(
          corner (a mitre joint, up to 150°), more is a smooth elbow.",
         ),
     );
-    ui.add_enabled_ui(enabled, |ui| {
+    ui.show_when(enabled, why, |ui| {
         add(stepper::length(
             ui,
             &mut bend.radius,
@@ -249,7 +253,7 @@ pub(super) fn bend_rows(
          full turn has. Ctrl + wheel changes it.",
         ),
     );
-    ui.add_enabled_ui(enabled, |ui| {
+    ui.show_when(enabled, why, |ui| {
         add(stepper::count(
             ui,
             &mut bend.segments,
@@ -271,7 +275,12 @@ pub(super) fn bend_rows(
         ),
     );
     let rounded = bend.radius > 0.0;
-    ui.add_enabled_ui(enabled && rounded, |ui| {
+    let why_flat = if enabled {
+        tr("Set a bend radius first")
+    } else {
+        why
+    };
+    ui.show_when(enabled && rounded, why_flat, |ui| {
         add(stepper::length(
             ui,
             &mut bend.rise,
@@ -546,7 +555,7 @@ pub(super) fn bevel_option_rows(
         tr("Weld distance"),
         tr("How close points must be to weld: those nearer than this become one"),
     );
-    ui.add_enabled_ui(options.weld, |ui| {
+    ui.show_when(options.weld, tr("Turn Weld on first"), |ui| {
         add(stepper::length(
             ui,
             &mut options.weld_distance,

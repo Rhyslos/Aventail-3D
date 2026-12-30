@@ -3,6 +3,7 @@
 //! bring back. The Paint layers panel says so when there is some, and
 //! offers to take it out: never by itself, and `Ctrl + Z` brings it back.
 
+use crate::focus::Folds;
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Ui};
@@ -61,7 +62,7 @@ impl Unused {
         let heading = format!("{}: {}, {}", tr(UNUSED), self.found.len(), megabytes(all));
         egui::CollapsingHeader::new(RichText::new(heading).color(theme::TEXT_WEAK))
             .id_salt("unused_paint")
-            .show(ui, |ui| {
+            .show_told(ui, |ui| {
                 ui.label(
                     RichText::new(tr(
                         "Painted for objects you have deleted, or for a material no object has \

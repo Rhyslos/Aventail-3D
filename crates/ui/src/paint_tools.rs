@@ -12,6 +12,7 @@ use crate::text::tr;
 use crate::theme;
 use crate::transforming::Tool;
 use crate::workbench::screen_picking;
+use egui::accesskit::Role;
 use egui::{Rect, Sense, Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2};
 use paint::BrushKind;
 
@@ -435,8 +436,8 @@ pub(crate) fn show(
 }
 
 fn draw_row(ui: &mut Ui, row: Rect, label: &'static str, buttons: &[RowButton]) -> Option<usize> {
-    let response = ui.allocate_rect(row, Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(label)));
+    ui.allocate_rect(row, Sense::hover());
+    crate::focus::part_at(ui, row, Role::Toolbar, tr(label));
     let accent = theme::accent(ui.ctx()).colors();
     crate::viewport::paint_group_frame(ui.painter(), row);
     let mut x = row.left() + PAD;
@@ -493,8 +494,7 @@ pub(crate) fn column_of(ui: &mut Ui, label: &'static str, buttons: &[RowButton])
     ui.vertical_centered(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.add_space(4.0);
-        let response = ui.label("");
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Other, true, tr(label)));
+        crate::focus::part(ui, Role::Toolbar, tr(label));
         for (i, tool) in buttons.iter().enumerate() {
             if tool.line_before {
                 crate::palette::divider_line(ui);
@@ -502,7 +502,7 @@ pub(crate) fn column_of(ui: &mut Ui, label: &'static str, buttons: &[RowButton])
             let state = if tool.on {
                 crate::palette::ButtonState::Active
             } else {
-                crate::palette::ButtonState::Normal
+                crate::palette::ButtonState::Off
             };
             let button = crate::palette::icon_button(ui, tool.icon, tool.label, tool.label, state);
             if tool.icon == Icon::PaintPicker {

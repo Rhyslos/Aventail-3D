@@ -15,7 +15,9 @@ fn open_export(harness: &mut super::modelling_tests::H) {
 }
 
 fn made_for(harness: &mut super::modelling_tests::H, name: &str) {
-    harness.get_by_label_contains("Made for:").click();
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::ComboBox, "Made for")
+        .click();
     harness.run();
     harness.get_by_label(name).click();
     harness.run();

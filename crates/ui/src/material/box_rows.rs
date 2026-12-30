@@ -7,6 +7,7 @@ use super::MaterialEditor;
 use super::note::FixContext;
 use crate::attributes::section;
 use crate::dialog::{help, row};
+use crate::focus;
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
@@ -590,7 +591,8 @@ pub(crate) fn gradient_editor(
             ui.horizontal(|ui| {
                 ui.push_id((key, i), |ui| {
                     let mut bytes = stop.colour.map(super::pictures::byte);
-                    if crate::number_field::colour_button(ui, &mut bytes)
+                    let button = crate::number_field::colour_button(ui, &mut bytes);
+                    if focus::call(button, crate::trf!("Colour {}", i + 1))
                         .on_hover_text(tr("This colour"))
                         .changed()
                     {
@@ -599,20 +601,23 @@ pub(crate) fn gradient_editor(
                         changed = Some(gradient.with_stop(i, next));
                     }
                     let mut at = stop.at;
-                    if ui
-                        .add(NumberSlider::new(&mut at, 0.0..=1.0).max_decimals(2))
+                    let place =
+                        focus::called(ui, &crate::trf!("Place of colour {}", i + 1), |ui| {
+                            ui.add(NumberSlider::new(&mut at, 0.0..=1.0).max_decimals(2))
+                        });
+                    if place
                         .on_hover_text(tr("Where this colour sits: 0 is for black, 1 for white"))
                         .changed()
                     {
                         let next = matgraph::GradientStop { at, ..*stop };
                         changed = Some(gradient.with_stop(i, next));
                     }
-                    if count > 2
-                        && ui
-                            .small_button("×")
+                    let out = (count > 2).then(|| {
+                        let out = ui.small_button("×");
+                        focus::call(out, crate::trf!("Take out colour {}", i + 1))
                             .on_hover_text(tr("Take this colour out of the gradient"))
-                            .clicked()
-                    {
+                    });
+                    if out.is_some_and(|out| out.clicked()) {
                         changed = gradient.with_stop_removed(i);
                     }
                 });

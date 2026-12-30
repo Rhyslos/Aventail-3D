@@ -3,6 +3,7 @@
 //! when they are out of date. The workbench does the baking (on another
 //! thread) and fills in what's shown here.
 
+use crate::focus::{Folds, When};
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
@@ -143,10 +144,14 @@ impl BakesSection {
         egui::CollapsingHeader::new(tr("Bakes"))
             .id_salt("paint_bakes")
             .default_open(true)
-            .show(ui, |ui| {
+            .show_told(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let button = ui
-                        .add_enabled(!self.busy, egui::Button::new(tr(BAKE_LABEL)))
+                        .add_when(
+                            !self.busy,
+                            tr("A bake is under way"),
+                            egui::Button::new(tr(BAKE_LABEL)),
+                        )
                         .on_hover_text(tr(
                             "Work out maps of the shape (occlusion, curvature and others) for the \
                              texture set: guides for painting light, shade and wear",
@@ -162,7 +167,7 @@ impl BakesSection {
                     {
                         self.cancel = true;
                     }
-                    egui::ComboBox::from_id_salt("bake_quality")
+                    let quality = egui::ComboBox::from_id_salt("bake_quality")
                         .selected_text(self.quality.name())
                         .width(64.0)
                         .show_ui(ui, |ui| {
@@ -175,6 +180,7 @@ impl BakesSection {
                             "How carefully occlusion and thickness are worked out: Best is \
                              smoothest and slowest",
                         ));
+                    crate::focus::call(quality, tr("Bake quality"));
                 });
                 if !self.status.is_empty() {
                     ui.label(RichText::new(&self.status).small().color(theme::TEXT_WEAK));

@@ -133,7 +133,7 @@ fn open_sections(harness: &mut H) {
     ] {
         let closed = harness
             .query_by_label(title)
-            .is_some_and(|n| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::False));
+            .is_some_and(|n| n.accesskit_node().value().as_deref() == Some("closed"));
         if closed {
             harness.get_by_label(title).scroll_to_me();
             harness.run();
@@ -324,9 +324,11 @@ fn the_paint_tabs_scroll_bar_stays_inside_the_panel() {
 
 /// Scrolls `label` into view and checks it then lies inside `panel`.
 fn reachable(harness: &mut H, label: &str, panel: Panel) {
-    // (A slider and its number have the same name.)
-    let first = |h: &H| h.query_all_by_label(label).next().map(|n| n.rect());
-    let row = harness.query_all_by_label(label).next();
+    // (A slider and its number have the same name, and so has their label,
+    // which comes first.)
+    let named = || egui_kittest::kittest::by().label(label).include_labels();
+    let first = |h: &H| h.query_all(named()).next().map(|n| n.rect());
+    let row = harness.query_all(named()).next();
     row.unwrap_or_else(|| panic!("no {label}")).scroll_to_me();
     harness.run();
     let rect = first(harness).expect("still there");

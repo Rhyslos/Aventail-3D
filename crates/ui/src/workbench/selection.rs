@@ -5,6 +5,7 @@
 use super::Workbench;
 use crate::components::kind_for;
 use crate::drawing::SceneDrawing;
+use crate::focus::WhyNot;
 use crate::palette::Mode;
 use crate::selecting::{
     CONNECTED_SHORTCUT, INVERT_SHORTCUT, SELECT_ALL_SHORTCUT, SELECT_TOOL_KEY, SelectTool,
@@ -237,7 +238,7 @@ impl Workbench {
         }
         self.material_entries(ui);
         ui.add_enabled(false, egui::Button::new(tr("Loop and ring: double-click")))
-            .on_disabled_hover_text(tr(
+            .greyed_because(tr(
                 "Double-click an edge for its loop; Alt + double-click for its ring",
             ));
         ui.separator();
@@ -263,9 +264,7 @@ impl Workbench {
     fn material_entries(&mut self, ui: &mut Ui) {
         if self.selected_materials().is_empty() {
             ui.add_enabled(false, egui::Button::new(tr("Select by material")))
-                .on_disabled_hover_text(tr(
-                    "Select an object first: its materials are listed here",
-                ));
+                .greyed_because(tr("Select an object first: its materials are listed here"));
             return;
         }
         crate::dialog::menu(ui, tr("Select by material"), |ui| self.material_names(ui))

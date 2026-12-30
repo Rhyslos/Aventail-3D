@@ -396,8 +396,8 @@ impl MaterialEditor {
             ui.id().with("material canvas"),
             Sense::click_and_drag(),
         );
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Other, true, tr(super::CANVAS_LABEL))
+        crate::focus::tell_canvas(&response, tr(super::CANVAS_LABEL), || {
+            self.graph_in_words(document, &graph)
         });
         if self.canvas.framed != self.graph {
             self.canvas.framed = self.graph;

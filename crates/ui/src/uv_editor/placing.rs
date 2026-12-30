@@ -17,6 +17,7 @@
 //!   and size, in pixels or as parts of the square, and a turn, typed;
 //!   each change (or each drag of a number) is one undo step.
 
+use crate::focus::When;
 use crate::number_field::NumberField;
 use crate::text::tr;
 use egui::Ui;
@@ -339,8 +340,9 @@ pub(crate) fn snap_menu(ui: &mut Ui, snap: &mut UvSnap) {
     ));
     ui.horizontal(|ui| {
         ui.checkbox(&mut snap.grid, tr("A grid of"));
-        ui.add_enabled(
+        ui.add_when(
             snap.grid,
+            tr("Tick the grid first"),
             NumberField::new(&mut snap.grid_size)
                 .range(GRID_RANGE)
                 .speed(0.001)
@@ -441,12 +443,14 @@ pub(crate) fn exact_menu(
         ui.end_row();
         ui.label(tr("Size"));
         let mut s = size * k;
-        let su = ui.add_enabled(
+        let su = ui.add_when(
             size.x > 1e-9,
+            tr("It has no width to change"),
             NumberField::new(&mut s.x).speed(speed).max_decimals(3),
         );
-        let sv = ui.add_enabled(
+        let sv = ui.add_when(
             size.y > 1e-9,
+            tr("It has no height to change"),
             NumberField::new(&mut s.y).speed(speed).max_decimals(3),
         );
         dragging |= su.dragged() || sv.dragged();

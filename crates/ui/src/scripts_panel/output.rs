@@ -3,6 +3,7 @@
 //! mistake in the script being edited is clicked to go to its line.
 
 use super::{Row, ScriptsPanel};
+use crate::focus::When;
 use crate::text::tr;
 use egui::{RichText, Ui};
 use script::Line;
@@ -68,7 +69,11 @@ impl ScriptsPanel {
             ui.label(RichText::new(tr("Output")).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .add_enabled(!self.rows.is_empty(), egui::Button::new(tr("Clear")))
+                    .add_when(
+                        !self.rows.is_empty(),
+                        tr("There is no output yet"),
+                        egui::Button::new(tr("Clear")),
+                    )
                     .on_hover_text(tr("Clear the output"))
                     .clicked()
                 {
@@ -117,6 +122,7 @@ impl ScriptsPanel {
                                             .sense(egui::Sense::click()),
                                     )
                                     .on_hover_text(tr("Click to go to this line in the editor"));
+                                crate::focus::tell_link(&link, &problem.to_string());
                                 if link.clicked() {
                                     go_to = Some(problem.line);
                                 }

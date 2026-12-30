@@ -29,7 +29,7 @@ fn halves() -> fileio::image_file::ReadImage {
     }
 }
 
-fn with_reference() -> H {
+pub(super) fn with_reference() -> H {
     let mut harness = painting_the_cube();
     let bench = &mut harness.state_mut().workbench;
     bench.attributes.picture_for = PictureFor::Reference;

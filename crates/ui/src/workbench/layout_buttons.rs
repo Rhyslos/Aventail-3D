@@ -10,6 +10,7 @@
 
 use super::layouts::LayoutChoice;
 use crate::icons::{self, Icon};
+use crate::text::tr;
 use crate::theme;
 use egui::{
     Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, Ui, WidgetInfo,
@@ -92,6 +93,9 @@ pub(super) fn layout_buttons(
         Stroke::new(1.0, theme::BORDER),
         StrokeKind::Inside,
     );
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(bar).id_salt("layouts"));
+    let ui = &mut ui;
+    crate::focus::part(ui, egui::accesskit::Role::Toolbar, tr(LAYOUTS_LABEL));
     let mut picked = None;
     let mut left = bar.left() + BAR_MARGIN;
     for (entry, width) in entries.iter().zip(widths) {
@@ -106,6 +110,9 @@ pub(super) fn layout_buttons(
     }
     picked
 }
+
+/// The buttons' name as a whole, for screen readers.
+const LAYOUTS_LABEL: &str = crate::text!("Window layouts");
 
 /// One layout's button in `rect`. Returns its layout if clicked while
 /// another is in use.
@@ -123,6 +130,7 @@ fn button(
             // Not built yet: greyed out, saying when it arrives.
             let response = ui.interact(rect, id, Sense::hover());
             response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, false, *name));
+            crate::focus::tell_why(ui.ctx(), response.id, when);
             let faded = theme::TEXT_WEAK.gamma_multiply(0.5);
             contents(ui, rect, None, name, font, faded);
             response.on_hover_text(*when);

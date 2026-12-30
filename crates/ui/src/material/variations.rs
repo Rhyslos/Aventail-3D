@@ -15,6 +15,7 @@
 use super::MaterialEditor;
 use crate::attributes::section;
 use crate::dialog::help;
+use crate::focus::WhyNot;
 use crate::text::tr;
 use crate::theme;
 use egui::{RichText, Ui};
@@ -280,7 +281,7 @@ impl MaterialEditor {
                             "Keep the graph's look as it is now in {}",
                             v.name
                         ))
-                        .on_disabled_hover_text(tr("It already holds the graph as it is"))
+                        .greyed_because(tr("It already holds the graph as it is"))
                         .clicked()
                     {
                         asked = Some(Asked::Update(id));

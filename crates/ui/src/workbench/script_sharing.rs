@@ -6,6 +6,7 @@
 
 use super::{Workbench, WorkbenchAction};
 use crate::dialog::{self, Dialog};
+use crate::focus::When;
 use crate::script_sharing::{AccessAsk, Installing, ScriptId, Source, Then};
 use crate::scripts_panel::{Row, Viewer};
 use crate::text::tr;
@@ -428,7 +429,7 @@ impl Workbench {
                     }
                 });
                 d.footer(None, |ui| {
-                    ui.add_enabled_ui(ready, |ui| {
+                    ui.show_when(ready, tr("Choose the folder it may use first"), |ui| {
                         allow = dialog::main_button(ui, tr(if running { ALLOW_AND_RUN } else { ALLOW }))
                             .clicked();
                     });

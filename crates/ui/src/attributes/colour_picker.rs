@@ -197,8 +197,9 @@ impl ColourPicker {
         let (rect, mut response) = ui.allocate_exact_size(vec2(WHEEL, WHEEL), Sense::drag());
         let before = self.hsv.map(f64::from);
         response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Other, true, tr(WHEEL_LABEL))
+            egui::WidgetInfo::labeled(egui::WidgetType::Image, true, tr(WHEEL_LABEL))
         });
+        crate::focus::tell_about(&response, crate::colour_words::named(from_hsv(self.hsv)));
         let centre = rect.center();
         let outer = WHEEL / 2.0;
         let inner = outer - RING;
@@ -356,6 +357,7 @@ impl ColourPicker {
         back.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tr("Colour before"))
         });
+        crate::focus::tell_about(&back, crate::colour_words::named(self.before));
         if back
             .on_hover_text(tr("The colour last painted with: click to go back to it"))
             .clicked()
@@ -376,6 +378,7 @@ impl ColourPicker {
             response.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, tr("Colour as hex"))
             });
+            crate::focus::tell_about(&response, crate::colour_words::in_words(*colour));
             if response.changed() {
                 if let Some(c) = from_hex(&text) {
                     *colour = c;
@@ -411,7 +414,7 @@ impl ColourPicker {
     }
 
     /// The project's palettes: one shown, its swatches (click to use, + to
-    /// add the colour, right click to remove), and the palette menu.
+    /// add the colour, right click for a menu), and the palette menu.
     fn palettes(
         &mut self,
         ui: &mut Ui,
@@ -428,13 +431,12 @@ impl ColourPicker {
                 tr("Palette"),
                 tr(
                     "Colours kept with the project. Click a swatch to use it, + to add the \
-                    colour, right click a swatch to remove it",
+                    colour, right click a swatch to take it out",
                 ),
             );
             let shown = palettes
                 .get(self.palette)
                 .map_or_else(|| tr("None yet").to_string(), |p| p.name.clone());
-            let palette_label = ui.label("");
             egui::ComboBox::from_id_salt("colour_palette")
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
@@ -464,9 +466,7 @@ impl ColourPicker {
                                 .push(PaletteRequest::Set(all, crate::text!("Delete a palette")));
                         }
                     }
-                })
-                .response
-                .labelled_by(palette_label.id);
+                });
         });
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(3.0, 3.0);
@@ -483,14 +483,16 @@ impl ColourPicker {
                             egui::StrokeKind::Outside,
                         );
                     }
+                    let name = crate::colour_words::named(*c);
                     response.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, hex(*c))
+                        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name)
                     });
-                    let response = response.on_hover_text(hex(*c));
-                    if response.clicked() {
+                    let response = response.on_hover_text(name);
+                    let picked = palette_colour_menu(&response, *c);
+                    if response.clicked() || picked == Some(ColourPick::Use) {
                         *colour = *c;
                     }
-                    if response.secondary_clicked() {
+                    if picked == Some(ColourPick::TakeOut) {
                         let mut all = palettes.to_vec();
                         all[self.palette].colours.remove(i);
                         requests.push(PaletteRequest::Set(
@@ -522,6 +524,42 @@ impl ColourPicker {
         });
     }
 }
+
+/// The menu of a palette's colour, `colour`, called by a right click, or a
+/// finger held on it: a finger that is slow no longer takes the colour out.
+pub(crate) fn palette_colour_menu(
+    response: &egui::Response,
+    colour: [u8; 3],
+) -> Option<ColourPick> {
+    let mut picked = None;
+    response.context_menu(|ui| {
+        ui.set_min_width(crate::dialog::MENU_WIDTH);
+        ui.label(egui::RichText::new(crate::colour_words::named(colour)).color(theme::TEXT_WEAK));
+        if ui.button(tr(USE_COLOUR)).clicked() {
+            picked = Some(ColourPick::Use);
+            ui.close();
+        }
+        if ui.button(tr(TAKE_COLOUR_OUT)).clicked() {
+            picked = Some(ColourPick::TakeOut);
+            ui.close();
+        }
+    });
+    picked
+}
+
+/// What was picked in a palette colour's menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ColourPick {
+    /// Paint with it.
+    Use,
+    /// Take it out of the palette.
+    TakeOut,
+}
+
+/// The entries of a palette colour's menu.
+pub(crate) const USE_COLOUR: &str = crate::text!("Use this colour");
+/// See [`USE_COLOUR`].
+pub(crate) const TAKE_COLOUR_OUT: &str = crate::text!("Take it out of the palette");
 
 /// A name for a new palette: "Palette", or "Palette 2"... if taken.
 pub(crate) fn free_palette_name(palettes: &[Palette]) -> String {
@@ -644,6 +682,11 @@ pub(crate) fn swatch(ui: &mut Ui, id: egui::Id, colour: &mut [u8; 4], label: &st
     response.widget_info(move || {
         egui::WidgetInfo::labeled(egui::WidgetType::ColorButton, true, &label)
     });
+    crate::focus::tell_value(
+        &response,
+        crate::colour_words::named([colour[0], colour[1], colour[2]]),
+    );
+    crate::focus::tell_opener(id, &response);
     let mut changed = false;
     // A colour picked on the model for this swatch (its Pick button).
     if let Some(rgb) = take_swatch_pick(ui.ctx(), id)

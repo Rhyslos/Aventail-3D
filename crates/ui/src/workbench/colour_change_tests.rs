@@ -74,12 +74,7 @@ fn grey() -> ColourChange {
 
 /// The slider on the row called `name`.
 fn slider(harness: &H, name: &str) -> egui::Rect {
-    let row = harness.get_by_label(name).rect();
-    harness
-        .query_all_by_role(Role::Slider)
-        .map(|n| n.rect())
-        .find(|r| r.y_range().contains(row.center().y))
-        .unwrap_or_else(|| panic!("no slider beside {name}"))
+    harness.get_by_role_and_label(Role::Slider, name).rect()
 }
 
 fn button(harness: &mut H, at: Pos2, pressed: bool) {
@@ -184,7 +179,9 @@ fn a_look_sets_the_sliders_and_the_middle_takes_it_back() {
 #[test]
 fn a_sliders_drag_shows_as_it_goes_and_is_one_step() {
     let mut harness = with_change(ColourChange::default());
-    harness.get_by_label("Warmth").scroll_to_me();
+    harness
+        .get_by_role_and_label(Role::Slider, "Warmth")
+        .scroll_to_me();
     harness.run();
     let before = (seen(&harness), set(&harness));
     let bar = slider(&harness, "Warmth");
@@ -265,7 +262,7 @@ fn a_colour_is_picked_on_the_model_from_under_the_layer_and_becomes_another() {
     let is = seen(&harness);
     assert!((0..3).all(|k| is[k].abs_diff(blue[k]) <= 2), "{is:?}");
     // Taken out again with its ×.
-    press(&mut harness, "×");
+    press(&mut harness, "Leave colour 1 as it was");
     assert!(settings(&harness).swaps.is_empty());
     assert_eq!(seen(&harness), red);
 }

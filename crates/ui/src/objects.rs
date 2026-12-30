@@ -8,6 +8,7 @@
 //! Only the selection, which is not an undo step yet, is changed directly.
 
 use crate::commands::CommandId;
+use crate::focus::{self, When, WhyNot};
 use crate::icons::{self, Icon};
 use crate::text::tr;
 use crate::theme::{self, tint};
@@ -17,6 +18,9 @@ use egui::{
 };
 use scene::{ApplyParts, Command, Document, ObjectId, ObjectKind, PrimitiveKind};
 use std::collections::BTreeSet;
+
+/// The list's name, for screen readers.
+pub(crate) const LIST_LABEL: &str = crate::text!("Objects in the scene");
 
 /// Height of one row of the tree, in logical pixels.
 pub(crate) const ROW_HEIGHT: f32 = 22.0;
@@ -200,27 +204,32 @@ impl ObjectManager {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
+                focus::tell_rows(ui, tr(LIST_LABEL), true, true);
+                let mut place = focus::Place {
+                    at: 0,
+                    count: self.count_of_rows(doc, &rows),
+                    depth: None,
+                };
                 for (id, depth) in &rows {
-                    let rect = self.row(ui, doc, *id, *depth, &rows, picked, out);
+                    place.depth = Some(*depth);
+                    let rect = self.row(ui, doc, *id, *depth, place, &rows, picked, out);
+                    place.at += 1;
                     row_rects.push((Some(*id), rect));
                     if !self.folded.contains(id) {
+                        place.depth = Some(*depth + 1);
                         // Its modifiers, a step in, before what is inside
                         // it: icons where a child's icon would be.
                         let indent = 4.0 + (*depth + 1) as f32 * INDENT + 16.0;
-                        self.modifier_rows.show(ui, doc, *id, indent, picked, out);
+                        let shown = &mut self.modifier_rows;
+                        place.at += shown.show(ui, doc, *id, (indent, place), picked, out);
                     }
                 }
                 // The empty space below the rows: click to select nothing,
                 // or drop dragged rows there to move them to the top level.
                 let rest = ui.available_size().max(vec2(0.0, ROW_HEIGHT));
                 let (below, background) = ui.allocate_exact_size(rest, Sense::click());
-                background.widget_info(|| {
-                    WidgetInfo::labeled(
-                        WidgetType::Other,
-                        true,
-                        tr("Empty space below the objects"),
-                    )
-                });
+                // (Ctrl + D and the Select menu do it for a reader.)
+                focus::quiet(&background);
                 if background.clicked() {
                     doc.clear_selection();
                     self.anchor = None;
@@ -228,6 +237,13 @@ impl ObjectManager {
                 row_rects.push((None, below));
             });
         self.follow_drag(ui, doc, &row_rects, out);
+    }
+
+    /// How many rows there are, the modifiers' among them.
+    fn count_of_rows(&self, doc: &Document, rows: &[(ObjectId, usize)]) -> usize {
+        let open = rows.iter().filter(|(id, _)| !self.folded.contains(id));
+        let modifiers: usize = open.map(|(id, _)| doc.scene().modifiers(*id).len()).sum();
+        rows.len() + modifiers
     }
 
     /// One row: fold arrow, icon, name and eye. Returns where it was drawn.
@@ -238,6 +254,7 @@ impl ObjectManager {
         doc: &mut Document,
         id: ObjectId,
         depth: usize,
+        place: focus::Place,
         rows: &[(ObjectId, usize)],
         picked: &mut crate::modifier_list::Picked,
         out: &mut Vec<DocRequest>,
@@ -261,6 +278,15 @@ impl ObjectManager {
         response.widget_info(|| {
             WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, &name)
         });
+        focus::tell_entry(&response, place, selected);
+        let mut about = crate::attributes::kind_words(&object.kind);
+        if !shown {
+            about = format!("{about}, {}", tr("hidden"));
+        }
+        focus::tell_about(&response, about);
+        if has_children {
+            focus::tell_open(&response, !self.folded.contains(&id));
+        }
         // A level made by hand is drawn only while it is edited (decision
         // 0165): its name is quieter meanwhile, and says why.
         let level = scene.level_owner(id);
@@ -301,6 +327,7 @@ impl ObjectManager {
             toggle.widget_info(|| {
                 WidgetInfo::labeled(WidgetType::Button, true, crate::trf!("{} {}", label, name))
             });
+            focus::tell_open(&toggle, !folded);
             let color = if toggle.hovered() {
                 theme::TEXT_STRONG
             } else {
@@ -656,17 +683,29 @@ fn fold_arrow(painter: &egui::Painter, rect: Rect, folded: bool, color: Color32)
     painter.add(egui::Shape::convex_polygon(points, color, Stroke::NONE));
 }
 
-/// An entry with its shortcut written beside it.
-fn entry(ui: &mut Ui, label: &str, shortcut: Option<&KeyboardShortcut>, enabled: bool) -> bool {
+/// An entry with its shortcut written beside it; `ready` is why it is greyed
+/// out, if it is.
+fn entry(
+    ui: &mut Ui,
+    label: &str,
+    shortcut: Option<&KeyboardShortcut>,
+    ready: Result<(), &str>,
+) -> bool {
     let mut button = egui::Button::new(label);
     if let Some(shortcut) = shortcut {
         button = button.shortcut_text(ui.ctx().format_shortcut(shortcut));
     }
-    let clicked = ui.add_enabled(enabled, button).clicked();
+    let why = ready.err().unwrap_or_default();
+    let clicked = ui.add_when(ready.is_ok(), why, button).clicked();
     if clicked {
         ui.close();
     }
     clicked
+}
+
+/// `why` something can't be done, unless it is `ready`.
+fn needs(ready: bool, why: &str) -> Result<(), &str> {
+    if ready { Ok(()) } else { Err(why) }
 }
 
 /// Undo and Redo, naming what they would do.
@@ -674,13 +713,15 @@ pub(crate) fn undo_entries(ui: &mut Ui, doc: &Document, out: &mut Vec<DocRequest
     let undo = doc
         .undo_label()
         .map_or(tr("Undo").to_string(), |l| crate::trf!("Undo: {}", l));
-    if entry(ui, &undo, Some(&UNDO_SHORTCUT), doc.undo_label().is_some()) {
+    let ready = doc.undo_label().map(|_| ()).ok_or(tr("Nothing to undo"));
+    if entry(ui, &undo, Some(&UNDO_SHORTCUT), ready) {
         out.push(DocRequest::Undo);
     }
     let redo = doc
         .redo_label()
         .map_or(tr("Redo").to_string(), |l| crate::trf!("Redo: {}", l));
-    if entry(ui, &redo, Some(&REDO_SHORTCUT), doc.redo_label().is_some()) {
+    let ready = doc.redo_label().map(|_| ()).ok_or(tr("Nothing to redo"));
+    if entry(ui, &redo, Some(&REDO_SHORTCUT), ready) {
         out.push(DocRequest::Redo);
     }
 }
@@ -695,7 +736,8 @@ pub(crate) fn selection_entries(
     rename_delete_entries(ui, doc, manager, out);
     let selection = doc.selection();
     ui.separator();
-    if entry(ui, tr("Select all"), None, !doc.scene().is_empty()) {
+    let ready = needs(!doc.scene().is_empty(), tr("The scene is empty"));
+    if entry(ui, tr("Select all"), None, ready) {
         let all: Vec<ObjectId> = doc.scene().walk().into_iter().map(|(id, _)| id).collect();
         doc.set_selection(all);
     }
@@ -703,7 +745,7 @@ pub(crate) fn selection_entries(
         ui,
         tr("Deselect"),
         Some(&DESELECT_SHORTCUT),
-        !selection.is_empty(),
+        needs(!selection.is_empty(), tr("Nothing is selected")),
     ) {
         doc.clear_selection();
     }
@@ -719,7 +761,8 @@ pub(crate) fn rename_delete_entries(
 ) {
     let selection = doc.selection();
     let single = (selection.len() == 1).then(|| selection[0]);
-    if entry(ui, tr("Rename"), None, single.is_some())
+    let one = needs(single.is_some(), tr("Select one object first"));
+    if entry(ui, tr("Rename"), None, one)
         && let Some(id) = single
     {
         manager.start_rename(doc, id);
@@ -729,7 +772,10 @@ pub(crate) fn rename_delete_entries(
         ui,
         delete.name,
         delete.shortcut.as_ref(),
-        !selection.is_empty(),
+        needs(
+            !selection.is_empty(),
+            tr("Select one or more objects first"),
+        ),
     ) {
         out.push(DocRequest::Run(Command::Delete(selection.clone())));
     }
@@ -738,13 +784,16 @@ pub(crate) fn rename_delete_entries(
 /// New group, Group objects, Ungroup, Show and Hide.
 pub(crate) fn object_entries(ui: &mut Ui, doc: &Document, out: &mut Vec<DocRequest>) {
     let selection = doc.selection();
-    let any = !selection.is_empty();
+    let any = needs(
+        !selection.is_empty(),
+        tr("Select one or more objects first"),
+    );
     let (new_group, group, ungroup) = (
         CommandId::NewGroup.info(),
         CommandId::Group.info(),
         CommandId::Ungroup.info(),
     );
-    if entry(ui, new_group.name, new_group.shortcut.as_ref(), true) {
+    if entry(ui, new_group.name, new_group.shortcut.as_ref(), Ok(())) {
         out.push(DocRequest::Run(Command::Create(ObjectKind::Group)));
     }
     if entry(ui, group.name, group.shortcut.as_ref(), any) {
@@ -754,7 +803,7 @@ pub(crate) fn object_entries(ui: &mut Ui, doc: &Document, out: &mut Vec<DocReque
         ui,
         ungroup.name,
         ungroup.shortcut.as_ref(),
-        has_group(doc, &selection),
+        needs(has_group(doc, &selection), tr("Select a group first")),
     ) {
         out.push(DocRequest::Run(Command::Ungroup(selection.clone())));
     }
@@ -829,7 +878,7 @@ pub(crate) fn apply_entries(ui: &mut Ui, doc: &Document, out: &mut Vec<DocReques
         crate::dialog::menu(ui, tr(APPLY_MENU), |ui| apply_choices(ui, doc, out));
     })
     .response
-    .on_disabled_hover_text(tr("Select the objects to apply first"));
+    .greyed_because(tr("Select the objects to apply first"));
 }
 
 /// Apply transforms' choices: which parts of the placement.
@@ -879,7 +928,7 @@ pub(crate) fn make_editable_entry(ui: &mut Ui, doc: &Document, out: &mut Vec<Doc
     let response = ui
         .add_enabled(can, button)
         .on_hover_text(info.help)
-        .on_disabled_hover_text(tr(
+        .greyed_because(tr(
             "Select a shape (a group or a mesh has no settings to bake)",
         ));
     if response.clicked() {
@@ -929,10 +978,10 @@ pub(crate) fn menus(
         selection_entries(ui, doc, manager, out);
     });
     crate::dialog::menu(ui, tr("View"), |ui| {
-        if entry(ui, tr("Expand all"), None, true) {
+        if entry(ui, tr("Expand all"), None, Ok(())) {
             manager.expand_all();
         }
-        if entry(ui, tr("Collapse all"), None, true) {
+        if entry(ui, tr("Collapse all"), None, Ok(())) {
             manager.collapse_all(doc);
         }
     });

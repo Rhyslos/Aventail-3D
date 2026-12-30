@@ -23,8 +23,9 @@ pub(super) struct Entry {
 
 type Tree = Harness<'static, State>;
 
-/// Every named thing shown now: its number, role, name and height.
-fn shown(harness: &Tree) -> Vec<(u64, Role, String)> {
+/// Every named thing shown now: its number, role and name, and whether it
+/// opens a list.
+fn shown(harness: &Tree) -> Vec<(u64, Role, String, bool)> {
     harness
         .root()
         .children_recursive()
@@ -35,6 +36,7 @@ fn shown(harness: &Tree) -> Vec<(u64, Role, String)> {
                 u64::from(node.locate().0),
                 node.role(),
                 label.trim().to_string(),
+                node.data().has_popup().is_some(),
             ))
         })
         .collect()
@@ -56,17 +58,23 @@ pub(super) fn walk(harness: &mut Tree, name: &str, press: impl Fn(&Tree)) -> Vec
 fn level(harness: &mut Tree, before: &BTreeSet<u64>, path: &[String], out: &mut Vec<Entry>) {
     let all = shown(harness);
     let here: BTreeSet<u64> = all.iter().map(|n| n.0).chain(before.clone()).collect();
-    for (id, role, label) in all {
-        if before.contains(&id) || label.is_empty() {
+    for (id, role, label, submenu) in all {
+        if before.contains(&id) || label.is_empty() || role == Role::Menu {
             continue;
         }
-        let submenu = label.ends_with('⏵');
-        let label = label.trim_end_matches('⏵').trim().to_string();
         out.push(Entry {
             path: path.to_vec(),
             label: label.clone(),
             submenu,
-            pressed: matches!(role, Role::Button | Role::CheckBox | Role::RadioButton),
+            pressed: matches!(
+                role,
+                Role::Button
+                    | Role::CheckBox
+                    | Role::RadioButton
+                    | Role::MenuItem
+                    | Role::MenuItemCheckBox
+                    | Role::MenuItemRadio
+            ),
         });
         if submenu && path.len() < 5 {
             press_node(harness, id);
@@ -342,10 +350,11 @@ fn every_menu_entry_is_found_by_the_search() {
     use crate::command_search::{SearchAction, matches};
     // Not commands: a list's own headings and values, found by the list
     // they are in; and the search itself.
-    const LEFT_OUT: [&str; 5] = [
+    const LEFT_OUT: [&str; 6] = [
         "Search for a command",
         "Loop and ring: double-click",
         "No rows yet",
+        "The app's: ",
         // What a project happens to have: a UV set, a material.
         "UVMap",
         "Default",
@@ -373,6 +382,7 @@ fn every_menu_entry_is_found_by_the_search() {
         if label.chars().filter(|c| c.is_alphabetic()).count() < 2
             || entry.submenu
             || LEFT_OUT.iter().any(|l| label.starts_with(l))
+            || label.ends_with("even rows")
         {
             continue;
         }
@@ -467,7 +477,7 @@ fn every_list_opens_as_a_window_and_esc_closes_it() {
         harness.run_steps(3);
         let help = list.info().help;
         assert!(
-            shown(&harness).iter().any(|(_, _, l)| l.contains(help)),
+            shown(&harness).iter().any(|(_, _, l, _)| l.contains(help)),
             "{list:?} shows no window"
         );
         harness.key_press(egui::Key::Escape);
@@ -489,7 +499,9 @@ fn every_list_opens_as_a_window_and_esc_closes_it() {
     harness.run_steps(3);
     let everything = shown(&harness)
         .into_iter()
-        .find(|(_, role, l)| *role == Role::Button && l.contains("osition"))
+        .find(|(_, role, l, _)| {
+            matches!(role, Role::Button | Role::MenuItem) && l.contains("osition")
+        })
         .expect("Apply transforms' choices");
     press_node(&harness, everything.0);
     harness.run_steps(3);

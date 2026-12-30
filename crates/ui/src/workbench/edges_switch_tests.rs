@@ -97,7 +97,7 @@ fn a_switch_ticked_by_a_mode_isnt_saved_as_on() {
 #[test]
 fn the_shading_list_has_the_edges_switch() {
     let mut harness = empty();
-    harness.get_by_label(crate::viewport::SHADING_LABEL).click();
+    super::tests::that_sets(&harness, crate::viewport::SHADING_LABEL).click();
     harness.run();
     harness
         .get_by_label(crate::viewport::look::EDGES_LABEL)
