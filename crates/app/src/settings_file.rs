@@ -322,7 +322,9 @@ fn write(path: &Path, mut before: Values, ours: &Values, rules: Rules) -> Writte
     if moving {
         // No window has moved the settings out of their blocks yet: all of
         // them are news to the file.
-        before.0.retain(|key, _| !key.starts_with(SETTING));
+        before
+            .0
+            .retain(|key, _| key != FORM && !key.starts_with(SETTING));
     }
     let (new, replaced) = match &there {
         Some(theirs) => joined(&before, ours, theirs, rules),
