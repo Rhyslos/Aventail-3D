@@ -185,6 +185,9 @@ pub struct ViewportPanel {
     /// Set by Options → Navigation controls, to open the picker once its
     /// button has been drawn this frame.
     open_picker: bool,
+    /// Whether the picker's button had no room in the view's corner: its list
+    /// is in the Options menu then (decision 0370).
+    picker_left_out: bool,
     /// Set by the Display and Options menus' Settings entry, for the
     /// workbench to open the Settings window (decision 0126: every setting
     /// has its home there).
@@ -306,6 +309,7 @@ impl Default for ViewportPanel {
             active: 0,
             options: ViewOptions::default(),
             open_picker: false,
+            picker_left_out: false,
             open_settings: None,
             asked: None,
             asking: false,
@@ -356,6 +360,12 @@ impl Default for ViewportPanel {
 }
 
 impl ViewportPanel {
+    /// How tall the picture of the view in use is, as last drawn.
+    #[cfg(test)]
+    pub(crate) fn image_height(&self) -> f32 {
+        self.views[self.active].image_size.y
+    }
+
     /// Where the Shading and the navigation buttons were last drawn
     /// (bottom left, bottom right), once the panel has been shown.
     pub(crate) fn bottom_buttons(&self) -> Option<(Rect, Rect)> {
@@ -1110,7 +1120,9 @@ impl ViewportPanel {
                 // Its lines as wide as the image is enlarged makes them.
                 view.pixels_per_point *= shrink;
             }
-            match renderer.render(&view) {
+            let rendered = renderer.render(&view);
+            let drawn = rendered.is_ok();
+            match rendered {
                 Ok(texture) => {
                     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
                     ui.painter_at(rect).image(texture, rect, uv, Color32::WHITE);
@@ -1223,12 +1235,13 @@ impl ViewportPanel {
                 response.hover_pos(),
             );
             if !self.plain_page() {
-                chrome::overlays(ui, rect, &self.views[slot], &self.options);
+                chrome::overlays(ui, rect, &self.views[slot], &self.options, drawn);
             }
             // The view dice turns the view to look from the side clicked
             // (a flat Top, Front or Right view becomes a free Orthographic
             // one, as when orbited).
             if !self.plain_page()
+                && chrome::Room::of(rect).dice
                 && let Some(side) = dice::show(ui, rect, slot, self.views[slot].camera())
             {
                 self.active = slot;
@@ -1282,9 +1295,10 @@ impl ViewportPanel {
             return;
         }
         self.paint_controls = None;
-        let navigation = picker::show(ui, body, self);
         let shading = look::show(ui, body, self);
-        self.bottom_buttons = Some((shading, navigation));
+        let navigation = picker::show(ui, body, shading.right(), self);
+        self.picker_left_out = navigation.is_none();
+        self.bottom_buttons = Some((shading, navigation.unwrap_or(shading)));
     }
 }
 

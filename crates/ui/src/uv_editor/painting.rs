@@ -226,14 +226,14 @@ impl UvEditor {
         if self.plain {
             return;
         }
-        let label = |at: Pos2, text: &str, align| {
-            painter.text(
-                at,
-                align,
-                text,
-                FontId::proportional(11.0),
-                theme::TEXT_WEAK,
-            );
+        // (Not half of one, beside the panel's edge.)
+        let label = |at: Pos2, text: &str, align: Align2| {
+            let font = FontId::proportional(11.0);
+            let number = painter.layout_no_wrap(text.to_string(), font, theme::TEXT_WEAK);
+            let place = align.anchor_size(at, number.size());
+            if rect.contains_rect(place) {
+                painter.galley(place.min, number, theme::TEXT_WEAK);
+            }
         };
         label(
             square.left_bottom() + vec2(-4.0, 4.0),

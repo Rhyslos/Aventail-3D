@@ -115,6 +115,8 @@ fn each_copy_differs_makes_linked_copies_come_out_their_own_way() {
     );
     // ↻ New look gives the selected piece a new seed.
     let seed = d.pieces()[0].seed;
+    harness.get_by_label("↻ New look").scroll_to_me();
+    harness.run();
     harness.get_by_label("↻ New look").click();
     harness.run();
     let d = drawing(&harness);

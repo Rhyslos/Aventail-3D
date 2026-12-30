@@ -99,6 +99,50 @@ fn label_width(ui: &Ui) -> f32 {
     (ui.available_width() - LABEL_GAP - FIELD_WIDTH).clamp(LABEL_WIDTH_MIN, LABEL_WIDTH)
 }
 
+/// The narrowest panel that shows names and controls in two columns.
+const TWO_COLUMNS: f32 = 235.0;
+
+/// A table of settings, kept by its id: the names in one column and the
+/// controls in the other, or, in a panel too narrow for both (decision
+/// 0370), each control after its name, on the next line where it has no room.
+struct SettingsTable<I>(I);
+
+impl<I: egui::AsIdSalt> SettingsTable<I> {
+    fn show<R>(self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
+        let room = ui.available_width();
+        // How wide it was in columns, if that was more than it had.
+        let wide = ui.make_persistent_id(&self.0).with("wide");
+        let wanted: f32 = ui.data(|d| d.get_temp(wide)).unwrap_or(0.0);
+        if room < TWO_COLUMNS.max(wanted) {
+            return ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                add(ui)
+            });
+        }
+        let shown = egui::Grid::new(self.0)
+            .num_columns(2)
+            .min_col_width(label_width(ui))
+            .spacing(vec2(12.0, 6.0))
+            .show(ui, add);
+        let wanted = shown.response.rect.width();
+        if wanted > room + 1.0 {
+            ui.data_mut(|d| d.insert_temp(wide, wanted));
+            ui.ctx()
+                .request_discard("settings lie over the panel's edge");
+        }
+        shown
+    }
+}
+
+/// How wide a drop-down is: a text field's width, or what the line has.
+fn field_width(ui: &mut Ui) -> f32 {
+    if !ui.layout().main_wrap() {
+        return FIELD_WIDTH;
+    }
+    crate::fitting::next_line_under(ui, FIELD_WIDTH);
+    FIELD_WIDTH.min(ui.available_size_before_wrap().x)
+}
+
 /// The Attributes panel's own state.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AttributesPanel {
@@ -435,124 +479,120 @@ impl AttributesPanel {
         };
         // Sideways too, so a row wider than a narrow panel can't push the
         // scroll bar past its edge.
-        crate::fitting::side_scroll("attributes")
-            .show(ui, |ui| {
-                heading(ui, &object.kind, &object.name);
-                // The last extrude or inset first: it is what was just done.
-                if !own_tool_shown {
-                    let stretch = scene::stretch_of(doc.scene().shape_matrix(id));
-                    match opened {
-                        Some(edit) => self.opened_edit_section(
-                            ui,
-                            doc,
-                            id,
-                            edit,
-                            &object.stack,
-                            units,
-                            stretch,
-                            out,
-                        ),
-                        None if self.last_edit_is_live(doc, id) => {
-                            self.last_edit_section(ui, id, &object, units, stretch, out);
-                        }
-                        None => self.left_edit_line(ui, doc, id, &object),
+        let scroll = crate::fitting::side_scroll("attributes");
+        crate::fitting::rest_of_panel(ui, scroll, |ui| {
+            heading(ui, &object.kind, &object.name);
+            // The last extrude or inset first: it is what was just done.
+            if !own_tool_shown {
+                let stretch = scene::stretch_of(doc.scene().shape_matrix(id));
+                match opened {
+                    Some(edit) => self.opened_edit_section(
+                        ui,
+                        doc,
+                        id,
+                        edit,
+                        &object.stack,
+                        units,
+                        stretch,
+                        out,
+                    ),
+                    None if self.last_edit_is_live(doc, id) => {
+                        self.last_edit_section(ui, id, &object, units, stretch, out);
                     }
-                } else if opened.is_none() && !self.last_edit_is_live(doc, id) {
-                    // The tool's settings are at the top, for its next
-                    // use; the edit before them can still be opened.
-                    self.left_edit_line(ui, doc, id, &object);
+                    None => self.left_edit_line(ui, doc, id, &object),
                 }
-                // A curve that is only a line has no surface (decision
-                // 0138): no collision, smoothing, booleans or materials.
-                let solid = object.kind.has_shape()
-                    && !matches!(&object.kind, ObjectKind::Curve(c) if c.solid == scene::CurveSolid::Line);
-                section(ui, tr("Basic"));
-                egui::Grid::new("attributes_basic")
-                    .num_columns(2)
-                    .min_col_width(label_width(ui))
-                    .spacing(vec2(12.0, 6.0))
-                    .show(ui, |ui| {
-                        self.name_row(ui, id, &object.name, out);
-                        label(ui, tr("Visible"), tr("Whether it is shown in the viewport"));
-                        let mut visible = object.visible;
-                        let switch = ui.checkbox(&mut visible, "");
-                        switch.widget_info(|| {
-                            egui::WidgetInfo::selected(
-                                egui::WidgetType::Checkbox,
-                                true,
-                                visible,
-                                tr("Visible"),
-                            )
-                        });
-                        if switch.changed() {
-                            out.push(DocRequest::Run(Command::SetVisible {
-                                ids: vec![id],
-                                visible,
-                            }));
-                        }
-                        ui.end_row();
-                        if solid {
-                            collision_row(ui, id, object.collision, out);
-                            self.collision_parts_rows(ui, id, &object, out);
-                        }
-                        if solid && !matches!(object.kind, ObjectKind::Instance(_)) {
-                            smoothing_row(ui, id, object.hardness, out);
-                        }
-                        if solid {
-                            self.outline_rows(ui, id, &object, units, out);
-                        }
-                    });
+            } else if opened.is_none() && !self.last_edit_is_live(doc, id) {
+                // The tool's settings are at the top, for its next
+                // use; the edit before them can still be opened.
+                self.left_edit_line(ui, doc, id, &object);
+            }
+            // A curve that is only a line has no surface (decision
+            // 0138): no collision, smoothing, booleans or materials.
+            let solid = object.kind.has_shape()
+                && !matches!(&object.kind, ObjectKind::Curve(c) if c.solid == scene::CurveSolid::Line);
+            section(ui, tr("Basic"));
+            SettingsTable("attributes_basic").show(ui, |ui| {
+                self.name_row(ui, id, &object.name, out);
+                label(ui, tr("Visible"), tr("Whether it is shown in the viewport"));
+                let mut visible = object.visible;
+                let switch = ui.checkbox(&mut visible, "");
+                switch.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::WidgetType::Checkbox,
+                        true,
+                        visible,
+                        tr("Visible"),
+                    )
+                });
+                if switch.changed() {
+                    out.push(DocRequest::Run(Command::SetVisible {
+                        ids: vec![id],
+                        visible,
+                    }));
+                }
+                ui.end_row();
                 if solid {
-                    collision_rows::collision_note(ui, doc.scene(), id);
+                    collision_row(ui, id, object.collision, out);
+                    self.collision_parts_rows(ui, id, &object, out);
                 }
                 if solid && !matches!(object.kind, ObjectKind::Instance(_)) {
-                    self.crease_section(ui);
-                }
-                if let ObjectKind::Instance(source) = &object.kind {
-                    section(ui, tr("Instance"));
-                    let original = doc
-                        .scene()
-                        .object(*source)
-                        .map_or_else(|| "(gone)".to_string(), |o| o.name.clone());
-                    ui.label(crate::trf!("Shows the shape of: {}", original));
-                    ui.label(
-                        RichText::new(tr(
-                            "Change the original and every instance follows. Bake into shape \
-                             (Ctrl + E) gives this one its own shape.",
-                        ))
-                        .small()
-                        .color(theme::TEXT_WEAK),
-                    );
-                }
-                if let ObjectKind::Primitive(primitive) = &object.kind {
-                    section(ui, tr("Shape"));
-                    self.shape_rows(ui, id, *primitive, units, out);
-                }
-                if matches!(object.kind, ObjectKind::Curve(_)) {
-                    self.curve_section(ui, doc, id, units, out);
-                }
-                if matches!(object.kind, ObjectKind::Lattice(_)) {
-                    self.lattice_section(ui, doc, id, out);
+                    smoothing_row(ui, id, object.hardness, out);
                 }
                 if solid {
-                    crate::booleans::attributes_section(ui, doc, id, out);
-                    self.modifiers_section(ui, doc, id);
-                    self.lods_section(ui, doc, id);
-                    self.materials_section(ui, doc, id, out);
-                }
-                if let Some(shape) = doc.scene().evaluated(id) {
-                    let (report, current) = self.checker.report(id, &shape.mesh, ui.ctx());
-                    mesh_section(
-                        ui,
-                        report.as_ref(),
-                        current,
-                        matches!(object.kind, ObjectKind::Mesh(_)),
-                    );
-                }
-                if !object.stack.is_empty() {
-                    edits_section(ui, doc, id, &object.stack);
+                    self.outline_rows(ui, id, &object, units, out);
                 }
             });
+            if solid {
+                collision_rows::collision_note(ui, doc.scene(), id);
+            }
+            if solid && !matches!(object.kind, ObjectKind::Instance(_)) {
+                self.crease_section(ui);
+            }
+            if let ObjectKind::Instance(source) = &object.kind {
+                section(ui, tr("Instance"));
+                let original = doc
+                    .scene()
+                    .object(*source)
+                    .map_or_else(|| "(gone)".to_string(), |o| o.name.clone());
+                ui.label(crate::trf!("Shows the shape of: {}", original));
+                ui.label(
+                    RichText::new(tr(
+                        "Change the original and every instance follows. Bake into shape \
+                             (Ctrl + E) gives this one its own shape.",
+                    ))
+                    .small()
+                    .color(theme::TEXT_WEAK),
+                );
+            }
+            if let ObjectKind::Primitive(primitive) = &object.kind {
+                section(ui, tr("Shape"));
+                self.shape_rows(ui, id, *primitive, units, out);
+            }
+            if matches!(object.kind, ObjectKind::Curve(_)) {
+                self.curve_section(ui, doc, id, units, out);
+            }
+            if matches!(object.kind, ObjectKind::Lattice(_)) {
+                self.lattice_section(ui, doc, id, out);
+            }
+            if solid {
+                crate::booleans::attributes_section(ui, doc, id, out);
+                self.modifiers_section(ui, doc, id);
+                self.lods_section(ui, doc, id);
+                self.materials_section(ui, doc, id, out);
+            }
+            if let Some(shape) = doc.scene().evaluated(id) {
+                let (report, current) = self.checker.report(id, &shape.mesh, ui.ctx());
+                mesh_section(
+                    ui,
+                    report.as_ref(),
+                    current,
+                    matches!(object.kind, ObjectKind::Mesh(_)),
+                );
+            }
+            if !object.stack.is_empty() {
+                edits_section(ui, doc, id, &object.stack);
+            }
+        });
     }
 }
 

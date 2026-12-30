@@ -190,6 +190,8 @@ impl Dialog {
                 .default_pos(middle)
                 .default_width(width)
                 .min_width(width.min(300.0))
+                // (Left wider in a larger window, it comes back in.)
+                .max_width((screen.x - 24.0).max(200.0))
                 .resizable([true, false]),
             None => window.resizable(false).anchor(self.anchor.0, self.anchor.1),
         };
@@ -638,8 +640,38 @@ pub(crate) fn divider(ui: &mut Ui) {
 }
 
 /// A setting: `name` on the left, in a column as wide as every other
-/// setting's name, and the control `add` draws on the right.
+/// setting's name, and the control `add` draws on the right. Where the
+/// control turns out wider than the room beside the name, the name goes on a
+/// line of its own over it (decision 0370).
 pub(crate) fn row<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let room = ui.available_width();
+    // How wide the row was, if that was more than it had.
+    let wide = ui.id().with(("row too wide", name));
+    let wanted: f32 = ui.data(|d| d.get_temp(wide)).unwrap_or(0.0);
+    if room < wanted {
+        return row_over(ui, name, add);
+    }
+    let shown = row_beside(ui, name, add);
+    let wanted = shown.response.rect.width();
+    if wanted > room + 1.0 {
+        ui.data_mut(|d| d.insert_temp(wide, wanted));
+        ui.ctx().request_discard("a setting lies over the edge");
+    }
+    shown.inner
+}
+
+/// A [`row`] with the name on a line of its own.
+pub(crate) fn row_over<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let name = ui.label(RichText::new(name).color(theme::TEXT_WEAK));
+    ui.horizontal_wrapped(|ui| focus::named(ui, &name, add))
+        .inner
+}
+
+fn row_beside<R>(
+    ui: &mut Ui,
+    name: &str,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> egui::InnerResponse<R> {
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
         let name = ui.allocate_ui_with_layout(
@@ -658,7 +690,6 @@ pub(crate) fn row<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) ->
         })
         .inner
     })
-    .inner
 }
 
 /// A row of two to four choices, side by side in one box; the chosen one
@@ -681,14 +712,22 @@ pub(crate) fn segmented_called<T: PartialEq + Copy>(
     choices: &[(T, &str, &str)],
 ) -> bool {
     let mut changed = false;
+    let wide: f32 = (choices.iter())
+        .map(|(_, name, _)| {
+            let painter = ui.painter();
+            let name = painter.layout_no_wrap(name.to_string(), segment_font(), theme::TEXT);
+            name.size().x + 24.0 + 2.0
+        })
+        .sum();
+    let stacked = wide + 4.0 > ui.available_width();
     Frame::new()
         .fill(theme::FIELD)
         .stroke(Stroke::new(1.0, theme::BORDER))
         .corner_radius(CornerRadius::same(5))
         .inner_margin(Margin::same(2))
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
+            let mut names = |ui: &mut Ui| {
                 for (choice, name, meaning) in choices {
                     let chosen = *value == *choice;
                     let response = segment(ui, name, chosen, Sense::click());
@@ -703,7 +742,14 @@ pub(crate) fn segmented_called<T: PartialEq + Copy>(
                     }
                 }
                 focus::choices(ui, label);
-            });
+            };
+            // Beside each other, or over each other where there isn't the
+            // room.
+            if stacked {
+                ui.vertical(&mut names);
+            } else {
+                ui.horizontal(&mut names);
+            }
         });
     changed
 }
@@ -777,10 +823,15 @@ pub(crate) fn keyboard_stop(ui: &mut Ui, rect: Rect, label: &str, chosen: &str) 
     response
 }
 
+/// The font of a [`segment`]'s name.
+fn segment_font() -> FontId {
+    FontId::proportional(12.5)
+}
+
 /// One choice of a [`segmented`] row, which `sense`s clicks, and the
 /// keyboard if it is a stop of its own.
 fn segment(ui: &mut Ui, name: &str, chosen: bool, sense: Sense) -> Response {
-    let font = FontId::proportional(12.5);
+    let font = segment_font();
     let galley = ui
         .painter()
         .layout_no_wrap(name.to_string(), font.clone(), theme::TEXT);
@@ -1132,16 +1183,49 @@ fn menu_room(ui: &Ui) -> f32 {
     }
 }
 
+/// What a pop-up or a right click's menu holds: it scrolls in a window too
+/// low for all of it (decision 0370).
+pub(crate) fn scrolls_when_low<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    const LOW: f32 = 500.0;
+    let tall = ui.ctx().content_rect().height();
+    if tall > LOW {
+        return add(ui);
+    }
+    // (A little more than the lists have that scroll by themselves, so that
+    // only one of the two ever does.)
+    let room = (tall - 22.0).max(80.0);
+    ui.set_max_height(room);
+    egui::ScrollArea::vertical()
+        .max_height(room)
+        .show(ui, add)
+        .inner
+}
+
 /// A menu on a menu bar (or a submenu): `ui.menu_button`, at least
 /// [`MENU_WIDTH`] wide. One taller than the window has room for scrolls,
-/// so its last entries can always be reached.
+/// so its last entries can always be reached. In a row of menus too long for
+/// its line, the last ones are in the list behind » ([`crate::overflow`]).
 pub(crate) fn menu<R>(
     ui: &mut Ui,
     title: impl Into<egui::WidgetText>,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> egui::InnerResponse<Option<R>> {
+    let title: egui::WidgetText = title.into();
+    let wide = crate::overflow::menu_width(ui, title.text());
+    if !crate::overflow::has_room(ui, wide) {
+        // (In the list behind » instead, or on the line.)
+        let nowhere = Rect::from_min_size(ui.cursor().min, egui::Vec2::ZERO);
+        let id = ui.id().with(("no room", title.text()));
+        let response = ui.interact(nowhere, id, Sense::hover());
+        return egui::InnerResponse::new(None, response);
+    }
     let room = menu_room(ui);
+    let inside = egui::containers::menu::is_in_menu(ui);
     let menu = ui.menu_button(title, |ui| {
+        if inside {
+            // Opened with a key, the keyboard goes in.
+            focus::keep(ui, focus::Kind::PopUp);
+        }
         ui.set_min_width(MENU_WIDTH);
         // (A new popup starts out 400 points tall at most otherwise.)
         ui.set_max_height(room);
@@ -1155,4 +1239,30 @@ pub(crate) fn menu<R>(
     });
     focus::tell_menu(&menu.response);
     menu
+}
+
+/// A list inside a menu whose settings can be changed one after another: it
+/// stays open until the click after.
+pub(crate) fn menu_that_stays<R>(
+    ui: &mut Ui,
+    title: &str,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    let stays = menu_config().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    let room = menu_room(ui);
+    let (button, shown) = egui::containers::menu::SubMenuButton::new(title)
+        .config(stays)
+        .ui(ui, |ui| {
+            focus::keep(ui, focus::Kind::PopUp);
+            ui.set_max_height(room);
+            egui::ScrollArea::vertical()
+                .max_height(room)
+                .show(ui, |ui| {
+                    ui.set_min_width(MENU_WIDTH);
+                    add(ui)
+                })
+                .inner
+        });
+    focus::tell_menu(&button);
+    shown.map(|shown| shown.inner)
 }

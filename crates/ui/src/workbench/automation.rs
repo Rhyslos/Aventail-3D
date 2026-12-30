@@ -131,7 +131,7 @@ impl UvSettingsView<'_> {
 
     pub(crate) fn seams_settings(&mut self, ui: &mut Ui) {
         let s = &mut self.uv_settings;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(tr(CORNER_ANGLE_LABEL));
             ui.add(
                 NumberField::new(&mut s.seam_corner_angle)
@@ -150,7 +150,8 @@ impl UvSettingsView<'_> {
                 "Every hard edge gets a seam: a normal-map bake needs the UVs split wherever \
                  the shading breaks. Off: only corners and what pieces need to lie flat.",
             ));
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = ui.spacing().item_spacing.x.min(8.0);
             ui.checkbox(&mut s.budget_on, tr(BUDGET_ON_LABEL)).on_hover_text(
                 tr("When on, Suggest seams and Unwrap cut each piece further, a slit at a time from \
                  its worst place to its border, until no polygon is more than this many times \
@@ -191,7 +192,7 @@ impl UvSettingsView<'_> {
             s.straighten_strips,
             tr("Tick Straighten strips first"),
             |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(tr(STRIP_ANGLE_LABEL));
                     ui.add(
                         NumberField::new(&mut s.strip_angle)
@@ -275,7 +276,7 @@ impl UvSettingsView<'_> {
                     ),
                 ),
             ] {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(label);
                     changed |= ui
                         .add(

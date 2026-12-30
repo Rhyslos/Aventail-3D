@@ -161,7 +161,27 @@ pub(crate) struct ScriptsPanel {
     /// Saves and exports waiting for the scripts that run by themselves,
     /// and the moment under way (decision 0309).
     pub(crate) moments: crate::script_moments::Moments,
+    /// Which part shows in a panel too small for all of them, and what was
+    /// open and running when it was last drawn so.
+    part: Part,
+    seen: (Option<PathBuf>, bool),
 }
+
+/// A part of the panel, shown alone where the panel is small (decision 0370).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Part {
+    #[default]
+    List,
+    Editor,
+    /// The output, with the console line under it.
+    Output,
+}
+
+/// Under this size the panel shows one part at a time: with all three, words
+/// lay over words (F-328).
+const ALL_PARTS: egui::Vec2 = egui::vec2(420.0, 200.0);
+/// Under this width the editor's buttons go under the script's name.
+const ONE_LINE: f32 = 430.0;
 
 impl ScriptsPanel {
     /// A panel checking scripts with `names` and keeping them in
@@ -385,6 +405,11 @@ impl ScriptsPanel {
         let now = Instant::now();
         self.refresh_list(now);
         let id = ui.id();
+        let size = ui.available_size();
+        if size.x < ALL_PARTS.x || size.y < ALL_PARTS.y {
+            self.show_one_part(ui, now);
+            return;
+        }
         for part in [r"scripts list", r"scripts output"] {
             crate::focus::quiet_edge(ui.ctx(), id.with(part));
         }
@@ -394,6 +419,20 @@ impl ScriptsPanel {
             .size_range(110.0..=400.0)
             .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 2)))
             .show(ui, |ui| self.show_list(ui, now));
+        self.show_console(ui, id);
+        egui::Panel::bottom(id.with(r"scripts output"))
+            .resizable(true)
+            .default_size(90.0)
+            .size_range(36.0..=600.0)
+            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(6, 2)))
+            .show(ui, |ui| self.show_output(ui));
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(4, 2)))
+            .show(ui, |ui| self.show_editor(ui, now));
+    }
+
+    /// The console line along the panel's bottom.
+    fn show_console(&mut self, ui: &mut Ui, id: egui::Id) {
         let running = self.is_running();
         let entered = egui::Panel::bottom(id.with(r"scripts console"))
             .resizable(false)
@@ -408,15 +447,48 @@ impl ScriptsPanel {
             ))),
             None => {}
         }
-        egui::Panel::bottom(id.with(r"scripts output"))
-            .resizable(true)
-            .default_size(90.0)
-            .size_range(36.0..=600.0)
-            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(6, 2)))
-            .show(ui, |ui| self.show_output(ui));
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(4, 2)))
-            .show(ui, |ui| self.show_editor(ui, now));
+    }
+
+    /// One part of the panel, and a line to choose it on. A script opened
+    /// brings the editor, and one that starts the output.
+    fn show_one_part(&mut self, ui: &mut Ui, now: Instant) {
+        let open = self.editor.as_ref().map(|e| e.path.clone());
+        let running = self.is_running();
+        let seen = std::mem::replace(&mut self.seen, (open.clone(), running));
+        if open.is_some() && open != seen.0 || self.viewing.is_some() {
+            self.part = Part::Editor;
+        }
+        if running && !seen.1 || self.console.take_keyboard {
+            self.part = Part::Output;
+        }
+        ui.horizontal_wrapped(|ui| {
+            for (part, name) in [
+                (Part::List, tr("Scripts")),
+                (Part::Editor, tr("Editor")),
+                (Part::Output, tr("Output")),
+            ] {
+                let button = ui.selectable_label(self.part == part, name);
+                if button.clicked() {
+                    self.part = part;
+                    if part != Part::Editor {
+                        self.viewing = None;
+                    }
+                }
+            }
+        });
+        ui.separator();
+        match self.part {
+            Part::List => self.show_list(ui, now),
+            Part::Editor => self.show_editor(ui, now),
+            Part::Output => {
+                let id = ui.id();
+                self.show_console(ui, id);
+                self.show_output(ui);
+                return;
+            }
+        }
+        // (What scripts say is told, though it isn't drawn.)
+        self.tell_output(ui);
     }
 
     /// The editor, or what to do when no script is open.
@@ -437,6 +509,21 @@ impl ScriptsPanel {
         let mut notice = None;
         let (mut close, mut outside, mut run_all, mut first_mistake) = (false, false, false, false);
         let running = self.running.is_some();
+        let narrow = ui.available_width() < ONE_LINE;
+        let mut buttons = |ui: &mut Ui| {
+            let button = ui.small_button("×");
+            close = crate::focus::call(button, tr("Close the script"))
+                .on_hover_text(tr("Close the script (it's saved)"))
+                .clicked();
+            outside = ui
+                .small_button(tr("Open in your own editor"))
+                .on_hover_text(tr("Open it in the program your computer uses for this kind of file. Changes saved there are loaded here."))
+                .clicked();
+            run_all = ui
+                .add_when(!running, tr("A script is running: stop it first."), egui::Button::new(tr("Run")).small())
+                .on_hover_text(tr("Run the whole script. Ctrl + Enter in the editor runs it too, or only the lines selected."))
+                .clicked();
+        };
         ui.horizontal(|ui| {
             ui.label(RichText::new(&editor.file_name).strong());
             let weak = ui.visuals().weak_text_color();
@@ -455,7 +542,8 @@ impl ScriptsPanel {
                 }
             };
             // Room is left for the buttons on the right.
-            let room = (ui.available_width() - 330.0).max(80.0);
+            let kept = if narrow { 0.0 } else { 330.0 };
+            let room = (ui.available_width() - kept).max(80.0);
             // (Where Esc in the editor puts the keyboard: `Tab` goes on
             // from here.)
             let said = words.clone();
@@ -472,21 +560,14 @@ impl ScriptsPanel {
                     .on_hover_text(crate::trf!("{} (click to go there)", first))
                     .clicked();
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let button = ui.small_button("×");
-                close = crate::focus::call(button, tr("Close the script"))
-                    .on_hover_text(tr("Close the script (it's saved)"))
-                    .clicked();
-                outside = ui
-                    .small_button(tr("Open in your own editor"))
-                    .on_hover_text(tr("Open it in the program your computer uses for this kind of file. Changes saved there are loaded here."))
-                    .clicked();
-                run_all = ui
-                    .add_when(!running, tr("A script is running: stop it first."), egui::Button::new(tr("Run")).small())
-                    .on_hover_text(tr("Run the whole script. Ctrl + Enter in the editor runs it too, or only the lines selected."))
-                    .clicked();
-            });
+            if !narrow {
+                let backwards = egui::Layout::right_to_left(egui::Align::Center);
+                ui.with_layout(backwards, &mut buttons);
+            }
         });
+        if narrow {
+            ui.horizontal_wrapped(&mut buttons);
+        }
         let mistake = editor.problems.first().map(|p| p.to_string());
         crate::announcing::tell_unseen(
             ui,

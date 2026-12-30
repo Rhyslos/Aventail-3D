@@ -104,6 +104,7 @@ mod sharing;
 mod sleeping;
 #[cfg(test)]
 mod sleeping_tests;
+mod small_window;
 mod tabs;
 mod too_big;
 mod updating;
@@ -512,6 +513,10 @@ pub struct Workbench {
     /// The layouts not in use, each kept as it was left (decisions 0096
     /// and 0181).
     other_docks: layouts::KeptLayouts,
+    /// The arrangement put away while a small window has all panels in one
+    /// place, and what the window has room for (decision 0370).
+    folded: Option<small_window::Folded>,
+    fold: crate::layout::Fold,
     /// Which layout `dock` is.
     layout_choice: LayoutChoice,
     /// The UV Editor panel (decision 0096).
@@ -838,6 +843,8 @@ impl Workbench {
             info,
             dock,
             other_docks: layouts::KeptLayouts::default(),
+            folded: None,
+            fold: crate::layout::Fold::No,
             layout_choice: LayoutChoice::Standard,
             uv_editor: crate::uv_editor::UvEditor::default(),
             brushing: brushing::Brushing::default(),
@@ -1075,6 +1082,7 @@ impl Workbench {
             self.wake();
         }
         let mut actions = Vec::new();
+        self.fit_panels(ui.ctx());
         // Windows by keys: it comes before everything else that reads keys.
         crate::focus::install(ui.ctx());
         self.begin_brush_frame(ui.ctx());
@@ -1193,34 +1201,40 @@ impl Workbench {
         }
 
         let narrow = self.narrow(ui);
+        let low = narrow && self.low(ui);
         if narrow {
-            self.narrow_row(ui);
+            self.narrow_row(ui, low, &mut actions, &mut requests);
         } else {
             self.own_row_of_tabs(ui);
         }
-        egui::Panel::top("menu_bar")
-            .frame(theme::menu_bar_frame())
-            .show(ui, |ui| {
-                focus::part(ui, Role::MenuBar, tr("Menu bar"));
-                // The layout buttons are taller than a menu's name: the
-                // whole bar grows to fit them, so everything on it stays
-                // centred (decision 0265).
-                if self.viewport.options().layout_switch == crate::viewport::LayoutSwitch::Buttons {
-                    ui.spacing_mut().interact_size.y = layout_buttons::BAR_HEIGHT;
-                }
-                egui::MenuBar::new()
-                    .config(crate::dialog::menu_config())
-                    .ui(ui, |ui| {
-                        if narrow {
-                            // On two lines if need be, so none is cut off.
-                            ui.horizontal_wrapped(|ui| {
-                                self.menu_bar(ui, &mut actions, &mut requests, false);
-                            });
-                        } else {
-                            self.menu_bar(ui, &mut actions, &mut requests, true);
-                        }
-                    });
-            });
+        let menu_line = egui::Panel::top("menu_bar").frame(theme::menu_bar_frame());
+        let mut menus = |ui: &mut Ui| {
+            focus::part(ui, Role::MenuBar, tr("Menu bar"));
+            // The layout buttons are taller than a menu's name: the
+            // whole bar grows to fit them, so everything on it stays
+            // centred (decision 0265).
+            // (They aren't on it in a narrow window.)
+            let buttons = crate::viewport::LayoutSwitch::Buttons;
+            if !narrow && self.viewport.options().layout_switch == buttons {
+                ui.spacing_mut().interact_size.y = layout_buttons::BAR_HEIGHT;
+            }
+            egui::MenuBar::new()
+                .config(crate::dialog::menu_config())
+                .ui(ui, |ui| {
+                    if narrow {
+                        // Those that don't fit are behind ».
+                        let room = ui.available_width();
+                        crate::overflow::menus(ui, room, |ui| {
+                            self.menu_bar(ui, &mut actions, &mut requests, false);
+                        });
+                    } else {
+                        self.menu_bar(ui, &mut actions, &mut requests, true);
+                    }
+                });
+        };
+        if !low {
+            menu_line.show(ui, |ui| menus(ui));
+        }
         self.trust_bar(ui);
         self.news_bar(ui, &mut actions);
         let palette_state = PaletteState {
@@ -1476,6 +1490,8 @@ impl Workbench {
         // decision 0095).
         self.uv_editor.take_keys(ui.ctx());
         hide_viewport_tab(&mut self.dock, self.mode == Mode::Paint);
+        let rows = small_window::Rows::find(ui, &mut self.dock);
+        let mut tab_chosen = None;
         let mut modifier_pick = None;
         // The UV Editor's own UV menu button (issue #115): its menu is the
         // main UV menu, drawn here where the workbench can fill it.
@@ -1563,9 +1579,14 @@ impl Workbench {
                         palette_host,
                         scripts: &mut self.scripts,
                         tabs,
+                        rows,
+                        tab_chosen: &mut tab_chosen,
                     },
                 );
         });
+        if let Some(panel) = tab_chosen {
+            crate::layout::show_tab(&mut self.dock, panel);
+        }
         if let Some(at) = brush_deleted {
             self.delete_brush(at);
         }
@@ -1596,7 +1617,8 @@ impl Workbench {
                     ui.ctx(),
                     area.rect,
                     &area.bottom,
-                    self.viewport.paint_controls(),
+                    // (Not while the UV Editor has the view's place.)
+                    (paint_panes.viewport).and_then(|_| self.viewport.paint_controls()),
                     &mut self.attributes.brush,
                     &mut hands,
                 );

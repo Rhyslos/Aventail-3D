@@ -4,13 +4,13 @@
 
 use super::edits::OpenedEdit;
 use super::tool_rows::STRIPS_TAKE_NO_SHAPE;
-use super::{AttributesPanel, label_width, section};
+use super::{AttributesPanel, section};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
 use crate::transforming::Tool;
 use crate::units::Units;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use scene::{Document, ObjectId, Operation, Stack};
 
 impl AttributesPanel {
@@ -103,10 +103,7 @@ impl AttributesPanel {
     /// after every strip and come back only with Ctrl + Z.
     fn strip_extrude_rows(&mut self, ui: &mut Ui, units: Units) {
         ui.push_id("next_extrude", |ui| {
-            egui::Grid::new("attributes_next_extrude")
-                .num_columns(2)
-                .min_col_width(label_width(ui))
-                .spacing(vec2(12.0, 6.0))
+            super::SettingsTable("attributes_next_extrude")
                 .show(ui, |ui| self.next_extrude_rows(ui, units));
         });
         let note = if self.extrude_grows_strips {
@@ -148,7 +145,7 @@ impl AttributesPanel {
         }
         let edit = stack.layers()[layer].entries[index].id;
         ui.add_space(6.0);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new(crate::trf!("Last edit: {}", operation.describe()))
                     .small()

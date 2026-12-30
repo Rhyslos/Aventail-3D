@@ -95,6 +95,10 @@ pub(super) struct PanelViewer<'a> {
     pub(super) scripts: &'a mut crate::scripts_panel::ScriptsPanel,
     /// Where each panel's tab stands, for screen readers.
     pub(super) tabs: Vec<TabPlace>,
+    /// The rows of tabs too long for their panels (decision 0370).
+    pub(super) rows: super::small_window::Rows,
+    /// The tab clicked in one of those.
+    pub(super) tab_chosen: &'a mut Option<Panel>,
 }
 
 /// Where a panel's tab stands in its row of tabs.
@@ -124,18 +128,9 @@ pub(super) fn tab_places(dock: &egui_dock::DockState<Panel>) -> Vec<TabPlace> {
         .collect()
 }
 
-impl TabViewer for PanelViewer<'_> {
-    type Tab = Panel;
-
-    fn id(&mut self, tab: &mut Panel) -> Id {
-        Id::new(("panel", *tab))
-    }
-
-    fn title(&mut self, tab: &mut Panel) -> WidgetText {
-        tab.title().into()
-    }
-
-    fn ui(&mut self, ui: &mut Ui, tab: &mut Panel) {
+impl PanelViewer<'_> {
+    /// What the panel `tab` shows.
+    fn panel(&mut self, ui: &mut Ui, tab: &mut Panel) {
         let name = crate::trf!("{} panel", tab.title());
         crate::focus::part(ui, egui::accesskit::Role::TabPanel, &name);
         if *tab == Panel::UvEditor && self.palette_host == Some(Panel::UvEditor) {
@@ -359,6 +354,43 @@ impl TabViewer for PanelViewer<'_> {
                 }
             });
     }
+}
+
+impl TabViewer for PanelViewer<'_> {
+    type Tab = Panel;
+
+    fn id(&mut self, tab: &mut Panel) -> Id {
+        Id::new(("panel", *tab))
+    }
+
+    fn title(&mut self, tab: &mut Panel) -> WidgetText {
+        tab.title().into()
+    }
+
+    fn ui(&mut self, ui: &mut Ui, tab: &mut Panel) {
+        let Some(row) = self.rows.of(*tab) else {
+            return self.panel(ui, tab);
+        };
+        // More tabs than have room side by side: a row of its own, with »
+        // for the rest, and the panel under it.
+        let full = ui.max_rect();
+        let line = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), TABS_HEIGHT));
+        if let Some(chosen) = super::small_window::row_of_tabs(ui, line, &row) {
+            *self.tab_chosen = Some(chosen);
+        }
+        let under = egui::Rect::from_min_max(line.left_bottom(), full.max);
+        let mut under_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("under its tabs")
+                .max_rect(under),
+        );
+        under_ui.shrink_clip_rect(under);
+        egui::ScrollArea::new(scrolls(*tab)).show(&mut under_ui, |ui| {
+            ui.expand_to_include_rect(ui.available_rect_before_wrap());
+            self.panel(ui, tab);
+        });
+        ui.advance_cursor_after_rect(full);
+    }
 
     fn is_closeable(&self, _tab: &Panel) -> bool {
         false
@@ -390,21 +422,33 @@ impl TabViewer for PanelViewer<'_> {
     }
 
     fn scroll_bars(&self, tab: &Panel) -> [bool; 2] {
-        // The viewport and the UV Editor fill their panels exactly.
-        if matches!(
-            tab,
-            Panel::Viewport | Panel::UvEditor | Panel::MaterialGraph
-        ) {
-            [false, false]
-        } else if matches!(tab, Panel::PaintLayers | Panel::Paint) {
-            // They scroll on their own (the layer list and the chosen
-            // layer's settings each, the Paint tab as a whole). A scroll
-            // round them as well let a row wider than the panel push their
-            // own scroll bars past its edge, out of reach.
-            [false, false]
-        } else {
-            [true, true]
+        match self.rows.of(*tab) {
+            // (It scrolls under its row of tabs, not with it.)
+            Some(_) => [false, false],
+            None => scrolls(*tab),
         }
+    }
+}
+
+/// How tall a row of tabs is, as the docked panels' own.
+pub(super) const TABS_HEIGHT: f32 = 28.0;
+
+/// Which ways a panel scrolls as a whole.
+fn scrolls(tab: Panel) -> [bool; 2] {
+    // The viewport and the UV Editor fill their panels exactly.
+    if matches!(
+        tab,
+        Panel::Viewport | Panel::UvEditor | Panel::MaterialGraph
+    ) {
+        [false, false]
+    } else if matches!(tab, Panel::PaintLayers | Panel::Paint) {
+        // They scroll on their own (the layer list and the chosen
+        // layer's settings each, the Paint tab as a whole). A scroll
+        // round them as well let a row wider than the panel push their
+        // own scroll bars past its edge, out of reach.
+        [false, false]
+    } else {
+        [true, true]
     }
 }
 
@@ -544,13 +588,17 @@ impl PanelViewer<'_> {
     /// History.
     fn uv_editor_menus(&mut self, ui: &mut Ui) {
         menu_line_with(ui, |ui| {
-            // The main UV menu, here too (issue #115).
-            let uv = ui
-                .add(egui::Button::new(tr(UV_EDITOR_UV_MENU)).frame_when_inactive(false))
-                .on_hover_text(tr(
-                    "Every UV command and setting, as in the UV menu at the top",
-                ));
-            *self.uv_menu_button = Some(uv);
+            // The main UV menu, here too (issue #115). (It is the first of the
+            // row, so it is always on the line, never in the list behind ».)
+            let wide = crate::overflow::menu_width(ui, tr(UV_EDITOR_UV_MENU));
+            if crate::overflow::has_room(ui, wide) {
+                let uv = ui
+                    .add(egui::Button::new(tr(UV_EDITOR_UV_MENU)).frame_when_inactive(false))
+                    .on_hover_text(tr(
+                        "Every UV command and setting, as in the UV menu at the top",
+                    ));
+                *self.uv_menu_button = Some(uv);
+            }
             crate::dialog::menu(ui, tr("Texture"), |ui| {
                 crate::uv_editor::texture_menu(ui, self.document);
             });
@@ -579,6 +627,10 @@ impl PanelViewer<'_> {
             } else {
                 tr(HISTORY_TITLE)
             };
+            let wide = crate::overflow::menu_width(ui, name);
+            if !crate::overflow::has_room(ui, wide) {
+                return;
+            }
             let button = egui::Button::selectable(open, name);
             if ui
                 .add(button)

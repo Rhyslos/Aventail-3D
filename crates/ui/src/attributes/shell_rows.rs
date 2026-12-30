@@ -3,7 +3,7 @@
 //! thickness, which way it grows, even thickness and the rims.
 
 use super::curve_rows::Rows;
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::text::tr;
 use crate::units::Units;
 use egui::Ui;
@@ -74,7 +74,7 @@ fn direction_row(ui: &mut Ui, options: &mut ShellOptions, rows: &mut Rows) {
     let current = options.direction;
     let response = egui::ComboBox::from_id_salt(ui.id().with("shell_direction"))
         .selected_text(direction_name(current))
-        .width(FIELD_WIDTH)
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for direction in ShellDirection::ALL {
                 if ui

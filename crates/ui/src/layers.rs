@@ -92,17 +92,49 @@ pub(crate) fn layer_targets(doc: &Document) -> Vec<ObjectId> {
 /// there are more that way.
 pub(crate) fn modifiers_palette(ui: &mut Ui, doc: &Document) -> Option<ModifierPick> {
     let mut pick = None;
+    // The arrows stand where there are more buttons, over none of them.
+    let full = ui.available_rect_before_wrap();
+    let known = ui.id().with("where there are more");
+    let (above, below): (bool, bool) = ui.data(|d| d.get_temp(known)).unwrap_or_default();
+    let strip = |there: bool| if there { MORE_STRIP } else { 0.0 };
+    let column = egui::Rect::from_min_max(
+        full.min + egui::vec2(0.0, strip(above)),
+        full.max - egui::vec2(0.0, strip(below)),
+    );
+    let mut inner = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt("the column")
+            .max_rect(column)
+            .layout(*ui.layout()),
+    );
     let shown = egui::ScrollArea::vertical()
         .id_salt("modifiers palette scroll")
         .auto_shrink([false, false])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-        .show(ui, |ui| palette_column(ui, doc, &mut pick));
-    let hidden_below = shown.content_size.y - shown.inner_rect.height() - shown.state.offset.y;
-    if shown.state.offset.y > 1.0 {
-        more_that_way(ui, shown.inner_rect, true);
+        .show(&mut inner, |ui| palette_column(ui, doc, &mut pick));
+    let mut state = shown.state;
+    let before = state.offset.y;
+    let end = (shown.content_size.y - shown.inner_rect.height()).max(0.0);
+    let page = (shown.inner_rect.height() - MORE_STRIP).max(MORE_STRIP);
+    if above && more_that_way(ui, full, true) {
+        state.offset.y = (before - page).max(0.0);
     }
-    if hidden_below > 1.0 {
-        more_that_way(ui, shown.inner_rect, false);
+    if below && more_that_way(ui, full, false) {
+        state.offset.y = (before + page).min(end);
+    }
+    if state.offset.y != before {
+        state.store(ui.ctx(), shown.id);
+        ui.ctx().request_repaint();
+    }
+    // (With the strip at the foot gone there is a strip's height more room, so
+    // it goes once that is enough.)
+    let now = (
+        before > 1.0,
+        end - before > if below { 1.0 + MORE_STRIP } else { 1.0 },
+    );
+    if now != (above, below) {
+        ui.data_mut(|d| d.insert_temp(known, now));
+        ui.ctx().request_discard("the modifiers column's arrows");
     }
     pick
 }
@@ -111,8 +143,9 @@ pub(crate) fn modifiers_palette(ui: &mut Ui, doc: &Document) -> Option<ModifierP
 const MORE_STRIP: f32 = 16.0;
 
 /// The strip at the column's top (`up`) or foot with an arrow: more buttons
-/// that way, by turning the wheel.
-fn more_that_way(ui: &Ui, column: egui::Rect, up: bool) {
+/// that way, by turning the wheel or with a click, which is what this
+/// returns.
+fn more_that_way(ui: &Ui, column: egui::Rect, up: bool) -> bool {
     let strip = if up {
         egui::Rect::from_min_max(
             column.min,
@@ -139,17 +172,17 @@ fn more_that_way(ui: &Ui, column: egui::Rect, up: bool) {
     );
     // Said to the mouse too, and to a screen reader.
     let label = if up {
-        tr("More buttons above: turn the mouse wheel here")
+        tr("More buttons above: click, or turn the mouse wheel here")
     } else {
-        tr("More buttons below: turn the mouse wheel here")
+        tr("More buttons below: click, or turn the mouse wheel here")
     };
     let response = ui.interact(
         strip,
         ui.id().with(("more buttons", up)),
-        egui::Sense::hover(),
+        egui::Sense::click(),
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label));
-    response.on_hover_text(label);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response.on_hover_text(label).clicked()
 }
 
 /// The modifiers palette's buttons, top to bottom.
@@ -693,7 +726,7 @@ impl LayersPanel {
         }
         response.context_menu(|ui| {
             ui.set_min_width(crate::dialog::MENU_WIDTH);
-            self.layer_entries(ui, doc, id, index, out);
+            crate::dialog::scrolls_when_low(ui, |ui| self.layer_entries(ui, doc, id, index, out));
         });
     }
 
@@ -888,7 +921,9 @@ impl LayersPanel {
             }
             response.context_menu(|ui| {
                 ui.set_min_width(crate::dialog::MENU_WIDTH);
-                edit_entries(ui, doc, id, entry, opened, out);
+                crate::dialog::scrolls_when_low(ui, |ui| {
+                    edit_entries(ui, doc, id, entry, opened, out);
+                });
             });
         }
     }

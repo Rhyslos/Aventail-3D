@@ -116,6 +116,21 @@ A screen reader has to be told what everybody else sees: a control's **name**, i
 
 A new panel, window, tool or page is opened in `crates/ui/src/workbench/access_tests/` (`places.rs`, or `second.rs`), so that the walk comes past it.
 
+## Bars that fit
+
+A larger interface leaves a bar less room. **Nothing may be cut off, covered or out of reach** at any interface size from 75 to 200%, down to a window of 480 x 300 points ([decision 0370](docs/decisions/0370-bars-that-fit.md)). A test walks through every layout at every size and fails with the place (`access_tests/fits.rs`); `every_place_fits` does so for every window and menu, by hand at the end of a phase.
+
+| What you make | How it fits |
+| --- | --- |
+| A button on a palette or a tool row | Give it its `overflow::Use` (how much it is used); it goes behind » by itself |
+| A new bar of buttons | `overflow::fitting` says which have room, `overflow::more` draws the » button and its list, `overflow::entry` a row in it |
+| A menu on a menu line | `dialog::menu`; anything else on such a line asks `overflow::has_room` first |
+| A bar of words over a canvas | `overflow::WordBar`: a second line when one is too short |
+| A row in a side panel | `ui.horizontal_wrapped`, `fitting::settings_grid` or `fitting::side_row`; a drop-down with `.truncate()` |
+| Something in a corner of the view | Ask `viewport::chrome::Room`, and have it in a menu too |
+| A window | `dialog::Dialog`: it scrolls by itself |
+| A new panel | Say in `layout::folded` whether it is a view; the others share a place in a small window |
+
 ## Documentation rule
 
 A change is not done until its documentation is.

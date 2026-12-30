@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Everything can be reached at every interface size** ([decision 0370](docs/decisions/0370-bars-that-fit.md)), from the accessibility review. At 200% on a laptop many buttons were cut off or lay under others; now, from 75 to 200% and in every window:
+  - **Buttons that have no room are behind a » at the bar's end,** as a list with their pictures and names: the tools along the top, the modes on the left, the painting and sculpting tools, menus and panel tabs. Those used least go first.
+  - **In a small window the panels share one place beside the view,** with tabs, so that the view and the panel in front are both large enough. In a very small one the view is a tab too. Your own arrangement is kept, and is back in a larger window.
+  - **Coordinates** take two or three lines instead of ending at the panel's edge, and so do the bars over the material canvases.
+  - **The brush bars** take a third of a small view at most; the button at their end brings the rest.
+  - **The Keys window** lists every key in a small window, with text as large as everywhere else. It used to shrink its text.
+  - **The Scripts panel** shows its list, its editor or its output, one at a time, where it is small.
 - **A front page you can take in at a glance** ([decision 0373](docs/decisions/0373-the-front-page.md)): the project's page on GitHub says what the app is, how to get it, where the manual is and what to do if you have a disability, with five pictures under it. What is done and what comes next has [a page of its own](docs/PROGRESS.md).
 - **Every control tells a screen reader what it is** ([decision 0369](docs/decisions/0369-every-control-says-what-it-is.md)), from the accessibility review:
   - **Its name, its number with the unit, and whether it is on, chosen or open.** Ninety-four fields had no name, among them every setting of the material boxes, and the brush's size, flow and hardness told no number.
@@ -106,6 +113,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **The Sculpt menu** is the last before Help, so that the other menus keep their places. In very low windows the menus are behind one button.
+- **The arrow at the foot of the modifiers column** can be clicked to go down a page.
 - **A right click on a palette's colour opens a menu,** with *Use this colour* and *Take it out of the palette*. It took the colour out at once, which a finger held on it a little long did too.
 - **The window about a new version waits for a quiet minute.** It could come up in the middle of a stroke or of typing.
 - **Save as and Export ask where at once,** also while paint is still being worked out. The window used to come up seconds later, wherever you were by then.

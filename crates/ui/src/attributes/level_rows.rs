@@ -6,13 +6,13 @@
 
 use super::curve_rows::Rows;
 use super::levels_panel::{LevelContext, level_header, level_name};
-use super::{AttributesPanel, label, label_width, stepper};
+use super::{AttributesPanel, label, stepper};
 use crate::focus::{self, Folds};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
 use crate::workbench::exporting::thousands;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use scene::{Command, DecimateOptions, Lods, Modifier};
 
 /// The name of the switch that edits a level made by hand.
@@ -42,70 +42,66 @@ impl AttributesPanel {
         let level = &mut lods.levels[k];
         // Every level has the same rows: a name that stands alone says which.
         let at = |name: &str| crate::trf!("{}, {}", name, level_name(k + 1));
-        egui::Grid::new(("level_settings", cx.id, k))
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                let from = tr("Shown from");
-                label(
-                    ui,
-                    from,
-                    tr(
-                        "How far from the camera a game starts showing this level instead of the \
+        super::SettingsTable(("level_settings", cx.id, k)).show(ui, |ui| {
+            let from = tr("Shown from");
+            label(
+                ui,
+                from,
+                tr(
+                    "How far from the camera a game starts showing this level instead of the \
                          one before. It goes into the exported file for the game to use",
-                    ),
-                );
-                rows.take(stepper::length(
-                    ui,
-                    &mut level.distance,
-                    (0.0, Lods::MAX_DISTANCE),
-                    cx.units,
-                    &at(from),
-                ));
-                ui.end_row();
-                let name = tr("Budget");
+                ),
+            );
+            rows.take(stepper::length(
+                ui,
+                &mut level.distance,
+                (0.0, Lods::MAX_DISTANCE),
+                cx.units,
+                &at(from),
+            ));
+            ui.end_row();
+            let name = tr("Budget");
+            label(
+                ui,
+                name,
+                tr(
+                    "The triangles you aim for at this level (0 for none). Its count turns \
+                         amber when it has more; nothing is changed to fit",
+                ),
+            );
+            rows.take(stepper::big_count(
+                ui,
+                &mut level.budget,
+                (0, Lods::MAX_BUDGET),
+                100,
+                &at(name),
+            ));
+            ui.end_row();
+            if hand.is_none() {
+                let reduce = tr("Reduce");
                 label(
                     ui,
-                    name,
+                    reduce,
                     tr(
-                        "The triangles you aim for at this level (0 for none). Its count turns \
-                         amber when it has more; nothing is changed to fit",
-                    ),
-                );
-                rows.take(stepper::big_count(
-                    ui,
-                    &mut level.budget,
-                    (0, Lods::MAX_BUDGET),
-                    100,
-                    &at(name),
-                ));
-                ui.end_row();
-                if hand.is_none() {
-                    let reduce = tr("Reduce");
-                    label(
-                        ui,
-                        reduce,
-                        tr(
-                            "Take triangles away automatically as a last step, keeping this share \
+                        "Take triangles away automatically as a last step, keeping this share \
                              of the level's own triangles (after its changes to the modifiers), \
                              with Decimate's work",
-                        ),
-                    );
-                    ui.horizontal(|ui| {
-                        rows.toggle(ui, &mut level.reduce, &at(reduce));
-                        if level.reduce {
-                            rows.take(stepper::percent(
-                                ui,
-                                &mut level.ratio,
-                                (DecimateOptions::MIN_RATIO, 1.0),
-                                &crate::trf!("{} reduced to", level_name(k + 1)),
-                            ));
-                        }
-                    });
-                    ui.end_row();
-                }
-            });
+                    ),
+                );
+                ui.horizontal_wrapped(|ui| {
+                    rows.toggle(ui, &mut level.reduce, &at(reduce));
+                    if level.reduce {
+                        rows.take(stepper::percent(
+                            ui,
+                            &mut level.ratio,
+                            (DecimateOptions::MIN_RATIO, 1.0),
+                            &crate::trf!("{} reduced to", level_name(k + 1)),
+                        ));
+                    }
+                });
+                ui.end_row();
+            }
+        });
         match hand {
             None => {
                 self.modifier_changes(ui, cx, lods, rows);
@@ -154,7 +150,7 @@ impl AttributesPanel {
         for (m, here) in modifiers.iter().zip(at_level) {
             ui.push_id(("level_modifier", m.id.0), |ui| {
                 let changed = level.override_for(m.id).is_some();
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let mut on = here.on;
                     let name = crate::trf!("{} at {}", m.kind.name(), level_name(cx.k + 1));
                     let switch = ui.checkbox(&mut on, m.kind.name());
@@ -194,10 +190,7 @@ impl AttributesPanel {
                         .show_told(ui, |ui| {
                             let mut kind = here.kind.clone();
                             let mut edited = Rows::default();
-                            egui::Grid::new(("level_modifier_grid", cx.id, cx.k, m.id.0))
-                                .num_columns(2)
-                                .min_col_width(label_width(ui))
-                                .spacing(vec2(12.0, 6.0))
+                            super::SettingsTable(("level_modifier_grid", cx.id, cx.k, m.id.0))
                                 .show(ui, |ui| {
                                     super::modifier_rows::level_kind_rows(
                                         ui,
@@ -250,7 +243,7 @@ fn triangles_label(ui: &mut Ui, triangles: Option<usize>, budget: u32) {
 fn hand_rows(ui: &mut Ui, cx: &LevelContext, shape: scene::ObjectId, out: &mut Vec<DocRequest>) {
     let scene = cx.doc.scene();
     let editing = cx.doc.is_selected(shape);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let edit = ui
             .add(egui::Button::selectable(editing, tr(EDIT_LEVEL)))
             .on_hover_text(tr(

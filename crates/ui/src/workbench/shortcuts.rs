@@ -43,9 +43,13 @@ const DETAILS_KEYS: f32 = 7.5;
 /// The key width at which the window's text is its normal size: bigger
 /// keys scale the text with them.
 const NORMAL_KEY: f32 = 38.0;
-/// The smallest and largest key width, in points. Below the smallest, the
-/// window scrolls.
-const KEY_RANGE: (f32, f32) = (24.0, 110.0);
+/// The largest a key is drawn, in points.
+const LARGEST_KEY: f32 = 110.0;
+/// The smallest. In a window with no room for a keyboard of these, every key
+/// is listed instead, at the text's full size: the text used to get smaller
+/// with the keys, so that a larger interface hardly made it larger (F-306).
+/// The keyboard can be asked for, and scrolls then.
+const LEAST_KEY: f32 = 33.0;
 /// How tall everything is, in key widths, at the text scale that goes
 /// with them: the search and chips (about 2), the keyboard (6.25), and
 /// the mouse actions (about 7).
@@ -184,6 +188,8 @@ pub(crate) struct ShortcutViewer {
     pub(crate) pinned: Option<KeyId>,
     /// The situations switched off with their chips.
     pub(crate) hidden: BTreeSet<Situation>,
+    /// Whether the drawn keyboard was asked for in a window too small for it.
+    pub(crate) keyboard_all_the_same: bool,
 }
 
 fn is_mac(ctx: &Context) -> bool {
@@ -1054,6 +1060,10 @@ struct CapState {
 impl Workbench {
     /// The menu bar's Keys button: opens or closes the window.
     pub(super) fn keys_button(&mut self, ui: &mut Ui) {
+        let wide = crate::overflow::menu_width(ui, tr(KEYS_BUTTON));
+        if !crate::overflow::has_room(ui, wide) {
+            return;
+        }
         let response = ui
             .add(egui::Button::selectable(
                 self.shortcuts.open,
@@ -1102,6 +1112,8 @@ impl Workbench {
         let screen = ctx.content_rect();
         let height = screen.height() * SCREEN_SHARE;
         let width = (screen.width() * SCREEN_SHARE).min(height * WIDEST);
+        // (Its frame and title take their part of a small one.)
+        let most = screen.size() - egui::vec2(20.0, 50.0);
         egui::Window::new(tr(VIEWER_TITLE))
             // Its own id, so a size remembered from before it grew is
             // forgotten.
@@ -1110,37 +1122,29 @@ impl Workbench {
             .collapsible(false)
             .resizable(true)
             .default_size([width, height])
+            .max_size(most.max(egui::vec2(120.0, 80.0)))
             // In the middle, clear of the menu bar.
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(screen.center())
             .show(ctx, |ui| {
                 focus::keep(ui, Kind::Window);
-                let unit = key_width(ui.available_size());
-                scale_text(ui, unit / NORMAL_KEY);
-                header(ui, viewer, &mut layout);
+                let room = key_width(ui.available_size());
+                let small = room < LEAST_KEY;
+                // (Text is never smaller than elsewhere in the app.)
+                let unit = if small { NORMAL_KEY } else { room };
+                scale_text(ui, (unit / NORMAL_KEY).max(1.0));
+                header(ui, viewer, &mut layout, small);
                 ui.separator();
-                egui::ScrollArea::vertical()
+                let caps = keyboard::caps(layout);
+                let listed = small && !viewer.keyboard_all_the_same;
+                egui::ScrollArea::new([small && !listed, true])
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        let caps = keyboard::caps(layout);
-                        ui.horizontal_top(|ui| {
-                            let hovered = draw_keyboard(ui, viewer, &caps, &bindings, unit);
-                            // A line between the keyboard and the jobs, as tall as
-                            // the keyboard.
-                            let (line, _) = ui.allocate_exact_size(
-                                egui::vec2((unit * 0.6).round(), keyboard::SIZE.1 * unit),
-                                egui::Sense::hover(),
-                            );
-                            ui.painter().vline(
-                                line.center().x.round(),
-                                line.y_range(),
-                                ui.visuals().widgets.noninteractive.bg_stroke,
-                            );
-                            ui.vertical(|ui| {
-                                ui.set_width(unit * DETAILS_KEYS);
-                                details(ui, viewer, &caps, &bindings, hovered.or(viewer.pinned));
-                            });
-                        });
+                        if listed {
+                            every_key(ui, viewer, &bindings);
+                        } else {
+                            keyboard_and_jobs(ui, viewer, &caps, &bindings, unit);
+                        }
                         ui.add_space((unit * 0.3).round());
                         mouse_section(ui, viewer, select_keys);
                         focus::show_focused(ui);
@@ -1153,12 +1157,65 @@ impl Workbench {
     }
 }
 
+/// The drawn keyboard, and beside it what the key pointed at does.
+fn keyboard_and_jobs(
+    ui: &mut Ui,
+    viewer: &mut ShortcutViewer,
+    caps: &[Cap],
+    bindings: &[Binding],
+    unit: f32,
+) {
+    ui.horizontal_top(|ui| {
+        let hovered = draw_keyboard(ui, viewer, caps, bindings, unit);
+        // A line between the keyboard and the jobs, as tall as
+        // the keyboard.
+        let (line, _) = ui.allocate_exact_size(
+            egui::vec2((unit * 0.6).round(), keyboard::SIZE.1 * unit),
+            egui::Sense::hover(),
+        );
+        ui.painter().vline(
+            line.center().x.round(),
+            line.y_range(),
+            ui.visuals().widgets.noninteractive.bg_stroke,
+        );
+        ui.vertical(|ui| {
+            ui.set_width(unit * DETAILS_KEYS);
+            details(ui, viewer, caps, bindings, hovered.or(viewer.pinned));
+        });
+    });
+}
+
+/// Every key used, in a list, narrowed by the search and the chips.
+fn every_key(ui: &mut Ui, viewer: &ShortcutViewer, bindings: &[Binding]) {
+    let ctx = ui.ctx().clone();
+    let mut any = false;
+    for situation in Situation::ALL {
+        let mut here = visible(bindings, viewer)
+            .filter(|b| b.situation == situation)
+            .filter(|b| matches(&search_text(b, &ctx), &viewer.filter))
+            .peekable();
+        if here.peek().is_none() {
+            continue;
+        }
+        any = true;
+        let heading = ui.label(egui::RichText::new(situation.name()).strong());
+        focus::heading(&heading, 2);
+        for b in here {
+            job_row(ui, b);
+        }
+        ui.add_space(8.0);
+    }
+    if !any {
+        ui.label(egui::RichText::new(tr("No keys match.")).color(theme::TEXT_WEAK));
+    }
+}
+
 /// The width of a drawn key that fills `size` (the window's inside):
 /// the keyboard and the side panel across, everything down.
 fn key_width(size: egui::Vec2) -> f32 {
     let across = size.x / (keyboard::SIZE.0 + DETAILS_KEYS + 1.0);
     let down = size.y / HEIGHT_KEYS;
-    across.min(down).clamp(KEY_RANGE.0, KEY_RANGE.1).floor()
+    across.min(down).min(LARGEST_KEY).floor()
 }
 
 /// Makes the window's text and spacing `scale` times their normal size,
@@ -1180,8 +1237,13 @@ fn scale_text(ui: &mut Ui, scale: f32) {
     spacing.text_edit_width = (spacing.text_edit_width * scale).round();
 }
 
-/// The search, the keyboard picker and the situation chips.
-fn header(ui: &mut Ui, viewer: &mut ShortcutViewer, layout: &mut KeyboardLayout) {
+/// What shows in a `small` window: the keys as a list, or on a keyboard.
+pub(crate) const AS_A_LIST: &str = crate::text!("As a list");
+pub(crate) const DRAWN: &str = crate::text!("On a keyboard");
+
+/// The search, the keyboard picker and the situation chips; in a `small`
+/// window the choice between the list and the drawn keyboard too.
+fn header(ui: &mut Ui, viewer: &mut ShortcutViewer, layout: &mut KeyboardLayout, small: bool) {
     ui.horizontal_wrapped(|ui| {
         let filter = ui.add(
             egui::TextEdit::singleline(&mut viewer.filter)
@@ -1202,6 +1264,14 @@ fn header(ui: &mut Ui, viewer: &mut ShortcutViewer, layout: &mut KeyboardLayout)
                 "Which keyboard to draw. Letters follow what is printed on your keys; \
                  the number row is always 1 to 0.",
             ));
+        if small {
+            let shown = &mut viewer.keyboard_all_the_same;
+            for (drawn, name) in [(false, tr(AS_A_LIST)), (true, tr(DRAWN))] {
+                if ui.selectable_label(*shown == drawn, name).clicked() {
+                    *shown = drawn;
+                }
+            }
+        }
     });
     // The situations, each a chip with its colour: click one to hide or
     // show its keys.
@@ -1566,8 +1636,9 @@ mod tests {
 
     #[test]
     fn keys_fill_the_window_within_limits() {
-        // A small window: the smallest keys, and the window scrolls.
-        assert_eq!(key_width(egui::vec2(400.0, 300.0)), KEY_RANGE.0);
+        // A small window: too narrow for a keyboard, so the keys are listed.
+        assert!(key_width(egui::vec2(400.0, 300.0)) < LEAST_KEY);
+        assert!(key_width(egui::vec2(840.0, 520.0)) < LEAST_KEY);
         // A wide, short window: its height decides.
         let wide = key_width(egui::vec2(3000.0, 1000.0));
         assert_eq!(wide, (1000.0 / HEIGHT_KEYS).floor());
@@ -1578,7 +1649,7 @@ mod tests {
             (1000.0 / (keyboard::SIZE.0 + DETAILS_KEYS + 1.0)).floor()
         );
         // Never bigger than the largest.
-        assert_eq!(key_width(egui::vec2(9000.0, 9000.0)), KEY_RANGE.1);
+        assert_eq!(key_width(egui::vec2(9000.0, 9000.0)), LARGEST_KEY);
     }
 
     #[test]

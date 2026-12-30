@@ -224,6 +224,8 @@ pub(crate) struct ShapeCanvas {
     /// Sides of a polygon, points of a star, in the list.
     pub(crate) sides: u32,
     pub(crate) note: Option<ShapeNote>,
+    /// Whether the pieces show beside the drawing in a small panel too.
+    pub(crate) pieces_shown: bool,
     /// The undo merge key of a colour being picked for the selected
     /// pieces (one step while its picker is open).
     pub(crate) colour_key: Option<u64>,
@@ -256,6 +258,7 @@ impl ShapeCanvas {
             list: None,
             sides: 6,
             note: None,
+            pieces_shown: false,
             colour_key: None,
             rect: None,
             area: None,

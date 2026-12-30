@@ -62,6 +62,11 @@ impl Said {
 }
 
 impl ScriptsPanel {
+    /// Has what scripts said told where the output isn't drawn.
+    pub(super) fn tell_output(&mut self, ui: &Ui) {
+        self.said.tell(ui);
+    }
+
     /// Draws the output.
     pub(crate) fn show_output(&mut self, ui: &mut Ui) {
         self.said.tell(ui);

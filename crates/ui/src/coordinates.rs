@@ -124,8 +124,69 @@ const LETTER_WIDTH: f32 = 12.0;
 /// Room kept for the word "World" at the right.
 const WORLD_WIDTH: f32 = 48.0;
 
+/// The gap between two groups, and between the things in one.
+const GROUP_GAP: f32 = 16.0;
+const FIELD_GAP: f32 = 4.0;
+/// A group without its fields and its name: three letters, and a gap after
+/// each thing.
+const GROUP_REST: f32 = 3.0 * LETTER_WIDTH + 7.0 * FIELD_GAP + GROUP_GAP;
+
+/// How the groups lie in a panel this wide.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Lines {
+    /// How many groups stand on one line.
+    across: usize,
+    /// Whether a group's name stands on a line of its own, over its fields.
+    named_above: bool,
+    field_width: f32,
+}
+
+impl Lines {
+    /// Position, Size and Rotation on one line when there is room for them
+    /// (decision 0126); otherwise on two or three, so that none is out of
+    /// reach (decision 0370).
+    fn of(width: f32) -> Self {
+        let group = GROUP_NAME_WIDTH + GROUP_REST;
+        let least = |across: usize| across as f32 * (group + 3.0 * MIN_FIELD_WIDTH);
+        let one_line = least(3) + WORLD_WIDTH + 16.0;
+        let (across, beside) = match width {
+            w if w >= one_line => (3, WORLD_WIDTH + 16.0),
+            w if w >= least(2) => (2, 0.0),
+            _ => (1, 0.0),
+        };
+        let named_above = width < least(1);
+        let names = if named_above { 0.0 } else { GROUP_NAME_WIDTH };
+        // (The last thing on a line needs no gap after it.)
+        let fixed = across as f32 * (names + GROUP_REST) + beside
+            - if named_above {
+                GROUP_GAP + FIELD_GAP
+            } else {
+                0.0
+            };
+        let field_width =
+            ((width - fixed) / (3 * across) as f32).clamp(MIN_FIELD_WIDTH, MAX_FIELD_WIDTH);
+        Self {
+            across,
+            named_above,
+            field_width,
+        }
+    }
+
+    /// How many lines there are.
+    fn count(self) -> usize {
+        3_usize.div_ceil(self.across) * if self.named_above { 2 } else { 1 }
+    }
+}
+
+/// How much taller the panel is than with one line, when what is in it is
+/// `width` wide.
+pub(crate) fn more_height(width: f32) -> f32 {
+    (Lines::of(width).count() - 1) as f32 * (FIELD_HEIGHT + FIELD_GAP)
+}
+
 /// Draws the panel: one slim line (decision 0126), Position, Size and
-/// Rotation side by side, each with its X, Y and Z fields in a row.
+/// Rotation side by side, each with its X, Y and Z fields in a row; on two
+/// or three lines in a narrow panel (decision 0370).
 pub(crate) fn show(ui: &mut Ui, units: Units, view: &CoordinatesView) -> Interaction {
     let mut out = Interaction::default();
     // Each row: its letter, colour, and which value it shows.
@@ -147,38 +208,22 @@ pub(crate) fn show(ui: &mut Ui, units: Units, view: &CoordinatesView) -> Interac
         (tr("Size"), position, view.size, Field::Size),
         (tr("Rotation"), rotation, view.rotation, Field::Rotation),
     ];
-    const GROUP_GAP: f32 = 16.0;
-    const FIELD_GAP: f32 = 4.0;
-    // The fields share what's left once the names, letters and gaps have
-    // their room.
-    // Between every two things on the line there's a gap: per group its
-    // name, three letters and three fields (seven gaps with the one after),
-    // then the room between groups; and "World" at the end.
-    let fixed = 3.0 * (GROUP_NAME_WIDTH + 3.0 * LETTER_WIDTH + 7.0 * FIELD_GAP + GROUP_GAP)
-        + WORLD_WIDTH
-        + 16.0;
-    let field_width =
-        ((ui.available_width() - fixed) / 9.0).clamp(MIN_FIELD_WIDTH, MAX_FIELD_WIDTH);
-    // In a narrow panel the line slides sideways, with the wheel too, so
-    // the last fields are never out of reach.
-    ui.style_mut().always_scroll_the_only_direction = true;
-    let line = egui::ScrollArea::horizontal().id_salt("coordinates_line");
-    line.show(ui, |ui| {
+    let lines = Lines::of(ui.available_width());
+    let field_width = lines.field_width;
+    ui.spacing_mut().item_spacing = egui::vec2(FIELD_GAP, FIELD_GAP);
+    let last = 3_usize.div_ceil(lines.across) - 1;
+    for (at, on_line) in groups.chunks(lines.across).enumerate() {
+        if lines.named_above {
+            for (title, ..) in on_line {
+                group_name(ui, title);
+            }
+        }
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = FIELD_GAP;
-            for (title, axes, values, field_of) in groups {
-                let (name, _) = ui.allocate_exact_size(
-                    egui::vec2(GROUP_NAME_WIDTH, FIELD_HEIGHT),
-                    Sense::hover(),
-                );
-                ui.painter().text(
-                    name.left_center(),
-                    Align2::LEFT_CENTER,
-                    title,
-                    FontId::proportional(12.0),
-                    theme::TEXT_WEAK,
-                );
-                for (axis, color, index) in axes {
+            for (title, axes, values, field_of) in on_line {
+                if !lines.named_above {
+                    group_name(ui, title);
+                }
+                for (axis, color, index) in *axes {
                     let (letter, _) = ui.allocate_exact_size(
                         egui::vec2(LETTER_WIDTH, FIELD_HEIGHT),
                         Sense::hover(),
@@ -195,16 +240,33 @@ pub(crate) fn show(ui: &mut Ui, units: Units, view: &CoordinatesView) -> Interac
                     let value = values.map(|v| v[index]);
                     field_widget(ui, &label, field, value, units, field_width, &mut out);
                 }
-                ui.add_space(GROUP_GAP);
+                if !lines.named_above {
+                    ui.add_space(GROUP_GAP);
+                }
             }
-            ui.label(RichText::new(tr("World")).color(theme::TEXT_WEAK))
-                .on_hover_text(tr(
-                    "Positions are in the world. Type a value and press Enter, or drag \
+            if lines.across == 3 || (at == last && ui.available_width() >= WORLD_WIDTH) {
+                ui.label(RichText::new(tr("World")).color(theme::TEXT_WEAK))
+                    .on_hover_text(tr(
+                        "Positions are in the world. Type a value and press Enter, or drag \
                  the number sideways. Each change is one undo step.",
-                ));
+                    ));
+            }
         });
-    });
+    }
     out
+}
+
+/// The name of a group of fields.
+fn group_name(ui: &mut Ui, title: &str) {
+    let size = egui::vec2(GROUP_NAME_WIDTH, FIELD_HEIGHT);
+    let (name, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter().text(
+        name.left_center(),
+        Align2::LEFT_CENTER,
+        title,
+        FontId::proportional(12.0),
+        theme::TEXT_WEAK,
+    );
 }
 
 /// One value field: a number to drag or type, or a dash when there is
@@ -289,6 +351,37 @@ mod tests {
     use crate::drawing::DrawingCache;
     use crate::palette::Mode;
     use scene::{Command, ObjectKind, PrimitiveKind, Transform};
+
+    #[test]
+    fn the_fields_take_as_many_lines_as_they_need_and_never_more_room_than_there_is() {
+        // (F-301: the last ones were beside the panel, with no sign of it.)
+        let mut before = usize::MAX;
+        for width in 192..1400 {
+            let width = width as f32;
+            let lines = Lines::of(width);
+            let names = if lines.named_above {
+                0.0
+            } else {
+                GROUP_NAME_WIDTH
+            };
+            let fields = 3.0 * (LETTER_WIDTH + FIELD_GAP + lines.field_width + FIELD_GAP);
+            let group = names
+                + if lines.named_above {
+                    0.0
+                } else {
+                    FIELD_GAP + GROUP_GAP
+                };
+            let world = if lines.across == 3 { WORLD_WIDTH } else { 0.0 };
+            let long = lines.across as f32 * (group + fields) + world - FIELD_GAP;
+            assert!(long <= width + 0.5, "{width}: {lines:?} is {long} long");
+            assert!(lines.count() <= before, "{width}: more lines in more room");
+            before = lines.count();
+        }
+        // The panel of an ordinary window has one line, as it always had.
+        assert_eq!(before, 1);
+        assert_eq!(Lines::of(960.0).count(), 1);
+        assert_eq!(more_height(960.0), 0.0);
+    }
 
     #[test]
     fn one_object_shows_its_place_size_and_turn() {

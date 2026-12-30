@@ -8,6 +8,7 @@
 use crate::commands::CommandId;
 use crate::focus::{self, WhyNot, WithKeys};
 use crate::icons::{self, Icon};
+use crate::overflow::{self, Use};
 use crate::selecting::SelectTool;
 use crate::text::tr;
 use crate::theme::{self, tint};
@@ -472,14 +473,21 @@ fn select_tool_menu(ui: &mut Ui, current: SelectTool, in_use: bool) -> Option<Se
     // A menu like the app's others (the viewport's Shaded menu, say):
     // the tool in use highlighted, not a typed-in tick.
     egui::Popup::menu(&response).gap(4.0).show_with_keys(|ui| {
-        for tool in SelectTool::ALL {
-            let button = egui::Button::selectable(in_use && tool == current, tool.name());
-            if ui.add(button).on_hover_text(tool.description()).clicked() {
-                picked = Some(tool);
-                ui.close();
-            }
-        }
+        picked = select_tools(ui, current, in_use);
     });
+    picked
+}
+
+/// The select tools, the one in use highlighted. Returns the one picked.
+fn select_tools(ui: &mut Ui, current: SelectTool, in_use: bool) -> Option<SelectTool> {
+    let mut picked = None;
+    for tool in SelectTool::ALL {
+        let button = egui::Button::selectable(in_use && tool == current, tool.name());
+        if ui.add(button).on_hover_text(tool.description()).clicked() {
+            picked = Some(tool);
+            ui.close();
+        }
+    }
     picked
 }
 
@@ -567,9 +575,90 @@ pub fn select_tool_icon(tool: SelectTool) -> Icon {
     }
 }
 
+/// One thing on the command palette.
+enum PaletteItem {
+    Command(Planned),
+    /// An axis lock (0 X, 1 Y, 2 Z).
+    Lock(usize),
+    /// World or object axes.
+    Axes,
+    /// One of the person's own (decision 0305), by its place.
+    Script(usize),
+    /// Command search, at the right end.
+    Search,
+}
+
+/// The space between two buttons, a divider with it, and the arrow of a
+/// button that has a menu.
+const GAP: f32 = 2.0;
+const DIVIDER: f32 = 9.0;
+const ARROW: f32 = 14.0;
+
+impl PaletteItem {
+    /// How much it is used: what goes behind » last when the palette is too
+    /// long for the window (decision 0370).
+    fn used(&self, state: &PaletteState) -> Use {
+        match self {
+            Self::Search => Use::Always,
+            Self::Lock(axis) if state.locked[*axis] => Use::Often,
+            Self::Lock(_) | Self::Axes | Self::Script(_) => Use::Sometimes,
+            Self::Command(command) => match command.command {
+                Some(PaletteCommand::Tool(tool)) if tool == state.tool => Use::Always,
+                Some(PaletteCommand::NextSelectTool) if state.tool == Tool::Select => Use::Always,
+                Some(PaletteCommand::Tool(Tool::All)) => Use::Sometimes,
+                Some(
+                    PaletteCommand::Undo
+                    | PaletteCommand::Redo
+                    | PaletteCommand::NextSelectTool
+                    | PaletteCommand::Tool(_)
+                    | PaletteCommand::ToggleSnapping
+                    | PaletteCommand::ToggleSymmetry,
+                ) => Use::Often,
+                Some(PaletteCommand::CreateShape(PrimitiveKind::Cube)) => Use::Sometimes,
+                _ => Use::Seldom,
+            },
+        }
+    }
+
+    /// How long it is on the palette, its gap included.
+    fn long(&self) -> f32 {
+        let arrow = matches!(
+            self,
+            Self::Command(Planned {
+                command: Some(PaletteCommand::NextSelectTool | PaletteCommand::ToggleSymmetry),
+                ..
+            })
+        );
+        BUTTON_SIZE + GAP + if arrow { ARROW + GAP } else { 0.0 }
+    }
+}
+
+/// Everything on the palette in its order, each with the section it is in:
+/// a divider stands between two sections.
+fn palette_items(scripts: usize) -> Vec<(usize, PaletteItem)> {
+    let mut items = Vec::new();
+    for (index, group) in command_groups().into_iter().enumerate() {
+        // The axis locks sit with the transform tools.
+        let section = if index < 2 { index } else { index + 1 };
+        items.extend(
+            group
+                .into_iter()
+                .map(|c| (section, PaletteItem::Command(c))),
+        );
+        if index == 1 {
+            items.extend((0..3).map(|axis| (2, PaletteItem::Lock(axis))));
+            items.push((2, PaletteItem::Axes));
+        }
+    }
+    items.extend((0..scripts).map(|i| (5, PaletteItem::Script(i))));
+    items.push((6, PaletteItem::Search));
+    items
+}
+
 /// The command palette along the top of the window, with the Symmetry
 /// menu beside its switch (changing `symmetry`). Returns the command
-/// clicked this frame, if any.
+/// clicked this frame, if any. What has no room is in the list behind its »
+/// button (decision 0370).
 pub fn command_palette(
     ui: &mut Ui,
     state: &PaletteState,
@@ -578,189 +667,296 @@ pub fn command_palette(
 ) -> Option<PaletteCommand> {
     let mut clicked = None;
     ui.horizontal_centered(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        for (index, group) in command_groups().iter().enumerate() {
-            if index > 0 {
+        ui.spacing_mut().item_spacing.x = GAP;
+        let items = palette_items(state.scripts.len());
+        let dividers = items
+            .windows(2)
+            .filter(|two| two[0].0 != two[1].0 && two[1].0 < 6)
+            .count() as f32;
+        let long: Vec<(f32, Use)> = items
+            .iter()
+            .map(|(_, item)| (item.long(), item.used(state)))
+            .collect();
+        let room = ui.available_width() + GAP - dividers * (DIVIDER + GAP);
+        let shown = overflow::fitting(&long, room, BUTTON_SIZE + GAP);
+        let mut before = None;
+        for ((section, item), _) in items.iter().zip(&shown).filter(|(_, shown)| **shown) {
+            if matches!(item, PaletteItem::Search) {
+                continue;
+            }
+            if before.is_some_and(|b| b != *section) {
                 divider(ui, true);
             }
-            for command in group {
-                let Some(action) = command.command else {
-                    icon_button(
-                        ui,
-                        command.icon,
-                        command.label,
-                        command.arrives,
-                        ButtonState::Unavailable,
-                    );
-                    continue;
-                };
-                let mut icon = command.icon;
-                let mut label = command.label;
-                let mut active = false;
-                let (available, note) = match action {
-                    PaletteCommand::NextSelectTool => {
-                        let tool = state.select_tool;
-                        icon = select_tool_icon(tool);
-                        label = tool.name();
-                        active = state.tool == Tool::Select;
-                        (
-                            true,
-                            crate::trf!("{}: {}.\nClick or press Q for {}.", tool.name(), tool.description(), tool.next().name().to_lowercase()),
-                        )
-                    }
-                    PaletteCommand::Undo => match &state.undo {
-                        Some(what) => (true, crate::trf!("Undo: {}", what)),
-                        None => (false, tr("Nothing to undo").to_string()),
-                    },
-                    PaletteCommand::Redo => match &state.redo {
-                        Some(what) => (true, crate::trf!("Redo: {}", what)),
-                        None => (false, tr("Nothing to redo").to_string()),
-                    },
-                    PaletteCommand::CreateGroup | PaletteCommand::CreateShape(_) => {
-                        (true, command.arrives.to_string())
-                    }
-                    PaletteCommand::Tool(tool) => {
-                        active = state.tool == tool;
-                        let keys = command
-                            .listed
-                            .and_then(|id| id.info().shortcut)
-                            .map(|keys| format!(" ({})", ui.ctx().format_shortcut(&keys)))
-                            .unwrap_or_default();
-                        (true, format!("{}{keys}", command.arrives))
-                    }
-                    PaletteCommand::ToggleSnapping => {
-                        active = state.snapping;
-                        (true, command.arrives.to_string())
-                    }
-                    PaletteCommand::ToggleTextureLock => {
-                        active = state.texture_lock;
-                        (true, command.arrives.to_string())
-                    }
-                    PaletteCommand::ToggleSymmetry => {
-                        active = state.symmetry;
-                        (true, command.arrives.to_string())
-                    }
-                    PaletteCommand::Lock(_)
-                    | PaletteCommand::ToggleAxes
-                    | PaletteCommand::ToggleEditPivot
-                    | PaletteCommand::ApplyMirror
-                    | PaletteCommand::SetSelectTool(_)
-                    | PaletteCommand::Search
-                    | PaletteCommand::Script(_)
-                    | PaletteCommand::Unpin(_) => (true, command.arrives.to_string()),
-                };
-                let one_of_several = matches!(
-                    action,
-                    PaletteCommand::NextSelectTool
-                        | PaletteCommand::Tool(_)
-                        | PaletteCommand::ToggleSnapping
-                        | PaletteCommand::ToggleTextureLock
-                        | PaletteCommand::ToggleSymmetry
-                );
-                let button_state = if active {
-                    ButtonState::Active
-                } else if available && one_of_several {
-                    ButtonState::Off
-                } else if available {
-                    ButtonState::Normal
-                } else {
-                    ButtonState::Unavailable
-                };
-                if tinted_button(ui, icon, icon_tint(icon), label, &note, button_state).clicked() {
-                    clicked = Some(action);
-                }
-                if matches!(action, PaletteCommand::NextSelectTool)
-                    && let Some(tool) =
-                        select_tool_menu(ui, state.select_tool, state.tool == Tool::Select)
-                {
-                    clicked = Some(PaletteCommand::SetSelectTool(tool));
-                }
-                if matches!(action, PaletteCommand::ToggleSymmetry) {
-                    match symmetry_menu(ui, symmetry, state.symmetry, units) {
-                        SymmetryClick::Toggle => clicked = Some(PaletteCommand::ToggleSymmetry),
-                        SymmetryClick::Apply => clicked = Some(PaletteCommand::ApplyMirror),
-                        SymmetryClick::Nothing => {}
-                    }
-                }
-            }
-            if index == 1 {
-                // The axis locks sit with the transform tools.
-                divider(ui, true);
-                for (index, (axis, color)) in [
-                    ("X", tint::AXIS_X),
-                    ("Y", tint::AXIS_Y),
-                    ("Z", tint::AXIS_Z),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    if axis_lock(ui, axis, color, state.locked[index]).clicked() {
-                        clicked = Some(PaletteCommand::Lock(index));
-                    }
-                }
-                let (axes_state, axes_note) = match state.axes {
-                    Axes::World => (
-                        ButtonState::Normal,
-                        tr("Now: the gizmo follows the world's axes.\nClick or press L for the object's own axes."),
-                    ),
-                    Axes::Object => (
-                        ButtonState::Active,
-                        tr("Now: the gizmo follows the object's own axes.\nClick or press L for the world's axes."),
-                    ),
-                };
-                let axes = icon_button(ui, Icon::World, tr(AXES_LABEL), axes_note, axes_state);
-                // (No switch that is on or off: which of the two it is.)
-                focus::tell_which(
-                    &axes,
-                    match state.axes {
-                        Axes::World => tr("the world's axes"),
-                        Axes::Object => tr("the object's own axes"),
-                    },
-                );
-                if axes.clicked() {
-                    clicked = Some(PaletteCommand::ToggleAxes);
-                }
-            }
+            before = Some(*section);
+            clicked = clicked.or(palette_item(ui, item, state, symmetry, units, false));
         }
-        if let Some(script) = script_buttons(ui, &state.scripts) {
-            clicked = Some(script);
+        if shown.contains(&false) {
+            let size = Vec2::splat(BUTTON_SIZE);
+            let picked = overflow::more(ui, size, tr(overflow::MORE_LABEL), |ui| {
+                let mut picked = None;
+                let mut before = None;
+                for ((section, item), _) in items.iter().zip(&shown).filter(|(_, shown)| !**shown) {
+                    if before.is_some_and(|b| b != *section) {
+                        ui.separator();
+                    }
+                    before = Some(*section);
+                    picked = picked.or(palette_item(ui, item, state, symmetry, units, true));
+                }
+                picked
+            });
+            clicked = clicked.or(picked.flatten());
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if icon_button(
-                ui,
-                Icon::Search,
-                tr(SEARCH_LABEL),
-                tr("Find any command by typing part of its name (Space)"),
-                ButtonState::Normal,
-            )
-            .clicked()
-            {
-                clicked = Some(PaletteCommand::Search);
-            }
+            let search = palette_item(ui, &PaletteItem::Search, state, symmetry, units, false);
+            clicked = clicked.or(search);
         });
     });
     clicked
 }
 
-/// The script commands put on the palette, after its own groups
-/// (decision 0305): a click runs one, a right click offers to take it
-/// off.
-fn script_buttons(ui: &mut Ui, scripts: &[PaletteScript]) -> Option<PaletteCommand> {
-    let mut clicked = None;
-    if scripts.is_empty() {
-        return None;
-    }
-    divider(ui, true);
-    for (index, script) in scripts.iter().enumerate() {
-        let state = if script.ready {
-            ButtonState::Normal
-        } else {
-            ButtonState::Unavailable
-        };
-        let response = icon_button(ui, Icon::Script, &script.name, &script.help, state);
-        if response.clicked() && script.ready {
-            clicked = Some(PaletteCommand::Script(index));
+/// Draws one thing of the palette: a button on it, or an entry of the list
+/// behind » (`listed`). Returns the command clicked, if any.
+fn palette_item(
+    ui: &mut Ui,
+    item: &PaletteItem,
+    state: &PaletteState,
+    symmetry: &mut crate::Symmetry,
+    units: crate::units::Units,
+    listed: bool,
+) -> Option<PaletteCommand> {
+    match item {
+        PaletteItem::Command(command) => {
+            palette_button(ui, command, state, symmetry, units, listed)
         }
+        PaletteItem::Lock(index) => {
+            let (axis, color) = [
+                ("X", tint::AXIS_X),
+                ("Y", tint::AXIS_Y),
+                ("Z", tint::AXIS_Z),
+            ][*index];
+            axis_lock(ui, axis, color, state.locked[*index], listed)
+                .clicked()
+                .then_some(PaletteCommand::Lock(*index))
+        }
+        PaletteItem::Axes => {
+            let (axes_state, axes_note) = match state.axes {
+                Axes::World => (
+                    ButtonState::Normal,
+                    tr(
+                        "Now: the gizmo follows the world's axes.\nClick or press L for the object's own axes.",
+                    ),
+                ),
+                Axes::Object => (
+                    ButtonState::Active,
+                    tr(
+                        "Now: the gizmo follows the object's own axes.\nClick or press L for the world's axes.",
+                    ),
+                ),
+            };
+            let look = (Icon::World, icon_tint(Icon::World));
+            let axes = button_or_entry(ui, look, tr(AXES_LABEL), axes_note, axes_state, listed);
+            // (No switch that is on or off: which of the two it is.)
+            focus::tell_which(
+                &axes,
+                match state.axes {
+                    Axes::World => tr("the world's axes"),
+                    Axes::Object => tr("the object's own axes"),
+                },
+            );
+            axes.clicked().then_some(PaletteCommand::ToggleAxes)
+        }
+        PaletteItem::Script(index) => script_button(ui, *index, state.scripts.get(*index)?, listed),
+        PaletteItem::Search => icon_button(
+            ui,
+            Icon::Search,
+            tr(SEARCH_LABEL),
+            tr("Find any command by typing part of its name (Space)"),
+            ButtonState::Normal,
+        )
+        .clicked()
+        .then_some(PaletteCommand::Search),
+    }
+}
+
+/// A palette button, or the same as an entry of the list behind ».
+fn button_or_entry(
+    ui: &mut Ui,
+    (icon, tint): (Icon, Color32),
+    label: &str,
+    note: &str,
+    state: ButtonState,
+    listed: bool,
+) -> Response {
+    if !listed {
+        return tinted_button(ui, icon, tint, label, note, state);
+    }
+    let ready = match state {
+        ButtonState::Unavailable => Err(note),
+        _ => Ok(()),
+    };
+    let on = match state {
+        ButtonState::Active => Some(true),
+        ButtonState::Off => Some(false),
+        ButtonState::Normal | ButtonState::Unavailable => None,
+    };
+    let response = overflow::entry(ui, label, ready, on, |painter, at| {
+        let tint = if ready.is_ok() { tint } else { dimmed(tint) };
+        icons::paint(painter, at, icon, tint);
+    });
+    match note {
+        "" => response,
+        _ if ready.is_err() => response,
+        note => response.on_hover_text(note),
+    }
+}
+
+/// One of the palette's own commands, with the menu beside it if it has one.
+fn palette_button(
+    ui: &mut Ui,
+    command: &Planned,
+    state: &PaletteState,
+    symmetry: &mut crate::Symmetry,
+    units: crate::units::Units,
+    listed: bool,
+) -> Option<PaletteCommand> {
+    let Some(action) = command.command else {
+        let look = (command.icon, icon_tint(command.icon));
+        let not_yet = ButtonState::Unavailable;
+        button_or_entry(ui, look, command.label, command.arrives, not_yet, listed);
+        return None;
+    };
+    let mut icon = command.icon;
+    let mut label = command.label;
+    let mut active = false;
+    let (available, note) = match action {
+        PaletteCommand::NextSelectTool => {
+            let tool = state.select_tool;
+            icon = select_tool_icon(tool);
+            label = tool.name();
+            active = state.tool == Tool::Select;
+            (
+                true,
+                crate::trf!(
+                    "{}: {}.\nClick or press Q for {}.",
+                    tool.name(),
+                    tool.description(),
+                    tool.next().name().to_lowercase()
+                ),
+            )
+        }
+        PaletteCommand::Undo => match &state.undo {
+            Some(what) => (true, crate::trf!("Undo: {}", what)),
+            None => (false, tr("Nothing to undo").to_string()),
+        },
+        PaletteCommand::Redo => match &state.redo {
+            Some(what) => (true, crate::trf!("Redo: {}", what)),
+            None => (false, tr("Nothing to redo").to_string()),
+        },
+        PaletteCommand::CreateGroup | PaletteCommand::CreateShape(_) => {
+            (true, command.arrives.to_string())
+        }
+        PaletteCommand::Tool(tool) => {
+            active = state.tool == tool;
+            let keys = command
+                .listed
+                .and_then(|id| id.info().shortcut)
+                .map(|keys| format!(" ({})", ui.ctx().format_shortcut(&keys)))
+                .unwrap_or_default();
+            (true, format!("{}{keys}", command.arrives))
+        }
+        PaletteCommand::ToggleSnapping => {
+            active = state.snapping;
+            (true, command.arrives.to_string())
+        }
+        PaletteCommand::ToggleTextureLock => {
+            active = state.texture_lock;
+            (true, command.arrives.to_string())
+        }
+        PaletteCommand::ToggleSymmetry => {
+            active = state.symmetry;
+            (true, command.arrives.to_string())
+        }
+        PaletteCommand::Lock(_)
+        | PaletteCommand::ToggleAxes
+        | PaletteCommand::ToggleEditPivot
+        | PaletteCommand::ApplyMirror
+        | PaletteCommand::SetSelectTool(_)
+        | PaletteCommand::Search
+        | PaletteCommand::Script(_)
+        | PaletteCommand::Unpin(_) => (true, command.arrives.to_string()),
+    };
+    let one_of_several = matches!(
+        action,
+        PaletteCommand::NextSelectTool
+            | PaletteCommand::Tool(_)
+            | PaletteCommand::ToggleSnapping
+            | PaletteCommand::ToggleTextureLock
+            | PaletteCommand::ToggleSymmetry
+    );
+    let button_state = if active {
+        ButtonState::Active
+    } else if available && one_of_several {
+        ButtonState::Off
+    } else if available {
+        ButtonState::Normal
+    } else {
+        ButtonState::Unavailable
+    };
+    let look = (icon, icon_tint(icon));
+    let mut clicked = button_or_entry(ui, look, label, &note, button_state, listed)
+        .clicked()
+        .then_some(action);
+    if matches!(action, PaletteCommand::NextSelectTool) {
+        let in_use = state.tool == Tool::Select;
+        let picked = match listed {
+            false => select_tool_menu(ui, state.select_tool, in_use),
+            true => crate::dialog::menu(ui, tr(SELECT_TOOL_MENU_LABEL), |ui| {
+                select_tools(ui, state.select_tool, in_use)
+            })
+            .inner
+            .flatten(),
+        };
+        clicked = picked.map(PaletteCommand::SetSelectTool).or(clicked);
+    }
+    if matches!(action, PaletteCommand::ToggleSymmetry) {
+        let picked = match listed {
+            false => symmetry_menu(ui, symmetry, state.symmetry, units),
+            // (Its settings stay open while they are changed.)
+            true => crate::dialog::menu_that_stays(ui, tr(SYMMETRY_MENU_LABEL), |ui| {
+                symmetry_settings(ui, symmetry, state.symmetry, units)
+            })
+            .unwrap_or(SymmetryClick::Nothing),
+        };
+        match picked {
+            SymmetryClick::Toggle => clicked = Some(PaletteCommand::ToggleSymmetry),
+            SymmetryClick::Apply => clicked = Some(PaletteCommand::ApplyMirror),
+            SymmetryClick::Nothing => {}
+        }
+    }
+    clicked
+}
+
+/// A script command put on the palette, after its own groups (decision
+/// 0305), by its place `index` there: a click runs it, a right click offers
+/// to take it off.
+fn script_button(
+    ui: &mut Ui,
+    index: usize,
+    script: &PaletteScript,
+    listed: bool,
+) -> Option<PaletteCommand> {
+    let mut clicked = None;
+    let state = if script.ready {
+        ButtonState::Normal
+    } else {
+        ButtonState::Unavailable
+    };
+    let look = (Icon::Script, icon_tint(Icon::Script));
+    let response = button_or_entry(ui, look, &script.name, &script.help, state, listed);
+    if response.clicked() && script.ready {
+        clicked = Some(PaletteCommand::Script(index));
+    }
+    if !listed {
         response.context_menu(|ui| {
             if ui.button(tr(UNPIN_LABEL)).clicked() {
                 clicked = Some(PaletteCommand::Unpin(index));
@@ -934,8 +1130,14 @@ pub const AXES_LABEL: &str = crate::text!("World or object axes");
 
 /// An axis lock button (X, Y or Z): filled with the accent colour while
 /// the axis is locked.
-fn axis_lock(ui: &mut Ui, axis: &str, color: Color32, locked: bool) -> Response {
+fn axis_lock(ui: &mut Ui, axis: &str, color: Color32, locked: bool, listed: bool) -> Response {
     let label = crate::trf!("Lock the {} axis", axis);
+    if listed {
+        return overflow::entry(ui, &label, Ok(()), Some(locked), |painter, at| {
+            let font = egui::FontId::proportional(14.0);
+            painter.text(at.center(), egui::Align2::CENTER_CENTER, axis, font, color);
+        });
+    }
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(BUTTON_SIZE), Sense::click());
     response.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, locked, &label));
     let painter = ui.painter();
@@ -988,17 +1190,100 @@ pub enum ModePick {
 /// Accessible name of the mode palette's isolate button.
 pub const ISOLATE_LABEL: &str = crate::text!("Isolate");
 
+/// One thing on the mode palette.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ModeItem {
+    Mode(Mode),
+    EditPivot,
+    Isolate,
+    VisibleOnly,
+    Grid,
+}
+
+impl ModeItem {
+    /// Everything on the palette in its order, each with its section: a
+    /// divider stands between two.
+    fn all() -> Vec<(usize, Self)> {
+        let mut items = Vec::new();
+        for mode in Mode::SHOWN {
+            let section = usize::from(mode != Mode::Model);
+            items.push((section, Self::Mode(mode)));
+            if mode == Mode::Model {
+                // Edit pivot sits under the Model mode it belongs to, where
+                // the Object mode was (the project lead's choice).
+                items.push((section, Self::EditPivot));
+            }
+        }
+        items.extend([Self::Isolate, Self::VisibleOnly, Self::Grid].map(|item| (2, item)));
+        items
+    }
+
+    /// How much it is used: what goes behind » last in a low window
+    /// (decision 0370). (The modes with a layout of their own are at the top
+    /// right too.)
+    fn used(self, current: Mode) -> Use {
+        match self {
+            Self::Mode(mode) if mode == current => Use::Always,
+            Self::EditPivot if current == Mode::Object => Use::Always,
+            Self::Mode(Mode::Model | Mode::Points | Mode::Edges | Mode::Polygons) => Use::Often,
+            Self::Mode(_) | Self::EditPivot | Self::VisibleOnly => Use::Sometimes,
+            Self::Isolate | Self::Grid => Use::Seldom,
+        }
+    }
+}
+
 /// The mode palette down the left side, with the viewport's display
 /// toggles at the bottom. Returns what was picked this frame, if
-/// anything; toggles change `options` directly.
+/// anything; toggles change `options` directly. What has no room in a low
+/// window is in the list behind its » button (decision 0370).
 pub fn mode_palette(ui: &mut Ui, current: Mode, options: &mut ViewOptions) -> Option<ModePick> {
     let mut picked = None;
     ui.vertical_centered(|ui| {
-        ui.spacing_mut().item_spacing.y = 2.0;
-        for (index, mode) in Mode::SHOWN.into_iter().enumerate() {
-            if index == 1 {
+        ui.spacing_mut().item_spacing.y = GAP;
+        let items = ModeItem::all();
+        let long: Vec<(f32, Use)> = items
+            .iter()
+            .map(|(_, item)| (BUTTON_SIZE + GAP, item.used(current)))
+            .collect();
+        let room = ui.available_height() + GAP - 2.0 * (DIVIDER + GAP);
+        let shown = overflow::fitting(&long, room, BUTTON_SIZE + GAP);
+        let mut before = None;
+        for ((section, item), _) in items.iter().zip(&shown).filter(|(_, shown)| **shown) {
+            if before.is_some_and(|b| b != *section) {
                 divider(ui, false);
             }
+            before = Some(*section);
+            picked = picked.or(mode_item(ui, *item, current, options, false));
+        }
+        if shown.contains(&false) {
+            let size = Vec2::splat(BUTTON_SIZE);
+            let chosen = overflow::more(ui, size, tr(MORE_MODES_LABEL), |ui| {
+                let mut chosen = None;
+                for ((_, item), _) in items.iter().zip(&shown).filter(|(_, shown)| !**shown) {
+                    chosen = chosen.or(mode_item(ui, *item, current, options, true));
+                }
+                chosen
+            });
+            picked = picked.or(chosen.flatten());
+        }
+    });
+    picked
+}
+
+/// The accessible name of the mode palette's » button.
+pub(crate) const MORE_MODES_LABEL: &str = crate::text!("More modes and switches");
+
+/// Draws one thing of the mode palette: a button on it, or an entry of the
+/// list behind » (`listed`).
+fn mode_item(
+    ui: &mut Ui,
+    item: ModeItem,
+    current: Mode,
+    options: &mut ViewOptions,
+    listed: bool,
+) -> Option<ModePick> {
+    match item {
+        ModeItem::Mode(mode) => {
             // With Edit pivot on, the Model mode shows as the one in use.
             let shown = if current == Mode::Object {
                 Mode::Model
@@ -1013,98 +1298,90 @@ pub fn mode_palette(ui: &mut Ui, current: Mode, options: &mut ViewOptions) -> Op
             let label = crate::trf!("{} mode", mode.name());
             // Mode icons are always soft white, even Model's cube.
             let tint = tint::ICON;
-            let response = tinted_button(ui, mode.icon(), tint, &label, &mode.tooltip(), state);
-            if response.clicked() {
-                picked = Some(ModePick::Mode(mode));
-            }
-            if mode == Mode::Model {
-                // Edit pivot sits under the Model mode it belongs to, where
-                // the Object mode was (the project lead's choice).
-                let (pivot_state, pivot_note) = if current == Mode::Object {
-                    (
-                        ButtonState::Active,
-                        tr(
-                            "Edit pivot is on: the gizmo moves and turns the selected objects' \
-                         pivots, not their shapes.\nClick to turn it off.",
-                        ),
-                    )
-                } else {
-                    (
-                        ButtonState::Off,
-                        tr(
-                            "Edit pivot: move and turn the selected objects' pivots (the point \
-                         they turn and scale around), not their shapes",
-                        ),
-                    )
-                };
-                let response = icon_button(
-                    ui,
-                    Icon::ObjectMode,
-                    tr(EDIT_PIVOT_LABEL),
-                    pivot_note,
-                    pivot_state,
-                );
-                if response.clicked() {
-                    picked = Some(ModePick::EditPivot);
-                }
-            }
+            let look = (mode.icon(), tint);
+            button_or_entry(ui, look, &label, &mode.tooltip(), state, listed)
+                .clicked()
+                .then_some(ModePick::Mode(mode))
         }
-        divider(ui, false);
-        let response = icon_button(
-            ui,
-            Icon::Solo,
-            tr(ISOLATE_LABEL),
-            tr(
+        ModeItem::EditPivot => {
+            let (pivot_state, pivot_note) = if current == Mode::Object {
+                (
+                    ButtonState::Active,
+                    tr(
+                        "Edit pivot is on: the gizmo moves and turns the selected objects' \
+                     pivots, not their shapes.\nClick to turn it off.",
+                    ),
+                )
+            } else {
+                (
+                    ButtonState::Off,
+                    tr(
+                        "Edit pivot: move and turn the selected objects' pivots (the point \
+                     they turn and scale around), not their shapes",
+                    ),
+                )
+            };
+            let look = (Icon::ObjectMode, icon_tint(Icon::ObjectMode));
+            let label = tr(EDIT_PIVOT_LABEL);
+            button_or_entry(ui, look, label, pivot_note, pivot_state, listed)
+                .clicked()
+                .then_some(ModePick::EditPivot)
+        }
+        ModeItem::Isolate => {
+            let note = tr(
                 "Isolate: hide every other object, or in the Points, Edges and \
              Polygons modes every other polygon (Ctrl + H). Alt + H shows everything again.",
-            ),
-            ButtonState::Normal,
-        );
-        if response.clicked() {
-            picked = Some(ModePick::Isolate);
+            );
+            let look = (Icon::Solo, icon_tint(Icon::Solo));
+            let label = tr(ISOLATE_LABEL);
+            button_or_entry(ui, look, label, note, ButtonState::Normal, listed)
+                .clicked()
+                .then_some(ModePick::Isolate)
         }
-        let visible = if options.select_visible_only {
-            ButtonState::Active
-        } else {
-            ButtonState::Off
-        };
-        let note = crate::trf!(
-            "{}\nNow: {}.",
-            tr(crate::workbench::VISIBLE_ONLY_HELP),
-            if options.select_visible_only {
-                tr("on, only what you can see")
+        ModeItem::VisibleOnly => {
+            let visible = if options.select_visible_only {
+                ButtonState::Active
             } else {
-                tr("off, selecting through")
+                ButtonState::Off
+            };
+            let note = crate::trf!(
+                "{}\nNow: {}.",
+                tr(crate::workbench::VISIBLE_ONLY_HELP),
+                if options.select_visible_only {
+                    tr("on, only what you can see")
+                } else {
+                    tr("off, selecting through")
+                }
+            );
+            let look = (Icon::VisibleOnly, icon_tint(Icon::VisibleOnly));
+            let label = tr(VISIBLE_ONLY_LABEL);
+            if button_or_entry(ui, look, label, &note, visible, listed).clicked() {
+                options.select_visible_only = !options.select_visible_only;
             }
-        );
-        let response = icon_button(
-            ui,
-            Icon::VisibleOnly,
-            tr(VISIBLE_ONLY_LABEL),
-            &note,
-            visible,
-        );
-        if response.clicked() {
-            options.select_visible_only = !options.select_visible_only;
+            None
         }
-        let detail = options.grid_detail;
-        let state = if detail == crate::viewport::GridDetail::Metre {
-            ButtonState::Normal
-        } else {
-            ButtonState::Active
-        };
-        let note = crate::trf!(
-            "Now: {}.\nClick for: {}.",
-            detail.explanation(),
-            detail.next().explanation().to_lowercase()
-        );
-        let response = icon_button(ui, Icon::GridDetail, tr(GRID_DETAIL_LABEL), &note, state);
-        focus::tell_which(&response, detail.explanation());
-        if response.clicked() {
-            options.grid_detail = detail.next();
+        ModeItem::Grid => {
+            let detail = options.grid_detail;
+            let state = if detail == crate::viewport::GridDetail::Metre {
+                ButtonState::Normal
+            } else {
+                ButtonState::Active
+            };
+            let note = crate::trf!(
+                "Now: {}.\nClick for: {}.",
+                detail.explanation(),
+                detail.next().explanation().to_lowercase()
+            );
+            let look = (Icon::GridDetail, icon_tint(Icon::GridDetail));
+            let label = tr(GRID_DETAIL_LABEL);
+            let response = button_or_entry(ui, look, label, &note, state, listed);
+            focus::tell_which(&response, detail.explanation());
+            if response.clicked() {
+                options.grid_detail = detail.next();
+            }
+            None
         }
-    });
-    picked
+    }
 }
 
 #[cfg(test)]

@@ -910,18 +910,34 @@ fn a_large_interface_on_a_small_window_cuts_nothing_off_the_menu_bar() {
         assert_eq!(screen.width(), size.x);
         let tab = tab(&harness, "Untitled").rect();
         assert!(screen.contains_rect(tab), "{tab:?}");
+        // In the smaller one the menus are behind a button beside the tabs
+        // (decision 0370).
+        let behind = harness.query_by_label("Menus").map(|button| {
+            assert!(!tab.intersects(button.rect()));
+            button.click();
+        });
+        assert_eq!(behind.is_some(), size.y < 330.0);
+        harness.run_steps(6);
         for menu in [
             "File", "Edit", "Select", "Window", "Scripts", "Help", "Keys",
         ] {
             // The menu bar's is the highest of that name.
             let menu = harness
-                .get_all_by_label(menu)
+                .get_all_by(|n| {
+                    let name = n.label().unwrap_or_default();
+                    name.trim_end_matches('⏵').trim() == menu
+                })
                 .map(|n| n.rect())
                 .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
                 .unwrap();
-            assert!(screen.contains_rect(menu), "{menu:?} in {screen:?}");
-            assert!(!tab.intersects(menu), "{tab:?} over {menu:?}");
+            // (The list lies over the tabs while it is open, and scrolls.)
+            if behind.is_none() {
+                assert!(screen.contains_rect(menu), "{menu:?} in {screen:?}");
+                assert!(!tab.intersects(menu), "{tab:?} over {menu:?}");
+            }
         }
+        harness.key_press(egui::Key::Escape);
+        harness.run_steps(4);
     }
     // Back at 100%, all is on one row again.
     let bench = harness.state_mut().tabs.active_mut();
@@ -951,10 +967,14 @@ fn in_a_small_window_the_tabs_lie_over_no_menu() {
     for wide in [
         1440.0, 1100.0, 960.0, 900.0, 823.0, 720.0, 640.0, 480.0, 427.0,
     ] {
-        harness.set_size(egui::vec2(wide, 300.0));
-        harness.run();
-        harness.run();
+        harness.set_size(egui::vec2(wide, 360.0));
+        harness.run_steps(6);
         for menu in menus {
+            // (Those that don't fit the line are behind its » button.)
+            if harness.query_all_by_label(menu).next().is_none() {
+                assert!(wide < 600.0, "{menu} is gone at {wide}");
+                continue;
+            }
             let menu_at = top_place(&harness, menu);
             let tabs = tabs.map(|name| (name, tab(&harness, name).rect()));
             let others = others.map(|name| (name, top_place(&harness, name)));

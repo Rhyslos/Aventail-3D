@@ -4,13 +4,13 @@
 //! solid it makes (none, a sweep or a lathe) with that solid's settings.
 //! Every change is a command; one drag of a value is one undo step.
 
-use super::{AttributesPanel, FIELD_WIDTH, label, label_width, section, stepper};
+use super::{AttributesPanel, field_width, label, section, stepper};
 use crate::focus::When;
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use mesh::curve::{lathe, ready, sweep};
 use scene::{
     Command, CurveEdit, CurveObject, CurveShape, CurveSolid, Detail, Document, LatheAxis,
@@ -68,14 +68,10 @@ impl AttributesPanel {
             return;
         };
         section(ui, tr("Curve"));
-        egui::Grid::new("attributes_curve")
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                self.curve_shape_rows(ui, id, &curve, units, out);
-                self.solid_row(ui, id, &curve, out);
-            });
+        super::SettingsTable("attributes_curve").show(ui, |ui| {
+            self.curve_shape_rows(ui, id, &curve, units, out);
+            self.solid_row(ui, id, &curve, out);
+        });
         // What uses it as a cross-section.
         let users: Vec<String> = doc
             .scene()
@@ -272,8 +268,8 @@ impl AttributesPanel {
         let same_kind =
             |a: &CurveSolid, b: &CurveSolid| std::mem::discriminant(a) == std::mem::discriminant(b);
         let response = egui::ComboBox::from_id_salt(("curve_solid", id))
-            .selected_text(current.name())
-            .width(FIELD_WIDTH)
+            .selected_text(crate::fitting::shown_choice(ui, current.name()))
+            .width(field_width(ui))
             .show_ui(ui, |ui| {
                 for choice in choices {
                     let on = same_kind(&current, &choice);
@@ -326,134 +322,133 @@ impl AttributesPanel {
                 .map_or_else(|| tr("Another curve").to_string(), |(_, n)| n.clone()),
             built_in => built_in.name().to_string(),
         };
-        egui::Grid::new("attributes_sweep")
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                label(
-                    ui,
-                    tr("Cross-section"),
-                    tr(
-                        "The shape carried along the curve: a circle for pipes and cables, a \
+        super::SettingsTable("attributes_sweep").show(ui, |ui| {
+            label(
+                ui,
+                tr("Cross-section"),
+                tr(
+                    "The shape carried along the curve: a circle for pipes and cables, a \
                          square or rectangle for bars, or another curve for rails and trims \
                          (laid flat on its plane, round its pivot)",
-                    ),
-                );
-                let response = egui::ComboBox::from_id_salt(("sweep_profile", id))
-                    .selected_text(profile_name(current.profile))
-                    .width(FIELD_WIDTH)
-                    .show_ui(ui, |ui| {
-                        for built_in in SweepProfile::BUILT_IN {
-                            ui.selectable_value(&mut edited.profile, built_in, built_in.name());
-                        }
-                        for (other, name) in &others {
-                            ui.selectable_value(
-                                &mut edited.profile,
-                                SweepProfile::Curve(*other),
-                                crate::trf!("Curve: {}", name),
-                            );
-                        }
-                    })
-                    .response;
-                response.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, tr("Cross-section"))
-                });
-                if edited.profile != current.profile {
-                    rows.changed = true;
-                    rows.began = true;
-                }
-                ui.end_row();
-                let range = (sweep::MIN_SIZE, sweep::MAX_SIZE);
-                match edited.profile {
-                    SweepProfile::Circle => {
-                        label(ui, tr("Width"), tr("How wide the circle is, across"));
-                        rows.take(stepper::length(
-                            ui,
-                            &mut edited.width,
-                            range,
-                            units,
-                            tr("Width"),
-                        ));
-                        ui.end_row();
-                        label(
-                            ui,
-                            tr("Sides"),
-                            tr("How many straight sides make the circle"),
-                        );
-                        rows.take(stepper::count(
-                            ui,
-                            &mut edited.sides,
-                            (*sweep::SIDES.start(), *sweep::SIDES.end()),
-                            tr("Sides"),
-                        ));
-                        ui.end_row();
-                    }
-                    SweepProfile::Square => {
-                        label(ui, tr("Width"), tr("How wide the square is"));
-                        rows.take(stepper::length(
-                            ui,
-                            &mut edited.width,
-                            range,
-                            units,
-                            tr("Width"),
-                        ));
-                        ui.end_row();
-                    }
-                    SweepProfile::Rectangle => {
-                        label(
-                            ui,
-                            tr("Width"),
-                            tr("How wide the rectangle is, across the curve"),
-                        );
-                        rows.take(stepper::length(
-                            ui,
-                            &mut edited.width,
-                            range,
-                            units,
-                            tr("Width"),
-                        ));
-                        ui.end_row();
-                        label(
-                            ui,
-                            tr("Height"),
-                            tr("How tall the rectangle is, up from the curve"),
-                        );
-                        rows.take(stepper::length(
-                            ui,
-                            &mut edited.height,
-                            range,
-                            units,
-                            tr("Height"),
-                        ));
-                        ui.end_row();
-                    }
-                    SweepProfile::Curve(_) => {}
-                }
-                detail_rows(ui, &mut edited.detail, &mut rows);
-                label(
+                ),
+            );
+            let response = egui::ComboBox::from_id_salt(("sweep_profile", id))
+                .selected_text(crate::fitting::shown_choice(
                     ui,
-                    tr("Twist"),
-                    tr(
-                        "How far the cross-section turns round the curve from start to end (whole \
-                         turns on a closed curve)",
-                    ),
-                );
-                rows.take(stepper::degrees(
-                    ui,
-                    &mut edited.twist,
-                    (-sweep::MAX_TWIST, sweep::MAX_TWIST),
-                    tr("Twist"),
-                ));
-                ui.end_row();
-                label(
-                    ui,
-                    tr("Caps"),
-                    tr("Close an open curve's ends with flat faces"),
-                );
-                rows.toggle(ui, &mut edited.caps, tr("Caps"));
-                ui.end_row();
+                    profile_name(current.profile),
+                ))
+                .width(field_width(ui))
+                .show_ui(ui, |ui| {
+                    for built_in in SweepProfile::BUILT_IN {
+                        ui.selectable_value(&mut edited.profile, built_in, built_in.name());
+                    }
+                    for (other, name) in &others {
+                        ui.selectable_value(
+                            &mut edited.profile,
+                            SweepProfile::Curve(*other),
+                            crate::trf!("Curve: {}", name),
+                        );
+                    }
+                })
+                .response;
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, tr("Cross-section"))
             });
+            if edited.profile != current.profile {
+                rows.changed = true;
+                rows.began = true;
+            }
+            ui.end_row();
+            let range = (sweep::MIN_SIZE, sweep::MAX_SIZE);
+            match edited.profile {
+                SweepProfile::Circle => {
+                    label(ui, tr("Width"), tr("How wide the circle is, across"));
+                    rows.take(stepper::length(
+                        ui,
+                        &mut edited.width,
+                        range,
+                        units,
+                        tr("Width"),
+                    ));
+                    ui.end_row();
+                    label(
+                        ui,
+                        tr("Sides"),
+                        tr("How many straight sides make the circle"),
+                    );
+                    rows.take(stepper::count(
+                        ui,
+                        &mut edited.sides,
+                        (*sweep::SIDES.start(), *sweep::SIDES.end()),
+                        tr("Sides"),
+                    ));
+                    ui.end_row();
+                }
+                SweepProfile::Square => {
+                    label(ui, tr("Width"), tr("How wide the square is"));
+                    rows.take(stepper::length(
+                        ui,
+                        &mut edited.width,
+                        range,
+                        units,
+                        tr("Width"),
+                    ));
+                    ui.end_row();
+                }
+                SweepProfile::Rectangle => {
+                    label(
+                        ui,
+                        tr("Width"),
+                        tr("How wide the rectangle is, across the curve"),
+                    );
+                    rows.take(stepper::length(
+                        ui,
+                        &mut edited.width,
+                        range,
+                        units,
+                        tr("Width"),
+                    ));
+                    ui.end_row();
+                    label(
+                        ui,
+                        tr("Height"),
+                        tr("How tall the rectangle is, up from the curve"),
+                    );
+                    rows.take(stepper::length(
+                        ui,
+                        &mut edited.height,
+                        range,
+                        units,
+                        tr("Height"),
+                    ));
+                    ui.end_row();
+                }
+                SweepProfile::Curve(_) => {}
+            }
+            detail_rows(ui, &mut edited.detail, &mut rows);
+            label(
+                ui,
+                tr("Twist"),
+                tr(
+                    "How far the cross-section turns round the curve from start to end (whole \
+                         turns on a closed curve)",
+                ),
+            );
+            rows.take(stepper::degrees(
+                ui,
+                &mut edited.twist,
+                (-sweep::MAX_TWIST, sweep::MAX_TWIST),
+                tr("Twist"),
+            ));
+            ui.end_row();
+            label(
+                ui,
+                tr("Caps"),
+                tr("Close an open curve's ends with flat faces"),
+            );
+            rows.toggle(ui, &mut edited.caps, tr("Caps"));
+            ui.end_row();
+        });
         if rows.began {
             self.gesture += 1;
         }
@@ -479,66 +474,62 @@ impl AttributesPanel {
         section(ui, tr("Lathe"));
         let mut edited = current;
         let mut rows = Rows::default();
-        egui::Grid::new("attributes_lathe")
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                label(
-                    ui,
-                    tr("Axis"),
-                    tr("Which of the curve's own axes it spins round, through its pivot"),
-                );
-                let response = egui::ComboBox::from_id_salt(("lathe_axis", id))
-                    .selected_text(axis_name(current.axis))
-                    .width(FIELD_WIDTH)
-                    .show_ui(ui, |ui| {
-                        for axis in LatheAxis::ALL {
-                            ui.selectable_value(&mut edited.axis, axis, axis_name(axis));
-                        }
-                    })
-                    .response;
-                response.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, tr("Lathe axis"))
-                });
-                if edited.axis != current.axis {
-                    rows.changed = true;
-                    rows.began = true;
-                }
-                ui.end_row();
-                label(
-                    ui,
-                    tr("Spin angle"),
-                    tr("How far round it spins: 360° all the way"),
-                );
-                rows.take(stepper::degrees(
-                    ui,
-                    &mut edited.angle,
-                    (1.0, 360.0),
-                    tr("Spin angle"),
-                ));
-                ui.end_row();
-                label(
-                    ui,
-                    tr("Segments round"),
-                    tr("How many pieces round the axis"),
-                );
-                rows.take(stepper::count(
-                    ui,
-                    &mut edited.segments,
-                    (*lathe::SEGMENTS.start(), *lathe::SEGMENTS.end()),
-                    tr("Segments round"),
-                ));
-                ui.end_row();
-                detail_rows(ui, &mut edited.detail, &mut rows);
-                label(
-                    ui,
-                    tr("Caps"),
-                    tr("Close open ends (and the sides of a part turn) with flat faces"),
-                );
-                rows.toggle(ui, &mut edited.caps, tr("Caps"));
-                ui.end_row();
+        super::SettingsTable("attributes_lathe").show(ui, |ui| {
+            label(
+                ui,
+                tr("Axis"),
+                tr("Which of the curve's own axes it spins round, through its pivot"),
+            );
+            let response = egui::ComboBox::from_id_salt(("lathe_axis", id))
+                .selected_text(crate::fitting::shown_choice(ui, axis_name(current.axis)))
+                .width(field_width(ui))
+                .show_ui(ui, |ui| {
+                    for axis in LatheAxis::ALL {
+                        ui.selectable_value(&mut edited.axis, axis, axis_name(axis));
+                    }
+                })
+                .response;
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, tr("Lathe axis"))
             });
+            if edited.axis != current.axis {
+                rows.changed = true;
+                rows.began = true;
+            }
+            ui.end_row();
+            label(
+                ui,
+                tr("Spin angle"),
+                tr("How far round it spins: 360° all the way"),
+            );
+            rows.take(stepper::degrees(
+                ui,
+                &mut edited.angle,
+                (1.0, 360.0),
+                tr("Spin angle"),
+            ));
+            ui.end_row();
+            label(
+                ui,
+                tr("Segments round"),
+                tr("How many pieces round the axis"),
+            );
+            rows.take(stepper::count(
+                ui,
+                &mut edited.segments,
+                (*lathe::SEGMENTS.start(), *lathe::SEGMENTS.end()),
+                tr("Segments round"),
+            ));
+            ui.end_row();
+            detail_rows(ui, &mut edited.detail, &mut rows);
+            label(
+                ui,
+                tr("Caps"),
+                tr("Close open ends (and the sides of a part turn) with flat faces"),
+            );
+            rows.toggle(ui, &mut edited.caps, tr("Caps"));
+            ui.end_row();
+        });
         if rows.began {
             self.gesture += 1;
         }

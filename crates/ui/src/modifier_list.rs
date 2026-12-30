@@ -282,7 +282,9 @@ impl ModifierRows {
         }
         response.context_menu(|ui| {
             ui.set_min_width(crate::dialog::MENU_WIDTH);
-            menu_entries(ui, id, index, modifier, count, out);
+            crate::dialog::scrolls_when_low(ui, |ui| {
+                menu_entries(ui, id, index, modifier, count, out);
+            });
         });
         rect
     }

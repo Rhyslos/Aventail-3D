@@ -13,7 +13,7 @@ pub(crate) const MENU_LINE_HEIGHT: f32 = 26.0;
 /// A panel's own menu line, along its top: a menu icon, the menus that
 /// `add_menus` draws, and a search icon on the right, as in the approved
 /// mockup.
-pub(crate) fn menu_line_with(ui: &mut Ui, add_menus: impl FnOnce(&mut Ui)) {
+pub(crate) fn menu_line_with(ui: &mut Ui, add_menus: impl FnMut(&mut Ui)) {
     let (rect, _) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), MENU_LINE_HEIGHT),
         Sense::hover(),
@@ -41,9 +41,9 @@ pub(crate) fn menu_line_with(ui: &mut Ui, add_menus: impl FnOnce(&mut Ui)) {
 }
 
 /// A panel's menus in one row, `room` wide: closer together when they
-/// don't fit, so the last ones aren't cut off in a narrow panel. Returns
-/// how wide they came out.
-pub(crate) fn menus_in(line: &mut Ui, room: f32, add_menus: impl FnOnce(&mut Ui)) -> f32 {
+/// don't fit, and the last ones behind » when that isn't enough, so none is
+/// cut off in a narrow panel. Returns how wide they came out.
+pub(crate) fn menus_in(line: &mut Ui, room: f32, mut add_menus: impl FnMut(&mut Ui)) -> f32 {
     // How wide they are is only known once drawn, so the frame before
     // decides.
     let wide = line.id().with("menus_width");
@@ -56,9 +56,10 @@ pub(crate) fn menus_in(line: &mut Ui, room: f32, add_menus: impl FnOnce(&mut Ui)
         .config(crate::dialog::menu_config())
         .ui(line, |ui| {
             ui.spacing_mut().item_spacing.x = gap;
-            let left = ui.cursor().left();
-            add_menus(ui);
-            ui.cursor().left() - left - gap
+            // (All on the line while they are looser, to see how wide that
+            // is; what has no room goes behind » once they are tight.)
+            let room = if tight { room } else { f32::INFINITY };
+            crate::overflow::menus(ui, room, &mut add_menus)
         })
         .inner;
     if !tight {

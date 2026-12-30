@@ -468,7 +468,7 @@ impl ObjectManager {
             self.dragging = Some(ids);
         }
         response.context_menu(|ui| {
-            context_menu(ui, doc, self, out);
+            crate::dialog::scrolls_when_low(ui, |ui| context_menu(ui, doc, self, out));
         });
         rect
     }

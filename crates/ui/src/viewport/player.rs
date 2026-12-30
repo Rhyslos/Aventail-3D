@@ -80,8 +80,12 @@ pub(super) fn label(ui: &egui::Ui, rect: egui::Rect, player: &PlayerView, as_is:
     let at = egui::pos2(rect.center().x, rect.top() + 34.0);
     let font = egui::FontId::proportional(12.0);
     let painter = ui.painter_at(rect);
-    let galley = painter.layout_no_wrap(text, font, crate::theme::TEXT);
-    let back = egui::Rect::from_center_size(at, galley.size() + egui::vec2(16.0, 8.0));
+    let room = (rect.width() - 32.0).max(60.0);
+    let galley = painter.layout(text, font, crate::theme::TEXT, room);
+    let size = galley.size() + egui::vec2(16.0, 8.0);
+    // (Two lines hang from where one does.)
+    let line = galley.rows.first().map_or(size.y, |row| row.height() + 8.0);
+    let back = egui::Rect::from_min_size(at - egui::vec2(size.x / 2.0, line / 2.0), size);
     painter.rect_filled(back, 5.0, crate::theme::PANEL.gamma_multiply(0.9));
     painter.galley(back.min + egui::vec2(8.0, 4.0), galley, crate::theme::TEXT);
 }

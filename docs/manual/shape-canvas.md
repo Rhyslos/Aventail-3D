@@ -13,7 +13,7 @@ For simple round or pointed shapes in a grid (studs, rivets), the **Basic shape*
 ## How to use it
 
 1. In the **Material** mode, add a **Shape** box (Space over the canvas, type *Shape*; it is under **Make**).
-2. **Double-click** it, or choose it and click **Open the canvas** in Attributes. The shape canvas takes the graph's place: the texture square in the middle, the **pieces list** on the right, and a strip along the bottom showing what the box gives.
+2. **Double-click** it, or choose it and click **Open the canvas** in Attributes. The shape canvas takes the graph's place: the texture square in the middle, the **pieces list** on the right, and a strip along the bottom showing what the box gives. (In a small window the drawing has the room: **Pieces** on the bar brings the list, and what the box gives shows on its picture in the graph.)
 3. Draw (see below). Each change shows straight away in the strip and in the box's picture.
 4. Press **Tab** (or click **Back to the graph (Tab)**) to go back to the graph. Double-click the box any time to change the shape.
 

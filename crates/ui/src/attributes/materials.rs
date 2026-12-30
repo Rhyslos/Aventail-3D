@@ -17,6 +17,9 @@ use egui::{RichText, Ui, vec2};
 use scene::{Command, Document, Material, ObjectId, ObjectKind};
 
 /// Width of a material's name field.
+/// The narrowest panel that shows a material's colour, name, use and buttons
+/// in columns.
+const FOUR_COLUMNS: f32 = 285.0;
 const NAME_WIDTH: f32 = 120.0;
 
 /// Above this many polygons the panel doesn't count each material's
@@ -127,190 +130,198 @@ impl AttributesPanel {
         });
         let selected = self.polygons_selected.unwrap_or(0);
         let mut changed: Option<(Vec<Material>, bool)> = None;
-        egui::Grid::new("attributes_materials")
-            .num_columns(4)
-            .spacing(vec2(8.0, 6.0))
-            .show(ui, |ui| {
-                for (slot, material) in list.iter().enumerate() {
-                    // Its colour.
-                    let mut bytes = to_bytes(material.color);
-                    let swatch = ui.show_when(
+        // (On as many lines as they need in a narrow panel, decision 0370.)
+        let narrow = ui.available_width() < FOUR_COLUMNS;
+        let table = |ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)| {
+            if narrow {
+                ui.horizontal_wrapped(|ui| add(ui));
+            } else {
+                egui::Grid::new("attributes_materials")
+                    .num_columns(4)
+                    .spacing(vec2(8.0, 6.0))
+                    .show(ui, |ui| add(ui));
+            }
+        };
+        table(ui, &mut |ui| {
+            for (slot, material) in list.iter().enumerate() {
+                // Its colour.
+                let mut bytes = to_bytes(material.color);
+                let swatch = ui.show_when(
+                    !instance,
+                    tr("An instance uses its original's materials"),
+                    |ui| crate::number_field::colour_button(ui, &mut bytes),
+                );
+                let swatch = swatch.inner;
+                let name = material.name.clone();
+                swatch.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::ColorButton,
                         !instance,
-                        tr("An instance uses its original's materials"),
-                        |ui| crate::number_field::colour_button(ui, &mut bytes),
-                    );
-                    let swatch = swatch.inner;
-                    let name = material.name.clone();
-                    swatch.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::WidgetType::ColorButton,
+                        crate::trf!("{} colour", name),
+                    )
+                });
+                if swatch.clicked() {
+                    // A new colour picked: its own undo step.
+                    self.gesture += 1;
+                }
+                if swatch.changed() && from_bytes(bytes) != material.color {
+                    let mut next = list.clone();
+                    next[slot].color = from_bytes(bytes);
+                    changed = Some((next, true));
+                }
+                // Its name.
+                if let Some((_, drafts)) = self.materials.drafts.as_mut()
+                    && let Some(draft) = drafts.get_mut(slot)
+                {
+                    let response = ui
+                        .show_when(
                             !instance,
-                            crate::trf!("{} colour", name),
+                            tr("An instance uses its original's materials"),
+                            |ui| {
+                                ui.add_sized(
+                                    [NAME_WIDTH, ui.spacing().interact_size.y],
+                                    egui::TextEdit::singleline(draft),
+                                )
+                            },
+                        )
+                        .inner;
+                    let label_name = material.name.clone();
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::WidgetType::TextEdit,
+                            !instance,
+                            crate::trf!("Material {} name ({})", slot + 1, label_name),
                         )
                     });
-                    if swatch.clicked() {
-                        // A new colour picked: its own undo step.
-                        self.gesture += 1;
-                    }
-                    if swatch.changed() && from_bytes(bytes) != material.color {
-                        let mut next = list.clone();
-                        next[slot].color = from_bytes(bytes);
-                        changed = Some((next, true));
-                    }
-                    // Its name.
-                    if let Some((_, drafts)) = self.materials.drafts.as_mut()
-                        && let Some(draft) = drafts.get_mut(slot)
-                    {
-                        let response = ui
-                            .show_when(
-                                !instance,
-                                tr("An instance uses its original's materials"),
-                                |ui| {
-                                    ui.add_sized(
-                                        [NAME_WIDTH, ui.spacing().interact_size.y],
-                                        egui::TextEdit::singleline(draft),
-                                    )
-                                },
-                            )
-                            .inner;
-                        let label_name = material.name.clone();
-                        response.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::WidgetType::TextEdit,
-                                !instance,
-                                crate::trf!("Material {} name ({})", slot + 1, label_name),
-                            )
-                        });
-                        if response.lost_focus() {
-                            if ui.input(|i| i.key_pressed(egui::Key::Escape))
-                                || draft.trim().is_empty()
-                            {
-                                *draft = material.name.clone();
-                            } else if draft.trim() != material.name {
-                                let name = draft.trim().to_string();
-                                out.push(DocRequest::RenameMaterial(id, slot, name));
-                            }
-                        } else if !response.has_focus() && *draft != material.name {
+                    if response.lost_focus() {
+                        if ui.input(|i| i.key_pressed(egui::Key::Escape)) || draft.trim().is_empty()
+                        {
                             *draft = material.name.clone();
+                        } else if draft.trim() != material.name {
+                            let name = draft.trim().to_string();
+                            out.push(DocRequest::RenameMaterial(id, slot, name));
                         }
-                    }
-                    // How many polygons use it.
-                    match counts.as_ref().and_then(|c| c.get(slot)) {
-                        Some(n) => ui
-                            .label(
-                                RichText::new(match n {
-                                    1 => tr("1 polygon").to_string(),
-                                    n => crate::trf!("{} {polygon|polygons}", n),
-                                })
-                                .small()
-                                .color(theme::TEXT_WEAK),
-                            )
-                            .on_hover_text(tr(
-                                "How many polygons use it in the shape as shown, after its \
-                                 booleans and modifiers",
-                            )),
-                        None => ui.label(""),
-                    };
-                    // Assign it to the selected polygons.
-                    let assign = ui
-                        .add_enabled(
-                            !instance && selected > 0,
-                            egui::Button::new(tr("Assign")).small(),
-                        )
-                        .on_hover_text(crate::trf!(
-                            "Give the selected polygons the material {}",
-                            material.name
-                        ))
-                        .greyed_because(if instance {
-                            tr("An instance uses its original's materials").to_string()
-                        } else {
-                            tr(
-                                "In the Polygons mode (3), select the polygons to give this \
-                             material, then click Assign",
-                            )
-                            .to_string()
-                        });
-                    let name = material.name.clone();
-                    assign.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::WidgetType::Button,
-                            !instance && selected > 0,
-                            crate::trf!("Assign {}", name),
-                        )
-                    });
-                    if assign.clicked() {
-                        self.assign = Some(slot as u32);
-                    }
-                    ui.end_row();
-                    // Under it, its painted textures (decision 0178): an
-                    // image to bring in as a layer, and how many layers.
-                    ui.label("");
-                    let image = ui
-                        .add(egui::Button::new(tr(IMAGE_BUTTON)).small())
-                        .on_hover_text(crate::trf!(
-                            "Import a picture (PNG, JPEG, TGA or BMP) as a paint layer on \
-                             {}'s textures, stretched to the texture size. See it with \
-                             Display → Surface → Painted.",
-                            material.name
-                        ));
-                    let name = material.name.clone();
-                    image.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::WidgetType::Button,
-                            true,
-                            crate::trf!("Import an image onto {}", name),
-                        )
-                    });
-                    if image.clicked() {
-                        self.import_image = Some(material.name.clone());
-                    }
-                    let set = doc.scene().paint().set(&material.name);
-                    let layers = set.map_or(0, |set| set.layers.len());
-                    // Made by a graph (decision 0262): its name.
-                    let made_by = set
-                        .and_then(|s| crate::material::giving::given_graph(s))
-                        .and_then(|g| doc.scene().graphs().get(g))
-                        .map(|g| g.name().to_string());
-                    ui.label(
-                        RichText::new(match (&made_by, layers) {
-                            (Some(graph), _) => crate::trf!("Made by the graph {}", graph),
-                            (None, 0) => tr("No painting").to_string(),
-                            (None, 1) => tr("1 paint layer").to_string(),
-                            (None, n) => crate::trf!("{} paint {layer|layers}", n),
-                        })
-                        .small()
-                        .color(theme::TEXT_WEAK),
-                    );
-                    if !instance
-                        && let Some(ask) = graph_menu(ui, doc, &material.name, made_by.is_some())
-                    {
-                        self.give_graph = Some((id, material.name.clone(), ask));
-                    }
-                    ui.end_row();
-                    // Made by a graph: how often it repeats (decision 0270).
-                    if made_by.is_some()
-                        && !instance
-                        && let Some(set) = set
-                    {
-                        ui.label("");
-                        if let Some(command) = tiling_row(ui, &material.name, set) {
-                            if command.1 {
-                                self.gesture += 1;
-                            }
-                            out.push(DocRequest::RunMerging(command.0, self.gesture));
-                        }
-                        ui.label("");
-                        ui.label("");
-                        ui.end_row();
-                        // Which of the graph's looks (decision 0280).
-                        if let Some(command) = variation_row(ui, doc, &material.name, set) {
-                            out.push(DocRequest::Run(command));
-                        }
+                    } else if !response.has_focus() && *draft != material.name {
+                        *draft = material.name.clone();
                     }
                 }
-            });
+                // How many polygons use it.
+                match counts.as_ref().and_then(|c| c.get(slot)) {
+                    Some(n) => ui
+                        .label(
+                            RichText::new(match n {
+                                1 => tr("1 polygon").to_string(),
+                                n => crate::trf!("{} {polygon|polygons}", n),
+                            })
+                            .small()
+                            .color(theme::TEXT_WEAK),
+                        )
+                        .on_hover_text(tr(
+                            "How many polygons use it in the shape as shown, after its \
+                                 booleans and modifiers",
+                        )),
+                    None => ui.label(""),
+                };
+                // Assign it to the selected polygons.
+                let assign = ui
+                    .add_enabled(
+                        !instance && selected > 0,
+                        egui::Button::new(tr("Assign")).small(),
+                    )
+                    .on_hover_text(crate::trf!(
+                        "Give the selected polygons the material {}",
+                        material.name
+                    ))
+                    .greyed_because(if instance {
+                        tr("An instance uses its original's materials").to_string()
+                    } else {
+                        tr(
+                            "In the Polygons mode (3), select the polygons to give this \
+                             material, then click Assign",
+                        )
+                        .to_string()
+                    });
+                let name = material.name.clone();
+                assign.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::Button,
+                        !instance && selected > 0,
+                        crate::trf!("Assign {}", name),
+                    )
+                });
+                if assign.clicked() {
+                    self.assign = Some(slot as u32);
+                }
+                ui.end_row();
+                // Under it, its painted textures (decision 0178): an
+                // image to bring in as a layer, and how many layers.
+                ui.label("");
+                let image = ui
+                    .add(egui::Button::new(tr(IMAGE_BUTTON)).small())
+                    .on_hover_text(crate::trf!(
+                        "Import a picture (PNG, JPEG, TGA or BMP) as a paint layer on \
+                             {}'s textures, stretched to the texture size. See it with \
+                             Display → Surface → Painted.",
+                        material.name
+                    ));
+                let name = material.name.clone();
+                image.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::Button,
+                        true,
+                        crate::trf!("Import an image onto {}", name),
+                    )
+                });
+                if image.clicked() {
+                    self.import_image = Some(material.name.clone());
+                }
+                let set = doc.scene().paint().set(&material.name);
+                let layers = set.map_or(0, |set| set.layers.len());
+                // Made by a graph (decision 0262): its name.
+                let made_by = set
+                    .and_then(|s| crate::material::giving::given_graph(s))
+                    .and_then(|g| doc.scene().graphs().get(g))
+                    .map(|g| g.name().to_string());
+                ui.label(
+                    RichText::new(match (&made_by, layers) {
+                        (Some(graph), _) => crate::trf!("Made by the graph {}", graph),
+                        (None, 0) => tr("No painting").to_string(),
+                        (None, 1) => tr("1 paint layer").to_string(),
+                        (None, n) => crate::trf!("{} paint {layer|layers}", n),
+                    })
+                    .small()
+                    .color(theme::TEXT_WEAK),
+                );
+                if !instance
+                    && let Some(ask) = graph_menu(ui, doc, &material.name, made_by.is_some())
+                {
+                    self.give_graph = Some((id, material.name.clone(), ask));
+                }
+                ui.end_row();
+                // Made by a graph: how often it repeats (decision 0270).
+                if made_by.is_some()
+                    && !instance
+                    && let Some(set) = set
+                {
+                    ui.label("");
+                    if let Some(command) = tiling_row(ui, &material.name, set) {
+                        if command.1 {
+                            self.gesture += 1;
+                        }
+                        out.push(DocRequest::RunMerging(command.0, self.gesture));
+                    }
+                    ui.label("");
+                    ui.label("");
+                    ui.end_row();
+                    // Which of the graph's looks (decision 0280).
+                    if let Some(command) = variation_row(ui, doc, &material.name, set) {
+                        out.push(DocRequest::Run(command));
+                    }
+                }
+            }
+        });
         if !instance {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let full = list.len() >= mesh::material::MAX_SLOTS as usize;
                 if ui
                     .add_enabled(!full, egui::Button::new(tr("Add material")))

@@ -522,33 +522,27 @@ impl BrushBar {
                     .map(|(i, p)| (Some(i), p)),
             );
         }
-        egui::ScrollArea::horizontal()
-            .id_salt("brush_bar_cards")
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    focus::part(ui, Role::Toolbar, tr(BRUSH_ROW_LABEL));
-                    if cards.is_empty() {
-                        ui.label(
-                            egui::RichText::new(tr("No brushes match.")).color(theme::TEXT_WEAK),
-                        );
-                    }
-                    for (saved_at, preset) in &cards {
-                        let chosen = preset.matches(settings);
-                        let card = card(ui, preset, chosen, (&mut *pictures, own));
-                        if card.clicked() {
-                            preset.apply(settings);
+        crate::shelf_cards::sideways(ui, "brush_bar_cards", |ui| {
+            focus::part(ui, Role::Toolbar, tr(BRUSH_ROW_LABEL));
+            if cards.is_empty() {
+                ui.label(egui::RichText::new(tr("No brushes match.")).color(theme::TEXT_WEAK));
+            }
+            for (saved_at, preset) in &cards {
+                let chosen = preset.matches(settings);
+                let card = card(ui, preset, chosen, (&mut *pictures, own));
+                if card.clicked() {
+                    preset.apply(settings);
+                }
+                if let Some(i) = saved_at {
+                    card.context_menu(|ui| {
+                        if ui.button(tr("Delete this brush")).clicked() {
+                            change = Some(SavedChange::Remove(*i));
+                            ui.close();
                         }
-                        if let Some(i) = saved_at {
-                            card.context_menu(|ui| {
-                                if ui.button(tr("Delete this brush")).clicked() {
-                                    change = Some(SavedChange::Remove(*i));
-                                    ui.close();
-                                }
-                            });
-                        }
-                    }
-                });
-            });
+                    });
+                }
+            }
+        });
         change
     }
 

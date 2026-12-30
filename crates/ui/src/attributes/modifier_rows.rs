@@ -9,12 +9,12 @@
 //! Ordering, copying and removing are in the lists (`crate::modifier_list`).
 
 use super::curve_rows::Rows;
-use super::{AttributesPanel, label, label_width, section, stepper};
+use super::{AttributesPanel, label, section, stepper};
 use crate::objects::DocRequest;
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use scene::{Command, Document, Modifier, ModifierKind, ObjectId, RemeshOptions, SubdivideOptions};
 
 /// The accessible name of a modifier's on/off switch.
@@ -81,68 +81,63 @@ impl AttributesPanel {
         ) else {
             return;
         };
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let back = ui
-                        .small_button(crate::trf!("← {}", object.name))
-                        .on_hover_text(tr("Back to the object's own settings"));
-                    back.widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::WidgetType::Button,
-                            true,
-                            format!("{}{}", tr(BACK_PREFIX), object.name),
-                        )
-                    });
-                    if back.clicked() {
-                        self.picked_modifier = None;
-                    }
+        let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        crate::fitting::rest_of_panel(ui, scroll, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let back = ui
+                    .small_button(crate::trf!("← {}", object.name))
+                    .on_hover_text(tr("Back to the object's own settings"));
+                back.widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::WidgetType::Button,
+                        true,
+                        format!("{}{}", tr(BACK_PREFIX), object.name),
+                    )
                 });
+                if back.clicked() {
+                    self.picked_modifier = None;
+                }
+            });
+            ui.add_space(4.0);
+            ui.push_id(("modifier", id, modifier.id), |ui| {
+                self.modifier_header(ui, id, index, &modifier, out);
                 ui.add_space(4.0);
-                ui.push_id(("modifier", id, modifier.id), |ui| {
-                    self.modifier_header(ui, id, index, &modifier, out);
-                    ui.add_space(4.0);
-                    self.modifier_rows(ui, doc, (id, index), &modifier, units, out);
-                    if let Some((_, why)) = scene
-                        .modifier_problems(id)
-                        .iter()
-                        .find(|(i, _)| *i == index)
-                    {
-                        // Nothing to do (no points close enough to weld) is
-                        // a calm grey note; a real problem is in the
-                        // warning colour.
-                        let (text, color) = if scene::has_nothing_to_do(why) {
-                            (crate::trf!("Nothing to do: {}.", why), theme::TEXT_WEAK)
-                        } else {
-                            (crate::trf!("Not worked out: {}.", why), theme::WARNING)
-                        };
-                        ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
-                    }
-                    if let Some((_, names)) =
-                        scene.lost_uv_sets(id).iter().find(|(i, _)| *i == index)
-                    {
-                        let text = crate::trf!(
-                            "UV sets not carried on to what it makes: {}. The shape under it \
+                self.modifier_rows(ui, doc, (id, index), &modifier, units, out);
+                if let Some((_, why)) = scene
+                    .modifier_problems(id)
+                    .iter()
+                    .find(|(i, _)| *i == index)
+                {
+                    // Nothing to do (no points close enough to weld) is
+                    // a calm grey note; a real problem is in the
+                    // warning colour.
+                    let (text, color) = if scene::has_nothing_to_do(why) {
+                        (crate::trf!("Nothing to do: {}.", why), theme::TEXT_WEAK)
+                    } else {
+                        (crate::trf!("Not worked out: {}.", why), theme::WARNING)
+                    };
+                    ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
+                }
+                if let Some((_, names)) = scene.lost_uv_sets(id).iter().find(|(i, _)| *i == index) {
+                    let text = crate::trf!(
+                        "UV sets not carried on to what it makes: {}. The shape under it \
                              still has them.",
-                            names.join(", ")
-                        );
-                        ui.add(
-                            egui::Label::new(RichText::new(text).color(theme::TEXT_WEAK)).wrap(),
-                        );
-                    }
-                });
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new(tr(
-                        "Drag it in the Objects panel to change the order; right-click it \
+                        names.join(", ")
+                    );
+                    ui.add(egui::Label::new(RichText::new(text).color(theme::TEXT_WEAK)).wrap());
+                }
+            });
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(tr(
+                    "Drag it in the Objects panel to change the order; right-click it \
                          there to duplicate it, bake it into the shape or remove \
                          it. Delete removes it.",
-                    ))
-                    .small()
-                    .color(theme::TEXT_WEAK),
-                );
-            });
+                ))
+                .small()
+                .color(theme::TEXT_WEAK),
+            );
+        });
     }
 
     /// A modifier's first line: its switch and name.
@@ -191,67 +186,61 @@ impl AttributesPanel {
     ) {
         let mut edited = modifier.clone();
         let mut rows = Rows::default();
-        egui::Grid::new(("attributes_modifier", id, index))
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                if let ModifierKind::Lattice(options) = &modifier.kind {
-                    cage_row(ui, doc, options.cage, out);
+        super::SettingsTable(("attributes_modifier", id, index)).show(ui, |ui| {
+            if let ModifierKind::Lattice(options) = &modifier.kind {
+                cage_row(ui, doc, options.cage, out);
+            }
+            match &modifier.kind {
+                ModifierKind::Scatter(settings) => {
+                    super::scatter_rows::shapes_row(ui, doc, &settings.shapes, out);
                 }
-                match &modifier.kind {
-                    ModifierKind::Scatter(settings) => {
-                        super::scatter_rows::shapes_row(ui, doc, &settings.shapes, out);
-                    }
-                    ModifierKind::BendAlongCurve(settings) => {
-                        super::wrap_rows::source_row(ui, doc, settings.curve, true, out);
-                    }
-                    ModifierKind::Shrinkwrap(settings) => {
-                        super::wrap_rows::source_row(ui, doc, settings.target, false, out);
-                    }
-                    _ => {}
+                ModifierKind::BendAlongCurve(settings) => {
+                    super::wrap_rows::source_row(ui, doc, settings.curve, true, out);
                 }
-                // The polygons selected on this shape, in the Polygons
-                // mode (for a scatter's Use selected), and its points, in
-                // the Points mode (for Shrinkwrap's and Displace's).
-                let chosen = Chosen {
-                    polygons: self.polygons_selected.map(|_| {
-                        doc.elements(id)
-                            .map_or_else(Vec::new, |e| e.polygons().collect())
-                    }),
-                    points: (self.curve.points_mode && doc.selection() == [id]).then(|| {
-                        doc.elements(id)
-                            .map_or_else(Vec::new, |e| e.points().collect())
-                    }),
-                    centres: match &modifier.kind {
-                        ModifierKind::Array(a)
-                            if a.options.layout == scene::ArrayLayout::Radial =>
-                        {
-                            ring_centres(doc, id)
-                        }
-                        _ => Vec::new(),
-                    },
-                };
-                kind_rows(ui, &mut edited.kind, units, &mut rows, &chosen);
-                label(
-                    ui,
-                    tr("Show in viewport"),
-                    tr(
-                        "Off, the viewport skips this modifier (handy while it is slow); exports \
+                ModifierKind::Shrinkwrap(settings) => {
+                    super::wrap_rows::source_row(ui, doc, settings.target, false, out);
+                }
+                _ => {}
+            }
+            // The polygons selected on this shape, in the Polygons
+            // mode (for a scatter's Use selected), and its points, in
+            // the Points mode (for Shrinkwrap's and Displace's).
+            let chosen = Chosen {
+                polygons: self.polygons_selected.map(|_| {
+                    doc.elements(id)
+                        .map_or_else(Vec::new, |e| e.polygons().collect())
+                }),
+                points: (self.curve.points_mode && doc.selection() == [id]).then(|| {
+                    doc.elements(id)
+                        .map_or_else(Vec::new, |e| e.points().collect())
+                }),
+                centres: match &modifier.kind {
+                    ModifierKind::Array(a) if a.options.layout == scene::ArrayLayout::Radial => {
+                        ring_centres(doc, id)
+                    }
+                    _ => Vec::new(),
+                },
+            };
+            kind_rows(ui, &mut edited.kind, units, &mut rows, &chosen);
+            label(
+                ui,
+                tr("Show in viewport"),
+                tr(
+                    "Off, the viewport skips this modifier (handy while it is slow); exports \
                          and Bake into shape still use it",
-                    ),
+                ),
+            );
+            rows.toggle(ui, &mut edited.in_viewport, tr("Show in viewport"));
+            ui.end_row();
+            if matches!(modifier.kind, ModifierKind::Decimate(_))
+                && let Some(shown) = doc.scene().shown_shape_if_ready(id)
+            {
+                super::decimate_rows::shown_triangles_row(
+                    ui,
+                    mesh::decimate::triangle_count(&shown),
                 );
-                rows.toggle(ui, &mut edited.in_viewport, tr("Show in viewport"));
-                ui.end_row();
-                if matches!(modifier.kind, ModifierKind::Decimate(_))
-                    && let Some(shown) = doc.scene().shown_shape_if_ready(id)
-                {
-                    super::decimate_rows::shown_triangles_row(
-                        ui,
-                        mesh::decimate::triangle_count(&shown),
-                    );
-                }
-            });
+            }
+        });
         if matches!(modifier.kind, ModifierKind::WeightedNormals(_)) && modifier.on {
             super::weighted_rows::dropped_note(ui, doc.scene().modifiers(id), index);
         }
@@ -363,7 +352,7 @@ fn cage_row(ui: &mut Ui, doc: &Document, cage: ObjectId, out: &mut Vec<DocReques
              to move its points.",
         ),
     );
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let name = doc
             .scene()
             .object(cage)

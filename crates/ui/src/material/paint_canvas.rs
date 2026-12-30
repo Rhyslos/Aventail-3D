@@ -355,7 +355,8 @@ impl MaterialEditor {
             self.paint = None;
             return;
         };
-        let bar = Rect::from_min_size(full.min, egui::vec2(full.width(), BAR));
+        let word_bar = crate::overflow::WordBar::across(ui, "painting", full, BAR);
+        let bar = word_bar.rect;
         let area = Rect::from_min_max(egui::pos2(full.left(), bar.bottom()), full.max);
         let response = ui.interact(area, ui.id().with("paint_canvas"), Sense::click_and_drag());
         crate::focus::tell_canvas(&response, tr(PAINT_VIEW_LABEL), || {
@@ -440,7 +441,10 @@ impl MaterialEditor {
             p.capture
                 .paint(ui, area, response.hover_pos(), radius, hardness);
         }
-        self.paint_bar(ui, bar, kind, painting.as_deref(), document, note);
+        word_bar.show(ui, |ui| {
+            self.paint_bar(ui, kind, painting.as_deref(), document, note);
+            true
+        });
     }
 
     /// What shows under the paint, as a texture: what is plugged into the
@@ -490,18 +494,11 @@ impl MaterialEditor {
     fn paint_bar(
         &mut self,
         ui: &mut Ui,
-        bar: Rect,
         kind: PaintedKind,
         painting: Option<&Painting>,
         document: &mut Document,
         note: &mut Option<String>,
     ) {
-        ui.painter().rect_filled(bar, 0.0, theme::HEADER);
-        let mut ui = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(bar.shrink2(egui::vec2(8.0, 3.0)))
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
         if ui.button(tr(BACK_LABEL)).clicked() {
             self.paint = None;
             *note = Some(tr("Back to the graph.").into());
@@ -525,9 +522,10 @@ impl MaterialEditor {
             || self.paint.as_ref().map_or(0, |p| p.new_size),
             Painting::size,
         );
+        crate::fitting::next_line_under(ui, 110.0);
         let kept_at = egui::ComboBox::from_id_salt("painted box resolution")
             .selected_text(crate::trf!("{} pixels", size))
-            .show_ui(&mut ui, |ui| {
+            .show_ui(ui, |ui| {
                 for s in PAINTING_SIZES {
                     if ui
                         .selectable_label(s == size, crate::trf!("{} pixels", s))
@@ -545,9 +543,10 @@ impl MaterialEditor {
         ));
         ui.separator();
         let Some(p) = self.paint.as_mut() else { return };
+        crate::fitting::next_line_under(ui, 110.0);
         let under = egui::ComboBox::from_id_salt("painted box underlay")
             .selected_text(tr(p.underlay.label()))
-            .show_ui(&mut ui, |ui| {
+            .show_ui(ui, |ui| {
                 for u in Underlay::ALL {
                     ui.selectable_value(&mut p.underlay, u, tr(u.label()));
                 }
@@ -558,6 +557,7 @@ impl MaterialEditor {
                  the graph's result. It is only shown here; the box itself paints over its input",
         ));
         if p.underlay != Underlay::Nothing {
+            crate::fitting::next_line_under(ui, 160.0);
             let faint = ui.add(
                 NumberSlider::new(&mut p.underlay_strength, 0.0..=1.0)
                     .show_value(false)

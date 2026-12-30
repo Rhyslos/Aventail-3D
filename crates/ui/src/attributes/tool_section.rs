@@ -6,12 +6,12 @@ use super::tool_rows::{
     BENT_GOES_ITS_OWN_WAY, STRIPS_TAKE_NO_SHAPE, bend_rows, bevel_option_rows, bridge_rows,
     cuts_row, extrude_rows, groove_rows, keep_together, profile_row, segments_row, through_row,
 };
-use super::{AttributesPanel, label_width, section};
+use super::{AttributesPanel, section};
 use crate::text::tr;
 use crate::theme;
 use crate::transforming::Tool;
 use crate::units::Units;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use scene::Grouping;
 
 /// Hard edges by angle's angle in degrees, for its next use: edges whose
@@ -109,44 +109,40 @@ impl AttributesPanel {
             if !has_rows {
                 return;
             }
-            egui::Grid::new("attributes_tool")
-                .num_columns(2)
-                .min_col_width(label_width(ui))
-                .spacing(vec2(12.0, 6.0))
-                .show(ui, |ui| {
-                    if self.tool == Tool::Slit {
-                        through_row(ui, &mut self.slit_through);
-                        ui.end_row();
-                    } else if self.tool == Tool::Bridge {
-                        bridge_rows(ui, &mut self.join.bridge);
-                    } else if self.tool == Tool::Weld || self.tool == Tool::DrawCurve {
-                        // Nothing to set: the hint says how.
-                    } else if self.tool == Tool::LoopCut {
-                        cuts_row(ui, &mut self.loop_cut.cuts);
-                        ui.end_row();
-                    } else if self.tool == Tool::Bevel {
-                        let mut look = self.bevel;
-                        segments_row(ui, &mut look.segments);
-                        ui.end_row();
-                        profile_row(ui, &mut look.profile);
-                        ui.end_row();
-                        bevel_option_rows(ui, &mut look.options, units);
-                        self.bevel = look;
-                    } else if self.tool == Tool::Groove {
-                        let mut look = self.groove;
-                        groove_rows(ui, &mut look.width, &mut look.sides, units);
-                        self.groove = look;
-                    } else {
-                        let mut together = self.grouping == Grouping::Together;
-                        if keep_together(ui, &mut together) {
-                            self.grouping = grouping_of(together);
-                        }
-                        ui.end_row();
-                        if self.tool == Tool::Extrude {
-                            self.next_extrude_rows(ui, units);
-                        }
+            super::SettingsTable("attributes_tool").show(ui, |ui| {
+                if self.tool == Tool::Slit {
+                    through_row(ui, &mut self.slit_through);
+                    ui.end_row();
+                } else if self.tool == Tool::Bridge {
+                    bridge_rows(ui, &mut self.join.bridge);
+                } else if self.tool == Tool::Weld || self.tool == Tool::DrawCurve {
+                    // Nothing to set: the hint says how.
+                } else if self.tool == Tool::LoopCut {
+                    cuts_row(ui, &mut self.loop_cut.cuts);
+                    ui.end_row();
+                } else if self.tool == Tool::Bevel {
+                    let mut look = self.bevel;
+                    segments_row(ui, &mut look.segments);
+                    ui.end_row();
+                    profile_row(ui, &mut look.profile);
+                    ui.end_row();
+                    bevel_option_rows(ui, &mut look.options, units);
+                    self.bevel = look;
+                } else if self.tool == Tool::Groove {
+                    let mut look = self.groove;
+                    groove_rows(ui, &mut look.width, &mut look.sides, units);
+                    self.groove = look;
+                } else {
+                    let mut together = self.grouping == Grouping::Together;
+                    if keep_together(ui, &mut together) {
+                        self.grouping = grouping_of(together);
                     }
-                });
+                    ui.end_row();
+                    if self.tool == Tool::Extrude {
+                        self.next_extrude_rows(ui, units);
+                    }
+                }
+            });
         });
         let hint = if self.tool == Tool::Bridge {
             tr(

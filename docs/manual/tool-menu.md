@@ -33,6 +33,8 @@ The ring holds every modelling tool: Extrude, Inset, Bevel, [Groove](groove.md),
 
 **Some places hold a group.** A place with three small dots under its icon (**Turn & flip** in the UV ring, **Pivot presets** with Edit pivot on) holds several tools. Choose it, any way you like, and its tools open on the same ring, side by side around the group's place, so the mouse is already next to them; then choose one as usual. **Esc** (or a click away) closes it, and the next **E** opens the whole ring again. The quad menu lists a group's tools in its place.
 
+**In a small window, or with a large [interface](interface-tour.md#interface-size),** the ring has no room: it needs 426 points of width and height. The same tools are then in a list, in the same order and with the same keys, and it scrolls.
+
 **The buttons show only icons.** The middle of the ring names the tool you point at. If it can't be used right now (Ungroup with no group selected, say), the reason shows under the cancel sign, in yellow.
 
 **Every tool keeps its place, and the ring never changes size.** Every mode's ring has the same 15 places. A tool that doesn't apply in a mode leaves its place empty rather than moving the others, so Extrude is always at the top, and Delete sits in the same place in every mode. The modelling ring is grouped:

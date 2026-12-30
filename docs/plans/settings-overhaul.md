@@ -26,7 +26,7 @@ One pull request each, each useful by itself. Rounds 1 to 16 are the overhaul; 1
 | [x] | **1. The faults first** | An unreadable value costs only itself. Restore standard restores all, asks, and can be undone. **Interface size** with `Ctrl + Plus`, `Minus`, `0`. No locked axes or player view at the start. Sculpt draws steadily too. The Keys window shows the selection keys in use. Clearer names. The temporary Help entry goes. The manual put right |
 | [x] | **2. Each setting on its own** | Settings described once, each saved by itself, only what was changed. Two windows never undo each other's. Today's file moved over. Nothing new to be seen |
 | [x] | **3. The window** | Search, what has been changed, going back at every level, Undo, rare settings under More, moving and resizing, keyboard, 17 pages in four groups, command search opens a setting |
-| [ ] | **4. Size, help, bars and menus** | Text size, rows, buttons, tips, less movement, status bar, menus, visible focus, "Keep this?". Every page and panel checked from 75 to 200% |
+| [ ] | **4. Size, help, bars and menus** | Text size, rows, buttons, tips, less movement, status bar, menus, visible focus, "Keep this?". Every page and panel checked from 75 to 200%. **Its first half is built:** bars and panels that fit at every size ([0370](../decisions/0370-bars-that-fit.md)); text size and the rest come next |
 | [ ] | **5. Moving the view, clicks and drags** | Your own mouse buttons, speeds, the wheel, how near counts, coming round at the edge |
 | [ ] | **6. One table of commands and keys** | Every key read from one table, and every text takes its keys from it. Nothing new to be seen |
 | [ ] | **7. Keys of your own** | Giving, finding, clashes, ready sets, files, hold to use |
@@ -53,7 +53,7 @@ One pull request each, each useful by itself. Rounds 1 to 16 are the overhaul; 1
 - One more was found and mended: the window's smallest size grew with the interface's, to 1920 × 1200 at 200%, more than many screens have.
 - For round 2: with two windows open, a list or block one of them can't read whole is still written over by the other's.
 - Two more came up while trying 200% on a small window, and are mended: the tabs lay over the last menus, and the Coordinates band grew tall and stayed so after going back to 100%.
-- For round 4: under some 750 points of width (200% on a 1366 × 768 screen) the row of tools at the top is cut at its right end: Symmetry and the search button are out of reach there, though not in the menus and with `Space`. At 200% on the smallest window (960 × 600) the dice and the buttons in the view lie over each other.
+- Under some 750 points of width the row of tools was cut at its right end, and at 200% on the smallest window the dice and the buttons in the view lay over each other: mended in round 4's first half.
 
 ### What the second round built, for the next
 
@@ -85,6 +85,13 @@ The project lead, 30 December 2026: accessibility is "super important" and not a
 - **Moving and pulling the Settings window needs the mouse.** It fits every app window by itself, so nothing is out of reach without.
 - **Marks in the 3D view and the UV Editor** told by colour alone (seams, hard edges, stretch, which polygons face away) haven't been looked at.
 - **A real screen reader hasn't been tried** on any of it: only what the app hands to one is tested. It wants a try on Windows, with Narrator.
+
+### What the first half of the fourth round built, for the second
+
+- **Everything goes by points** ([decision 0370](../decisions/0370-bars-that-fit.md)), and bars measure their words as they are drawn. Text size as a setting of its own changes the fonts in `theme.rs`, and the bars follow. What counts in fixed sizes is `overflow`'s and the palettes' button size, `coordinates`' field widths and `layout::Fold::for_window`.
+- **Fold by text too:** at Text size 200% and Interface size 100% the panels need the room they need today at 200%. `Fold::for_window` takes one size; divide it by the text's share.
+- **The test is there:** `every_layout_fits_at_every_interface_size` in `access_tests/fits.rs` goes through a list of sizes. Give it the text sizes as well.
+- **Text under 12 points** is left for the second half: the drawn keyboard's long key names (9.9 at 100%), the shelf's card names (10.5), the dice (8.5), help texts (11).
 
 ### What each later round must be tested with
 

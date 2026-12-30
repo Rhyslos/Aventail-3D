@@ -2,7 +2,7 @@
 //! collision shape and smoothing.
 
 use super::fields::{Value, fields};
-use super::{AttributesPanel, FIELD_WIDTH, label, label_width, stepper};
+use super::{AttributesPanel, FIELD_WIDTH, field_width, label, stepper};
 use crate::number_field::NumberField;
 use crate::objects::{DocRequest, kind_icon};
 use crate::text::tr;
@@ -69,48 +69,44 @@ impl AttributesPanel {
         };
         let mut edited = primitive;
         let mut changed = false;
-        egui::Grid::new("attributes_shape")
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                for field in fields(&mut edited) {
-                    label(ui, field.label, field.help);
-                    let touched = match field.value {
-                        Value::Length(value, min) => {
-                            stepper::length(ui, value, (min, MAX_SIZE), units, field.label)
-                        }
-                        Value::Count(value, low, high) => {
-                            stepper::count(ui, value, (low, high), field.label)
-                        }
-                        Value::Angle(value, low, high) => {
-                            stepper::degrees(ui, value, (low, high), field.label)
-                        }
-                        Value::Toggle(value) => {
-                            let response = ui.checkbox(value, "");
-                            response.widget_info(|| {
-                                egui::WidgetInfo::selected(
-                                    egui::WidgetType::Checkbox,
-                                    true,
-                                    *value,
-                                    field.label,
-                                )
-                            });
-                            stepper::Touched {
-                                changed: response.changed(),
-                                began: response.clicked(),
-                            }
-                        }
-                    };
-                    if touched.began {
-                        // A new drag, a new value typed, or a click: a new
-                        // undo step.
-                        self.gesture += 1;
+        super::SettingsTable("attributes_shape").show(ui, |ui| {
+            for field in fields(&mut edited) {
+                label(ui, field.label, field.help);
+                let touched = match field.value {
+                    Value::Length(value, min) => {
+                        stepper::length(ui, value, (min, MAX_SIZE), units, field.label)
                     }
-                    changed |= touched.changed;
-                    ui.end_row();
+                    Value::Count(value, low, high) => {
+                        stepper::count(ui, value, (low, high), field.label)
+                    }
+                    Value::Angle(value, low, high) => {
+                        stepper::degrees(ui, value, (low, high), field.label)
+                    }
+                    Value::Toggle(value) => {
+                        let response = ui.checkbox(value, "");
+                        response.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::WidgetType::Checkbox,
+                                true,
+                                *value,
+                                field.label,
+                            )
+                        });
+                        stepper::Touched {
+                            changed: response.changed(),
+                            began: response.clicked(),
+                        }
+                    }
+                };
+                if touched.began {
+                    // A new drag, a new value typed, or a click: a new
+                    // undo step.
+                    self.gesture += 1;
                 }
-            });
+                changed |= touched.changed;
+                ui.end_row();
+            }
+        });
         if changed && edited != primitive {
             out.push(DocRequest::RunMerging(
                 Command::SetPrimitive {
@@ -133,7 +129,7 @@ pub(super) fn primitive_of(doc: &Document, id: ObjectId) -> Option<Primitive> {
 
 /// The object's icon, name and kind, at the top of the panel.
 pub(super) fn heading(ui: &mut Ui, kind: &ObjectKind, name: &str) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let (icon, color) = kind_icon(kind);
         let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
         crate::icons::paint(ui.painter(), rect, icon, color);
@@ -195,8 +191,8 @@ pub(super) fn collision_row(
     );
     let mut chosen = current;
     let response = egui::ComboBox::from_id_salt(("collision", id))
-        .selected_text(current.name())
-        .width(FIELD_WIDTH)
+        .selected_text(crate::fitting::shown_choice(ui, current.name()))
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for kind in scene::Collision::ALL {
                 ui.selectable_value(&mut chosen, kind, kind.name())
@@ -235,7 +231,7 @@ pub(super) fn smoothing_row(
          (Mesh → Shading → Mark hard edges). Marking edges switches it to that.",
         ),
     );
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let mut by_angle = matches!(current, mesh::Hardness::ByAngle(_));
         let switch = ui.checkbox(&mut by_angle, tr("By angle"));
         switch.widget_info(|| {

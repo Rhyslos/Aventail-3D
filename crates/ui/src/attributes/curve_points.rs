@@ -5,13 +5,13 @@
 //! workbench to run the same commands as the menus, so the status bar
 //! says what happened and undo works the same.
 
-use super::{AttributesPanel, label, label_width, section, stepper};
+use super::{AttributesPanel, label, section, stepper};
 use crate::commands::CommandId;
 use crate::focus::{When, WhyNot};
 use crate::text::tr;
 use crate::theme;
 use crate::units::Units;
-use egui::{RichText, Ui, vec2};
+use egui::{RichText, Ui};
 use scene::{CurvePart, CurvePointId, Document, ObjectId, PartKind, PointKind};
 
 /// The curve commands' settings, and what the section asked for.
@@ -84,26 +84,22 @@ impl AttributesPanel {
             })
             .unwrap_or_default();
         section(ui, tr("Curve points"));
-        egui::Grid::new("attributes_curve_points")
-            .num_columns(2)
-            .min_col_width(label_width(ui))
-            .spacing(vec2(12.0, 6.0))
-            .show(ui, |ui| {
-                label(
-                    ui,
-                    tr("Selected"),
-                    tr("Click points, or drag a box round them; Ctrl adds, Shift takes away"),
-                );
-                ui.label(match chosen.len() {
-                    0 => tr("none").to_string(),
-                    1 => tr("1 point").to_string(),
-                    n => crate::trf!("{} {point|points}", n),
-                });
-                ui.end_row();
-                self.handle_type_row(ui, &curve, &chosen);
-                self.round_row(ui, &curve, &chosen, units);
-                self.even_row(ui, &curve);
+        super::SettingsTable("attributes_curve_points").show(ui, |ui| {
+            label(
+                ui,
+                tr("Selected"),
+                tr("Click points, or drag a box round them; Ctrl adds, Shift takes away"),
+            );
+            ui.label(match chosen.len() {
+                0 => tr("none").to_string(),
+                1 => tr("1 point").to_string(),
+                n => crate::trf!("{} {point|points}", n),
             });
+            ui.end_row();
+            self.handle_type_row(ui, &curve, &chosen);
+            self.round_row(ui, &curve, &chosen, units);
+            self.even_row(ui, &curve);
+        });
     }
 
     /// The handle type of the selected points: four buttons, the one they

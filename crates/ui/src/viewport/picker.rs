@@ -24,8 +24,9 @@ pub(crate) const AROUND_CURSOR_LABEL: &str =
 const LIST_WIDTH: f32 = 344.0;
 
 /// Draws the picker's button in the bottom-right corner of `rect`, and
-/// its list when open.
-pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
+/// its list when open. Nothing, when it would lie over what ends at `after`:
+/// the list is in the Options menu then.
+pub(super) fn show(ui: &mut Ui, rect: Rect, after: f32, panel: &mut ViewportPanel) -> Option<Rect> {
     let scheme = panel.options.navigation.scheme;
     let font = FontId::proportional(12.0);
     let name = ui
@@ -33,6 +34,9 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
         .layout_no_wrap(scheme.name().to_string(), font, theme::TEXT);
     let size = vec2(name.size().x + 46.0, 26.0);
     let button = Rect::from_min_size(rect.right_bottom() - size - vec2(10.0, 8.0), size);
+    if button.left() < after + 8.0 {
+        return None;
+    }
     let response = ui.interact(button, ui.id().with("navigation_picker"), Sense::click());
     let said = crate::focus::shown_name(scheme.name(), tr(PICKER_LABEL));
     response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &said));
@@ -90,7 +94,7 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
                 .shadow(ui.visuals().popup_shadow),
         )
         .show_with_keys(|ui| list(ui, &mut panel.options.navigation));
-    button
+    Some(button)
 }
 
 /// The open list: a title, every scheme, and the related switches.

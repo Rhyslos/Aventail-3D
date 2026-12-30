@@ -34,6 +34,7 @@ pub(crate) fn length(
     let mut shown = units.from_cm(*cm);
     let range = units.from_cm(min)..=units.from_cm(max);
     let mut touched = Touched::default();
+    crate::fitting::next_line_under(ui, super::FIELD_WIDTH);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
@@ -72,6 +73,7 @@ pub(super) fn degrees(
 ) -> Touched {
     let mut shown = f64::from(*value);
     let mut touched = Touched::default();
+    crate::fitting::next_line_under(ui, super::FIELD_WIDTH);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
@@ -113,6 +115,7 @@ pub(super) fn millimetres(
     let mut shown = f64::from(*cm) * 10.0;
     let (low, high) = (f64::from(min) * 10.0, f64::from(max) * 10.0);
     let mut touched = Touched::default();
+    crate::fitting::next_line_under(ui, super::FIELD_WIDTH);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
@@ -160,6 +163,7 @@ pub(crate) fn percent(
     let mut shown = f64::from(*value) * 100.0;
     let (low, high) = (f64::from(low) * 100.0, f64::from(high) * 100.0);
     let mut touched = Touched::default();
+    crate::fitting::next_line_under(ui, super::FIELD_WIDTH);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
@@ -200,6 +204,7 @@ pub(super) fn number(
     let mut shown = f64::from(*value);
     let (low, high) = (f64::from(low), f64::from(high));
     let mut touched = Touched::default();
+    crate::fitting::next_line_under(ui, super::FIELD_WIDTH);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
@@ -229,6 +234,7 @@ pub(super) fn number(
 /// A whole-number field with step arrows, kept between `low` and `high`.
 pub(super) fn count(ui: &mut Ui, value: &mut u32, (low, high): (u32, u32), label: &str) -> Touched {
     let mut touched = Touched::default();
+    crate::fitting::next_line_under(ui, super::FIELD_WIDTH);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = ui.add_sized(
@@ -262,6 +268,7 @@ pub(super) fn big_count(
     label: &str,
 ) -> Touched {
     let mut touched = Touched::default();
+    crate::fitting::next_line_under(ui, super::FIELD_WIDTH);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let speed = (f64::from(*value) * 0.005).max(1.0);

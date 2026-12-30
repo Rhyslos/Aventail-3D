@@ -5,7 +5,7 @@
 //! the centre.
 
 use super::curve_rows::Rows;
-use super::{FIELD_WIDTH, label, stepper};
+use super::{field_width, label, stepper};
 use crate::text::tr;
 use crate::units::Units;
 use egui::Ui;
@@ -31,7 +31,7 @@ fn choice<T: Copy + PartialEq>(
         .map_or("", |(_, n)| *n);
     let response = egui::ComboBox::from_id_salt(ui.id().with(("axis_deform", name)))
         .selected_text(shown)
-        .width(FIELD_WIDTH)
+        .width(field_width(ui))
         .show_ui(ui, |ui| {
             for (option, text) in choices {
                 if ui.selectable_label(option == value, *text).clicked() && option != value {
