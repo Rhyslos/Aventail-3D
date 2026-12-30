@@ -9,8 +9,9 @@
 
 use super::View;
 use crate::components::ViewPointer;
+use crate::marks::{self, Marks};
 use crate::theme::tint;
-use egui::{Color32, PointerButton, Pos2, Rect, Response, Shape as Paint, Stroke, Ui, pos2};
+use egui::{Color32, PointerButton, Pos2, Rect, Response, Stroke, Ui, pos2};
 use glam::Vec2;
 use tools::gizmo::Shape;
 use tools::{Change, Drag, Gizmo, Handle};
@@ -167,65 +168,67 @@ impl View {
         self.gizmo_drag.is_some()
     }
 
-    /// Draws the gizmo over the view at `rect`.
+    /// Draws the gizmo over the view at `rect`: every handle with a dark
+    /// rim, and the axes' letters at their ends.
     pub(super) fn paint_gizmo(&self, ui: &Ui, rect: Rect, gizmo: Option<Gizmo>, locked: [bool; 3]) {
         let Some(gizmo) = gizmo else {
             return;
         };
         let size = Vec2::new(rect.width(), rect.height());
-        let painter = ui.painter_at(rect);
         let screen = |p: Vec2| pos2(rect.min.x + p.x, rect.min.y + p.y);
         let active = self
             .gizmo_drag
             .as_ref()
             .map(|d| d.handle)
             .or(self.hovered_handle);
+        let mut marks = Marks::new(ui.ctx());
+        let colour_of = |handle: Handle| match handle.axis() {
+            _ if active == Some(handle) => HIGHLIGHT,
+            Some(axis) => tint::AXES[axis % 3],
+            None => NEUTRAL,
+        };
         for (handle, shape) in gizmo.shapes(self.camera(), size, locked) {
             let lit = active == Some(handle);
-            let color = if lit {
-                HIGHLIGHT
-            } else {
-                match handle.axis() {
-                    Some(0) => tint::AXIS_X,
-                    Some(1) => tint::AXIS_Y,
-                    Some(2) => tint::AXIS_Z,
-                    _ => NEUTRAL,
-                }
-            };
+            let color = colour_of(handle);
             let stroke = Stroke::new(if lit { WIDTH_HIGHLIGHT } else { WIDTH }, color);
             match shape {
                 Shape::Line { a, b, arrow } => {
                     let (a, b) = (screen(a), screen(b));
-                    painter.line_segment([a, b], stroke);
                     if arrow {
                         let along = (b - a).normalized();
                         let side = egui::vec2(-along.y, along.x);
                         let base = b - along * ARROW_LENGTH;
-                        painter.add(Paint::convex_polygon(
+                        marks.line(vec![a, base], stroke);
+                        marks.filled(
                             vec![
                                 b,
                                 base + side * ARROW_HALF_WIDTH,
                                 base - side * ARROW_HALF_WIDTH,
                             ],
                             color,
-                            Stroke::NONE,
-                        ));
+                            Stroke::new(0.0, color),
+                        );
+                    } else {
+                        marks.line(vec![a, b], stroke);
                     }
                 }
                 Shape::Ring(points) => {
-                    let points: Vec<Pos2> = points.into_iter().map(screen).collect();
-                    painter.add(Paint::closed_line(points, stroke));
+                    marks.ring(points.into_iter().map(screen).collect(), stroke);
                 }
                 Shape::Quad(corners) => {
                     let corners: Vec<Pos2> = corners.into_iter().map(screen).collect();
-                    let fill = color.gamma_multiply(if lit { 0.6 } else { 0.35 });
-                    painter.add(Paint::convex_polygon(corners, fill, stroke));
+                    let fill = color.gamma_multiply(if lit { 1.0 } else { 0.35 });
+                    marks.filled(corners, fill, stroke);
                 }
                 Shape::Dot { centre, radius } => {
-                    let fill = color.gamma_multiply(if lit { 0.9 } else { 0.55 });
-                    painter.circle(screen(centre), radius, fill, Stroke::new(1.0, color));
+                    let fill = color.gamma_multiply(if lit { 1.0 } else { 0.55 });
+                    marks.dot(screen(centre), radius, fill, Stroke::new(1.0, color));
                 }
             }
         }
+        for (axis, handle, at) in gizmo.letters(self.camera(), size, locked) {
+            marks.letter(screen(at), marks::AXES[axis % 3], colour_of(handle));
+        }
+        marks.paint(&ui.painter_at(rect));
     }
 }

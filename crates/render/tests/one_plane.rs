@@ -194,7 +194,25 @@ fn faces_in_one_plane_never_flicker_while_the_view_turns() {
     meshes(&gpu, &mut renderer);
     let top = |scale: f32| Vec3::new(0.0, 0.0, 100.0 * scale);
     let on_top = Mat4::from_translation(top(1.0)) * Mat4::from_scale(Vec3::splat(0.8));
-    let pairs: [(&str, [(u64, Mat4); 2]); 4] = [
+    // Shaded softly, a shape's corners don't say which way its faces lie.
+    for (key, kind) in [
+        (11, mesh::PrimitiveKind::Cube),
+        (12, mesh::PrimitiveKind::Cylinder),
+    ] {
+        let soft = joined(&[(kind, Mat4::IDENTITY)]);
+        renderer.set_mesh(&gpu.device, key, &MeshGeometry::new(&soft));
+    }
+    let turned = Mat4::from_rotation_z(0.5) * Mat4::from_scale(Vec3::new(0.9, 0.9, 1.0));
+    let pairs: [(&str, [(u64, Mat4); 2]); 7] = [
+        (
+            "soft: a cylinder as high",
+            [(11, Mat4::IDENTITY), (12, Mat4::IDENTITY)],
+        ),
+        (
+            "soft: one turned about",
+            [(11, Mat4::IDENTITY), (11, turned)],
+        ),
+        ("soft on hard", [(1, Mat4::IDENTITY), (11, turned)]),
         (
             "a cylinder as high",
             [(1, Mat4::IDENTITY), (2, Mat4::IDENTITY)],
@@ -248,9 +266,100 @@ fn faces_in_one_plane_never_flicker_while_the_view_turns() {
         eprintln!("{w:?}");
     }
     let total: usize = worst.iter().map(|w| w.0).sum();
-    eprintln!("{} of 216 ways flicker, {total} pixels in all", worst.len());
+    eprintln!("{} of 378 ways flicker, {total} pixels in all", worst.len());
     // A pixel at the edge of a shape may go to and fro as it moves.
-    assert!(worst.iter().all(|w| w.0 <= 12), "{:?}", worst.first());
+    assert!(
+        worst.iter().all(|w| w.0 <= 12),
+        "{} ways flicker, {total} pixels: {:?}",
+        worst.len(),
+        &worst[..worst.len().min(12)]
+    );
+}
+
+/// `shapes` as one mesh, the later ones of another material.
+fn joined(shapes: &[(mesh::PrimitiveKind, Mat4)]) -> mesh::Mesh {
+    let mut out = mesh::Mesh::new();
+    let mut later = Vec::new();
+    for (i, (kind, place)) in shapes.iter().enumerate() {
+        let shape = kind.standard().mesh();
+        let ids: std::collections::HashMap<_, _> = shape
+            .vertices()
+            .map(|(v, p)| (v, out.add_vertex(place.transform_point3(p)).unwrap()))
+            .collect();
+        for (_, corners) in shape.faces() {
+            let corners: Vec<_> = corners.iter().map(|v| ids[v]).collect();
+            let face = out.add_face(&corners).unwrap();
+            if i > 0 {
+                later.push(face);
+            }
+        }
+    }
+    mesh::material::set_material(&mut out, &later, 1);
+    out
+}
+
+#[test]
+fn faces_in_one_plane_inside_one_shape_never_flicker_either() {
+    // Shapes joined into one (decision 0372): nothing between objects can
+    // tell their faces apart.
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = renderer(&gpu);
+    use mesh::PrimitiveKind::{Cube, Cylinder, Plane};
+    let on_top = Mat4::from_translation(Vec3::Z * 100.0) * Mat4::from_scale(Vec3::splat(0.8));
+    let turned = Mat4::from_rotation_z(0.5) * Mat4::from_scale(Vec3::new(0.9, 0.9, 1.0));
+    let all = [
+        ("a cylinder as high", Cylinder, Mat4::IDENTITY),
+        ("a copy on itself", Cube, Mat4::IDENTITY),
+        ("a plane on it", Plane, on_top),
+        ("one turned about", Cube, turned),
+    ];
+    let mut worst = Vec::new();
+    for (what, kind, place) in all {
+        let both = joined(&[(Cube, Mat4::IDENTITY), (kind, place)]);
+        renderer.set_mesh(&gpu.device, 9, &MeshGeometry::new(&both));
+        for scale in [0.05, 1.0, 100.0] {
+            for (up, away) in [(50.0, 420.0), (4.0, 300.0), (50.0, 1500.0)] {
+                for flat in [false, true] {
+                    let mut draw = plain(9, Mat4::from_scale(Vec3::splat(scale)));
+                    draw.palette[..2].copy_from_slice(&COLOURS);
+                    let look_at = Vec3::new(0.0, 0.0, 100.0 * scale);
+                    let (flickers, most) = flicker(&gpu, &mut renderer, &[draw], |turn| {
+                        camera(30.0 + turn, up + turn * 0.1, away * scale, look_at, flat)
+                    });
+                    if flickers > 0 {
+                        worst.push((flickers, most, what, scale, up, away, flat));
+                    }
+                    // The later polygons are the ones that show: from
+                    // above, the second colour covers more than a little.
+                    if up > 10.0 {
+                        let seen = shown(&picture(
+                            &gpu,
+                            &renderer,
+                            &setup(&camera(30.0, 80.0, away * scale, look_at, flat)),
+                        ));
+                        let count = |of| seen.iter().filter(|s| **s == of).count();
+                        let (first, second) = (count(Shows::First), count(Shows::Second));
+                        assert!(second * 2 > first, "{what}: {second} of {first}");
+                    }
+                }
+            }
+        }
+    }
+    worst.sort_by_key(|w| std::cmp::Reverse(w.0));
+    for w in worst.iter().take(12) {
+        eprintln!("{w:?}");
+    }
+    let total: usize = worst.iter().map(|w| w.0).sum();
+    eprintln!(
+        "inside one shape: {} of 72 ways flicker, {total} pixels",
+        worst.len()
+    );
+    assert!(
+        worst.iter().all(|w| w.0 <= 12),
+        "{} ways flicker, {total} pixels: {:?}",
+        worst.len(),
+        &worst[..worst.len().min(12)]
+    );
 }
 
 #[test]

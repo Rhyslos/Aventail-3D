@@ -245,7 +245,7 @@ fn over_paint_every_line_has_a_dark_rim() {
         centre: Vec2::splat(0.5),
         zoom: 300.0,
         painting: true,
-        on_paint: true,
+        on_image: true,
     };
     let over = super::super::painting::shape_lines(&cube, view);
     let dark = |m: &egui::Mesh| m.vertices.iter().all(|v| v.color.r() == 0);
@@ -253,7 +253,7 @@ fn over_paint_every_line_has_a_dark_rim() {
     assert_eq!(over[0].vertices.len(), cube.edges.len() * 4);
     assert!(dark(&over[0]) && over[0].vertices[0].color.a() > 100);
     let bare = View {
-        on_paint: false,
+        on_image: false,
         ..view
     };
     let without = super::super::painting::shape_lines(&cube, bare);
@@ -273,7 +273,7 @@ fn the_lines_are_drawn_again_only_for_another_shape_or_view() {
         centre: Vec2::splat(0.5),
         zoom: 300.0,
         painting: false,
-        on_paint: false,
+        on_image: false,
     };
     let mut kept: super::super::kept::Kept<()> = Default::default();
     let mut made = 0;
@@ -310,7 +310,7 @@ fn the_lines_are_drawn_again_only_for_another_shape_or_view() {
             ..view
         },
         View {
-            on_paint: true,
+            on_image: true,
             ..view
         },
     ];

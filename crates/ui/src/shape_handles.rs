@@ -3,6 +3,7 @@
 //! its edge, its box with the handles that size, turn and space it, and a
 //! few words beside it. The same in the 3D views and the UV Editor.
 
+use crate::marks::{Marks, PLATE_ROOM};
 use crate::theme;
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, vec2};
 use glam::{Vec2, Vec3};
@@ -67,26 +68,19 @@ impl Sketch {
     /// if it is in this view.
     pub(crate) fn paint(&self, painter: &Painter, rect: Rect, at: impl Fn(Shown) -> Option<Pos2>) {
         let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
-        let shadow = Color32::from_black_alpha(130);
         let light = Color32::from_white_alpha(225);
+        let mut marks = Marks::new(painter.ctx());
         for (line, look) in &self.lines {
             let points: Vec<Pos2> = line.iter().filter_map(|p| at(*p)).collect();
             if points.len() < 2 {
                 continue;
             }
             match look {
-                Look::Thin => {
-                    painter.add(Shape::line(points.clone(), Stroke::new(3.0, shadow)));
-                    painter.add(Shape::line(points, Stroke::new(1.0, light)));
-                }
-                Look::Box => {
-                    for (width, colour) in [(2.0, shadow), (1.0, light)] {
-                        let stroke = Stroke::new(width, colour.gamma_multiply(0.7));
-                        painter.extend(Shape::dashed_line(&points, stroke, 4.0, 4.0));
-                    }
-                }
+                Look::Thin => marks.line(points, Stroke::new(1.0, light)),
+                Look::Box => marks.dashes(&points, Stroke::new(1.0, light), 4.0),
             }
         }
+        marks.paint(&painter);
         let accent = theme::accent(painter.ctx()).colors().fill;
         for (place, mark, lit) in &self.spots {
             let Some(at) = at(*place) else {
@@ -127,7 +121,7 @@ impl Sketch {
             let font = FontId::proportional(13.0);
             let galley = painter.layout_no_wrap(words.clone(), font, theme::TEXT_STRONG);
             let area = Align2::LEFT_TOP.anchor_size(at, galley.size());
-            painter.rect_filled(area.expand2(vec2(6.0, 3.0)), 4.0, theme::PALETTE);
+            painter.rect_filled(area.expand2(PLATE_ROOM), 4.0, theme::PALETTE);
             painter.galley(area.min, galley, theme::TEXT_STRONG);
         }
     }

@@ -19,10 +19,13 @@ pub(crate) const ACCENT: Setting<Accent> =
 /// Whether the selection is larger, with a dark rim (decision 0126).
 pub(crate) const HIGH_CONTRAST: Setting<bool> =
     Setting::new("colours.high_contrast", text!("High contrast"), false)
-        .says(text!("What is selected is drawn larger, with a dark rim"))
+        .says(text!(
+            "What is selected is drawn larger, and every dark rim twice as wide"
+        ))
         .tip(text!(
-            "Selected and hovered points, edges and polygons drawn larger with a dark rim, in \
-             the viewport and the UV Editor, so they stand out on any colour."
+            "Selected and hovered points, edges and polygons drawn larger, and the dark rims \
+             round everything drawn over a model or a texture twice as wide, so they stand out \
+             still more."
         ))
         .words(text!(
             "easier to see accessibility outline selection vision"

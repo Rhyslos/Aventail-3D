@@ -30,11 +30,11 @@ Changes to points, edges and polygons are recorded on top of the shape's [base](
    - The same tools are on the top palette (Transform has its own button, after Rotate) and in the **Tools** menu.
 3. **Drag a part of the gizmo.** The part under the mouse lights up yellow, so you can see what you're about to grab.
    - **Move:**
-     - Drag an **arrow** to move along that axis only (X red, Y blue, Z green).
+     - Drag an **arrow** to move along that axis only (X red, Y blue, Z green). The letter at its end says which it is.
      - Drag a small **square** between two arrows to move flat in that plane. For example, the green square (between the **X** and **Y** arrows) moves across the ground, keeping the height.
      - Drag the **centre dot** to move freely, facing you.
    - **Rotate:**
-     - Drag a **ring** to turn around that axis. The green ring turns around Z, like a turntable.
+     - Drag a **ring** to turn around that axis. The green ring, with the **Z** on it, turns around Z, like a turntable.
      - Drag the **outer white ring** to turn around the line you're looking along.
    - **Scale:**
      - Drag a **box** to stretch or squash along that axis.

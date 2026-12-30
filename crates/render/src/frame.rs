@@ -147,6 +147,9 @@ pub struct FrameSetup {
     /// decision 0220): colour (linear) and width in pixels, kept between
     /// 0 and 8. A width of 0 draws none.
     pub selection_outline: ([f32; 3], f32),
+    /// The dark rims round edges, dots and the selection's outline
+    /// (decision 0372). None as standard.
+    pub rims: Rims,
     /// Whether what the view doesn't show is left out (decision 0316):
     /// objects wholly outside it, and the chunks of a heavy mesh outside
     /// it. On as standard. Off draws everything wherever it is, which
@@ -177,6 +180,41 @@ pub struct FrameSetup {
     pub keep_from_triangles: u64,
 }
 
+/// The dark rims round what is drawn over the model ([decision 0372](../../../docs/decisions/0372-marks-seen-on-any-model.md)):
+/// how far each reaches past its line, in pixels, so that it stands out
+/// whatever is behind it. The overlay's marks say their own
+/// ([`crate::Mark::rim`]).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Rims {
+    /// Round objects' edges. They fade out where edges lie close together
+    /// on screen, and an object whose edges all lie so close, or are very
+    /// many in view, has none: they would make it dark, and cost as much
+    /// as its edges.
+    pub edges: f32,
+    /// Round objects' dots, fading out likewise.
+    pub dots: f32,
+    /// Outside the selection's outline.
+    pub outline: f32,
+    /// How much of the light behind a rim is left, 0 (black) to 1.
+    pub light_left: f32,
+}
+
+impl Rims {
+    /// The widest a rim can be, in pixels.
+    const WIDEST: f32 = 16.0;
+
+    /// The same with every number in range.
+    pub(crate) fn sane(self) -> Self {
+        let width = |v: f32| finite_or(v, 0.0).clamp(0.0, Self::WIDEST);
+        Self {
+            edges: width(self.edges),
+            dots: width(self.dots),
+            outline: width(self.outline),
+            light_left: finite_or(self.light_left, 0.0).clamp(0.0, 1.0),
+        }
+    }
+}
+
 impl FrameSetup {
     /// The standard switches for `frame`: view 0, faces and grid shown,
     /// no cavity or soft corners, edges one pixel wide, no selection outline, what is out
@@ -193,6 +231,7 @@ impl FrameSetup {
             show_grid: true,
             edge_width: 1.0,
             selection_outline: ([0.0; 3], 0.0),
+            rims: Rims::default(),
             cull: true,
             simplified_below: Some(crate::SIMPLIFIED_BELOW),
             keep_surfaces: true,
@@ -310,6 +349,10 @@ pub(crate) struct FrameUniforms {
     /// into depth, y is the distance in the world at a distance of one
     /// (anywhere, in a flat view), z as much more as the numbers round.
     lead: [f32; 4],
+    /// The dark rims ([`Rims`]): round objects' edges, round their dots
+    /// and outside the selection's outline, in pixels; and how much of
+    /// the light behind a rim is left.
+    rims: [f32; 4],
 }
 
 /// `view_projection` with its depth turned round: 1 at the near end and 0
@@ -455,6 +498,7 @@ impl FrameUniforms {
             }),
             soft: [0.0; 4],
             lead: [0.0; 4],
+            rims: [0.0; 4],
         }
     }
 
@@ -462,7 +506,12 @@ impl FrameUniforms {
     /// pixels with `samples` samples each.
     pub(crate) fn for_setup(setup: &FrameSetup, size: [u32; 2], samples: u32) -> Self {
         let [r, g, b] = setup.selection_outline.0;
-        Self::new(&setup.frame)
+        let rims = setup.rims.sane();
+        let frame = Self {
+            rims: [rims.edges, rims.dots, rims.outline, rims.light_left],
+            ..Self::new(&setup.frame)
+        };
+        frame
             .with_image(size, samples)
             .with_selection([r, g, b, setup.selection_width()])
             .with_edge_width(setup.edge_width())
@@ -681,9 +730,9 @@ mod tests {
 
     #[test]
     fn uniforms_match_the_shader_layout() {
-        // Two mat4x4<f32>, nineteen vec4<f32> and sixteen shadows, no
+        // Two mat4x4<f32>, twenty vec4<f32> and sixteen shadows, no
         // padding.
-        assert_eq!(std::mem::size_of::<FrameUniforms>(), 688);
+        assert_eq!(std::mem::size_of::<FrameUniforms>(), 704);
         assert_eq!(std::mem::size_of::<FrameUniforms>() % 16, 0);
     }
 

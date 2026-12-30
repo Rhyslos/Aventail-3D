@@ -135,14 +135,17 @@ fn shading_by_angle_smooths_marked_edges_and_says_when_to_rebuild() {
     let marked = MeshGeometry::new(&cylinder);
     let by_angle = MeshGeometry::shaded(&cylinder, mesh::Hardness::ByAngle(30.0));
     assert_eq!(by_angle.hardness(), mesh::Hardness::ByAngle(30.0));
-    // Smooth sides share vertices: at a rim point, one for the sides
-    // and one for the cap, where the marks gave each side its own.
-    assert!(
-        by_angle.vertex_count() * 4 < marked.vertex_count() * 3,
-        "{} vs {}",
-        by_angle.vertex_count(),
-        marked.vertex_count()
-    );
+    // Smooth sides share their shading: at a rim point, one direction for
+    // the sides and one for the cap, where the marks gave each side its
+    // own. (Each side has vertices of its own all the same: it is large
+    // enough to bring its true facing, decision 0372.)
+    let directions = |geometry: &MeshGeometry| {
+        let bits = |v: &HotVertex| (v.position.map(f32::to_bits), v.normal.map(f32::to_bits));
+        let all: std::collections::HashSet<_> = geometry.hot.iter().map(bits).collect();
+        all.len()
+    };
+    let (smooth, hard) = (directions(&by_angle), directions(&marked));
+    assert!(smooth * 4 < hard * 3, "{smooth} vs {hard}");
     // Moving a cap up keeps every edge as it was: it can follow.
     let top: Vec<VertexId> = cylinder
         .vertices()

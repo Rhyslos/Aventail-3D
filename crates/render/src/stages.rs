@@ -107,19 +107,22 @@ impl FrameStats {
 #[derive(Debug, Default)]
 pub(crate) struct OverlayBuffers {
     pub(crate) tints: Pieces,
-    pub(crate) sprites: Pieces,
+    pub(crate) lines: Pieces,
+    pub(crate) dots: Pieces,
     pub(crate) on_top: Pieces,
+    /// Whether any of its points or lines has a rim.
+    pub(crate) rims: bool,
 }
 
 impl OverlayBuffers {
     /// The bytes it takes on the graphics card.
     pub(crate) fn bytes(&self) -> u64 {
-        self.tints.bytes() + self.sprites.bytes() + self.on_top.bytes()
+        self.tints.bytes() + self.lines.bytes() + self.dots.bytes() + self.on_top.bytes()
     }
 
     /// Whether some of it isn't there: the card had no room for it.
     pub(crate) fn cut_short(&self) -> bool {
-        self.tints.cut_short || self.sprites.cut_short || self.on_top.cut_short
+        self.tints.cut_short || self.lines.cut_short || self.dots.cut_short || self.on_top.cut_short
     }
 }
 
@@ -230,7 +233,9 @@ impl Frame<'_> {
             show_grid: self.setup.show_grid,
             shadows: self.setup.frame.look.shadow_count > 0,
             selection_outline: self.setup.selection_width() > 0.0,
-            overlay: !(self.overlay.tints.is_empty() && self.overlay.sprites.is_empty()),
+            overlay: !(self.overlay.tints.is_empty()
+                && self.overlay.lines.is_empty()
+                && self.overlay.dots.is_empty()),
             on_top: !self.overlay.on_top.is_empty(),
             put_back: self.plan.puts_back(),
             depth_again: matches!(self.plan, SurfacePlan::PutBack { depth_again: true }),
@@ -343,7 +348,7 @@ pub(crate) struct BehindLines;
 pub(crate) struct OwnDepth;
 /// The grid (and soft shadows), the axes and objects' edges.
 pub(crate) struct Lines;
-/// The overlay's tints, every point as a dot, and the overlay's points
+/// The overlay's tints and lines, every point as a dot, and the overlay's points
 /// and lines, all hidden behind surfaces in front.
 pub(crate) struct Overlay;
 /// Helpers that run through shapes, drawn over everything.
@@ -586,6 +591,14 @@ impl Stage for Lines {
                 stats.lines(axes.count);
             }
         }
+        // Every edge's rim under every edge, so none cuts into another.
+        if frame.in_view.iter().any(|seen| seen.edge_rims) {
+            for kind in [PipelineKind::EdgeRims, PipelineKind::EdgeRimsLaid] {
+                if use_pipeline(frame, pass, kind) {
+                    draw_meshes(frame, pass, MeshPart::EdgeRims, stats);
+                }
+            }
+        }
         if use_pipeline(frame, pass, PipelineKind::MeshWideLines) {
             draw_meshes(frame, pass, MeshPart::WideEdges, stats);
         }
@@ -614,17 +627,24 @@ impl Stage for Overlay {
                 stats.triangles(piece.count, 1);
             }
         }
+        // The shape's own dots lie on the lines' rims, but under the
+        // lines, as ever: a point stays in sight on a seam, and so does
+        // the seam.
+        let rims = |pass: &mut wgpu::RenderPass<'_>, of: &Pieces, stats: &mut FrameStats| {
+            if frame.overlay.rims {
+                for kind in [PipelineKind::SpriteRims, PipelineKind::SpriteRimsLaid] {
+                    draw_sprites(frame, pass, kind, of, stats);
+                }
+            }
+        };
+        let (lines, dots) = (&frame.overlay.lines, &frame.overlay.dots);
+        rims(pass, lines, stats);
         if use_pipeline(frame, pass, PipelineKind::MeshPoints) {
             draw_meshes(frame, pass, MeshPart::Points, stats);
         }
-        let sprites = &frame.overlay.sprites;
-        if !sprites.is_empty() && use_pipeline(frame, pass, PipelineKind::Sprites) {
-            for piece in &sprites.list {
-                pass.set_vertex_buffer(0, piece.buffer.slice(..));
-                pass.draw(0..6, 0..piece.count);
-                stats.triangles(6, piece.count);
-            }
-        }
+        draw_sprites(frame, pass, PipelineKind::Sprites, lines, stats);
+        rims(pass, dots, stats);
+        draw_sprites(frame, pass, PipelineKind::Sprites, dots, stats);
     }
 }
 
@@ -640,13 +660,33 @@ impl Stage for OnTop {
     }
     fn record(&self, frame: &Frame<'_>, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
         let on_top = &frame.overlay.on_top;
-        if !on_top.is_empty() && use_pipeline(frame, pass, PipelineKind::SpritesOnTop) {
-            for piece in &on_top.list {
-                pass.set_vertex_buffer(0, piece.buffer.slice(..));
-                pass.draw(0..6, 0..piece.count);
-                stats.triangles(6, piece.count);
+        if frame.overlay.rims {
+            for kind in [
+                PipelineKind::SpriteRimsOnTop,
+                PipelineKind::SpriteRimsOnTopLaid,
+            ] {
+                draw_sprites(frame, pass, kind, on_top, stats);
             }
         }
+        draw_sprites(frame, pass, PipelineKind::SpritesOnTop, on_top, stats);
+    }
+}
+
+/// Draws the overlay's `sprites`, or their rims, as `kind` does.
+fn draw_sprites(
+    frame: &Frame<'_>,
+    pass: &mut wgpu::RenderPass<'_>,
+    kind: PipelineKind,
+    sprites: &Pieces,
+    stats: &mut FrameStats,
+) {
+    if sprites.is_empty() || !use_pipeline(frame, pass, kind) {
+        return;
+    }
+    for piece in &sprites.list {
+        pass.set_vertex_buffer(0, piece.buffer.slice(..));
+        pass.draw(0..6, 0..piece.count);
+        stats.triangles(6, piece.count);
     }
 }
 
@@ -658,6 +698,8 @@ pub(crate) enum MeshPart {
     FacePlaces,
     /// The edges of meshes held as storage, as strips (decision 0221).
     WideEdges,
+    /// The rims round those edges, where they have any.
+    EdgeRims,
     /// The edges of the others, as one-pixel lines.
     Edges,
     Points,
@@ -760,11 +802,12 @@ pub(crate) fn draw_mesh_parts(
                     }),
                 }
             }
-            MeshPart::WideEdges => {
+            MeshPart::WideEdges | MeshPart::EdgeRims => {
                 if let (Some(edges), Some(bound)) = (
                     mesh.edges.as_ref().filter(|_| draw.edges),
                     mesh.wide_edges.as_ref(),
                 ) && !seen.edges.is_none()
+                    && (part == MeshPart::WideEdges || seen.edge_rims)
                 {
                     pass.set_bind_group(1, placements, &[*offset]);
                     pass.set_bind_group(2, bound, &[]);

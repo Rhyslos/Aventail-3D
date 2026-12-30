@@ -244,6 +244,8 @@ pub mod tint {
     pub const AXIS_Y: Color32 = Color32::from_rgb(0x6a, 0xa2, 0xff);
     /// The Z axis (up).
     pub const AXIS_Z: Color32 = Color32::from_rgb(0x7f, 0xd0, 0x5a);
+    /// The axes, by their number.
+    pub const AXES: [Color32; 3] = [AXIS_X, AXIS_Y, AXIS_Z];
 
     /// Every icon and axis colour, for tests.
     pub const ALL: [Color32; 5] = [ICON, SHAPE, AXIS_X, AXIS_Y, AXIS_Z];

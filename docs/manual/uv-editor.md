@@ -21,7 +21,7 @@ A shape's [UVs](concepts.md#uvs-and-texturing) say where each part of its surfac
    - [seams](seams.md) in orange;
    - with the viewport's **Display → Surface → Stretch**, each polygon coloured by how evenly it lies, and pointing at one explains its problem ([Checker and Stretch views](checker-and-stretch.md));
    - with the viewport's **Display → Surface → Numbered checker**, the same labelled cells behind the UVs as on the model;
-   - the selection in the accent colour, drawn thicker than seams and borders and on top of them, and what's under the mouse lit up. (**High contrast** in Settings makes it larger still, with a dark rim.) What's under the mouse on the model lights up here too, and the other way round.
+   - the selection in the accent colour, drawn thicker than seams and borders and on top of them, and what's under the mouse lit up. (Everything has a thin dark rim over a picture, so it shows on light paint too; **High contrast** in Settings makes the selection larger still, and its rim wider.) What's under the mouse on the model lights up here too, and the other way round.
 3. Select:
    - In the **UV mode**, click a piece (in the editor or on the model) to select all of it. **Ctrl + click** adds or takes away another.
    - In the **Points**, **Edges** or **Polygons** mode (keys **1**, **2**, **3**), click or drag a box in the editor to select those, just like in the viewport.

@@ -543,6 +543,12 @@ fn build(
                         tint(&mut overlay, item, face, OverlayStyle::Selected);
                     }
                 }
+                let border = selection_border(item, selected);
+                overlay.lines.extend(
+                    border
+                        .into_iter()
+                        .map(|l| (l, OverlayStyle::SelectedBorder)),
+                );
                 if let Some(Element::Polygon(face)) = hovered_here {
                     tint(&mut overlay, item, face, OverlayStyle::Hovered);
                 }
@@ -753,6 +759,36 @@ pub(crate) fn normal_line(corners: &[Vec3]) -> Option<(Vec3, Vec3)> {
     Some((middle, middle + normal * area.sqrt() * 0.5))
 }
 
+/// With more polygons selected than this, their border isn't worked out:
+/// so much of a shape is seen without, and finding it would hold up every
+/// move of the mouse.
+const BORDER_UP_TO: usize = 20_000;
+
+/// The edges round `selected`'s polygons of `item`, in the world: those
+/// that only one of the polygons has.
+fn selection_border(item: &DrawItem, selected: &ElementSelection) -> Vec<[Vec3; 2]> {
+    let mut sides = Vec::new();
+    for (i, face) in selected.polygons().enumerate() {
+        if i >= BORDER_UP_TO {
+            return Vec::new();
+        }
+        let Some(corners) = item.mesh.face(face) else {
+            continue;
+        };
+        for (i, a) in corners.iter().enumerate() {
+            let b = corners[(i + 1) % corners.len()];
+            sides.push(if *a < b { [*a, b] } else { [b, *a] });
+        }
+    }
+    sides.sort_unstable();
+    let place = |v| Some(item.transform.transform_point3(item.mesh.position(v)?));
+    sides
+        .chunk_by(|a, b| a == b)
+        .filter(|same| same.len() == 1)
+        .filter_map(|same| Some([place(same[0][0])?, place(same[0][1])?]))
+        .collect()
+}
+
 /// Tints a polygon of `item`; a hovered one is outlined too.
 fn tint(overlay: &mut ComponentOverlay, item: &DrawItem, face: scene::FaceId, how: OverlayStyle) {
     let Some(corners) = item.mesh.face(face) else {
@@ -905,6 +941,36 @@ mod tests {
                 .all(|(_, s)| *s == OverlayStyle::Selected)
         );
         assert!(overlay.points.is_empty(), "the Edges mode draws edges only");
+    }
+
+    #[test]
+    fn selected_polygons_have_one_border_round_all_that_hang_together() {
+        // Decision 0372: a see-through tint alone can't be seen on some
+        // models.
+        let item = drawing(true).items.remove(0);
+        let faces: Vec<scene::FaceId> = item.mesh.faces().map(|(f, _)| f).collect();
+        let border = |chosen: &[scene::FaceId]| {
+            let mut selected = ElementSelection::new();
+            selected.combine(
+                ElementKind::Polygons,
+                chosen.iter().map(|f| Element::Polygon(*f)),
+                mesh::Combine::Add,
+            );
+            selection_border(&item, &selected).len()
+        };
+        assert_eq!(border(&[]), 0);
+        assert_eq!(border(&faces[..1]), 4);
+        // Two that share an edge: round both, not between them.
+        let shared = |a: scene::FaceId, b: scene::FaceId| {
+            let (a, b) = (item.mesh.face(a).unwrap(), item.mesh.face(b).unwrap());
+            a.iter().filter(|v| b.contains(v)).count() == 2
+        };
+        let beside = faces[1..].iter().find(|f| shared(faces[0], **f)).unwrap();
+        assert_eq!(border(&[faces[0], *beside]), 6);
+        let opposite = faces[1..].iter().find(|f| !shared(faces[0], **f)).unwrap();
+        assert_eq!(border(&[faces[0], *opposite]), 8);
+        // All of a closed shape has no border.
+        assert_eq!(border(&faces), 0);
     }
 
     #[test]

@@ -6,6 +6,7 @@ use super::UvEditor;
 use super::kept::View;
 use super::picking::Hit;
 use super::shape::UvShape;
+use crate::marks;
 use crate::palette::Mode;
 use crate::text::tr;
 use crate::theme;
@@ -90,13 +91,14 @@ impl UvEditor {
             let edge = Stroke::new(1.0, theme::TRIM_ROW_EDGE.gamma_multiply(0.7));
             painter.hline(band.x_range(), band.top(), edge);
             painter.hline(band.x_range(), band.bottom(), edge);
-            if band.height() >= 14.0 {
-                painter.text(
-                    band.left_top() + vec2(6.0, 3.0),
+            if band.height() >= 20.0 {
+                marks::words(
+                    painter,
+                    band.left_top() + vec2(8.0, 4.0),
                     Align2::LEFT_TOP,
                     &row.name,
                     FontId::proportional(11.0),
-                    theme::TRIM_ROW_EDGE,
+                    theme::TRIM_ROW_EDGE.lerp_to_gamma(Color32::WHITE, 0.4),
                 );
             }
         }
@@ -280,10 +282,20 @@ impl UvEditor {
         };
         let title = crate::trf!("UV · {}", what);
         let font = FontId::proportional(12.0);
-        let galley = painter.layout_no_wrap(title.clone(), font, theme::TEXT_WEAK);
+        let across = painter
+            .layout_no_wrap(title.clone(), font.clone(), theme::TEXT_WEAK)
+            .size()
+            .x;
         let mut at = rect.left_top() + vec2(10.0, NAME_TOP);
-        at.y = crate::paint_bar::below(painter.ctx(), at, galley.size().x);
-        painter.galley(at, galley, theme::TEXT_WEAK);
+        at.y = crate::paint_bar::below(painter.ctx(), at, across);
+        marks::words(
+            painter,
+            at,
+            Align2::LEFT_TOP,
+            &title,
+            font,
+            theme::TEXT_WEAK,
+        );
         self.title = Some(title);
     }
 
@@ -373,11 +385,12 @@ impl UvEditor {
         }
         self.lines = kept;
         // Selected and hovered edges and points: thicker than seams and
-        // borders, the selection drawn last so it lies on top, with a dark
-        // rim under High contrast (decision 0126).
+        // borders, the selection drawn last so it lies on top (decision
+        // 0126), and every rim under them all (decision 0372).
+        let mut rims = egui::Mesh::default();
         let mut marks = egui::Mesh::default();
         let grow = if contrast { 1.5 } else { 1.0 };
-        let rim = Color32::from_black_alpha(230);
+        let dark = marks::dark();
         match kind {
             Some(ElementKind::Edges) => {
                 // The hovered edge first, then the selected ones on top.
@@ -393,9 +406,8 @@ impl UvEditor {
                         };
                         let (a, b) = (screen(uvs[0]), screen(uvs[1]));
                         let width = UV_SELECTED_WIDTH * grow;
-                        if contrast {
-                            add_line(&mut marks, a, b, width + 4.0, rim);
-                        }
+                        let rim = marks::rim(width, contrast);
+                        add_line(&mut rims, a, b, width + 2.0 * rim, dark);
                         add_line(&mut marks, a, b, width, color);
                     }
                 }
@@ -412,9 +424,8 @@ impl UvEditor {
                                 2 if is_selected => (UV_SELECTED_RADIUS * grow, fill),
                                 _ => continue,
                             };
-                            if contrast && pass > 0 {
-                                add_dot(&mut marks, screen(*uv), radius + 2.0, rim);
-                            }
+                            let rim = marks::rim(radius, contrast);
+                            add_dot(&mut rims, screen(*uv), radius + rim, dark);
                             add_dot(&mut marks, screen(*uv), radius, color);
                         }
                     }
@@ -430,11 +441,12 @@ impl UvEditor {
                 add_dot(&mut marks, at, 3.5, theme::UV_PIN);
             }
         }
+        painter.add(egui::Shape::mesh(rims));
         painter.add(egui::Shape::mesh(marks));
     }
 }
 
-/// Every edge of `shape` in `view`: over a painted texture the dark rims
+/// Every edge of `shape` in `view`: over a picture the dark rims
 /// under them all, then plain ones, borders and seams, each drawn over the
 /// last.
 pub(super) fn shape_lines(shape: &UvShape, view: View) -> Vec<egui::Mesh> {
@@ -447,10 +459,16 @@ pub(super) fn shape_lines(shape: &UvShape, view: View) -> Vec<egui::Mesh> {
         if !view.rect.expand(2.0).intersects(Rect::from_two_pos(a, b)) {
             continue;
         }
-        if view.on_paint {
+        if view.on_image {
             let outer = *border || shape.seams.contains(key) || shape.preferences.contains_key(key);
-            let (width, dark) = if outer { (3.4, 130) } else { (2.0, 60) };
-            add_line(&mut rims, a, b, width, Color32::from_black_alpha(dark));
+            // Fainter rims round the edges inside pieces while painting:
+            // there the painting is what matters (decision 0213).
+            let (width, dark) = match (outer, view.painting) {
+                (true, _) => (3.6, marks::dark()),
+                (false, false) => (3.0, marks::dark()),
+                (false, true) => (2.0, Color32::from_black_alpha(60)),
+            };
+            add_line(&mut rims, a, b, width, dark);
         }
         if shape.seams.contains(key) {
             // While painting, seams are calm grey: the painting is what

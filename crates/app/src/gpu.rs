@@ -5,8 +5,8 @@ use eframe::egui;
 use eframe::egui_wgpu::RenderState;
 use eframe::wgpu;
 use render::{
-    FrameParams, FrameSetup, GpuSupport, MeshDraw, MeshGeometry, Overlay, PickRequest, Pipelines,
-    ViewportRenderer as GpuRenderer, ViewportTarget,
+    FrameParams, FrameSetup, GpuSupport, Mark, MeshDraw, MeshGeometry, Overlay, PickRequest,
+    Pipelines, Rims, ViewportRenderer as GpuRenderer, ViewportTarget,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
@@ -45,11 +45,12 @@ const SELECTION_OUTLINE: f32 = 2.0;
 const SELECTED_LINE_WIDTH: f32 = 4.5;
 /// The edge under the mouse, or the polygon's outline.
 const HOVERED_LINE_WIDTH: f32 = 4.0;
-/// With High contrast on: the selection larger still, with a dark rim
-/// this many pixels wide around it, so it reads on any colour.
+/// The border of the selected polygons (decision 0372): thinner than a
+/// selected edge, as it stands for what lies inside it.
+const SELECTED_BORDER_WIDTH: f32 = 2.0;
+/// With High contrast on: the selection larger still (and every mark's
+/// dark rim twice as wide, `ui::marks::rim`).
 const CONTRAST_GROWTH: f32 = 1.5;
-const CONTRAST_RIM: f32 = 3.0;
-const CONTRAST_RIM_COLOR: [f32; 4] = [0.0, 0.0, 0.0, 0.9];
 /// Light grey, linear space, for an edited object's points and edges.
 const PLAIN_POINT: [f32; 4] = [0.85, 0.85, 0.85, 0.95];
 const PLAIN_LINE: [f32; 4] = [0.9, 0.9, 0.9, 0.45];
@@ -73,13 +74,13 @@ const WIREFRAME_LINE: [f32; 4] = [0.85, 0.86, 0.9, 0.75];
 const WIREFRAME_FAINTEST: f32 = 0.3;
 
 /// Hard edges (Display → Show hard edges): light cyan, thinner than the
-/// selection and a little see-through, so they never outshine it
-/// (decision 0126), linear space.
-const HARD_LINE: [f32; 4] = [0.25, 0.75, 0.95, 0.7];
+/// selection, so they never outshine it (decision 0126), linear space.
+/// (No longer see-through: their dark rim would show in them.)
+const HARD_LINE: [f32; 4] = [0.25, 0.75, 0.95, 0.9];
 const HARD_LINE_WIDTH: f32 = 2.0;
 /// Seams (Display → Show seams, and the UV mode): orange, as thick as hard
 /// edges, drawn over them where both are, linear space.
-const SEAM_LINE: [f32; 4] = [1.0, 0.36, 0.05, 0.85];
+const SEAM_LINE: [f32; 4] = [1.0, 0.36, 0.05, 0.95];
 /// Display → Bake seams (decision 0249): seams on smooth edges, where a
 /// normal-map bake shows a line, in red; hard edges with no seam, where
 /// the bake smears, in yellow.
@@ -89,8 +90,8 @@ const BAKE_UNSPLIT_LINE: [f32; 4] = [1.0, 0.85, 0.1, 0.95];
 const CAGE_LINE: [f32; 4] = [0.1, 0.85, 0.95, 0.45];
 /// Edges where seams are preferred, and where none may go (decision
 /// 0111): the UV Editor's pale orange and blue.
-const SEAM_PREFER_LINE: [f32; 4] = [1.0, 0.58, 0.1, 0.7];
-const SEAM_NEVER_LINE: [f32; 4] = [0.07, 0.38, 1.0, 0.85];
+const SEAM_PREFER_LINE: [f32; 4] = [1.0, 0.58, 0.1, 0.9];
+const SEAM_NEVER_LINE: [f32; 4] = [0.07, 0.38, 1.0, 0.95];
 /// Creased edges (decision 0143): magenta, as thick as hard edges.
 const CREASE_LINE: [f32; 4] = [0.9, 0.1, 0.75, 0.9];
 /// Edges with a bevel weight (decision 0149): lime green, as thick as
@@ -140,15 +141,17 @@ fn layer(style: OverlayStyle) -> u8 {
         OverlayStyle::SeamPrefer | OverlayStyle::SeamNever => 1,
         OverlayStyle::Hard | OverlayStyle::Crease | OverlayStyle::BevelWeight => 2,
         OverlayStyle::Seam | OverlayStyle::BakeSeam | OverlayStyle::BakeUnsplit => 3,
-        OverlayStyle::Hovered => 4,
-        OverlayStyle::Selected => 5,
+        OverlayStyle::SelectedBorder => 4,
+        OverlayStyle::Hovered => 5,
+        OverlayStyle::Selected => 6,
     }
 }
 
 /// The renderer's overlay for the interface's description of it: selected
 /// elements in `accent` (linear colour), the hovered one lighter, the
-/// selection drawn last and largest. With `contrast` (Settings → Interface
-/// → High contrast), the selection is larger still, with a dark rim.
+/// selection drawn last and largest, and each with the dark rim
+/// `ui::marks` says (decision 0372). With `contrast` (Settings → Interface
+/// → High contrast), the selection is larger still, and rims wider.
 #[cfg(test)]
 fn overlay_geometry(overlay: &ComponentOverlay, accent: [f32; 3], contrast: bool) -> Overlay {
     overlay_geometry_at(overlay, accent, contrast, 1.0)
@@ -172,6 +175,11 @@ fn overlay_geometry_at(
     let selected = [r, g, b, 1.0];
     let hovered = [lift(r), lift(g), lift(b), 1.0];
     let grow = if contrast { CONTRAST_GROWTH } else { 1.0 };
+    let mark = |width: f32, color: [f32; 4]| Mark {
+        width: width * scale,
+        color,
+        rim: ui::marks::rim(width, contrast) * scale,
+    };
     let mut out = Overlay::default();
     for (triangle, style) in &overlay.tints {
         let color = match style {
@@ -186,6 +194,7 @@ fn overlay_geometry_at(
     for ([a, b2], style) in lines {
         let (width, color) = match style {
             OverlayStyle::Selected => (SELECTED_LINE_WIDTH * grow, selected),
+            OverlayStyle::SelectedBorder => (SELECTED_BORDER_WIDTH * grow, selected),
             OverlayStyle::Hovered => (HOVERED_LINE_WIDTH * grow, hovered),
             OverlayStyle::Hard => (HARD_LINE_WIDTH, HARD_LINE),
             OverlayStyle::Seam => (HARD_LINE_WIDTH, SEAM_LINE),
@@ -204,27 +213,22 @@ fn overlay_geometry_at(
             OverlayStyle::Helper => (HELPER_LINE_WIDTH, HELPER_LINE),
             OverlayStyle::Triangle => (TRIANGLE_LINE_WIDTH, TRIANGLE_LINE),
         };
-        if contrast && matches!(style, OverlayStyle::Selected | OverlayStyle::Hovered) {
-            out.line(
-                *a,
-                *b2,
-                (width + CONTRAST_RIM * 2.0) * scale,
-                CONTRAST_RIM_COLOR,
-            );
-        }
+        let look = mark(width, color);
         // A deformer's helper runs through its shape: drawn over it
         // (decision 0158).
         if *style == OverlayStyle::Helper {
-            out.line_on_top(*a, *b2, width * scale, color);
+            out.stroke_on_top([*a, *b2], &look);
             continue;
         }
-        out.line(*a, *b2, width * scale, color);
+        out.stroke([*a, *b2], &look);
     }
     let mut points: Vec<&(glam::Vec3, OverlayStyle)> = overlay.points.iter().collect();
     points.sort_by_key(|(_, style)| layer(*style));
     for (at, style) in points {
         let (size, color) = match style {
-            OverlayStyle::Selected => (SELECTED_POINT_SIZE * grow, selected),
+            OverlayStyle::Selected | OverlayStyle::SelectedBorder => {
+                (SELECTED_POINT_SIZE * grow, selected)
+            }
             OverlayStyle::Hovered => (HOVERED_POINT_SIZE * grow, hovered),
             OverlayStyle::Hard => (POINT_SIZE, HARD_LINE),
             OverlayStyle::Seam => (POINT_SIZE, SEAM_LINE),
@@ -242,12 +246,21 @@ fn overlay_geometry_at(
             OverlayStyle::Helper => (POINT_SIZE, HELPER_LINE),
             OverlayStyle::Triangle => (POINT_SIZE, TRIANGLE_LINE),
         };
-        if contrast && matches!(style, OverlayStyle::Selected | OverlayStyle::Hovered) {
-            out.point(*at, (size + CONTRAST_RIM * 2.0) * scale, CONTRAST_RIM_COLOR);
-        }
-        out.point(*at, size * scale, color);
+        out.dot(*at, &mark(size, color));
     }
     out
+}
+
+/// The dark rims round objects' edges and dots and the selection's outline
+/// (decision 0372), at `scale` pixels a point.
+fn rims(contrast: bool, scale: f32) -> Rims {
+    let round = |width: f32| ui::marks::rim(width, contrast) * scale;
+    Rims {
+        edges: round(EDGE_WIDTH),
+        dots: ui::marks::rim(EDGE_WIDTH, contrast) * scale,
+        outline: round(SELECTION_OUTLINE),
+        light_left: ui::marks::LIGHT_LEFT,
+    }
 }
 
 /// How each object's mesh is drawn: where it is, its edges in the accent
@@ -508,8 +521,8 @@ struct Uploaded {
     geometry: MeshGeometry,
     /// The mask shown in its vertices (decision 0310).
     mask: Option<Arc<[u8]>>,
-    /// A heavy shape whose points moved since its shading was last worked
-    /// out (decision 0313): the shape it was worked out for, and when the
+    /// A shape whose points moved since its shading was last worked out
+    /// (decisions 0313 and 0372): the shape it was worked out for, and when the
     /// points last moved. Once they have stayed still a moment, whether
     /// any edge turned sharp or soft is checked once, instead of every
     /// frame of a stroke.
@@ -810,11 +823,17 @@ impl GpuViewport {
                         if let Some((base, since)) = &old.unchecked
                             && since.elapsed() >= SHADING_SETTLES
                         {
-                            let follows = item
-                                .drawn
-                                .moved_since(base)
-                                .is_some_and(|m| old.geometry.can_follow(base, &item.drawn, &m));
+                            let follows =
+                                item.drawn.moved_since(base).is_some_and(|m| {
+                                    old.geometry.can_follow(base, &item.drawn, &m)
+                                }) && old.geometry.layers_still_right(&item.drawn);
                             old.unchecked = None;
+                            if !follows && !heavy {
+                                // Light enough to build afresh at once,
+                                // on the next frame.
+                                self.meshes.remove(&key);
+                                continue;
+                            }
                             let idle = self
                                 .preparing
                                 .get(&key)
@@ -852,13 +871,13 @@ impl GpuViewport {
                         if !update.is_empty() {
                             old.touched();
                         }
-                        if heavy {
-                            let base = old
-                                .unchecked
-                                .take()
-                                .map_or_else(|| Arc::clone(&old.mesh), |(base, _)| base);
-                            old.unchecked = Some((base, Instant::now()));
-                        }
+                        // (A light one is checked with every move too, but
+                        // not for faces that began to be shaded softly.)
+                        let base = old
+                            .unchecked
+                            .take()
+                            .map_or_else(|| Arc::clone(&old.mesh), |(base, _)| base);
+                        old.unchecked = Some((base, Instant::now()));
                         old.mesh = Arc::clone(&item.drawn);
                         // The same shape again, as when a stroke ends:
                         // the boxes its dabs left a little too big are
@@ -1381,6 +1400,7 @@ impl GpuViewport {
             show_grid: view.show_grid,
             edge_width: EDGE_WIDTH * scale,
             selection_outline: (accent, width),
+            rims: rims(view.high_contrast, scale),
             ..FrameSetup::new(params)
         };
         for draw in &mut draws {
@@ -1809,35 +1829,69 @@ mod tests {
     }
 
     #[test]
-    fn high_contrast_makes_the_selection_larger_with_a_dark_rim() {
+    fn every_mark_has_a_dark_rim_and_high_contrast_doubles_it() {
+        // Decision 0372.
+        let styles = [
+            OverlayStyle::Hovered,
+            OverlayStyle::Selected,
+            OverlayStyle::SelectedBorder,
+            OverlayStyle::Hard,
+            OverlayStyle::Seam,
+            OverlayStyle::BakeSeam,
+            OverlayStyle::BakeUnsplit,
+            OverlayStyle::Cage,
+            OverlayStyle::SeamPrefer,
+            OverlayStyle::SeamNever,
+            OverlayStyle::Crease,
+            OverlayStyle::BevelWeight,
+            OverlayStyle::Normal,
+            OverlayStyle::Curve,
+            OverlayStyle::CurveSelected,
+            OverlayStyle::Handle,
+            OverlayStyle::Collision,
+            OverlayStyle::Helper,
+            OverlayStyle::Triangle,
+        ];
         let overlay = ComponentOverlay {
             version: 1,
-            points: vec![(Vec3::Y, OverlayStyle::Selected)],
-            lines: vec![
-                ([Vec3::ZERO, Vec3::X], OverlayStyle::Selected),
-                ([Vec3::ZERO, Vec3::Y], OverlayStyle::Hard),
-            ],
+            points: styles.map(|s| (Vec3::Y, s)).to_vec(),
+            lines: styles.map(|s| ([Vec3::ZERO, Vec3::X], s)).to_vec(),
             tints: vec![([Vec3::ZERO, Vec3::X, Vec3::Y], OverlayStyle::Selected)],
         };
-        let plain = overlay_geometry(&overlay, [1.0, 0.0, 0.0], false);
-        let contrast = overlay_geometry(&overlay, [1.0, 0.0, 0.0], true);
-        // A rim behind each selected line and point.
-        assert_eq!(contrast.sprites.len(), plain.sprites.len() + 2);
-        let rims: Vec<_> = contrast
-            .sprites
-            .iter()
-            .filter(|s| s.color == CONTRAST_RIM_COLOR)
-            .collect();
-        assert_eq!(rims.len(), 2);
-        let line = contrast
-            .sprites
-            .iter()
-            .find(|s| s.color == [1.0, 0.0, 0.0, 1.0] && s.a != s.b)
-            .unwrap();
-        assert!(line.width > SELECTED_LINE_WIDTH);
+        let red = [0.783, 0.171, 0.147];
+        let plain = overlay_geometry(&overlay, red, false);
+        let contrast = overlay_geometry(&overlay, red, true);
+        let all = |o: &Overlay| -> Vec<render::Sprite> {
+            o.sprites.iter().chain(&o.on_top).copied().collect()
+        };
+        let (plain_marks, contrast_marks) = (all(&plain), all(&contrast));
+        assert_eq!(plain_marks.len(), styles.len() * 2);
+        for (a, b) in plain_marks.iter().zip(&contrast_marks) {
+            assert!((1.0..=1.5).contains(&a.rim), "{a:?}");
+            assert!((b.rim - a.rim * 2.0).abs() < 1e-6);
+            assert!(b.width >= a.width);
+        }
+        // The selection is larger still, its tint stronger.
+        let widest = |marks: &[render::Sprite]| marks.iter().fold(0.0, |w: f32, s| w.max(s.width));
+        assert!(widest(&contrast_marks) > widest(&plain_marks));
         assert!(contrast.tints.iter().all(|v| v.color[3] == CONTRAST_TINT));
-        // Hard edges stay as they are.
-        assert!(contrast.sprites.iter().any(|s| s.width == HARD_LINE_WIDTH));
+        // Rims grow with the screen's scale, as marks do.
+        let twice = all(&overlay_geometry_at(&overlay, red, false, 2.0));
+        assert!(
+            twice
+                .iter()
+                .zip(&plain_marks)
+                .all(|(a, b)| a.rim == b.rim * 2.0)
+        );
+        // So do those round edges, dots and the outline.
+        let (one, two, high) = (rims(false, 1.0), rims(false, 2.0), rims(true, 1.0));
+        for (one, two, high) in [
+            (one.edges, two.edges, high.edges),
+            (one.dots, two.dots, high.dots),
+            (one.outline, two.outline, high.outline),
+        ] {
+            assert!(one >= 1.0 && two == one * 2.0 && high == one * 2.0);
+        }
     }
 
     fn item(id: u64, selected: bool) -> ui::DrawItem {

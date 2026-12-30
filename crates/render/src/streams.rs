@@ -28,7 +28,9 @@ pub struct HotVertex {
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct ColdVertex {
     /// The material slot of the polygons it belongs to: its colour comes
-    /// from the object's palette ([`crate::MeshDraw::palette`]).
+    /// from the object's palette ([`crate::MeshDraw::palette`]). Above
+    /// its 6 bits is how its polygon lies (`layers`): its layer and its
+    /// true facing, 0 for nearly all; [`Self::slot`] is the slot alone.
     pub material: u32,
     /// Its UV (decision 0102): vertices split where the UVs do.
     pub uv: [f32; 2],
@@ -63,6 +65,15 @@ impl HotVertex {
 }
 
 impl ColdVertex {
+    /// How many bits of `material` hold the slot; those above, how its
+    /// polygon lies.
+    pub(crate) const SLOT_BITS: u32 = 6;
+
+    /// Its material slot alone.
+    pub fn slot(&self) -> u32 {
+        self.material & ((1 << Self::SLOT_BITS) - 1)
+    }
+
     /// How the shaders read the stream, beside [`HotVertex::LAYOUT`].
     pub(crate) const LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
         array_stride: std::mem::size_of::<ColdVertex>() as wgpu::BufferAddress,

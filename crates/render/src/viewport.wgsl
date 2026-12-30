@@ -64,6 +64,10 @@ struct Frame {
     // into depth, y is the distance in the world at a distance of one
     // (anywhere, in a flat view), z as much more as the numbers round.
     lead: vec4<f32>,
+    // Dark rims (decision 0372), in pixels: x round objects' edges, y
+    // round their dots, z outside the selection's outline; w how much of
+    // the light behind a rim is left.
+    rims: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -567,6 +571,8 @@ struct SpriteIn {
     @location(1) b: vec3<f32>,
     @location(2) width: f32,
     @location(3) color: vec4<f32>,
+    // How far its rim reaches past it, in pixels.
+    @location(4) rim: f32,
 };
 
 struct SpriteOut {
@@ -582,16 +588,24 @@ struct SpriteOut {
     // For a line, its `Strip`'s.
     @location(4) @interpolate(flat) line: vec4<f32>,
     @location(5) @interpolate(flat) ends: vec2<f32>,
+    // For a rim: how far it reaches past what it is round, in pixels, and
+    // how much of itself it leaves out under that.
+    @location(6) @interpolate(flat) rim: vec2<f32>,
 };
 
 @vertex
 fn sprite_vs(@builtin(vertex_index) index: u32, in: SpriteIn) -> SpriteOut {
+    return sprite(index, in, in.width);
+}
+
+// The sprite `in` drawn `width` pixels wide.
+fn sprite(index: u32, in: SpriteIn, width: f32) -> SpriteOut {
     let i = index % 6u;
     var out: SpriteOut;
     out.color = in.color;
-    out.pixel = 2.0 / max(in.width, 1.0);
+    out.pixel = 2.0 / max(width, 1.0);
     // Half the width, in pixels.
-    let half = in.width * 0.5;
+    let half = width * 0.5;
     let a = frame.view_proj * vec4<f32>(in.a, 1.0);
     if any(in.a != in.b) {
         // A line, running a little past its ends so joined lines meet
@@ -622,13 +636,64 @@ fn dot_cover(corner: vec2<f32>, pixel: f32) -> f32 {
 
 @fragment
 fn sprite_fs(in: SpriteOut) -> @location(0) vec4<f32> {
-    var cover = 1.0;
+    return vec4<f32>(in.color.rgb, in.color.a * sprite_cover(in));
+}
+
+// How much of its pixel the sprite covers.
+fn sprite_cover(in: SpriteOut) -> f32 {
     if in.round < 0.5 {
-        cover = strip_cover(in.clip.xy, in.line) * strip_ends_cover(in.clip.xy, in.line, in.ends);
-    } else {
-        cover = dot_cover(in.corner, in.pixel);
+        return strip_cover(in.clip.xy, in.line) * strip_ends_cover(in.clip.xy, in.line, in.ends);
     }
-    return vec4<f32>(in.color.rgb, in.color.a * cover);
+    return dot_cover(in.corner, in.pixel);
+}
+
+// Rims (decision 0372): round everything drawn over the model lies a thin
+// rim that takes most of the light away, so that it stands out from any
+// model, or its rim does. All rims are drawn before any line or dot, so
+// none cuts into its neighbour; and where rims cross the darker counts,
+// not both, so there are no spots where lines meet. For that each rim is
+// drawn twice over the same pixels: first how much light each pixel
+// keeps, the least of all of them, in the image's alpha (which is 1
+// everywhere otherwise); then every pixel is darkened by it, and its
+// alpha put back to 1. How the two are mixed in is in pipelines.rs, `Blend`.
+//
+// Under a see-through line its own rim is left out: the line would be
+// dull if it lay on the dark.
+//
+// `color.a` is how strong the rim is there.
+@vertex
+fn sprite_rim_vs(@builtin(vertex_index) index: u32, in: SpriteIn) -> SpriteOut {
+    var out = sprite(index, in, in.width + 2.0 * in.rim);
+    out.rim = vec2<f32>(in.rim, rim_hole(in.color.a));
+    if in.rim <= 0.0 {
+        out.clip = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+    }
+    out.color = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    return out;
+}
+
+// How much of a rim is left out under a line this opaque.
+fn rim_hole(alpha: f32) -> f32 {
+    return clamp((1.0 - alpha) * 5.0, 0.0, 1.0);
+}
+
+@fragment
+fn rim_fs(in: SpriteOut) -> @location(0) vec4<f32> {
+    let past = in.rim.x;
+    var own = in;
+    own.line.w = max(in.line.w - past, 0.0);
+    own.ends = vec2<f32>(in.ends.x + past, in.ends.y - past);
+    let size = max(1.0 - past * in.pixel, 0.05);
+    own.corner = in.corner / size;
+    own.pixel = in.pixel / size;
+    let hole = in.rim.y * sprite_cover(own);
+    let dark = in.color.a * sprite_cover(in) * (1.0 - hole) * (1.0 - frame.rims.w);
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - dark);
+}
+
+@fragment
+fn rim_laid_fs(in: SpriteOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0);
 }
 
 // The axes as strips one pixel wide, one instance a piece: where lines
@@ -750,7 +815,7 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
 
 // The surface colour of material slot `slot` (decision 0074).
 fn material_color(slot: u32) -> vec4<f32> {
-    let s = min(slot, 63u);
+    let s = slot & 63u;
     let packed = object.materials[s / 4u][s % 4u];
     if packed == 0u {
         return SHAPE_COLOR;
@@ -772,8 +837,15 @@ fn object_world(position: vec3<f32>) -> vec3<f32> {
 // camera to the face's plane. So two shapes' faces in one plane never
 // cross. Only where a face is seen all but edge-on is it held back, to a
 // few pixels.
-fn led(clip: vec4<f32>, world: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
-    let level = object.lead.x;
+//
+// Inside one shape the same holds for its layers (layers.rs, decision
+// 0372): polygons lying over others in one plane bring their own number
+// with them, and are that much nearer still. `lie` is a vertex's material:
+// above the slot's 6 bits the layer has 2, and the true facing 24, for
+// faces whose corners are shaded softly: `shaded` isn't the face's then.
+fn led(clip: vec4<f32>, world: vec3<f32>, shaded: vec3<f32>, lie: u32) -> vec4<f32> {
+    let level = object.lead.x + f32((lie >> 6u) & 3u);
+    let normal = true_facing(lie >> 8u, shaded);
     let size = length(normal);
     if level <= 0.0 || !(size > 0.0) {
         return clip;
@@ -791,10 +863,24 @@ fn led(clip: vec4<f32>, world: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(clip.xy, clip.z + level * frame.lead.x * nearer, clip.w);
 }
 
+// The facing packed in `bits` (`packed` in layers.rs), in the world; or
+// `shaded` for none.
+fn true_facing(bits: u32, shaded: vec3<f32>) -> vec3<f32> {
+    if bits == 0u {
+        return shaded;
+    }
+    let halves = vec2<f32>(f32((bits & 0xfffu) - 1u), f32(((bits >> 12u) & 0xfffu) - 1u));
+    let flat = halves / 4094.0 * 2.0 - 1.0;
+    let z = 1.0 - abs(flat.x) - abs(flat.y);
+    let fold = max(-z, 0.0);
+    let back = select(flat + fold, flat - fold, flat >= vec2<f32>(0.0));
+    return (object.normal * vec4<f32>(back, z, 0.0)).xyz;
+}
+
 @vertex
 fn mesh_face_vs(in: MeshIn) -> FaceOut {
     var out = mesh_face(in);
-    out.clip = led(out.clip, out.world, out.normal);
+    out.clip = led(out.clip, out.world, out.normal, in.material);
     return out;
 }
 
@@ -1267,7 +1353,7 @@ fn outline_at(in: OutlineIn, with_lead: bool) -> OutlineOut {
     var out: OutlineOut;
     out.clip = frame.view_proj * vec4<f32>(world, 1.0);
     if with_lead {
-        out.clip = led(out.clip, world, push);
+        out.clip = led(out.clip, world, push, 0u);
     }
     return out;
 }
@@ -1398,6 +1484,41 @@ fn mesh_edge_fs(in: MeshEdgeOut) -> @location(0) vec4<f32> {
     return vec4<f32>(object.edge_color.rgb, in.at.w * ground_fade(in.at.xyz) * cover);
 }
 
+// The rims round those edges (decision 0372). They fade out where edges
+// lie close together, before they would run into each other and make the
+// shape dark.
+@vertex
+fn mesh_wide_rim_vs(
+    @builtin(vertex_index) index: u32,
+    @builtin(instance_index) edge: u32,
+) -> SpriteOut {
+    let a = object_world(stored_position(edge_ends[edge * 2u]));
+    let b = object_world(stored_position(edge_ends[edge * 2u + 1u]));
+    let ca = frame.view_proj * vec4<f32>(a, 1.0);
+    let cb = frame.view_proj * vec4<f32>(b, 1.0);
+    // Not past the edge's ends: there the next one's lies.
+    let half = frame.lines.x * 0.5 + frame.rims.x;
+    let s = strip(ca, cb, index % 6u, half, 0.0, frame.lines.y, false);
+    let world = select(a, b, s.at_b);
+    let strength = rim_fade(edge_spacing(world, s.here)) * ground_fade(world);
+    var out: SpriteOut;
+    out.clip = s.clip;
+    out.color = vec4<f32>(0.0, 0.0, 0.0, strength);
+    out.line = s.line;
+    // (As if it went on past its ends, so that what is left out under the
+    // line reaches as far as the line does.)
+    out.ends = vec2<f32>(s.ends.x - 1e4, s.ends.y + 1e4);
+    out.rim = vec2<f32>(frame.rims.x, rim_hole(object.edge_color.a));
+    return out;
+}
+
+// How strong rims are round an object's edges and dots where its edges
+// are `spacing` pixels apart on screen.
+fn rim_fade(spacing: f32) -> f32 {
+    let wide = 2.0 * max(frame.rims.x, frame.rims.y) + frame.lines.x;
+    return smoothstep(2.0, 5.0, spacing / max(wide, 1.0));
+}
+
 // Every point of an object as a small round dot: six corners per point,
 // the point itself read once per dot.
 struct PointOut {
@@ -1406,12 +1527,21 @@ struct PointOut {
     // As a sprite's.
     @location(1) corner: vec2<f32>,
     @location(2) pixel: f32,
+    // How big the dot itself is beside the whole with its rim, and how
+    // much light the rim takes away.
+    @location(3) @interpolate(flat) rim: vec2<f32>,
 };
 
+// Dots don't join up as lines do, so each brings its own rim.
 @fragment
 fn mesh_point_fs(in: PointOut) -> @location(0) vec4<f32> {
-    let cover = dot_cover(in.corner, in.pixel);
-    return vec4<f32>(in.color.rgb, in.color.a * cover);
+    let cover = in.color.a * dot_cover(in.corner, in.pixel);
+    if in.rim.y <= 0.0 {
+        return vec4<f32>(in.color.rgb, cover);
+    }
+    let rim = in.rim.y * dot_cover(in.corner * in.rim.x, in.pixel * in.rim.x);
+    let all = 1.0 - (1.0 - cover) * (1.0 - rim);
+    return vec4<f32>(in.color.rgb * cover / max(all, 1e-4), all);
 }
 
 @vertex
@@ -1422,17 +1552,22 @@ fn mesh_point_vs(@builtin(vertex_index) index: u32, @location(0) position: vec3<
     );
     let corner = corners[index % 6u];
     let size = max(frame.view.yz, vec2<f32>(1.0, 1.0));
-    let width = object.options.x;
     let world = object_world(position);
     var clip = frame.view_proj * vec4<f32>(world, 1.0);
-    let fade = smoothstep(2.0, 6.0, edge_spacing(world, clip));
+    let spacing = edge_spacing(world, clip);
+    let fade = smoothstep(2.0, 6.0, spacing);
+    let dark = select(0.0, rim_fade(spacing), frame.rims.y > 0.0);
+    let width = object.options.x + select(0.0, 2.0 * frame.rims.y, dark > 0.0);
     let offset = corner * width * 0.5;
     clip = vec4<f32>(clip.xy + offset * 2.0 / size * clip.w, clip.z, clip.w);
     var out: PointOut;
     out.clip = clip;
     out.color = vec4<f32>(object.point_color.rgb, object.point_color.a * fade);
-    out.corner = corner;
-    out.pixel = 2.0 / max(width, 1.0);
+    // Measured in the dot itself, whose edge is at 1.
+    let share = clamp(object.options.x / max(width, 1.0), 0.01, 1.0);
+    out.corner = corner / share;
+    out.pixel = 2.0 / max(object.options.x, 1.0);
+    out.rim = vec2<f32>(share, dark * (1.0 - frame.rims.w));
     return out;
 }
 
@@ -1478,15 +1613,19 @@ fn effects(p: vec2<i32>, here: vec4<f32>, soft: f32) -> vec4<f32> {
     if frame.lines.z > 0.5 && facing_is_surface(here) {
         under = cavity(p, facing_across(here));
     }
+    // The outline, and the dark rim outside it.
     var over = 0.0;
+    var rim = 0.0;
     if frame.selection.w > 0.0 {
-        over = outline_cover(p, here.b);
+        let outline = outline_cover(p, here.b);
+        over = outline.x;
+        rim = outline.y * (1.0 - frame.rims.w);
     }
-    let cover = 1.0 - (1.0 - soft) * (1.0 - under.a) * (1.0 - over);
+    let cover = 1.0 - (1.0 - soft) * (1.0 - under.a) * (1.0 - rim) * (1.0 - over);
     if cover <= 0.0 {
         return vec4<f32>(0.0);
     }
-    let colour = under.rgb * under.a * (1.0 - over) + frame.selection.rgb * over;
+    let colour = under.rgb * under.a * (1.0 - rim) * (1.0 - over) + frame.selection.rgb * over;
     return vec4<f32>(colour / cover, cover);
 }
 
@@ -1552,10 +1691,11 @@ fn selected_share(p: vec2<i32>) -> f32 {
 // covering a share `c` of it has its edge `0.5 - c` pixels from the
 // pixel's middle. So the band joins the surface's smoothed edge without a
 // step (it used to paint those pixels over whole, leaving stairs), and
-// ends as softly.
-fn outline_cover(p: vec2<i32>, here: f32) -> f32 {
+// ends as softly. The second number is as much for the rim round it
+// (decision 0372), which starts where the band ends.
+fn outline_cover(p: vec2<i32>, here: f32) -> vec2<f32> {
     if here > 0.99 {
-        return 0.0;
+        return vec2<f32>(0.0);
     }
     // How far this pixel's middle is from the selection's edge: through
     // this pixel, or the nearest pixel with some of the selection in
@@ -1565,7 +1705,9 @@ fn outline_cover(p: vec2<i32>, here: f32) -> f32 {
     if here > 0.0 {
         edge = 0.5 - here;
     } else {
-        let reach = i32(ceil(width)) + 1;
+        // A surface can't lie nearer than half a pixel before its pixel's
+        // middle, and slanting steps are up to a third shorter than `r`.
+        let reach = i32(floor(width + frame.rims.z + 1.35));
         if frame.view.w < 1.5 {
             // One sample a pixel: shares are all or nothing, and the band
             // is only as smooth as the distances are true, so every pixel
@@ -1580,6 +1722,10 @@ fn outline_cover(p: vec2<i32>, here: f32) -> f32 {
             }
         } else {
             for (var r = 1; r <= reach; r = r + 1) {
+                // Nothing further out can be nearer than what was found.
+                if edge <= f32(r) - 1.1 {
+                    break;
+                }
                 for (var i = 0; i < 8; i = i + 1) {
                     let a = f32(i) * 0.7853982;
                     let d = vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * f32(r)));
@@ -1593,7 +1739,9 @@ fn outline_cover(p: vec2<i32>, here: f32) -> f32 {
     }
     // The part of the pixel (half a pixel each way of its middle) that
     // lies in the band.
-    return clamp(min(edge + 0.5, width) - max(edge - 0.5, 0.0), 0.0, 1.0);
+    let band = clamp(min(edge + 0.5, width) - max(edge - 0.5, 0.0), 0.0, 1.0);
+    let beyond = width + frame.rims.z;
+    return vec2<f32>(band, clamp(min(edge + 0.5, beyond) - max(edge - 0.5, width), 0.0, 1.0));
 }
 
 // ------------------------------------------------------- soft corners ---

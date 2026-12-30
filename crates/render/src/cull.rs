@@ -364,6 +364,8 @@ pub(crate) struct InView {
     pub(crate) faces: Runs,
     /// Its edges.
     pub(crate) edges: Runs,
+    /// Whether those edges have dark rims ([`edge_rims`]).
+    pub(crate) edge_rims: bool,
     /// Every point as a dot.
     pub(crate) points: bool,
     /// Its outline shell (decision 0201).
@@ -405,6 +407,37 @@ pub(crate) fn from_afar(
         .is_some_and(|spacing| spacing < below)
 }
 
+/// Whether `draw`'s edges, `count` of them in view, get dark rims in an
+/// image of `size` pixels (decision 0372). Not where they lie so close
+/// together everywhere that the shader fades their rims out (`rim_fade`),
+/// nor where there are so many that they nearly do: then only the cost
+/// would be left, which on a heavy shape is as much as its edges'.
+fn edge_rims(
+    setup: &FrameSetup,
+    size: [u32; 2],
+    draw: &MeshDraw,
+    mesh: &GpuMesh,
+    count: u32,
+) -> bool {
+    let rims = setup.rims.sane();
+    let room = u64::from(size[0]) * u64::from(size[1]) / PIXELS_AN_EDGE;
+    if rims.edges <= 0.0 || u64::from(count) > room {
+        return false;
+    }
+    let Some(bounds) = mesh.bounds else {
+        return true;
+    };
+    let wide = 2.0 * rims.edges.max(rims.dots) + setup.edge_width();
+    let view = &setup.frame.view_projection;
+    crate::simplified::spacing_on_screen(view, size, &draw.model, bounds, mesh.edge_length)
+        .is_none_or(|spacing| spacing > 2.0 * wide)
+}
+
+/// The fewest pixels of the view for each edge that has a rim: with edges
+/// ten pixels apart, front and back, their rims are a fifth as strong as
+/// they get.
+const PIXELS_AN_EDGE: u64 = 25;
+
 /// What a frame drawn with `setup` into an image of `size` pixels draws
 /// of `draw`'s `mesh` (with an outline shell or not), leaving out what
 /// `volume` doesn't show; without a volume, everything the object shows.
@@ -436,16 +469,19 @@ pub(crate) fn in_view(
     let wants_edges = draw.edges && mesh.edges.is_some();
     let outline = draw.outline.filter(|(_, width)| *width > 0.0);
     let wants_outline = setup.show_faces && draw.faces && has_shell && outline.is_some();
+    let edge_count = mesh.edges.as_ref().map_or(0, |edges| edges.count / 2);
     let Some(volume) = volume else {
         let all = |wanted: bool| if wanted { Runs::All } else { Runs::None };
         return InView {
             faces: all(wants_faces),
             edges: all(wants_edges),
+            edge_rims: wants_edges && edge_rims(setup, size, draw, mesh, edge_count),
             points: draw.points.is_some(),
             outline: wants_outline,
             simplified: simplified.is_some() && wants_faces,
         };
     };
+    let rims = setup.rims.sane();
     let on_screen = |pixels: f32| Reach { pixels, world: 0.0 };
     let whole = |reach: Reach| volume.seen(&draw.model, mesh.bounds, reach) != Seen::Outside;
     let mut seen = InView {
@@ -471,7 +507,7 @@ pub(crate) fn in_view(
         // pixel's, well within the pixel every box is taken further); the
         // GPU's own lines are a pixel wide.
         let fringe = crate::frame::strip_fringe(setup.frame.look.finish, 4);
-        let reach = on_screen((setup.edge_width() * 0.5 + fringe).max(1.0));
+        let reach = on_screen((setup.edge_width() * 0.5 + rims.edges + fringe).max(1.0));
         seen.edges = runs(
             volume,
             &draw.model,
@@ -481,9 +517,11 @@ pub(crate) fn in_view(
             reach,
         )
         .0;
+        let count = seen.edges.len(edge_count * 2) / 2;
+        seen.edge_rims = !seen.edges.is_none() && edge_rims(setup, size, draw, mesh, count);
     }
     if let Some((_, size)) = draw.points {
-        seen.points = whole(on_screen(size * 0.5));
+        seen.points = whole(on_screen(size * 0.5 + rims.dots));
     }
     if let Some((_, width)) = outline.filter(|_| wants_outline) {
         seen.outline = whole(Reach {

@@ -110,6 +110,9 @@ pub struct MeshGeometry {
     split_vertices: HashMap<u32, Vec<u32>>,
     /// What decided where the shading breaks.
     hardness: mesh::Hardness,
+    /// What each polygon's vertices bring along of how it lies
+    /// ([`crate::layers`]), 0 for nothing; empty where none has any.
+    lies: Vec<u32>,
     /// Its triangles and edges in chunks, each with the box round it:
     /// only what is in view is drawn (decision 0316).
     chunks: Chunks,
@@ -170,6 +173,8 @@ impl MeshGeometry {
         let has_materials = mesh.attributes().any(|(name, domain, _)| {
             name == mesh::material::MATERIAL && domain == mesh::Domain::Face
         });
+        let lies = crate::layers::of(mesh);
+        let mut brought = vec![0; lies.len()];
         let uvs = mesh::uvs::Uvs::of(mesh);
         let uv_at = |k: usize| uvs.as_ref().map_or([0.0; 2], |u| u.at(k).to_array());
         // Vertex colours (decision 0205): white without any.
@@ -188,11 +193,21 @@ impl MeshGeometry {
         let mut corner_vertex = vec![0u32; corners.len()];
         let mut point_vertex = vec![u32::MAX; mesh.point_slot_count()];
         for (f, pair) in starts.windows(2).enumerate() {
-            let material = if has_materials {
+            let slot = if has_materials {
                 mesh::material::slot_of(mesh, mesh::FaceId::from_raw(f as u32))
             } else {
                 0
             };
+            // A polygon that brings along how it lies has vertices of its
+            // own, as one of another material has.
+            let corners_of = pair[0] as usize..pair[1] as usize;
+            let lie = lies.get(f).map_or(0, |lie| {
+                lie.for_corners(normals[corners_of.clone()].iter().copied())
+            });
+            if let Some(brought) = brought.get_mut(f) {
+                *brought = lie;
+            }
+            let material = slot | lie << ColdVertex::SLOT_BITS;
             for k in pair[0] as usize..pair[1] as usize {
                 let rep = groups[k] as usize;
                 let uv = uv_at(k);
@@ -268,7 +283,7 @@ impl MeshGeometry {
             if a == b {
                 continue;
             }
-            let slot = cold[corner_vertex[a] as usize].material;
+            let slot = cold[corner_vertex[a] as usize].slot();
             let triangles = by_slot.entry(slot).or_default();
             // Bent and dented polygons are cut along lines inside them.
             mesh::face_triangles(mesh, &corners[a..b], |[i, j, k]| {
@@ -319,9 +334,50 @@ impl MeshGeometry {
             vertex_point: Arc::new(vertex_point),
             split_vertices,
             hardness,
+            lies: brought,
             chunks,
             uv_density: mesh::uvs::average_density(mesh).unwrap_or(0.0),
         }
+    }
+
+    /// How many layers of polygons lie over each other in one plane, less
+    /// one: 0 in nearly every mesh ([`crate::layers`]).
+    pub(crate) fn highest_layer(&self) -> u8 {
+        let layers = self.lies.iter().map(|lie| (lie & 3) as u8);
+        layers.max().unwrap_or(0)
+    }
+
+    /// Whether the polygons of `mesh`, whose points have moved, still lie
+    /// as their vertices say, those over each other in one plane above
+    /// all: if not, build it afresh, or two flicker while the view turns ([decision 0372](../../../docs/decisions/0372-marks-seen-on-any-model.md)).
+    /// Looks through every polygon, so for a heavier mesh ask only once
+    /// its points stay still; [`Self::can_follow`] asks for a light one.
+    pub fn layers_still_right(&self, mesh: &Mesh) -> bool {
+        self.lie_as(mesh, true)
+    }
+
+    /// [`Self::layers_still_right`]; the directions corners are shaded by
+    /// are only looked at when they are `up_to_date` with the points.
+    fn lie_as(&self, mesh: &Mesh, up_to_date: bool) -> bool {
+        let lies = crate::layers::of(mesh);
+        let (starts, _) = mesh.face_layout();
+        let shaded = |k: usize| {
+            let vertex = self.corner_vertex.get(k).map(|v| *v as usize);
+            let hot = vertex.and_then(|v| self.hot.get(v));
+            hot.map_or(Vec3::ZERO, |hot| Vec3::from(hot.normal))
+        };
+        (0..lies.len().max(self.lies.len())).all(|f| {
+            let brought = self.lies.get(f).copied().unwrap_or(0);
+            let lie = lies.get(f).copied().unwrap_or_default();
+            if brought != 0 {
+                return lie.whole() == brought;
+            }
+            let Some(pair) = starts.get(f..f + 2).filter(|_| up_to_date) else {
+                return lie.layer() == 0;
+            };
+            let corners = (pair[0] as usize..pair[1] as usize).map(shaded);
+            lie.for_corners(corners) == 0
+        })
     }
 
     /// What decided where its shading breaks.
@@ -368,6 +424,9 @@ impl MeshGeometry {
         // Custom normals (decision 0148) are set, not worked out from the
         // points round them: build afresh.
         if mesh::custom_normals::has_custom_normals(after) {
+            return false;
+        }
+        if after.face_count() <= LAYERS_AT_ONCE && !self.lie_as(after, false) {
             return false;
         }
         match self.hardness {
@@ -551,6 +610,10 @@ impl MeshGeometry {
         self.edges = Vec::new();
     }
 }
+
+/// Up to this many polygons a mesh's layers are looked at with every move
+/// of its points ([`MeshGeometry::can_follow`]).
+pub const LAYERS_AT_ONCE: usize = 2_000;
 
 /// The two streams while a geometry is being made, with the point each
 /// vertex is at.

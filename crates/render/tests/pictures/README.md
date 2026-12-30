@@ -8,7 +8,10 @@ Five more are for smoother lines and highlights (milestone 5): `smooth_lines` (e
 
 Fifteen more are for the new looks (milestone 6): a few shapes sitting together with cavity, without soft corners and with them, in each look (`soft_classic_off`, `soft_classic`, and the same for `standard`, `studio` and `dusk`), with them and one sample a pixel (`soft_no_smoothing`) and in a flat view (`soft_flat_view`); `more_matcaps` (studio clay and warm skin); and a cube whose paint glows, without its spill and with it (`glow_realistic_off`, `glow_realistic`, `glow_godot_off`, `glow_godot`).
 
+One more is for the marks' dark rims ([decision 0372](../../../../docs/decisions/0372-marks-seen-on-any-model.md)): `marks`, a light, a mid-grey and a dark cube with edges, dots, seams that meet, a selected edge and point and a line over everything, and a selected ball before a wall as light as itself.
+
 - **Tolerance:** each pixel within 3 levels (of 255), with at most 0.5% of pixels further off, since Mesa versions draw very slightly differently.
+- **Only some:** `PICTURES=marks` draws only the scenes with that in their name (all without it). On a machine whose lavapipe stops at the glow scenes this checks the rest.
 - **Making them again:** `REQUIRE_GPU=1 BLESS_PICTURES=1 cargo test -p render --test pictures` writes what is drawn now, the plain way (nothing left out, no mesh in chunks). Only do this on purpose, look at every changed picture, and say why in the pull request.
 - **When one fails:** the picture drawn and an image of where it differs are saved in the build folder's `pictures-failed/`.
 - They are drawn with Mesa's software Vulkan driver (lavapipe), as CI does. A real graphics card, or Windows' own software driver, differs by more than the tolerance, so the test compares only on lavapipe and skips on any other driver (CI's "Window and GPU tests" job runs it with `REQUIRE_GPU=1`, where a missing or different driver is a failure).

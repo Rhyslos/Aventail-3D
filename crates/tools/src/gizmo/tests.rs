@@ -341,3 +341,68 @@ fn a_scale_square_scales_its_two_axes_equally() {
     assert!(all.contains(&Handle::Plane(2)) && !all.contains(&Handle::ScalePlane(2)));
     assert_eq!(Handle::ScalePlane(1).axis(), Some(1));
 }
+
+#[test]
+fn every_axis_has_a_letter_at_its_end_and_none_that_is_locked_or_unseen() {
+    let camera = camera();
+    let centre = screen(&camera, Vec3::ZERO);
+    for tool in [
+        GizmoTool::Move,
+        GizmoTool::Rotate,
+        GizmoTool::Scale,
+        GizmoTool::All,
+    ] {
+        let g = gizmo(tool);
+        let letters = g.letters(&camera, SIZE, NONE_LOCKED);
+        assert_eq!(letters.iter().map(|l| l.0).collect::<Vec<_>>(), [0, 1, 2]);
+        let shapes = g.shapes(&camera, SIZE, NONE_LOCKED);
+        for (axis, handle, at) in &letters {
+            // Its handle's own colour, and near that handle.
+            assert_eq!(handle.axis(), Some(*axis));
+            let near = shapes
+                .iter()
+                .filter(|(h, _)| h == handle)
+                .map(|(_, s)| s.distance(*at))
+                .fold(f32::MAX, f32::min);
+            assert!(near < 16.0, "{tool:?} {axis}: {near}");
+            // Off the middle, and apart from the other letters.
+            assert!(at.distance(centre) > 20.0);
+            for (other, _, there) in &letters {
+                assert!(other == axis || at.distance(*there) > 15.0);
+            }
+        }
+        // A locked axis has no handle, so no letter.
+        let locked = g.letters(&camera, SIZE, [false, true, false]);
+        assert!(locked.iter().all(|l| l.0 != 1) && locked.len() == 2);
+    }
+    // From above, the Z arrow points at the viewer: no arrow, no letter.
+    let above = gizmo(GizmoTool::Move).letters(&top(), SIZE, NONE_LOCKED);
+    assert_eq!(above.iter().map(|l| l.0).collect::<Vec<_>>(), [0, 1]);
+    // Behind the camera: nothing.
+    let mut away = gizmo(GizmoTool::All);
+    away.origin = Vec3::new(600.0, -1000.0, 500.0);
+    assert!(away.letters(&camera, SIZE, NONE_LOCKED).is_empty());
+}
+
+#[test]
+fn a_rings_letter_moves_evenly_as_the_view_turns() {
+    let g = gizmo(GizmoTool::Rotate);
+    let mut last: Option<Vec<Vec2>> = None;
+    for step in 0..360 {
+        let turn = (step as f32).to_radians();
+        let eye = Vec3::new(turn.cos() * 500.0, turn.sin() * 500.0, 250.0);
+        let camera = Camera::looking_at(eye, Vec3::ZERO);
+        let now: Vec<Vec2> = g
+            .letters(&camera, SIZE, NONE_LOCKED)
+            .iter()
+            .map(|l| l.2)
+            .collect();
+        assert_eq!(now.len(), 3);
+        if let Some(last) = last {
+            for (a, b) in last.iter().zip(&now) {
+                assert!(a.distance(*b) < 4.0, "{a} {b} at {step}");
+            }
+        }
+        last = Some(now);
+    }
+}
