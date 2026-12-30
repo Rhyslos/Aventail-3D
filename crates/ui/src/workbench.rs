@@ -49,7 +49,8 @@ use std::path::PathBuf;
 #[cfg(test)]
 pub(crate) use unwrapping::UvTool;
 pub(crate) use unwrapping::{
-    LIVE_UNWRAP_HELP, MAX_PADDING, PackQuality, STRAIGHT_STRIPS_HELP, SeamHiding,
+    LIVE_UNWRAP_HELP, MAX_PADDING, PADDING_BEFORE, PackQuality, STANDARD_PADDING,
+    STRAIGHT_STRIPS_HELP, SeamHiding,
 };
 pub(crate) use unwrapping::{MATCH_DENSITY_LABEL, SET_DENSITY_LABEL};
 pub(crate) use unwrapping::{

@@ -3,7 +3,7 @@
 use super::{Page, PageOf, SectionOf};
 use crate::settings::held::Held;
 use crate::text;
-use crate::workbench::{MAX_PADDING, PackQuality, SeamHiding, UnwrapWay};
+use crate::workbench::{MAX_PADDING, PackQuality, STANDARD_PADDING, SeamHiding, UnwrapWay};
 use config::{Setting, Unit};
 
 /// Cut corners sharper than.
@@ -114,14 +114,16 @@ pub(crate) const LIVE: Setting<bool> =
 pub(crate) const PADDING: Setting<u32> = Setting::new(
     "uvs.padding",
     text!("Space between pieces"),
-    8,
+    STANDARD_PADDING,
 )
 .within(0.0, MAX_PADDING as f64)
 .says(text!(
     "Keeps colours from bleeding from one piece to the next"
 ))
 .tip(text!(
-    "The gap between pieces, in texture pixels (half of it to the square's edges). 8 px suits a 2048 texture."
+    "The gap between pieces, in texture pixels (half of it to the square's edges). 16 px \
+         suits a 2048 texture. Until you choose a gap yourself, a small texture with many pieces \
+         gets 8 px, so they aren't squeezed."
 ))
 .words(text!("padding margin gap island spacing gutter"))
 .unit(Unit::Sign(text!(" px")))

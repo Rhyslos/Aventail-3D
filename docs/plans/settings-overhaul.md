@@ -139,7 +139,8 @@ Commands that come **without a key**: Save as the next number, Turn the view by 
 
 19. **The Settings window clears after a third of a second** of dragging or of a held arrow key, not at once: a click would make it blink.
 20. **The Paint tab's Shown** (how strongly a stencil shows) is kept between days now; it went back to 50% before.
-21. **Old unwraps are kept at most 10 by themselves,** as before; fewer can be chosen, more can't, as projects hold no more.
+21. **16 pixels between UV pieces** as standard is the project lead's own decision (30 December 2026). Taken beside it: 8 on a small texture with many pieces, and the check for baking still asks for 8 ([decision 0364](../decisions/0364-the-settings-window.md)).
+22. **Old unwraps are kept at most 10 by themselves,** as before; fewer can be chosen, more can't, as projects hold no more.
 
 ### Tools the lists brought up that aren't settings
 

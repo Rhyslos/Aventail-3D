@@ -536,7 +536,13 @@ impl Workbench {
         shapes: &[(ObjectId, String, std::sync::Arc<scene::Mesh>)],
     ) -> Vec<Problem> {
         let texture = self.document.scene().texture();
-        let padding = self.uv_settings.padding.min(super::unwrapping::MAX_PADDING);
+        // What a person chose is what is looked for. The standard asks no
+        // more than it did before it was 16, so a project laid out then
+        // isn't told off.
+        let padding = match self.uv_settings.padding.min(super::unwrapping::MAX_PADDING) {
+            super::unwrapping::STANDARD_PADDING => super::unwrapping::PADDING_BEFORE,
+            chosen => chosen,
+        };
         // Each texture's pieces: which shape, and its polygons.
         let mut sheets: BTreeMap<
             super::unwrapping::TextureGroup,

@@ -70,6 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Pack leaves 16 pixels between UV pieces** as standard, instead of 8: as much as the export paints beyond them, so colours don't run together in a game's smaller copies of a texture. If you chose a gap yourself, it stays. Nothing you have laid out moves until you pack it again, and a small texture with many pieces still gets 8, so they aren't squeezed ([decision 0364](docs/decisions/0364-the-settings-window.md)).
 - **Big brushes on heavy models no longer stop the window.** On a ball of 200,000 triangles with a 4096-pixel texture, the window stood still for up to a second as you pressed down and again as you let go. Most of that work changed nothing and is now left out; the rest is painted beside the window, so the paint of a very big brush can come a moment after the pointer. The paint itself is the same, to the byte ([decision 0361](docs/decisions/0361-big-dabs-on-heavy-models.md)).
 - **Entering Sculpt mode for the first time is quicker:** the ready brush pictures are made as the app starts, not when they are first shown.
 - **Settings are kept one by one, and only those you changed** ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md)). When a later version comes with a better standard value, you get it, unless you chose another yourself. Your settings are moved over at the first start, with a copy of the old file beside the new one.

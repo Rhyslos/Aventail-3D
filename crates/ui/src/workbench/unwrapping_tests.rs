@@ -251,3 +251,125 @@ fn the_uv_menu_has_the_tools_and_remembered_switches() {
     });
     assert!(!back.uv_settings().straighten_strips);
 }
+
+// ------------------------------------------------ the space between pieces ---
+
+#[test]
+fn the_standard_gap_is_what_the_export_paints_and_a_chosen_one_stays() {
+    use crate::settings::pages::uvs::PADDING;
+    assert_eq!(PADDING.standard, 16);
+    assert_eq!(PADDING.standard, fileio::export::textures::STANDARD_PADDING);
+    assert_eq!(crate::UvSettings::default().padding, 16);
+    // Someone who chose keeps it; someone who never did gets the standard.
+    let chosen: config::Settings = [("uvs.padding", "8")].into_iter().collect();
+    assert_eq!(crate::InUse::of(&chosen).uv.padding, 8);
+    let never = config::Settings::default();
+    assert_eq!(crate::InUse::of(&never).uv.padding, 16);
+    // A file from before each setting was on its own has every value, chosen
+    // or not: 8 was the standard then.
+    let from_blocks = |padding| {
+        let mut places = crate::InUse::default();
+        places.uv.padding = padding;
+        crate::settings_in(places)
+    };
+    assert!(!from_blocks(8).is_changed(PADDING.id));
+    assert_eq!(from_blocks(4).get(&PADDING), 4);
+}
+
+#[test]
+fn small_textures_with_many_pieces_arent_mostly_gaps() {
+    use super::unwrapping::gap_for;
+    assert_eq!(gap_for(16, 300, 2048, 1), 16);
+    assert_eq!(gap_for(16, 6, 256, 1), 16, "a cube's sides have room");
+    assert_eq!(gap_for(16, 100, 256, 1), 8);
+    assert_eq!(gap_for(16, 100, 512, 1), 16);
+    assert_eq!(gap_for(16, 300, 512, 1), 8);
+    assert_eq!(gap_for(16, 300, 512, 4), 16, "four tiles have room");
+    // What a person chose is what they get.
+    for chosen in [0, 1, 8, 15, 17, 256] {
+        assert_eq!(gap_for(chosen, 10_000, 256, 1), chosen);
+    }
+    // Packed for real: never worse than it was, and the pieces keep a fair
+    // share of the texture.
+    let side = 0.05;
+    let square = |i: usize| {
+        let at = glam::Vec2::new((i % 20) as f32, (i / 20) as f32) * 0.06;
+        let corners = [(0.0, 0.0), (side, 0.0), (side, side), (0.0, side)];
+        uv::pack::Piece {
+            polygons: vec![corners.map(|(x, y)| at + glam::Vec2::new(x, y)).to_vec()],
+        }
+    };
+    let filled = |count: usize, size: u32, gap: u32| {
+        let pieces: Vec<_> = (0..count).map(square).collect();
+        let options = uv::pack::PackOptions {
+            padding: gap as f32 / size as f32,
+            cells: crate::workbench::PackQuality::Standard.cells(size, gap),
+            ..Default::default()
+        };
+        let moves = uv::pack::pack(&pieces, &options).expect("they fit");
+        let scale = moves[0].matrix2.determinant().abs();
+        scale * side * side * count as f32
+    };
+    for (count, size) in [(28, 256), (100, 256), (110, 512), (300, 512)] {
+        let gap = gap_for(16, count, size, 1);
+        let share = filled(count, size, gap);
+        assert!(share > 0.2, "{count} on {size}, {gap} px: {share}");
+        if gap == 8 {
+            assert_eq!(share, filled(count, size, 8), "as before");
+        }
+    }
+}
+
+#[test]
+fn an_older_project_keeps_its_uvs_whatever_the_gap_is_now() {
+    // A cube packed 8 px apart and saved then, opened with the new
+    // standard: nothing lays it out again, and marking a seam with Unwrap
+    // as seams change on moves only the pieces beside it, as it did.
+    let uvs = |h: &H| {
+        let doc = h.state().workbench.document();
+        let id = doc.scene().children(None)[0];
+        let mesh = doc.scene().evaluated(id).unwrap().mesh;
+        mesh::uvs::UvLayout::of(&mesh).expect("UVs")
+    };
+    let with = |padding: u32| {
+        let kept: config::Settings = [("uvs.padding", padding.to_string())].into_iter().collect();
+        let bench = super::tests::with_a_cube(Workbench::new(super::tests::info(), None));
+        let mut harness = super::tests::harness_for(bench.with_kept_settings(kept));
+        harness.run();
+        harness
+    };
+    let mut before = with(8);
+    let id = before.state().workbench.document().scene().children(None)[0];
+    let doc = before.state_mut().workbench.document_mut();
+    doc.select_objects([id], None);
+    before.state_mut().workbench.pack_here();
+    before.run();
+    let packed = uvs(&before);
+    let bytes = fileio::project::to_bytes(before.state().workbench.document()).expect("saved");
+    let mut marked = Vec::new();
+    for padding in [8, 16] {
+        let opened = fileio::project::from_bytes(&bytes).expect("opened");
+        let mut harness = with(padding);
+        assert!(harness.state().workbench.uv_settings.live_unwrap);
+        harness
+            .state_mut()
+            .workbench
+            .opened(opened, std::path::PathBuf::from("/old.avtl"));
+        harness.run_steps(8);
+        assert_eq!(uvs(&harness), packed, "opened with {padding}");
+        // Nor does the check for baking tell it off.
+        let problems = harness.state_mut().workbench.bake_problems();
+        let close = |p: &super::baking::Problem| format!("{:?}", p.kind).starts_with("TooClose");
+        assert!(!problems.iter().any(close), "{padding}");
+        // The same seam, with either gap: the same UVs.
+        let bench = &mut harness.state_mut().workbench;
+        let mesh = bench.document().scene().evaluated(id).unwrap().mesh;
+        let edge = mesh.topology().edges().next().expect("an edge");
+        let op = bench.live_unwrap(&mesh, &[edge]).expect("it unwraps");
+        let command = scene::Command::Record { id, operation: op };
+        bench.document_mut().execute(command).unwrap();
+        harness.run_steps(4);
+        marked.push(uvs(&harness));
+    }
+    assert_eq!(marked[0], marked[1], "Unwrap as seams change minds no gap");
+}

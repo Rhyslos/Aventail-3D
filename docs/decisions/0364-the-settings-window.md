@@ -29,6 +29,16 @@ The Settings window had grown with the app: five sections, sorted by when things
 - **No Easier to see chip yet, and no New chip.** Most of what the first would show comes in round 4; typing *easier* finds what there is. The second says nothing while every row is new.
 - **A copy of the settings file** is kept when everything is put back, `settings.json.before-standard`, as it was last written.
 
+## The space between UV pieces is 16 pixels
+
+The project lead's own decision, 30 December 2026: **Space between pieces** is 16 pixels as standard, not 8, to match what the export paints beyond pieces. It went in with this window, whose UVs page shows it.
+
+- **Who chose keeps theirs;** who never did gets 16. A file from before decision 0363 wrote every value, so its 8 is taken for the standard of its time.
+- **Nothing is laid out again by itself.** Opening a project moves no UV, and **Unwrap as seams change** lays pieces flat where they are, without any gap: it does as it did.
+- **A small texture with many pieces gets 8.** 16 pixels round a hundred pieces on a 256 texture leave most of it empty. Where each piece would have less room than three times the gap, the standard is 8, as before; the status bar says which it was. A gap a person chose is always what they get.
+- **The check for baking still asks for 8** as long as the standard is in use, so projects packed before aren't told off.
+- The lightmap's own 4 pixels stay.
+
 ## Consequences
 
 - A setting added to a page is in the window, search and the manual without more work.

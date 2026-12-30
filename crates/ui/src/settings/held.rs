@@ -287,6 +287,11 @@ pub(crate) fn take(settings: &mut Settings, places: &InUse) {
 pub fn settings_in(mut places: InUse) -> Settings {
     let mut settings = Settings::default();
     places.view = places.view.migrated();
+    // Everything was written then, chosen or not: the standard of the time
+    // is no choice.
+    if places.uv.padding == crate::workbench::PADDING_BEFORE {
+        places.uv.padding = crate::workbench::STANDARD_PADDING;
+    }
     if let Some(size) = places.view.legacy_interface_size {
         settings.set(&pages::interface::SIZE, crate::interface_size::within(size));
     }
