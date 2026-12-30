@@ -15,7 +15,7 @@ The rest of this guide describes how the project itself is developed.
 ## Setting up
 
 1. Install Rust with [rustup](https://rustup.rs). The exact Rust version is pinned in `rust-toolchain.toml` and installs automatically.
-2. Clone the repository and run:
+2. Clone the repository and run the commands below in its folder. The first build downloads the dependencies and takes a few minutes.
 
 ```
 cargo run -p app                # build and start the app
@@ -27,6 +27,8 @@ cargo run -p user-guide -- --check                     # check the manual makes 
 cargo run -p user-guide -- target/user-guide           # build it, then open target/user-guide/index.html
 cargo test -p user-guide                               # its tests; the one in a browser needs Chrome (GUIDE_BROWSER names another)
 ```
+
+You don't have to build it to try a change: Windows builds are attached to every pull request and change on GitHub, under the Actions tab.
 
 Optional, matching CI: `cargo install cargo-deny` and run `cargo deny check`.
 
@@ -41,6 +43,17 @@ xvfb-run -s "-screen 0 1440x900x24" tools/smoke/window-smoke.sh target/debug/ave
 ```
 
 The exported-file checks (the glTF Validator and a Godot import, run by CI on every pull request) can be run locally too: see *Checks* in `ARCHITECTURE.md`.
+
+## What is written where
+
+- [User manual](docs/manual/SUMMARY.md): how to use the app
+- [docs/PROGRESS.md](docs/PROGRESS.md): what is done, what comes next, and the history
+- [DESIGN.md](DESIGN.md): what the app is, the interface plan and the full roadmap
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the app is put together
+- [CHANGELOG.md](CHANGELOG.md): what changed
+- [docs/decisions](docs/decisions/README.md): why major choices were made
+- [docs/SPEC.md](docs/SPEC.md) and [docs/RULES.md](docs/RULES.md): what the app does now, in short, and a one-page digest of the rules in force
+- [SECURITY.md](SECURITY.md): how to report a vulnerability
 
 ## Third-party material
 
@@ -117,7 +130,8 @@ A change is not done until its documentation is.
 | `docs/decisions/` | A major choice is made or reversed |
 | User manual (`docs/manual/`) | Anything a user would notice. Follow `docs/manual/_template.md`. |
 | `CHANGELOG.md` | Any change a user would notice |
-| README progress tracker | A milestone or gate is completed |
+| `docs/PROGRESS.md` (progress tracker and history) | A milestone or gate is completed |
+| `README.md` (the front page) | The project lead asks for it: every word on it is theirs to decide. Under 400 words, and its links and pictures must exist (`cargo test -p user-guide --test front_page`, [decision 0373](docs/decisions/0373-the-front-page.md)) |
 | `RENAMING.md` | The app's name appears somewhere new |
 | `docs/SPEC.md` and `docs/RULES.md` | Something a user would notice is added or changed (SPEC), or a rule changes (RULES) |
 
@@ -141,4 +155,4 @@ Much of the code is written with AI assistance (Claude by Anthropic), and commit
 
 ## Licensing
 
-The project is licensed under the GNU General Public License v3.0 or later. Write your own code: nothing copied from proprietary 3D software. File formats are implemented from public specifications.
+The project is licensed under the GNU General Public License v3.0 or later; see [LICENSE](LICENSE) and [NOTICE](NOTICE). You may use, change, share and sell the app, as long as versions you distribute stay open under the same license. Anything you make with it is yours. Write your own code: nothing copied from proprietary 3D software. File formats are implemented from public specifications.

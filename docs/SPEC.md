@@ -1,6 +1,6 @@
 # What exists now
 
-A short list of what the app does today, area by area: one line per thing, with where to find it. It covers the `feature/curves` branch as of 2026-10-24 (Phase 10). How each thing works is in the [user manual](manual/SUMMARY.md); why it is so is in the [decision records](decisions/README.md); what comes next is in the [progress tracker](../README.md#progress-tracker) and [DESIGN.md](../DESIGN.md) §10.
+A short list of what the app does today, area by area: one line per thing, with where to find it. It covers the `feature/curves` branch as of 2026-10-24 (Phase 10). How each thing works is in the [user manual](manual/SUMMARY.md); why it is so is in the [decision records](decisions/README.md); what comes next is in the [progress tracker](PROGRESS.md#progress-tracker) and [DESIGN.md](../DESIGN.md) §10.
 
 Keep this page current: a pull request that adds or changes something a user would notice updates its line here (see [CONTRIBUTING.md](../CONTRIBUTING.md#documentation-rule)). Nothing goes here until it is built.
 

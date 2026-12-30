@@ -9,6 +9,8 @@ A development tool, not part of the app: it turns the Markdown manual in `docs/m
 
 `--manual <folder>` reads another manual (a copy of `docs/manual`; links outside it are checked against the folder two levels up).
 
+Its tests also look after two pages outside the manual: the front page (`README.md`) stays under 400 words, and its links and pictures, and those of `docs/PROGRESS.md`, exist ([decision 0373](../../docs/decisions/0373-the-front-page.md)).
+
 ## How the manual becomes the guide
 
 | Markdown | Guide |
@@ -52,7 +54,7 @@ The guide must work by keyboard alone, with a screen reader, enlarged four times
 - `src/keys.rs`: telling keys from other bold words.
 - `src/slug.rs`: GitHub's heading anchors.
 - `src/template.rs`: the page around the chapters; `src/guide.css` and `src/guide.js` its look and behaviour.
-- `src/tests.rs`: builds of small made-up manuals (normal, edge, every kind of problem, a fuzz test); the colours' contrast. `tests/manual.rs`: the real manual, and whether everybody can read it (`tests/reading/` takes the page apart). `tests/browser.rs` and `browser.js`: the real guide walked in Chrome, Chromium or Edge; `GUIDE_BROWSER` names the program, `REQUIRE_BROWSER=1` makes its absence a failure.
+- `src/tests.rs`: builds of small made-up manuals (normal, edge, every kind of problem, a fuzz test); the colours' contrast. `tests/manual.rs`: the real manual, and whether everybody can read it (`tests/reading/` takes the page apart). `tests/front_page.rs`: the repository's front page and progress tracker. `tests/browser.rs` and `browser.js`: the real guide walked in Chrome, Chromium or Edge; `GUIDE_BROWSER` names the program, `REQUIRE_BROWSER=1` makes its absence a failure.
 
 ## Must never
 

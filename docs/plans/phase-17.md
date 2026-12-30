@@ -2,7 +2,7 @@
 
 The working plan for Phase 17 ([decision 0300](../decisions/0300-sculpting-plan.md); the roadmap is in [DESIGN.md](../../DESIGN.md#phase-17--sculpting)). The project lead asked on 2026-11-17 for the sculpting milestones to be added. The only thing already settled was the aim: sculpting **focused on stylised creators** ([decision 0216](../decisions/0216-sculpting-in-alpha-out.md)). The project lead couldn't answer questions that day, so Claude made every choice below, picking the option most 3D programs use that is safe and clashes with nothing. **Each choice is listed with its alternatives under [Choices to review](#choices-to-review)**, to go through together before the first milestone is built.
 
-Update this plan as milestones are built: tick them off here and in the README tracker, and change a milestone's plan when its design changes.
+Update this plan as milestones are built: tick them off here and in the [progress tracker](../PROGRESS.md), and change a milestone's plan when its design changes.
 
 ## Choices to review
 
@@ -328,7 +328,7 @@ Each milestone is one pull request, with its own decision record, tests, manual 
 
 #### What milestone 1 built
 
-([decision 0304](../decisions/0304-sculpt-mode-and-layers.md), pull request in the README's history.)
+([decision 0304](../decisions/0304-sculpt-mode-and-layers.md), pull request in the [history](../PROGRESS.md#history).)
 
 - **`sculpt` crate:** `Sculpt` (structure, places, `Moves` in chunks of 16 384 shared between copies; `apply`, `fitted_to` by position through a grid, `memory_apart`), `frames::frame` (area-weighted facing and a direction towards the first neighbour), `brush` (Draw, Smooth, four falloffs, `BrushSettings` per brush), `tree::FaceTree` (Morton-ordered boxes round polygons, `refit` round moved ones with marks, `ray_hit`, `near`), `LiveSculpt` (`dab` on every core above 16 384 points, `finish` setting the shape to exactly what evaluating gives, `cancel`, `follow` chunk by chunk). Levels, mask and groups aren't in the data yet: each later milestone adds its own to the file format.
 - **Scene:** `Operation::Sculpt`, `Layer::sculpt`/`is_sculpt`, `Stack::sculpt_layer` and `next_sculpt_name` ("Sculpt", "Sculpt 2"), `recording_layer` skipping a Sculpt layer on top, `Command::Sculpt`, Merge down refused, `Scene::sculpt_target` and `prime_sculpt` (the cache takes the stroke's shape), undo memory counting only chunks one side has.
@@ -339,7 +339,7 @@ Each milestone is one pull request, with its own decision record, tests, manual 
 
 #### What milestone 2 built
 
-([decision 0306](../decisions/0306-sculpt-brushes-for-forms.md), pull request in the README's history.)
+([decision 0306](../decisions/0306-sculpt-brushes-for-forms.md), pull request in the [history](../PROGRESS.md#history).)
 
 - **`sculpt` crate:** `BrushKind` has all thirteen brushes (`grabs` for Grab, Elastic grab and Snake hook), each with `BrushSettings::standard` (the grabbing ones at full strength, Crease with Sharp). `forms` holds what a dab does to a point: the plane under the brush (`Plane`, through the points in reach weighted by the brush, facing their area-weighted facing), `clay` (up to `CLAY_RATE` of the radius above the plane, only points below it, a quarter of the way a dab; Clay strips measured to a square turned with the stroke, its reach √2 wider), `inflate` (each point's own facing), `crease`, `pinch`, `flatten` (`Side` for Scrape and Fill; Ctrl swaps them), `grab`, `kelvinlet` and `elastic`. `LiveSculpt` keeps what a grabbing brush holds (`held`): Grab moves the points it took by the whole move since the press (exact, not added up), Elastic grab bends the points within four radii step by step from where they are (so the volume stays within 2% on a ball), Snake hook gathers afresh at the place it holds each dab. `place` sets only points whose place changes. No new file format.
 - **Interface:** `SculptSettings::brushes` (one per brush), `sculpt_tab::brush_key` (2 Clay strips to 7 Snake hook), the brush bar's brush as a drop-down, the shelf's cards (`shelf_cards::card` and `row`, now shared) with `Icon::SculptBrush` pictures (`icons/sculpting.rs`), `CommandId::SculptBrush` and `commands::SCULPT_RING` (the E ring in Sculpt mode, command search under Sculpt; outside Sculpt mode they say where they work). `workbench::sculpting`: a grabbing brush's stroke takes hold where it starts, then `sculpt_grab_to` puts what it holds under the mouse on a plane through it facing the view (Grab once per mouse move; Elastic grab and Snake hook every spacing, within the frame's time, always ending where the mouse is). Keys 8 and 9 still kept.
@@ -349,7 +349,7 @@ Each milestone is one pull request, with its own decision record, tests, manual 
 
 #### What milestone 3 built
 
-([decision 0308](../decisions/0308-sculpt-pens-strokes-alphas.md), pull request in the README's history.)
+([decision 0308](../decisions/0308-sculpt-pens-strokes-alphas.md), pull request in the [history](../PROGRESS.md#history).)
 
 - **`sculpt` crate:** `alpha` (`Alpha`: one byte a pixel, at most 1024 across, `at` blending between pixels with `y` up, centred in a square, black outside; `Made`: Stones, Bark, Scales, Stitches, Rivets, Cracks, Scallops, 256 pixels made once by `made`; `DabAlpha`: the picture, its up, an angle, following the stroke). `LiveSculpt::dab_with` lays the alpha on the plane the brush's polygons face and multiplies each point's move by it; the grabbing brushes take none. No new file format.
 - **`fileio::alphas`:** a picture read as an alpha (grey from how light times how solid, made at most 1024, packed as a greyscale PNG and read back from it); the alpha library (a folder of greyscale PNGs: `library`, `keep`, `forget`).
@@ -360,7 +360,7 @@ Each milestone is one pull request, with its own decision record, tests, manual 
 
 #### What milestone 4 built
 
-([decision 0310](../decisions/0310-sculpt-symmetry-and-masks.md), pull request in the README's history.)
+([decision 0310](../decisions/0310-sculpt-symmetry-and-masks.md), pull request in the [history](../PROGRESS.md#history).)
 
 - **`sculpt` crate:** `mask` (`Mask`: one byte a point in chunks of 16 384 shared between copies; `invert`, `grow`, `shrink`, `sharpen`, `soften`, `from_cavity`, `from_edges`, `from_facing`, `set_where`), `Sculpt::mask` and `with_mask` (fitted by position with the moves, counted in `memory_apart`). `symmetry` (`Symmetry`: axes and radial, `copies` each a `Repeat` with its turn and whether it reflects; `mirror_pairs` for Make symmetrical). `BrushKind::Mask`. `LiveSculpt`: every move scaled by how free the mask leaves the point (the grabbing brushes from where they took hold or where the point is); `set_symmetry` and copies worked out together from the shape before the dab (`place_together`), each copy's alpha turned over when it reflects (`Laid::mirrored`), a grab held per copy; the Mask brush (`mask_dab`), `set_mask`, `mask_values` for drawing, `unmasked_middle`, `begin_move` and `move_unmasked`, `make_symmetrical`; `finish`, `cancel` and `follow` carry the mask.
 - **Files:** format 114 (`fileio::project::v114`): a sculpt's masked chunks; the 114 sample; round trip, damage and fuzz tests.
@@ -372,14 +372,14 @@ Each milestone is one pull request, with its own decision record, tests, manual 
 
 #### Sculpt mode looks like Paint mode (the project lead's request)
 
-([decision 0311](../decisions/0311-sculpt-mode-looks-like-paint-mode.md), pull request in the README's history.) Asked for on 2026-11-18, built after 17a.4 and before 17a.5. The project lead chose four points: the right side as Paint's (Edit layers on top beside Objects, the Sculpt tab under them in front of Attributes; saved layouts still open), the plain page (no modelling toolbar or mode column, slate highlights, no outline, names or grid, one view), folding sections in the Sculpt tab, and the view's tool row, brush bar and look as Paint's. Further details are choices 48 to 55.
+([decision 0311](../decisions/0311-sculpt-mode-looks-like-paint-mode.md), pull request in the [history](../PROGRESS.md#history).) Asked for on 2026-11-18, built after 17a.4 and before 17a.5. The project lead chose four points: the right side as Paint's (Edit layers on top beside Objects, the Sculpt tab under them in front of Attributes; saved layouts still open), the plain page (no modelling toolbar or mode column, slate highlights, no outline, names or grid, one view), folding sections in the Sculpt tab, and the view's tool row, brush bar and look as Paint's. Further details are choices 48 to 55.
 
 - **Shared with Paint mode, not copied:** `layout::brush_page_layout` (both layouts; `restore_sculpt_layout` replaces a layout from before once, through `layers_under_attributes`), `Workbench::plain_page` (Paint and Sculpt) driving the toolbar, mode column, modifiers palette, accent and `ViewportPanel::set_plain_page` (renamed from `set_paint_page`), `paint_tools::RowButton`, `show_row` and `column_of` (any tool row, placed by `row_after` and `row_rect` with its size), `paint_bar::floating` (any bar's groups in rows), `attributes::folds::fold`.
 - **Sculpt's own parts:** `sculpt_tools` (the row's buttons and `Hands`), `sculpt_bar` (the bar: brush list with pictures, numbers, Symmetry, Pen and Smoothing switches, Falloff, Stroke and Alpha), `workbench::sculpt_page` (the hands and drawing the bar and row), `Sculpting::selecting` (Q; a brush picked anywhere puts it down), the Sculpt tab in folds with their asides (`sculpt_tab::panel`), the viewport's `sculpting` holding the `SculptLook` and `sculpt_look_chosen` from the Look and Show lists (`paint_row::sculpt_looks`, `chrome::entries_after_cavity`).
 - **Tests:** the Sculpt layout's arrangement matching Paint's places, an old saved layout opened in the new arrangement, a new one kept; in the window (`sculpt_page_tests.rs`): the plain page and its return on leaving, one view and the Grid switch, the tool row's buttons and place, the select arrow selecting instead of sculpting, the left bar's column, the Look and Show lists changing the matcap and cavity, the bar at the view's top with its switches, the folds closed and opening; the row's buttons in `sculpt_tools`; a new reference picture, `sculpt_mode.png`.
 #### What milestone 5 built
 
-([decision 0312](../decisions/0312-remesh-for-sculpting.md), pull request in the README's history.)
+([decision 0312](../decisions/0312-remesh-for-sculpting.md), pull request in the [history](../PROGRESS.md#history).)
 
 - **`mesh::remesh`:** the grid kept only near the surface (`sparse`: blocks of 8 × 8 × 8 points within a step of a triangle, worked out on every core from the triangles near each; `field::Rows`, every row's crossings sorted, telling the side of any other point; `Cube`, a block and the points past it, for the cells; corner-only touches filled from a list), surface nets, relaxing (neighbours packed) and laying back on the surface block by block and on every core (`nets`); distances kept within one step (was one and a half). The Remesh modifier uses it too, with its limit. `remesh_for_sculpting` (`sculpting`): `SculptRemeshOptions` (voxel size, Keep detail, Fix holes, smoothing), `projected_area`, `polygons_from` and `voxel_for` (the polygons a voxel size makes, worked out before it starts), `MAX_SCULPT_POLYGONS` 8 million and `HEAVY_POLYGONS` 3 million, `Progress` (how far, stop), labels carried per polygon, no UVs; `holes` (open edges by id then by position, each loop closed with a fan). `parallel::in_parallel_from` for work in bigger pieces.
 - **Scene:** `Command::RemeshForSculpting` (`command/sculpting.rs`: the edit layers removed, the new base, a fresh Sculpt layer at the bottom, the joined objects deleted as Join deletes them); `Scene::joined_shape` (Join's gathering and material merging, which Join now uses).
@@ -390,7 +390,7 @@ Each milestone is one pull request, with its own decision record, tests, manual 
 
 #### What milestone 6 built
 
-([decision 0313](../decisions/0313-sculpting-speed.md), pull request in the README's history.) Choices 65 to 68.
+([decision 0313](../decisions/0313-sculpting-speed.md), pull request in the [history](../PROGRESS.md#history).) Choices 65 to 68.
 
 - **`sculpt`:** `parts` (a dab's work in fixed blocks of 4096 on every core: `in_blocks`, `sum`, `each`, so results are the same on any number of cores). `LiveSculpt`: the points in reach found on every core (each polygon's corners, then each point once in the order found), the plane and facing added up in blocks, the points placed at once and the boxes refitted round the polygons the dab found (`FaceTree::refit_faces`; `refit_all` on every core when half the shape or more moved), each moved point's place before the stroke recorded (`first`): `finish` works the moves out on every core and keeps the places before and after with the new sculpt (`Sculpt::keeping`, never saved, not compared, counted in `memory_size` and `memory_apart`), `follow` uses them for undo and redo of a stroke made on the same shape (`kept_way_to`), `cancel` puts the points back from them. `speed_benchmark`.
 - **`mesh`:** `Mesh::set_positions` (each chunk copied once, on every core for many), point chunks of 1024 (were 4096: a dab copies less), `parallel::sort` and `sum_in_blocks`, `shading_reach` from a list of bits, `group_normals_each`, `moving_changes_hardness`. Remesh for sculpting: the triangles, open edges, area and the triangles' blocks on every core; a grid point skips a triangle whose ball is farther than the nearest found; material slots looked up only when the shape has them.

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **A front page you can take in at a glance** ([decision 0373](docs/decisions/0373-the-front-page.md)): the project's page on GitHub says what the app is, how to get it, where the manual is and what to do if you have a disability, with five pictures under it. What is done and what comes next has [a page of its own](docs/PROGRESS.md).
 - **Every control tells a screen reader what it is** ([decision 0369](docs/decisions/0369-every-control-says-what-it-is.md)), from the accessibility review:
   - **Its name, its number with the unit, and whether it is on, chosen or open.** Ninety-four fields had no name, among them every setting of the material boxes, and the brush's size, flow and hardness told no number.
   - **What is greyed out says why,** in the hint too. Many greyed-out buttons said nothing to anybody.
