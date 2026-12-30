@@ -45,6 +45,36 @@ pub struct Sprite {
     pub width: f32,
     /// Linear-space colour with alpha.
     pub color: [f32; 4],
+    /// How far its dark rim reaches past it all round, in pixels; 0 for
+    /// none.
+    pub rim: f32,
+}
+
+/// How a line or a dot over the model looks: the one shared *mark*
+/// ([decision 0372](../../../docs/decisions/0372-marks-seen-on-any-model.md)).
+/// Whatever else tells marks apart (a kind of line, say) belongs here.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Mark {
+    /// Width in pixels.
+    pub width: f32,
+    /// Linear-space colour with alpha.
+    pub color: [f32; 4],
+    /// How far its dark rim reaches past it, in pixels; 0 for none. How
+    /// dark rims are is the frame's ([`crate::Rims::light_left`]).
+    pub rim: f32,
+}
+
+impl Mark {
+    /// The sprite from `a` to `b` that looks like this.
+    fn sprite(&self, a: Vec3, b: Vec3) -> Sprite {
+        Sprite {
+            a: a.to_array(),
+            b: b.to_array(),
+            width: self.width,
+            color: self.color,
+            rim: self.rim,
+        }
+    }
 }
 
 impl Sprite {
@@ -56,7 +86,8 @@ impl Sprite {
             0 => Float32x3,
             1 => Float32x3,
             2 => Float32,
-            3 => Float32x4
+            3 => Float32x4,
+            4 => Float32
         ],
     };
 }
@@ -80,34 +111,35 @@ pub struct Overlay {
 impl Overlay {
     /// Adds a point at `at`, drawn as a dot `size` pixels across.
     pub fn point(&mut self, at: Vec3, size: f32, color: [f32; 4]) {
-        self.sprites.push(Sprite {
-            a: at.to_array(),
-            b: at.to_array(),
-            width: size,
-            color,
-        });
+        self.dot(at, &plain(size, color));
+    }
+
+    /// Adds a dot at `at` that looks like `mark`.
+    pub fn dot(&mut self, at: Vec3, mark: &Mark) {
+        self.sprites.push(mark.sprite(at, at));
+    }
+
+    /// Adds a line from `a` to `b` that looks like `mark`. A line with no
+    /// length is drawn as a dot.
+    pub fn stroke(&mut self, [a, b]: [Vec3; 2], mark: &Mark) {
+        self.sprites.push(mark.sprite(a, b));
+    }
+
+    /// The same, drawn over everything: never hidden behind a surface.
+    pub fn stroke_on_top(&mut self, [a, b]: [Vec3; 2], mark: &Mark) {
+        self.on_top.push(mark.sprite(a, b));
     }
 
     /// Adds a line from `a` to `b`, `width` pixels thick. A line with no
     /// length is drawn as a point.
     pub fn line(&mut self, a: Vec3, b: Vec3, width: f32, color: [f32; 4]) {
-        self.sprites.push(Sprite {
-            a: a.to_array(),
-            b: b.to_array(),
-            width,
-            color,
-        });
+        self.stroke([a, b], &plain(width, color));
     }
 
     /// Adds a line from `a` to `b`, `width` pixels thick, drawn over
     /// everything: never hidden behind a surface.
     pub fn line_on_top(&mut self, a: Vec3, b: Vec3, width: f32, color: [f32; 4]) {
-        self.on_top.push(Sprite {
-            a: a.to_array(),
-            b: b.to_array(),
-            width,
-            color,
-        });
+        self.stroke_on_top([a, b], &plain(width, color));
     }
 
     /// Adds a see-through triangle.
@@ -123,6 +155,15 @@ impl Overlay {
     /// Whether there is nothing to draw.
     pub fn is_empty(&self) -> bool {
         self.sprites.is_empty() && self.tints.is_empty() && self.on_top.is_empty()
+    }
+}
+
+/// A mark without a rim.
+fn plain(width: f32, color: [f32; 4]) -> Mark {
+    Mark {
+        width,
+        color,
+        rim: 0.0,
     }
 }
 
@@ -262,7 +303,17 @@ mod tests {
         assert_eq!(overlay.sprites[2].a, overlay.sprites[2].b);
         overlay.triangle([Vec3::ZERO, Vec3::X, Vec3::Y], [1.0; 4]);
         assert_eq!(overlay.tints.len(), 3);
-        assert_eq!(std::mem::size_of::<Sprite>(), 44);
+        assert_eq!(std::mem::size_of::<Sprite>(), 48);
         assert_eq!(Sprite::LAYOUT.attributes[3].offset, 28);
+        assert_eq!(Sprite::LAYOUT.attributes[4].offset, 44);
+        // Only what is asked for has a rim.
+        assert!(overlay.sprites.iter().all(|s| s.rim == 0.0));
+        let mark = Mark {
+            width: 2.0,
+            color: [1.0; 4],
+            rim: 1.5,
+        };
+        overlay.stroke_on_top([Vec3::ZERO, Vec3::X], &mark);
+        assert_eq!((overlay.on_top[0].rim, overlay.on_top[0].width), (1.5, 2.0));
     }
 }

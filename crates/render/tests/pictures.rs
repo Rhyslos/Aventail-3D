@@ -8,6 +8,7 @@
 //! the pixels further off, since Mesa versions draw very slightly
 //! differently.
 //!
+//! - `PICTURES=marks` draws only the scenes with that in their name.
 //! - `BLESS_PICTURES=1` stores what is drawn as the new reference, on
 //!   purpose: look at every changed picture before committing it.
 //! - A picture that doesn't match is saved beside the target folder's
@@ -22,8 +23,8 @@
 
 use glam::{Mat4, Vec2, Vec3};
 use render::{
-    Chunking, FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, MeshDraw, MeshGeometry,
-    Overlay, PALETTE_SIZE, SurfaceDraw, ViewportRenderer, read_pixels,
+    Chunking, FrameLook, FrameParams, FrameSetup, FrameStats, GpuSupport, Mark, MeshDraw,
+    MeshGeometry, Overlay, PALETTE_SIZE, Rims, SurfaceDraw, ViewportRenderer, read_pixels,
 };
 use std::path::{Path, PathBuf};
 use tools::Camera;
@@ -235,6 +236,8 @@ struct Scene {
     edge_width: f32,
     /// The selection's outline: colour (linear) and width in pixels.
     selection: ([f32; 3], f32),
+    /// The dark rims round edges, dots and the outline.
+    rims: Rims,
     /// Painted textures under keys 1 to 3 (the second and third tinted),
     /// and the numbered checker image.
     textures: bool,
@@ -261,6 +264,7 @@ fn scene(objects: Vec<Object>) -> Scene {
         show_grid: true,
         edge_width: 1.0,
         selection: ([0.0; 3], 0.0),
+        rims: Rims::default(),
         textures: false,
         samples: 4,
     }
@@ -290,6 +294,79 @@ fn object(mesh: mesh::Mesh, draw: MeshDraw) -> Object {
         outline: false,
         mask: None,
         chunking: Chunking::STANDARD,
+    }
+}
+
+/// Marks with their dark rims (decision 0372) on a light, a mid-grey and a
+/// dark cube: edges and dots, a selected edge, seams that meet, a line over
+/// everything, a selected point; and a selected ball, as light as the wall
+/// behind it.
+fn marks() -> Scene {
+    let at = |x: f32| Mat4::from_translation(Vec3::new(x, 0.0, 0.0));
+    let shade = |v: f32, model: Mat4| MeshDraw {
+        edges: true,
+        edge_color: [0.9, 0.9, 0.9, 0.45],
+        points: Some(([0.85, 0.85, 0.85, 0.95], 6.0)),
+        palette: render::palette(&[[v; 3]]),
+        ..plain(model)
+    };
+    let mark = |width: f32, color: [f32; 4]| Mark {
+        width,
+        color,
+        rim: 1.5,
+    };
+    let red = [0.783, 0.171, 0.147, 1.0];
+    let mut overlay = Overlay::default();
+    for x in [-115.0, 0.0, 115.0] {
+        let corner = |a: f32, b: f32, c: f32| Vec3::new(x + a * 50.0, b * 50.0, c * 100.0);
+        let front = corner(-1.0, -1.0, 1.0);
+        let right = corner(1.0, -1.0, 1.0);
+        let seam = mark(2.0, [1.0, 0.36, 0.05, 0.95]);
+        overlay.stroke([right, corner(1.0, -1.0, 0.0)], &seam);
+        overlay.stroke([right, corner(1.0, 1.0, 1.0)], &seam);
+        overlay.stroke([front, right], &mark(4.5, red));
+        overlay.dot(front, &mark(11.0, red));
+        let middle = corner(0.0, 0.0, 0.3);
+        let helper = mark(1.5, [0.2, 0.75, 0.95, 0.95]);
+        overlay.stroke_on_top([middle, middle + Vec3::Z * 40.0], &helper);
+    }
+    let wall = Mat4::from_translation(Vec3::new(0.0, 90.0, 0.0))
+        * Mat4::from_scale(Vec3::new(5.0, 0.1, 3.0));
+    let ball_at =
+        Mat4::from_translation(Vec3::new(60.0, 10.0, 125.0)) * Mat4::from_scale(Vec3::splat(0.4));
+    let grey = render::palette(&[[0.7; 3]]);
+    Scene {
+        look: standard_look(),
+        camera: Camera::looking_at(Vec3::new(90.0, -330.0, 210.0), Vec3::new(5.0, 0.0, 60.0)),
+        overlay,
+        show_cavity: true,
+        selection: ([0.783, 0.171, 0.147], 2.0),
+        rims: Rims {
+            edges: 1.25,
+            dots: 1.25,
+            outline: 1.5,
+            light_left: 0.18,
+        },
+        ..scene(vec![
+            object(cube(), shade(1.0, at(-115.0))),
+            object(cube(), shade(0.5, at(0.0))),
+            object(cube(), shade(0.08, at(115.0))),
+            object(
+                cube(),
+                MeshDraw {
+                    palette: grey,
+                    ..plain(wall)
+                },
+            ),
+            object(
+                ball(),
+                MeshDraw {
+                    palette: grey,
+                    selected: true,
+                    ..plain(ball_at)
+                },
+            ),
+        ])
     }
 }
 
@@ -488,6 +565,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ..scene(vec![object(cube(), plain(Mat4::IDENTITY))])
         }
     }));
+    list.push(("marks", marks()));
     list.push((
         "painted",
         Scene {
@@ -1411,6 +1489,7 @@ fn draw_finished(
         show_grid: scene.show_grid,
         edge_width: scene.edge_width,
         selection_outline: scene.selection,
+        rims: scene.rims,
         cull,
         ..FrameSetup::new(params)
     };
@@ -1453,7 +1532,9 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         // Each point two triangles; the ball's 528 again behind them.
         "points" => (3, 6, 1705, 2),
         // The cube's 12 again behind the overlay.
-        "overlay" => (3, 8, 36, 2),
+        "overlay" => (3, 9, 36, 2),
+        // Every mark three times: its rim in two steps, and itself.
+        "marks" => (4, 36, 2_800, 3),
         "matcaps" => (2, 6, 1587, 2),
         // The outline shell's 12 triangles.
         "outlines" => (2, 6, 1_555, 2),
@@ -1477,7 +1558,7 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         // The cube and the ball twice (the second time behind the lines),
         // the cube's edges, dots and overlay, the axes, and one draw for
         // cavity and the selection's outline.
-        "smooth_lines" | "smooth_lines_off" => (4, 13, 2_165, 3),
+        "smooth_lines" | "smooth_lines_off" => (4, 14, 2_165, 3),
         "smooth_wireframe" => (2, 5, 2_131, 2),
         // Four slabs and two balls, with cavity.
         "soft_classic_off" => (3, 10, 1_108, 3),
@@ -1494,6 +1575,12 @@ fn budget(name: &str) -> Option<(u32, u32, u64, u32)> {
         "glow_realistic" | "glow_godot" => (13, 17, 2_093, 12),
         _ => return None,
     })
+}
+
+/// Whether the scenes asked for (`PICTURES`, a part of a name; all without)
+/// have `name` among them.
+fn wanted(name: &str) -> bool {
+    std::env::var("PICTURES").map_or(true, |part| name.contains(&part))
 }
 
 /// Whether `stats` keep to `name`'s budget.
@@ -1579,6 +1666,9 @@ fn every_scene_looks_as_its_reference_picture() {
     let mut names = Vec::new();
     for (name, scene) in scenes() {
         names.push(name);
+        if !wanted(name) {
+            continue;
+        }
         let (got, stats) = draw(&gpu, &scene);
         if let Err(why) = within_budget(name, &stats) {
             failures.push(why);
@@ -1655,6 +1745,9 @@ fn leaving_out_what_is_out_of_view_changes_no_pixel() {
     let mut left_out = Vec::new();
     let mut simplified = Vec::new();
     for (name, scene) in scenes() {
+        if !wanted(name) {
+            continue;
+        }
         let (kept, stats) = draw(&gpu, &scene);
         let (all, everything) = draw_as(&gpu, &scene, false, false);
         assert!(kept == all, "{name}: leaving out changed the picture");
@@ -1694,6 +1787,9 @@ fn leaving_out_what_is_out_of_view_changes_no_pixel() {
         if stats.culled_triangles > 0 {
             left_out.push(name);
         }
+    }
+    if std::env::var_os("PICTURES").is_some() {
+        return;
     }
     // The scenes made for it do leave something out; the others have
     // everything in view.

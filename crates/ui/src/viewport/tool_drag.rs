@@ -14,6 +14,7 @@
 
 use super::View;
 use crate::components::ViewPointer;
+use crate::marks::Marks;
 use crate::theme;
 use egui::{FontId, PointerButton, Pos2, Rect, Response, Ui, vec2};
 use glam::Vec2;
@@ -173,17 +174,18 @@ impl View {
         let painter = ui.painter_at(rect);
         let accent = theme::accent(ui.ctx()).colors();
         let line = egui::Stroke::new(2.0, accent.light);
+        let mut marks = Marks::new(ui.ctx());
         let shown: Vec<Option<Pos2>> = path.points.iter().map(|p| screen(*p)).collect();
         for pair in shown.windows(2) {
             if let [Some(a), Some(b)] = pair {
-                painter.line_segment([*a, *b], line);
+                marks.line(vec![*a, *b], line);
             }
         }
         let faint = egui::Stroke::new(1.0, accent.light.gamma_multiply(0.6));
         for [a, b] in &path.handles {
             if let (Some(a), Some(b)) = (screen(*a), screen(*b)) {
-                painter.line_segment([a, b], faint);
-                painter.circle_filled(b, 2.5, accent.light);
+                marks.line(vec![a, b], faint);
+                marks.dot(b, 2.5, accent.light, egui::Stroke::new(0.0, accent.light));
             }
         }
         let dots: Vec<Pos2> = match &path.dots {
@@ -191,28 +193,22 @@ impl View {
             None => shown.iter().flatten().copied().collect(),
         };
         for p in dots {
-            painter.circle(
-                p,
-                4.0,
-                accent.fill,
-                egui::Stroke::new(1.5, theme::TEXT_STRONG),
-            );
+            let edge = egui::Stroke::new(1.5, theme::TEXT_STRONG);
+            marks.dot(p, 4.0, accent.fill, edge);
         }
         let preview: Vec<Pos2> = path.preview.iter().filter_map(|p| screen(*p)).collect();
         if preview.len() > 1 {
-            painter.add(egui::Shape::line(preview, faint));
+            marks.line(preview, faint);
         }
         if let Some(at) = path.cursor.and_then(screen) {
             if path.preview.is_empty()
                 && let Some(Some(last)) = shown.last()
             {
-                painter.line_segment(
-                    [*last, at],
-                    egui::Stroke::new(1.0, accent.light.gamma_multiply(0.6)),
-                );
+                marks.line(vec![*last, at], faint);
             }
-            painter.circle_stroke(at, 4.0, egui::Stroke::new(1.5, accent.light));
+            marks.circle(at, 4.0, egui::Stroke::new(1.5, accent.light));
         }
+        marks.paint(&painter);
     }
 
     /// Writes `label` (the tool and its amount) beside the mouse while a
@@ -224,12 +220,13 @@ impl View {
         let Some(at) = ui.input(|i| i.pointer.latest_pos()) else {
             return;
         };
-        let painter = ui.painter_at(rect);
-        let font = FontId::proportional(13.0);
-        let galley = painter.layout_no_wrap(label.to_string(), font, theme::TEXT_STRONG);
-        let place = at + vec2(16.0, 12.0);
-        let back = Rect::from_min_size(place, galley.size()).expand2(vec2(6.0, 3.0));
-        painter.rect_filled(back, 4.0, theme::PANEL.gamma_multiply(0.92));
-        painter.galley(place, galley, theme::TEXT_STRONG);
+        crate::marks::words(
+            &ui.painter_at(rect),
+            at + vec2(16.0, 12.0),
+            egui::Align2::LEFT_TOP,
+            label,
+            FontId::proportional(13.0),
+            theme::TEXT_STRONG,
+        );
     }
 }

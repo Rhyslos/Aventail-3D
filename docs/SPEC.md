@@ -55,12 +55,14 @@ Keys are written as on Windows and Linux; on a Mac, Ctrl is Cmd. Menu paths use 
 - **Select connected:** Alt + A (over the UV Editor, or in the UV mode: whole UV pieces).
 - **Select menu:** Select flipped, Select same facing, Select hard edges, Select by material, Select seams (UV menu).
 - **Select only visible:** on as standard (left palette, Settings).
-- **The selection is drawn last, thickest, in the accent colour;** **Edit → Settings → Colours and sizes → High contrast** makes it bigger with a dark rim.
+- **The selection is drawn last, thickest, in the accent colour;** **Edit → Settings → Colours and sizes → High contrast** makes it bigger.
+- **Every mark over a model or a texture has a thin dark rim** (decision 0372): 3 to 1 against any colour behind it, itself or by its rim. High contrast makes rims twice as wide. Selected polygons have a tint and a border (up to 20,000 of them). Words over a picture lie on a plate.
 
 ## Moving, rotating and scaling
 
 - **Gizmos:** W move, R rotate, S scale, T all three; Q back to selecting ([transforming](manual/transforming.md)).
 - **While dragging:** Shift ten times finer, Ctrl snaps (or not), Esc or right click cancels.
+- **Letters on axes** (decision 0372): X, Y, Z at the ends of the gizmo's arrows and boxes and on its rings, and where the scene's axis lines leave the view; U and V in the UV Editor.
 - **Axis locks** Shift + X / Y / Z; **L** world or object axes.
 - **Snapping:** to points, edges, polygons and grid lines (or the project's kit grid), with turn and scale steps (palette button, Settings).
 - **Slide:** Alt + drag the Move gizmo slides points along their edges.

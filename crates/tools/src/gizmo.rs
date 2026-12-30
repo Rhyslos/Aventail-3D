@@ -46,6 +46,9 @@ const SCALE_ALL_TOOLS: f32 = 0.55;
 /// Half the size of a scale box and the centre, in screen points.
 const BOX: f32 = 5.0;
 const CENTRE: f32 = 7.0;
+/// How far past an arrow's tip or a scale box its letter is, in screen
+/// points.
+const LETTER: f32 = 14.0;
 /// How many segments a ring is drawn with.
 const RING_SEGMENTS: usize = 64;
 
@@ -291,6 +294,44 @@ impl Gizmo {
             ));
         }
         out
+    }
+
+    /// Where the axes' letters go: each axis's number, the handle whose
+    /// colour it takes, and its place on screen. Just past an arrow's tip
+    /// or a scale box, so nothing is covered; with only the rings, on each
+    /// axis's own ring, half way between the two it crosses there, which
+    /// moves evenly as the view turns.
+    pub fn letters(
+        &self,
+        camera: &Camera,
+        size: Vec2,
+        locked: [bool; 3],
+    ) -> Vec<(usize, Handle, Vec2)> {
+        let Some(centre) = camera.project(self.origin, size) else {
+            return Vec::new();
+        };
+        let length = self.length(camera, size);
+        let place = |i: usize, axis: Vec3| {
+            if self.tool == GizmoTool::Rotate {
+                let (u, v) = (self.axes[(i + 1) % 3], self.axes[(i + 2) % 3]);
+                let way = (u + v).normalize_or_zero();
+                let at = camera.project(self.origin + way * length * RING, size)?;
+                return Some((i, Handle::Ring(i), at));
+            }
+            let (handle, reach) = if self.tool == GizmoTool::Scale {
+                (Handle::ScaleAxis(i), SCALE_END)
+            } else {
+                (Handle::Axis(i), 1.0)
+            };
+            let end = camera.project(self.origin + axis * length * reach, size)?;
+            let tip = camera.project(self.origin + axis * length, size)?;
+            let seen = tip.distance(centre) > GIZMO_SIZE * 0.15;
+            seen.then(|| (i, handle, end + (end - centre).normalize_or_zero() * LETTER))
+        };
+        let axes = self.axes.into_iter().enumerate();
+        axes.filter(|(i, _)| !locked[*i])
+            .filter_map(|(i, axis)| place(i, axis))
+            .collect()
     }
 
     /// The handle under the mouse, if any: the nearest within

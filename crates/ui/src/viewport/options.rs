@@ -792,7 +792,7 @@ pub struct ViewOptions {
     /// orbiting) turns a perspective view orthographic, until it is
     /// orbited away (off as standard; decision 0084).
     pub flat_from_dice: bool,
-    /// Whether the selection is drawn larger, with a dark rim, in the
+    /// Whether the selection is drawn larger still, and rims wider, in the
     /// viewport and the UV Editor (Settings → Interface → High contrast;
     /// off as standard; decision 0126).
     pub high_contrast: bool,

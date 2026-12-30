@@ -89,7 +89,7 @@ pub struct ViewportView {
     /// view's smaller image. Lines and points are this many pixels per
     /// point wide, so they look the same on any screen.
     pub pixels_per_point: f32,
-    /// Whether the selection is drawn larger with a dark rim (Settings →
+    /// Whether the selection is drawn larger still, rims wider (Settings →
     /// Interface → High contrast; decision 0126).
     pub high_contrast: bool,
     /// How smooth edges are drawn (Settings → Viewport → Smoothing,

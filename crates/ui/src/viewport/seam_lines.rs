@@ -4,8 +4,9 @@
 //! sides face away from the camera is left out, so the back of the model
 //! doesn't clutter the front.
 
+use crate::marks::Marks;
 use crate::theme;
-use egui::{Color32, Rect, Stroke, Ui, pos2};
+use egui::{Color32, Rect, Stroke, Ui};
 use glam::{Vec2, Vec3};
 use std::sync::Arc;
 use tools::Camera;
@@ -58,6 +59,7 @@ pub(crate) fn paint(ui: &Ui, rect: Rect, camera: &Camera, lines: &SeamLines) {
     let painter = ui.painter_at(rect);
     let size = Vec2::new(rect.width(), rect.height());
     let accent = theme::accent(ui.ctx()).colors().fill;
+    let mut marks = Marks::new(ui.ctx());
     let order = [SeamLook::Faint, SeamLook::Marked, SeamLook::Hovered];
     for look in order {
         let (width, colour) = match look {
@@ -79,15 +81,10 @@ pub(crate) fn paint(ui: &Ui, rect: Rect, camera: &Camera, lines: &SeamLines) {
                 rect.min + egui::vec2(a.x, a.y),
                 rect.min + egui::vec2(b.x, b.y),
             );
-            if look != SeamLook::Faint {
-                painter.line_segment(
-                    [a + egui::vec2(0.0, 1.0), b + egui::vec2(0.0, 1.0)],
-                    Stroke::new(width + 1.0, Color32::from_black_alpha(140)),
-                );
-            }
-            painter.line_segment([pos2(a.x, a.y), pos2(b.x, b.y)], Stroke::new(width, colour));
+            marks.line(vec![a, b], Stroke::new(width, colour));
         }
     }
+    marks.paint(&painter);
 }
 
 #[cfg(test)]

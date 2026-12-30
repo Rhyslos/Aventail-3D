@@ -6,9 +6,10 @@
 //! lines always light together, so you see which pieces meet there.
 
 use super::UvEditor;
+use crate::marks::Marks;
 use crate::theme;
 use crate::viewport::SeamLook;
-use egui::{Color32, Painter, Rect, Stroke, vec2};
+use egui::{Color32, Painter, Rect, Stroke};
 use glam::Vec2;
 use std::sync::Arc;
 
@@ -51,6 +52,7 @@ impl UvEditor {
             return;
         };
         let accent = theme::accent(painter.ctx()).colors().fill;
+        let mut marks = Marks::new(painter.ctx());
         for look in [SeamLook::Faint, SeamLook::Marked, SeamLook::Hovered] {
             let (width, colour) = match look {
                 SeamLook::Faint => (1.0, Color32::from_white_alpha(70)),
@@ -65,14 +67,9 @@ impl UvEditor {
                 if !rect.expand(width).intersects(Rect::from_two_pos(a, b)) {
                     continue;
                 }
-                if look != SeamLook::Faint {
-                    painter.line_segment(
-                        [a + vec2(0.0, 1.0), b + vec2(0.0, 1.0)],
-                        Stroke::new(width + 1.0, Color32::from_black_alpha(140)),
-                    );
-                }
-                painter.line_segment([a, b], Stroke::new(width, colour));
+                marks.line(vec![a, b], Stroke::new(width, colour));
             }
         }
+        marks.paint(painter);
     }
 }

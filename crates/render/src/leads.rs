@@ -40,6 +40,8 @@ pub(crate) struct Placed {
     low: Vec3,
     high: Vec3,
     selected: bool,
+    /// How many levels above its own its polygons take up (`layers`).
+    layers: u8,
 }
 
 impl Placed {
@@ -58,7 +60,20 @@ impl Placed {
             low: low - near,
             high: high + near,
             selected,
+            layers: 0,
         })
+    }
+
+    /// The same, some of its polygons drawn up to `layers` levels nearer
+    /// than the rest (`crate::layers`).
+    pub(crate) fn with_layers(self, layers: u8) -> Self {
+        Self { layers, ..self }
+    }
+
+    /// The levels it takes up when it is at `level`, a bit for each.
+    fn takes(&self, level: u8) -> u16 {
+        let bits = (1u32 << (self.layers + 1)) - 1;
+        (bits << level) as u16
     }
 
     fn touches(&self, other: &Self) -> bool {
@@ -99,10 +114,11 @@ fn touching(
     }
 }
 
-/// The lowest level from `least` not in `taken` (a bit for each).
-fn free(taken: u16, least: u8, most: u8) -> u8 {
+/// The lowest level from `least` where `here` takes up none of `taken` (a
+/// bit for each).
+fn free(here: &Placed, taken: u16, least: u8, most: u8) -> u8 {
     (least..most)
-        .find(|level| taken & (1 << level) == 0)
+        .find(|level| taken & here.takes(*level) == 0)
         .unwrap_or(most)
 }
 
@@ -124,11 +140,11 @@ pub(crate) fn levels(placed: &[Option<Placed>]) -> Vec<u8> {
     touching(
         &rest,
         |_, before| {
-            taken.set(taken.get() | 1 << found.borrow()[before.0]);
-            taken.get() != all
+            taken.set(taken.get() | before.1.takes(found.borrow()[before.0]));
+            taken.get() & all != all
         },
         |here| {
-            found.borrow_mut()[here.0] = free(taken.take(), 0, LEVELS - 1);
+            found.borrow_mut()[here.0] = free(&here.1, taken.take(), 0, LEVELS - 1);
         },
     );
     if selected.is_empty() {
@@ -140,11 +156,11 @@ pub(crate) fn levels(placed: &[Option<Placed>]) -> Vec<u8> {
         &order,
         |here, before| {
             let (above, below) = match (here.1.selected, before.1.selected) {
-                (true, false) => (here.0, before.0),
-                (false, true) => (before.0, here.0),
+                (true, false) => (here.0, before),
+                (false, true) => (before.0, here),
                 _ => return true,
             };
-            least[above] = least[above].max(levels[below] + 1);
+            least[above] = least[above].max(levels[below.0] + below.1.layers + 1);
             true
         },
         |_| {},
@@ -153,11 +169,11 @@ pub(crate) fn levels(placed: &[Option<Placed>]) -> Vec<u8> {
     touching(
         &selected,
         |_, before| {
-            taken.set(taken.get() | 1 << found.borrow()[before.0]);
+            taken.set(taken.get() | before.1.takes(found.borrow()[before.0]));
             true
         },
         |here| {
-            found.borrow_mut()[here.0] = free(taken.take(), least[here.0], HIGHEST);
+            found.borrow_mut()[here.0] = free(&here.1, taken.take(), least[here.0], HIGHEST);
         },
     );
     levels
@@ -202,6 +218,30 @@ mod tests {
         // Both selected: still never the same.
         let both = levels(&[at(0.0, true), at(50.0, true)]);
         assert_ne!(both[0], both[1]);
+    }
+
+    #[test]
+    fn a_shape_with_layers_keeps_all_its_levels_to_itself() {
+        let layered = |x: f32, selected: bool, layers: u8| {
+            at(x, selected).map(|placed| placed.with_layers(layers))
+        };
+        for chosen in [[false; 3], [true, false, false], [false, true, true]] {
+            let layers = [2, 1, 3];
+            let placed: Vec<_> = (0..3)
+                .map(|i| layered(i as f32 * 20.0, chosen[i], layers[i]))
+                .collect();
+            let found = levels(&placed);
+            for i in 0..3 {
+                for j in 0..i {
+                    let (a, b) = (found[i], found[j]);
+                    let apart = a > b + layers[j] || b > a + layers[i];
+                    assert!(apart, "{found:?}, {chosen:?}");
+                    if chosen[i] != chosen[j] {
+                        assert_eq!(a > b, chosen[i], "{found:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
