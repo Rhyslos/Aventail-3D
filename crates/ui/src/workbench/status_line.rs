@@ -2,7 +2,11 @@
 //! the latest note (or how to move the view) on the right. When both don't
 //! fit, each is cut short with "…" and shows in full when the mouse rests
 //! on it, so a long note never runs over the text beside it.
+//!
+//! Both are told to screen readers as they change ([`crate::announcing`]):
+//! the note as it stands, what is selected in fewer words.
 
+use crate::announcing::{self, News};
 use crate::text::tr;
 use egui::{Label, RichText, TextStyle, Ui, WidgetText};
 
@@ -38,14 +42,63 @@ pub(super) fn shares(full: f32, left: f32, note: f32) -> (f32, f32) {
     ((room - note_room).max(0.0), note_room)
 }
 
+/// What the note and the scene were, to tell a new note from an old one,
+/// and an answer from other news.
+#[derive(Debug, Clone, Default)]
+pub(super) struct NoteSeen {
+    /// Where the note's words are kept: they are elsewhere when the same
+    /// ones are said again.
+    place: Option<usize>,
+    /// When that last changed.
+    changed: f64,
+    /// When a key or a mouse button was last used, and how the scene was
+    /// before.
+    asked: f64,
+    scene_before: u64,
+    /// How the scene was last frame.
+    scene: u64,
+}
+
+impl NoteSeen {
+    /// The news in `note` at `now`: whether the same words are said anew, and
+    /// whether they come at once, as the answer to a key or a click (`used`
+    /// this frame) that changed nothing in the `scene`: "Nothing selected."
+    pub(super) fn look(
+        &mut self,
+        note: Option<&str>,
+        scene: u64,
+        used: bool,
+        now: f64,
+    ) -> (bool, bool) {
+        if used {
+            self.asked = now;
+            self.scene_before = self.scene;
+        }
+        self.scene = scene;
+        let place = note.map(|n| n.as_ptr() as usize);
+        // (A note set anew every frame of something isn't said anew.)
+        let new = place != self.place;
+        let again = new && note.is_some() && now - self.changed > announcing::ANSWERS_WITHIN;
+        if new {
+            self.place = place;
+            self.changed = now;
+        }
+        let answers = now - self.asked <= announcing::ANSWERS_WITHIN;
+        (again, answers && scene == self.scene_before)
+    }
+}
+
 /// Draws `left` on the left of the bar and `note` on its right (with a
 /// turning wheel before it when `busy`), each cut short if need be, and at
 /// the far right the button `back`, if there is something to bring back.
-/// Whether that was pressed.
+/// `reader` is what screen readers are told instead of the left text, what
+/// more there is to it, and the news in the note. Whether the button was
+/// pressed.
 pub(super) fn two_sides(
     ui: &mut Ui,
     left: String,
     note: String,
+    (short, about, news): (&str, &str, News<'_>),
     busy: bool,
     back: Option<&str>,
 ) -> bool {
@@ -65,7 +118,17 @@ pub(super) fn two_sides(
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.set_max_width(left_room);
-            ui.add(Label::new(left).truncate());
+            let left = ui.add(Label::new(left).truncate());
+            ui.ctx().accesskit_node_builder(left.id, |node| {
+                node.set_value(short);
+                node.set_description(about);
+            });
+            let news = News {
+                words: short,
+                at_once: false,
+                again: false,
+            };
+            announcing::tell(ui, left.id, "selected", news);
         },
     );
     let mut pressed = false;
@@ -85,7 +148,8 @@ pub(super) fn two_sides(
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
                 ui.set_max_width(note_room);
-                ui.add(Label::new(note).truncate());
+                let note = ui.add(Label::new(note).truncate());
+                announcing::tell(ui, note.id, "note", news);
             },
         );
         // A turning wheel while a save or export is done on another
@@ -121,6 +185,37 @@ mod tests {
         let (left, note) = shares(1000.0, 1500.0, 100.0);
         assert_eq!(note, 100.0);
         assert!((left - (1000.0 - GAP - 100.0)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn an_answer_that_changed_nothing_comes_at_once_and_again() {
+        let mut seen = NoteSeen::default();
+        let words = "Nothing selected.".to_string();
+        assert_eq!(seen.look(None, 1, false, 1.0), (false, false));
+        // A key was pressed, and nothing came of it.
+        assert_eq!(seen.look(Some(&words), 1, true, 2.0), (true, true));
+        assert_eq!(seen.look(Some(&words), 1, false, 2.1), (false, true));
+        assert_eq!(seen.look(Some(&words), 1, false, 9.0), (false, false));
+        // The same again.
+        let anew = words.clone();
+        assert_eq!(seen.look(Some(&anew), 1, true, 10.0), (true, true));
+        // A key that did something: no hurry.
+        let done = "Undone: Move.".to_string();
+        assert_eq!(seen.look(Some(&done), 2, true, 12.0), (true, false));
+    }
+
+    #[test]
+    fn a_note_set_every_frame_is_one_note() {
+        let mut seen = NoteSeen::default();
+        let mut again = 0;
+        for i in 0..100 {
+            let words = "Drawing a box.".to_string();
+            let (anew, _) = seen.look(Some(&words), 1, false, 1.0 + f64::from(i) * 0.016);
+            again += usize::from(anew);
+            // Kept until the next has its place.
+            std::mem::forget(words);
+        }
+        assert_eq!(again, 1);
     }
 
     #[test]

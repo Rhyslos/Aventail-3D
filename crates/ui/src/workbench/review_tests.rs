@@ -223,7 +223,7 @@ fn a_long_status_note_is_cut_short_beside_the_left_text() {
                 marked edges, with the shape's look kept as marks.";
     harness.state_mut().workbench.note = Some(long.repeat(2));
     harness.run();
-    let left = harness.get_by_label_contains("Model mode:").rect();
+    let left = harness.get_by_label_contains("Model mode.").rect();
     let right = harness
         .get_by_label_contains("Game bevel: the shape")
         .rect();

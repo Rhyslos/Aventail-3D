@@ -6,6 +6,7 @@
 //! which phase brings them, so the layout is complete from the start.
 
 use crate::commands::CommandId;
+use crate::focus::WithKeys;
 use crate::icons::{self, Icon};
 use crate::selecting::SelectTool;
 use crate::text::tr;
@@ -455,7 +456,7 @@ fn select_tool_menu(ui: &mut Ui, current: SelectTool, in_use: bool) -> Option<Se
     let mut picked = None;
     // A menu like the app's others (the viewport's Shaded menu, say):
     // the tool in use highlighted, not a typed-in tick.
-    egui::Popup::menu(&response).gap(4.0).show(|ui| {
+    egui::Popup::menu(&response).gap(4.0).show_with_keys(|ui| {
         for tool in SelectTool::ALL {
             let button = egui::Button::selectable(in_use && tool == current, tool.name());
             if ui.add(button).on_hover_text(tool.description()).clicked() {
@@ -768,7 +769,7 @@ fn symmetry_menu(
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .gap(4.0)
         .width(260.0)
-        .show(|ui| symmetry_settings(ui, symmetry, on, units))
+        .show_with_keys(|ui| symmetry_settings(ui, symmetry, on, units))
         .map_or(SymmetryClick::Nothing, |shown| shown.inner)
 }
 

@@ -324,9 +324,12 @@ fn the_paint_tabs_scroll_bar_stays_inside_the_panel() {
 
 /// Scrolls `label` into view and checks it then lies inside `panel`.
 fn reachable(harness: &mut H, label: &str, panel: Panel) {
-    harness.get_by_label(label).scroll_to_me();
+    // (A slider and its number have the same name.)
+    let first = |h: &H| h.query_all_by_label(label).next().map(|n| n.rect());
+    let row = harness.query_all_by_label(label).next();
+    row.unwrap_or_else(|| panic!("no {label}")).scroll_to_me();
     harness.run();
-    let rect = harness.get_by_label(label).rect();
+    let rect = first(harness).expect("still there");
     let body = body(harness, panel);
     assert!(
         body.expand(0.5).contains_rect(rect),

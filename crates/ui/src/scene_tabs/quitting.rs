@@ -5,7 +5,6 @@
 
 use super::{Quitting, SceneTabs};
 use crate::text::tr;
-use egui::{Key, Modifiers};
 
 /// The quitting window's title.
 pub(crate) const QUIT_TITLE: &str = crate::text!("Save changes before closing?");
@@ -74,12 +73,7 @@ impl SceneTabs {
                     }
                 });
             });
-        let (enter, escape) = ctx.input_mut(|i| {
-            (
-                i.consume_key(Modifiers::NONE, Key::Enter),
-                i.consume_key(Modifiers::NONE, Key::Escape),
-            )
-        });
+        let (enter, escape) = crate::dialog::enter_or_escape(ctx);
         if enter {
             answer = Some(Answer::GoThrough);
         } else if escape {

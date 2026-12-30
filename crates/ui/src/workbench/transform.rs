@@ -229,6 +229,7 @@ impl Workbench {
         let on = mirror.is_some();
         if let Err(why) = self.document.execute(Command::SetMirror { ids, mirror }) {
             self.note = Some(crate::trf!("Couldn't change the mirror: {}.", why));
+            self.note_is_a_mistake();
             return;
         }
         self.note = Some(if on {
@@ -277,7 +278,10 @@ impl Workbench {
                     }
                 ));
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't apply the mirror: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't apply the mirror: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -307,13 +311,14 @@ impl Workbench {
             Some(MIRROR_SETTINGS_KEY),
         ) {
             self.note = Some(crate::trf!("Couldn't change the mirror: {}.", why));
+            self.note_is_a_mistake();
         }
     }
 
     /// `W`, `R`, `S`, `T` pick a tool; Shift+`X`, `Y`, `Z` lock axes; `L`
     /// switches world and object axes. Not while typing.
     pub(super) fn transform_keys(&mut self, ui: &Ui) {
-        if ui.ctx().memory(|m| m.focused().is_some()) || self.renaming() {
+        if crate::focus::in_use(ui.ctx()) || self.renaming() {
             return;
         }
         for (key, tool) in TOOL_KEYS {
@@ -644,6 +649,7 @@ impl Workbench {
                 && let Err(why) = coordinates_change(&active, edit, &mut self.document)
             {
                 self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
             }
         }
         if done.active.is_none() {

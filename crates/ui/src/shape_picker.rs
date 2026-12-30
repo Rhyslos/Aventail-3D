@@ -12,6 +12,7 @@
 //! curves are a different kind of thing (lines, which become solids
 //! through a sweep or a lathe), used less often.
 
+use crate::focus::{self, Kind};
 use crate::icons;
 use crate::icons::Icon;
 use crate::objects::shape_icon;
@@ -262,12 +263,16 @@ impl ShapePicker {
             .fixed_pos(open.at)
             .constrain(true)
             .show(ctx, |ui| {
+                focus::keep(ui, Kind::List);
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_min_width(170.0);
-                    ui.label(egui::RichText::new(open.list.title()).strong());
+                    let heading = ui.label(egui::RichText::new(open.list.title()).strong());
                     ui.add_space(2.0);
                     let accent = theme::accent(ui.ctx()).colors();
-                    for (index, kind) in open.list.kinds().into_iter().enumerate() {
+                    let kinds = open.list.kinds();
+                    let count = kinds.len();
+                    focus::tell_count(ui, "shapes", &crate::trf!("{} shapes", count));
+                    for (index, kind) in kinds.into_iter().enumerate() {
                         let (rect, response) = ui
                             .allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
                         response.widget_info(|| {
@@ -279,6 +284,8 @@ impl ShapePicker {
                             )
                         });
                         let lit = index == open.highlight;
+                        focus::tell_row(&response, index, count, lit, None);
+                        focus::tell_about(&response, kind.description());
                         if lit {
                             ui.painter().rect_filled(rect, 4.0, accent.fill);
                         } else if response.hovered() {
@@ -309,6 +316,7 @@ impl ShapePicker {
                             .small()
                             .color(theme::TEXT_WEAK),
                     );
+                    focus::tell_list(ui, open.list.title(), Some(&heading));
                 });
             });
         let moved = ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO);

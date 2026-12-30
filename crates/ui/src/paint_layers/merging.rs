@@ -4,7 +4,7 @@
 
 use super::more_menu::LayerOp;
 use super::{Change, PaintLayersPanel};
-use crate::dialog::{Dialog, help, main_button, plain_button};
+use crate::dialog::{Dialog, help, main_button, safe_button};
 use crate::text::tr;
 use egui::{Key, Modifiers};
 use paint::{LayerPath, MergeChange, TextureSet};
@@ -98,7 +98,7 @@ impl PaintLayersPanel {
                     if main_button(ui, tr(MERGE_ANYWAY)).clicked() {
                         answer = Some(true);
                     }
-                    if plain_button(ui, tr(MERGE_CANCEL)).clicked() {
+                    if safe_button(ui, tr(MERGE_CANCEL)).clicked() {
                         answer = Some(false);
                     }
                 });

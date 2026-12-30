@@ -68,8 +68,8 @@ fn picking_an_edge_roughens_every_linked_copy_on_the_canvas() {
     assert!(outlines[0][0].knots().len() > smooth_points * 4);
     assert!(outlines[1][0].knots().len() > smooth_points * 4);
     // Its sliders and the seed's ↻ show; ↻ rolls new teeth.
-    assert!(harness.query_by_label("Amount").is_some());
-    assert!(harness.query_by_label("Tooth size").is_some());
+    assert!(harness.query_all_by_label("Amount").next().is_some());
+    assert!(harness.query_all_by_label("Tooth size").next().is_some());
     let seed = d.pieces()[0].edge.seed;
     harness.get_by_label("↻").click();
     harness.run();
@@ -147,9 +147,9 @@ fn a_chosen_line_shows_its_vein_and_the_box_grooves_along_it() {
     set(&mut harness, d);
     harness.get_by_label_contains("Midrib").click();
     harness.run();
-    assert!(harness.query_by_label("Vein").is_some());
-    assert!(harness.query_by_label("Depth").is_some());
-    assert!(harness.query_by_label("Shade").is_some());
+    assert!(harness.query_all_by_label("Vein").next().is_some());
+    assert!(harness.query_all_by_label("Depth").next().is_some());
+    assert!(harness.query_all_by_label("Shade").next().is_some());
     assert!(
         harness.query_by_label("Serrated").is_none(),
         "lines have no edge"

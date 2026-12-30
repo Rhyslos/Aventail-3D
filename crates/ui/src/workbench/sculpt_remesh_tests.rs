@@ -15,7 +15,7 @@ use scene::{Command, ObjectId, ObjectKind, PrimitiveKind};
 
 /// Sets the voxel size, showing its grid for a frame (`step`), then
 /// takes the grid away, so the window settles.
-fn voxel(harness: &mut H, size: f32) {
+pub(super) fn voxel(harness: &mut H, size: f32) {
     harness
         .state_mut()
         .workbench
@@ -34,7 +34,7 @@ fn voxel(harness: &mut H, size: f32) {
 }
 
 /// Presses Ctrl + R (a frame, so a remesh starts), without waiting.
-fn press_ctrl_r(harness: &mut H) {
+pub(super) fn press_ctrl_r(harness: &mut H) {
     for pressed in [true, false] {
         harness.event(egui::Event::Key {
             key: egui::Key::R,

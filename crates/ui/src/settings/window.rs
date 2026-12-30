@@ -116,7 +116,6 @@ enum Goto {
     Side,
     Row(&'static str),
     FirstRow,
-    Done,
 }
 
 /// A number being changed, by the mouse or the arrow keys, while the view
@@ -151,9 +150,6 @@ pub(crate) struct SettingsWindow {
     /// Whether the keyboard, not the mouse, was used last.
     by_keyboard: bool,
     goto: Option<Goto>,
-    /// `Tab` was just pressed: for how many frames more to look where it
-    /// went, and whether it was with `Shift`.
-    tabbed: Option<(u8, bool)>,
     /// The setting gone to, and since when.
     lit: Option<(&'static str, Option<f64>)>,
     /// The setting being changed with a held button or typed: one step.
@@ -295,6 +291,8 @@ impl SettingsWindow {
                 self.by_keyboard = true;
             }
         });
+        // (`Tab` goes round in the window by itself.)
+        self.by_keyboard |= crate::focus::tabbed(ctx);
         // (It takes the keyboard as it opens: its first frame has no keys.)
         if !self.front || !self.was_open || popup {
             return;
@@ -436,7 +434,6 @@ impl SettingsWindow {
             shown.settings.set(&interface::SETTINGS_PAGE, self.page);
         }
         self.stops = std::mem::take(&mut shown.stops);
-        self.keep_the_keyboard(ctx, placed.layer);
         let asks = shown.asks;
         let leaves = |ask: &Ask| matches!(ask, Ask::Keys(_) | Ask::ScriptManager | Ask::Export);
         // Another window was clicked last: Esc and Enter as for any window.
@@ -449,34 +446,6 @@ impl SettingsWindow {
             self.close();
         }
         asks
-    }
-
-    /// `Tab` goes round in the window: from its last stop to its first,
-    /// not into the app behind it.
-    fn keep_the_keyboard(&mut self, ctx: &Context, layer: egui::LayerId) {
-        // (From the last stop egui gives the keyboard to the first of the
-        // frame after.)
-        let (tab, back) = ctx.input(|i| (i.key_pressed(Key::Tab), i.modifiers.shift));
-        if tab {
-            self.tabbed = Some((2, back));
-        }
-        let Some((frames, back)) = self.tabbed else {
-            return;
-        };
-        self.tabbed = (frames > 0).then(|| (frames - 1, back));
-        if !self.front || Popup::is_any_open(ctx) {
-            return;
-        }
-        let Some(focused) = ctx.memory(|m| m.focused()) else {
-            return;
-        };
-        let outside = ctx
-            .read_response(focused)
-            .is_some_and(|r| r.layer_id != layer);
-        if outside {
-            self.goto = Some(if back { Goto::Done } else { Goto::Field });
-            ctx.request_repaint();
-        }
     }
 
     /// Keeps a change just made to `row` as a step to undo: one for a whole

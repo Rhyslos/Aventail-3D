@@ -647,7 +647,10 @@ impl Workbench {
                 self.paint_layers.show_material(&material);
                 self.paint_layers.choose(&material, path.clone(), false);
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't mark the seams: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't mark the seams: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 

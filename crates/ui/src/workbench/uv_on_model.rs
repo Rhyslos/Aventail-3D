@@ -256,7 +256,10 @@ impl Workbench {
                             session.key,
                         ) {
                             Ok(()) => session.shown = Some(change),
-                            Err(why) => self.note = Some(crate::trf!("Couldn't do that: {}.", why)),
+                            Err(why) => {
+                                self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                                self.note_is_a_mistake();
+                            }
                         }
                     }
                     self.viewport.set_tool_label(Some(label.to_string()));

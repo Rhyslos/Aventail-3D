@@ -178,6 +178,7 @@ impl Workbench {
             .execute(scene::Command::SetHardness { ids, hardness })
         {
             self.note = Some(crate::trf!("Couldn't change the smoothing: {}.", why));
+            self.note_is_a_mistake();
         }
     }
 

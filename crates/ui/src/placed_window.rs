@@ -11,8 +11,8 @@
 
 use crate::theme;
 use egui::{
-    Context, CornerRadius, CursorIcon, Frame, Id, LayerId, Margin, Pos2, Rect, Sense, Stroke, Ui,
-    Vec2, pos2, vec2,
+    Context, CornerRadius, CursorIcon, Frame, Id, Margin, Pos2, Rect, Sense, Stroke, Ui, Vec2,
+    pos2, vec2,
 };
 
 /// How tall the title bar is, by which it is moved.
@@ -41,7 +41,6 @@ pub(crate) struct PlacedWindow {
 pub(crate) struct WasPlaced {
     /// Where it is now.
     pub(crate) rect: Rect,
-    pub(crate) layer: LayerId,
     /// Whether the person has just let go of it, somewhere new.
     pub(crate) let_go: bool,
 }
@@ -108,7 +107,7 @@ impl PlacedWindow {
             .multiply_with_opacity(self.opacity);
         let mut now = shown;
         let mut let_go = false;
-        let drawn = egui::Window::new(&self.title)
+        egui::Window::new(&self.title)
             .id(self.id)
             .title_bar(false)
             .collapsible(false)
@@ -117,6 +116,7 @@ impl PlacedWindow {
             .frame(frame)
             .fixed_pos(shown.min)
             .show(ctx, |ui| {
+                crate::focus::keep(ui, crate::focus::Kind::Own);
                 ui.set_opacity(self.opacity);
                 ui.set_min_size(shown.size());
                 ui.set_max_size(shown.size());
@@ -152,10 +152,8 @@ impl PlacedWindow {
             *place = Some(now);
             ctx.request_repaint();
         }
-        let layer = drawn.map_or(LayerId::background(), |d| d.response.layer_id);
         WasPlaced {
             rect: shown,
-            layer,
             let_go,
         }
     }

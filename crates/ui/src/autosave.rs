@@ -8,7 +8,6 @@
 //! to do with it.
 
 use crate::text::tr;
-use egui::{Key, Modifiers};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -335,13 +334,14 @@ impl RecoveryQuestion {
                     }
                 });
             });
-        if answer.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
+        let (enter, escape) = crate::dialog::enter_or_escape(ctx);
+        if answer.is_none() && enter {
             answer = offer
                 .copies
                 .get(self.chosen)
                 .map(|c| RecoveryAnswer::Restore(c.path.clone()));
         }
-        if answer.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+        if answer.is_none() && escape {
             answer = Some(RecoveryAnswer::NotNow);
         }
         let answer = answer?;

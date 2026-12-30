@@ -388,7 +388,10 @@ impl Workbench {
     pub(super) fn run_modifier(&mut self, command: CommandId, requests: &mut Vec<DocRequest>) {
         match crate::modifiers::command(&self.document, command) {
             Ok(command) => requests.push(DocRequest::Run(command)),
-            Err(why) => self.note = Some(format!("{why}.")),
+            Err(why) => {
+                self.note = Some(format!("{why}."));
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -398,7 +401,10 @@ impl Workbench {
     pub(super) fn run_boolean(&mut self, kind: scene::BooleanKind, requests: &mut Vec<DocRequest>) {
         match crate::booleans::command(&self.document, kind) {
             Ok(command) => requests.push(DocRequest::Run(command)),
-            Err(why) => self.note = Some(format!("{why}.")),
+            Err(why) => {
+                self.note = Some(format!("{why}."));
+                self.note_is_a_mistake();
+            }
         }
     }
 

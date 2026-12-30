@@ -4,6 +4,7 @@
 
 use super::layouts::layout_switch;
 use super::{MIDDLE_MENUS, Workbench, WorkbenchAction, showing};
+use crate::announcing::News;
 use crate::commands::CommandId;
 use crate::components;
 use crate::objects::{self, DocRequest};
@@ -21,6 +22,12 @@ use scene::{Command, ObjectKind, PrimitiveKind};
 
 impl Workbench {
     pub(super) fn status_bar(&mut self, ui: &mut Ui) {
+        let work = News {
+            words: &self.work_in_words(),
+            at_once: false,
+            again: false,
+        };
+        crate::announcing::tell_unseen(ui, "work", work);
         if self.scripts.is_running() {
             // A running script's Stop and progress on the right (decision
             // 0301), the usual texts in the rest.
@@ -78,9 +85,35 @@ impl Workbench {
                 Some(note) => note.to_string(),
                 None => navigation_hint(self.viewport.options().navigation.scheme),
             };
+            // For a screen reader, without what the mouse rests on: that
+            // changes all the time.
+            let short = crate::trf!(
+                "{} mode.{}{}{}",
+                self.mode.name(),
+                selected,
+                elements,
+                hidden
+            );
+            let scene = {
+                use std::hash::{Hash, Hasher};
+                let mut hash = std::collections::hash_map::DefaultHasher::new();
+                (self.document.revision(), &short, self.tool.name()).hash(&mut hash);
+                hash.finish()
+            };
+            let (used, now) = (crate::focus::used(ui.ctx()), ui.input(|i| i.time));
+            let (again, answer) = self.note_seen.look(self.note.as_deref(), scene, used, now);
+            let mistake = self.note.is_some() && self.mistake == self.note;
+            let said = self.note.clone().unwrap_or_default();
+            let news = News {
+                words: &said,
+                at_once: answer || mistake,
+                again,
+            };
+            let about = crate::trf!("{}.{}", self.mode.description(), under);
+            let reader = (short.trim_end(), about.as_str(), news);
             let back = self.last_deleted.as_ref().map(|d| d.button());
             let busy = self.file_work().is_some();
-            if super::status_line::two_sides(ui, left, note, busy, back.as_deref()) {
+            if super::status_line::two_sides(ui, left, note, reader, busy, back.as_deref()) {
                 self.bring_back();
             }
         });

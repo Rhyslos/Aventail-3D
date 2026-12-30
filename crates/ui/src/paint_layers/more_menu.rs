@@ -6,6 +6,7 @@
 use super::alone::SHOW_ONLY_LABEL;
 use super::{Change, GRAPH_FILL_MENU, PaintLayersPanel, Parts};
 use super::{add_mask, add_smart_mask, delete_layer, graph_layer, presets, remove_mask};
+use crate::focus::WithKeys;
 use crate::text::tr;
 use crate::theme;
 use egui::containers::menu::MenuConfig;
@@ -498,7 +499,7 @@ impl PaintLayersPanel {
                     UiStackInfo::new(UiKind::Menu)
                         .with_tag_value(MenuConfig::MENU_CONFIG_TAG, stays),
                 )
-                .show(|ui| asked = self.more_menu(ui, parts, out));
+                .show_with_keys(|ui| asked = self.more_menu(ui, parts, out));
             button.on_hover_text(tr(
                 "More: other kinds of layer (gradient, light and shade, edge highlight, \
                  material, colour change, a picture, a decal), moving, copying, grouping and deleting the \

@@ -5,7 +5,7 @@ use super::tests::{State, camera, empty, fresh};
 use super::*;
 use egui::Event;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use glam::{Vec2, Vec3};
 use std::sync::Arc;
 
@@ -81,15 +81,21 @@ fn the_points_mode_shows_the_selected_objects_points() {
     assert_eq!(drawn(&harness), (true, false), "edges only");
 }
 
+/// Whether the left of the status bar says `words`, on screen: what the mouse
+/// rests on is more about it, for a screen reader, not its name.
+fn status_says(harness: &Harness<'static, State>, words: &str) -> bool {
+    let said = |n: egui_kittest::Node<'_>| {
+        let about = n.accesskit_node().description();
+        about.is_some_and(|d| d.contains(words))
+    };
+    harness.query_all_by_label_contains(" mode.").any(said)
+}
+
 #[test]
 fn nothing_selected_says_what_to_do() {
     let mut harness = fresh();
     press(&mut harness, Key::Num1);
-    assert!(
-        harness
-            .query_by_label_contains("Select an object to see its points")
-            .is_some()
-    );
+    assert!(status_says(&harness, "Select an object to see its points"));
     assert!(last_overlay(&harness).points.is_empty());
 }
 
@@ -102,9 +108,7 @@ fn the_point_under_the_mouse_is_highlighted_and_named() {
     hover(&mut harness, corner);
     harness.run();
     assert!(
-        harness
-            .query_by_label_contains("Under the mouse: point")
-            .is_some(),
+        status_says(&harness, "Under the mouse: point"),
         "the status bar names it"
     );
     let overlay = last_overlay(&harness);
@@ -123,18 +127,14 @@ fn the_polygon_under_the_mouse_is_tinted() {
     press(&mut harness, Key::Num3);
     hover(&mut harness, Vec3::new(0.0, -50.0, 50.0));
     harness.run();
-    assert!(
-        harness
-            .query_by_label_contains("Under the mouse: polygon")
-            .is_some()
-    );
+    assert!(status_says(&harness, "Under the mouse: polygon"));
     assert_eq!(last_overlay(&harness).tints.len(), 2);
     // Back in the Model mode: nothing is drawn over the cube.
     press(&mut harness, Key::Num3);
     harness.run();
     let overlay = last_overlay(&harness);
     assert!(overlay.tints.is_empty() && overlay.lines.is_empty());
-    assert!(harness.query_by_label_contains("Under the mouse").is_none());
+    assert!(!status_says(&harness, "Under the mouse"));
 }
 
 #[test]
@@ -143,11 +143,7 @@ fn the_edge_under_the_mouse_is_found() {
     press(&mut harness, Key::Num2);
     hover(&mut harness, Vec3::new(0.0, -50.0, 100.0));
     harness.run();
-    assert!(
-        harness
-            .query_by_label_contains("Under the mouse: edge")
-            .is_some()
-    );
+    assert!(status_says(&harness, "Under the mouse: edge"));
     assert_eq!(
         last_overlay(&harness)
             .lines

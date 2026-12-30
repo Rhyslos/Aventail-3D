@@ -156,6 +156,15 @@ impl First {
     }
 }
 
+/// What long work called `name` is doing now, in words.
+fn doing_words(name: &str, doing: &str) -> String {
+    if doing.is_empty() || doing == name {
+        crate::trf!("{}…", name)
+    } else {
+        crate::trf!("{}: {}…", name, doing)
+    }
+}
+
 impl Workbench {
     /// Carries `run` out, called `name` in words ("Auto-unwrap"), as one
     /// undo step, away from the interface thread: on a workbench of its
@@ -205,6 +214,7 @@ impl Workbench {
                 "Couldn't do that: {}.",
                 scene::SceneError::Held
             ));
+            self.note_is_a_mistake();
             return false;
         }
         let mut desk = self.desk();
@@ -280,6 +290,7 @@ impl Workbench {
             Err(why) => {
                 self.command_landed(false);
                 self.note = Some(crate::trf!("Couldn't do {}: {}.", work.name, why));
+                self.note_is_a_mistake();
                 return;
             }
         };
@@ -297,6 +308,7 @@ impl Workbench {
             }
             Err(why) => {
                 self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
             }
         }
     }
@@ -318,6 +330,7 @@ impl Workbench {
             }
             if let Err(why) = self.take_rework(Duration::ZERO, dragging) {
                 self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
             }
         }
         // What waited for the paint goes now, by way of the scripts that run
@@ -349,11 +362,7 @@ impl Workbench {
         if ui.small_button(tr("Stop")).on_hover_text(help).clicked() {
             self.stop_long_work();
         }
-        let words = if doing.is_empty() || doing == name {
-            crate::trf!("{}…", name)
-        } else {
-            crate::trf!("{}: {}…", name, doing)
-        };
+        let words = doing_words(&name, &doing);
         ui.add(
             egui::ProgressBar::new(share)
                 .desired_width(120.0)
@@ -362,6 +371,20 @@ impl Workbench {
         ui.label(egui::RichText::new(words).weak());
         ui.add(egui::Spinner::new().size(12.0));
         true
+    }
+
+    /// What takes long now, long work or a script, and how far it is, in
+    /// words for screen readers; empty while nothing does.
+    pub(super) fn work_in_words(&self) -> String {
+        if let Some((name, _, doing, share)) = self.long_work_shown() {
+            let words = doing_words(&name, &doing);
+            return crate::trf!("{} {}%", words, (share * 100.0).round());
+        }
+        let running = self.scripts.running.as_ref();
+        match running.and_then(|r| r.progress.as_ref()) {
+            Some((done, what)) => crate::trf!("{} {}%", what, (done * 100.0).round()),
+            None => String::new(),
+        }
     }
 
     /// The work the status bar shows: its name, what Stop does, what it is

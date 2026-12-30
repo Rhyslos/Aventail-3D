@@ -14,11 +14,11 @@ use crate::workbench::unwrapping::UvTool;
 use egui_kittest::kittest::{NodeT, Queryable};
 use scene::{Grouping, UvLayout};
 
-fn w(harness: &mut H) -> &mut Workbench {
+pub(in crate::workbench) fn w(harness: &mut H) -> &mut Workbench {
     &mut harness.state_mut().workbench
 }
 
-fn versions(harness: &H) -> Vec<UvVersion> {
+pub(in crate::workbench) fn versions(harness: &H) -> Vec<UvVersion> {
     let doc = harness.state().workbench.document();
     doc.scene().versions().to_vec()
 }
@@ -37,7 +37,7 @@ fn settle(harness: &mut H) {
     harness.run_steps(8);
 }
 
-fn unwrap(harness: &mut H) {
+pub(in crate::workbench) fn unwrap(harness: &mut H) {
     w(harness).run_uv_tool(UvTool::Unwrap);
     settle(harness);
 }

@@ -348,7 +348,7 @@ impl Workbench {
         if self.window_open()
             || self.scripts.window_open()
             || self.scripts.is_running()
-            || ui.ctx().memory(|m| m.focused().is_some())
+            || crate::focus::in_use(ui.ctx())
         {
             return;
         }

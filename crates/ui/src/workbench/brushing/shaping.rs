@@ -1068,7 +1068,10 @@ impl Workbench {
                 self.end_stroke();
             }
             Ok(_) => self.note = Some(super::shown::nothing_painted_there().to_string()),
-            Err(why) => self.note = Some(why),
+            Err(why) => {
+                self.note = Some(why);
+                self.note_is_a_mistake();
+            }
         }
     }
 

@@ -115,6 +115,7 @@ impl Workbench {
             .collect::<Vec<_>>();
         if let Err(why) = self.document.execute_all_labelled(commands, label, key) {
             self.note = Some(crate::trf!("Couldn't size to the kit grid: {}.", why));
+            self.note_is_a_mistake();
             return;
         }
         let grid = crate::units::Units::from(self.document.scene().units())

@@ -250,6 +250,7 @@ impl Workbench {
                     .execute_labelled(command, label, Some(session.key))
                 {
                     self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                    self.note_is_a_mistake();
                 }
             }
         }

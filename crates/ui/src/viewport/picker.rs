@@ -3,6 +3,7 @@
 //! schemes to choose from, with a few related switches.
 
 use super::ViewportPanel;
+use crate::focus::WithKeys;
 use crate::icons::{self, Icon};
 use crate::text::tr;
 use crate::theme;
@@ -87,7 +88,7 @@ pub(super) fn show(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) -> Rect {
                 .inner_margin(Margin::symmetric(0, 10))
                 .shadow(ui.visuals().popup_shadow),
         )
-        .show(|ui| list(ui, &mut panel.options.navigation));
+        .show_with_keys(|ui| list(ui, &mut panel.options.navigation));
     button
 }
 

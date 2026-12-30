@@ -49,7 +49,7 @@ impl ViewportPanel {
     /// Shows one view or four, for keys `F1` to `F5` (unless typing in a
     /// field).
     pub(super) fn views_from_keys(&mut self, ui: &Ui) {
-        if ui.ctx().memory(|m| m.focused().is_some()) {
+        if crate::focus::in_use(ui.ctx()) {
             return;
         }
         for (key, kind) in VIEW_KEYS {
@@ -132,7 +132,7 @@ impl ViewportPanel {
     /// typing in a field) or a menu entry, and moves every view along a
     /// glide in progress.
     pub(super) fn frame_from_keys_and_menus(&mut self, ui: &Ui, scene: &SceneSummary) {
-        let typing = ui.ctx().memory(|m| m.focused().is_some());
+        let typing = crate::focus::in_use(ui.ctx());
         let now = ui.input(|i| i.time);
         let mut wanted = self.frame_request.take();
         if !typing {

@@ -200,47 +200,43 @@ impl MaterialEditor {
         if !self.starters_open {
             return;
         }
-        let mut open = true;
         let mut chosen = None;
+        let mut close = false;
         let rect = self.canvas.rect.or(self.canvas.last_rect);
-        let mut window = egui::Window::new(tr(STARTERS_LABEL))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(true)
-            .default_width(560.0)
-            .max_height(rect.map_or(640.0, |r| r.height() - 20.0));
-        if let Some(rect) = rect {
-            window = window.default_pos(rect.center() - vec2(280.0, 260.0));
-        }
-        window.show(ctx, |ui| {
-            crate::dialog::help(
-                ui,
-                tr(
-                    "Choose one to open a copy of it in this project, to change as you like. \
-                     Each is laid out step by step in frames, with a note in each frame \
-                     saying what the step does and why.",
-                ),
-            );
-            ui.add_space(6.0);
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                egui::Grid::new("starter graphs")
-                    .num_columns(2)
-                    .spacing(vec2(10.0, 10.0))
-                    .show(ui, |ui| {
-                        for (i, starter) in STARTERS.iter().enumerate() {
+        let middle = rect.unwrap_or(ctx.content_rect()).center();
+        let outcome = crate::dialog::Dialog::new(tr(STARTERS_LABEL), 580.0)
+            .id("starter graphs window")
+            .body_height(440.0)
+            .beside()
+            .loose(middle)
+            .show(ctx, |d| {
+                d.header(true, |_| {});
+                d.body(|ui| {
+                    crate::dialog::help(
+                        ui,
+                        tr(
+                            "Choose one to open a copy of it in this project, to change as you \
+                             like. Each is laid out step by step in frames, with a note in each \
+                             frame saying what the step does and why.",
+                        ),
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
+                        for starter in &STARTERS {
                             let texture = self.starter_texture(ui.ctx(), starter);
                             if clicked_once(&big_card(ui, starter, texture)) {
                                 chosen = Some(starter);
                             }
-                            if i % 2 == 1 {
-                                ui.end_row();
-                            }
                         }
                     });
+                });
+                d.footer(None, |ui| {
+                    close = crate::dialog::plain_button(ui, tr("Close")).clicked();
+                });
             });
-        });
         let (_, escape) = self.window_keys(ctx);
-        if !open || escape {
+        if close || outcome.closed || escape {
             self.starters_open = false;
         }
         if let Some(starter) = chosen {
@@ -273,6 +269,7 @@ fn big_card(ui: &mut Ui, starter: &Starter, texture: Option<egui::TextureId>) ->
         )
     });
     let painter = ui.painter_at(rect);
+    crate::focus::tell_about(&response, tr(starter.teaches));
     if response.hovered() {
         painter.rect_filled(rect, 6.0, theme::TEXT_WEAK.gamma_multiply(0.12));
     }

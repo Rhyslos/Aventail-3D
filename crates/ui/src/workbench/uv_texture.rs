@@ -134,6 +134,7 @@ impl Workbench {
                 Ok(bytes) => Some(bytes),
                 Err(why) => {
                     self.note = Some(crate::trf!("Couldn't draw the UV layout: {}.", why));
+                    self.note_is_a_mistake();
                     None
                 }
             }

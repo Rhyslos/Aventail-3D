@@ -265,6 +265,7 @@ impl Workbench {
                 .execute_labelled(command, &label, Some(drag.key))
             {
                 self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+                self.note_is_a_mistake();
                 return true;
             }
         }

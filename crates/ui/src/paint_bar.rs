@@ -13,6 +13,7 @@
 //! change, click to type), and the switches as small icons.
 
 use crate::attributes::{AttributesPanel, BrushSettings, MirrorAxis, PaintTool, SizeSpace};
+use crate::focus::WithKeys;
 use crate::number_field::NumberField;
 use crate::text::tr;
 use crate::theme;
@@ -283,7 +284,7 @@ fn brush_list(
                 .inner_margin(Margin::symmetric(6, 6))
                 .shadow(ui.visuals().popup_shadow),
         )
-        .show(|ui| {
+        .show_with_keys(|ui| {
             ui.set_width(LIST_WIDTH - 12.0);
             egui::ScrollArea::vertical()
                 // (Room for all that come with the app.)
@@ -400,7 +401,7 @@ fn colour_squares(
                 .inner_margin(Margin::symmetric(10, 10))
                 .shadow(ui.visuals().popup_shadow),
         )
-        .show(|ui| {
+        .show_with_keys(|ui| {
             ui.set_width(PICKER_WIDTH - 20.0);
             let mut colour = [r, g, b];
             attributes.colour.show(

@@ -301,6 +301,7 @@ In the middle: the script you're editing, its lines numbered and coloured: the l
 - **Ctrl + Enter** runs the script. With some lines selected, it runs **only those lines** (whole lines, even if you selected part of one), keeping the script's header and its `fetch` lines; the output names the run with its lines ("Bevel hard edges (lines 7 to 9)"). Handy for trying a piece, but a few lines from the middle of a `loop` or a `component` may not make sense on their own: the mistake says so.
 - **Run** over the editor runs the whole script. **×** closes it (it's saved).
 - **Ctrl + Z** and **Ctrl + Y** undo and redo your typing while you're typing in the editor; your project's undo is untouched.
+- **Tab** writes a tab. To leave the editor without a mouse, press **Esc**, then **Tab**.
 
 **Open in your own editor** opens the script in the program your computer uses for `.lsc` or `.lua` files (set that up as for any kind of file, for example with **Open with** in your file browser). When you save it there, the app **loads it again** within a second, and the output says so. If you were typing in the app's editor too and hadn't stopped yet, a bar asks which to keep: **Load theirs** (the other program's) or **Keep mine** (yours, written over theirs).
 
@@ -321,6 +322,8 @@ Under the editor: the [output](concepts.md#script-output) of every script run in
 ### The console line
 
 At the bottom: the **[console](concepts.md#console)** line, for trying one line at a time without making a script. Type a line and press **Enter**: it runs on your project at once, and what it changes is one step you can undo (called "Console line"). Its mistakes show at its own line.
+
+**F11** shows the panel with the keyboard already in the console line, so you can type at once; F11 again puts it away, and the keyboard goes back to where it was. **Tab** leaves the line for the next thing in the panel. A [screen reader](interface-tour.md#with-a-screen-reader) reads out what a line prints, so shapes can be made and changed without seeing the view.
 
 - **Shift + Enter** adds a line, to run a few lines together.
 - **Up** brings back the lines you ran before, newest first (the last 100); **Down** goes forward again, and past the newest gives back what you were typing.
@@ -509,6 +512,7 @@ Every mistake says where it is and what's wrong, in words:
 | Run the console line | `Enter`, on the console line |
 | A new line on the console line | `Shift + Enter` |
 | Earlier console lines | `Up` and `Down`, on the console line |
+| Leave the console line; leave the editor | `Tab`; `Esc`, then `Tab` |
 | Undo and redo typing | `Ctrl + Z` and `Ctrl + Y`, in the editor or on the console line |
 | Run a script file | **Scripts → Run a script file…** (no key) |
 | Run a script's command | **Scripts** menu, command search (`Space`), the command palette, or a key you give it |

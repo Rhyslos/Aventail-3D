@@ -576,7 +576,10 @@ fn a_box_s_settings_what_it_does_and_what_comes_next_are_in_attributes() {
             .query_by_label(crate::material::WHAT_IT_DOES)
             .is_some()
     );
-    assert!(harness.query_by_label("Lightest").is_some(), "its settings");
+    assert!(
+        harness.query_all_by_label("Lightest").next().is_some(),
+        "its settings"
+    );
     // Attributes is longer than the window: scroll down to the button.
     harness.get_by_label("Material from height").scroll_to_me();
     harness.run();

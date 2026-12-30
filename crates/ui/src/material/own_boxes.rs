@@ -15,7 +15,7 @@ use super::pictures::PictureJob;
 use super::view::View;
 use crate::text::tr;
 use crate::theme;
-use egui::{Context, RichText};
+use egui::{Context, RichText, Ui};
 use fileio::own_box_file::BoxFile;
 use glam::Vec2;
 use matgraph::own::{Proposal, open_up, picture_of};
@@ -349,132 +349,21 @@ impl MaterialEditor {
         let mut make = false;
         let mut cancel = false;
         let rect = self.canvas.rect.or(self.canvas.last_rect);
-        let mut window = egui::Window::new(tr(MAKING_TITLE))
-            .collapsible(false)
-            .resizable(true)
-            .default_width(360.0)
-            .max_height(rect.map_or(600.0, |r| r.height() - 20.0));
-        if let Some(rect) = rect {
-            window = window.default_pos(rect.center() - egui::vec2(180.0, 200.0));
-        }
-        let shown = window.show(ctx, |ui| {
-            crate::dialog::help(
-                ui,
-                tr(
-                    "The selected boxes become one box. Wires coming in become its inputs, \
-                     wires going out its outputs; tick the settings to show on it as sliders.",
-                ),
-            );
-            ui.add_space(4.0);
-            let p = &mut making.proposal;
-            let field =
-                crate::dialog::row(ui, tr("Name"), |ui| ui.text_edit_singleline(&mut p.name));
-            if std::mem::take(&mut making.first) {
-                field.request_focus();
-            }
-            ui.label(RichText::new(tr(super::WHAT_IT_DOES)).color(theme::TEXT_WEAK));
-            ui.add(
-                egui::TextEdit::multiline(&mut p.about)
-                    .desired_rows(3)
-                    .desired_width(f32::INFINITY)
-                    .hint_text(tr(
-                        "In your own words, for later and for whoever you share it with",
-                    )),
-            );
-            egui::ScrollArea::vertical()
-                .max_height(320.0)
-                .show(ui, |ui| {
-                    crate::attributes::section(ui, tr("Inputs"));
-                    if p.inputs.is_empty() {
-                        crate::dialog::help(ui, tr("No wires come into the selection: no inputs."));
-                    }
-                    for (i, input) in p.inputs.iter_mut().enumerate() {
-                        ui.push_id(("input", i), |ui| {
-                            ui.horizontal(|ui| {
-                                ui.checkbox(&mut input.keep, "").on_hover_text(tr(
-                                    "Keep this input (left out, nothing comes in there)",
-                                ));
-                                ui.add_enabled(
-                                    input.keep,
-                                    egui::TextEdit::singleline(&mut input.name)
-                                        .desired_width(140.0),
-                                );
-                                ui.label(
-                                    RichText::new(input.kind.name())
-                                        .color(super::look::kind_colour(input.kind)),
-                                );
-                            });
-                        });
-                    }
-                    crate::attributes::section(ui, tr("Outputs"));
-                    for (i, output) in p.outputs.iter_mut().enumerate() {
-                        ui.push_id(("output", i), |ui| {
-                            ui.horizontal(|ui| {
-                                ui.checkbox(&mut output.keep, "").on_hover_text(tr(
-                                    "Keep this output (left out, the wires from it go)",
-                                ));
-                                ui.add_enabled(
-                                    output.keep,
-                                    egui::TextEdit::singleline(&mut output.name)
-                                        .desired_width(140.0),
-                                );
-                                ui.label(
-                                    RichText::new(output.kind.name())
-                                        .color(super::look::kind_colour(output.kind)),
-                                );
-                            });
-                        });
-                    }
-                    crate::attributes::section(ui, tr("Sliders"));
-                    if p.sliders.is_empty() {
-                        crate::dialog::help(ui, tr("The selected boxes have no settings."));
-                    }
-                    let mut last_box = None;
-                    for (i, slider) in p.sliders.iter_mut().enumerate() {
-                        if last_box != Some(slider.node) {
-                            last_box = Some(slider.node);
-                            ui.label(
-                                RichText::new(&slider.box_name)
-                                    .color(theme::TEXT_WEAK)
-                                    .small(),
-                            );
-                        }
-                        ui.push_id(("slider", i), |ui| {
-                            ui.horizontal(|ui| {
-                                let tick = ui.checkbox(&mut slider.chosen, "");
-                                tick.widget_info(|| {
-                                    egui::WidgetInfo::selected(
-                                        egui::WidgetType::Checkbox,
-                                        true,
-                                        slider.chosen,
-                                        crate::trf!("{} {}", tr(SLIDER_SWITCH), slider.name),
-                                    )
-                                });
-                                if slider.chosen {
-                                    ui.add(
-                                        egui::TextEdit::singleline(&mut slider.name)
-                                            .desired_width(160.0),
-                                    );
-                                } else {
-                                    ui.label(&slider.name);
-                                }
-                            });
-                        });
-                    }
+        let middle = rect.unwrap_or(ctx.content_rect()).center();
+        let outcome = crate::dialog::Dialog::new(tr(MAKING_TITLE), 420.0)
+            .id("make your own box")
+            .beside()
+            .loose(middle)
+            .show(ctx, |d| {
+                d.header(true, |_| {});
+                d.body(|ui| making_parts(ui, &mut making));
+                d.footer(None, |ui| {
+                    make = crate::dialog::main_button(ui, tr(MAKE_IT)).clicked();
+                    cancel = crate::dialog::plain_button(ui, tr("Cancel")).clicked();
                 });
-            if let Some(why) = &making.why {
-                ui.add_space(4.0);
-                ui.add(egui::Label::new(RichText::new(why).color(super::look::REFUSED)).wrap());
-            }
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                make = crate::dialog::main_button(ui, tr(MAKE_IT)).clicked();
-                cancel = ui.button(tr("Cancel")).clicked();
+                self.canvas.overlays.push(d.rect());
             });
-        });
-        if let Some(shown) = shown {
-            self.canvas.overlays.push(shown.response.rect);
-        }
+        cancel |= outcome.closed;
         let (enter, escape) = self.window_keys(ctx);
         make |= enter;
         if cancel || escape {
@@ -676,3 +565,126 @@ impl MaterialEditor {
 
 /// The start of each slider switch's accessible name ("Slider: Darkest").
 pub(crate) const SLIDER_SWITCH: &str = crate::text!("Slider:");
+
+/// What the Make your own box window holds: the box's name and words, and
+/// what of the selection shows on it.
+fn making_parts(ui: &mut Ui, making: &mut Making) {
+    crate::dialog::help(
+        ui,
+        tr(
+            "The selected boxes become one box. Wires coming in become its inputs, \
+             wires going out its outputs; tick the settings to show on it as sliders.",
+        ),
+    );
+    ui.add_space(4.0);
+    let p = &mut making.proposal;
+    let field = crate::dialog::row(ui, tr("Name"), |ui| {
+        let field = ui.text_edit_singleline(&mut p.name);
+        named(&field, tr("Name"));
+        field
+    });
+    if std::mem::take(&mut making.first) {
+        field.request_focus();
+    }
+    ui.label(RichText::new(tr(super::WHAT_IT_DOES)).color(theme::TEXT_WEAK));
+    let about = ui.add(
+        egui::TextEdit::multiline(&mut p.about)
+            .desired_rows(3)
+            .desired_width(f32::INFINITY)
+            // Tab goes on to the next field.
+            .lock_focus(false)
+            .hint_text(tr(
+                "In your own words, for later and for whoever you share it with",
+            )),
+    );
+    named(&about, tr(super::WHAT_IT_DOES));
+    crate::attributes::section(ui, tr("Inputs"));
+    if p.inputs.is_empty() {
+        crate::dialog::help(ui, tr("No wires come into the selection: no inputs."));
+    }
+    for (i, input) in p.inputs.iter_mut().enumerate() {
+        ui.push_id(("input", i), |ui| {
+            let help = tr("Keep this input (left out, nothing comes in there)");
+            let words = (help, crate::trf!("Name of input {}", i + 1));
+            plug_row(ui, &mut input.keep, &mut input.name, input.kind, words);
+        });
+    }
+    crate::attributes::section(ui, tr("Outputs"));
+    for (i, output) in p.outputs.iter_mut().enumerate() {
+        ui.push_id(("output", i), |ui| {
+            let help = tr("Keep this output (left out, the wires from it go)");
+            let words = (help, crate::trf!("Name of output {}", i + 1));
+            plug_row(ui, &mut output.keep, &mut output.name, output.kind, words);
+        });
+    }
+    crate::attributes::section(ui, tr("Sliders"));
+    if p.sliders.is_empty() {
+        crate::dialog::help(ui, tr("The selected boxes have no settings."));
+    }
+    let mut last_box = None;
+    for (i, slider) in p.sliders.iter_mut().enumerate() {
+        if last_box != Some(slider.node) {
+            last_box = Some(slider.node);
+            ui.label(
+                RichText::new(&slider.box_name)
+                    .color(theme::TEXT_WEAK)
+                    .small(),
+            );
+        }
+        ui.push_id(("slider", i), |ui| {
+            ui.horizontal(|ui| {
+                let tick = ui.checkbox(&mut slider.chosen, "");
+                tick.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::WidgetType::Checkbox,
+                        true,
+                        slider.chosen,
+                        crate::trf!("{} {}", tr(SLIDER_SWITCH), slider.name),
+                    )
+                });
+                if slider.chosen {
+                    let name =
+                        ui.add(egui::TextEdit::singleline(&mut slider.name).desired_width(160.0));
+                    named(&name, crate::trf!("Name of slider {}", i + 1));
+                } else {
+                    ui.label(&slider.name);
+                }
+            });
+        });
+    }
+    if let Some(why) = &making.why {
+        ui.add_space(4.0);
+        let why = egui::Label::new(RichText::new(why).color(super::look::REFUSED)).wrap();
+        let why = ui.add(why);
+        crate::focus::tell_changes(&why);
+    }
+}
+
+/// One plug the new box may have: whether it does, its name and its kind.
+/// `words` are what keeping it means and what its name field is called.
+fn plug_row(
+    ui: &mut Ui,
+    keep: &mut bool,
+    name: &mut String,
+    kind: matgraph::ValueKind,
+    (help, field): (&str, String),
+) {
+    ui.horizontal(|ui| {
+        let tick = ui.checkbox(keep, "");
+        let kept = crate::trf!("Keep {}", name);
+        tick.widget_info(|| {
+            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *keep, &kept)
+        });
+        tick.on_hover_text(help);
+        let edit = egui::TextEdit::singleline(name).desired_width(140.0);
+        named(&ui.add_enabled(*keep, edit), field);
+        ui.label(RichText::new(kind.name()).color(super::look::kind_colour(kind)));
+    });
+}
+
+/// Names a text field for screen readers.
+fn named(field: &egui::Response, name: impl Into<String>) {
+    field
+        .ctx
+        .accesskit_node_builder(field.id, |node| node.set_label(name.into()));
+}

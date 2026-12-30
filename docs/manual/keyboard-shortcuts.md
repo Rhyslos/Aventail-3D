@@ -98,7 +98,8 @@ Keys can't be changed yet; custom keys are planned.
 | On the shape canvas: group the selected pieces; ungroup | `Alt + G`; `Shift + G` |
 | Leave editing points, then the shape canvas, back to the graph | `Tab` (`Esc` only cancels a pen line or a drag) |
 | Stop a running script | `Esc`, only while a script runs (or **Stop** in the status bar) ([Scripting](scripts.md#stopping-a-script)) |
-| Show or put away the Scripts panel | `F11` (or **Window → Scripts**) ([Scripting](scripts.md#the-scripts-panel)) |
+| Go round in an open window or question | `Tab`, `Shift + Tab` ([Windows without a mouse](interface-tour.md#windows-without-a-mouse)) |
+| Show the Scripts panel, the keyboard in its console line, or put it away | `F11` (or **Window → Scripts**) ([Scripting](scripts.md#the-scripts-panel)) |
 | Run the script you're editing, or only its selected lines | `Ctrl + Enter`, in the Scripts panel's editor ([Scripting](scripts.md#the-editor)) |
 | Run the console line; a new line in it; earlier lines | `Enter`; `Shift + Enter`; `Up` and `Down`, on the Scripts panel's console line ([Scripting](scripts.md#the-console-line)) |
 | Run one of your scripts' commands | The key you gave it (none as standard: right-click the script → **Give it a key…**) ([Scripting](scripts.md#on-the-command-palette-and-keys)) |

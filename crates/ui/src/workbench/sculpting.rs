@@ -916,6 +916,7 @@ impl Workbench {
                         .unwrap_or_else(|| sculpt::Sculpt::new(live.live.input())),
                 );
                 self.note = Some(crate::trf!("Couldn't sculpt: {}.", why));
+                self.note_is_a_mistake();
             }
         }
     }
@@ -957,7 +958,7 @@ impl Workbench {
         if let Some(touch) = crate::pen::touch_pressure(ui.ctx()) {
             self.brushing.touch = touch;
         }
-        if ui.ctx().memory(|m| m.focused().is_some()) {
+        if crate::focus::in_use(ui.ctx()) {
             return;
         }
         let pressed = |ui: &Ui, key: Key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
@@ -1221,7 +1222,7 @@ impl Workbench {
                     if crate::dialog::main_button(ui, tr("Bake them in")).clicked() {
                         answer = Some(true);
                     }
-                    if crate::dialog::plain_button(ui, tr("Sculpt under them")).clicked() {
+                    if crate::dialog::safe_button(ui, tr("Sculpt under them")).clicked() {
                         answer = Some(false);
                     }
                 });
@@ -1278,6 +1279,7 @@ impl Workbench {
             }
             Err(why) => {
                 self.note = Some(crate::trf!("Couldn't bake them in: {}.", why));
+                self.note_is_a_mistake();
                 self.mode = Mode::Model;
             }
         }

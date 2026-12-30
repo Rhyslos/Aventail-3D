@@ -427,7 +427,8 @@ fn tiling_makes_the_repeat_smaller_and_leaves_what_follows_the_model() {
     harness.run();
     assert!(
         harness
-            .query_by_label(crate::material::tiling::TILING_LABEL)
+            .query_all_by_label(crate::material::tiling::TILING_LABEL)
+            .next()
             .is_some(),
         "the layer's settings show Tiling"
     );

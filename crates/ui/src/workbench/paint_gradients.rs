@@ -296,6 +296,7 @@ impl Workbench {
         };
         if let Err(why) = self.document.execute_in_step(step, command) {
             self.note = Some(crate::trf!("Couldn't make the gradient: {}.", why));
+            self.note_is_a_mistake();
             self.making.give_up(set);
             return;
         }
@@ -342,6 +343,7 @@ impl Workbench {
             }
             Err(why) => {
                 self.note = Some(crate::trf!("Couldn't make the paint layers: {}.", why));
+                self.note_is_a_mistake();
                 self.leave_unmade();
             }
         }

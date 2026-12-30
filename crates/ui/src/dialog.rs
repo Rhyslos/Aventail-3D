@@ -14,7 +14,14 @@
 //! [`DialogUi`] and calls its parts in order: [`DialogUi::header`], then
 //! [`DialogUi::body`] or [`DialogUi::sections`], then
 //! [`DialogUi::footer`].
+//!
+//! Each can be used with the keyboard alone, tells screen readers what it is,
+//! and gives the keyboard back when it closes, without a word in the window
+//! itself ([`crate::focus`], [decision 0367](../../../docs/decisions/0367-windows-by-keys.md)).
+//! A question goes to its main button first; one whose main button changes
+//! something that is better thought over has a [`safe_button`].
 
+use crate::focus::{self, Kind, WithKeys};
 use crate::text::tr;
 use crate::theme;
 use egui::{
@@ -59,9 +66,12 @@ pub(crate) struct Dialog {
     title: String,
     width: f32,
     body_height: Option<f32>,
-    modal: bool,
+    kind: Kind,
     /// Where it sits in the app's window: the middle unless chosen.
     anchor: (Align2, [f32; 2]),
+    /// The middle of a window that can be moved and made wider, as it
+    /// opens.
+    loose: Option<egui::Pos2>,
 }
 
 /// What happened to a window this frame.
@@ -80,8 +90,9 @@ impl Dialog {
             title,
             width,
             body_height: None,
-            modal: false,
+            kind: Kind::Window,
             anchor: (Align2::CENTER_CENTER, [0.0, 0.0]),
+            loose: None,
         }
     }
 
@@ -110,7 +121,21 @@ impl Dialog {
     /// A question: the rest of the app is dimmed and can't be used until
     /// it is answered.
     pub(crate) fn modal(mut self) -> Self {
-        self.modal = true;
+        self.kind = Kind::Question;
+        self
+    }
+
+    /// A window one works beside: with the mouse, the app's single keys go
+    /// on working while it is open.
+    pub(crate) fn beside(mut self) -> Self {
+        self.kind = Kind::Beside;
+        self
+    }
+
+    /// Lets it be moved, and made wider: it opens round `middle` (the middle
+    /// of the app's window without one) and comes back where it was left.
+    pub(crate) fn loose(mut self, middle: egui::Pos2) -> Self {
+        self.loose = Some(middle);
         self
     }
 
@@ -132,8 +157,10 @@ impl Dialog {
         let most = (screen.y - AROUND_THE_BODY).max(80.0);
         let title = self.title.clone();
         let body_height = self.body_height.map(|h| h.min(most));
+        let (kind, loose) = (self.kind, self.loose.is_some());
         let contents = |ui: &mut Ui| {
-            ui.set_width(width);
+            focus::keep(ui, kind);
+            ui.set_width(if loose { ui.available_width() } else { width });
             ui.spacing_mut().item_spacing.y = 0.0;
             let mut parts = DialogUi {
                 ui,
@@ -144,19 +171,29 @@ impl Dialog {
             };
             add(&mut parts);
             closed = parts.closed;
+            if kind == Kind::Question {
+                focus::tell_question(ui, &title);
+            }
         };
-        if self.modal {
+        if self.kind == Kind::Question {
             egui::Modal::new(self.id).frame(frame).show(ctx, contents);
-        } else {
-            egui::Window::new(&self.title)
-                .id(self.id)
-                .title_bar(false)
-                .collapsible(false)
-                .resizable(false)
-                .frame(frame)
-                .anchor(self.anchor.0, self.anchor.1)
-                .show(ctx, contents);
+            return DialogOutcome { closed };
         }
+        let window = egui::Window::new(&self.title)
+            .id(self.id)
+            .title_bar(false)
+            .collapsible(false)
+            .frame(frame);
+        let window = match self.loose {
+            Some(middle) => window
+                .pivot(Align2::CENTER_CENTER)
+                .default_pos(middle)
+                .default_width(width)
+                .min_width(width.min(300.0))
+                .resizable([true, false]),
+            None => window.resizable(false).anchor(self.anchor.0, self.anchor.1),
+        };
+        window.show(ctx, contents);
         DialogOutcome { closed }
     }
 }
@@ -195,6 +232,11 @@ pub(crate) enum Badge {
 }
 
 impl<'u> DialogUi<'u> {
+    /// Where it is, as far as it is drawn.
+    pub(crate) fn rect(&self) -> Rect {
+        self.ui.min_rect()
+    }
+
     /// The title bar: the window's name, `extra` beside it, and a close
     /// button on the right (without `closable`, none: a question has to
     /// be answered).
@@ -215,11 +257,12 @@ impl<'u> DialogUi<'u> {
                 ui.spacing_mut().item_spacing.x = 10.0;
                 ui.horizontal(|ui| {
                     ui.set_min_height(28.0);
-                    ui.label(
+                    let name = ui.label(
                         RichText::new(title)
                             .font(title_font(ui.ctx()))
                             .color(theme::TEXT_STRONG),
                     );
+                    focus::title(ui, &name, title);
                     ui.add_space(10.0);
                     extra(ui);
                     if closable {
@@ -250,7 +293,9 @@ impl<'u> DialogUi<'u> {
                             .auto_shrink([false, true])
                             .show(ui, |ui| {
                                 ui.set_min_height(height);
-                                add(ui)
+                                let added = add(ui);
+                                focus::show_focused(ui);
+                                added
                             })
                             .inner
                     }
@@ -259,7 +304,11 @@ impl<'u> DialogUi<'u> {
                         egui::ScrollArea::vertical()
                             .max_height(most)
                             .auto_shrink([false, true])
-                            .show(ui, add)
+                            .show(ui, |ui| {
+                                let added = add(ui);
+                                focus::show_focused(ui);
+                                added
+                            })
                             .inner
                     }
                 }
@@ -344,7 +393,11 @@ impl<'u> DialogUi<'u> {
                         right: 12,
                         ..Margin::ZERO
                     })
-                    .show(ui, |ui| add(ui, chosen))
+                    .show(ui, |ui| {
+                        let added = add(ui, chosen);
+                        focus::show_focused(ui);
+                        added
+                    })
                     .inner
             })
             .inner;
@@ -576,18 +629,19 @@ pub(crate) fn divider(ui: &mut Ui) {
 pub(crate) fn row<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
-        ui.allocate_ui_with_layout(
+        let name = ui.allocate_ui_with_layout(
             vec2(NAME_WIDTH, 28.0),
             Layout::left_to_right(Align::Center),
             |ui| {
                 ui.set_min_width(NAME_WIDTH);
-                ui.label(RichText::new(name).color(theme::TEXT_WEAK));
+                ui.label(RichText::new(name).color(theme::TEXT_WEAK))
             },
         );
         // The control's own column, so long text wraps inside it.
         ui.vertical(|ui| {
             ui.set_max_width(ui.available_width());
-            ui.horizontal_wrapped(|ui| add(ui)).inner
+            ui.horizontal_wrapped(|ui| focus::named(ui, &name.inner, add))
+                .inner
         })
         .inner
     })
@@ -671,11 +725,17 @@ pub(crate) fn choice_box<T: crate::settings::choices::Choice>(
     keyboard_stop(ui, frame.response.rect, label, about(shown).0)
 }
 
-/// Shows that `rect` has the keyboard, whoever put it there.
+/// Shows that `rect` has the keyboard, whoever put it there. (In whatever
+/// is open over the app, [`crate::focus`] does it for all that don't.)
 pub(crate) fn keyboard_frame(ui: &Ui, rect: Rect) {
-    let color = theme::accent(ui.ctx()).colors().light;
-    ui.painter()
-        .rect_stroke(rect, 5.0, Stroke::new(1.5, color), StrokeKind::Inside);
+    draw_keyboard_frame(ui.painter(), rect);
+    focus::framed(ui.ctx());
+}
+
+/// The frame that shows where the keyboard is, everywhere the same.
+pub(crate) fn draw_keyboard_frame(painter: &egui::Painter, rect: Rect) {
+    let color = theme::accent(painter.ctx()).colors().light;
+    painter.rect_stroke(rect, 5.0, Stroke::new(1.5, color), StrokeKind::Inside);
 }
 
 /// Somewhere for the keyboard to stop: the choices in `rect`, called
@@ -781,10 +841,12 @@ pub(crate) fn drop_down(
             theme::TEXT_WEAK,
         );
     }
-    egui::Popup::menu(&response).width(width).show(|ui| {
-        ui.set_min_width(width - 12.0);
-        add(ui);
-    });
+    egui::Popup::menu(&response)
+        .width(width)
+        .show_with_keys(|ui| {
+            ui.set_min_width(width - 12.0);
+            add(ui);
+        });
     response
 }
 
@@ -792,6 +854,9 @@ pub(crate) fn drop_down(
 pub(crate) fn drop_down_entry(ui: &mut Ui, chosen: bool, name: &str, hint: &str) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
     response.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, chosen, name));
+    if chosen {
+        focus::offer(ui, &response, true);
+    }
     let painter = ui.painter();
     if chosen {
         painter.rect_filled(rect, 4.0, Color32::from_rgb(0x3d, 0x3d, 0x3d));
@@ -923,7 +988,7 @@ pub(crate) fn tiles(ui: &mut Ui, numbers: &[(String, &str)]) {
 /// in a footer first, so it sits on the right.
 pub(crate) fn main_button(ui: &mut Ui, text: &str) -> Response {
     let accent = theme::accent(ui.ctx()).colors();
-    ui.add(
+    let button = ui.add(
         egui::Button::new(
             RichText::new(text)
                 .font(theme::semibold(ui.ctx(), 12.5))
@@ -933,7 +998,18 @@ pub(crate) fn main_button(ui: &mut Ui, text: &str) -> Response {
         .stroke(Stroke::NONE)
         .corner_radius(CornerRadius::same(5))
         .min_size(vec2(84.0, 28.0)),
-    )
+    );
+    focus::offer(ui, &button, false);
+    button
+}
+
+/// The button of a question that changes nothing, where its main button
+/// is better thought over: the keyboard is on it as the question opens, so
+/// `Enter` pressed too soon does no harm.
+pub(crate) fn safe_button(ui: &mut Ui, text: &str) -> Response {
+    let button = plain_button(ui, text);
+    focus::offer(ui, &button, true);
+    button
 }
 
 /// Any other button in a footer: Cancel, Close.
@@ -949,9 +1025,10 @@ pub(crate) fn plain_button(ui: &mut Ui, text: &str) -> Response {
 
 /// Whether Enter or Esc was pressed for a window's buttons this frame
 /// (not while typing in a field): `(enter, escape)`. Both are taken, so
-/// nothing else acts on them too.
+/// nothing else acts on them too. With the keyboard on something in the
+/// window, Enter is that thing's.
 pub(crate) fn enter_or_escape(ctx: &egui::Context) -> (bool, bool) {
-    if ctx.egui_wants_keyboard_input() || egui::Popup::is_any_open(ctx) {
+    if focus::in_use(ctx) || egui::Popup::is_any_open(ctx) {
         return (false, false);
     }
     // The Enter that ended typing in a field has done its work: by now the
@@ -978,7 +1055,7 @@ pub(crate) struct HeldForWindow(Vec<egui::Event>);
 impl HeldForWindow {
     /// Takes them out of the input, when `open`.
     pub(crate) fn hold(ctx: &egui::Context, open: bool) -> Self {
-        if open && ctx.egui_wants_keyboard_input() {
+        if open && focus::in_use(ctx) {
             // An Enter now ends typing in a field, and is no more than that.
             let now = ctx.cumulative_frame_nr();
             ctx.data_mut(|d| d.insert_temp(typed_enter_id(), now));

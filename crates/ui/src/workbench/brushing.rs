@@ -906,7 +906,7 @@ impl Workbench {
         if let Some(touch) = crate::pen::touch_pressure(ui.ctx()) {
             self.brushing.touch = touch;
         }
-        if ui.ctx().memory(|m| m.focused().is_some()) {
+        if crate::focus::in_use(ui.ctx()) {
             return;
         }
         let pressed = |ui: &Ui, key: Key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
@@ -1101,6 +1101,7 @@ impl Workbench {
                     let command = scene::Command::SetPalettes(palettes);
                     if let Err(why) = self.document.execute_labelled(command, tr(label), None) {
                         self.note = Some(crate::trf!("Couldn't change the palettes: {}.", why));
+                        self.note_is_a_mistake();
                     }
                 }
                 PaletteRequest::Import => {
@@ -1168,6 +1169,7 @@ impl Workbench {
                 .execute_labelled(command, session_label(&session), Some(session.key))
         {
             self.note = Some(crate::trf!("Couldn't paint: {}.", why));
+            self.note_is_a_mistake();
         }
         Some(session)
     }

@@ -49,7 +49,10 @@ impl Workbench {
                     if n == 1 { "" } else { "s" }
                 ));
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't split that off: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't split that off: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 }

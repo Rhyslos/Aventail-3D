@@ -231,6 +231,7 @@ impl Workbench {
                     .unwrap_or_else(|| sculpt::Sculpt::new(live.live.input()));
                 live.live.follow(&back);
                 self.note = Some(crate::trf!("Couldn't sculpt: {}.", why));
+                self.note_is_a_mistake();
             }
         }
     }
@@ -264,6 +265,7 @@ impl Workbench {
                      in space; Make symmetrical needs a shape built symmetrically.",
                     n
                 ));
+                self.note_is_a_mistake();
             }
             Err(sculpt::symmetry::NotSymmetric::Empty) => {
                 self.note = Some(tr("The shape has no points to make symmetrical.").to_string());
@@ -294,6 +296,7 @@ impl Workbench {
             Ok(shape) => shape,
             Err(why) => {
                 self.note = Some(crate::trf!("Couldn't make the shape: {}.", why));
+                self.note_is_a_mistake();
                 return;
             }
         };
@@ -327,7 +330,10 @@ impl Workbench {
                     name
                 ));
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't make the shape: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't make the shape: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -552,6 +558,7 @@ impl Workbench {
                                     .unwrap_or_else(|| sculpt::Sculpt::new(live.live.input()));
                                 live.live.follow(&back);
                                 self.note = Some(crate::trf!("Couldn't sculpt: {}.", why));
+                                self.note_is_a_mistake();
                             }
                         }
                     }

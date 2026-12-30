@@ -57,6 +57,7 @@ impl Workbench {
                 .execute_all_labelled(commands, tr("Delete curve points"), key)
         {
             self.note = Some(crate::trf!("Couldn't do that: {}.", why));
+            self.note_is_a_mistake();
             return Some(0);
         }
         self.note = Some(crate::trf!(

@@ -16,6 +16,7 @@
 use super::Workbench;
 use super::{copying, modelling, showing};
 use crate::commands::{self, CommandId};
+use crate::focus::{self, Kind};
 use crate::keyboard::{self, Cap, KeyId, KeyboardLayout};
 use crate::palette::Mode;
 use crate::selecting::SelectKeys;
@@ -1092,7 +1093,7 @@ impl Workbench {
         let bindings = placed(bindings(select_keys), layout);
         // Esc closes it, as it closes every window (decision 0126), unless
         // a text box (the search) has the keyboard.
-        let typing = ctx.memory(|m| m.focused().is_some());
+        let typing = crate::focus::in_use(ctx);
         let mut open =
             typing || !ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         let viewer = &mut self.shortcuts;
@@ -1113,6 +1114,7 @@ impl Workbench {
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(screen.center())
             .show(ctx, |ui| {
+                focus::keep(ui, Kind::Window);
                 let unit = key_width(ui.available_size());
                 scale_text(ui, unit / NORMAL_KEY);
                 header(ui, viewer, &mut layout);
@@ -1141,6 +1143,7 @@ impl Workbench {
                         });
                         ui.add_space((unit * 0.3).round());
                         mouse_section(ui, viewer, select_keys);
+                        focus::show_focused(ui);
                     });
             });
         self.shortcuts.open = open;
@@ -1180,11 +1183,13 @@ fn scale_text(ui: &mut Ui, scale: f32) {
 /// The search, the keyboard picker and the situation chips.
 fn header(ui: &mut Ui, viewer: &mut ShortcutViewer, layout: &mut KeyboardLayout) {
     ui.horizontal_wrapped(|ui| {
-        ui.add(
+        let filter = ui.add(
             egui::TextEdit::singleline(&mut viewer.filter)
                 .hint_text(tr(FILTER_HINT))
                 .desired_width((ui.spacing().text_edit_width * 0.8).round()),
         );
+        (ui.ctx()).accesskit_node_builder(filter.id, |node| node.set_label(tr(FILTER_HINT)));
+        focus::offer(ui, &filter, true);
         egui::ComboBox::from_label(tr(LAYOUT_LABEL))
             .selected_text(layout.name())
             .show_ui(ui, |ui| {

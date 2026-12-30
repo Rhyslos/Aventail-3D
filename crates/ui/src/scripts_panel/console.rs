@@ -1,12 +1,15 @@
 //! The console line under the output (plan, milestone 3): type a line,
 //! press Enter to run it, Up and Down to go through earlier lines,
-//! Shift + Enter for a new line. Each run is a run of its own, on a copy
+//! Shift + Enter for a new line, Tab to leave it (decision 0367). Each run is a run of its own, on a copy
 //! of the scene, landing as one undo step; nothing carries over from one
 //! line to the next (choice 31).
 
 use crate::text::tr;
 use egui::{Key, KeyboardShortcut, Modifiers, Ui};
 use script::Language;
+
+/// What the console line is called, for screen readers.
+pub(crate) const CONSOLE_LABEL: &str = crate::text!("Console line");
 
 /// The most earlier lines kept.
 pub(crate) const MAX_HISTORY: usize = 100;
@@ -92,6 +95,10 @@ pub(crate) struct Console {
     /// The cursor goes to the end of the line next frame: after Up or
     /// Down.
     move_to_end: bool,
+    /// The line gets the keyboard next frame, if a key showed the panel.
+    pub(crate) take_keyboard: bool,
+    /// What had the keyboard before.
+    pub(crate) before: Option<egui::Id>,
     /// The text box's id, once drawn.
     pub(crate) id: Option<egui::Id>,
 }
@@ -103,6 +110,8 @@ impl Default for Console {
             language: Language::LustScript,
             history: History::default(),
             move_to_end: false,
+            take_keyboard: false,
+            before: None,
             id: None,
         }
     }
@@ -114,13 +123,17 @@ impl Console {
     pub(crate) fn show(&mut self, ui: &mut Ui, running: bool) -> Option<Entered> {
         let id = ui.id().with(r"script console");
         self.id = Some(id);
+        if std::mem::take(&mut self.take_keyboard) && crate::focus::by_keys(ui.ctx()) {
+            self.before = ui.memory(|m| m.focused());
+            ui.memory_mut(|m| m.request_focus(id));
+        }
         let focused = ui.ctx().memory(|m| m.has_focus(id));
         let mut entered = None;
         if focused {
             entered = self.keys(ui, id, running);
         }
         ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt(id.with(r"language"))
+            let language = egui::ComboBox::from_id_salt(id.with(r"language"))
                 .width(84.0)
                 .selected_text(language_name(self.language))
                 .show_ui(ui, |ui| {
@@ -130,17 +143,27 @@ impl Console {
                 })
                 .response
                 .on_hover_text(tr("The language the console line is written in"));
+            let name = crate::trf!(
+                "{}: {}",
+                tr("Language of the console line"),
+                language_name(self.language)
+            );
+            (ui.ctx()).accesskit_node_builder(language.id, |node| node.set_label(name));
             let rows = self.text.lines().count().clamp(1, 6);
             let output = egui::TextEdit::multiline(&mut self.text)
                 .id(id)
                 .code_editor()
+                // Tab goes on to the next thing: one could never leave.
+                .lock_focus(false)
                 .desired_rows(rows)
                 .desired_width(f32::INFINITY)
                 .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))
                 .hint_text(tr(
-                    "Type a line and press Enter to run it. Up and Down go through earlier lines; Shift + Enter adds a line.",
+                    "Type a line and press Enter to run it. Up and Down go through earlier lines; Shift + Enter adds a line; Tab leaves it.",
                 ))
                 .show(ui);
+            let name = tr(CONSOLE_LABEL);
+            (ui.ctx()).accesskit_node_builder(id, |node| node.set_label(name));
             if std::mem::take(&mut self.move_to_end) {
                 let mut state = output.state.clone();
                 let end = egui::text::CCursor::new(self.text.chars().count());

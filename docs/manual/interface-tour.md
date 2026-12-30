@@ -135,9 +135,40 @@ Every window the app opens (Export, Settings, Check for baking, About, and the q
 - **The title bar** names the window. Anything that decides the rest sits beside the name: Export's **Made for**. The **×** on the right closes it.
 - **A side list** on the left, in windows with more than one part (Export, Settings). Click a section to show it. A word on the right of a section tells you its state, such as **on** or **off**. Sections only appear once there is something in them.
 - **Settings in rows**: the name on the left, the control on the right, under small headings. Two to four choices sit side by side in one box (*Metres | Centimetres*): click the one you want. Longer lists open from a box with a small arrow. A setting with a small lock is fixed by another choice (an export preset); the window says where to change it.
-- **The footer** at the bottom: the main button on the right, filled in the accent colour (**Export…**, **Done**, **Save**), with **Cancel** beside it. **Enter** presses the main button and **Esc** closes the window; neither does anything to the page behind it. While you are typing in a field, Enter ends the typing first. Two questions want a click instead of Enter, because a slip there would matter: letting a script reach files, and restarting for an update.
+- **The footer** at the bottom: the main button on the right, filled in the accent colour (**Export…**, **Done**, **Save**), with **Cancel** beside it. **Enter** presses the main button and **Esc** closes the window; neither does anything to the page behind it. While you are typing in a field, Enter ends the typing first.
 
-A question (such as *Save changes?*) dims the rest of the app until you answer it, so nothing changes behind it.
+A question (such as *Save changes?*) dims the rest of the app until you answer it, so nothing changes behind it. In some questions a slip would matter: merging layers anyway, remeshing a heavy shape, letting a script reach files, restarting for an update. There **Enter** presses the button that changes nothing.
+
+### Windows without a mouse
+
+Every window, question and list can be used with the keyboard alone. **Why it is there:** some people can't use a mouse, some see the screen through a screen reader, and for the rest it is often quicker.
+
+| Key | What it does in a window |
+|---|---|
+| `Tab`, `Shift + Tab` | To the next thing, or the one before, round and round. Never to what lies behind the window |
+| `Space` | Presses the button, ticks the box, or opens the list the keyboard is on |
+| `Enter` | Presses the button the keyboard is on; on nothing in particular, the main button |
+| `↑` `↓` `←` `→` | To what lies that way, in a list and between buttons |
+| `Esc` | Closes the window. In a number or a list, it leaves that first |
+
+- **A frame** in the accent colour shows where the keyboard is, once you have used a key. With a mouse you never see it.
+- **A window opens with the keyboard on its title**, so `Enter` works at once. A question opens on its safe button.
+- **Closing it** puts the keyboard back where it was.
+- [Search](command-search.md) with `Space` is the quickest way to open a window: *export*, `Enter`.
+
+The menus and panels of the main window can't be reached with `Tab` yet: there it steps [back to the Model mode](modes.md).
+
+### With a screen reader
+
+A screen reader, such as Windows' own Narrator (`Ctrl + Windows + Enter` turns it on and off), is told:
+
+- **what the status bar says**, as it is said: *Undone: Move.*, *Nothing to undo.* Mistakes, and answers to a key that did nothing, come at once. While you drag something it is quiet, and tells the end of it.
+- **the mode and what is selected**, when they change;
+- **the name of a window or question** as it opens, and of each thing in it;
+- **in a [search](command-search.md)**, how many were found, and the one that is lit;
+- **what a [script](scripts.md#the-console-line) prints.**
+
+What is drawn in the 3D view itself can't be read out. The [console line](scripts.md#the-console-line) (`F11`) makes, moves and changes shapes by typing.
 
 The menus on the menu bars have the same calm look: roomy rows, keys lined up on the right, and lines between groups of entries.
 

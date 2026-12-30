@@ -286,7 +286,10 @@ impl Workbench {
                     name
                 ));
             }
-            Err(why) => self.note = Some(why.to_string()),
+            Err(why) => {
+                self.note = Some(why.to_string());
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -310,7 +313,10 @@ impl Workbench {
                     super::files::file_name(&path)
                 ));
             }
-            Err(why) => self.note = Some(why),
+            Err(why) => {
+                self.note = Some(why);
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -330,7 +336,10 @@ impl Workbench {
                     viewer,
                 ));
             }
-            Err(why) => self.note = Some(why),
+            Err(why) => {
+                self.note = Some(why);
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -428,7 +437,7 @@ impl Workbench {
                     } else {
                         tr("Cancel")
                     };
-                    cancel = dialog::plain_button(ui, label).clicked();
+                    cancel = dialog::safe_button(ui, label).clicked();
                 });
             });
         if choose {

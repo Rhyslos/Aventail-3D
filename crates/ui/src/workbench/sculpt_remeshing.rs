@@ -171,6 +171,7 @@ impl Workbench {
                 smallest: mesh::remesh::voxel_for(area, MAX_SCULPT_POLYGONS) * scale,
             };
             self.note = Some(crate::trf!("Couldn't remesh: {}.", problem));
+            self.note_is_a_mistake();
             return;
         }
         let order = Order {
@@ -250,6 +251,7 @@ impl Workbench {
             }
             Err(why) => {
                 self.note = Some(crate::trf!("Couldn't remesh: {}.", why));
+                self.note_is_a_mistake();
                 return;
             }
         };
@@ -321,7 +323,10 @@ impl Workbench {
                     ));
                 }
             }
-            Err(why) => self.note = Some(crate::trf!("Couldn't remesh: {}.", why)),
+            Err(why) => {
+                self.note = Some(crate::trf!("Couldn't remesh: {}.", why));
+                self.note_is_a_mistake();
+            }
         }
     }
 
@@ -505,7 +510,7 @@ impl Workbench {
                         if crate::dialog::main_button(ui, tr("Remesh anyway")).clicked() {
                             answer = Some(true);
                         }
-                        if crate::dialog::plain_button(ui, tr("Don't remesh")).clicked() {
+                        if crate::dialog::safe_button(ui, tr("Don't remesh")).clicked() {
                             answer = Some(false);
                         }
                     });
