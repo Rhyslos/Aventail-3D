@@ -152,7 +152,7 @@ Not mended:
 
 ### Measured on a dense shape
 
-A ball of 200 000 triangles, a 4096-pixel texture set of 20 layers, on two processor cores without a graphics card (`stencils_decals_and_areas_keep_up_on_a_dense_ball` in the heavy painting check). The limits were written down before measuring and stay as they were, so the rows that miss them are marked SLOW in the check until they are mended.
+A ball of 200 000 triangles, a 4096-pixel texture set of 20 layers, on two processor cores without a graphics card (`stencils_decals_and_areas_keep_up_on_a_dense_ball` in the heavy painting check). The limits were written down before measuring and stay as they were, so the rows that miss them are marked SLOW in the check until they are mended ([they were](#big-dabs-on-heavy-models-mended-30-december-2026), on 30 December).
 
 | Step | Slowest | Average | Limit | |
 |---|---|---|---|---|
@@ -200,6 +200,93 @@ Run once, on 28 December, on the same two cores: everything within its limit but
 | Growing leaves of 60 points: Finish | 127 ms | 50 ms | 176 ms alone. Letting go lays the leaves that were held back to lie on top, and the last one, all in that frame. It is how growing works, so it stays |
 | Entering Sculpt mode | 685 ms | 100 ms | Sculpting's, not the painter's: see [Phase 17's plan](phase-17.md#findings-for-the-sculpting-overhaul) |
 | A symmetric sculpting stroke: start, frames | 65 and 35 ms | 60 and 33 ms | The same |
+
+### Big dabs on heavy models, mended (30 December 2026)
+
+[Decision 0361](../decisions/0361-big-dabs-on-heavy-models.md). Measured on the same two cores without a graphics card, the code before and after in turns, twice each, so both numbers of a row are of the same minutes. (The machine was up to 1.2 times slower than on 28 December.) No limit was changed. The rows *is there after* are new: no frame waits long for the paint any more, so how long a person does is timed as well, against the limits the old rows had.
+
+On the ball of 200 000 triangles:
+
+| Step | Before | Now | Limit | |
+|---|---|---|---|---|
+| Hard round, 60 points: start | 427 and 434 ms | 38 and 38 ms | 250 ms | ok |
+| Its first dab is there after | not timed | 223 and 227 ms | 250 ms | ok |
+| Each frame | 182 and 193 ms | 45 and 44 ms | 100 ms | ok |
+| Finish | 8 and 8 ms | 8 and 8 ms | 50 ms | ok |
+| Its end is there after | not timed | 8 and 8 ms | 100 ms | ok |
+| Staying on the part, the first time | 517 and 517 ms | 69 and 69 ms | 1000 ms | ok |
+| Its first dab is there after | not timed | 335 and 329 ms | 1000 ms | ok |
+| Each frame | 186 and 191 ms | 43 and 44 ms | 100 ms | ok |
+| Finish | 8 and 9 ms | 7 and 8 ms | 50 ms | ok |
+| Its end is there after | not timed | 7 and 8 ms | 100 ms | ok |
+| On the UV piece, the first time | 570 and 592 ms | 134 and 141 ms | 1000 ms | ok |
+| Its first dab is there after | not timed | 404 and 403 ms | 1000 ms | ok |
+| Each frame | 188 and 184 ms | 45 and 44 ms | 100 ms | ok |
+| Finish | 8 and 8 ms | 8 and 8 ms | 50 ms | ok |
+| Its end is there after | not timed | 8 and 8 ms | 100 ms | ok |
+| On the UV piece again | 424 and 425 ms | 41 and 47 ms | 250 ms | ok |
+| Its first dab is there after | not timed | 227 and 251 ms | 250 ms | SLOW |
+| Each frame | 196 and 184 ms | 56 and 45 ms | 100 ms | ok |
+| Finish | 8 and 8 ms | 8 and 8 ms | 50 ms | ok |
+| Its end is there after | not timed | 8 and 8 ms | 100 ms | ok |
+| Leaves of 100 points held over it | 2 and 2 ms | 2 and 1 ms | 50 ms | ok |
+| Growing leaves of 100 points: the first | 4 and 4 ms | 4 and 4 ms | 500 ms | ok |
+| Its first dab is there after | not timed | 8 and 8 ms | 500 ms | ok |
+| Each frame | 455 and 454 ms | 36 and 40 ms | 250 ms | ok |
+| Finish | 414 and 418 ms | 28 and 28 ms | 50 ms | ok |
+| Its end is there after | not timed | 353 and 303 ms | 250 ms | SLOW |
+| Hard round, 200 points: start | 564 and 577 ms | 35 and 35 ms | 500 ms | ok |
+| Its first dab is there after | not timed | 338 and 266 ms | 500 ms | ok |
+| Each frame | 1 and 1 ms | 67 and 47 ms | 250 ms | ok |
+| Finish | 204 and 202 ms | 10 and 10 ms | 50 ms | ok |
+| Its end is there after | not timed | 10 and 10 ms | 250 ms | ok |
+| The same through a stencil: start | 964 and 1000 ms | 35 and 43 ms | 600 ms | ok |
+| Its first dab is there after | not timed | 474 and 426 ms | 600 ms | ok |
+| Each frame | 1 and 2 ms | 48 and 50 ms | 300 ms | ok |
+| Finish | 590 and 591 ms | 11 and 10 ms | 50 ms | ok |
+| Its end is there after | not timed | 11 and 10 ms | 300 ms | ok |
+| A decal is laid | 557 and 559 ms | 153 and 160 ms | 500 ms | ok |
+| It is there after | not timed | 660 and 656 ms | 1000 ms | ok |
+| Dragged over the ball (each frame) | 532 and 514 ms | 24 and 20 ms | 100 ms | ok |
+| Let go | 11 and 11 ms | 227 and 217 ms | 500 ms | ok |
+| It is there after | not timed | 692 and 681 ms | 1000 ms | ok |
+
+On the cube, whose triangles are few and big:
+
+| Step | Before | Now | Limit | |
+|---|---|---|---|---|
+| Hard round, 60 points: start | 199 and 218 ms | 38 and 40 ms | 250 ms | ok |
+| Paint with it (each frame) | 56 and 55 ms | 61 and 60 ms | 100 ms | ok |
+| Finish | 7 and 7 ms | 7 and 6 ms | 50 ms | ok |
+| Its end is there after | not timed | 7 and 6 ms | 100 ms | ok |
+| A leaf of 200 points: its first dab | 346 and 352 ms | 32 and 32 ms | 500 ms | ok |
+| Paint with it (each frame) | 1 and 1 ms | 16 and 16 ms | 250 ms | ok |
+| Finish | 7 and 7 ms | 27 and 28 ms | 50 ms | ok |
+| Its end is there after | not timed | 103 and 104 ms | 250 ms | ok |
+| The same, 10% apart: its first dab | 343 and 337 ms | 36 and 35 ms | 500 ms | ok |
+| Paint with it (each frame) | 177 and 170 ms | 16 and 16 ms | 250 ms | ok |
+| Finish | 8 and 7 ms | 27 and 24 ms | 50 ms | ok |
+| Its end is there after | not timed | 297 and 315 ms | 250 ms | SLOW |
+| Scattered leaves of 60 points: the first | 106 and 100 ms | 40 and 37 ms | 250 ms | ok |
+| Paint with them (each frame) | 281 and 160 ms | 33 and 33 ms | 200 ms | ok |
+| Finish | 9 and 9 ms | 26 and 26 ms | 50 ms | ok |
+| Its end is there after | not timed | 50 and 50 ms | 200 ms | ok |
+| Growing leaves of 60 points: the first | 2 and 2 ms | 2 and 2 ms | 250 ms | ok |
+| Paint with them (each frame) | 236 and 236 ms | 53 and 54 ms | 200 ms | ok |
+| Finish | 236 and 227 ms | 20 and 16 ms | 50 ms | ok |
+| Its end is there after | not timed | 82 and 78 ms | 200 ms | ok |
+| Undo that | 8 and 8 ms | 45 and 57 ms | 150 ms | ok |
+
+What it says:
+
+- **The window doesn't stop** as the pen touches down or is lifted. Every row that was over its limit is under it.
+- **The first dab is there sooner than before**, in about half the time, through a stencil too.
+- **The decal's row was wrong.** The check pressed beside the decal and so painted a stroke with the 200-point brush. It drags the decal now, which was quick all along. *Let go* used to time letting go of that stroke; letting go of a decal waits 150 ms for its picture, then makes it beside what goes on.
+- **Still over:** the end of a hurried stroke of very big leaves (297 to 353 ms, limit 250). Leaves have colours of their own that lie over each other, so nothing of them can be left out. The whole stroke, from the press to its last paint, takes 520 to 570 ms on the ball where it took 900, and as long as before or up to a tenth longer on the cube, where the window stood still for it before. It would take more processor cores, or the graphics card.
+- **On the edge:** the hard round's first dab (205 to 251 ms, limit 250). Laying the surface out flat, one triangle after another from the middle, can't be shared out over the cores, and is 40 to 50 ms of it.
+- **It varies:** a line of 20 points shown while `Shift` is held, on the cube, had one frame of 68 to 84 ms in some runs (limit 50) and 14 to 19 in others, as before. The line's paint is there sooner now, so the frame that mixes it with the layers can fall among those the row times.
+- **What is mixed meanwhile counts:** the cube's case began strokes while the whole painting was still being mixed beside them. It waits for that now.
+- **Entering Sculpt mode** took 571 to 855 ms because of round 6's pictures; it takes 8 to 26 now ([Phase 17's plan](phase-17.md#findings-for-the-sculpting-overhaul)).
 
 ## Export padding (27 December 2026)
 

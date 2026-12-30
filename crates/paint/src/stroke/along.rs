@@ -3,6 +3,7 @@
 //! surface round the dab is laid out flat ([`crate::wrap`]), and each
 //! texel's distance from the middle measured on it.
 
+use super::ready::With;
 use super::{DabJob, EDGE_REACH, Piece, Target, edge_lines};
 use crate::surface::{closest_on_triangle, tile_shifts};
 use crate::wrap::{Laid, Landing, Unfolder, facing_of, land};
@@ -139,13 +140,14 @@ pub(super) fn axes(job: &DabJob<'_>, normal: Vec3) -> Option<(Vec3, Vec3)> {
 }
 
 /// The triangles `job`'s dab reaches along the surface, ready to paint on
-/// a texture `size` texels across, and every way there. `None` when the
+/// a texture `size` texels across, worked out `with` what is known. `None` when the
 /// dab lies on no surface.
 pub(super) fn pieces_along(
     job: &DabJob<'_>,
     size: f32,
     unfolder: &mut Unfolder,
-) -> Option<(Vec<Piece>, Vec<Laid>, f32)> {
+    with: &With<'_>,
+) -> Option<Along> {
     let (target, dab) = (&job.target, &job.dab);
     let (surface, model) = (target.surface, target.model);
     let toward = target.view.toward_camera(dab.world);
@@ -166,59 +168,142 @@ pub(super) fn pieces_along(
         across,
         down,
     };
+    if with.is_spent(target, centre, reach) {
+        return Some(Along {
+            reach,
+            ..Along::default()
+        });
+    }
     let count = unfolder.unfold(surface, model, &landing, reach).len();
-    let mut pieces = Vec::new();
-    let mut ways: Vec<Laid> = Vec::with_capacity(count);
-    for n in 0..count {
-        let i = unfolder.triangle(n);
-        // Each triangle once, with all its ways.
-        if !unfolder.is_last(n) || !target.slots.contains(&surface.triangles()[i].slot) {
-            continue;
+    // Each triangle once, with all its ways, but those the stroke can lay
+    // nothing more on.
+    let list: Vec<usize> = (0..count)
+        .filter(|n| unfolder.is_last(*n))
+        .map(|n| unfolder.triangle(n))
+        .filter(|i| !with.left_out(*i) && target.slots.contains(&surface.triangles()[*i].slot))
+        .collect();
+    let on = On {
+        job,
+        size,
+        reach,
+        unfolder,
+    };
+    let full = |texel: f32| with.full.map_or(0.0, |full| full.of(texel));
+    let threads = with.cores.min(list.len() / SOME_TRIANGLES).max(1);
+    let share = list.len().div_ceil(threads).max(1);
+    let mut parts = std::thread::scope(|scope| {
+        let mut parts = list.chunks(share);
+        let first = parts.next().unwrap_or_default();
+        let others: Vec<_> = parts
+            .map(|part| (part, scope.spawn(|| on.pieces(part, &full))))
+            .collect();
+        let mut all = vec![on.pieces(first, &full)];
+        all.extend(others.into_iter().map(|(part, work)| {
+            // (One that went wrong is worked out here, where a panic is
+            // dealt with as any other.)
+            work.join().unwrap_or_else(|_| on.pieces(part, &full))
+        }));
+        all.into_iter()
+    });
+    let mut out = parts.next().unwrap_or_default();
+    for mut part in parts {
+        let from = out.ways.len() as u32;
+        for piece in &mut part.pieces {
+            if let Some(lay) = &mut piece.lay {
+                lay.ways.0 += from;
+            }
         }
-        let world = world_of(i);
-        let normal = facing_of(&world, model);
-        let through = job.brush.paints_through();
-        // Turned away at its three corners, it is turned away all over.
-        let away = |p: &Vec3| normal.dot(target.view.toward_camera(*p)) <= 0.0;
-        if !through && world.iter().all(away) {
-            continue;
-        }
-        let first = ways.len() as u32;
-        ways.extend(unfolder.ways_to(i));
-        let list = &ways[first as usize..];
-        let fade = if through {
-            Fade::None
-        } else {
-            fade_of(target, i, &world, normal)
-        };
-        let uvs = surface.triangles()[i].uvs;
-        let whole = uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
-        for shift in tile_shifts(&whole, size) {
-            let texel = whole.map(|p| p + shift);
-            let Some((lo, hi)) = texels_reached(list, &texel, reach) else {
-                continue;
-            };
-            let lo = lo.max(Vec2::ZERO);
-            let hi = hi.min(Vec2::splat(size - 1.0));
-            if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
+        out.pieces.append(&mut part.pieces);
+        out.ways.append(&mut part.ways);
+        out.away.append(&mut part.away);
+    }
+    out.reach = reach;
+    Some(out)
+}
+
+/// Fewer triangles than this under a dab aren't worth a thread.
+const SOME_TRIANGLES: usize = 2_000;
+
+/// What a dab laid along the surface reaches.
+#[derive(Default)]
+pub(super) struct Along {
+    /// The triangles, ready to paint, and every way there.
+    pub(super) pieces: Vec<Piece>,
+    pub(super) ways: Vec<Laid>,
+    /// Those turned away all over: nothing of the stroke lands there.
+    pub(super) away: Vec<u32>,
+    /// How far the dab reaches.
+    pub(super) reach: f32,
+}
+
+/// A dab whose surface is laid out.
+struct On<'a> {
+    job: &'a DabJob<'a>,
+    size: f32,
+    reach: f32,
+    unfolder: &'a Unfolder,
+}
+
+impl On<'_> {
+    /// `triangles` ready to paint, `full` saying how far the dab's full part
+    /// goes for texels of a width.
+    fn pieces(&self, triangles: &[usize], full: &dyn Fn(f32) -> f32) -> Along {
+        let (job, size, reach) = (self.job, self.size, self.reach);
+        let target = &job.target;
+        let (surface, model) = (target.surface, target.model);
+        let mut out = Along::default();
+        for &i in triangles {
+            let world = surface.triangles()[i]
+                .points
+                .map(|p| model.transform_point3(p));
+            let normal = facing_of(&world, model);
+            let through = job.brush.paints_through();
+            // Turned away at its three corners, it is turned away all over.
+            let away = |p: &Vec3| normal.dot(target.view.toward_camera(*p)) <= 0.0;
+            if !through && world.iter().all(away) {
+                out.away.push(i as u32);
                 continue;
             }
-            pieces.push(Piece {
-                world,
-                normal,
-                texel,
-                texel_size: super::texel_size(&world, &texel),
-                edges: edge_lines(&texel),
-                columns: (lo.x.floor() as u32, hi.x.ceil() as u32),
-                rows: (lo.y.floor() as u32, hi.y.ceil() as u32),
-                lay: Some(Lay {
-                    ways: (first, list.len() as u32),
-                }),
-                fade,
-            });
+            let first = out.ways.len() as u32;
+            out.ways.extend(self.unfolder.ways_to(i));
+            let list = &out.ways[first as usize..];
+            let fade = if through {
+                Fade::None
+            } else {
+                fade_of(target, i, &world, normal)
+            };
+            let uvs = surface.triangles()[i].uvs;
+            let whole = uvs.map(|uv| Vec2::new(uv.x * size, (1.0 - uv.y) * size));
+            for shift in tile_shifts(&whole, size) {
+                let texel = whole.map(|p| p + shift);
+                let Some((lo, hi)) = texels_reached(list, &texel, reach) else {
+                    continue;
+                };
+                let lo = lo.max(Vec2::ZERO);
+                let hi = hi.min(Vec2::splat(size - 1.0));
+                if lo.x > hi.x || lo.y > hi.y || !lo.is_finite() || !hi.is_finite() {
+                    continue;
+                }
+                let texel_size = super::texel_size(&world, &texel);
+                out.pieces.push(Piece {
+                    triangle: i as u32,
+                    full: super::sure::is_full(list, texel_size, full(texel_size)),
+                    world,
+                    normal,
+                    texel,
+                    texel_size,
+                    edges: edge_lines(&texel),
+                    columns: (lo.x.floor() as u32, hi.x.ceil() as u32),
+                    rows: (lo.y.floor() as u32, hi.y.ceil() as u32),
+                    lay: Some(Lay {
+                        ways: (first, list.len() as u32),
+                    }),
+                    fade,
+                });
+            }
         }
+        out
     }
-    Some((pieces, ways, reach))
 }
 
 /// The box of texels a dab reaching `reach` covers on a triangle at `texel`, laid out in

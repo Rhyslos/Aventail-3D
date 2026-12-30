@@ -4,10 +4,12 @@
 //! Built from the shape as drawn, in its own space, with the same cut into
 //! triangles as drawing, picking and export ([`mesh::face_triangles`]).
 
+use crate::folds::Folds;
 use crate::links::Links;
 use crate::texture_grid::TextureGrid;
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use mesh::Mesh;
+use std::sync::{Arc, Mutex};
 
 /// One triangle of the shape.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -63,8 +65,21 @@ pub struct PaintSurface {
     grid: Vec<Vec<u32>>,
     /// Which triangles touch, worked out when first asked for.
     links: std::sync::OnceLock<Links>,
+    /// How they fold over onto each other as the shape was last placed under
+    /// a big dab, for a dense one.
+    folds: KeptFolds,
     /// Which lie where on the texture, the same.
     on_texture: std::sync::OnceLock<TextureGrid>,
+}
+
+/// The folds kept last; a copy of the surface begins without.
+#[derive(Debug, Default)]
+struct KeptFolds(Mutex<Option<Arc<Folds>>>);
+
+impl Clone for KeptFolds {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
 }
 
 impl PaintSurface {
@@ -164,11 +179,31 @@ impl PaintSurface {
                 .map(|cell| size_of_val(cell.as_slice()))
                 .sum::<usize>()
             + self.links.get().map_or(0, Links::memory_size)
+            + self
+                .folds
+                .0
+                .lock()
+                .map_or(0, |f| f.as_ref().map_or(0, |f| f.memory_size()))
     }
 
     /// Which of its triangles touch.
     pub(crate) fn links(&self) -> &Links {
         self.links.get_or_init(|| Links::of(&self.triangles))
+    }
+
+    /// How its triangles fold over onto each other placed by `model`, if
+    /// that is kept.
+    pub(crate) fn folds(&self, model: Mat4) -> Option<Arc<Folds>> {
+        let kept = self.folds.0.lock().ok()?;
+        kept.as_ref().filter(|f| f.is_for(model)).cloned()
+    }
+
+    /// Keeps that for the dabs that follow, in place of what was kept.
+    pub(crate) fn keep_folds(&self, model: Mat4) {
+        let folds = Arc::new(Folds::of(self, model));
+        if let Ok(mut kept) = self.folds.0.lock() {
+            *kept = Some(folds);
+        }
     }
 
     /// Works out now what the first dab laid along the surface needs, so

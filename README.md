@@ -512,6 +512,7 @@ Newest first. One line per finished milestone or passed gate.
 
 | Date | Event |
 | --- | --- |
+| 2026-12-30 | Texture painter: **big brushes on heavy models no longer stop the window**, with the same paint to the byte ([decision 0361](docs/decisions/0361-big-dabs-on-heavy-models.md)) |
 | 2026-12-30 | The settings overhaul, round 2: each setting on its own ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md)) |
 | 2026-12-29 | The settings overhaul, round 1: the faults first ([decision 0362](docs/decisions/0362-settings-faults-first.md)) |
 | 2026-12-28 | Texture painter overhaul, milestone 9: **stencils and decals**: any brush paints through the light parts of a picture laid over the view; the picture is moved, turned and sized on the view itself; decals are layers that wrap a picture round the model like a sticker, and can be slid, turned and sized at any time ([decision 0353](docs/decisions/0353-stencils-and-decals.md)) |

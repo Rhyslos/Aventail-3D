@@ -755,6 +755,8 @@ impl Workbench {
     /// A workbench with the saved panel layout, if it is usable, or the
     /// standard one.
     pub fn new(info: AppInfo, saved_layout: Option<DockState<Panel>>) -> Self {
+        // (Sculpt and Paint mode show them all as they are entered.)
+        sculpt::alpha::make_ahead();
         let had_saved = saved_layout.is_some();
         let (dock, note) = restore_or_default(saved_layout);
         // A saved layout keeps the user's own sizes; a new or replaced one
@@ -995,6 +997,7 @@ impl Workbench {
             self.wake();
         }
         let mut actions = Vec::new();
+        self.begin_brush_frame(ui.ctx());
         let revision_at_start = self.document.revision();
         // Esc while a number is typed is the field's alone.
         crate::number_field::take_escape(ui.ctx());
@@ -1853,6 +1856,8 @@ mod brush_surfaces;
 mod brush_surfaces_tests;
 mod brushing;
 pub(crate) use brushing::screen_picking;
+#[cfg(test)]
+mod brushing_laying_tests;
 #[cfg(test)]
 mod brushing_tests;
 mod cage;

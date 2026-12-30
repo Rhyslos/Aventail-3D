@@ -5,7 +5,7 @@
 //! and each texel reads its place on the picture. So it bends over edges
 //! and round curves as a sticker does, and runs on over UV seams.
 
-use super::ready::{Ready, ready, shared_out};
+use super::ready::{Ready, With, ready, shared_out};
 use super::{Dab, DabJob, Frame, Piece, StrokeCanvas, Target, visit};
 use crate::brush::{Alignment, Brush, BrushKind, Laying};
 use crate::decal::Decal;
@@ -66,7 +66,7 @@ pub fn decal_image(
         },
         laying: Laying::Fine,
     };
-    let mut ready = ready(&job, size as f32, &mut Unfolder::default());
+    let mut ready = ready(&job, size as f32, &mut Unfolder::default(), With::default());
     if standing.inside_out {
         // (Laid across, it stops where the surface turns from it.)
         ready.pieces.iter_mut().for_each(|p| p.normal = -p.normal);
@@ -96,15 +96,22 @@ pub fn decal_image(
             let rows = (band.rows.clone(), 1);
             let wide = per_unit * texel_across(piece, &ready);
             let skip = |band: &super::Band<'_>, x, y| band.covered(x, y) >= 1.0;
-            visit(band, rows, piece, &ready, skip, |band, t| {
-                let place = t.offset * per_unit + side * 0.5;
-                let [r, g, b, a] = decal.picture.within(place, wide);
-                let a = f32::from(a) * t.share;
-                if a > 0.0 {
-                    let color = [f32::from(r), f32::from(g), f32::from(b), a];
-                    band.cover_at(t.x, t.y, 1.0, (&lays, color), None);
-                }
-            });
+            visit(
+                band,
+                rows,
+                (piece, super::sure::Sure::default()),
+                &ready,
+                skip,
+                |band, t| {
+                    let place = t.offset * per_unit + side * 0.5;
+                    let [r, g, b, a] = decal.picture.within(place, wide);
+                    let a = f32::from(a) * t.share;
+                    if a > 0.0 {
+                        let color = [f32::from(r), f32::from(g), f32::from(b), a];
+                        band.cover_at(t.x, t.y, 1.0, (&lays, color), None);
+                    }
+                },
+            );
         }
     });
     Some(canvas.image().clone())

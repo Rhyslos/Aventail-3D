@@ -501,6 +501,12 @@ impl Workbench {
             || self.following.is_behind(&self.document)
     }
 
+    /// Waits for long work as the app does, for the heavy checks.
+    #[cfg(test)]
+    pub(super) fn wait_as_the_app_does(&mut self) {
+        self.long_work.patience = PATIENCE;
+    }
+
     /// Has work started from now on wait at the gate returned until it is
     /// opened (set), the window going on meanwhile, for tests.
     #[cfg(test)]

@@ -4,7 +4,7 @@
 //! It is read smoothly whether it is enlarged or shrunk
 //! ([decision 0337](../../../../docs/decisions/0337-strokes-follow-the-hand.md)).
 
-use crate::picture::Picture;
+use crate::picture::{Lens, Picture};
 use glam::Vec2;
 use std::sync::Arc;
 
@@ -52,27 +52,69 @@ impl Stencil {
         self.picture.rgba()
     }
 
-    /// Which of its pixels lies at screen point `at`, and how many of them
-    /// `wide` points are; `None` for one of no size.
-    fn pixel(&self, at: Vec2, wide: f32) -> Option<(Vec2, f32)> {
-        if self.scale.is_nan() || self.scale <= 0.0 {
+    /// How it is read for texels `wide` points across: the same for all of
+    /// them.
+    pub(super) fn look(&self, wide: f32) -> Look {
+        let (width, height) = self.size();
+        let pixels = wide / self.scale;
+        Look {
+            wide,
+            pixels,
+            middle: Vec2::new(width as f32, height as f32) * 0.5,
+            turned: (self.turn != 0.0).then(|| Vec2::from_angle(-self.turn)),
+            lens: self.picture.lens(pixels),
+        }
+    }
+
+    /// Whether every texel seen from `lo` to `hi` on screen, up to `wide`
+    /// points across, is given the same colour however wide it is: of the
+    /// picture itself, and not of its edge.
+    pub(super) fn is_steady(&self, seen: (Vec2, Vec2), wide: f32) -> bool {
+        self.own_pixels(seen, wide).is_some()
+    }
+
+    /// The one colour every such texel is given, if there is one.
+    pub(super) fn one_colour(&self, seen: (Vec2, Vec2), wide: f32) -> Option<[u8; 4]> {
+        self.picture.one_colour(self.own_pixels(seen, wide)?)
+    }
+
+    /// The box of the picture's pixels seen from `lo` to `hi` on screen by
+    /// texels up to `wide` points across, if they are read as they are.
+    fn own_pixels(&self, (lo, hi): (Vec2, Vec2), wide: f32) -> Option<(Vec2, Vec2)> {
+        let look = self.look(wide);
+        if self.scale.is_nan() || self.scale <= 0.0 || look.pixels.is_nan() || look.pixels > 1.0 {
             return None;
         }
-        let (width, height) = self.size();
-        let middle = Vec2::new(width as f32, height as f32) * 0.5;
-        let mut from = at - self.centre;
-        if self.turn != 0.0 {
-            from = Vec2::from_angle(-self.turn).rotate(from);
+        let place = |p: Vec2| {
+            let from = p - self.centre;
+            let from = look.turned.map_or(from, |turned| turned.rotate(from));
+            from / self.scale + look.middle
+        };
+        let corners = [lo, hi, Vec2::new(lo.x, hi.y), Vec2::new(hi.x, lo.y)].map(place);
+        let all = |f: fn(Vec2, Vec2) -> Vec2| corners.into_iter().reduce(f).unwrap_or(lo);
+        let box_of = (all(Vec2::min), all(Vec2::max));
+        let whole = (self.picture).is_well_inside(box_of, Vec2::splat(look.pixels));
+        whole.then_some(box_of)
+    }
+
+    /// [`Self::at_screen`], its texel's `look` worked out.
+    #[inline]
+    pub(super) fn seen(&self, at: Vec2, look: &Look) -> [u8; 4] {
+        if self.scale.is_nan() || self.scale <= 0.0 {
+            return [0; 4];
         }
-        Some((from / self.scale + middle, wide / self.scale))
+        let mut from = at - self.centre;
+        if let Some(turned) = look.turned {
+            from = turned.rotate(from);
+        }
+        let at = from / self.scale + look.middle;
+        (self.picture).within_by(at, Vec2::splat(look.pixels), &look.lens)
     }
 
     /// Its colour at screen point `at`, for a texel `wide` points across;
     /// transparent outside it.
     pub fn at_screen(&self, at: Vec2, wide: f32) -> [u8; 4] {
-        (self.pixel(at, wide)).map_or([0; 4], |(p, wide)| {
-            self.picture.within(p, Vec2::splat(wide))
-        })
+        self.seen(at, &self.look(wide))
     }
 
     /// Its colour at `uv` when it is stretched over the texture square
@@ -85,6 +127,24 @@ impl Stencil {
             Vec2::new(uv.x, 1.0 - uv.y) * size,
             size.max_element() * wide,
         )
+    }
+}
+
+/// How a stencil is read for texels of one width.
+#[derive(Debug, Clone)]
+pub(super) struct Look {
+    /// That width, in screen points and in the picture's pixels.
+    wide: f32,
+    pixels: f32,
+    /// The picture's middle, and how far it is turned.
+    middle: Vec2,
+    turned: Option<Vec2>,
+    lens: Lens,
+}
+
+impl Look {
+    pub(super) fn is_for(&self, wide: f32) -> bool {
+        self.wide == wide
     }
 }
 
@@ -105,10 +165,14 @@ impl Through {
     /// so many points across, or (`None`) to the texel at `uv`, `wide`
     /// texture widths across: 0 to 1.
     pub fn lets(&self, screen: Option<(Vec2, f32)>, uv: Vec2, wide: f32) -> f32 {
-        let [r, g, b, a] = match screen {
+        self.of(match screen {
             Some((at, wide)) => self.stencil.at_screen(at, wide),
             None => self.stencil.at_uv(uv, wide),
-        };
+        })
+    }
+
+    /// How much paint a place of this colour lets through.
+    pub(super) fn of(&self, [r, g, b, a]: [u8; 4]) -> f32 {
         // As light as a brush tip's picture is.
         let light = 0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b);
         let light = (light / 255.0).clamp(0.0, 1.0);

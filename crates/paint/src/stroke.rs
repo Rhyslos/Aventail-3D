@@ -14,7 +14,7 @@
 
 use crate::brush::{Alignment, Brush, BrushKind, Laying};
 use crate::form::Stamp;
-use crate::image::Image;
+use crate::image::{Image, whole};
 use crate::surface::PaintSurface;
 use crate::tip::TipTexel;
 use crate::tip_picture::TipPicture;
@@ -29,6 +29,7 @@ mod figures;
 mod outline;
 mod picture;
 mod ready;
+mod sure;
 mod varied;
 
 pub use decal::decal_image;
@@ -154,7 +155,7 @@ pub struct StrokeCanvas {
     out: Image,
     /// How much each texel is covered, tile by tile (none for a tile the
     /// stroke hasn't reached).
-    coverage: Vec<Option<Box<[f32]>>>,
+    coverage: Vec<Option<sure::Cover>>,
     /// Where effect brushes take colours from.
     source: Source,
     /// The stencil the stroke is painted through
@@ -189,6 +190,13 @@ pub struct StrokeCanvas {
     /// The stroke's own colour at each texel it covers, tile by tile, for
     /// one whose dabs have colours of their own; empty for any other.
     tints: Vec<Option<Tints>>,
+    /// The triangles it can lay nothing more on, for the dabs of each side
+    /// when mirroring.
+    spent: [sure::Spent; 2],
+    /// Whether every texel is looked at, as if nothing were sure of any
+    /// ([`sure`]): what the tests hold the quick way to.
+    #[cfg(test)]
+    pub(crate) one_by_one: bool,
 }
 
 /// A tile's texels' own colours, 0 to 255 each.
@@ -214,6 +222,18 @@ impl StrokeCanvas {
             pieces: None,
             tip: None,
             tints: Vec::new(),
+            spent: Default::default(),
+            #[cfg(test)]
+            one_by_one: false,
+        }
+    }
+
+    /// What stands in for it while it is painted elsewhere: its picture as it
+    /// is now, and its tip's. Nothing is to be painted on it.
+    pub fn stand_in(&self) -> Self {
+        Self {
+            tip: self.tip.clone(),
+            ..Self::new(self.out.clone())
         }
     }
 
@@ -224,6 +244,7 @@ impl StrokeCanvas {
         self.tints.iter_mut().for_each(|t| *t = None);
         self.carried = Default::default();
         self.dabs = 0;
+        self.spent = Default::default();
     }
 
     /// Ends the stroke and begins another on what it painted.
@@ -291,18 +312,21 @@ impl StrokeCanvas {
     /// 0202), or (`None`) lets it reach every row.
     pub fn keep_to_rows(&mut self, rows: Option<std::ops::Range<u32>>) {
         self.keep = rows.unwrap_or(0..u32::MAX);
+        self.spent = Default::default();
     }
 
     /// Keeps the stroke to the texels of `area`, or (`None`) lets it reach
     /// all. An area of another size is ignored.
     pub fn stay_on(&mut self, area: Option<std::sync::Arc<crate::Area>>) {
         self.only = area.filter(|a| a.size() == self.base.size());
+        self.spent = Default::default();
     }
 
     /// Locks the layer's see-through part for this stroke
     /// ([`crate::Layer::locked`]).
     pub fn lock(&mut self, locked: bool) {
         self.locked = locked;
+        self.spent = Default::default();
     }
 
     /// Sets where effect brushes take colours from, for this stroke.
@@ -313,6 +337,7 @@ impl StrokeCanvas {
     /// Has the stroke painted through a stencil, whatever its brush does.
     pub fn set_through(&mut self, through: Option<Through>) {
         self.through = through;
+        self.spent = Default::default();
     }
 
     /// The image with the stroke so far.
@@ -389,6 +414,9 @@ impl StrokeCanvas {
             base: &self.base,
             source: &self.source,
             through: self.through.as_ref(),
+            look: None,
+            #[cfg(test)]
+            one_by_one: self.one_by_one,
             rounding: self.laying.is_fine().then_some(self.seed),
             size,
             across: across as u32,
@@ -429,6 +457,9 @@ impl StrokeCanvas {
                 base: &self.base,
                 source: &self.source,
                 through: self.through.as_ref(),
+                look: None,
+                #[cfg(test)]
+                one_by_one: self.one_by_one,
                 rounding: self.laying.is_fine().then_some(self.seed),
                 size,
                 across: across as u32,
@@ -448,7 +479,7 @@ struct Band<'a> {
     /// The index of its first tile.
     first: usize,
     tiles: &'a mut [Option<crate::Tile>],
-    coverage: &'a mut [Option<Box<[f32]>>],
+    coverage: &'a mut [Option<sure::Cover>],
     /// The stroke's own colours, if its dabs have any; else empty.
     tints: &'a mut [Option<Tints>],
     /// The tip's picture.
@@ -457,6 +488,10 @@ struct Band<'a> {
     source: &'a Source,
     /// The stencil it is painted through.
     through: Option<&'a Through>,
+    /// How that is read for texels as wide as the last one.
+    look: Option<picture::Look>,
+    #[cfg(test)]
+    one_by_one: bool,
     /// The stroke's number, when weak paint gets to its colour (decision
     /// 0337).
     rounding: Option<u32>,
@@ -485,7 +520,7 @@ impl Band<'_> {
             .checked_sub(self.first)
             .and_then(|t| self.coverage.get(t))
             .and_then(Option::as_ref)
-            .map_or(0.0, |c| c[at])
+            .map_or(0.0, |c| c.texels[at])
     }
 
     /// Which of the band's tiles holds texel (`x`, `y`), and where in it;
@@ -529,10 +564,18 @@ impl Band<'_> {
 
     /// How much paint the stencil, if there is one, lets through to texel
     /// (`x`, `y`), seen at `screen` as [`StrokeCanvas::cover_at`] has it.
-    fn lets(&self, (x, y): (u32, u32), screen: Option<(Vec2, f32)>) -> f32 {
+    fn lets(&mut self, (x, y): (u32, u32), screen: Option<(Vec2, f32)>) -> f32 {
         let Some(through) = self.through else {
             return 1.0;
         };
+        if let Some((at, wide)) = screen {
+            let look = match self.look.take() {
+                Some(look) if look.is_for(wide) => look,
+                _ => through.stencil.look(wide),
+            };
+            let look = self.look.insert(look);
+            return through.of(through.stencil.seen(at, look));
+        }
         let size = self.size as f32;
         let uv = Vec2::new((x as f32 + 0.5) / size, 1.0 - (y as f32 + 0.5) / size);
         through.lets(screen, uv, 1.0 / size)
@@ -541,7 +584,8 @@ impl Band<'_> {
     /// How much each texel of `tile` is covered.
     fn cover_of(&mut self, tile: usize) -> &mut [f32] {
         self.coverage[tile]
-            .get_or_insert_with(|| vec![0.0; (crate::TILE * crate::TILE) as usize].into())
+            .get_or_insert_with(sure::Cover::new)
+            .change()
     }
 
     fn set(&mut self, tile: usize, at: usize, pixel: [u8; 4]) {
@@ -592,7 +636,7 @@ impl Band<'_> {
         if self.through.is_some() {
             // The stencil only takes paint away, so a texel that already
             // has this much needn't be looked up in it.
-            let has = self.coverage[tile].as_ref().map_or(0.0, |c| c[at]);
+            let has = self.coverage[tile].as_ref().map_or(0.0, |c| c.texels[at]);
             if w <= has && (self.tints.is_empty() || brush.kind != BrushKind::Paint) {
                 return;
             }
@@ -601,7 +645,7 @@ impl Band<'_> {
                 return;
             }
         }
-        let before = self.cover_of(tile)[at];
+        let before = self.coverage[tile].as_ref().map_or(0.0, |c| c.texels[at]);
         let mut color = color;
         if self.tints.is_empty() || brush.kind != BrushKind::Paint {
             if w <= before {
@@ -671,7 +715,7 @@ impl Band<'_> {
         let pixel = self.kept(was, pixel);
         let pixel = match self.rounding {
             Some(_) => settle(was, pixel, self.noise((x, y))),
-            None => pixel.map(|v| v.round().clamp(0.0, 255.0) as u8),
+            None => pixel.map(whole),
         };
         self.set(tile, at, pixel);
     }
@@ -702,7 +746,7 @@ fn settle(base: [u8; 4], to: [f32; 4], noise: u32) -> [u8; 4] {
     let mut out = [0; 4];
     for (c, out) in out.iter_mut().enumerate() {
         let to = to[c].clamp(0.0, 255.0);
-        *out = to.round() as u8;
+        *out = whole(to);
         let by = to - f32::from(base[c]);
         if *out == base[c] && by.abs() > 1e-3 {
             // Another number for each channel: grey stays grey on average.
@@ -833,7 +877,12 @@ const TEXELS_A_THREAD: u64 = 16_384;
 
 /// One triangle a dab reaches, ready to paint: in the world and in texel
 /// space, which way it faces, and the texel box to go over.
+#[derive(Clone, Copy)]
 struct Piece {
+    /// Its number on the shape.
+    triangle: u32,
+    /// Whether all of it lies in the dab's full part ([`sure::is_full`]).
+    full: bool,
     world: [Vec3; 3],
     normal: Vec3,
     texel: [Vec2; 3],
@@ -1022,6 +1071,8 @@ fn pieces_of(job: &DabJob<'_>, size: f32) -> (Vec<Piece>, f32) {
                 continue;
             }
             pieces.push(Piece {
+                triangle: i as u32,
+                full: false,
                 world,
                 normal,
                 texel,
@@ -1295,7 +1346,7 @@ fn offset_along(ways: &[crate::wrap::Laid], weights: [f32; 3]) -> Vec2 {
 
 /// [`paint_dabs`] on at most `cores` threads.
 fn paint_dabs_on(canvas: &mut StrokeCanvas, jobs: &[DabJob<'_>], cores: usize) {
-    ReadyDabs::on(jobs, canvas.image().size(), cores).paint(canvas, None);
+    ReadyDabs::on(jobs, canvas.image().size(), (cores, &[&*canvas])).paint(canvas, None);
 }
 
 /// A texel of a piece a dab reaches.
@@ -1324,7 +1375,7 @@ struct Reached {
 fn visit<C>(
     on: &mut C,
     (rows, stride): (std::ops::Range<u32>, u32),
-    piece: &Piece,
+    (piece, sure): (&Piece, sure::Sure),
     ready: &Ready<'_>,
     skip: impl Fn(&C, u32, u32) -> bool,
     mut each: impl FnMut(&mut C, &Reached),
@@ -1346,7 +1397,7 @@ fn visit<C>(
     let weights_v = glam::Vec3::new(v1.y, -v1.x, v1.x * a.y - a.x * v1.y) / den;
     let weights_w = glam::Vec3::new(-v0.y, v0.x, a.x * v0.y - v0.x * a.y) / den;
     // Each corner in clip space: a texel's is the same weighted sum.
-    let clip = world.map(|p| target.view.view_projection * p.extend(1.0));
+    let clip = sure::in_view(piece, ready);
     let size = target.view.size;
     let through = ready.job.brush.paints_through();
     let fine = ready.job.laying.is_fine();
@@ -1362,12 +1413,9 @@ fn visit<C>(
         if !taken(y) {
             continue;
         }
-        let Some((from, to)) = row_span(&piece.edges, py, piece.columns) else {
-            continue;
-        };
-        for x in from..=to {
+        for x in sure::run_of(&piece.edges, y, piece.columns) {
             let p = Vec2::new(x as f32 + 0.5, py);
-            if !taken(x) || !within(&piece.edges, p) || skip(on, x, y) {
+            if !taken(x) || skip(on, x, y) {
                 continue;
             }
             let at3 = glam::Vec3::new(p.x, p.y, 1.0);
@@ -1387,7 +1435,9 @@ fn visit<C>(
             // Laid along the surface, how far a texel is is quickest to
             // tell, and most of those tried are too far.
             let mut along = None;
-            if piece.lay.is_some() {
+            if sure.full {
+                along = Some(Vec2::ZERO);
+            } else if piece.lay.is_some() {
                 let offset = offset_along(ways, weights);
                 if offset.length_squared() >= ready.reach * ready.reach {
                     continue;
@@ -1434,6 +1484,7 @@ fn visit<C>(
                 continue;
             }
             if !through
+                && !sure.seen
                 && let Some(map) = target.depth
                 && !map.visible(screen, target.view.distance(at))
             {
@@ -1475,7 +1526,24 @@ fn paint_piece(
     ready: &Ready<'_>,
     (brush, color): (&Brush, [f32; 4]),
 ) {
-    let dab = &ready.job.dab;
+    let (size, radius) = scale_on(piece, ready);
+    let stamp = Stamp::new(brush, ready.tip(radius), ready.turn, band.tip, size);
+    let laid = (&stamp, brush, color);
+    if band.is_one_by_one() {
+        return paint_part(band, &sure::Part::whole(piece), ready, laid);
+    }
+    let rows = band.rows.clone();
+    sure::each_part(piece, &rows, |part| paint_part(band, part, ready, laid));
+}
+
+/// [`paint_piece`] for a part of one.
+fn paint_part(
+    band: &mut Band<'_>,
+    part: &sure::Part<'_>,
+    ready: &Ready<'_>,
+    (stamp, brush, color): (&Stamp<'_>, &Brush, [f32; 4]),
+) {
+    let (piece, dab) = (part.piece, &ready.job.dab);
     // The most this dab can cover a texel: where the stroke has covered
     // it that much already, there's nothing to work out (but its colour, if
     // it has one of its own).
@@ -1483,20 +1551,38 @@ fn paint_piece(
     let fine = ready.job.laying.is_fine();
     let tinted = !band.tints.is_empty();
     let rows = (band.rows.clone(), 1);
+    let quick = !band.is_one_by_one();
+    if quick && !tinted && band.is_done(piece, most) {
+        return;
+    }
     let skip = |band: &Band<'_>, x: u32, y: u32| !tinted && band.covered(x, y) >= most;
     let points = ready.points();
     let grains = fine && brush.tip.has_grain();
-    let (size, radius) = scale_on(piece, ready);
-    let stamp = Stamp::new(brush, ready.tip(radius), ready.turn, band.tip, size);
+    if quick && fine && part.is_blank(ready, stamp) {
+        return;
+    }
+    let sure = match quick {
+        true => part.sure(ready, ready.full),
+        false => sure::Sure::default(),
+    };
+    if sure.full
+        && sure.seen
+        && band.can_fill(brush)
+        && let Some(lets) = band.lets_alike(part, ready)
+    {
+        return band.fill(piece, most * lets, (brush, color));
+    }
     // How much of the grain's width a texel is.
     let of_grain = if grains {
         piece.texel_size * ready.shrunk / brush.grain.max(1e-9)
     } else {
         0.0
     };
-    visit(band, rows, piece, ready, skip, |band, t| {
+    visit(band, rows, (piece, sure), ready, skip, |band, t| {
         let place = (t.x, t.y);
-        let weight = if fine {
+        let weight = if sure.full {
+            1.0
+        } else if fine {
             let texel = TipTexel {
                 offset: t.offset,
                 size: t.size,
@@ -1665,6 +1751,8 @@ pub fn dabs_apart(
 }
 
 #[cfg(test)]
+mod dense_tests;
+#[cfg(test)]
 mod even_tests;
 #[cfg(test)]
 mod fine_tests;
@@ -1672,5 +1760,7 @@ mod fine_tests;
 mod lock_tests;
 #[cfg(test)]
 mod stencil_tests;
+#[cfg(test)]
+mod sure_tests;
 #[cfg(test)]
 pub(crate) mod tests;

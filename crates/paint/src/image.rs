@@ -249,6 +249,16 @@ pub fn tiles_across(size: u32) -> u32 {
     size.div_ceil(TILE)
 }
 
+/// `v` as a whole level, 0 to 255: rounded as `f32::round` does, which takes
+/// far longer.
+#[inline]
+pub(crate) fn whole(v: f32) -> u8 {
+    let v = v.clamp(0.0, 255.0);
+    // (Not a number becomes 0, as it does cast.)
+    let down = v as u8;
+    down + u8::from(v - f32::from(down) >= 0.5)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -15,7 +15,7 @@
 //! sculpt scales each point's move by the alpha under it.
 
 use glam::{Quat, Vec2, Vec3};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Once, OnceLock};
 use words::text;
 
 /// The widest or tallest an alpha is kept, in pixels: bigger pictures are
@@ -716,10 +716,25 @@ fn stipple(x: f32, y: f32) -> f32 {
 
 /// The alpha made in code `kind`: made once, then shared.
 pub fn made(kind: Made) -> Arc<Alpha> {
-    static MADE: OnceLock<Vec<Arc<Alpha>>> = OnceLock::new();
-    let all = MADE.get_or_init(|| Made::ALL.iter().map(|k| Arc::new(make(*k))).collect());
+    static MADE: [OnceLock<Arc<Alpha>>; Made::ALL.len()] =
+        [const { OnceLock::new() }; Made::ALL.len()];
     let i = Made::ALL.iter().position(|k| *k == kind).unwrap_or(0);
-    Arc::clone(&all[i])
+    Arc::clone(MADE[i].get_or_init(|| Arc::new(make(kind))))
+}
+
+/// Begins to make all of them on a thread of its own, once: together they
+/// take a good part of a second, and Sculpt and Paint mode show every one as
+/// they are entered ([decision 0361](../../../docs/decisions/0361-big-dabs-on-heavy-models.md)).
+/// One that is wanted before it is made is made there and then.
+pub fn make_ahead() {
+    static BEGUN: Once = Once::new();
+    BEGUN.call_once(|| {
+        // (From the last, to meet whoever shows them from the first.)
+        let all = || Made::ALL.into_iter().rev().map(made).for_each(drop);
+        // (Without a thread they are made when they are wanted.)
+        let thread = std::thread::Builder::new().name(r"made alphas".into());
+        drop(thread.spawn(all));
+    });
 }
 
 fn make(kind: Made) -> Alpha {
@@ -862,6 +877,18 @@ mod tests {
             assert!(keys.insert(a.key()), "{kind:?} is like another");
             // Made once, then shared.
             assert!(Arc::ptr_eq(&a, &made(kind)));
+        }
+    }
+
+    #[test]
+    fn those_made_ahead_are_the_ones_wanted_meanwhile() {
+        make_ahead();
+        // From the first, as they are made from the last; and asked again.
+        let wanted: Vec<_> = Made::ALL.into_iter().map(made).collect();
+        make_ahead();
+        for (kind, a) in Made::ALL.into_iter().zip(&wanted) {
+            assert_eq!(a.made(), Some(kind));
+            assert!(Arc::ptr_eq(a, &made(kind)));
         }
     }
 

@@ -345,7 +345,7 @@ impl Brush {
 
     /// Whether its dabs are those of before decision 0349, for one turned by
     /// `turn` more than the brush.
-    fn is_plain(&self, turn: f32) -> bool {
+    pub(crate) fn is_plain(&self, turn: f32) -> bool {
         let form = &self.form;
         let known = !matches!(self.tip, Tip::Square | Tip::Picture);
         let lies = self.is_round()
@@ -489,6 +489,21 @@ impl<'a> Stamp<'a> {
                 )
             }
         }
+    }
+
+    /// Whether its picture surely lays nothing between the places `corners`
+    /// (offsets from the dab's middle), nor within `beside` of there.
+    pub(crate) fn is_blank(&self, corners: impl Iterator<Item = Vec2>, beside: f32) -> bool {
+        let (Some(into), Some((picture, level))) = (self.into, self.picture) else {
+            return false;
+        };
+        let size = Vec2::new(1.0, self.brush.form.roundness) * self.dab.radius;
+        let (mut lo, mut hi) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
+        for corner in corners {
+            let place = into * corner;
+            (lo, hi) = (lo.min(place), hi.max(place));
+        }
+        picture.is_blank(((lo - beside) / size, (hi + beside) / size), level)
     }
 
     /// How much of a texel at `place` a whole round or square dab covers.
