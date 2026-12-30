@@ -2,7 +2,7 @@
 //! the GPU.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec3, Vec4};
 
 /// Half the width of the drawn grid, in centimetres (100 m each way: far
 /// more room than any game asset needs).
@@ -306,6 +306,60 @@ pub(crate) struct FrameUniforms {
     /// camera, z is a pixel's size in the world at a distance of one, w
     /// how far they reach in pixels (0: off).
     soft: [f32; 4],
+    /// How far a level brings a face nearer (`leads`): x turns a distance
+    /// into depth, y is the distance in the world at a distance of one
+    /// (anywhere, in a flat view), z as much more as the numbers round.
+    lead: [f32; 4],
+}
+
+/// `view_projection` with its depth turned round: 1 at the near end and 0
+/// at the far one, instead of 0 and 1 (decision 0365).
+///
+/// Numbers are finest near 0, and nearly all of a perspective view's
+/// depths lay near 1: 12 m away the depth image couldn't tell apart what
+/// was a millimetre apart, and 100 m away what was 8 cm apart. Turned
+/// round it tells a ten-millionth of the distance, everywhere.
+///
+/// `far` is the depth that becomes 0, for a flat view, whose depths are
+/// spread evenly: the far end of what there is to draw ([`flat_far`]). 1
+/// in a perspective view.
+pub(crate) fn turned(view_projection: Mat4, far: f32) -> Mat4 {
+    let turn = |column: Vec4| Vec4::new(column.x, column.y, column.w - column.z / far, column.w);
+    Mat4::from_cols(
+        turn(view_projection.x_axis),
+        turn(view_projection.y_axis),
+        turn(view_projection.z_axis),
+        turn(view_projection.w_axis),
+    )
+}
+
+/// How much further than everything placed a flat view draws, in
+/// centimetres (or four times what it shows, if that is more), for what
+/// isn't placed: guides, the grid, lines. The closer the end, the finer the
+/// depths.
+const FLAT_BEYOND: f32 = 1_000.0;
+
+/// The depth (0 to 1, near to far) of the far end of what a flat view
+/// shows: past the grid's plane and past `corners`, those of the boxes
+/// round what is placed. 1, as far as the camera draws, when that can't
+/// be told.
+pub(crate) fn flat_far(params: &FrameParams, corners: impl IntoIterator<Item = Vec3>) -> f32 {
+    let Some(height) = params.flat_height else {
+        return 1.0;
+    };
+    let m = params.view_projection;
+    let deeper = Vec3::new(m.x_axis.z, m.y_axis.z, m.z_axis.z);
+    let depth = |p: Vec3| deeper.dot(p) + m.w_axis.z;
+    let mut far = depth(params.focus).max(depth(Vec3::ZERO));
+    for corner in corners {
+        let here = depth(corner);
+        if !here.is_finite() {
+            return 1.0;
+        }
+        far = far.max(here);
+    }
+    let far = far + FLAT_BEYOND.max(height * 4.0) * deeper.length();
+    if far.is_finite() { far.min(1.0) } else { 1.0 }
 }
 
 /// Which way is right and up on screen, in the world, for a view: the
@@ -340,7 +394,7 @@ impl FrameUniforms {
             Mat4::IDENTITY
         };
         Self {
-            view_projection: params.view_projection.to_cols_array_2d(),
+            view_projection: turned(params.view_projection, 1.0).to_cols_array_2d(),
             inverse_view_projection: inverse.to_cols_array_2d(),
             camera: [p.x, p.y, p.z, 1.0],
             focus: [f.x, f.y, f.z, reach],
@@ -400,6 +454,7 @@ impl FrameUniforms {
                 }
             }),
             soft: [0.0; 4],
+            lead: [0.0; 4],
         }
     }
 
@@ -414,6 +469,7 @@ impl FrameUniforms {
             .with_fringe(strip_fringe(setup.frame.look.finish, samples))
             .with_cavity(setup.show_cavity)
             .with_soft_corners(setup, size)
+            .with_leads(setup, size)
             .with_grid_shown(setup.show_grid)
     }
 
@@ -435,10 +491,54 @@ impl FrameUniforms {
     fn with_soft_corners(mut self, setup: &FrameSetup, size: [u32; 2]) -> Self {
         let flat = setup.frame.flat_height.is_some();
         self.soft = if setup.soft_corners {
-            soft_terms(setup.frame.view_projection, flat, size)
+            let [x, y, pixel, reach] = soft_terms(setup.frame.view_projection, flat, size);
+            // For the depth as it is drawn, turned round.
+            [if flat { x } else { 1.0 - x }, -y, pixel, reach]
         } else {
             [0.0; 4]
         };
+        self
+    }
+
+    /// The same uniforms with what the shader works out how far a level
+    /// brings a face nearer with (`leads`), for an image of `size` pixels.
+    fn with_leads(mut self, setup: &FrameSetup, size: [u32; 2]) -> Self {
+        let flat = setup.frame.flat_height.is_some();
+        let [_, y, pixel, _] = soft_terms(setup.frame.view_projection, flat, size);
+        let depth = if flat { 1.0 / y } else { y };
+        // Places are worked out in numbers this size: a few of their
+        // steps.
+        let eye = setup.frame.camera_position.abs().max_element();
+        let rounding = eye * 4e-7;
+        let lead = [
+            depth.abs(),
+            crate::leads::LEAD_PIXELS * pixel,
+            rounding,
+            0.0,
+        ];
+        let usable = y != 0.0 && lead.iter().all(|v| v.is_finite());
+        self.lead = if usable { lead } else { [0.0; 4] };
+        self
+    }
+
+    /// The same uniforms with a flat view's depth ending at `far`
+    /// ([`flat_far`]).
+    pub(crate) fn with_flat_far(mut self, setup: &FrameSetup, far: f32) -> Self {
+        let m = setup.frame.view_projection;
+        if setup.frame.flat_height.is_none() || far.is_nan() || far <= 0.0 {
+            return self;
+        }
+        self.view_projection = turned(m, far).to_cols_array_2d();
+        // Depths are that much further apart.
+        self.soft[1] *= far;
+        self.lead[0] /= far;
+        // Their steps are a share of the way to the far end.
+        let deeper = Vec3::new(m.x_axis.z, m.y_axis.z, m.z_axis.z);
+        let focus = deeper.dot(setup.frame.focus) + m.w_axis.z;
+        let beyond = (far - focus).max(0.0) / deeper.length();
+        if beyond.is_finite() {
+            self.lead[2] += beyond * 1e-6;
+        }
         self
     }
 
@@ -581,10 +681,64 @@ mod tests {
 
     #[test]
     fn uniforms_match_the_shader_layout() {
-        // Two mat4x4<f32>, eighteen vec4<f32> and sixteen shadows, no
+        // Two mat4x4<f32>, nineteen vec4<f32> and sixteen shadows, no
         // padding.
-        assert_eq!(std::mem::size_of::<FrameUniforms>(), 672);
+        assert_eq!(std::mem::size_of::<FrameUniforms>(), 688);
         assert_eq!(std::mem::size_of::<FrameUniforms>() % 16, 0);
+    }
+
+    #[test]
+    fn depth_runs_from_one_at_the_near_end_to_nothing_at_the_far_one() {
+        let view = glam::Vec2::new(1280.0, 800.0);
+        let eye = Vec3::new(0.0, -500.0, 100.0);
+        let camera = tools::Camera::looking_at(eye, Vec3::new(0.0, 0.0, 100.0));
+        let depth = |m: Mat4, far: f32, away: f32| {
+            let clip = turned(m, far) * (eye + Vec3::Y * away).extend(1.0);
+            clip.z / clip.w
+        };
+        let m = camera.view_projection(view);
+        assert!((depth(m, 1.0, tools::camera::NEAR_PLANE) - 1.0).abs() < 1e-4);
+        assert!(depth(m, 1.0, tools::camera::FAR_PLANE).abs() < 1e-6);
+        // A tenth of a millimetre can be told apart at 100 m, which the
+        // camera's own depth can't.
+        assert!(depth(m, 1.0, 10_000.0) > depth(m, 1.0, 10_000.01));
+        let flat = tools::Camera {
+            ortho_height: Some(300.0),
+            ..camera
+        };
+        let m = flat.view_projection(view);
+        let params = FrameParams {
+            view_projection: m,
+            camera_position: eye,
+            focus: Vec3::new(0.0, 0.0, 100.0),
+            sky_top: [0.0; 3],
+            sky_horizon: [0.0; 3],
+            ground: [0.0; 3],
+            fine_spacing: None,
+            flat_height: Some(300.0),
+            grid_plane: GROUND_PLANE,
+            look: FrameLook::default(),
+        };
+        // Past the furthest corner, and what is in front stays in front.
+        let far = flat_far(&params, [Vec3::new(0.0, 700.0, 0.0)]);
+        assert!(far < 0.01);
+        assert!((depth(m, far, tools::camera::NEAR_PLANE) - 1.0).abs() < 1e-4);
+        for (near, beyond) in [(100.0, 100.1), (1200.0, 1200.01), (1200.0, 2100.0)] {
+            assert!(depth(m, far, near) > depth(m, far, beyond));
+            assert!(depth(m, far, beyond) > 0.0);
+        }
+        // What can't be told leaves the camera's own end.
+        assert_eq!(flat_far(&params, [Vec3::NAN]), 1.0);
+        let upright = FrameParams {
+            flat_height: None,
+            ..params
+        };
+        assert_eq!(flat_far(&upright, [Vec3::ZERO]), 1.0);
+        let broken = FrameParams {
+            view_projection: Mat4::NAN,
+            ..params
+        };
+        assert_eq!(flat_far(&broken, [Vec3::ZERO]), 1.0);
     }
 
     #[test]
@@ -635,7 +789,8 @@ mod tests {
         assert_eq!(u.grid[3], GRID_HALF_EXTENT);
         assert_eq!(u.sky_top[0], 1.0);
         assert!((u.sky_top[1] - 0.214).abs() < 0.001);
-        assert_eq!(u.view_projection, Mat4::IDENTITY.to_cols_array_2d());
+        let turned = turned(Mat4::IDENTITY, 1.0);
+        assert_eq!(u.view_projection, turned.to_cols_array_2d());
         assert_eq!(u.grid_strength[0], GRID_STRENGTHS[0]);
     }
 

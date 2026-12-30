@@ -1110,6 +1110,31 @@ impl Workbench {
         own.push(kept.map_or_else(|| Arc::clone(picture), Arc::new));
     }
 
+    /// Puts an alpha taken out ([`Self::forget_alpha`]) back in the alpha
+    /// library and at place `at` of your own, `chosen` again if it was.
+    pub(super) fn put_alpha_back(
+        &mut self,
+        at: usize,
+        alpha: &Arc<sculpt::Alpha>,
+        chosen: bool,
+    ) -> Result<(), String> {
+        let back = match &self.info.alpha_library {
+            Some(folder) => {
+                let read = fileio::alphas::packed(alpha)
+                    .ok_or_else(|| tr("it couldn't be packed").to_string())?;
+                Arc::new(fileio::alphas::keep(folder, &read)?)
+            }
+            None => Arc::clone(alpha),
+        };
+        let settings = &mut self.attributes.sculpt;
+        let own = settings.own_alphas.get_or_insert_with(Vec::new);
+        own.insert(at.min(own.len()), Arc::clone(&back));
+        if chosen && settings.alpha.is_none() {
+            settings.alpha = Some(back);
+        }
+        Ok(())
+    }
+
     /// Takes your own alpha `name` out of the alpha library.
     pub(super) fn forget_alpha(&mut self, name: &str) {
         // The kept brushes that paint with it, to be told of.
@@ -1126,15 +1151,18 @@ impl Workbench {
             .collect();
         let miss = miss.join(", ");
         let settings = &mut self.attributes.sculpt;
-        if let Some(own) = &mut settings.own_alphas {
-            own.retain(|a| a.name() != name);
-        }
-        if settings
+        let chosen = settings
             .alpha
             .as_ref()
-            .is_some_and(|a| a.made().is_none() && a.name() == name)
+            .is_some_and(|a| a.made().is_none() && a.name() == name);
+        if let Some(own) = &mut settings.own_alphas
+            && let Some(at) = own.iter().position(|a| a.name() == name)
         {
-            settings.alpha = None;
+            let alpha = own.remove(at);
+            self.deleted_for_now(super::deleted::TakenOut::Alpha(at, alpha, chosen));
+        }
+        if chosen {
+            self.attributes.sculpt.alpha = None;
         }
         let result = match &self.info.alpha_library {
             Some(folder) => fileio::alphas::forget(folder, name),

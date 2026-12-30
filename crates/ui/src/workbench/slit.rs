@@ -38,10 +38,6 @@ const POINT_REACH: f32 = 9.0;
 const LINE_REACH: f32 = 6.0;
 /// Shift keeps a stretch at steps of this many degrees on screen.
 const ANGLE_STEP: f32 = 15.0;
-/// How far (screen points) the mouse may move while pressing a line point
-/// for it to count as a click, not a drag: a click on a point leaves it
-/// where it is (and on the first point, closes the line).
-const CLICK_SLACK: f32 = 6.0;
 
 /// A slit's line being drawn.
 #[derive(Debug, Clone, PartialEq)]
@@ -233,7 +229,7 @@ impl Workbench {
     /// Records the session's line on every object it cuts, instead of what
     /// was recorded before.
     fn record_slit(&mut self, session: &mut SlitSession) {
-        self.document.abandon(session.key);
+        self.take_back(session.key);
         session.through = self.attributes.slit_through;
         if session.points.len() >= 2 {
             for (id, world) in session.objects.clone() {
@@ -278,7 +274,7 @@ impl Workbench {
     /// (Esc, decision 0126).
     pub(super) fn cancel_slit(&mut self) {
         if let Some(session) = self.slit_session.take() {
-            self.document.abandon(session.key);
+            self.take_back(session.key);
             self.note = Some(tr("Slit cancelled: nothing was cut.").into());
         }
         self.viewport.set_tool_path(None);
@@ -357,7 +353,7 @@ impl Workbench {
                     // Still within a click of where an existing point was
                     // pressed: it stays put.
                     if let Some(at) = session.pressed_at {
-                        if at.distance(pointer.at) <= CLICK_SLACK {
+                        if at.distance(pointer.at) <= crate::hands::CLICK_SLIP {
                             self.slit_session = Some(session);
                             continue;
                         }

@@ -294,6 +294,27 @@ impl Workbench {
         });
     }
 
+    /// Puts a deleted recipe back at place `at`, with a number after its
+    /// name if there is one of that name again.
+    pub(super) fn put_recipe_back(
+        &mut self,
+        at: usize,
+        mut recipe: AppRecipe,
+    ) -> Result<(), String> {
+        if self.saved_recipes.len() >= MAX_APP_RECIPES {
+            return Err(tr("the app keeps no more recipes. Delete another first").to_string());
+        }
+        let name = recipe.name.clone();
+        let mut number = 2;
+        while self.saved_recipes.iter().any(|r| r.name == recipe.name) {
+            recipe.name = crate::trf!("{} {}", name, number);
+            number += 1;
+        }
+        let at = at.min(self.saved_recipes.len());
+        self.saved_recipes.insert(at, recipe);
+        Ok(())
+    }
+
     /// Deletes the recipe `name`.
     pub(crate) fn delete_recipe(&mut self, kept: Kept, name: &str) {
         match kept {
@@ -310,7 +331,11 @@ impl Workbench {
                 ));
             }
             Kept::App => {
-                self.saved_recipes.retain(|r| r.name != name);
+                let Some(at) = self.saved_recipes.iter().position(|r| r.name == name) else {
+                    return;
+                };
+                let recipe = self.saved_recipes.remove(at);
+                self.deleted_for_now(super::deleted::TakenOut::Recipe(at, recipe));
                 self.note = Some(crate::trf!("Deleted the recipe {} from the app.", name));
             }
         }

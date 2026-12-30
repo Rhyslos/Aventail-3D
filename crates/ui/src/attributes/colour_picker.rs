@@ -193,7 +193,8 @@ impl ColourPicker {
 
     /// The hue ring around the saturation and value square.
     fn wheel(&mut self, ui: &mut Ui) {
-        let (rect, response) = ui.allocate_exact_size(vec2(WHEEL, WHEEL), Sense::drag());
+        let (rect, mut response) = ui.allocate_exact_size(vec2(WHEEL, WHEEL), Sense::drag());
+        let before = self.hsv.map(f64::from);
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Other, true, tr(WHEEL_LABEL))
         });
@@ -229,6 +230,12 @@ impl ColourPicker {
         }
         if !response.dragged() && !response.drag_started() {
             self.dragging = None;
+        }
+        // Esc puts the colour back as it was before the drag.
+        if let Some(old) = crate::number_field::held(&mut response, &before) {
+            for (part, old) in self.hsv.iter_mut().zip(old) {
+                *part = old as f32;
+            }
         }
         let painter = ui.painter_at(rect.expand(2.0));
         // The ring, in small quads round the circle.

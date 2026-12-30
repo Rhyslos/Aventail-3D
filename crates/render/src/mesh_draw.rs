@@ -835,11 +835,20 @@ pub(crate) struct ObjectUniforms {
     /// bright a painted glow is; z: the realistic preview's surroundings;
     /// w: its exposure in stops.
     marks: [f32; 4],
+    /// x: its level (`leads`): how many times over its faces are brought a
+    /// hair nearer.
+    lead: [f32; 4],
     /// The material colours, four slots to a row.
     materials: [[u32; 4]; PALETTE_SIZE / 4],
 }
 
 impl ObjectUniforms {
+    /// The same object at `level` (`leads`).
+    pub(crate) fn at_level(mut self, level: u8) -> Self {
+        self.lead[0] = f32::from(level);
+        self
+    }
+
     pub(crate) fn new(draw: &MeshDraw, edge_length: f32) -> Self {
         let scale = (draw.model.x_axis.truncate().length()
             + draw.model.y_axis.truncate().length()
@@ -893,6 +902,7 @@ impl ObjectUniforms {
                     _ => 0.0,
                 },
             ],
+            lead: [0.0; 4],
             materials: std::array::from_fn(|row| {
                 std::array::from_fn(|i| draw.palette[row * 4 + i])
             }),

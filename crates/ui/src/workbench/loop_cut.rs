@@ -244,7 +244,7 @@ impl Workbench {
                 }
                 ToolDragEvent::Cancel => {
                     if let Some(session) = self.loop_cut_session.take() {
-                        self.document.abandon(session.key);
+                        self.take_back(session.key);
                         self.note = Some(tr("Cancelled: everything is back where it was.").into());
                     }
                     self.viewport.set_tool_label(None);

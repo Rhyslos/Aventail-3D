@@ -13,6 +13,14 @@
 //! moment (`GraphEdit::SetMoment`, one undo step), which every export,
 //! the painter and the export check use.
 //!
+//! **It never flashes more than 3 times a second** (decision 0365),
+//! which can bring on a seizure: a graph with a box that comes and goes
+//! more often ([`Graph::flashes`]) plays as much slower as it takes, and
+//! pictures that would still flash too often, whatever makes them, are
+//! held back until they may show (`flash_guard`), the player's time with
+//! them. It says so. The boxes' own numbers, and what is exported, stay
+//! as they are.
+//!
 //! No keys or mouse actions: buttons and a slider only (Space already
 //! opens the box search over the canvas).
 
@@ -42,7 +50,7 @@ pub(crate) const TIME: &str = crate::text!("Time");
 pub(crate) const BAKE_MOMENT: &str = crate::text!("Bake this moment");
 
 /// The player's state.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) struct Player {
     /// Whether it is playing.
     pub(crate) playing: bool,
@@ -50,15 +58,50 @@ pub(crate) struct Player {
     pub(crate) time: f32,
     /// The interface's clock at the last frame played, in seconds.
     last: Option<f64>,
+    /// How much slower than it is it plays (1: as it is), and the clock
+    /// when pictures were last held back, both so as not to flash.
+    pace: f32,
+    held_at: Option<f64>,
+}
+
+/// The most times a second the quickest box comes and goes while it plays:
+/// somewhat under what is safe, as frames don't come evenly, and under what
+/// the guard holds back (`flash_guard`).
+const SHOWN_FLASHES: f32 = 2.4;
+
+/// How long it goes on saying that pictures were held back, in seconds.
+const SAID_FOR: f64 = 4.0;
+
+impl Default for Player {
+    fn default() -> Self {
+        Self::at(0.0)
+    }
 }
 
 impl Player {
+    /// How slowly to play what comes and goes `flashes` times a second.
+    fn pace_for(flashes: f32) -> f32 {
+        if flashes > SHOWN_FLASHES {
+            SHOWN_FLASHES / flashes
+        } else {
+            1.0
+        }
+    }
+
+    /// The time stands still for a frame: its pictures may not show yet.
+    fn wait(&mut self, now: f64) {
+        self.last = Some(now);
+        self.held_at = Some(now);
+    }
+
     /// A player paused at `moment` (a graph's, when it is shown).
     pub(crate) fn at(moment: f32) -> Self {
         Self {
             playing: false,
             time: moment.clamp(0.0, LENGTH),
             last: None,
+            pace: 1.0,
+            held_at: None,
         }
     }
 
@@ -76,7 +119,7 @@ impl Player {
         if gone <= 0.0 {
             return false;
         }
-        self.time = (self.time + gone as f32) % LENGTH;
+        self.time = (self.time + gone as f32 * self.pace.clamp(0.0, 1.0)) % LENGTH;
         true
     }
 
@@ -113,11 +156,55 @@ impl MaterialEditor {
             return None;
         }
         let now = ctx.input(|i| i.time);
-        self.player.step(now);
+        self.player.pace = Player::pace_for(self.flashes(document));
+        let waits = self.pictures.holds_back() || self.preview.comparing.pictures.holds_back();
+        if self.player.playing && waits {
+            self.player.wait(now);
+        } else {
+            self.player.step(now);
+        }
         if self.player.playing {
             ctx.request_repaint_after(FRAME);
         }
         Some(self.player.time)
+    }
+
+    /// How often the quickest box of what the preview plays comes and
+    /// goes, times a second, by its own settings.
+    fn flashes(&self, document: &Document) -> f32 {
+        let graphs = document.scene().graphs();
+        let registry = graphs.registry();
+        let top = self.graph.and_then(|id| graphs.get(id));
+        let compared = match self.preview.comparing.with {
+            super::comparing::CompareWith::Graph(id) => graphs.get(id),
+            _ => None,
+        };
+        self.current(document)
+            .into_iter()
+            .chain(top)
+            .chain(compared)
+            .map(|g| g.flashes(registry))
+            .fold(0.0, f32::max)
+    }
+
+    /// What to say while it plays slower than it is, if it does.
+    fn shown_slower(&self, document: &Document, now: f64) -> Option<String> {
+        let flashes = self.flashes(document);
+        if flashes > SHOWN_FLASHES {
+            return Some(crate::trf!(
+                "Shown slower: more than 3 flashes a second can cause seizures in some people, so \
+                 the preview stays under that. Your number ({} a second) stays, and the game gets it.",
+                rounded(flashes)
+            ));
+        }
+        let held = self.player.held_at.is_some_and(|at| now - at < SAID_FOR);
+        (self.player.playing && held).then(|| {
+            tr(
+                "Shown slower: this flashes more than 3 times a second, which can cause seizures \
+                in some people. Your numbers stay, and the game gets them.",
+            )
+            .to_string()
+        })
     }
 
     /// Whether the graph shown, or the project's graph it is inside, has
@@ -171,6 +258,10 @@ impl MaterialEditor {
                 self.player.seek(time);
             }
         });
+        let now = ui.input(|i| i.time);
+        if let Some(words) = self.shown_slower(document, now) {
+            crate::dialog::caution(ui, words);
+        }
         let Some(graph) = self.project_graph(document) else {
             return;
         };
@@ -237,9 +328,39 @@ impl MaterialEditor {
     }
 }
 
+/// A number of times a second as it is said: 12, or 3.5.
+pub(crate) fn rounded(a_second: f32) -> String {
+    format!("{}", (a_second * 10.0).round() / 10.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use matgraph::Flashes;
+
+    #[test]
+    fn what_flashes_too_often_plays_slower_and_the_rest_as_it_is() {
+        for calm in [0.0, 0.5, 2.4] {
+            assert_eq!(Player::pace_for(calm), 1.0);
+        }
+        for quick in [2.5, 3.0, 10.0, 20.0] {
+            assert!(quick * Player::pace_for(quick) < Flashes::SAFE);
+        }
+        let mut p = Player::at(0.0);
+        p.toggle();
+        p.pace = Player::pace_for(20.0);
+        p.step(0.0);
+        for frame in 1..=100 {
+            p.step(f64::from(frame) * 0.1);
+        }
+        // Ten seconds of the clock: under 30 flashes of its time.
+        assert!(p.time * 20.0 < 30.0 && p.time * 20.0 > 23.0, "{}", p.time);
+        // Held back, the time stands still, and goes on from there.
+        let at = p.time;
+        p.wait(10.1);
+        p.step(10.2);
+        assert!((p.time - at - 0.1 * p.pace).abs() < 1e-4);
+    }
 
     #[test]
     fn the_player_moves_on_only_while_playing() {

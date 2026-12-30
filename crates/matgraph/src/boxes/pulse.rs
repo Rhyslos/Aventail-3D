@@ -11,7 +11,8 @@ use super::moving;
 use super::{choice, info, number, whole};
 use crate::image::Image;
 use crate::refusal::Refusal;
-use crate::registry::{BoxInfo, BoxType, Group, Job};
+use crate::registry::{BoxInfo, BoxType, Flashes, Group, Job};
+use crate::settings::{SettingValue, Settings};
 use crate::value::{MaterialMaps, Value};
 use std::sync::Arc;
 use words::text;
@@ -43,7 +44,10 @@ impl Pulse {
                     number(
                         "rate",
                         text!("Rate"),
-                        text!("How many pulses a second."),
+                        text!(
+                            "How many pulses a second. More than 3 can cause seizures in some \
+                             people: the preview shows it slower then, the game gets your number."
+                        ),
                         0.01,
                         20.0,
                         1.0,
@@ -111,6 +115,22 @@ impl BoxType for Pulse {
         &self.info
     }
 
+    fn flashes(&self, settings: &Settings) -> Option<Flashes> {
+        let number = |key: &str| match settings.get(key) {
+            Some(SettingValue::Number(n)) => Some(n),
+            _ => match self.info.setting(key)?.standard() {
+                SettingValue::Number(n) => Some(n),
+                _ => None,
+            },
+        };
+        // As strong all the time, it doesn't flash.
+        let swings = (number("high")? - number("low")?).abs() > 0.01;
+        swings.then_some(Flashes {
+            setting: "rate".into(),
+            a_second: number("rate")?,
+        })
+    }
+
     fn run(&self, job: &Job<'_>) -> Result<Vec<Value>, Refusal> {
         Ok(moving::filled(self.run_outputs(job)?, job.size()))
     }
@@ -147,7 +167,6 @@ mod tests {
     use super::*;
     use crate::boxes::tests_each::{input, size, with};
     use crate::kind::ValueKind;
-    use crate::settings::SettingValue;
 
     fn strength_at(seconds: f32, settings: &[(&str, SettingValue)]) -> f32 {
         let pulse = Pulse::new();
@@ -178,6 +197,27 @@ mod tests {
                 assert!(seen.0 - lo < 0.05 && hi - seen.1 < 0.05, "{shape} {seen:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_pulse_says_how_often_it_flashes() {
+        let pulse = Pulse::new();
+        let found = |settings: &[(&str, SettingValue)]| pulse.flashes(&with(settings));
+        let standard = found(&[]).unwrap();
+        assert_eq!(
+            (standard.setting.as_ref(), standard.a_second),
+            ("rate", 1.0)
+        );
+        assert!(!standard.too_many());
+        let quick = found(&[("rate", SettingValue::Number(20.0))]).unwrap();
+        assert!(quick.too_many() && quick.a_second == 20.0);
+        // As strong all the time: nothing comes and goes.
+        let still = [
+            ("rate", SettingValue::Number(20.0)),
+            ("low", SettingValue::Number(1.0)),
+            ("high", SettingValue::Number(1.0)),
+        ];
+        assert_eq!(found(&still), None);
     }
 
     #[test]

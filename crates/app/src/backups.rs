@@ -53,13 +53,15 @@ impl Leftovers {
         let Some(folder) = folder else {
             return Self::default();
         };
+        autosave::tidy_put_away(folder);
         // Leftovers whose project was saved after their last copy hold
-        // nothing new: thrown away without asking.
+        // nothing new: put away without asking (they may have been left
+        // for later, and the project worked on since).
         let (leftovers, saved): (Vec<_>, Vec<_>) = autosave::leftovers(folder)
             .into_iter()
             .partition(|l| !autosave::saved_since(l));
         for leftover in &saved {
-            let _ = autosave::discard(leftover);
+            let _ = autosave::put_away(leftover);
         }
         workbench.offer_recovery(leftovers.iter().map(offer).collect());
         Self(leftovers)
@@ -96,8 +98,16 @@ impl Leftovers {
         workbench.offer_recovery(again.map(offer).collect());
     }
 
-    /// Deletes the leftover in `folder`: its work is safe elsewhere, or
-    /// was deliberately thrown away.
+    /// Puts the leftover in `folder` away, as the person asked: its copies
+    /// are kept for a week. Gives the folder they are in now; `None` when
+    /// there was no such leftover.
+    pub fn put_away(&mut self, folder: &Path) -> Option<Result<PathBuf, String>> {
+        let at = self.0.iter().position(|l| l.folder == folder)?;
+        let leftover = self.0.remove(at);
+        Some(autosave::put_away(&leftover).map_err(|error| error.to_string()))
+    }
+
+    /// Deletes the leftover in `folder`: its work is safe elsewhere.
     pub fn discard(&mut self, folder: &Path) {
         if let Some(at) = self.0.iter().position(|l| l.folder == folder) {
             let leftover = self.0.remove(at);
@@ -314,8 +324,10 @@ mod tests {
         // A copy that isn't there: an error, and the rest is kept.
         assert!(left.read(&folder, &root.join("missing.avtl")).is_err());
         assert!(folder.exists());
-        left.discard(&folder);
-        assert!(!folder.exists());
+        // Put away: gone from where it was, kept whole elsewhere.
+        let away = left.put_away(&folder).unwrap().unwrap();
+        assert!(!folder.exists() && away.join("copy-1.avtl").exists());
+        assert!(left.put_away(&folder).is_none(), "once");
         // No folder at all: nothing found, backups are off, and writing
         // or keeping says why.
         assert!(Leftovers::find(None, &mut bench).0.is_empty());

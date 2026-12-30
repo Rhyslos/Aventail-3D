@@ -19,8 +19,6 @@ use matgraph::{
 use scene::Document;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// How far (on screen) a press must move to be a drag.
-const DRAG_START: f32 = 4.0;
 /// The smallest a frame can be sized to.
 const SMALLEST_FRAME: Vec2 = Vec2::new(80.0, 60.0);
 
@@ -171,7 +169,7 @@ impl MaterialEditor {
         if down
             && self.canvas.drag.is_none()
             && let (Some(press), Some(at)) = (self.canvas.press.clone(), pos)
-            && press.at.distance(at) > DRAG_START
+            && press.at.distance(at) > crate::hands::CLICK_SLIP
         {
             self.start_drag(&press, rect, graph, places, document);
         }

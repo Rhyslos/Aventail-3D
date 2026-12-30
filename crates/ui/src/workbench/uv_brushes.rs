@@ -261,7 +261,7 @@ impl Workbench {
         let Some(stroke) = self.uv_brushing.as_mut().and_then(|b| b.stroke.take()) else {
             return;
         };
-        self.document.abandon(stroke.key);
+        self.take_back(stroke.key);
         self.note = Some(tr("Stroke cancelled: the UVs are back as they were.").into());
     }
 
@@ -332,7 +332,7 @@ impl Workbench {
                 )
             })
             .collect();
-        self.document.abandon(key);
+        self.take_back(key);
         self.unwrap_history.pulling = Some(key);
         let label = crate::trf!("{} stroke", kind.name());
         self.record_each_in(&label, ops, key);

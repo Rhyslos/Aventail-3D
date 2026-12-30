@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-12
+- **Changed by:** [0365](0365-dangers-first.md): discarded copies are kept for a week, and the question can wait for the next start
 - **Follows:** [0033](0033-heavy-mesh-safeguard.md) (which added autosave to Phase 4, wishlist W12)
 
 ## Problem

@@ -250,7 +250,7 @@ The **shelf** along the bottom of the Paint layout holds ready-made brushes, eac
 ![Strokes of nine ready brushes: Block-in, Flat, Edges, Dry brush, Splatter, Chips, Leaves, Rivets and Fabric](../screenshots/2026-12-28-ready-brushes.png)
 
 - **All / Built in / Effects / Saved**, after the tabs, filter the cards; **Search**, on the right, finds a brush by name. In a small window the search box gets narrower, and if that isn't enough, the search and the buttons beside it move to a line of their own under the filters.
-- **+** keeps the brush as it's set now (its tip and picture, how it is turned and varies, hardness, spacing, flow, alignment and pen settings) under a name you type. Your own brushes are kept by the app, for every project. Right click one of your brushes to delete it.
+- **+** keeps the brush as it's set now (its tip and picture, how it is turned and varies, hardness, spacing, flow, alignment and pen settings) under a name you type. Your own brushes are kept by the app, for every project. Right click one of your brushes to delete it; **Bring back**, in the status bar, puts it back if that was a mistake.
 - **Shape**, in the **Paint** tab's **Tip** section, changes just the tip: Round, Square, Chalk, Bristle, Dry brush, Spatter (scattered specks) or a **Picture**.
 
 ### Flat brushes, and turning the brush
@@ -271,7 +271,7 @@ Look closely at a hand-painted game texture and you'll see broad, plain strokes 
 
 The shelf's **Tips** tab holds pictures the brush can stamp: a leaf, grass, a chip, a crack, a rivet, woven cloth, a splatter, stipple, and the ones [sculpting](sculpt-brushes.md#strokes-alphas-and-pens) uses. Where the picture is white it lays your colour, where it's black nothing, and grey lays some. Click one and paint.
 
-- **Your own:** click **Add…** and choose a picture (PNG, JPEG, TGA or BMP). Draw it white on black, or on nothing (see-through counts as black). It's kept for every project, and is on Sculpt mode's **Alphas** tab too. Right click one of yours to take it out; what you've painted with it stays.
+- **Your own:** click **Add…** and choose a picture (PNG, JPEG, TGA or BMP). Draw it white on black, or on nothing (see-through counts as black). It's kept for every project, and is on Sculpt mode's **Alphas** tab too. Right click one of yours to take it out (**Bring back**, in the status bar, undoes that); what you've painted with it stays.
 - **Spacing matters.** Close together, stamps run into a line. The first time you take up a picture the brush sets them apart; change **Spacing** on the brush bar as you like. For one stamp, just click. (**Weave** is one band of cloth, so it is laid close: stroke along and it becomes a strip.)
 - **Hardness** fades the picture towards the brush's rim: at 100% you get all of it, lower for a texture that melts into what's around it.
 - A picture lies on the surface like any other dab: it isn't stretched on a side turned away, and runs on across a UV seam. It stays smooth when it is bigger than it was drawn.

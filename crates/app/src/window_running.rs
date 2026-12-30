@@ -107,7 +107,7 @@ impl App {
                 return;
             }
             WorkbenchAction::DiscardBackups { folder } => {
-                self.parts.discard_leftover(&folder);
+                self.parts.discard_leftover(&mut self.tabs, tab, &folder);
                 return;
             }
             _ => {}

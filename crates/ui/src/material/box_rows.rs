@@ -307,6 +307,9 @@ impl MaterialEditor {
         help(ui, info.about.show());
         if !info.settings.is_empty() {
             section(ui, tr("Settings"));
+            // Light that comes and goes too often is said beside it.
+            let kind = registry.get(&b.kind);
+            let flashes = kind.and_then(|k| k.flashes(&b.settings));
             for (index, spec) in info.settings.iter().enumerate() {
                 let now = b.settings.get(&spec.key).unwrap_or_else(|| spec.standard());
                 if let Some(value) = setting_row(ui, spec, now.clone(), registry.palettes())
@@ -323,6 +326,12 @@ impl MaterialEditor {
                         *note = Some(why.reason);
                     }
                 }
+                if let Some(flashes) = flashes.as_ref().filter(|f| f.setting == spec.key) {
+                    flash_warning(ui, flashes);
+                }
+            }
+            if let Some(flashes) = flashes.as_ref().filter(|f| f.setting.is_empty()) {
+                flash_warning(ui, flashes);
             }
         }
         if !info.settings.is_empty() && self.inside.is_empty() {
@@ -425,6 +434,21 @@ pub(crate) const SHOW_SWITCH: &str = crate::text!("Show in the painter:");
 /// The heading over the switches choosing the settings shown in the
 /// painter.
 pub(crate) const SHOWN_IN_PAINTER: &str = crate::text!("Shown in the painter");
+
+/// Under the setting that says how often a box flashes, from more than
+/// is safe to look at (decision 0365).
+fn flash_warning(ui: &mut Ui, flashes: &matgraph::Flashes) {
+    if flashes.too_many() {
+        crate::dialog::caution(
+            ui,
+            crate::trf!(
+                "{} flashes a second: more than 3 can cause seizures in some people who play \
+                 your game. The preview shows it slower.",
+                super::player::rounded(flashes.a_second)
+            ),
+        );
+    }
+}
 
 /// One setting's control; the value it was changed to, if it was.
 pub(crate) fn setting_row(

@@ -380,6 +380,17 @@ impl Graph {
             .any(|b| !b.bypassed && registry.get(&b.kind).is_some_and(|t| t.info().animated))
     }
 
+    /// How often the quickest of its boxes makes light come and go, times
+    /// a second ([`crate::BoxType::flashes`]); 0 when none does.
+    pub fn flashes(&self, registry: &Registry) -> f32 {
+        self.boxes
+            .values()
+            .filter(|b| !b.bypassed)
+            .filter_map(|b| registry.get(&b.kind)?.flashes(&b.settings))
+            .map(|f| f.a_second)
+            .fold(0.0, f32::max)
+    }
+
     /// Its name.
     pub fn name(&self) -> &str {
         &self.name

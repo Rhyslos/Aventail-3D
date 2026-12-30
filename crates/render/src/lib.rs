@@ -23,6 +23,7 @@ mod frame;
 mod geometry;
 mod glow;
 mod kept;
+mod leads;
 mod matcaps;
 mod mesh_draw;
 mod outline;
@@ -140,9 +141,11 @@ mod shader_tests {
                 "mesh_pick_vs",
                 "mesh_point_fs",
                 "mesh_point_vs",
+                "mesh_unled_vs",
                 "mesh_wide_line_vs",
                 "outline_depth_fs",
                 "outline_fs",
+                "outline_unled_vs",
                 "outline_vs",
                 "sky_fs",
                 "sky_vs",

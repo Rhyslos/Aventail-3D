@@ -8,6 +8,7 @@
 //! worked out (older ones still waiting are skipped), so a fast drag
 //! never queues up work.
 
+use super::flash_guard::FlashGuard;
 use egui::{ColorImage, Context, TextureHandle, TextureOptions};
 use matgraph::{BoxId, Evaluation, Evaluator, Graph, Refusal, Registry, Size, Value};
 use std::collections::HashMap;
@@ -155,6 +156,12 @@ pub(crate) struct Pictures {
     sent_number: u64,
     /// The newest pictures back.
     shown: Option<Done>,
+    /// Pictures that came back too soon: shown now, they would flash more
+    /// often than is safe.
+    held: Option<Done>,
+    /// Sees to that while the player plays, by its clock.
+    guard: FlashGuard,
+    playing: Option<f64>,
     /// Each box's texture, by box, with the picture it was made from.
     textures: HashMap<BoxId, (usize, TextureHandle)>,
     /// Work out graphs here rather than on a thread (tests).
@@ -186,6 +193,9 @@ impl Default for Pictures {
             sent: None,
             sent_number: 0,
             shown: None,
+            held: None,
+            guard: FlashGuard::default(),
+            playing: None,
             textures: HashMap::new(),
             here: cfg!(test),
             #[cfg(test)]
@@ -223,9 +233,14 @@ impl Pictures {
         let Some(what) = job else {
             self.sent = None;
             self.shown = None;
+            self.held = None;
             self.textures.clear();
             return;
         };
+        // What was held back may show by now.
+        if let Some(held) = self.held.take() {
+            self.take(held);
+        }
         let (small, full) = self.sizes;
         let unchanged = self.sent.as_ref().filter(|(w, _)| w.same(&what));
         let size = match unchanged {
@@ -271,6 +286,7 @@ impl Pictures {
         self.runner = Runner::Idle;
         self.sent = None;
         self.shown = None;
+        self.held = None;
         self.textures.clear();
         bytes
     }
@@ -329,9 +345,32 @@ impl Pictures {
         {
             self.counts.boxes_made += done.evaluation.made() as u64;
         }
-        if self.shown.as_ref().is_none_or(|d| d.number < done.number) {
-            self.shown = Some(done);
+        if self.shown.as_ref().is_some_and(|d| d.number >= done.number) {
+            return;
         }
+        // While the player plays, never one that would make a flash too
+        // many (decision 0365): it waits, and the player with it.
+        if let Some(now) = self.playing
+            && !self.guard.may_show(&done.evaluation, now)
+        {
+            self.held = Some(done);
+            return;
+        }
+        self.shown = Some(done);
+    }
+
+    /// Says that the player plays, with the clock at `playing` seconds, or
+    /// that it doesn't: then whatever is worked out shows at once.
+    pub(crate) fn watch_flashes(&mut self, playing: Option<f64>) {
+        if playing.is_none() {
+            self.guard = FlashGuard::default();
+        }
+        self.playing = playing;
+    }
+
+    /// Whether pictures are held back so as not to flash.
+    pub(crate) fn holds_back(&self) -> bool {
+        self.held.is_some()
     }
 
     /// The newest pictures back, if any.

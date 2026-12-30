@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-23
+- **Added to by:** [0365](0365-dangers-first.md): shapes that touch are drawn a 64th of a pixel apart, and depth runs from 1 near to 0 far
 
 ## Problem
 

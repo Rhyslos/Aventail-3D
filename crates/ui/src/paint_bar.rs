@@ -436,11 +436,6 @@ pub(crate) struct Shown {
 /// right (shrinks moving left): about twice as big over 90 points.
 const EASED_PER_POINT: f32 = 0.008;
 
-/// How far (points) the mouse may move between press and release for the
-/// press to count as a click that opens typing; any more is a drag (a
-/// review found a 6-point drag turned into typing).
-const CLICK_SLOP: f32 = 2.0;
-
 /// The frame the brush's size bar was last dragged, kept in the egui
 /// context for the 3D view to show the brush's circle.
 fn size_dragged_id() -> egui::Id {
@@ -501,7 +496,7 @@ pub(crate) fn fill_field(
         }
         return named(response, label);
     }
-    let (rect, response) =
+    let (rect, mut response) =
         ui.allocate_exact_size(vec2(FIELD_WIDTH, FIELD_HEIGHT), Sense::click_and_drag());
     let span = (high - low).max(1e-6);
     let share = |v: f32| {
@@ -512,20 +507,12 @@ pub(crate) fn fill_field(
         let t = t.clamp(0.0, 1.0);
         low + span * if shown.eased { t * t } else { t }
     };
-    // Moved from the first point (no wait for a drag to be noticed), and
-    // a press that moved more than a little is never a click to type.
-    let moved_id = id.with("moved");
-    if response.is_pointer_button_down_on() {
-        let (dx, pressed) = ui.input(|i| (i.pointer.delta().x, i.pointer.any_pressed()));
-        let mut moved = if pressed {
-            0.0
-        } else {
-            ui.ctx()
-                .data(|d| d.get_temp::<f32>(moved_id))
-                .unwrap_or(0.0)
-        };
-        moved += dx.abs();
-        ui.ctx().data_mut(|d| d.insert_temp(moved_id, moved));
+    // A press that slips no further than a click may changes nothing: a
+    // hand that shakes can click it too (F-506). From there on it follows
+    // the mouse.
+    let before = f64::from(*value);
+    if response.dragged() {
+        let dx = response.drag_delta().x;
         if dx != 0.0 {
             let fine = if ui.input(|i| i.modifiers.shift) {
                 0.1
@@ -541,20 +528,17 @@ pub(crate) fn fill_field(
                 unshare(share(*value) + dx / (FIELD_WIDTH * 2.0) * fine)
             };
         }
-        if shown.size {
-            let frame = ui.ctx().cumulative_frame_nr();
-            ui.ctx()
-                .data_mut(|d| d.insert_temp(size_dragged_id(), frame));
-            ui.ctx().request_repaint();
-        }
     }
-    if response.clicked()
-        && ui
-            .ctx()
-            .data(|d| d.get_temp::<f32>(moved_id))
-            .unwrap_or(0.0)
-            <= CLICK_SLOP
-    {
+    if let Some(old) = crate::number_field::held(&mut response, &[before]) {
+        *value = old.first().map_or(*value, |old| *old as f32);
+    }
+    if shown.size && response.is_pointer_button_down_on() {
+        let frame = ui.ctx().cumulative_frame_nr();
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(size_dragged_id(), frame));
+        ui.ctx().request_repaint();
+    }
+    if response.clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(id, true));
     }
     let painter = ui.painter();

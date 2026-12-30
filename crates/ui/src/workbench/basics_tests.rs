@@ -11,13 +11,15 @@ use egui_kittest::kittest::Queryable;
 use scene::{Element, ElementSelection, ObjectKind};
 
 fn keys(harness: &mut H, modifiers: Modifiers, key: Key) {
-    harness.event(Event::Key {
-        key,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers,
-    });
+    for pressed in [true, false] {
+        harness.event(Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        });
+    }
     harness.run();
 }
 
@@ -218,6 +220,13 @@ fn ctrl_c_and_ctrl_v_paste_copies_and_alt_v_instances() {
             .len(),
         4
     );
+    harness.event(Event::Key {
+        key: Key::V,
+        physical_key: None,
+        pressed: false,
+        repeat: false,
+        modifiers: Modifiers::COMMAND,
+    });
     harness.event(Event::Paste("some other text".into()));
     harness.run();
     assert_eq!(

@@ -639,7 +639,7 @@ impl Workbench {
                 self.note = Some(said.join(" "));
             }
             Err(why) => {
-                self.document.abandon(key);
+                self.take_back(key);
                 self.note = Some(why);
             }
         }

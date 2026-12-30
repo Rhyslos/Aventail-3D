@@ -578,6 +578,19 @@ impl BoxType for OwnBoxType {
         Some(&self.own)
     }
 
+    fn flashes(&self, settings: &crate::Settings) -> Option<crate::Flashes> {
+        if self.depth > MAX_DEPTH || !self.info.animated {
+            return None;
+        }
+        let values = |key: &str| settings.get(key);
+        let inner = self.own.inner_with(&self.registry, values, 0);
+        let a_second = inner.flashes(&self.registry);
+        (a_second > 0.0).then_some(crate::Flashes {
+            setting: "".into(),
+            a_second,
+        })
+    }
+
     fn uses_palettes(&self) -> bool {
         self.palettes
     }

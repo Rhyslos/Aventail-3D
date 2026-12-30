@@ -60,6 +60,7 @@ pub(crate) use uv_pieces::{CUT_HELP, CUT_LABEL, STITCH_HELP, STITCH_LABEL};
 pub(crate) use uv_pieces::{LATTICE_LABEL as UV_LATTICE_LABEL, ORIENT_LABEL};
 mod autosaving;
 mod bars;
+mod deleted;
 mod drag_keys;
 #[cfg(test)]
 mod drag_keys_tests;
@@ -733,6 +734,12 @@ pub struct Workbench {
     system_keyboard: crate::KeyboardLayout,
     /// A message for the status bar, such as "Panel layout reset".
     note: Option<String>,
+    /// What was deleted last from what the app keeps: the status bar has a
+    /// button to bring it back (F-514).
+    last_deleted: Option<deleted::TakenOut>,
+    /// How many undo steps had been made before the number being dragged
+    /// was taken hold of.
+    steps_before_number: usize,
     /// What the graphics card had no room for in the last frame.
     too_big: crate::viewport::TooBig,
     /// A newer build offered, and what the last check found (decision
@@ -803,6 +810,8 @@ impl Workbench {
             material: Default::default(),
             brush_bar: Default::default(),
             saved_brushes: Vec::new(),
+            last_deleted: None,
+            steps_before_number: 0,
             box_file_out: None,
             pack_out: None,
             colour_shelf: Default::default(),
@@ -1013,6 +1022,11 @@ impl Workbench {
         let revision_at_start = self.document.revision();
         // Esc while a number is typed is the field's alone.
         crate::number_field::take_escape(ui.ctx());
+        // Nor is it anyone else's while one is dragged: it puts the number
+        // back, and what the drag did goes.
+        if !crate::number_field::drag_under_way(ui.ctx()) {
+            self.steps_before_number = self.steps_made();
+        }
         // On a Mac, texts say Cmd for Ctrl (decision 0133).
         crate::text::use_mac_keys(ui.ctx().os() == egui::os::OperatingSystem::Mac);
         // And they name the brush size keys as this keyboard prints them.
@@ -1030,12 +1044,9 @@ impl Workbench {
         if theme::accent(ui.ctx()) != accent {
             theme::set_accent(ui.ctx(), accent);
         }
-        // Double-clicks as forgiving as Windows' standard (egui's is 0.3 s).
-        if ui.ctx().options(|o| o.input_options.max_double_click_delay) != DOUBLE_CLICK_SECONDS {
-            ui.ctx().options_mut(|o| {
-                o.input_options.max_double_click_delay = DOUBLE_CLICK_SECONDS;
-            });
-        }
+        // How long and how far a press may go and be a click, and which
+        // keys go on while held: from here on, before anything reads them.
+        crate::hands::install(ui.ctx());
         // What a running script said since the last frame, and Esc to
         // stop it (decision 0301), before any other key takes Esc; what
         // the Scripts panel asked for joins the actions straight away.
@@ -1420,6 +1431,7 @@ impl Workbench {
         let palette_host = (!matches!(self.mode, Mode::Uv | Mode::Paint | Mode::Sculpt))
             .then(|| crate::layout::modifiers_palette_host(&self.dock));
         let mut paint_panes = crate::paint_area::PaintPanes::default();
+        let mut brush_deleted = None;
         theme::dock_frame().show(ui, |ui| {
             DockArea::new(&mut self.dock)
                 .style(style)
@@ -1445,6 +1457,7 @@ impl Workbench {
                         export: self.exporting.remembered,
                         brush_bar: &mut self.brush_bar,
                         saved_brushes: &mut self.saved_brushes,
+                        brush_deleted: &mut brush_deleted,
                         colour_shelf: &mut self.colour_shelf,
                         shelf_tab: &mut self.shelf_tab,
                         stencil_picture: self.brushing.stencil_picture(),
@@ -1479,6 +1492,9 @@ impl Workbench {
                     },
                 );
         });
+        if let Some(at) = brush_deleted {
+            self.delete_brush(at);
+        }
         self.say_what_is_too_big(renderer.too_big());
         // The brush bar and the paint tools over the whole painting area,
         // the viewport and the UV Editor beside it (decisions 0213 and
@@ -1783,6 +1799,10 @@ impl Workbench {
         let mut released = self.released_actions();
         self.hold_file_actions(&mut released);
         actions.append(&mut released);
+        // The old value is back after Esc: the drag's undo step goes too.
+        if crate::number_field::drag_dropped(ui.ctx()) {
+            self.drop_number_drag();
+        }
         // A number that couldn't be read is said, not guessed at.
         if let Some(note) = crate::number_field::take_note(ui.ctx()) {
             self.note = Some(note);
@@ -1922,6 +1942,8 @@ mod game_bevel_tests;
 mod graph_giving;
 #[cfg(test)]
 mod graph_giving_tests;
+#[cfg(test)]
+mod hand_press_tests;
 #[cfg(test)]
 mod hand_tests;
 mod hardness;
@@ -2086,6 +2108,8 @@ mod seam_picking;
 mod seam_uv_tests;
 #[cfg(test)]
 mod side_panel_fit_tests;
+#[cfg(test)]
+mod taking_back_tests;
 #[cfg(test)]
 mod unused_paint_tests;
 pub(crate) use cage::cage_lines;

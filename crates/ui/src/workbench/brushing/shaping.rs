@@ -23,9 +23,6 @@ use scene::ObjectId;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// How far a press goes before it draws a shape, or a lasso, in points.
-const SETS_OFF: f32 = 3.0;
-
 /// How near the pointer must be to a handle, in points.
 const GRAB: f32 = 9.0;
 
@@ -788,7 +785,7 @@ impl Workbench {
                 let (board, from, zoom) = (*board, *from, *zoom);
                 let (centre, half) = OnBoard::dragged(from, to, &settings);
                 let points = (to - from).length() * board.scale(from, pointed);
-                if points < SETS_OFF || half.min_element() <= 0.0 {
+                if points <= crate::hands::CLICK_SLIP || half.min_element() <= 0.0 {
                     shaping.waiting = None;
                     return;
                 }

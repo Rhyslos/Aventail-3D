@@ -207,8 +207,8 @@ fn drag_number(harness: &mut H, label: &str, by: f32) {
 
 #[test]
 fn the_size_bar_changes_gently_and_a_small_drag_never_types() {
-    // A review: a 70-point drag took the size from 20 to 523 px, and a
-    // 6-point drag opened typing.
+    // A review: a 70-point drag took the size from 20 to 523 px. (A press
+    // that slips up to 6 points is a click, as everywhere: decision 0365.)
     let mut harness = painting_the_cube();
     let radius = |h: &H| h.state().workbench.attributes.brush.brush.radius;
     harness.state_mut().workbench.attributes.brush.brush.radius = 20.0;
@@ -224,7 +224,7 @@ fn the_size_bar_changes_gently_and_a_small_drag_never_types() {
     );
     // A small drag changes it a little and doesn't open typing: the
     // bar is still there to drag again.
-    drag_number(&mut harness, "Brush size on screen", 6.0);
+    drag_number(&mut harness, "Brush size on screen", 9.0);
     let nudged = radius(&harness);
     assert!(nudged > 20.0 && nudged < 23.0, "{nudged}");
     drag_number(&mut harness, "Brush size on screen", 30.0);

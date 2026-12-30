@@ -23,7 +23,7 @@ fn bench(harness: &mut H) -> &mut Workbench {
 
 /// Work started from now on waits at the gate returned until it is opened
 /// (set), and the window doesn't wait for it.
-fn at_the_gate(harness: &mut H) -> Arc<AtomicBool> {
+pub(super) fn at_the_gate(harness: &mut H) -> Arc<AtomicBool> {
     bench(harness).gate_long_work()
 }
 
@@ -37,7 +37,7 @@ fn until(harness: &mut H, what: &str, done: impl Fn(&Workbench) -> bool) {
     }
 }
 
-fn let_go(harness: &mut H, gate: &AtomicBool) {
+pub(super) fn let_go(harness: &mut H, gate: &AtomicBool) {
     gate.store(true, Relaxed);
     until(harness, "the work is taken in", |w| !w.long_work.busy());
     harness.step();
@@ -388,14 +388,14 @@ fn a_script_waits_for_the_work() {
 
 // ---------------------------------------------------------- paint ---
 
-fn set(harness: &H) -> Arc<paint::TextureSet> {
+pub(super) fn set(harness: &H) -> Arc<paint::TextureSet> {
     let scene = harness.state().workbench.document.scene();
     Arc::clone(scene.paint().set("Default").unwrap())
 }
 
 /// The painted cube, 128 px across, every texel its own colour, and a
 /// ball without paint.
-fn painted_cube() -> (H, ObjectId, ObjectId) {
+pub(super) fn painted_cube() -> (H, ObjectId, ObjectId) {
     let mut harness = painting_the_cube();
     let cube = harness.state().workbench.document.scene().walk()[0].0;
     let doc = &mut bench(&mut harness).document;

@@ -248,7 +248,7 @@ impl Workbench {
         if session.shown == Some(settings) {
             return;
         }
-        if session.shown.is_some() && !self.document.abandon(session.key) {
+        if session.shown.is_some() && !self.take_back(session.key) {
             // Something else was done meanwhile: keep it all, and stop.
             self.align = None;
             return;
@@ -422,7 +422,7 @@ impl Workbench {
                 if let Some(session) = self.align.take()
                     && session.shown.is_some()
                 {
-                    self.document.abandon(session.key);
+                    self.take_back(session.key);
                 }
                 self.note = Some(tr("Align cancelled: nothing moved.").into());
             }

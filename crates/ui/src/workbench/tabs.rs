@@ -42,6 +42,8 @@ pub(super) struct PanelViewer<'a> {
     pub(super) brush_bar: &'a mut crate::brush_bar::BrushBar,
     /// The person's own brushes.
     pub(super) saved_brushes: &'a mut Vec<crate::brush_bar::BrushPreset>,
+    /// The place of one of them to delete.
+    pub(super) brush_deleted: &'a mut Option<usize>,
     /// The shelf's Colours tab, which tab shows, and the colours used
     /// lately (decision 0213).
     pub(super) colour_shelf: &'a mut crate::colour_shelf::ColourShelf,
@@ -292,10 +294,8 @@ impl TabViewer for PanelViewer<'_> {
                             *self.note = Some(crate::trf!("Kept the brush {}.", preset.name));
                             self.saved_brushes.push(preset);
                         }
-                        Some(crate::brush_bar::SavedChange::Remove(i))
-                            if i < self.saved_brushes.len() =>
-                        {
-                            self.saved_brushes.remove(i);
+                        Some(crate::brush_bar::SavedChange::Remove(i)) => {
+                            *self.brush_deleted = Some(i);
                         }
                         Some(crate::brush_bar::SavedChange::SaveFile) => {
                             self.paint_layers.preset_asked =
@@ -307,7 +307,7 @@ impl TabViewer for PanelViewer<'_> {
                             self.paint_layers.preset_asked =
                                 Some(crate::paint_layers::presets::PresetAsk::Load);
                         }
-                        Some(crate::brush_bar::SavedChange::Remove(_)) | None => {}
+                        None => {}
                     }
                 }
                 Panel::Scripts => self.scripts.show(ui),

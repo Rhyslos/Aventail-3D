@@ -23,6 +23,7 @@ mod dialog;
 mod drawing;
 mod edge_values;
 mod fitting;
+mod hands;
 pub mod icons;
 pub mod interface_size;
 mod keyboard;

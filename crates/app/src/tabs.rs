@@ -168,7 +168,7 @@ impl AllTabParts {
 
     /// Opens the project at `path` as it was last saved, in place of the
     /// leftover backups in `folder`, asked for in the tab `from`. The
-    /// backups are deleted only once it has opened: if it can't be opened
+    /// backups are put away only once it has opened: if it can't be opened
     /// (moved, or on a drive that isn't there), they are the only copy, and
     /// the question is asked again.
     pub fn open_as_saved(
@@ -179,7 +179,8 @@ impl AllTabParts {
         path: PathBuf,
     ) {
         if crate::project::open_in_new_tab(tabs, from, path) {
-            self.leftovers.discard(folder);
+            // (The project's own note stands: what it says is what was asked.)
+            let _ = self.leftovers.put_away(folder);
             return;
         }
         let workbench = tabs.get_or_active_mut(Some(from));
@@ -188,9 +189,24 @@ impl AllTabParts {
         self.leftovers.offer_again(folder, workbench);
     }
 
-    /// Throws away the leftover backups in `folder`, as the person asked.
-    pub fn discard_leftover(&mut self, folder: &Path) {
-        self.leftovers.discard(folder);
+    /// Puts the leftover backups in `folder` away, as the person asked in
+    /// the tab `from`, and says where they are kept for a week.
+    pub fn discard_leftover(&mut self, tabs: &mut SceneTabs, from: TabId, folder: &Path) {
+        let Some(done) = self.leftovers.put_away(folder) else {
+            return;
+        };
+        let workbench = tabs.get_or_active_mut(Some(from));
+        workbench.set_note(match done {
+            Ok(away) => trf!(
+                "Discarded. The copies are kept for a week, in {}.",
+                away.display()
+            ),
+            Err(why) => trf!(
+                "Couldn't put the backup copies away ({}). They stay, and you are asked about \
+                 them at the next start.",
+                why
+            ),
+        });
     }
 
     /// A new tab's parts.

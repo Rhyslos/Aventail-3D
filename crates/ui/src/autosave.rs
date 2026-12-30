@@ -194,10 +194,12 @@ pub fn ago(saved: SystemTime, now: SystemTime) -> String {
 pub(crate) enum RecoveryAnswer {
     /// Bring this copy back.
     Restore(PathBuf),
-    /// Open the project as it was last saved, and let the copies go.
+    /// Open the project as it was last saved, and put the copies away.
     OpenSaved(PathBuf),
-    /// Let the copies go.
+    /// Put the copies away: they are kept for a week.
     Discard,
+    /// Leave them where they are, and ask at the next start.
+    NotNow,
 }
 
 /// The question asked after a crash, one leftover at a time.
@@ -232,6 +234,9 @@ fn what_was_open(offer: &RecoveryOffer) -> String {
 
 /// The window's title (also how tests find it).
 pub(crate) const RECOVERY_TITLE: &str = crate::text!("Recover unsaved work?");
+
+/// The button that leaves it for the next start.
+pub(crate) const NOT_NOW: &str = crate::text!("Not now");
 
 impl RecoveryQuestion {
     /// Asks about the first offer, if any. Returns the offer and the
@@ -282,7 +287,9 @@ impl RecoveryQuestion {
                     }
                     crate::dialog::help(
                         ui,
-                        tr("Enter: restore the chosen copy. Discard deletes the copies for good."),
+                        tr("Enter: restore the chosen copy. Esc or Not now: the copies stay, and you \
+                            are asked again at the next start. Discard puts the copies away: they \
+                            are kept in a folder for a week, then deleted."),
                     );
                 });
                 d.footer(None, |ui| {
@@ -301,15 +308,27 @@ impl RecoveryQuestion {
                     if let Some(project) = &offer.project
                         && crate::dialog::plain_button(ui, tr("Open as saved"))
                             .on_hover_text(
-                                tr("Open the project as you last saved it, and delete the backup \
-                                 copies."),
+                                tr("Open the project as you last saved it. The backup copies are \
+                                 put away and kept for a week."),
                             )
                             .clicked()
                     {
                         answer = Some(RecoveryAnswer::OpenSaved(project.clone()));
                     }
+                    if crate::dialog::plain_button(ui, tr(NOT_NOW))
+                        .on_hover_text(
+                            tr("Decide later: the copies stay, and you are asked again at the \
+                             next start."),
+                        )
+                        .clicked()
+                    {
+                        answer = Some(RecoveryAnswer::NotNow);
+                    }
                     if crate::dialog::plain_button(ui, tr("Discard"))
-                        .on_hover_text(tr("Delete the backup copies for good and start afresh."))
+                        .on_hover_text(
+                            tr("Start afresh. The backup copies are put away in a folder and \
+                             deleted after a week; the status bar says where."),
+                        )
                         .clicked()
                     {
                         answer = Some(RecoveryAnswer::Discard);
@@ -321,6 +340,9 @@ impl RecoveryQuestion {
                 .copies
                 .get(self.chosen)
                 .map(|c| RecoveryAnswer::Restore(c.path.clone()));
+        }
+        if answer.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            answer = Some(RecoveryAnswer::NotNow);
         }
         let answer = answer?;
         self.offers.remove(0);

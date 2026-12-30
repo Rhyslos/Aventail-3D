@@ -45,7 +45,7 @@ impl Workbench {
     }
 
     /// The status bar's two texts: the mode and selection, and the note.
-    fn status_texts(&self, ui: &mut Ui) {
+    fn status_texts(&mut self, ui: &mut Ui) {
         ui.horizontal_centered(|ui| {
             let selected = match self.document.selection().len() {
                 0 => String::new(),
@@ -78,7 +78,11 @@ impl Workbench {
                 Some(note) => note.to_string(),
                 None => navigation_hint(self.viewport.options().navigation.scheme),
             };
-            super::status_line::two_sides(ui, left, note, self.file_work().is_some());
+            let back = self.last_deleted.as_ref().map(|d| d.button());
+            let busy = self.file_work().is_some();
+            if super::status_line::two_sides(ui, left, note, busy, back.as_deref()) {
+                self.bring_back();
+            }
         });
     }
 

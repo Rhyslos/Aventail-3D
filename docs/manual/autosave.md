@@ -18,15 +18,16 @@ So keep saving as usual. Backups cover the minutes between your saves.
 
 **Each tab has its own backup copies** when several projects are open ([Working on several projects](working-on-several-projects.md)). When you switch away from a tab with changes not yet in a backup copy, one is made straight away. Closing a tab deletes its copies (its work was saved, or you chose not to), and a crash saves an emergency copy of every tab.
 
-**After a crash**, start the app again. If it finds backup copies left behind, it asks **Recover unsaved work?** before you do anything else. (If you had saved the project after its last backup copy, the copies hold nothing new: they are thrown away without asking.) The window names the project (or says *an unsaved scene*) and says how many objects it holds, and lists its copies, newest first, with how long ago each was saved. When several projects had unsaved work it says which this is (*Project 1 of 2*), so you can tell the questions apart.
+**After a crash**, start the app again. If it finds backup copies left behind, it asks **Recover unsaved work?** before you do anything else. (If you had saved the project after its last backup copy, the copies hold nothing new: they are put away without asking.) The window names the project (or says *an unsaved scene*) and says how many objects it holds, and lists its copies, newest first, with how long ago each was saved. When several projects had unsaved work it says which this is (*Project 1 of 2*), so you can tell the questions apart.
 
 1. **Choose a copy.** The newest is chosen already, and is usually the one you want. Pick an older one if the newest has a mistake in it, such as something you deleted just before the crash.
 2. **Choose what to do with it:**
    - **Restore** (or **Enter**) brings that copy back. It opens as *unsaved* work, marked as unsaved (the dot on its tab), and keeps the project's name. It takes the tab you're in only while that tab is empty and untouched, or the tab that has the same project open with nothing unsaved in it; otherwise it opens in a tab of its own, so it never replaces anything. Look it over, then press **Ctrl + S** to save it over your project. The status bar says which copy it was ("Restored your work from 4 minutes ago").
-   - **Open as saved** ignores the copies and opens the project as you last saved it. It's only offered when the project had been saved somewhere. The copies are deleted only once the project has opened: if it can't be opened (it was moved, or it's on a USB drive that isn't plugged in), the status bar says so, the copies are kept and the question is asked again.
-   - **Discard** deletes the copies and starts afresh.
+   - **Open as saved** ignores the copies and opens the project as you last saved it. It's only offered when the project had been saved somewhere. The copies are put away only once the project has opened: if it can't be opened (it was moved, or it's on a USB drive that isn't plugged in), the status bar says so, the copies are kept and the question is asked again.
+   - **Not now** (or **Esc**) leaves everything as it is. You are asked again at the next start, so you never have to decide in a hurry.
+   - **Discard** starts afresh. The copies aren't deleted at once: they are put away in a folder for **a week**, and the status bar says where. If you change your mind, open the newest one there with **File → Open…** (see [Settings](#settings) for the folder).
 
-   After any of these, that work's old copies are deleted. If two runs crashed (two windows open, say), or several [tabs](working-on-several-projects.md) had unsaved work, the app asks about each in turn, and each piece of work you restore gets a tab of its own. If you close the app before you've answered them all, the ones left are asked about at the next start.
+   After Restore, that work's old copies are deleted; after Open as saved and Discard they are put away for a week. If two runs crashed (two windows open, say), or several [tabs](working-on-several-projects.md) had unsaved work, the app asks about each in turn, and each piece of work you restore gets a tab of its own. If you close the app before you've answered them all, the ones left are asked about at the next start.
 
 A copy made while a save was still running is offered too, as it can hold work the save doesn't.
 
@@ -68,18 +69,20 @@ The folder depends on your system:
 - **Linux:** `~/.local/share/aventail/autosave`.
 - **macOS:** `~/Library/Application Support/aventail/autosave`.
 
-Inside, each run of the app has its own `session-…` folder. The copies are ordinary project files (`copy-1.avtl`, `copy-2.avtl` and so on, the highest number the newest), so in an emergency you can open one with **File → Open…**.
+Inside, each run of the app has its own `session-…` folder. The copies are ordinary project files (`copy-1.avtl`, `copy-2.avtl` and so on, the highest number the newest), so in an emergency you can open one with **File → Open…**. Copies you discarded are in `discarded`, in the same place, for a week.
 
 ## Shortcuts
 
 | Action | Shortcut |
 |---|---|
 | In "Recover unsaved work?": restore the chosen copy | `Enter` |
+| In "Recover unsaved work?": not now, ask at the next start | `Esc` |
 | Open Settings | `Ctrl + ,` (`Cmd + ,` on macOS) |
 
 ## Tips and common problems
 
 - **Tip:** after restoring, check the scene before saving over your project. If something is missing, use **File → Open…** to look at your last save, or open an older copy from the backup folder.
+- **Problem:** you pressed **Discard** and want the work after all. **Fix:** within a week, open the `discarded` folder inside the backup folder, then the `session-…` folder in it, and open the copy with the highest number with **File → Open…**.
 - **Problem:** the status bar says "Couldn't save a backup copy: …". **Why:** the backup folder couldn't be written to, for example because the disk is full. **Fix:** free some disk space. The app tries again at the next interval, and your work in the window is unaffected.
 - **Problem:** the app didn't offer anything after a crash. **Why:** either the app was stopped from outside (a power cut, a frozen computer, ending it in Task Manager's *Details* tab) before the first copy was due, so nothing had been copied yet; or everything was saved, so there was nothing to rescue; or it didn't really crash: it closed normally and tidied its copies away. A crash of the app itself always leaves an emergency copy if there was unsaved work. **Fix:** open the project as usual. A shorter interval in Settings narrows that window.
 - **Problem:** the emergency copy is missing something you did just before the crash. **Why:** it holds the scene from a moment before (see [The emergency copy](#the-emergency-copy)); the very last step, often the one that crashed, isn't in it. **Fix:** do that step again, and save. If that step makes the app crash again, please report it on the project's Issues page on GitHub, saying what you did.

@@ -3,6 +3,7 @@
 //! fit, each is cut short with "…" and shows in full when the mouse rests
 //! on it, so a long note never runs over the text beside it.
 
+use crate::text::tr;
 use egui::{Label, RichText, TextStyle, Ui, WidgetText};
 
 /// The gap kept between the two texts, in points.
@@ -38,12 +39,25 @@ pub(super) fn shares(full: f32, left: f32, note: f32) -> (f32, f32) {
 }
 
 /// Draws `left` on the left of the bar and `note` on its right (with a
-/// turning wheel before it when `busy`), each cut short if need be.
-pub(super) fn two_sides(ui: &mut Ui, left: String, note: String, busy: bool) {
+/// turning wheel before it when `busy`), each cut short if need be, and at
+/// the far right the button `back`, if there is something to bring back.
+/// Whether that was pressed.
+pub(super) fn two_sides(
+    ui: &mut Ui,
+    left: String,
+    note: String,
+    busy: bool,
+    back: Option<&str>,
+) -> bool {
     let left = WidgetText::from(left);
     let note = WidgetText::from(RichText::new(note).weak());
     let wheel = if busy { 12.0 + GAP / 2.0 } else { 0.0 };
-    let full = (ui.available_width() - wheel).max(0.0);
+    // The button whole, up to a third of the bar.
+    let button = back.map_or(0.0, |words| {
+        let padding = ui.spacing().button_padding.x * 2.0 + GAP / 2.0;
+        (width_of(ui, &WidgetText::from(words)) + padding).min(ui.available_width() / 3.0)
+    });
+    let full = (ui.available_width() - wheel - button).max(0.0);
     let (left_room, note_room) = shares(full, width_of(ui, &left), width_of(ui, &note));
     let height = ui.available_height();
     ui.allocate_ui_with_layout(
@@ -54,7 +68,18 @@ pub(super) fn two_sides(ui: &mut Ui, left: String, note: String, busy: bool) {
             ui.add(Label::new(left).truncate());
         },
     );
+    let mut pressed = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if let Some(words) = back {
+            pressed = ui
+                .scope(|ui| {
+                    ui.set_max_width(button);
+                    ui.add(egui::Button::new(words).truncate())
+                        .on_hover_text(tr("Deleted by mistake? This puts it back where it was"))
+                        .clicked()
+                })
+                .inner;
+        }
         ui.allocate_ui_with_layout(
             egui::vec2(note_room, height),
             egui::Layout::right_to_left(egui::Align::Center),
@@ -69,6 +94,7 @@ pub(super) fn two_sides(ui: &mut Ui, left: String, note: String, busy: bool) {
             ui.add(egui::Spinner::new().size(12.0));
         }
     });
+    pressed
 }
 
 #[cfg(test)]

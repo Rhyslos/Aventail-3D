@@ -255,6 +255,14 @@ fn a_print_holds_everything_the_surfaces_are_drawn_from() {
         )
     };
     assert_ne!(from_copy, base);
+    // Told apart from a shape it touches, or not (decision 0365).
+    let led = {
+        let setup = FrameSetup::new(params());
+        let uniforms = FrameUniforms::for_setup(&setup, [640, 400], 4);
+        let part = SurfacePart::of(&draw(), false).at_level(1);
+        SurfacePrint::of(&setup, uniforms, [0; 4], vec![part])
+    };
+    assert_ne!(led, base);
     // A number that isn't one never equals itself: such a frame is
     // never put back.
     let broken = setup(|s| s.frame.camera_position.x = f32::NAN);

@@ -40,9 +40,6 @@ use scene::{
 /// How near (screen points) the mouse must be to the first point to close
 /// the curve on it.
 pub(super) const POINT_REACH: f32 = 9.0;
-/// How far (screen points) a press may move and still be a click: a sharp
-/// point, with no handles.
-const CLICK_SLACK: f32 = 4.0;
 /// How finely the curve is followed while drawing: pieces per stretch.
 const PREVIEW_DETAIL: u32 = 24;
 
@@ -301,7 +298,7 @@ impl Workbench {
         };
         let plane = (last.at, session.plane.1);
         // Handles follow the mouse freely: snapping is for points.
-        let pulled = if start.distance(pointer.at) <= CLICK_SLACK {
+        let pulled = if start.distance(pointer.at) <= crate::hands::CLICK_SLIP {
             None
         } else {
             on_plane(&pointer, plane)

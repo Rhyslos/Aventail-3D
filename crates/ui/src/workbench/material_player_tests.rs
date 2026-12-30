@@ -237,3 +237,65 @@ fn sliders_are_marked_to_change_in_the_game_in_attributes() {
     harness.run();
     assert!(says(&harness, "Some boxes move over time"));
 }
+
+#[test]
+fn a_quick_pulse_plays_slower_and_says_so_and_keeps_its_number() {
+    let mut harness = page(false);
+    // Noise → Pulse at 20 a second, in place of Scroll.
+    let edits = [
+        GraphEdit::AddBox {
+            kind: "pulse".into(),
+            at: Vec2::new(0.0, 300.0),
+        },
+        GraphEdit::SetSetting {
+            node: BoxId(5),
+            key: "rate".into(),
+            value: matgraph::SettingValue::Number(20.0),
+        },
+        GraphEdit::SetSetting {
+            node: BoxId(5),
+            key: "low".into(),
+            value: matgraph::SettingValue::Number(0.0),
+        },
+    ];
+    for edit in edits {
+        let command = scene::Command::EditGraph {
+            id: GraphId(1),
+            edit,
+        };
+        let document = harness.state_mut().workbench.document_mut();
+        document.execute(command).unwrap();
+    }
+    harness.run_steps(3);
+    assert!(says(&harness, "Shown slower"));
+    harness.get_by_label(crate::material::player::PLAY).click();
+    // What its picture shows, over ten seconds.
+    let mut shown: Vec<(f64, f32)> = Vec::new();
+    for _ in 0..100 {
+        harness.step();
+        let at = harness.ctx.input(|i| i.time);
+        let pictures = &harness.state_mut().workbench.material().pictures;
+        let light = pictures.value(BoxId(5)).unwrap().grey().unwrap().at(1, 1);
+        shown.push((at, light));
+    }
+    let mut turns: Vec<f64> = Vec::new();
+    let (mut way, mut extreme) = (0.0f32, shown[0].1);
+    for (at, light) in shown {
+        let step = light - extreme;
+        if step.abs() >= 0.1 && step * way <= 0.0 {
+            turns.push(at);
+            (way, extreme) = (step, light);
+        } else if step * way > 0.0 {
+            extreme = light;
+        }
+    }
+    let most = turns.iter().map(|from| {
+        let within = |t: &&f64| **t >= *from && **t < *from + 1.0;
+        turns.iter().filter(within).count()
+    });
+    let most = most.max().unwrap_or(0);
+    assert!((3..=6).contains(&most), "{most} turns in a second");
+    // The number is the person's, and what is baked goes by it.
+    let kept = graph(&harness).get(BoxId(5)).unwrap().settings.get("rate");
+    assert_eq!(kept, Some(matgraph::SettingValue::Number(20.0)));
+}

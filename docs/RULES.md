@@ -50,6 +50,11 @@ Abbreviations: **CLAUDE** is [CLAUDE.md](../CLAUDE.md) in the repository; **work
 - Automatic tools show all their settings and give the same result for the same model and settings, never a random one ([0110](decisions/0110-controllable-automation.md)).
 - Commands are listed once in `ui::commands`; menus, the tool menu, the palette, keys and command search read from that list ([0037](decisions/0037-tool-menu-and-command-list.md)).
 - Every number field is a `NumberField` or `NumberSlider` (`ui::number_field`), so typed numbers read alike everywhere; a test fails on any other ([0321](decisions/0321-one-reader-for-typed-numbers.md)).
+- Clicks, drags and held keys: the distance between a click and a drag is `ui::hands::CLICK_SLIP`, nowhere a number of its own; nothing takes the length of a press or a key's repeats into account itself ([0365](decisions/0365-dangers-first.md)).
+- A control dragged in a panel keeps its old value with `number_field::held`, so Esc puts it back ([0365](decisions/0365-dangers-first.md)).
+- What is deleted from the app rather than from a project can be brought back (`workbench::deleted::TakenOut`), or is asked about first ([0365](decisions/0365-dangers-first.md)).
+- A tool that replaces or drops its last result when the mouse button may have been let go of uses `Workbench::take_back`, never `Document::abandon` ([0365](decisions/0365-dangers-first.md)).
+- Nothing the app shows by itself flashes more than three times a second ([0365](decisions/0365-dangers-first.md)).
 - A new window takes Enter and Esc through `dialog::enter_or_escape`, is named in `Workbench::window_takes_esc` and gets its line in `window_keys_tests.rs` ([0332](decisions/0332-delete-esc-and-enter-act-on-what-you-are-doing.md)).
 - A command that changes an object's group keeps the object where it is, through `move_staying` ([0331](decisions/0331-regrouped-shapes-stay-where-they-are.md)).
 - Drags follow the pull: measured from what they change; "right for more" only as a fallback (CR 16, [0039](decisions/0039-drags-follow-the-pull.md)).

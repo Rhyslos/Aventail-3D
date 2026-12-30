@@ -546,6 +546,19 @@ pub(crate) fn help(ui: &mut Ui, text: impl Into<String>) -> Response {
     )
 }
 
+/// Something to be careful with, under what it is about: a warning sign
+/// and the words, in the warning colour.
+pub(crate) fn caution(ui: &mut Ui, text: impl Into<String>) -> Response {
+    ui.add(
+        egui::Label::new(
+            RichText::new(format!("⚠ {}", text.into()))
+                .font(help_font())
+                .color(theme::WARNING),
+        )
+        .wrap(),
+    )
+}
+
 /// A line between groups of settings.
 pub(crate) fn divider(ui: &mut Ui) {
     ui.add_space(6.0);
