@@ -2,7 +2,7 @@
 //! on it.
 
 use super::*;
-use crate::focus::When;
+use crate::focus::{RightClickMenu, When};
 
 impl SettingsWindow {
     /// One setting: its dot, its name with what it says under it, and its
@@ -164,7 +164,7 @@ impl SettingsWindow {
             row.step(store, if on { -1 } else { 1 });
         }
         let both = back.union(response.clone());
-        both.context_menu(|ui| {
+        both.right_click_menu_too(response.id, |ui| {
             if !project
                 && ui
                     .add_when(

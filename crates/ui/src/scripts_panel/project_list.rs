@@ -4,7 +4,7 @@
 //! library, exported, or taken out of the project.
 
 use super::{Request, ScriptsPanel, Viewer};
-use crate::focus::When;
+use crate::focus::{RightClickMenu, When};
 use crate::script_sharing::Source;
 use crate::text::tr;
 use egui::{RichText, Ui};
@@ -62,7 +62,7 @@ impl ScriptsPanel {
             if response.double_clicked() {
                 self.look_at(&entry.name);
             }
-            response.context_menu(|ui| {
+            response.right_click_menu(|ui| {
                 if ui.button(tr(LOOK_AT_IT)).clicked() {
                     self.look_at(&entry.name);
                     ui.close();

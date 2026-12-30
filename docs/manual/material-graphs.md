@@ -16,7 +16,7 @@ New to graphs? Open one of the [starter graphs](#starter-graphs): eleven ready-m
 
 1. Click **Material** on the mode palette on the left (under Paint), or the **Material** tab at the top right. The window changes to the Material layout: the **Material graph** canvas in the middle with the **shelf** under it (starter graphs and your own boxes), the **Preview** at the top right and **Attributes** under it. The viewport is still there, as a tab behind the canvas.
 2. Click **New graph** (above the canvas), or **Starter graphs** to open a copy of a ready-made one (see [Starter graphs](#starter-graphs)). A new graph starts with one box, **Material out**: whatever is plugged into it is the graph's material. Graphs are saved in the project, and the list above the canvas switches between them; **Rename** and **Delete graph** are beside it.
-3. **Add a box:** point at the canvas and press **Space**, or right-click on an empty part of it. The box search opens at the pointer. Type a few letters ("noi"), or pick from the list, and click a box or press **Enter**. Boxes are listed in the order experts work in: **Make** (patterns from nothing), **From the model** (the model's own shape, for the painter), **Shape**, **Detail**, **Weathering** (dirt, rust, worn edges, dust, streaks, following the model), **Colour**, then **Finish** (whole materials).
+3. **Add a box:** press **Space**, or right-click on an empty part of the canvas. (The keys are the canvas's as the page opens; after you click in another part, click the canvas again first.) The box search opens at the pointer, or in the middle if you point elsewhere. Type a few letters ("noi"), or pick from the list, and click a box or press **Enter**. Boxes are listed in the order experts work in: **Make** (patterns from nothing), **From the model** (the model's own shape, for the painter), **Shape**, **Detail**, **Weathering** (dirt, rust, worn edges, dust, streaks, following the model), **Colour**, then **Finish** (whole materials).
 4. **Connect boxes:** drag from a box's **output dot** (on its right edge) to another box's **input dot** (on its left edge). Wires take the colour of what they carry:
 
    | Colour | Carries |
@@ -529,7 +529,7 @@ The buttons under the cards do the same (**Show it**, **Open a copy in this proj
 
 ## Shortcuts
 
-These work with the mouse over the canvas.
+These work while the canvas is the [part you clicked last](interface-tour.md#which-part-the-keys-belong-to).
 
 | Action | Shortcut |
 |---|---|
@@ -577,7 +577,7 @@ These work with the mouse over the preview's picture (the 3D view's own controls
 | Turn the light | `Shift` + right drag |
 | Move the compare line (comparing with the slider) | Left drag or click on the picture |
 
-On the [painting view](#painting-inside-a-graph), the texture painter's own controls work, with the mouse over the painting:
+On the [painting view](#painting-inside-a-graph), the texture painter's own controls work, while it is the part you clicked last:
 
 | Action | Shortcut |
 |---|---|
@@ -599,7 +599,7 @@ On the [painting view](#painting-inside-a-graph), the texture painter's own cont
 - **Tip:** in a narrow window the bar above the canvas takes a second line and keeps its less used buttons (Rename, Delete graph) in the **···** list, and in a low one the preview shows its picture first, with its settings under it.
 - **Problem:** Bring in a picture says the file can't be read. **Why:** the app reads PNG, JPEG, TGA and BMP; other kinds (HEIC from some phones, WebP, RAW) or a damaged file can't be read, and the note says which. **Fix:** save it as a JPEG or PNG in any photo app and bring that in.
 - **Problem:** the material made from a photo still shows a lighter and a darker side. **Why:** Even out light only takes out patches bigger than its **Light patch size**. **Fix:** lower **Light patch size**, or take the photo in even light.
-- **Problem:** Space opened the command search, not the box search. **Why:** the mouse wasn't over the canvas. **Fix:** point at the canvas first. Away from the canvas, Space keeps its usual job. (Delete takes the selected boxes wherever the mouse is on this page, and never the model.)
+- **Problem:** Space opened the command search, not the box search. **Why:** you clicked another part last. **Fix:** click an empty place on the canvas first; it then has a [thin line round it](interface-tour.md#which-part-the-keys-belong-to). In the other parts, Space keeps its usual job. (Delete takes the selected boxes wherever the mouse is on this page, and never the model.)
 - **Problem:** a box shows "…" instead of a picture. **Why:** its picture is still being worked out; the bar above the canvas says "Working out the pictures…". A big graph can take a moment, and the window keeps working meanwhile.
 - **Problem:** a box I dropped jumped to the right. **Why:** it was left of a box that feeds it, and wires always run left to right. Move the box that feeds it further left instead.
 - **Tip:** the preview's **Seam check** marks where the copies meet and says whether the joins show. Every box in the app is made to tile, so a join that shows means something is off.

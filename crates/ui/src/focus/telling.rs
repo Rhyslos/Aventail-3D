@@ -205,6 +205,10 @@ pub(crate) fn part_at(ui: &Ui, rect: Rect, role: Role, name: &str) {
     if matches!(role, Role::Toolbar | Role::RadioGroup | Role::Group) {
         super::together(ui);
     }
+    let layer = ui.layer_id();
+    if layer != egui::LayerId::background() {
+        with(ui.ctx(), |k| k.parts.drawn.floats(layer, name));
+    }
     ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
         node.set_role(role);
         node.set_label(name);
@@ -334,7 +338,10 @@ pub(crate) fn tell_opener(list: Id, part: &Response) {
 /// the keeper knows which button opened what.)
 pub(crate) fn tell_menu(part: &Response) {
     let id = part.id;
-    with(&part.ctx, |k| k.marks.a_button(id));
+    with(&part.ctx, |k| {
+        k.marks.a_button(id);
+        k.menus.insert(id);
+    });
     part.ctx.accesskit_node_builder(part.id, |node| {
         node.set_has_popup(egui::accesskit::HasPopup::Menu);
         set_open(node, false);
@@ -540,6 +547,10 @@ pub(crate) fn listened_to(ctx: &egui::Context) -> bool {
 pub(crate) fn tell_canvas(canvas: &Response, name: &str, about: impl FnOnce() -> String) {
     canvas.widget_info(|| WidgetInfo::labeled(WidgetType::Image, canvas.enabled(), name));
     let ctx = &canvas.ctx;
+    with(ctx, |k| {
+        k.marks.view(canvas.id);
+        k.parts.drawn.view(canvas);
+    });
     if !listened_to(ctx) {
         return;
     }

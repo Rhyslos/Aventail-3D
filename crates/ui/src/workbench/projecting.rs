@@ -412,7 +412,7 @@ impl Workbench {
     /// mode it was started in, or undoing it, keeps what is recorded.
     /// Returns whether a key was taken.
     pub(super) fn projecting_keys(&mut self, ui: &Ui) -> bool {
-        if self.project_session.is_none() || crate::focus::in_use(ui.ctx()) {
+        if self.project_session.is_none() || crate::focus::typing(ui.ctx()) {
             return false;
         }
         // Undone from outside (Ctrl + Z): nothing left to place.

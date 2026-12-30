@@ -15,6 +15,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **Place the points of a slit or a drawn curve by number,** or let a slit go along what is selected.
   - **Do it again** after an extrude or inset, and find *Type the tool's amount* in the search (`Space`), which puts the keyboard into the number.
   - A number that can't be is refused, and the status bar says why.
+- **Every part of the window without a mouse** ([decision 0375](docs/decisions/0375-into-the-interface.md)), from the accessibility review:
+  - **`F6` goes from part to part:** menus, projects and layouts, tools, left bar, view, panels; `Shift + F6` goes back. `Tab` then goes from button to button, and `Esc` leads back to the view, where `Tab` still steps back to the Model mode. A screen reader is told where you are.
+  - **`F10` opens the menus,** and the arrows go through them, into their lists and to the next menu.
+  - **`Shift + F10`** opens what a right click opens, on the object, layer or brush the keyboard is on.
+  - **The [command search](docs/manual/command-search.md) finds panels and fields:** *position x*, *brush size*, *objects*. `Enter` puts the keyboard there.
+  - **With the keyboard on a button the tools' keys go on working,** and so do undo and redo.
+  - If you gave `F6` or `F10` to a script, give it another key.
 - **The keyboard in the main window** ([decision 0371](docs/decisions/0371-the-keyboard-kept.md)), from the accessibility review:
   - **You see where it is.** Every button, row, tab and card has the frame that windows have, once you use a key, and panels, lists and shelves scroll to it. With a mouse nothing looks different.
   - **It isn't lost any more:** after Enter in a number it stays there, after renaming it is on the object, after a menu or a window it is back where it was, and when a button greys out it is on the one beside it. If you clicked the number with the mouse, the tools' keys work again at once, as before.
@@ -132,6 +139,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **High contrast** (Settings → Colours and sizes) now makes the dark rims twice as wide, round a selected object too; the rims themselves are always there.
+- **Keys that mean two things now belong to the part you clicked last,** not to the one under the mouse ([decision 0375](docs/decisions/0375-into-the-interface.md)). `X`, `C`, `H`, `Z`, `E` and `Alt + A` in the UV Editor, and the material graph's keys, need a click in that part first (or `F6`); pointing at it alone is no longer enough. While one of them is in sight a thin line shows which part has the keys. A layout opens with them in its main part, and the first time a key goes elsewhere than you point, the status bar tells you.
 - **The Sculpt menu** is the last before Help, so that the other menus keep their places. In very low windows the menus are behind one button.
 - **The arrow at the foot of the modifiers column** can be clicked to go down a page.
 - **A right click on a palette's colour opens a menu,** with *Use this colour* and *Take it out of the palette*. It took the colour out at once, which a finger held on it a little long did too.

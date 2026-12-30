@@ -156,7 +156,7 @@ impl Workbench {
             self.stop_uv_brush();
             return;
         }
-        let typing = crate::focus::in_use(ui.ctx());
+        let typing = crate::focus::typing(ui.ctx());
         if !typing {
             let (esc, smaller, bigger) = ui.input_mut(|i| {
                 (

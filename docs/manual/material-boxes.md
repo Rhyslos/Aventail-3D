@@ -11,7 +11,7 @@ Each box does one small job. A graph usually reads left to right in the same ord
 
 ## How to use it
 
-1. In the **Material** mode, point at the canvas and press **Space** (or right-click on empty canvas) to open the box search. Type part of a box's name, or pick from the groups.
+1. In the **Material** mode, click the canvas and press **Space** (or right-click on empty canvas) to open the box search. Type part of a box's name, or pick from the groups.
 2. Connect it by dragging from an output dot (right edge) to an input dot (left edge). Wires are coloured by what they carry: grey for a [shape](concepts.md#material-graphs), amber for a [height](concepts.md#material-graphs), blue for a colour, green for a [whole material](concepts.md#material-graphs).
 3. Select the box to change its settings in Attributes.
 

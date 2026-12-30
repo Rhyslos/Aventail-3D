@@ -80,8 +80,8 @@ pub(crate) enum Situation {
     /// Sculpt mode, where the sculpting brushes' keys take over (decision
     /// 0304).
     Sculpting,
-    /// The Material mode's node canvas, where its keys take over while
-    /// the pointer is over it (decision 0258).
+    /// The Material mode's node canvas, where its keys take over while it
+    /// is the part in use (decisions 0258 and 0375).
     Material,
 }
 
@@ -312,6 +312,22 @@ pub(crate) fn bindings(select_keys: SelectKeys) -> Vec<Binding> {
         bind(objects::REDO_SHORTCUT, tr("Redo"), Anywhere),
         bind(objects::REDO_SHORTCUT_2, tr("Redo"), Anywhere),
         bind(settings::SETTINGS_SHORTCUT, tr("Settings"), Anywhere),
+        plain(
+            focus::NEXT_PART,
+            tr("To the next part of the window: menus, tools, view, panels"),
+            Anywhere,
+        ),
+        bind(
+            KeyboardShortcut::new(Modifiers::SHIFT, focus::NEXT_PART),
+            tr("To the part of the window before"),
+            Anywhere,
+        ),
+        plain(focus::TO_THE_MENUS, tr("Open the menus"), Anywhere),
+        bind(
+            KeyboardShortcut::new(Modifiers::SHIFT, focus::RIGHT_CLICK_KEY),
+            tr("What a right click opens, at what the keyboard is on"),
+            Anywhere,
+        ),
         bind(
             interface_size::LARGER,
             tr(interface_size::LARGER_NAME),
@@ -370,7 +386,7 @@ pub(crate) fn bindings(select_keys: SelectKeys) -> Vec<Binding> {
         bind(selecting::INVERT_SHORTCUT, tr("Invert the selection"), Anywhere),
         bind(
             selecting::CONNECTED_SHORTCUT,
-            tr("Select connected: the whole part the selection is on (over the UV Editor or in the UV mode, the whole pieces)"),
+            tr("Select connected: the whole part the selection is on (in the UV Editor or the UV mode, the whole pieces)"),
             Anywhere,
         ),
         bind(objects::DESELECT_SHORTCUT, tr("Select nothing"), Anywhere),
@@ -426,7 +442,7 @@ pub(crate) fn bindings(select_keys: SelectKeys) -> Vec<Binding> {
     // Modelling.
     all.push(plain(
         crate::tool_menu::TOOL_MENU_KEY,
-        tr("Tool menu: every tool for the mode, at the mouse (over the UV Editor, the UV tools)"),
+        tr("Tool menu: every tool for the mode, at the mouse (in the UV Editor, the UV tools)"),
         Anywhere,
     ));
     all.extend(
@@ -463,12 +479,12 @@ pub(crate) fn bindings(select_keys: SelectKeys) -> Vec<Binding> {
         ),
         plain(
             super::uv_pieces::STITCH_KEY,
-            tr("Stitch the selected edges (over the UV Editor)"),
+            tr("Stitch the selected edges (in the UV Editor)"),
             Editing,
         ),
         plain(
             super::uv_pieces::CUT_KEY,
-            tr("Cut along the selected edges (over the UV Editor)"),
+            tr("Cut along the selected edges (in the UV Editor)"),
             Editing,
         ),
         plain(
@@ -718,8 +734,8 @@ pub(crate) fn bindings(select_keys: SelectKeys) -> Vec<Binding> {
         ),
     ]);
 
-    // The Material mode's node canvas (decision 0258), with the pointer
-    // over it.
+    // The Material mode's node canvas (decision 0258), while it is
+    // the part in use.
     {
         use crate::material as m;
         all.extend([
@@ -780,7 +796,7 @@ pub(crate) fn bindings(select_keys: SelectKeys) -> Vec<Binding> {
                 tr("Back out of your own box (Tab never leaves the Material mode)"),
                 Material,
             ),
-            // The shape canvas (decision 0273), with the pointer over it;
+            // The shape canvas (decision 0273), while it is the part in use;
             // Q, W, R, S and T are the app's own tool keys there too.
             plain(Key::P, tr("Shape canvas: the pen"), Material),
             plain(Key::B, tr("Shape canvas: basic shapes"), Material),

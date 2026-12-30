@@ -381,6 +381,12 @@ impl UvEditor {
             .is_some_and(|(rect, at)| rect.contains(at))
     }
 
+    /// Whether its own keys count now: it is the part clicked last, or
+    /// reached with a key (decision 0375), wherever the mouse rests.
+    pub(crate) fn has_the_keys(&self, ctx: &egui::Context) -> bool {
+        crate::focus::keys_go_to(ctx) == Some(crate::panel::Panel::UvEditor)
+    }
+
     /// Where `uv` is on screen, as drawn last frame.
     pub(crate) fn screen_of(&self, uv: Vec2) -> Option<Pos2> {
         Some(self.to_screen(self.rect?, uv))

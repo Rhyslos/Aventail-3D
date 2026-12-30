@@ -63,6 +63,8 @@ pub(crate) enum SearchAction {
     Layout(crate::workbench::LayoutChoice),
     /// The painter's tools, brushes, layers and masks.
     Paint(crate::workbench::paint_entries::PaintEntry),
+    /// A panel or a field: the keyboard goes there (decision 0375).
+    GoTo(crate::workbench::going_to::GoTo),
 }
 
 /// Menu entries that aren't tool menu commands.
@@ -555,7 +557,7 @@ impl MenuAction {
             Self::AddMaterialBox => (
                 tr("Add a box"),
                 tr("Material"),
-                tr("Find a box to add to the material graph (Space over the canvas)"),
+                tr("Find a box to add to the material graph (Space on the canvas)"),
             ),
             Self::CommentFrame => (
                 tr("Comment frame"),
@@ -1133,6 +1135,8 @@ pub(crate) struct CommandSearch {
     pub(crate) highlight: usize,
     /// The text box takes the keyboard the first frame it shows.
     focus_pending: bool,
+    /// Whether the fields in sight have been asked for their names.
+    pub(crate) fields_read: bool,
 }
 
 impl CommandSearch {
@@ -1141,6 +1145,7 @@ impl CommandSearch {
         self.query.clear();
         self.highlight = 0;
         self.focus_pending = true;
+        self.fields_read = false;
     }
 
     pub(crate) fn close(&mut self) {

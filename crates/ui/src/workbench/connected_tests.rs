@@ -204,9 +204,10 @@ fn alt_a_over_the_uv_editor_selects_the_piece_not_the_part() {
             .undo_label()
             .is_some_and(|l| l.starts_with("Select whole pieces"))
     );
-    // Away from the UV Editor, the same key takes the whole part.
-    harness.event(egui::Event::PointerMoved(egui::pos2(2.0, 2.0)));
-    harness.run();
+    // With the view as the part in use, the same key takes the whole part,
+    // though the mouse still rests over the UV Editor (decision 0375).
+    let view = crate::panel::Panel::Viewport;
+    super::whose_keys_tests::give_the_keys(&mut harness, view);
     harness.key_press_modifiers(Modifiers::ALT, Key::A);
     harness.run();
     assert_eq!(selected(&harness, id), 6 * side, "the whole cube");

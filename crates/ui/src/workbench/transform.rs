@@ -327,7 +327,7 @@ impl Workbench {
     /// `W`, `R`, `S`, `T` pick a tool; Shift+`X`, `Y`, `Z` lock axes; `L`
     /// switches world and object axes. Not while typing.
     pub(super) fn transform_keys(&mut self, ui: &Ui) {
-        if crate::focus::in_use(ui.ctx()) || self.renaming() {
+        if crate::focus::typing(ui.ctx()) || self.renaming() {
             return;
         }
         for (key, tool) in TOOL_KEYS {

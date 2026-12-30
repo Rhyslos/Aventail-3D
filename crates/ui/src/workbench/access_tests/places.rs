@@ -112,7 +112,7 @@ pub(super) fn ids(harness: &H) -> BTreeSet<u64> {
 }
 
 /// A window with a cube chosen, in `mode`.
-pub(super) fn with_cube(mode: Mode) -> H {
+pub(in crate::workbench) fn with_cube(mode: Mode) -> H {
     let mut harness = fresh();
     let cube = harness.state().workbench.document().scene().walk()[0].0;
     let workbench = &mut harness.state_mut().workbench;

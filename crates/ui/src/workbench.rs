@@ -737,6 +737,9 @@ pub struct Workbench {
     /// Whether the right button last went down while something was under
     /// way (so letting it go doesn't open the quad menu).
     right_press_busy: bool,
+    /// What to say about a key that went to the part clicked last (decision
+    /// 0375).
+    whose_keys: Option<String>,
     /// The Export window and the last export (decision 0071).
     exporting: exporting::Exporting,
     /// The bake check window (decision 0077).
@@ -955,6 +958,7 @@ impl Workbench {
             align_settings: aligning::AlignSettings::default(),
             quad_menu: crate::quad_menu::QuadMenu::default(),
             right_press_busy: false,
+            whose_keys: None,
             exporting: exporting::Exporting::default(),
             baking: baking::Baking::default(),
             look_wrong: look_wrong::LookWrong::default(),
@@ -1097,6 +1101,11 @@ impl Workbench {
         self.fit_panels(ui.ctx());
         // Windows by keys: it comes before everything else that reads keys.
         crate::focus::install(ui.ctx());
+        // With the keyboard on a button, Space and Enter press it, and the
+        // app's other keys go on working (decision 0375).
+        let button_keys = focus::HeldForButton::hold(ui.ctx());
+        self.tell_the_main_panel(ui.ctx());
+        self.note_whose_keys(ui.ctx());
         self.begin_brush_frame(ui.ctx());
         let revision_at_start = self.document.revision();
         // Esc while a number is typed is the field's alone.
@@ -1175,7 +1184,7 @@ impl Workbench {
             // A window open (Settings, Keys, Export…) takes the keys too: the
             // tool menu and shape list don't open over it (decision 0126).
             let typing =
-                crate::focus::in_use(ui.ctx()) || self.objects.is_renaming() || self.window_open();
+                crate::focus::typing(ui.ctx()) || self.objects.is_renaming() || self.window_open();
             // Over the node canvas, its keys come first (decision 0258):
             // Space finds boxes, Delete removes them, and so on.
             if self.mode == Mode::Material {
@@ -1188,7 +1197,7 @@ impl Workbench {
             // Enter or Space use its tool. Over the UV Editor it holds the
             // UV tools.
             if !self.tool_menu.is_open() {
-                self.uv_menu = self.uv_editor.hovered(ui.ctx())
+                self.uv_menu = self.uv_editor.has_the_keys(ui.ctx())
                     && crate::uv_editor::element_kind(self.mode).is_some();
             }
             let entries = self.tool_menu_entries();
@@ -1213,6 +1222,7 @@ impl Workbench {
             self.modelling_keys(ui);
             held.give_back(ui.ctx());
         }
+        button_keys.give_back(ui.ctx());
 
         let narrow = self.narrow(ui);
         let low = narrow && self.low(ui);
@@ -1235,16 +1245,19 @@ impl Workbench {
             egui::MenuBar::new()
                 .config(crate::dialog::menu_config())
                 .ui(ui, |ui| {
-                    focus::one_stop(ui, "menus", |ui| {
-                        if narrow {
-                            // Those that don't fit are behind ».
-                            let room = ui.available_width();
-                            crate::overflow::menus(ui, room, |ui| {
-                                self.menu_bar(ui, &mut actions, &mut requests, false);
-                            });
-                        } else {
-                            self.menu_bar(ui, &mut actions, &mut requests, true);
-                        }
+                    let name = tr("Menu bar");
+                    focus::in_part(ui, focus::Part::Menus, name, |ui| {
+                        focus::one_stop(ui, "menus", |ui| {
+                            if narrow {
+                                // Those that don't fit are behind ».
+                                let room = ui.available_width();
+                                crate::overflow::menus(ui, room, |ui| {
+                                    self.menu_bar(ui, &mut actions, &mut requests, false);
+                                });
+                            } else {
+                                self.menu_bar(ui, &mut actions, &mut requests, true);
+                            }
+                        });
                     });
                 });
         };
@@ -1285,8 +1298,11 @@ impl Workbench {
                 .exact_size(40.0)
                 .show(ui, |ui| {
                     focus::part(ui, Role::Toolbar, tr("Command palette"));
-                    let command = focus::one_stop(ui, "commands", |ui| {
-                        command_palette(ui, &palette_state, &mut symmetry, units)
+                    let name = tr("Command palette");
+                    let command = focus::in_part(ui, focus::Part::Tools, name, |ui| {
+                        focus::one_stop(ui, "commands", |ui| {
+                            command_palette(ui, &palette_state, &mut symmetry, units)
+                        })
                     });
                     if let Some(command) = command {
                         requests.push(match command {
@@ -1379,7 +1395,10 @@ impl Workbench {
             .show(ui, |ui| {
                 focus::part(ui, Role::Status, tr("Status bar"));
                 focus::read_last(ui);
-                self.status_bar(ui);
+                focus::in_part(ui, focus::Part::Status, tr("Status bar"), |ui| {
+                    self.status_bar(ui);
+                });
+                self.tell_where_the_keyboard_went(ui);
             });
         // The plain page has no mode column either (decisions 0223 and
         // 0311): the layout tabs (top right) and Esc leave it. The left bar
@@ -1393,43 +1412,51 @@ impl Workbench {
                 .resizable(false)
                 .show(ui, |ui| {
                     focus::part(ui, Role::Toolbar, tr("Left bar"));
-                    ui.add_space(6.0);
-                    let pick = if plain {
-                        None
-                    } else {
-                        focus::one_stop(ui, "modes", |ui| {
-                            mode_palette(ui, self.mode, self.viewport.options_mut())
-                        })
-                    };
-                    match pick {
-                        // With a modelling tool in use, picking a mode puts it
-                        // away, as the mode keys do.
-                        Some(crate::palette::ModePick::Mode(mode)) if self.tool.has_settings() => {
-                            self.press_mode_key(mode);
+                    focus::in_part(ui, focus::Part::LeftBar, tr("Left bar"), |ui| {
+                        ui.add_space(6.0);
+                        let pick = if plain {
+                            None
+                        } else {
+                            focus::one_stop(ui, "modes", |ui| {
+                                mode_palette(ui, self.mode, self.viewport.options_mut())
+                            })
+                        };
+                        match pick {
+                            // With a modelling tool in use, picking a mode puts it
+                            // away, as the mode keys do.
+                            Some(crate::palette::ModePick::Mode(mode))
+                                if self.tool.has_settings() =>
+                            {
+                                self.press_mode_key(mode);
+                            }
+                            Some(crate::palette::ModePick::Mode(mode)) => self.mode = mode,
+                            Some(crate::palette::ModePick::Isolate) => {
+                                self.hide(showing::Hiding::Others);
+                            }
+                            Some(crate::palette::ModePick::EditPivot) => self.toggle_edit_pivot(),
+                            None => {}
                         }
-                        Some(crate::palette::ModePick::Mode(mode)) => self.mode = mode,
-                        Some(crate::palette::ModePick::Isolate) => {
-                            self.hide(showing::Hiding::Others);
+                        // The paint tools, here instead of along the viewport's
+                        // bottom when chosen in Settings (decision 0213).
+                        if self.mode == Mode::Paint && self.viewport.options().paint_tools_left {
+                            let mut hands = self.paint_hands();
+                            focus::one_stop(ui, "paint tools", |ui| {
+                                crate::paint_tools::column(
+                                    ui,
+                                    &mut self.attributes.brush,
+                                    &mut hands,
+                                );
+                            });
+                            self.set_paint_hands(hands);
                         }
-                        Some(crate::palette::ModePick::EditPivot) => self.toggle_edit_pivot(),
-                        None => {}
-                    }
-                    // The paint tools, here instead of along the viewport's
-                    // bottom when chosen in Settings (decision 0213).
-                    if self.mode == Mode::Paint && self.viewport.options().paint_tools_left {
-                        let mut hands = self.paint_hands();
-                        focus::one_stop(ui, "paint tools", |ui| {
-                            crate::paint_tools::column(ui, &mut self.attributes.brush, &mut hands);
-                        });
-                        self.set_paint_hands(hands);
-                    }
-                    if self.mode == Mode::Sculpt && self.viewport.options().paint_tools_left {
-                        let mut hands = self.sculpt_hands();
-                        focus::one_stop(ui, "sculpt tools", |ui| {
-                            crate::sculpt_tools::column(ui, &mut hands);
-                        });
-                        self.set_sculpt_hands(hands);
-                    }
+                        if self.mode == Mode::Sculpt && self.viewport.options().paint_tools_left {
+                            let mut hands = self.sculpt_hands();
+                            focus::one_stop(ui, "sculpt tools", |ui| {
+                                crate::sculpt_tools::column(ui, &mut hands);
+                            });
+                            self.set_sculpt_hands(hands);
+                        }
+                    });
                 });
         }
 
@@ -1860,7 +1887,7 @@ impl Workbench {
         }
         let entries = self.tool_menu_entries();
         self.tool_menu_show(ui.ctx(), &entries, &mut requests);
-        self.open_quad_menu();
+        self.open_quad_menu(focus::by_keys(ui.ctx()));
         self.quad_menu_show(ui.ctx(), &mut requests);
         self.menu_list_window(ui.ctx(), &mut actions, &mut requests);
         self.search_window(ui.ctx(), &mut actions, &mut requests);
@@ -1943,6 +1970,7 @@ impl Workbench {
         if let Some(note) = crate::number_field::take_note(ui.ctx()) {
             self.note = Some(note);
         }
+        self.say_where_keys_went(ui.ctx());
         // A change made after the views were drawn (paint following the
         // model, made layers, packing) shows in the next frame: ask for it
         // now, or the window would wait for the mouse to move (a review
@@ -2463,9 +2491,13 @@ mod uv_editor_tests;
 mod uv_hand_tests;
 #[cfg(test)]
 mod weighted_tests;
+mod whose_keys;
+pub(crate) use whose_keys::PROJECTS_PART;
 mod welding_distance;
 #[cfg(test)]
 mod welding_distance_tests;
+#[cfg(test)]
+mod whose_keys_tests;
 
 #[cfg(test)]
 mod autosave_tests;
@@ -2473,6 +2505,9 @@ mod autosave_tests;
 mod following_tests;
 #[cfg(test)]
 mod gathering_tests;
+pub(crate) mod going_to;
+#[cfg(test)]
+mod going_to_tests;
 #[cfg(test)]
 mod gradient_tests;
 #[cfg(test)]

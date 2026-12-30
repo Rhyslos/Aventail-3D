@@ -132,45 +132,48 @@ impl Workbench {
         egui::Panel::top(r"script trust bar")
             .frame(crate::theme::palette_frame())
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(if all == 1 {
-                            tr("This project has a script. It won't run until you turn it on.")
-                                .to_string()
-                        } else if off == all {
-                            crate::trf!(
-                                "This project has {} {script|scripts}. They won't run until you turn them on.",
-                                all
-                            )
-                        } else {
-                            crate::trf!(
-                                "This project has {} {script|scripts} you haven't turned on. {It won't|They won't} run until you do.",
-                                off
-                            )
-                        })
-                        .color(ui.visuals().warn_fg_color),
-                    );
-                    if ui
-                        .button(tr(LOOK_AT_THEM))
-                        .on_hover_text(tr("Show them in the Scripts panel, under In this project: what they say and do, without running them"))
-                        .clicked()
-                    {
-                        self.look_at_project_scripts();
-                    }
-                    if ui
-                        .button(tr(TURN_THEM_ON))
-                        .on_hover_text(tr("Let this project's scripts run on this computer, and their commands show in the Scripts menu. A script still asks before it reaches any files."))
-                        .clicked()
-                    {
-                        self.turn_on_project_scripts();
-                    }
-                    if ui
-                        .button(tr("Not now"))
-                        .on_hover_text(tr("Put this bar away; the scripts stay off"))
-                        .clicked()
-                    {
-                        self.scripts.project.bar_hidden = true;
-                    }
+                let name = tr("This project's scripts");
+                crate::focus::in_part(ui, crate::focus::Part::Scripts, name, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(if all == 1 {
+                                tr("This project has a script. It won't run until you turn it on.")
+                                    .to_string()
+                            } else if off == all {
+                                crate::trf!(
+                                    "This project has {} {script|scripts}. They won't run until you turn them on.",
+                                    all
+                                )
+                            } else {
+                                crate::trf!(
+                                    "This project has {} {script|scripts} you haven't turned on. {It won't|They won't} run until you do.",
+                                    off
+                                )
+                            })
+                            .color(ui.visuals().warn_fg_color),
+                        );
+                        if ui
+                            .button(tr(LOOK_AT_THEM))
+                            .on_hover_text(tr("Show them in the Scripts panel, under In this project: what they say and do, without running them"))
+                            .clicked()
+                        {
+                            self.look_at_project_scripts();
+                        }
+                        if ui
+                            .button(tr(TURN_THEM_ON))
+                            .on_hover_text(tr("Let this project's scripts run on this computer, and their commands show in the Scripts menu. A script still asks before it reaches any files."))
+                            .clicked()
+                        {
+                            self.turn_on_project_scripts();
+                        }
+                        if ui
+                            .button(tr("Not now"))
+                            .on_hover_text(tr("Put this bar away; the scripts stay off"))
+                            .clicked()
+                        {
+                            self.scripts.project.bar_hidden = true;
+                        }
+                    });
                 });
             });
     }

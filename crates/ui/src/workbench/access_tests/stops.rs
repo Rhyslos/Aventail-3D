@@ -61,7 +61,9 @@ pub(super) fn faults<S>(harness: &egui_kittest::Harness<'_, S>) -> Vec<(String, 
         }
     }
     // Two parts never share a stop. (Of many levels only one is gone through.)
-    for h in all.iter().filter(|h| there(h.id) && !h.inside.is_empty()) {
+    // (A view is a part of its own, for F6.)
+    let stop = |h: &&Heard| there(h.id) && !h.inside.is_empty() && h.role != Role::Canvas;
+    for h in all.iter().filter(stop) {
         if !parts.contains_key(h.inside.as_str()) && !level_open {
             out.push((format!("\"{}\" has no stop of its own", h.inside), place(h)));
         }

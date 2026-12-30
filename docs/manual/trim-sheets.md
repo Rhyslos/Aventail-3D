@@ -31,7 +31,7 @@ Big unique surfaces still get their own texture, [unwrapped](unwrapping.md) and 
    - lies the right way round, its long side along the row;
    - is scaled so its height fills the row exactly;
    - starts at the row's left end. Several pieces go one after another.
-4. **Slide it along the row** to pick the part of the trim you want: in the UV Editor press **W** and drag the **red arrow** (pointing right), which moves it only sideways, so it stays on the row. **Flip left to right** (E over the UV Editor) turns a trim's pattern the other way.
+4. **Slide it along the row** to pick the part of the trim you want: in the UV Editor press **W** and drag the **red arrow** (pointing right), which moves it only sideways, so it stays on the row. **Flip left to right** (**E** in the UV Editor) turns a trim's pattern the other way.
 
 It's one undo step, saved with the project and recorded on the object's [edit list](edit-list.md), so it's made again if you change the shape before it.
 

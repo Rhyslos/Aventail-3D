@@ -20,7 +20,7 @@ impl Workbench {
     pub(super) fn document_keys(&mut self, ui: &Ui, out: &mut Vec<DocRequest>) {
         // (While a name is typed, Esc means "keep the old name", even on
         // the frame egui has already taken the keyboard away.)
-        if crate::focus::in_use(ui.ctx()) || self.objects.is_renaming() {
+        if crate::focus::typing(ui.ctx()) || self.objects.is_renaming() {
             return;
         }
         // While the gizmo is dragged, Esc cancels the drag, and nothing
@@ -368,7 +368,7 @@ impl Workbench {
     /// goes back to the Model mode. Tab steps straight back ([`BACK_KEY`]).
     /// Not while typing (there Tab moves to the next field).
     pub(super) fn mode_keys(&mut self, ui: &Ui) {
-        if crate::focus::in_use(ui.ctx()) || self.objects.is_renaming() {
+        if crate::focus::typing(ui.ctx()) || self.objects.is_renaming() {
             return;
         }
         for (key, mode) in MODE_KEYS {

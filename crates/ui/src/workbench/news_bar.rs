@@ -357,33 +357,38 @@ impl Workbench {
         egui::Panel::top(r"news bar")
             .frame(crate::theme::palette_frame())
             .show(ui, |ui| {
-                let label = ui.horizontal_wrapped(|ui| {
-                    let colour = ui.visuals().warn_fg_color;
-                    let label = ui.label(RichText::new(&words).color(colour));
-                    match tab {
-                        None => self.message_buttons(ui, actions),
-                        Some(tab) => self.other_tabs_buttons(ui, tab, number),
+                let name = tr("Message at the top");
+                crate::focus::in_part(ui, crate::focus::Part::News, name, |ui| {
+                    let label = ui.horizontal_wrapped(|ui| {
+                        let colour = ui.visuals().warn_fg_color;
+                        let label = ui.label(RichText::new(&words).color(colour));
+                        match tab {
+                            None => self.message_buttons(ui, actions),
+                            Some(tab) => self.other_tabs_buttons(ui, tab, number),
+                        }
+                        label
+                    });
+                    if tab.is_none()
+                        && self.news.details
+                        && let Some(message) = self.news.messages.first()
+                    {
+                        ui.label(RichText::new(&message.details).color(crate::theme::TEXT_WEAK));
                     }
-                    label
+                    // On screen the buttons are in sight; a reader is told the way.
+                    let way = match crate::focus::keep_bar(ui, fresh) {
+                        true => tr("Tab goes to its buttons."),
+                        false => {
+                            tr("To reach its buttons, press Space and type: message at the top.")
+                        }
+                    };
+                    crate::focus::tell_about(&label.inner, way);
+                    let news = News {
+                        words: if begun { &words } else { "" },
+                        at_once: true,
+                        again: fresh,
+                    };
+                    announcing::tell(ui, label.inner.id, TOLD_AS, news);
                 });
-                if tab.is_none()
-                    && self.news.details
-                    && let Some(message) = self.news.messages.first()
-                {
-                    ui.label(RichText::new(&message.details).color(crate::theme::TEXT_WEAK));
-                }
-                // On screen the buttons are in sight; a reader is told the way.
-                let way = match crate::focus::keep_bar(ui, fresh) {
-                    true => tr("Tab goes to its buttons."),
-                    false => tr("To reach its buttons, press Space and type: message at the top."),
-                };
-                crate::focus::tell_about(&label.inner, way);
-                let news = News {
-                    words: if begun { &words } else { "" },
-                    at_once: true,
-                    again: fresh,
-                };
-                announcing::tell(ui, label.inner.id, TOLD_AS, news);
             });
     }
 

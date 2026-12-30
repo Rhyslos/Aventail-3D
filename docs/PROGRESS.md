@@ -453,9 +453,10 @@ For stylised creators. Planned on 17 November while the project lead was away: e
 - [x] 5. Every control says what it is: a name, a kind, a number and a state for screen readers, why something is greyed out, and what the canvases show ([decision 0369](decisions/0369-every-control-says-what-it-is.md))
 - [x] 6. Bars and panels that fit from 75 to 200%, in every window: nothing cut off, covered or out of reach ([decision 0370](decisions/0370-bars-that-fit.md))
 - [x] 7. The keyboard in the main window: seen, kept in sight, never lost, and one stop for each row and list ([decision 0371](decisions/0371-the-keyboard-kept.md))
+- [x] 8. Into the interface by keys: `F6` from part to part, `F10` to the menus, `Shift + F10` for what a right click opens, fields by name in the search, and keys that belong to the part clicked last ([decision 0375](decisions/0375-into-the-interface.md))
 - [x] 9. The modelling tools without a drag: amounts by number and **Do it** ([decision 0374](decisions/0374-tools-by-number.md))
 - [x] 11. Marks seen on any model: dark rims, letters on the axes, words on plates, and no flicker inside one shape ([decision 0372](decisions/0372-marks-seen-on-any-model.md))
-- [ ] The other rounds. Getting into the panels with a key, colour, reading, and settings for each
+- [ ] The other rounds. The view and the selection without a drag, colour, reading, and settings for each
 
 **The settings overhaul** (the project lead, 2026-12-27): every setting other 3D programs have that applies here, in 16 rounds and 5 features after them ([plan](plans/settings-overhaul.md)). Built with the recommended choices, as he asked.
 
@@ -497,6 +498,7 @@ Newest first. One line per finished milestone or passed gate.
 | --- | --- |
 | 2026-12-30 | The accessibility review: **the modelling tools work by number, without a drag** ([decision 0374](decisions/0374-tools-by-number.md)) |
 | 2026-12-30 | The accessibility review: **what is drawn over a model is seen on any model** ([decision 0372](decisions/0372-marks-seen-on-any-model.md)) |
+| 2026-12-30 | The accessibility review: **every part of the window by keys**, and keys that belong to the part clicked last ([decision 0375](decisions/0375-into-the-interface.md)) |
 | 2026-12-30 | The accessibility review: **the keyboard is seen, kept and quicker in the main window** ([decision 0371](decisions/0371-the-keyboard-kept.md)) |
 | 2026-12-30 | The accessibility review and settings round 4: **bars and panels fit at every interface size** ([decision 0370](decisions/0370-bars-that-fit.md)) |
 | 2026-12-30 | The accessibility review: **every control says what it is** ([decision 0369](decisions/0369-every-control-says-what-it-is.md)) |

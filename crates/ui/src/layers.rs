@@ -10,7 +10,7 @@
 //! command ([`scene::Command::AddLayer`], [`scene::Command::ChangeLayer`]).
 
 use crate::attributes::OpenedEdit;
-use crate::focus::{self, InSight, When, WhyNot};
+use crate::focus::{self, InSight, RightClickMenu, When, WhyNot};
 use crate::icons::{self, Icon};
 use crate::objects::DocRequest;
 use crate::palette::{ButtonState, icon_button};
@@ -112,7 +112,10 @@ pub(crate) fn modifiers_palette(ui: &mut Ui, doc: &Document) -> Option<ModifierP
         .auto_shrink([false, false])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
         .show_in_sight(&mut inner, |ui| {
-            focus::one_stop(ui, "modifiers", |ui| palette_column(ui, doc, &mut pick));
+            let name = tr("Modifiers palette");
+            focus::in_part(ui, focus::Part::Palette, name, |ui| {
+                focus::one_stop(ui, "modifiers", |ui| palette_column(ui, doc, &mut pick));
+            });
         });
     let mut state = shown.state;
     let before = state.offset.y;
@@ -724,13 +727,13 @@ impl LayersPanel {
             if response.double_clicked() {
                 self.chosen = Some((id, index));
                 self.start_rename(id, index, &layer.name);
-            } else if response.clicked() || response.secondary_clicked() {
+            } else if response.clicked() || focus::right_clicked(&response) {
                 self.chosen = Some((id, index));
             }
         }
-        response.context_menu(|ui| {
+        response.right_click_menu(|ui| {
             ui.set_min_width(crate::dialog::MENU_WIDTH);
-            crate::dialog::scrolls_when_low(ui, |ui| self.layer_entries(ui, doc, id, index, out));
+            self.layer_entries(ui, doc, id, index, out);
         });
     }
 
@@ -919,15 +922,13 @@ impl LayersPanel {
                 color,
             );
 
-            if response.clicked() || response.secondary_clicked() {
+            if response.clicked() || focus::right_clicked(&response) {
                 *opened = Some(OpenedEdit::new(doc, id, entry.id));
                 self.chosen = Some((id, index));
             }
-            response.context_menu(|ui| {
+            response.right_click_menu(|ui| {
                 ui.set_min_width(crate::dialog::MENU_WIDTH);
-                crate::dialog::scrolls_when_low(ui, |ui| {
-                    edit_entries(ui, doc, id, entry, opened, out);
-                });
+                edit_entries(ui, doc, id, entry, opened, out);
             });
         }
     }

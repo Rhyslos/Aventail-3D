@@ -17,7 +17,7 @@ Pack last, once seams and unwrapping are done: changing seams afterwards unwraps
 ## How to use it
 
 1. Select the objects to pack together (they'll share one texture), or, in the UV mode, the pieces to pack.
-2. Press **E** with the mouse over the UV Editor and choose **Pack**, or choose **UV → Lay out → Pack**.
+2. Click in the UV Editor, press **E** and choose **Pack**, or choose **UV → Lay out → Pack**.
 3. It's one undo step (**Ctrl + Z**), saved with the project and recorded on each object's edit list.
 
 **Texture sets:** with **A texture per material** on (the standard), each material's pieces fill a square of their own, matching how Substance Painter makes one texture set per material. With **A texture per object** on, each object fills its own square.
@@ -57,7 +57,7 @@ The texture size the padding is measured in is in the UV Editor's **Texture** me
 
 | Action | Shortcut |
 |---|---|
-| Pack | **E** over the UV Editor (or in the UV mode), or the UV menu |
+| Pack | **E** in the UV Editor (or the UV mode), or the UV menu |
 
 No key of its own; ask if you'd like one.
 

@@ -167,7 +167,13 @@ impl Workbench {
             .frame(crate::theme::menu_bar_frame())
             .exact_size(crate::scene_tabs::OWN_ROW_HEIGHT)
             .show(ui, |ui| {
-                ui.horizontal_centered(|ui| crate::scene_tabs::strip::show(ui, strip));
+                let (part, name) = (
+                    crate::focus::Part::Projects,
+                    crate::text::tr(super::PROJECTS_PART),
+                );
+                crate::focus::in_part(ui, part, name, |ui| {
+                    ui.horizontal_centered(|ui| crate::scene_tabs::strip::show(ui, strip));
+                });
             });
     }
 }

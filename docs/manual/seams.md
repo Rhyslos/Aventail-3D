@@ -24,7 +24,7 @@ Seams show in **orange**: in the UV Editor, in the viewport in the UV mode, and 
 
 **Mark or clear seams by hand:**
 1. Press **2** for the Edges mode and select edges. To paint along edges, use the **Paint select** brush (press **Q** until it's chosen).
-2. Choose **UV → Seams → Mark seams**, or press **E** with the mouse over the UV Editor and pick **Mark seams**. **Clear seams** takes them off.
+2. Choose **UV → Seams → Mark seams**, or click in the UV Editor, press **E** and pick **Mark seams**. **Clear seams** takes them off.
 
 With **polygons** selected (Polygons or UV mode), **Mark seams** marks the edges **around** the selection: select a region and it's cut out as its own piece. **Clear seams** clears every edge of the selected polygons. In the Points mode, it uses the edges between selected points.
 
@@ -68,7 +68,7 @@ The same shape and settings always give exactly the same seams. "Underneath" and
 
 | Action | Shortcut |
 |---|---|
-| Mark seams, Clear seams | **E** over the UV Editor (or in the UV mode), or the UV menu |
+| Mark seams, Clear seams | **E** in the UV Editor (or the UV mode), or the UV menu |
 | Seams from hard edges, Suggest seams, Select seams, Mark seam loop, Mark seam ring, Mirror seams, the slider | **UV → Seams** |
 | Seam brush | **UV → Seams → Seam brush**, then drag; **Ctrl + drag** clears; **[** and **]** size; **Esc** puts it down |
 | Suggest seams' settings | **UV → Settings → Seam suggestions** |

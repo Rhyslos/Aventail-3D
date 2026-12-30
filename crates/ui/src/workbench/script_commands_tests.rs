@@ -237,7 +237,7 @@ fn a_key_already_taken_is_refused_and_a_free_one_runs_the_command() {
     assert!(refused.contains("Save"), "{refused}");
     workbench.give_key(&ask, SavedKey::from_press(Key::F11, Modifiers::NONE), &ctx);
     assert!(workbench.scripts.settings.key_of(&cubes_key()).is_none());
-    workbench.give_key(&ask, SavedKey::from_press(Key::F6, Modifiers::NONE), &ctx);
+    workbench.give_key(&ask, SavedKey::from_press(Key::F8, Modifiers::NONE), &ctx);
     assert!(workbench.scripts.asking_key.is_none());
     assert!(workbench.scripts.settings.key_of(&cubes_key()).is_some());
     // Another command can't have it too.
@@ -251,7 +251,7 @@ fn a_key_already_taken_is_refused_and_a_free_one_runs_the_command() {
         refused: None,
     };
     workbench.scripts.asking_key = Some(other.clone());
-    workbench.give_key(&other, SavedKey::from_press(Key::F6, Modifiers::NONE), &ctx);
+    workbench.give_key(&other, SavedKey::from_press(Key::F8, Modifiers::NONE), &ctx);
     let refused = workbench
         .scripts
         .asking_key
@@ -263,7 +263,7 @@ fn a_key_already_taken_is_refused_and_a_free_one_runs_the_command() {
     assert!(refused.contains("Make cubes"), "{refused}");
     workbench.scripts.asking_key = None;
     harness.run();
-    harness.key_press(Key::F6);
+    harness.key_press(Key::F8);
     until_ended(&mut harness);
     assert_eq!(shapes(&harness), 2);
 }
@@ -381,7 +381,7 @@ fn renaming_and_removing_in_the_manager_keep_keys_with_the_script() {
         .scripts
         .settings
         .keys
-        .push((cubes_key(), SavedKey::from_press(Key::F6, Modifiers::NONE)));
+        .push((cubes_key(), SavedKey::from_press(Key::F8, Modifiers::NONE)));
     workbench.rename_script(&dir.join("cubes.lua"), "More cubes");
     assert!(dir.join("More cubes.lua").exists());
     let moved = CommandKey {

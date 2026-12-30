@@ -302,10 +302,9 @@ fn e_over_the_editor_brings_the_uv_ring_in_every_editing_mode() {
             .collect::<Vec<_>>()
     );
     press(&mut harness, Modifiers::NONE, Key::Escape);
-    // Over the viewport, the modelling ring.
-    let viewport = harness.get_by_label(crate::VIEWPORT_LABEL).rect().center();
-    harness.event(Event::PointerMoved(viewport));
-    harness.run();
+    // With the viewport as the part in use, the modelling ring.
+    let view = crate::panel::Panel::Viewport;
+    super::whose_keys_tests::give_the_keys(&mut harness, view);
     press(&mut harness, Modifiers::NONE, crate::TOOL_MENU_KEY);
     let bench = &harness.state().workbench;
     assert!(bench.is_tool_menu_open());

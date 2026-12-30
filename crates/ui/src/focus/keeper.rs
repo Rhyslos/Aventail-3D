@@ -12,7 +12,7 @@ use egui::{
 use std::collections::{HashMap, HashSet};
 
 impl Scope {
-    fn has(&self, id: Id) -> bool {
+    pub(super) fn has(&self, id: Id) -> bool {
         self.title == Some(id) || self.stops.iter().any(|s| s.id == id)
     }
 }
@@ -251,6 +251,7 @@ impl Keeper {
                 if there(id) {
                     *focused = Some(id);
                     self.next = Some(id);
+                    self.led = true;
                     break;
                 }
             }
@@ -313,17 +314,24 @@ impl egui::Plugin for Keeper {
                 bar.front = false;
             }
         }
+        self.press_what_was_reached(&mut input.events);
+        self.begin_reading(ctx);
         let mut focused = self.next.or_else(|| ctx.memory(|m| m.focused()));
+        self.view_used(&input.events, focused);
+        let dragging = ctx.input(|i| i.pointer.any_down());
+        self.take_part_keys(&mut input.events, focused, dragging);
         if ctx.text_edit_focused() && input.events.iter().any(writes) {
             self.written = focused;
         }
-        if focused.is_none() {
-            self.put_off = after_opening(&mut input.events);
-            if !self.put_off.is_empty() {
-                ctx.request_repaint();
-            }
+        let free = focused.is_none_or(|id| self.is_view(id));
+        if free {
+            self.put_off.splice(0..0, after_opening(&mut input.events));
+        }
+        if !self.put_off.is_empty() {
+            ctx.request_repaint();
         }
         let holder = self.holder(focused);
+        self.keys_in_a_menu(ctx, &mut input.events, holder, focused);
         if holder.is_some_and(|at| self.scopes[at].kind == Kind::List) {
             for event in &mut input.events {
                 let Some(way) = tab(event) else { continue };
@@ -357,9 +365,10 @@ impl egui::Plugin for Keeper {
                 focused = Some(at);
             }
         }
-        // In the window itself, `Tab` with the keyboard on nothing is the
-        // app's own key.
-        let in_window = focused.is_some_and(|id| !self.writes_tabs.contains(&id));
+        // In the window itself, `Tab` with the keyboard on nothing, or on a
+        // view, is the app's own key.
+        let own = |id| self.writes_tabs.contains(&id) || self.is_view(id);
+        let in_window = focused.is_some_and(|id| !own(id));
         if holder.is_none() && !in_window {
             if focused.is_none() && input.events.iter().any(|e| tab(e).is_some()) {
                 self.free_tab = Some(pass);
@@ -382,8 +391,19 @@ impl egui::Plugin for Keeper {
         if ctx.viewport_id() != ViewportId::ROOT {
             return;
         }
+        self.one_tree_only(&ctx);
         let focused = self.next.or_else(|| ctx.memory(|m| m.focused()));
         let mut to = self.next.take();
+        // A view uses no keys itself: no arrow leads away from it, and Esc is
+        // the app's.
+        let on_view = self.had.filter(|id| self.is_view(*id));
+        if let Some(view) = on_view {
+            ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            let clicked = ctx.input(|i| i.pointer.any_pressed());
+            if to.is_none() && !clicked && self.escaped == Some(ctx.cumulative_pass_nr()) {
+                to = Some(view);
+            }
+        }
         if let Some((towards, from)) = self.arrow.take() {
             to = to.or_else(|| self.kept_in(&ctx, focused, from, towards));
         }
@@ -410,6 +430,7 @@ impl egui::Plugin for Keeper {
         // all it does.
         if self.escaped == Some(pass)
             && let Some(had) = self.had
+            && on_view.is_none()
             && ctx.memory(|m| m.focused()).is_none()
         {
             let over = self.scopes.iter().rfind(|s| s.has(had));
@@ -419,6 +440,9 @@ impl egui::Plugin for Keeper {
         }
         self.notes = Notes::default();
         self.marks = Marks::default();
+        self.parts.begin();
+        self.led = false;
+        self.menus.clear();
         self.backwards.clear();
         if let Some(id) = to {
             ctx.memory_mut(|m| m.request_focus(id));
@@ -446,6 +470,7 @@ impl egui::Plugin for Keeper {
                 ctx.memory_mut(|m| m.surrender_focus(id));
                 focused = None;
             }
+            self.part_clicked(at, ctx.layer_id_at(at));
         }
         // `Tab` in the middle of a drag in the view is nobody's: the toolkit
         // gives the keyboard to the first thing there is.
@@ -455,16 +480,23 @@ impl egui::Plugin for Keeper {
             focused = None;
         }
         self.close(pass, focused);
-        self.find_stops(&ctx, focused.or(self.had).is_some());
+        let on_something = focused.or(self.had).filter(|id| !self.is_view(*id));
+        self.find_stops(&ctx, on_something.is_some() || self.parts_are_wanted());
+        self.note_reader(super::listened_to(&ctx));
         self.go_back(&ctx, &mut focused);
         self.go_in(&mut focused);
         self.keep_it(&ctx, &mut focused, pass);
+        self.go_where_asked(&ctx, &mut focused);
         if self.next.is_some() {
             ctx.request_repaint();
         }
         self.remember(focused, pass);
+        if let Some(id) = focused.filter(|_| focused != self.had) {
+            self.part_focused(&ctx, id);
+        }
         self.had = focused;
         self.arrow = arrow.zip(focused);
+        self.draw_line(&ctx);
         self.draw_frame(&ctx, focused, pass);
         self.note_what_floats(&ctx);
     }
@@ -484,6 +516,7 @@ impl egui::Plugin for Keeper {
         {
             update.focus = tree.root;
         }
+        self.read_names(&mut output.platform_output.accesskit_update);
     }
 }
 
@@ -513,7 +546,7 @@ impl Keeper {
     /// Notes where the keyboard can stop: in all that is open, and in the
     /// window itself, if the keyboard is `in_use` (the window can hold
     /// thousands of rows).
-    fn find_stops(&mut self, ctx: &Context, in_use: bool) {
+    pub(super) fn find_stops(&mut self, ctx: &Context, in_use: bool) {
         let layers = ctx.memory(|m| m.areas().visible_layer_ids());
         let layers: Vec<LayerId> = layers.into_iter().collect();
         ctx.viewport(|v| {
@@ -575,7 +608,9 @@ impl Keeper {
         });
         for (whole, stops) in over.into_iter().rev() {
             let view = |s: &Stop| s.rect.area() > VIEW && s.rect.contains(whole.center());
-            let at = all.iter().rposition(view);
+            let panel = self.parts.drawn.view_under(whole);
+            let beside = |s: &Stop| panel.is_some_and(|p| self.parts.drawn.is_in(s.id, p));
+            let at = all.iter().rposition(|s| view(s) || beside(s));
             let at = at.map_or(all.len(), |at| at + 1);
             all.splice(at..at, stops);
         }
@@ -598,6 +633,8 @@ impl Keeper {
         };
         let tour = round.tour(None);
         let mut all: HashSet<Id> = tour.iter().copied().collect();
+        // (F6 goes to a view.)
+        all.extend(self.marks.views());
         let mut next = tour.clone();
         let keys = [
             Key::ArrowUp,
@@ -707,8 +744,16 @@ impl Keeper {
         if ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_released()) {
             return;
         }
+        if self.given_up == Some(pass) || self.next.is_some() {
+            return;
+        }
         // (A name typed over the view: the view has the keys again.)
-        if self.given_up == Some(pass) || self.next.is_some() || self.from_view == Some(had) {
+        if self.from_view == Some(had) {
+            let before = self.trail.iter().rev().find(|id| **id != had).copied();
+            if let Some(view) = before.filter(|id| self.is_view(*id)) {
+                self.next = Some(view);
+                *focused = Some(view);
+            }
             return;
         }
         let over = self.scopes.iter().rfind(|s| s.has(had)).map(|s| s.kind);
@@ -721,6 +766,10 @@ impl Keeper {
         let ended = self.escaped == Some(pass) && !typed;
         let to = match heir {
             Some(heir) => Some(heir),
+            // Off a control in the window, Esc leads back to the view.
+            None if ended && over != Some(Kind::PopUp) => {
+                self.view_to_go_to(&self.parts.drawn, false)
+            }
             None if ended => None,
             None if there(had) => Some(had),
             None => self.beside(over),
@@ -763,9 +812,14 @@ impl Keeper {
         }
         if focused.is_none() {
             self.from_view = None;
-        } else if self.had.is_none() && self.sent != Some(pass) {
+        } else if self
+            .had
+            .is_none_or(|had| Some(had) != focused && self.is_view(had))
+            && self.sent != Some(pass)
+            && !self.led
+        {
             let open = |id| self.scopes.iter().any(|s| s.has(id));
-            self.from_view = focused.filter(|id| !open(*id));
+            self.from_view = focused.filter(|id| !open(*id) && !self.is_view(*id));
         }
         if self.written.is_some() && self.written != focused {
             self.written = None;
@@ -813,13 +867,18 @@ impl Keeper {
         if over.is_some_and(|s| matches!(s.kind, Kind::Own | Kind::List)) {
             return;
         }
+        let view = self.frame_of_view(id);
         let widget = ctx.viewport(|v| v.this_pass.widgets.get(id).copied());
-        let widget = widget.map(|w| (w.layer_id, self.marks.shown(&w)));
+        let widget = view.or(widget.map(|w| (w.layer_id, self.marks.shown(&w))));
         let Some((layer, shown)) = widget.filter(|(_, shown)| shown.is_positive()) else {
             return;
         };
         // (At the window's edge it stays in the window.)
-        let around = shown.expand(2.0);
+        let around = if view.is_some() {
+            shown
+        } else {
+            shown.expand(2.0)
+        };
         let around = around.intersect(ctx.content_rect());
         let painter = ctx.layer_painter(layer);
         crate::dialog::draw_keyboard_frame(&painter, around);

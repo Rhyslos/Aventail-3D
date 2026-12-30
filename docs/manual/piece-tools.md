@@ -17,7 +17,7 @@ The automatic tools ([Suggest seams](seams.md), [Unwrap](unwrapping.md), [Pack](
 
 **Stitch and Cut** work on edges: in the Edges mode (**2**) select the edges in the UV Editor or the viewport. With polygons selected instead, Stitch joins any of their cut edges, and Cut cuts round the selection.
 
-1. With the mouse over the UV Editor, press **C** to stitch or **X** to cut. Or choose **UV → Pieces → Stitch** or **Cut**, or **E → Stitch & cut** over the UV Editor (or in the UV mode).
+1. Click in the UV Editor, then press **C** to stitch or **X** to cut. (Clicked in the 3D view, X cuts a slit in the shape: the [part you clicked last](interface-tour.md#which-part-the-keys-belong-to) has the keys.) Or choose **UV → Pieces → Stitch** or **Cut**, or **E → Stitch & cut** in the UV Editor (or in the UV mode).
 2. Stitch: the smaller piece moves, turns and resizes to meet the other along the edge, the corners there become one, and the seam mark goes. A [locked](locked-pieces.md) piece never moves; the other comes to it.
 3. Cut: the edges become seams. If that cuts a part right off, the smaller part moves two texture pixels away from the cut so you can see and grab it. A cut that only slits a piece (it's still joined round the end) opens up when you [Unwrap](unwrapping.md).
 
@@ -53,13 +53,13 @@ None: the tools use the selection. The cut's nudge is two pixels of the [texture
 
 | Action | Shortcut |
 |---|---|
-| Stitch | **C** over the UV Editor; **UV → Pieces**; **E → Stitch & cut** |
-| Cut | **X** over the UV Editor; **UV → Pieces**; **E → Stitch & cut** |
+| Stitch | **C** in the UV Editor; **UV → Pieces**; **E → Stitch & cut** |
+| Cut | **X** in the UV Editor; **UV → Pieces**; **E → Stitch & cut** |
 | Align and spread, Orient by edge, Lattice warp | **UV → Pieces** |
 | Put the lattice away | **Esc**, or **Done warping** |
 | UV brushes | **UV → Pieces → Brush**, then drag; **Ctrl + drag** the opposite; **[** and **]** size; **Esc** mid-stroke takes the stroke back, otherwise puts the brush down |
 
-**C** and **X** only stitch and cut while the mouse is over the UV Editor: over the viewport, C still [bridges](connect-bridge-weld.md) and X still [slits](slit.md). When the UV Editor keeps its own selection (**UV Editor follows the viewport's selection** unticked, see [Selecting UVs](selecting-uvs.md)), Stitch and Cut use what's selected in the editor.
+**C** and **X** only stitch and cut while the UV Editor is the [part you clicked last](interface-tour.md#which-part-the-keys-belong-to): in the viewport, C still [bridges](connect-bridge-weld.md) and X still [slits](slit.md). When the UV Editor keeps its own selection (**UV Editor follows the viewport's selection** unticked, see [Selecting UVs](selecting-uvs.md)), Stitch and Cut use what's selected in the editor.
 
 ## Tips and common problems
 

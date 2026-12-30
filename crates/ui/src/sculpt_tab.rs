@@ -12,7 +12,7 @@
 //! the brush bar in [`crate::sculpt_bar`].
 
 use crate::attributes::folds::fold;
-use crate::focus::{InSight, When};
+use crate::focus::{InSight, RightClickMenu, When};
 use crate::number_field::NumberField;
 use crate::paint_bar::{Shown, fill_field, weak};
 use crate::pen::{Curve, PressureCurve};
@@ -1039,7 +1039,7 @@ fn alpha_shelf(ui: &mut Ui, settings: &mut SculptSettings) {
                 settings.alpha = Some(Arc::clone(&alpha));
             }
             if alpha.made().is_none() {
-                response.context_menu(|ui| {
+                response.right_click_menu(|ui| {
                     if ui.button(tr("Take out of your alphas")).clicked() {
                         settings.alpha_forget = Some(alpha.name().to_string());
                         ui.close();

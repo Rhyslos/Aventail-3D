@@ -23,13 +23,17 @@
 //! are run by hand at the end of a phase, with the heavy-mesh check:
 //! `ACCESS_OUT=out cargo test -p ui --lib access_tests -- --ignored`.
 
+mod crate_story;
 mod fits;
 mod held;
+mod into;
 mod keys;
 mod places;
 mod said;
 mod second;
 mod stops;
+pub(super) use places::with_cube;
+pub(super) use tree::heard;
 mod tree;
 
 use super::tests::State;

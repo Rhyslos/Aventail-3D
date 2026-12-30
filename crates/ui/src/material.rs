@@ -320,6 +320,30 @@ impl std::ops::DerefMut for OwnTextures {
     }
 }
 
+/// The graph's keys with Ctrl, and those alone.
+const SHORTCUTS: [(egui::KeyboardShortcut, CanvasKey); 6] = [
+    (COPY_KEYS, CanvasKey::Copy),
+    (PASTE_KEYS, CanvasKey::Paste),
+    (LINKED_COPY_KEYS, CanvasKey::LinkedCopy),
+    (LINKED_PASTE_KEYS, CanvasKey::LinkedPaste),
+    (OWN_BOX_KEYS, CanvasKey::OwnBox),
+    (OPEN_BOX_KEYS, CanvasKey::OpenBox),
+];
+const PLAIN_KEYS: [(Key, CanvasKey); 5] = [
+    (BOX_SEARCH_KEY, CanvasKey::Search),
+    (COMMENT_KEY, CanvasKey::Comment),
+    (FRAME_KEY, CanvasKey::Frame),
+    (REMOVE_KEY, CanvasKey::Remove),
+    (DISSOLVE_KEY, CanvasKey::Dissolve),
+];
+
+/// Whether the canvas's own keys count now, the graph's or that of the shape
+/// or the painting open in its place: it is the part clicked last, or reached
+/// with a key (decision 0375), wherever the mouse rests.
+pub(crate) fn has_the_keys(ctx: &Context) -> bool {
+    crate::focus::keys_go_to(ctx) == Some(crate::panel::Panel::MaterialGraph)
+}
+
 impl MaterialEditor {
     /// Whether something is being dragged on the node canvas or the shape
     /// canvas.
@@ -414,8 +438,23 @@ impl MaterialEditor {
         }
     }
 
-    /// Takes the canvas's keys while the pointer is over it (and nothing
-    /// is being typed), before the rest of the app sees them: Space
+    /// The keys that mean something of their own on the canvas now.
+    pub(crate) fn own_keys(&self) -> Vec<egui::KeyboardShortcut> {
+        let alone = |key| egui::KeyboardShortcut::new(Modifiers::NONE, key);
+        let with_ctrl = SHORTCUTS.iter().map(|(keys, _)| *keys);
+        if self.shape.is_some() {
+            let plain = shape_canvas::PLAIN_KEYS.iter().map(|(key, _)| alone(*key));
+            return with_ctrl.chain(plain).collect();
+        }
+        if self.paint.is_some() || self.graph.is_none() {
+            return Vec::new();
+        }
+        let plain = PLAIN_KEYS.iter().map(|(key, _)| alone(*key));
+        with_ctrl.chain(plain).collect()
+    }
+
+    /// Takes the canvas's keys while it is the part in use (and nothing is
+    /// being typed), before the rest of the app sees them: Space
     /// searches boxes rather than commands, Delete removes boxes rather
     /// than objects, and so on.
     pub(crate) fn take_keys(&mut self, ctx: &Context, typing: bool) {
@@ -426,38 +465,16 @@ impl MaterialEditor {
         if self.take_shape_keys(ctx, typing) || self.take_paint_keys() {
             return;
         }
-        // Where the canvas was drawn last frame (the panels come after).
-        let over = self
-            .canvas
-            .rect
-            .or(self.canvas.last_rect)
-            .zip(ctx.pointer_hover_pos())
-            .is_some_and(|(rect, at)| rect.contains(at));
-        if typing || !over || self.graph.is_none() {
+        if typing || !has_the_keys(ctx) || self.graph.is_none() {
             return;
         }
-        let shortcuts = [
-            (COPY_KEYS, CanvasKey::Copy),
-            (PASTE_KEYS, CanvasKey::Paste),
-            (LINKED_COPY_KEYS, CanvasKey::LinkedCopy),
-            (LINKED_PASTE_KEYS, CanvasKey::LinkedPaste),
-            (OWN_BOX_KEYS, CanvasKey::OwnBox),
-            (OPEN_BOX_KEYS, CanvasKey::OpenBox),
-        ];
-        let plain = [
-            (BOX_SEARCH_KEY, CanvasKey::Search),
-            (COMMENT_KEY, CanvasKey::Comment),
-            (FRAME_KEY, CanvasKey::Frame),
-            (REMOVE_KEY, CanvasKey::Remove),
-            (DISSOLVE_KEY, CanvasKey::Dissolve),
-        ];
         ctx.input_mut(|i| {
-            for (keys, what) in shortcuts {
+            for (keys, what) in SHORTCUTS {
                 if i.consume_shortcut(&keys) {
                     self.keys.push(what);
                 }
             }
-            for (key, what) in plain {
+            for (key, what) in PLAIN_KEYS {
                 if i.consume_key(Modifiers::NONE, key) {
                     self.keys.push(what);
                 }

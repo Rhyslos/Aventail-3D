@@ -45,7 +45,7 @@ impl Workbench {
     /// the viewport's H (frame all), which would otherwise take Shift + H
     /// and Alt + H too.
     pub(super) fn showing_keys(&mut self, ui: &Ui) {
-        if crate::focus::in_use(ui.ctx()) || self.renaming() {
+        if crate::focus::typing(ui.ctx()) || self.renaming() {
             return;
         }
         // Ctrl + Shift + H first, then Ctrl + H, as the others would

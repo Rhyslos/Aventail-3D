@@ -138,14 +138,18 @@ fn places(at: Pos2, sizes: [Vec2; 4], screen: Rect) -> [Pos2; 4] {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct QuadMenu {
     at: Option<Pos2>,
+    /// Whether a key opened it: its lists then stand under one another, and
+    /// the arrows go through all of them.
+    by_key: bool,
     /// Where its lists were drawn last frame, to tell a click outside.
     rects: Vec<Rect>,
 }
 
 impl QuadMenu {
-    /// Opens it around `at`.
-    pub(crate) fn open(&mut self, at: Pos2) {
+    /// Opens it around `at`; as one list there, if it was asked for by a key.
+    pub(crate) fn open(&mut self, at: Pos2, by_key: bool) {
         self.at = Some(at);
+        self.by_key = by_key;
         self.rects.clear();
     }
 
@@ -178,6 +182,9 @@ impl QuadMenu {
         {
             self.close();
             return None;
+        }
+        if self.by_key {
+            return self.show_as_one(ctx, at, quadrants);
         }
         let mut picked = None;
         let mut rects = Vec::new();
@@ -231,6 +238,40 @@ impl QuadMenu {
             self.close();
         }
         picked
+    }
+
+    /// Its four lists as one, for the keyboard.
+    fn show_as_one(
+        &mut self,
+        ctx: &egui::Context,
+        at: Pos2,
+        quadrants: &[Quadrant; 4],
+    ) -> Option<QuadAction> {
+        let area = egui::Area::new(Id::new("quad menu, one list"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(at)
+            .constrain(true)
+            .show(ctx, |ui| {
+                crate::focus::keep(ui, crate::focus::Kind::PopUp);
+                egui::Frame::menu(ui.style())
+                    .show(ui, |ui| {
+                        ui.set_width(WIDTH);
+                        crate::dialog::scrolls_when_low(ui, |ui| {
+                            let lay = egui::Layout::top_down_justified(egui::Align::LEFT);
+                            ui.with_layout(lay, |ui| {
+                                let full = quadrants.iter().filter(|q| !q.items.is_empty());
+                                full.filter_map(|quadrant| list(ui, quadrant)).last()
+                            })
+                            .inner
+                        })
+                    })
+                    .inner
+            });
+        self.rects = vec![area.response.rect];
+        if area.inner.is_some() {
+            self.close();
+        }
+        area.inner
     }
 }
 
