@@ -469,11 +469,16 @@ fn smoothing_is_remembered_and_an_unknown_value_reads_as_automatic() {
     // Options saved before it: Automatic.
     let old: ViewOptions = ron::from_str("(four_views: true)").unwrap();
     assert_eq!(old.smoothing, Smoothing::Automatic);
-    // A value this version doesn't know: Automatic, and the options
+    // A value this version doesn't know: Automatic, and the settings
     // beside it are kept.
     for unknown in ["Eight", "Temporal", "automatic", "Auto", "off"] {
-        let text = format!("(smoothing: {unknown}, four_views: true)");
-        let read: ViewOptions = ron::from_str(&text).unwrap();
+        let kept: config::Settings = [
+            ("speed.smooth_outlines", unknown),
+            ("view.four_views", "true"),
+        ]
+        .into_iter()
+        .collect();
+        let read = crate::InUse::of(&kept).view;
         assert_eq!(read.smoothing, Smoothing::Automatic, "{unknown}");
         assert!(read.four_views, "{unknown}");
     }
@@ -496,7 +501,8 @@ fn random_saved_smoothings_never_panic() {
         let word: String = (0..length)
             .map(|_| char::from(b'A' + (next() % 26) as u8))
             .collect();
-        let read = ron::from_str::<Smoothing>(&word).unwrap();
+        let kept: config::Settings = [("speed.smooth_outlines", &word)].into_iter().collect();
+        let read = crate::InUse::of(&kept).view.smoothing;
         assert_eq!(read, Smoothing::Automatic, "{word}");
     }
     let pieces = [

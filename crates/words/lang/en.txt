@@ -553,6 +553,7 @@ As the app's setting
 As the graph is
 As the player sees it: already this small or smaller at {} m
 As the player sees it: {} m away on a {}p screen
+As the player will see it
 Ask about each project in turn, in its own tab: save it, don't save it, or cancel
 Ask about it again
 Ask before dissolving across a sharp corner
@@ -611,6 +612,7 @@ Backdrop at the horizon
 Backdrop at the top
 Backspace
 Backup copies
+Backup copies kept
 Bake a setting rather than change it in the game
 Bake again
 Bake each selected object whose name ends in _low from the objects named like it with _high (crate_low from crate_high, and crate_high_bolts as floating details). Each pair is baked on its own, as if moved apart, so neighbours don't spoil each other's bake.
@@ -2055,6 +2057,7 @@ Grid
 Grid colour
 Grid lines
 Grid lines every metre: the calmest ground
+Grid on the Paint page
 Grid spacing: {}
 Grid strength
 Grime gathering in crevices, corners and creases, where rain and hands don't reach, with a faint film all over. Plug a whole material into Material. In the painter it follows the model's own crevices (and the material's gaps, by Follow the material); in the Material mode it shows on the stand-in of rounded bumps. Dirt gives where the dirt is, to use as a shape elsewhere; a shape in Only where keeps it there.
@@ -2781,6 +2784,7 @@ Key 8 is kept for the Trim brush still to come.
 Key {}
 Key: {}
 Keyboard
+Keyboard in the Keys window
 Keyboard shortcuts
 Keys
 Keys for painting
@@ -2837,6 +2841,7 @@ Layer
 Layer name
 Layers of noise make earth; pebbles from Cells sit on top, mixed in by height, with grassy patches from Clouds.
 Layout
+Layout buttons
 Layouts
 Lays clay like Clay strips, but round and softer: for gentle build-up. Hold Ctrl to carve it away
 Lays down
@@ -3203,6 +3208,7 @@ Middle orbits
 Middle pans, Alt orbits
 Millimetres
 Minimap
+Minutes between backup copies
 Mip level
 Mirror
 Mirror across
@@ -3983,6 +3989,7 @@ Project each polygon from the box side it faces most: for boxy parts (crates, wa
 Project flat onto
 Project flat straight from where you're looking: the texture lies on the model as you see it now.
 Project straight on from one side, like a slide projector: for flat or nearly flat parts (a sign, a floor, a decal).
+Project tabs
 Project the selection's UVs flat from where you're looking, then move, turn and size the projection with W, R and S (Enter keeps it). Boxes, cylinders and balls are in UV → Project.
 Project {} of {}
 Projecting: move, turn and size the projection with W, R and S (or T) and watch the UVs follow. Enter or Done keeps it; Esc or Cancel takes it back.
@@ -4073,6 +4080,7 @@ Real-world size
 Realism channels
 Realism maps
 Realistic
+Realistic preview
 Rebuild the shape as an even surface of square polygons, whatever its polygons were: for sculpted, joined or boolean-cut shapes. It needs a closed solid.
 Recipe name
 Recipes
@@ -4309,6 +4317,7 @@ Scale the selected pieces to the same texel density as each other
 Scale the selection: drag the gizmo's boxes, or its centre for all axes
 Scale {}
 Scales
+Scaling snaps every
 Scaling: {}
 Scallops
 Scatter
@@ -4505,6 +4514,7 @@ Selected edges: {}
 Selected only
 Selected polygons
 Selecting
+Selection keys
 Selection keys: which key adds to the selection and which takes away, for clicks, boxes, lassos, the brush and double-clicks alike. A plain click or drag always starts a new selection; Alt + double-click selects a ring.
 Separate maps beside it
 Separate parts that don't touch
@@ -4778,6 +4788,10 @@ Snap moves to points, edges, polygons and the grid: on or off
 Snap moves to the kit grid
 Snap to
 Snap to a palette
+Snap to edges
+Snap to points
+Snap to polygons
+Snap to the grid lines
 Snap to {}
 Snap to...
 Snap to: already on {}'s pivot.
@@ -5358,6 +5372,7 @@ The most any polygon of the piece may be off once laid flat: stretched this many
 The most parts it is split into. More follow its dents more closely; fewer are cheaper for the game
 The name shown in the Objects panel
 The new version (build {}) installs when you close the app.
+The new version skipped
 The next match (Enter in the field)
 The next set takes its place
 The object itself
@@ -5653,6 +5668,7 @@ Took the alpha {} out of your alphas.
 Took the picture {} out of your own. These brushes paint round without it: {}.
 Took {} out of your library.
 Tool menu
+Tool menu's look
 Tool menu: 
 Tool menu: every tool for the mode, at the mouse (over the UV Editor, the UV tools)
 Tools
@@ -5811,6 +5827,7 @@ Ungroup {} groups
 Union
 Union, subtract or intersect: select the shape to keep, then Ctrl + click the shapes that cut it
 Units
+Units of new projects
 Unity
 Unity mask map beside it
 Unity's mask map beside the model: metal, occlusion, detail mask and smoothness in red, green, blue and alpha, for Unity's HDRP materials
@@ -6171,6 +6188,7 @@ Your own box. Its maker hasn't said what it does yet.
 Your own boxes
 Your own boxes would go more than {} deep inside each other. Open one of the selected boxes back up first (Shift + G).
 Your own colours and lights, set below
+Your own look
 Your own point (Ctrl + click)
 Your point: U {:.3}, V {:.3}
 Your script library ({}) couldn't be read ({}).
