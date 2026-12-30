@@ -185,14 +185,12 @@ impl Dialog {
             .collapsible(false)
             .frame(frame);
         let window = match self.loose {
-            Some(middle) => {
-                let tall = self.body_height.unwrap_or(400.0) + AROUND_THE_BODY;
-                window
-                    .default_pos(middle - vec2(width, tall.min(screen.y)) / 2.0)
-                    .default_width(width)
-                    .min_width(width.min(300.0))
-                    .resizable([true, false])
-            }
+            Some(middle) => window
+                .pivot(Align2::CENTER_CENTER)
+                .default_pos(middle)
+                .default_width(width)
+                .min_width(width.min(300.0))
+                .resizable([true, false]),
             None => window.resizable(false).anchor(self.anchor.0, self.anchor.1),
         };
         window.show(ctx, contents);
