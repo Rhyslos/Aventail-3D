@@ -1,92 +1,116 @@
-//! Restore standard ([decision 0362](../../../../docs/decisions/0362-settings-faults-first.md)):
-//! every setting in the window put back as the app comes, after a
-//! question, and brought back again with Undo while the window is open.
+//! Putting everything back to standard
+//! ([decision 0362](../../../../docs/decisions/0362-settings-faults-first.md)):
+//! a question in the Settings window, with what to put back to tick.
 //!
 //! What the settings are is in [`super::pages`]: one that is described
-//! there is restored, so none can be forgotten.
+//! there is put back, so none can be forgotten.
 
+use super::held;
+use super::rows::tick;
+use super::window::Ask;
 use crate::dialog;
 use crate::text::tr;
-use crate::theme;
 use config::Settings;
-use egui::{RichText, Ui};
+use egui::Ui;
 
-/// The button's name.
-pub(crate) const RESTORE: &str = crate::text!("Restore standard");
+/// The entry that asks the question.
+pub(crate) const EVERYTHING_BACK: &str = crate::text!("Everything back to standard…");
 /// The button that does it, once asked.
-pub(crate) const RESTORE_ALL: &str = crate::text!("Restore all");
-/// The way back afterwards.
-pub(crate) const UNDO_RESTORE: &str = crate::text!("Undo restore");
+pub(crate) const PUT_BACK: &str = crate::text!("Put them back");
 
-/// Where restoring is: in the window's footer, on the left.
-#[derive(Debug, Clone, Default)]
-pub(crate) enum Restoring {
-    /// The button waits.
-    #[default]
-    No,
-    /// The question is asked.
-    Asking,
-    /// Done: what the settings were, to bring back.
-    Done(Settings),
+/// What is ticked to go back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Ticks {
+    settings: bool,
+    /// The colours and lights of a look of one's own.
+    own_look: bool,
+    layouts: bool,
 }
 
-/// What was clicked, for the workbench to do.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Asked {
-    /// Nothing.
-    Nothing,
-    /// Every setting in the window back to standard.
-    Restore,
-    /// Every setting in the window as it was in these.
-    BringBack(Settings),
+impl Default for Ticks {
+    fn default() -> Self {
+        Self {
+            settings: true,
+            own_look: false,
+            layouts: false,
+        }
+    }
 }
 
-impl Restoring {
-    /// Draws the button, the question or the way back, and returns what is
-    /// asked.
-    pub(crate) fn show(&mut self, ui: &mut Ui) -> Asked {
-        let said = |ui: &mut Ui, text: &str| {
-            ui.label(RichText::new(text).color(theme::TEXT_WEAK));
-        };
-        match self {
-            Self::No => {
-                if dialog::plain_button(ui, tr(RESTORE))
-                    .on_hover_text(tr(
-                        "Put every setting in this window back as it was when the app was new. It \
-                         asks first. The panel layout, the project's own units and your Custom \
-                         look's colours are kept.",
-                    ))
+impl Ticks {
+    /// Draws the question. `Some(true)` once it is answered with yes,
+    /// `Some(false)` with no.
+    pub(super) fn show(&mut self, ui: &mut Ui) -> Option<bool> {
+        let mut answer = None;
+        dialog::heading(ui, tr("Put everything back to standard?"));
+        dialog::help(
+            ui,
+            tr(
+                "As it was when the app was new. Undo at the foot of this window brings the \
+                 settings back while it is open, and a copy of your settings file is kept in \
+                 its folder.",
+            ),
+        );
+        ui.add_space(8.0);
+        for (on, name, help) in [
+            (
+                &mut self.settings,
+                tr("Every setting in this window"),
+                tr("On all its pages. Not what belongs to this project"),
+            ),
+            (
+                &mut self.own_look,
+                tr("The colours and lights of your own look"),
+                tr("Settings → Viewport → Look, Custom"),
+            ),
+            (
+                &mut self.layouts,
+                tr("Where the panels are"),
+                tr("As View → Reset panel layout does. Undo doesn't bring this back"),
+            ),
+        ] {
+            ui.horizontal(|ui| {
+                let response = tick(ui, on, name);
+                if ui
+                    .add(egui::Label::new(name).sense(egui::Sense::CLICK))
+                    .on_hover_text(help)
                     .clicked()
                 {
-                    *self = Self::Asking;
+                    *on = !*on;
                 }
-            }
-            Self::Asking => {
-                said(ui, tr("Put every setting back?"));
-                let sure = dialog::plain_button(ui, tr(RESTORE_ALL)).on_hover_text(tr(
-                    "On every page of this window. Undo restore brings them back while the window \
-                     is open.",
-                ));
-                if sure.clicked() {
-                    return Asked::Restore;
-                }
-                if dialog::plain_button(ui, tr("Cancel")).clicked() {
-                    *self = Self::No;
-                }
-            }
-            Self::Done(before) => {
-                let back = dialog::plain_button(ui, tr(UNDO_RESTORE)).on_hover_text(tr(
-                    "Make every setting what it was before Restore standard, until this window is \
-                     closed",
-                ));
-                if back.clicked() {
-                    let before = std::mem::take(before);
-                    *self = Self::No;
-                    return Asked::BringBack(before);
-                }
-                said(ui, tr("Every setting is back to standard."));
-            }
+                response.on_hover_text(help);
+            });
         }
-        Asked::Nothing
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let any = self.settings || self.own_look || self.layouts;
+            ui.add_enabled_ui(any, |ui| {
+                if dialog::main_button(ui, tr(PUT_BACK)).clicked() {
+                    answer = Some(true);
+                }
+            });
+            if dialog::plain_button(ui, tr("Cancel")).clicked() {
+                answer = Some(false);
+            }
+        });
+        answer
+    }
+
+    /// Puts back what is ticked. Gives the ids of the settings among it,
+    /// and what the app has to do besides.
+    pub(super) fn put_back(self, settings: &mut Settings) -> (Vec<&'static str>, Vec<Ask>) {
+        let ids: Vec<&'static str> = held::all()
+            .filter(|h| (self.settings && h.in_window()) || (self.own_look && h.is_made()))
+            .map(held::Held::id)
+            .collect();
+        for id in &ids {
+            settings.put_back(id);
+        }
+        let mut asks = vec![Ask::KeepCopy];
+        if self.layouts {
+            asks.push(Ask::ResetLayout);
+        }
+        (ids, asks)
     }
 }

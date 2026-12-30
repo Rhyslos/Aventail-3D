@@ -5,11 +5,11 @@ use super::tests::{State, fresh, harness_for, info};
 use super::*;
 use crate::interface_size::*;
 use crate::settings::pages::interface::SIZE;
-use crate::settings::{InUse, SETTINGS_TITLE, SettingsWindow, settings_in};
+use crate::settings::window::tests::ask_for_everything;
+use crate::settings::{InUse, settings_in};
 use egui::KeyboardShortcut;
-use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 fn size(harness: &Harness<'static, State>) -> u32 {
     harness.state().workbench.setting(&SIZE)
@@ -124,40 +124,6 @@ fn nothing_jumps_while_the_mouse_drags() {
 }
 
 #[test]
-fn it_is_the_first_setting_and_its_buttons_work() {
-    let mut harness = fresh();
-    crate::theme::apply(&harness.ctx);
-    harness.state_mut().workbench.open_settings();
-    harness.run();
-    let number = |h: &Harness<'static, State>| {
-        h.get_all_by_role(Role::SpinButton)
-            .find(|n| n.accesskit_node().label().as_deref() == Some(NAME))
-            .expect("the size")
-            .rect()
-    };
-    let accent = harness.get_by_label("Accent colour").rect();
-    assert!(number(&harness).max.y < accent.min.y, "it comes first");
-    harness.get_by_label(LARGER_NAME).click();
-    harness.run();
-    assert_eq!(size(&harness), 110);
-    harness.get_by_label(SMALLER_NAME).click();
-    harness.run();
-    assert_eq!(size(&harness), 100);
-    // Typed, it may be larger than the buttons go.
-    let field = number(&harness).center();
-    harness.hover_at(field);
-    harness.drag_at(field);
-    harness.drop_at(field);
-    harness.run();
-    harness.event(egui::Event::Text("250".into()));
-    harness.key_press(Key::Enter);
-    harness.run();
-    harness.run();
-    assert_eq!(size(&harness), 250);
-    assert_eq!(harness.ctx.zoom_factor(), 2.5);
-}
-
-#[test]
 fn the_command_search_and_the_keys_window_have_it() {
     let mut harness = fresh();
     for (action, want) in [
@@ -189,29 +155,33 @@ fn every_page_of_settings_can_be_used_at_200_on_a_small_window() {
     harness.run();
     // The smallest window there is, 960 x 600, in points of this size.
     harness.set_size(egui::vec2(480.0, 300.0));
-    harness.state_mut().workbench.settings = SettingsWindow {
-        open: true,
-        ..SettingsWindow::default()
-    };
+    harness.state_mut().workbench.open_settings();
     harness.run();
     harness.run();
     assert_eq!(harness.ctx.zoom_factor(), 2.0);
-    for section in crate::settings::Section::ALL {
-        harness.state_mut().workbench.settings.section = section;
+    for page in crate::settings::pages::all().map(|p| p.page) {
+        harness.state_mut().workbench.settings.open_page(page);
         harness.run();
         let screen = harness.ctx.content_rect();
         assert_eq!(screen.size(), egui::vec2(480.0, 300.0));
-        for name in ["Done", "Close window", "Restore standard"] {
+        for name in [
+            "Done",
+            "Close window",
+            crate::settings::window::UNDO,
+            "More for this page",
+        ] {
             let rect = harness.get_by_label(name).rect();
             assert!(screen.contains_rect(rect), "{name}: {rect:?} in {screen:?}");
         }
     }
-    // Restore standard's question fits beside Done.
-    harness.get_by_label("Restore standard").click();
+    // The question about everything can be answered there too.
+    ask_for_everything(&mut harness);
+    let answer = harness.get_by_label("Cancel");
+    answer.scroll_to_me();
     harness.run();
-    let (cancel, done) = (harness.get_by_label("Cancel"), harness.get_by_label("Done"));
-    assert!(cancel.rect().max.x < done.rect().min.x);
-    assert!(harness.query_all_by_label(SETTINGS_TITLE).next().is_some());
+    harness.get_by_label("Cancel").click();
+    harness.run();
+    assert!(harness.query_by_label("Cancel").is_none());
 }
 
 #[test]

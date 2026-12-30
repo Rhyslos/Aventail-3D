@@ -214,6 +214,7 @@ impl Reader<'_> {
             uv: self.get(blocks::UV, tr("UV settings")).unwrap_or_default(),
             export: self.get(blocks::EXPORT, tr("export")).unwrap_or_default(),
             scripts: self.get(blocks::SCRIPTS, tr("scripts")).unwrap_or_default(),
+            ..InUse::default()
         });
         if had_size {
             settings

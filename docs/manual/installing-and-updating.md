@@ -36,7 +36,7 @@ Only the program and its manual go into the folder you chose. Your settings, pan
 
 - **Update now** (or **Enter**) downloads it, with the bar filling (*Downloading build 7… 40%*), installs it and opens the app on the new version.
 - **Open without updating** (or **Esc**) opens the app as it is. Nothing is installed; you're asked again the next time the app starts.
-- **Skip this version**, ticked before **Open without updating**: you're not asked about this version again, only when a newer one comes out. **Settings → Interface → Updates** shows the skipped version, with **Ask about it again**.
+- **Skip this version**, ticked before **Open without updating**: you're not asked about this version again, only when a newer one comes out. **Settings → General → Updates** shows the skipped version, with **Ask about it again**.
 - **What's new in this build** opens the release's page, which says what changed.
 
 **While the app is open**, it looks again every six hours. A new version found then downloads in the background, and a window asks:
@@ -49,7 +49,7 @@ Only the program and its manual go into the folder you chose. Your settings, pan
 
 The update keeps your settings, layouts, recent projects and backup copies: only the program changes.
 
-**To stop looking altogether**, untick **Settings → Interface → Updates → Look for new versions**. The app then never asks GitHub, and starts without the look.
+**To stop looking altogether**, untick **Settings → General → Updates → Look for new versions**. The app then never asks GitHub, and starts without the look.
 
 ### Uninstalling
 
@@ -59,7 +59,7 @@ The update keeps your settings, layouts, recent projects and backup copies: only
 
 | Setting | What it does |
 |---|---|
-| **Settings → Interface → Updates → Look for new versions** | On (standard): the installed app looks for new versions as described above. Off: it never looks, and starts without the look; download new versions from the Releases page instead. Under the switch, a line says what the last look found: up to date, a build ready, or why it couldn't look. |
+| **Settings → General → Updates → Look for new versions** | On (standard): the installed app looks for new versions as described above. Off: it never looks, and starts without the look; download new versions from the Releases page instead. Under the switch, a line says what the last look found: up to date, a build ready, or why it couldn't look. |
 | **Skip this version** (in the update questions) | Not asked about that version again; a newer one is offered. Settings shows the skipped version, with **Ask about it again**. |
 
 ## Shortcuts
@@ -68,7 +68,7 @@ Updating has no keys of its own.
 
 ## Tips and common problems
 
-- **Problem:** the update window never appears. **Why:** only a copy installed with the setup program updates itself, and only on Windows; a copy run from a zip, or built from the source code, doesn't. **Fix:** Settings → Interface → Updates says which. Install with the setup program once.
+- **Problem:** the update window never appears. **Why:** only a copy installed with the setup program updates itself, and only on Windows; a copy run from a zip, or built from the source code, doesn't. **Fix:** Settings → General → Updates says which. Install with the setup program once.
 - **Problem:** Settings says it couldn't look for a new version. **Why:** no internet connection, or GitHub asked it to wait. **Fix:** nothing: it tries again in a few hours, and every time the app starts.
 - **Problem:** Windows warns about the setup program. **Why:** it isn't code-signed yet, so Windows doesn't know who made it. **Fix:** see step 2 of *Installing*. The installed app downloads its updates itself, so the warning only comes the first time.
 - **Problem:** I clicked **Restart now**, then **Cancel** in "Save changes?". **Why:** the app stays open, so nothing installs yet. **Fix:** the update installs, and the app opens again, when you next close it.

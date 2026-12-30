@@ -5,7 +5,7 @@ use crate::viewport::NoRenderer;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
-pub(super) fn info() -> AppInfo {
+pub(crate) fn info() -> AppInfo {
     AppInfo {
         name: "Test App".into(),
         version: "9.9.9".into(),
@@ -21,20 +21,20 @@ pub(super) fn info() -> AppInfo {
 /// A stand-in renderer: draws nothing (like having no GPU), and answers
 /// every question about the point under the mouse at once, with `surface`.
 #[derive(Default)]
-pub(super) struct TestRenderer {
+pub(crate) struct TestRenderer {
     /// What is under the mouse, wherever it is; `None` for background.
-    pub(super) surface: Option<glam::Vec3>,
+    pub(crate) surface: Option<glam::Vec3>,
     /// Whether to answer questions at all (a renderer without picking
     /// answers nothing).
-    pub(super) picks: bool,
+    pub(crate) picks: bool,
     /// How many questions were asked.
-    pub(super) asks: usize,
+    pub(crate) asks: usize,
     /// Every view asked for, oldest first.
-    pub(super) drawn: Vec<crate::ViewportView>,
+    pub(crate) drawn: Vec<crate::ViewportView>,
     /// Every Material preview asked for, oldest first (decision 0260).
-    pub(super) previews: Vec<crate::ViewportView>,
+    pub(crate) previews: Vec<crate::ViewportView>,
     /// What it says was too big for the graphics card.
-    pub(super) too_big: crate::TooBig,
+    pub(crate) too_big: crate::TooBig,
 }
 
 impl ViewportRenderer for TestRenderer {
@@ -68,13 +68,13 @@ impl ViewportRenderer for TestRenderer {
 }
 
 /// The workbench plus every action it has returned so far.
-pub(super) struct State {
-    pub(super) workbench: Workbench,
-    pub(super) actions: Vec<WorkbenchAction>,
-    pub(super) renderer: TestRenderer,
+pub(crate) struct State {
+    pub(crate) workbench: Workbench,
+    pub(crate) actions: Vec<WorkbenchAction>,
+    pub(crate) renderer: TestRenderer,
 }
 
-pub(super) fn harness_for(workbench: Workbench) -> Harness<'static, State> {
+pub(crate) fn harness_for(workbench: Workbench) -> Harness<'static, State> {
     harness_with(workbench, TestRenderer::default())
 }
 
@@ -162,7 +162,7 @@ pub(super) fn mesh_group(harness: &mut Harness<'static, State>, group: &str) {
     harness.run_steps(8);
 }
 
-pub(super) fn fresh() -> Harness<'static, State> {
+pub(crate) fn fresh() -> Harness<'static, State> {
     let mut harness = harness_for(with_a_cube(Workbench::new(info(), None)));
     harness.run();
     harness

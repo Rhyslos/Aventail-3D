@@ -97,7 +97,7 @@ Whatever you pick, **a plain left drag never moves the view**: it's kept free fo
 
 ## Settings
 
-Every setting here except the dice's switch (in the viewport's **Display** menu) is also in **Edit → Settings… → Viewport** (see [Settings](settings.md)), next to the app's other preferences.
+Every setting here is also in **Edit → Settings… → Mouse and pen** (the dice's switch in **Viewport**) (see [Settings](settings.md)), next to the app's other preferences.
 
 | Setting | What it does |
 |---|---|

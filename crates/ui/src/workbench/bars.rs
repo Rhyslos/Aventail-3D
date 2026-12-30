@@ -199,7 +199,7 @@ impl Workbench {
                 ))
                 .clicked()
             {
-                self.settings.open = true;
+                self.settings.open();
                 ui.close();
             }
         });

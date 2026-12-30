@@ -52,7 +52,7 @@ While dragging, the keys you hold decide what happens to what was already select
 
 ### One pattern for everything, and other patterns to choose from
 
-Every way of selecting follows the same rule: **plain replaces, Ctrl adds, Shift removes**. That covers clicks, the box, the lasso, the brush and double-clicks. If another pattern suits your hands better, pick one in **Edit → Settings… → Viewport → Selecting → Selection keys**:
+Every way of selecting follows the same rule: **plain replaces, Ctrl adds, Shift removes**. That covers clicks, the box, the lasso, the brush and double-clicks. If another pattern suits your hands better, pick one in **Edit → Settings… → Keys → Selection keys**:
 
 | Pattern | Adds | Removes |
 |---|---|---|
@@ -77,7 +77,7 @@ As standard, **Select only visible** is on: a box, lasso or brush takes only wha
 Sometimes you want to **select through the shape**, catching the points, edges and polygons on its far side too: say, the whole top half of a model in one go. Switch **Select only visible** off:
 - the button on the left palette, just above the grid button (a box with faint hidden edges, filled with the accent colour when on);
 - or **Select → Select only visible**;
-- or **Edit → Settings… → Viewport → Selecting**.
+- or **Edit → Settings… → Selecting and snapping**.
 
 The choice is remembered between sessions.
 
@@ -115,7 +115,7 @@ Each mode remembers its own selection. Select some points, switch to Polygons mo
 | Setting | What it does |
 |---|---|
 | **Select only visible** | On (standard): the box, lasso and brush select only what you can see. Off: they select through the shape, the far side too. Left palette, Select menu or Settings. |
-| **Selection keys** | Which key adds and which removes: Ctrl adds, Shift removes (standard); Shift adds, Ctrl removes; Ctrl flips; or Ctrl adds, Alt removes. In Settings → Viewport. |
+| **Selection keys** | Which key adds and which removes: Ctrl adds, Shift removes (standard); Shift adds, Ctrl removes; Ctrl flips; or Ctrl adds, Alt removes. In Settings → Keys. |
 | **Brush size** | How big the Paint select brush is. Ctrl + mouse wheel while the brush is active. The circle around the mouse shows it. |
 
 ## Shortcuts

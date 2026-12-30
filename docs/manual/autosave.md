@@ -48,13 +48,13 @@ Now and then the graphics card stops answering: its driver updates or restarts i
 
 If it keeps happening (five times within two minutes), the app saves an emergency copy of what isn't saved, says so and closes. Restarting the computer or updating the graphics driver usually helps.
 
-**Changing how backups are made:** open **Edit → Settings…** (Ctrl + ,) and choose **Autosave**.
+**Changing how backups are made:** open **Edit → Settings…** (Ctrl + ,) and choose **Saving and backups**.
 
-![Settings → Autosave](../screenshots/2026-10-12-settings-autosave.png)
+![Settings → Saving and backups: the switch, how often, how many, and Open the folder](../screenshots/2026-12-30-settings-saving.png)
 
 ## Settings
 
-In **Edit → Settings… → Autosave**:
+In **Edit → Settings… → Saving and backups**:
 
 | Setting | What it does |
 |---|---|

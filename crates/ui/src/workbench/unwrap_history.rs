@@ -21,6 +21,7 @@ use super::Workbench;
 use super::brush_surfaces::PaintedShape;
 use super::paint_following::Shapes;
 use crate::background::Task;
+use crate::settings::pages::uvs::{HISTORY_KEPT, HISTORY_ON};
 use crate::text::tr;
 use glam::Vec2;
 use mesh::Mesh;
@@ -198,7 +199,9 @@ impl Workbench {
             })
             .collect();
         let changed = back.is_some() || self.lies_elsewhere(&ids);
-        if !objects.is_empty() && changed {
+        // (What going back to a version replaces is always kept.)
+        let keeps = back.is_some() || self.setting(&HISTORY_ON);
+        if keeps && !objects.is_empty() && changed {
             let version = UvVersion {
                 id: 0,
                 name: fit_name(&name),
@@ -210,7 +213,8 @@ impl Workbench {
                     .map(|(material, set, _)| painting(material, set))
                     .collect(),
             };
-            let list = with_version(self.document.scene().versions(), version);
+            let most = self.setting(&HISTORY_KEPT) as usize;
+            let list = with_version(self.document.scene().versions(), version, most);
             let command = Command::SetVersions(list);
             if let Err(why) = self.document.execute_in_step(step, command) {
                 self.note = Some(crate::trf!("Couldn't keep a version: {}.", why));
@@ -428,7 +432,7 @@ impl Workbench {
                 .collect(),
         };
         let name = version.name.clone();
-        let list = with_version(list, version);
+        let list = with_version(list, version, self.setting(&HISTORY_KEPT) as usize);
         self.set_versions(list, tr("Keep this unwrap"), None);
         self.note = Some(crate::trf!("Kept as “{}” in Unwrap History.", name));
     }
@@ -760,12 +764,13 @@ fn lock<T>(of: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     of.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `list` with `version` as its newest, and room made for it.
-fn with_version(list: &[UvVersion], mut version: UvVersion) -> Vec<UvVersion> {
+/// `list` with `version` as its newest, and room made for it: at most `most`
+/// made by themselves.
+fn with_version(list: &[UvVersion], mut version: UvVersion, most: usize) -> Vec<UvVersion> {
     version.id = next_id(list);
     let mut list = list.to_vec();
     list.push(version);
-    make_room(&mut list, AUTOMATIC_ROOM);
+    make_room(&mut list, AUTOMATIC_ROOM, most);
     list
 }
 

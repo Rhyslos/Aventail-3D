@@ -4,7 +4,7 @@ Asked for by the project lead on 27 December 2026: find out what other 3D progra
 
 The study found 534 settings in other programs and 64 candidates of the app's own: **123 are there, 375 are to be added** (about 325 settings, as some rows make one better setting), **100 are left out** with a reason. Every one of them, with its standard value and its round, is in [the list](settings-overhaul-list.md).
 
-**Where it is:** rounds 1 and 2 are built (decisions [0362](../decisions/0362-settings-faults-first.md) and [0363](../decisions/0363-each-setting-on-its-own.md)). Rounds 3 to 7 come next, then other work may go between.
+**Where it is:** rounds 1 to 3 are built (decisions [0362](../decisions/0362-settings-faults-first.md), [0363](../decisions/0363-each-setting-on-its-own.md) and [0364](../decisions/0364-the-settings-window.md)). Rounds 4 to 7 come next, then [the accessibility check](#for-the-accessibility-check-after-round-7) of the whole app, then other work may go between.
 
 ## Rules for every round
 
@@ -25,7 +25,7 @@ One pull request each, each useful by itself. Rounds 1 to 16 are the overhaul; 1
 |---|---|---|
 | [x] | **1. The faults first** | An unreadable value costs only itself. Restore standard restores all, asks, and can be undone. **Interface size** with `Ctrl + Plus`, `Minus`, `0`. No locked axes or player view at the start. Sculpt draws steadily too. The Keys window shows the selection keys in use. Clearer names. The temporary Help entry goes. The manual put right |
 | [x] | **2. Each setting on its own** | Settings described once, each saved by itself, only what was changed. Two windows never undo each other's. Today's file moved over. Nothing new to be seen |
-| [ ] | **3. The window** | Search, what has been changed, going back at every level, Undo, rare settings under More, moving and resizing, keyboard, 17 pages in four groups, command search opens a setting |
+| [x] | **3. The window** | Search, what has been changed, going back at every level, Undo, rare settings under More, moving and resizing, keyboard, 17 pages in four groups, command search opens a setting |
 | [ ] | **4. Size, help, bars and menus** | Text size, rows, buttons, tips, less movement, status bar, menus, visible focus, "Keep this?". Every page and panel checked from 75 to 200% |
 | [ ] | **5. Moving the view, clicks and drags** | Your own mouse buttons, speeds, the wheel, how near counts, coming round at the edge |
 | [ ] | **6. One table of commands and keys** | Every key read from one table, and every text takes its keys from it. Nothing new to be seen |
@@ -63,6 +63,29 @@ One pull request each, each useful by itself. Rounds 1 to 16 are the overhaul; 1
 - **Round 3 can draw a row from the settings alone:** `Workbench::kept_settings` gives them all, and `change_setting` puts one everywhere. The struct of borrowed values the window has now (`settings::Values`) can then go.
 - Restore standard keeps one's own look's colours because they are `remembered!`; described, they would be restored too.
 
+### What the third round built, for the next
+
+- **To add a setting:** the steps at the top of `ui/src/settings/pages.rs`. Its row, search, the command search, going back, its line in the manual (`UPDATE_SETTINGS=1`) and the tests come by themselves. A new type that is one of several needs a line in `settings/choices.rs`.
+- **Pages without anything yet** aren't shown: Modelling, Sculpting (round 11, 12) and Materials (12). Add their file to `pages::GROUPS`.
+- **Left out, and why:** the chips *Easier to see and use* (round 4 brings most of what it would show) and *New* (every row is new now; `since` can be added to a description when there is a second build to tell apart) · *Its setting…* on a right-click on buttons elsewhere (it wants round 6's table of commands, which says what each button is) · *Keep this?* (4) and *After a restart* (15), as planned · small pictures beside choices (9) · opening the manual at a setting's own page (the row's right-click has Copy its name).
+- **Not shown on purpose:** what goes with the model at hand: symmetry, a piece's own UV settings, packing into a part of the square, the lightmap's size, the player's camera, the last export's Made for and what that sets.
+- **`placed_window`** moves and pulls a window. Round 7's Keys window can use it as it is.
+- For round 4: a control's own size is in one place, `rows::TARGET`, and a row's height in `window/row.rs`.
+- For round 10: `InHand` in `settings/window.rs` makes the window nearly clear for numbers and colours on the pages Interface, Viewport and Colours and sizes.
+
+### For the accessibility check, after round 7
+
+The project lead, 30 December 2026: accessibility is "super important" and not an afterthought; the whole app is checked after round 7. Round 3 made its own window so (what is tested is in decision 0364), and found this in the rest while doing it:
+
+- **The choice taken in a row of choices** (`dialog::segmented`, in Export and other windows) is told by a grey only 1.6 to 1 against the others'. In Settings it is outlined; the others should be too.
+- **An empty box to tick** has an outline of 1.1 to 1 against a window's grey (`FIELD_BORDER`). `theme::OUTLINE` is there for it, used in Settings only.
+- **White on the accent's own colour** is under 4.5 to 1 with Olive (4.3). A window's main button is mended (`theme::behind_white`); the palettes' and layouts' buttons aren't.
+- **The accent's own colour as a mark** (a slider's filled part, a ticked box) is under 3 to 1 against a window's grey with five of the seven accents. Settings uses the accent's light colour.
+- **`Tab` leaves every other window** for the app behind it, and their choices are each a stop. `settings::window` shows a way to keep it in.
+- **Moving and pulling the Settings window needs the mouse.** It fits every app window by itself, so nothing is out of reach without.
+- **Marks in the 3D view and the UV Editor** told by colour alone (seams, hard edges, stretch, which polygons face away) haven't been looked at.
+- **A real screen reader hasn't been tried** on any of it: only what the app hands to one is tested. It wants a try on Windows, with Narrator.
+
 ### What each later round must be tested with
 
 - **3:** a walk through the window by keyboard alone; low and small windows; every tip read through.
@@ -83,7 +106,7 @@ Taken as recommended; each can be changed later at little cost.
 | # | What | Taken | Other ways |
 |---|---|---|---|
 | K1 | `Ctrl + Plus`, `Ctrl + Minus`, `Ctrl + 0` | They become the **official keys of Interface size**, in steps of 10%, with a word in the status bar and `Ctrl + 0` back to 100%. They work already, hidden, and browsers use the same. No clash (0133 left them free) | Switch them off; the size is then only in Settings |
-| K2 | Inside the Settings window only: arrows, `Space`, `Backspace` for back to standard, `Ctrl + F` for the field, `Ctrl + Z` for its own undo | Taken: the window has the keyboard then | Only `Tab` and the mouse |
+| K2 | Inside the Settings window only: arrows (with `Shift`, ten steps), `Space`, `Backspace` for back to standard, `Ctrl + F` for the field, `Ctrl + Z` for its own undo | Built in round 3: the window has the keyboard while it was the last thing clicked | Only `Tab` and the mouse |
 | K3 | Right-click on a row, a button or a menu entry: Back to standard, Give it a key…, Add to favourites, Its setting… | Taken: a right-click on buttons does nothing today, and scripts' buttons have it already | Only from the Settings and Keys pages |
 | K4 | `Shift` held while the start picture shows: standard settings this once | Taken | Only `--safe` |
 
@@ -113,6 +136,11 @@ Commands that come **without a key**: Save as the next number, Turn the view by 
 16. **Undo keeps to memory** as its rule; a number of steps is an extra limit under it.
 17. **The order:** faults, store, window first; then what hands feel (size, moving, keys); the five features at the end one by one, with other work between them if he likes.
 18. **Pictures that follow their file** keep a copy in the project all the same, so a project never opens with holes.
+
+19. **The Settings window clears after a third of a second** of dragging or of a held arrow key, not at once: a click would make it blink.
+20. **The Paint tab's Shown** (how strongly a stencil shows) is kept between days now; it went back to 50% before.
+21. **16 pixels between UV pieces** as standard is the project lead's own decision (30 December 2026). Taken beside it: 8 on a small texture with many pieces, and the check for baking still asks for 8 ([decision 0364](../decisions/0364-the-settings-window.md)).
+22. **Old unwraps are kept at most 10 by themselves,** as before; fewer can be chosen, more can't, as projects hold no more.
 
 ### Tools the lists brought up that aren't settings
 

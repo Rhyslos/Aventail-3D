@@ -101,7 +101,7 @@ On macOS, use `Cmd` instead of `Ctrl` and `Option` instead of `Alt`. They don't 
 - **Problem:** a row won't drop where you want. **Why:** an object can't go inside itself or one of its own children. **Fix:** drag the child out first, or drop the parent somewhere else.
 - **Problem:** Delete or Backspace does nothing. **Why:** nothing is selected, or you're typing a name. **Fix:** click the object first, or press Enter to finish the name.
 - **Problem:** you deleted something by mistake. **Fix:** press **Ctrl + Z**. Undo keeps your steps for as long as the app is open, up to the undo memory limit.
-- **Problem:** undo stops before you got back to where you wanted. **Why:** the oldest steps were forgotten to stay within the undo memory (the status bar said so when it started). **Fix:** for long sessions with large meshes, raise the limit in **Edit → Settings… → Undo**, if your computer has the memory to spare.
+- **Problem:** undo stops before you got back to where you wanted. **Why:** the oldest steps were forgotten to stay within the undo memory (the status bar said so when it started). **Fix:** for long sessions with large meshes, raise the limit in **Edit → Settings… → Speed and memory → Undo memory**, if your computer has the memory to spare.
 - **Problem:** pressing **Ctrl + E** does nothing, and the status bar says "Nothing to bake into the shape". **Why:** only shapes with settings (or with recorded edits) can be baked; groups and meshes have nothing to bake. **Fix:** select the shapes themselves.
 - **Problem:** the Attributes panel no longer shows a shape's size and segments. **Why:** it was baked into its shape, so it's a plain mesh now. **Fix:** press **Ctrl + Z** to get the settings back, if you need them.
 

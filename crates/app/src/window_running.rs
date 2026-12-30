@@ -170,6 +170,33 @@ impl App {
             WorkbenchAction::ExportToTarget(request) => {
                 self.files.export_to_game(workbench, request);
             }
+            WorkbenchAction::OpenSettingsFolder => {
+                match eframe::storage_dir(crate::branding::APP_ID) {
+                    Some(folder) => {
+                        if let Err(why) = crate::platform::open_outside(&folder) {
+                            workbench.set_note(words::trf!(
+                                "{} couldn't be opened in another program ({}).",
+                                folder.display(),
+                                why
+                            ));
+                        }
+                    }
+                    None => workbench.set_note(
+                        words::tr("The app has no folder of its own on this computer.").to_string(),
+                    ),
+                }
+            }
+            WorkbenchAction::KeepSettingsCopy => {
+                let kept = eframe::storage_dir(crate::branding::APP_ID)
+                    .map_or(Ok(()), |folder| crate::settings_file::keep_copy(&folder));
+                if let Err(why) = kept {
+                    workbench.set_note(words::trf!(
+                        "No copy of the settings file could be kept ({}). Undo in the Settings \
+                         window brings your settings back while it is open.",
+                        why
+                    ));
+                }
+            }
             WorkbenchAction::OpenOutside { path } => {
                 if let Err(why) = crate::platform::open_outside(&path) {
                     workbench.set_note(words::trf!(

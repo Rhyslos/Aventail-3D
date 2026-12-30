@@ -31,7 +31,7 @@ Both are also in the [tool menu](tool-menu.md) (**E**) and **Mesh → Remove**. 
 
 Dissolve is meant for flat areas. Across a sharp corner, such as a cube's edge, it would merge the two sides into one **bent polygon**: one polygon that isn't flat. It shades badly and can look creased, and it's rarely what you want; usually **Delete** (to make a hole) is.
 
-So when the polygons being merged meet more sharply than 30°, the app asks first. The **Dissolve** button stays locked until you tick **I know what I'm doing, proceed**; **Cancel** (or **Esc**) changes nothing. Tick **Don't warn me again** to stop the question; switch it back on in [Settings](settings.md) → Interface → Warnings.
+So when the polygons being merged meet more sharply than 30°, the app asks first. The **Dissolve** button stays locked until you tick **I know what I'm doing, proceed**; **Cancel** (or **Esc**) changes nothing. Tick **Don't warn me again** to stop the question; switch it back on in [Settings](settings.md) → General → Questions.
 
 If you do make a bent polygon, it's drawn cut along its fold, so it still looks like the two sides it came from.
 

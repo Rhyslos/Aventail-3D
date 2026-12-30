@@ -51,6 +51,17 @@ impl Settings {
         };
     }
 
+    /// Whether the setting called `id` has a value of the person's, even
+    /// one that can't be read.
+    pub fn is_changed(&self, id: &str) -> bool {
+        self.chosen.contains_key(id)
+    }
+
+    /// Puts the setting called `id` back to standard.
+    pub fn put_back(&mut self, id: &str) {
+        self.chosen.remove(id);
+    }
+
     /// Everything chosen, as the file keeps it: each setting's id and its
     /// value as text.
     pub fn texts(&self) -> impl Iterator<Item = (&str, &str)> {

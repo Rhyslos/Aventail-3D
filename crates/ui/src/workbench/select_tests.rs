@@ -470,14 +470,12 @@ fn another_key_pattern_can_be_chosen_in_settings() {
     crate::theme::apply(&harness.ctx);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
     harness.run();
-    harness.get_by_label("Settings section: Viewport").click();
-    harness.run();
-    harness
-        .get_by_label("Shift adds, Ctrl removes")
-        .scroll_to_me();
-    harness.run();
-    harness.get_by_label("Shift adds, Ctrl removes").click();
-    harness.run();
+    crate::settings::window::tests::page(&mut harness, "Keys");
+    crate::settings::window::tests::choose(
+        &mut harness,
+        "Selection keys",
+        "Shift adds, Ctrl removes",
+    );
     assert_eq!(
         harness.state().workbench.view_options().select_keys,
         crate::SelectKeys::ShiftAddsCtrlRemoves

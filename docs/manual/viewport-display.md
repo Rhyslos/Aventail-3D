@@ -54,7 +54,7 @@ In every look but Classic, very bright places (a white material under the light 
 
 A screen is made of square pixels, so a slanting edge would show as a small staircase. To hide that, the app draws each pixel from four samples and mixes them ([anti-aliasing](concepts.md#anti-aliasing)). A graphics card does this with little effort; a computer drawing without one takes several times longer over every frame.
 
-**Settings → Viewport → Smooth outlines** sets it for every view and the Material mode's preview:
+**Settings → Speed and memory → Smooth outlines** sets it for every view and the Material mode's preview:
 
 - **Automatic** (standard): 4×, or Off when the computer draws without a graphics card (some virtual machines and remote desktops, or a PC whose graphics driver is missing).
 - **4×**: always smooth.
@@ -116,9 +116,9 @@ There is no key for them yet, so no key is taken from future tools. Ask if you'd
 
 ## Tips and common problems
 
-- **Problem:** the whole screen flickers as you move the mouse, on one monitor but not another. **Why:** that monitor has a *variable refresh rate* (FreeSync or G-Sync): it refreshes when the app sends a picture, and some such monitors change brightness when the pace jumps between still and moving. **Fix:** **Settings → Viewport → Steady frame rate**: **While painting** (the standard) covers the Paint page; choose **Always** if it happens on other pages too. Turning FreeSync off for the app in your graphics driver's settings works as well.
-- **Problem:** the outlines of my shapes look jagged, like small stairs. **Why:** Smooth outlines is Off, chosen by you or by Automatic because the computer draws without a graphics card. **Fix:** choose **4×** in **Settings → Viewport → Smooth outlines**. If you do have a graphics card, a missing driver is the usual cause: install the one from its maker.
-- **Problem:** the view feels slow on an old laptop. **Fix:** try **Settings → Viewport → Smooth outlines → Off**; it lightens every frame.
+- **Problem:** the whole screen flickers as you move the mouse, on one monitor but not another. **Why:** that monitor has a *variable refresh rate* (FreeSync or G-Sync): it refreshes when the app sends a picture, and some such monitors change brightness when the pace jumps between still and moving. **Fix:** **Settings → Speed and memory → Steady frame rate**: **While painting** (the standard) covers the Paint page; choose **Always** if it happens on other pages too. Turning FreeSync off for the app in your graphics driver's settings works as well.
+- **Problem:** the outlines of my shapes look jagged, like small stairs. **Why:** Smooth outlines is Off, chosen by you or by Automatic because the computer draws without a graphics card. **Fix:** choose **4×** in **Settings → Speed and memory → Smooth outlines**. If you do have a graphics card, a missing driver is the usual cause: install the one from its maker.
+- **Problem:** the view feels slow on an old laptop. **Fix:** try **Settings → Speed and memory → Smooth outlines → Off**; it lightens every frame.
 - **Tip:** Cavity shows up small mistakes: a stray edge, a polygon slightly out of line, or a crease where you expected a flat surface all catch a line.
 - **Problem:** Cavity draws lines across a smooth curve. **Why:** the curve is made of few polygons, so it really does turn at each edge. **Fix:** give the shape more sides, or switch Cavity off for that look.
 - **Tip:** to see how pieces of a scene sit together, tick **Soft corners** and look for a shape with no shade under it: it probably isn't touching the one below.

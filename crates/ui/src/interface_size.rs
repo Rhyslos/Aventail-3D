@@ -7,12 +7,9 @@
 //! Now it is a setting like any other (`settings::pages::interface::SIZE`),
 //! those are its keys, and egui's own are off.
 
-use crate::dialog;
-use crate::number_field::NumberField;
 use crate::settings::pages::interface::SIZE;
-use crate::text::tr;
 use config::Settings;
-use egui::{Context, Key, KeyboardShortcut, Modifiers, Ui};
+use egui::{Context, Key, KeyboardShortcut, Modifiers};
 use std::ops::RangeInclusive;
 
 /// The size as the app comes, in per cent.
@@ -122,60 +119,4 @@ pub(crate) fn asked_with_keys(ctx: &Context) -> Option<Change> {
             None
         }
     })
-}
-
-/// The setting on the Settings window's Interface page.
-pub(crate) fn section(ui: &mut Ui, size: &mut u32) {
-    dialog::heading(ui, tr(NAME));
-    dialog::help(
-        ui,
-        tr(
-            "How large the text, buttons and panels are. The shapes in the 3D view stay as they \
-             are. Ctrl + Plus and Ctrl + Minus change it from anywhere, and Ctrl + 0 goes back to \
-             100%.",
-        ),
-    );
-    ui.add_space(2.0);
-    dialog::row(ui, tr(NAME), |ui| {
-        for change in [Change::Smaller, Change::Larger, Change::Back] {
-            if change == Change::Larger {
-                number(ui, size);
-            }
-            let new = change.of(*size);
-            let (text, name) = match change {
-                Change::Smaller => ("−", tr(SMALLER_NAME)),
-                Change::Larger => ("+", tr(LARGER_NAME)),
-                Change::Back => (tr("Back to 100%"), tr(BACK_NAME)),
-            };
-            let button = egui::Button::new(text).min_size(egui::vec2(28.0, 24.0));
-            let response = ui.add_enabled(new != *size, button);
-            response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::Button, new != *size, name)
-            });
-            if response.on_hover_text(name).clicked() {
-                *size = new;
-            }
-        }
-    });
-}
-
-/// The size as a number to drag or type. Dragged, it takes effect when
-/// let go: the number would otherwise move away from the mouse.
-fn number(ui: &mut Ui, size: &mut u32) {
-    let id = ui.id().with("interface size, dragged");
-    let mut shown = ui.data(|d| d.get_temp::<u32>(id)).unwrap_or(*size);
-    let response = ui.add(
-        NumberField::new(&mut shown)
-            .range(RANGE)
-            .speed(0.5)
-            .suffix("%"),
-    );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::DragValue, true, tr(NAME)));
-    if response.dragged() {
-        ui.data_mut(|d| d.insert_temp(id, shown));
-    } else {
-        ui.data_mut(|d| d.remove_temp::<u32>(id));
-        *size = shown;
-    }
-    response.on_hover_text(tr("From 50% to 300%. The buttons stop at 75% and 200%."));
 }

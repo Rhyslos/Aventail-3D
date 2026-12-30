@@ -359,32 +359,24 @@ fn ctrl_e_still_makes_editable_and_e_types_into_names() {
 }
 
 #[test]
-fn settings_have_a_radial_menu_section_with_every_look_and_switch() {
+fn settings_have_every_look_and_switch_of_the_tool_menu() {
+    use crate::settings::window::tests::{choose, click, everything_back, page};
     let mut harness = fresh();
     crate::theme::apply(&harness.ctx);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
     harness.run();
-    assert!(
-        harness
-            .query_by_label(crate::settings::TOOL_MENU_HEADING)
-            .is_some()
-    );
+    page(&mut harness, "Interface");
     for style in ToolMenuStyle::ALL {
-        assert!(harness.query_by_label(style.name()).is_some(), "{style:?}");
+        choose(&mut harness, "Tool menu's look", style.name());
+        assert_eq!(harness.state().workbench.tool_menu_settings().style, style);
     }
-    // The section is further down the window: scroll to it.
-    harness.get_by_label("Tap E to open").scroll_to_me();
-    harness.run();
-    harness.get_by_label("List").click();
-    harness.run();
-    assert_eq!(
-        harness.state().workbench.tool_menu_settings().style,
-        ToolMenuStyle::List
-    );
-    harness.get_by_label("Inner edge").click();
-    harness.get_by_label("Show keys around the ring").click();
-    harness.get_by_label("Tap E to open").click();
-    harness.run();
+    choose(&mut harness, "Tool menu's look", "Inner edge");
+    // Whether the ring has its keys is seldom changed: under More.
+    let keys = "Show keys around the ring";
+    assert!(harness.query_by_label(keys).is_none());
+    click(&mut harness, "More (1)");
+    click(&mut harness, keys);
+    click(&mut harness, "Tap E to open");
     assert_eq!(
         harness.state().workbench.tool_menu_settings(),
         ToolMenuSettings {
@@ -394,10 +386,7 @@ fn settings_have_a_radial_menu_section_with_every_look_and_switch() {
             quad_menu: true,
         }
     );
-    harness.get_by_label("Restore standard").click();
-    harness.run();
-    harness.get_by_label("Restore all").click();
-    harness.run();
+    everything_back(&mut harness);
     assert_eq!(
         harness.state().workbench.tool_menu_settings(),
         ToolMenuSettings::default()

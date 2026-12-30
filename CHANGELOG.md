@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **A new Settings window** ([decision 0364](docs/decisions/0364-the-settings-window.md)), **Edit → Settings…** or `Ctrl + ,`:
+  - **Search** every setting by its name, what it does, or another program's word for it, and change it right there. The command search (`Space`) finds settings too, and opens the window at the row.
+  - **Pages in four groups**, with what people change most at the top of **General**, and what is seldom changed under **More**.
+  - **A dot on what you've changed.** Click it to go back to standard; go back with a whole page, or with everything; and **Undo** takes back each change made in the window.
+  - **Move it, make it larger**, and it comes back there. While you drag a slider that changes the view, the window turns nearly clear, so you see it on your model.
+  - **All of it by keyboard**, and with a screen reader; its words, marks and frames stand out in every accent colour.
+  - **This project**: what is saved in the project (units, kit grid, texture size, mending) on a page of its own.
+- **New settings:** whether old unwraps are kept by themselves and how many; how large a new decal is; how strongly a stencil shows, which is now remembered. The UV tools' settings and what holds for every export are in the window too.
+- **Open the folder** of your backup copies, or of your settings, from **Settings → Saving and backups**.
 - **Interface size** ([decision 0362](docs/decisions/0362-settings-faults-first.md)): text, buttons and panels larger or smaller, from 50% to 300%. It is the first setting in **Edit → Settings…**, and **Ctrl + Plus**, **Ctrl + Minus** and **Ctrl + 0** (back to 100%) change it from anywhere. The keys worked before, but nothing said so.
 - **Merge down keeps the look, or asks.** Merging a layer into one with a blend mode could change the picture without a word. Now the two are merged at once where one layer can look the same, also into a group; where it can't, a line says what will look different, with **Merge anyway** and **Cancel** ([decision 0358](docs/decisions/0358-merging-keeps-the-look.md)).
 - **A clean shape waiting to be laid** shows only on the object it lies on, not on every bare object beside it.
@@ -61,10 +70,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Pack leaves 16 pixels between UV pieces** as standard, instead of 8: as much as the export paints beyond them, so colours don't run together in a game's smaller copies of a texture. If you chose a gap yourself, it stays. Nothing you have laid out moves until you pack it again, and a small texture with many pieces still gets 8, so they aren't squeezed ([decision 0364](docs/decisions/0364-the-settings-window.md)).
 - **Big brushes on heavy models no longer stop the window.** On a ball of 200,000 triangles with a 4096-pixel texture, the window stood still for up to a second as you pressed down and again as you let go. Most of that work changed nothing and is now left out; the rest is painted beside the window, so the paint of a very big brush can come a moment after the pointer. The paint itself is the same, to the byte ([decision 0361](docs/decisions/0361-big-dabs-on-heavy-models.md)).
 - **Entering Sculpt mode for the first time is quicker:** the ready brush pictures are made as the app starts, not when they are first shown.
 - **Settings are kept one by one, and only those you changed** ([decision 0363](docs/decisions/0363-each-setting-on-its-own.md)). When a later version comes with a better standard value, you get it, unless you chose another yourself. Your settings are moved over at the first start, with a copy of the old file beside the new one.
-- **Restore standard asks first, and can be undone** ([decision 0362](docs/decisions/0362-settings-faults-first.md)): **Undo restore** brings every setting back until the Settings window is closed.
+- **Putting every setting back asks first, and can be undone** ([decision 0362](docs/decisions/0362-settings-faults-first.md)), until the Settings window is closed.
 - **Clearer names:** Settings → Viewport → Smoothing is now **Smooth outlines**, its look Default is **Standard**, and Radial menu is **Tool menu**, as everywhere else. The two settings called Padding are **Space between pieces** (packing UVs) and **Space painted beyond pieces** (export).
 - **No axis is locked, and See it as the player will is off, when the app starts,** whatever was left on the day before.
 - **Steady frame rate: While painting** counts the Sculpt page too.

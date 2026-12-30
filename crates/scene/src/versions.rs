@@ -481,11 +481,12 @@ pub fn fit_name(wanted: &str) -> String {
 }
 
 /// Lets go of the oldest versions made by themselves until those left are
-/// at most [`MAX_AUTOMATIC`] and take at most `room` bytes together, as far
+/// at most `most` (never more than [`MAX_AUTOMATIC`]) and take at most `room` bytes together, as far
 /// as is known (one not packed yet is counted once it is). The newest of
 /// them stays whatever it takes, and those kept by hand always. `list` goes
 /// from the oldest to the newest.
-pub fn make_room(list: &mut Vec<UvVersion>, room: usize) {
+pub fn make_room(list: &mut Vec<UvVersion>, room: usize, most: usize) {
+    let most = most.clamp(1, MAX_AUTOMATIC);
     let mut kept = 0;
     let mut taken = 0;
     let mut full = false;
@@ -498,7 +499,7 @@ pub fn make_room(list: &mut Vec<UvVersion>, room: usize) {
                 return true;
             }
             taken += own_bytes(v, &mut seen);
-            full |= kept > 0 && (kept == MAX_AUTOMATIC || taken > room);
+            full |= kept > 0 && (kept == most || taken > room);
             kept += usize::from(!full);
             !full
         })

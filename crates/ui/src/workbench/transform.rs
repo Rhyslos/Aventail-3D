@@ -450,7 +450,7 @@ impl Workbench {
         let snapping = self.viewport.options().snap.on;
         if ui
             .add(egui::Button::selectable(snapping, tr("Snapping")))
-            .on_hover_text(tr("Snap moves to points, edges, polygons and the grid. Settings → Viewport has the details."))
+            .on_hover_text(tr("Snap moves to points, edges, polygons and the grid. Settings → Selecting and snapping has the details."))
             .clicked()
         {
             self.toggle_snapping();

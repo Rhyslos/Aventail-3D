@@ -58,7 +58,7 @@ None of its own. Every shown shape is checked; an [instance](copies-and-instance
 
 | Setting | What it changes here |
 |---|---|
-| **UV → Settings → Packing → Space between pieces** | The gap pieces need (8 px as standard). |
+| **UV → Settings → Packing → Space between pieces** | The gap Pack leaves (16 px as standard). Pieces closer than that are listed; with the standard, only those closer than 8 px, so a project packed with an earlier version isn't. |
 | **UV → Settings → Packing → A texture per material / per object** | Which pieces share a texture, and so are checked together. |
 | **UV → Settings → Packing → Stack identical pieces** | Whether stacked identical pieces are on purpose (no Fix) or not. |
 | **UV → Texture** | The texture size the gap is measured in. |

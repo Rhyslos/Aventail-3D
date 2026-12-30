@@ -10,5 +10,5 @@
 mod setting;
 mod settings;
 
-pub use setting::{Setting, Value};
+pub use setting::{Setting, Unit, Value};
 pub use settings::Settings;

@@ -107,6 +107,7 @@ impl Workbench {
                 action: SearchAction::List(list),
             });
         }
+        setting_entries(&mut out);
         out
     }
 
@@ -283,6 +284,7 @@ impl Workbench {
                 self.set_select_tool(tool);
             }
             SearchAction::About => self.about_open = true,
+            SearchAction::Setting(id) => self.settings.open_at(id),
             SearchAction::Layout(layout) => self.switch_layout(layout),
             SearchAction::Paint(entry) => self.run_paint_entry(entry, ctx),
             SearchAction::Script(index) => {
@@ -312,7 +314,7 @@ impl Workbench {
             MenuAction::Export => self.exporting.open = true,
             MenuAction::CheckForBaking => self.baking.open = true,
             MenuAction::LookWrong => self.look_wrong.open = true,
-            MenuAction::Settings => self.settings.open = true,
+            MenuAction::Settings => self.settings.open(),
             MenuAction::Keys => self.shortcuts.open = true,
             MenuAction::Manual => self.open_manual(ctx),
             MenuAction::Glossary => self.open_glossary(ctx),
@@ -653,6 +655,34 @@ impl Workbench {
     #[cfg(test)]
     pub(crate) fn is_search_open(&self) -> bool {
         self.search.open
+    }
+}
+
+/// Every setting, to go to in the Settings window (decision 0364): after
+/// the commands, so a switch found under the same name comes first.
+fn setting_entries(out: &mut Vec<SearchEntry>) {
+    use crate::settings::{pages, this_project};
+    let project = this_project::PAGE.sections.iter();
+    let project = project.flat_map(|s| s.rows.iter().map(move |r| (&this_project::PAGE, s, *r)));
+    for (page, section, row) in pages::rows().chain(project) {
+        let says = if row.says().is_empty() {
+            row.tip()
+        } else {
+            row.says()
+        };
+        out.push(SearchEntry {
+            name: tr(row.name()).to_string(),
+            place: format!(
+                "{} → {}",
+                tr(crate::settings::window::SETTINGS_TITLE),
+                tr(page.name)
+            ),
+            help: tr(says).to_string(),
+            words: format!("{} {}", tr(section.name), tr(row.words())),
+            keys: None,
+            not_now: None,
+            action: SearchAction::Setting(row.id()),
+        });
     }
 }
 

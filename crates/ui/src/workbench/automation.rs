@@ -313,7 +313,7 @@ impl UvSettingsView<'_> {
             )
             .on_hover_text(tr(
                 "The gap between pieces, in texture pixels (half of it to the square's edges). \
-                 Keeps colours from bleeding between pieces when the texture is shrunk; 8 px \
+                 Keeps colours from bleeding between pieces when the texture is shrunk; 16 px \
                  suits a 2048 texture.",
             ));
         });

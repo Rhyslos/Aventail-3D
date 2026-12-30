@@ -15,6 +15,7 @@ use crate::attributes::PaintOn;
 use crate::background::Task;
 use crate::components::ViewPointer;
 use crate::drawing::SceneDrawing;
+use crate::settings::pages::painting::DECAL_SIZE;
 use crate::shape_handles::Sketch;
 use crate::text::tr;
 use crate::viewport::BrushEvent;
@@ -32,10 +33,8 @@ const PATIENCE: Duration = Duration::from_millis(12);
 /// what goes on, with all that its material makes from the shape.
 const SOON: Duration = Duration::from_millis(150);
 
-/// How much of the view a new decal is wide or high.
-const FILLS: f32 = 0.3;
-
-/// And how much of its object, at most.
+/// How much of its object a new decal covers, at most (how much of the view is
+/// a setting).
 const FITS: f32 = 0.6;
 
 /// The chosen decal, and what is known of its box.
@@ -573,7 +572,7 @@ impl Workbench {
     pub(super) fn lay_new_decal(&mut self, name: &str, picture: &Picture) {
         let view = self.viewport.view_size().unwrap_or(Vec2::splat(600.0));
         let (width, height) = picture.size();
-        let fits = view.min_element() * FILLS / width.max(height) as f32;
+        let fits = view.min_element() * self.setting(&DECAL_SIZE) / width.max(height) as f32;
         self.lay_decal(name, picture, (Vec2::ZERO, fits, 0.0), true);
     }
 

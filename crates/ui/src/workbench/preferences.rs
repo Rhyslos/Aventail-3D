@@ -1,9 +1,9 @@
 //! The Settings window and the preferences the app keeps between
 //! sessions: undo memory, units, the accent colour and the view options.
 
-use super::Workbench;
-use crate::settings::Values;
+use super::{Workbench, WorkbenchAction};
 use crate::settings::pages::interface::SIZE;
+use crate::settings::{Around, Ask, this_project};
 use crate::theme::Accent;
 use crate::undo_memory::UndoMemory;
 use crate::units::Units;
@@ -54,7 +54,36 @@ impl Workbench {
 
     /// Opens the Settings window.
     pub fn open_settings(&mut self) {
-        self.settings.open = true;
+        self.settings.open();
+    }
+
+    /// The Settings window's state.
+    #[cfg(test)]
+    pub(crate) fn settings_state(&self) -> &crate::settings::SettingsWindow {
+        &self.settings
+    }
+
+    #[cfg(test)]
+    pub(crate) fn settings_state_mut(&mut self) -> &mut crate::settings::SettingsWindow {
+        &mut self.settings
+    }
+
+    /// How strongly the picture over the views shows.
+    #[cfg(test)]
+    pub(crate) fn picture_strength(&self) -> f32 {
+        self.attributes.projection.shown
+    }
+
+    /// The mode, by name.
+    #[cfg(test)]
+    pub(crate) fn mode_name(&self) -> &'static str {
+        self.mode.name()
+    }
+
+    /// Whether the Keys window is open.
+    #[cfg(test)]
+    pub(crate) fn are_keys_open(&self) -> bool {
+        self.shortcuts.open
     }
 
     /// How much memory the undo history may use.
@@ -134,70 +163,80 @@ impl Workbench {
         });
     }
 
-    /// Draws the Settings window, if open, and applies what changed.
+    /// Draws the Settings window, if open, puts what it changed everywhere,
+    /// and does what it asks for.
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
-        let mut undo_memory = self.undo_memory;
-        let history = (
-            self.document.history_memory(),
-            self.document.undo_steps() + self.document.redo_steps(),
-        );
-        let size_shown = self.setting(&SIZE);
-        let mut interface_size = size_shown;
-        let options = self.viewport.options_mut();
-        let mut values = Values {
-            accent: &mut self.accent,
-            interface_size: &mut interface_size,
-            units: &mut self.units,
-            new_units: &mut self.new_units,
-            navigation: &mut options.navigation,
-            grid: &mut options.grid_detail,
-            select_visible_only: &mut options.select_visible_only,
-            layout_switch: &mut options.layout_switch,
-            tab_placement: &mut options.tab_placement,
-            open_in_new_tab: &mut options.open_in_new_tab,
-            tab_sleep: &mut options.tab_sleep,
-            paint_tools_left: &mut options.paint_tools_left,
-            leave_element_modes_when_empty: &mut options.leave_element_modes_when_empty,
-            select_keys: &mut options.select_keys,
-            snap: &mut options.snap,
-            undo_memory: &mut undo_memory,
-            history,
-            autosave: &mut self.autosaver.settings,
-            autosave_folder: self.autosave_folder.as_deref(),
-            tool_menu: &mut self.tool_menu.settings,
-            dissolve_without_warning: &mut options.dissolve_without_warning,
-            high_contrast: &mut options.high_contrast,
-            check_for_updates: &mut options.check_for_updates,
-            update_status: self.updating.status.as_deref(),
-            skipped_update: &mut options.skipped_update,
-            steady_frames: &mut options.steady_frames,
-            smoothing: &mut options.smoothing,
-            scripts: &mut self.scripts.settings,
-            look: crate::settings::LookValues {
-                choice: &mut options.look,
-                custom: &mut options.custom_look,
-            },
-            display: crate::settings::DisplayValues {
-                hide_cavity: &mut options.hide_cavity,
-                soft_corners: &mut options.soft_corners,
-                hide_hard_edges: &mut options.hide_hard_edges,
-                show_seams: &mut options.show_seams,
-                show_normals: &mut options.show_normals,
-                show_collision: &mut options.show_collision,
-                show_triangles: &mut options.show_triangles,
-                flat_from_dice: &mut options.flat_from_dice,
-            },
+        let before = self.kept_settings();
+        let mut settings = before.clone();
+        let project_before = this_project::of(self.document.scene());
+        let mut project = project_before.clone();
+        let backups = self.autosave_folder.clone();
+        let update = self.updating.status.clone();
+        let around = Around {
+            history: (
+                self.document.history_memory(),
+                self.document.undo_steps() + self.document.redo_steps(),
+            ),
+            backups: backups.as_deref(),
+            update: update.as_deref(),
         };
-        let asked = self.settings.show(ctx, &mut values);
-        if undo_memory != self.undo_memory {
-            self.set_undo_memory(undo_memory);
-        }
-        if interface_size != size_shown {
-            self.change_setting(&SIZE, interface_size);
-        }
-        self.restore_settings(asked);
-        if self.setting(&SIZE) != size_shown {
+        let asks = self
+            .settings
+            .show(ctx, &mut settings, &mut project, &around);
+        if settings != before {
+            self.use_settings(settings);
             ctx.request_repaint();
+        }
+        if project != project_before {
+            self.change_project_settings(&project_before, &project);
+        }
+        // (What is dragged is one step in the project's history.)
+        if !ctx.input(|i| i.pointer.any_down()) && !ctx.text_edit_focused() {
+            self.settings_step = None;
+        }
+        for ask in asks {
+            self.do_for_settings(ctx, ask);
+        }
+    }
+
+    /// Makes what the project keeps as it was changed in the Settings
+    /// window: a step to undo for each change.
+    fn change_project_settings(&mut self, before: &config::Settings, after: &config::Settings) {
+        let key = match self.settings_step {
+            Some(key) => key,
+            None => {
+                let key = self.new_step_key();
+                self.settings_step = Some(key);
+                key
+            }
+        };
+        for command in this_project::commands(before, after) {
+            if let Command::SetUnits(units) = command {
+                // `keep_units` makes the step at the end of the frame, as
+                // for the Attributes panel's own switch.
+                self.units = units.into();
+                continue;
+            }
+            if let Err(why) = self.document.execute_merging(command, key) {
+                self.note = Some(crate::trf!("Couldn't change that: {}.", why));
+            }
+        }
+    }
+
+    /// Does what the Settings window asks the app for.
+    fn do_for_settings(&mut self, ctx: &egui::Context, ask: Ask) {
+        match ask {
+            Ask::Folder(path) => self.queued.push(WorkbenchAction::OpenOutside { path }),
+            Ask::SettingsFolder => self.queued.push(WorkbenchAction::OpenSettingsFolder),
+            Ask::KeepCopy => self.queued.push(WorkbenchAction::KeepSettingsCopy),
+            Ask::ResetLayout => self.reset_layout(),
+            Ask::Keys(looked_for) => {
+                self.shortcuts.open = true;
+                self.shortcuts.filter = looked_for;
+            }
+            Ask::ScriptManager => self.scripts.manager.open = true,
+            Ask::Export => self.exporting.open = true,
+            Ask::Manual => self.open_manual(ctx),
         }
     }
 }

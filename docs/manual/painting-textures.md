@@ -325,7 +325,7 @@ These brushes change what's already painted instead of laying on a colour. They'
 **Projection** (`3`) paints a picture onto the model, the way Substance Painter's projection tool does: handy for photo details or a painted reference. To paint your own colours through a picture, use it as a [stencil](#stencils). To put a label or a crest somewhere and still move it later, lay a [decal](#decals-stickers-you-can-still-move).
 
 1. Press `3`. At the top of the **Paint** tab, **Picture…** chooses an image (PNG, JPEG, TGA or BMP).
-2. The picture appears over the views, see-through (**Shown** sets how much), with handles round it. Drag the picture to move it, a corner to size it, and the round knob above it to turn it. Nothing is painted meanwhile. Press **Enter** when it lies right. **Move, turn, size** in the Paint tab brings the handles back. **Scale**, **Move** and **Turn** do the same with numbers, and **Centre** puts it back in the middle.
+2. The picture appears over the views, see-through (**Shown** sets how much, and is remembered), with handles round it. Drag the picture to move it, a corner to size it, and the round knob above it to turn it. Nothing is painted meanwhile. Press **Enter** when it lies right. **Move, turn, size** in the Paint tab brings the handles back. **Scale**, **Move** and **Turn** do the same with numbers, and **Centre** puts it back in the middle.
 3. Paint: wherever you paint, the picture's colours go onto the surface under them. In the UV Editor the picture is stretched over the texture square. It stays smooth when you enlarge it, and clean when you shrink it; for sharp detail use a picture with more pixels.
 
 **Clone** (`6`) copies paint from one place to another: repair a seam, repeat a detail.
@@ -378,6 +378,7 @@ A [decal](concepts.md#decal) is a picture laid on the model like a sticker: a la
 
 - Everything a layer has works: opacity, blend mode, masks, clipping, and **Duplicate** for a second one. To change its colours, add a [Colour change](#changing-colours-at-the-end) clipped to it.
 - **Already have a picture over the view?** **Lay as a decal** in the shelf's **Stencils** tab lays it on the model just where it lies.
+- **Do your decals come out too big or too small?** **Edit → Settings… → Painting → Size of a new decal**.
 - When you change the shape, the decal is made again on it. If the surface moved away, it lies on the nearest place.
 - Stretch the object, and its decals stretch with it, as paint does.
 
@@ -1033,7 +1034,7 @@ A few things still take a moment on very big textures:
 - **The first time a texture set is shown**, and when you change a whole layer (drag its **opacity**, change its blend mode, hide it) or the material's own colour, every part of the texture has to be mixed again: a second or two for 4K with 20 layers. You don't wait for it: the app shows a smaller, slightly softer copy at once, and swaps in the exact picture as soon as you stop. Your paint itself is never made smaller.
 - **A brush as big as the whole object** on a 4K texture reaches millions of pixels at once, so the first dab of such a stroke can take a fraction of a second, and its paint can show in two or three steps, one right after the other. Smaller brushes start at once.
 
-**Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Settings… → Undo**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
+**Undo** keeps only the parts of the texture each stroke changed, so many strokes fit in the undo history. It shares the history's memory with everything else (**Edit → Settings… → Speed and memory → Undo memory**, 2 GB to start with); when that fills up, the oldest steps are forgotten first.
 
 ### Paint nothing uses
 

@@ -38,6 +38,10 @@ pub const FIELD_BORDER: Color32 = Color32::from_rgb(0x16, 0x16, 0x16);
 pub const BORDER: Color32 = Color32::from_rgb(0x16, 0x16, 0x16);
 /// A hovered or pressed button.
 pub const HOVER: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
+/// The outline of what a window's grey or a field's dark alone doesn't set
+/// apart: an empty box to tick, the choice taken. At least 3 to 1 against
+/// both (decision 0364).
+pub const OUTLINE: Color32 = Color32::from_rgb(0x78, 0x78, 0x78);
 /// The tab in front, in a tab strip: the same as the panel below it, so
 /// the two read as one sheet.
 pub const ACTIVE_TAB: Color32 = PANEL;
@@ -100,6 +104,16 @@ pub struct AccentColors {
     /// light shade lifted a little towards white, so it stays readable on
     /// the soft tint behind it.
     pub text: Color32,
+}
+
+/// `fill`, or as much darker as white words on it need to be read (4.5 to
+/// 1).
+pub fn behind_white(fill: Color32) -> Color32 {
+    let darker = (0..20).map(|i| fill.lerp_to_gamma(Color32::BLACK, i as f32 / 40.0));
+    let mut darker = darker.map(|c| Color32::from_rgb(c.r(), c.g(), c.b()));
+    darker
+        .find(|c| contrast(*c, Color32::WHITE) >= 4.5)
+        .unwrap_or(fill)
 }
 
 impl Accent {

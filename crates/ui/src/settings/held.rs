@@ -22,7 +22,7 @@ use std::sync::LazyLock;
 /// The settings where the app reads them: everything that is one for the
 /// whole app and not a list of things a person made. The tabs hand it to
 /// each other whole.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct InUse {
     /// What the view shows, and most of the Settings window.
     pub view: ViewOptions,
@@ -42,6 +42,26 @@ pub struct InUse {
     pub export: ExportSettings,
     /// What is set up for scripts.
     pub scripts: ScriptSettings,
+    /// How strongly the picture over the views shows while painting, 0 to
+    /// 1 (decision 0353).
+    pub picture_shown: f32,
+}
+
+impl Default for InUse {
+    fn default() -> Self {
+        Self {
+            view: ViewOptions::default(),
+            accent: Accent::default(),
+            new_units: Units::default(),
+            undo_memory: UndoMemory::default(),
+            autosave: AutosaveSettings::default(),
+            tool_menu: ToolMenuSettings::default(),
+            uv: UvSettings::default(),
+            export: ExportSettings::default(),
+            scripts: ScriptSettings::default(),
+            picture_shown: pages::painting::PICTURE_SHOWN.standard,
+        }
+    }
 }
 
 impl InUse {
@@ -62,9 +82,14 @@ pub(crate) trait Held: Sync {
     fn id(&self) -> &'static str;
     /// Its name, in English.
     fn name(&self) -> &'static str;
-    /// Whether it is a setting in the Settings window, rather than
-    /// remembered from elsewhere: Restore standard puts those back.
+    /// Whether putting everything back to standard puts it back: a setting
+    /// in the Settings window, not what is remembered from elsewhere or
+    /// what the person made.
     fn in_window(&self) -> bool;
+    /// Whether it is something the person made, with a row in the window.
+    fn is_made(&self) -> bool {
+        false
+    }
     /// Whether its value in `settings` can't be read.
     fn is_unreadable(&self, settings: &Settings) -> bool;
     /// Fills its place in the structs, if it has one, from `settings`.
@@ -76,17 +101,21 @@ pub(crate) trait Held: Sync {
 }
 
 /// A setting read from the settings themselves: every new one.
-pub(super) struct Own<T: 'static>(pub(super) &'static Setting<T>);
+pub(crate) struct Own<T: 'static>(pub(crate) &'static Setting<T>);
+
+/// A value kept in the settings themselves that isn't one to set, such as
+/// where a window was left.
+pub(crate) struct Quiet<T: 'static>(pub(crate) &'static Setting<T>);
 
 /// A value that has a place in the structs.
-pub(super) struct At<T: 'static> {
-    pub(super) what: What<T>,
-    pub(super) get: fn(&InUse) -> T,
-    pub(super) set: fn(&mut InUse, T),
+pub(crate) struct At<T: 'static> {
+    pub(crate) what: What<T>,
+    pub(crate) get: fn(&InUse) -> T,
+    pub(crate) set: fn(&mut InUse, T),
 }
 
 /// What a value with a place is.
-pub(super) enum What<T: 'static> {
+pub(crate) enum What<T: 'static> {
     /// A setting in the Settings window.
     Described(&'static Setting<T>),
     /// Changed and remembered elsewhere in the app, with this id and name.
@@ -96,17 +125,24 @@ pub(super) enum What<T: 'static> {
 
 /// `own!(SIZE)`: see [`Own`].
 macro_rules! own {
-    ($setting:ident) => {
+    ($setting:path) => {
         &$crate::settings::held::Own(&$setting)
+    };
+}
+
+/// `quiet!(PLACE)`: see [`Quiet`].
+macro_rules! quiet {
+    ($setting:path) => {
+        &$crate::settings::held::Quiet(&$setting)
     };
 }
 
 /// `at!(ACCENT, accent)`: a setting, and its place in [`InUse`].
 macro_rules! at {
-    ($setting:ident, $($field:ident).+) => {
+    ($setting:path, $($field:ident).+) => {
         &$crate::settings::held::At {
             what: $crate::settings::held::What::Described(&$setting),
-            get: |all| all.$($field).+,
+            get: |all| Clone::clone(&all.$($field).+),
             set: |all, value| all.$($field).+ = value,
         }
     };
@@ -115,7 +151,7 @@ macro_rules! at {
 /// `flipped!(CAVITY, view.hide_cavity)`: a switch whose place says the
 /// opposite.
 macro_rules! flipped {
-    ($setting:ident, $($field:ident).+) => {
+    ($setting:path, $($field:ident).+) => {
         &$crate::settings::held::At {
             what: $crate::settings::held::What::Described(&$setting),
             get: |all| !all.$($field).+,
@@ -144,7 +180,10 @@ impl<T: Value + Sync> Held for Own<T> {
         self.0.name
     }
     fn in_window(&self) -> bool {
-        true
+        !self.0.made
+    }
+    fn is_made(&self) -> bool {
+        self.0.made
     }
     fn is_unreadable(&self, settings: &Settings) -> bool {
         settings.is_unreadable(self.0)
@@ -153,8 +192,31 @@ impl<T: Value + Sync> Held for Own<T> {
     fn take(&self, _: &mut Settings, _: &InUse) {}
 }
 
+impl<T: Value + Sync> Held for Quiet<T> {
+    fn id(&self) -> &'static str {
+        self.0.id
+    }
+    fn name(&self) -> &'static str {
+        self.0.name
+    }
+    fn in_window(&self) -> bool {
+        false
+    }
+    fn is_unreadable(&self, settings: &Settings) -> bool {
+        settings.is_unreadable(self.0)
+    }
+    fn put(&self, _: &Settings, _: &mut InUse) {}
+    fn take(&self, _: &mut Settings, _: &InUse) {}
+}
+
+impl<T: Value> Own<T> {
+    pub(super) fn setting(&self) -> Setting<T> {
+        self.0.clone()
+    }
+}
+
 impl<T: Value> At<T> {
-    fn setting(&self) -> Setting<T> {
+    pub(super) fn setting(&self) -> Setting<T> {
         match self.what {
             What::Described(setting) => setting.clone(),
             What::Remembered(id, name) => Setting::new(id, name, (self.get)(&STANDARD)),
@@ -176,7 +238,10 @@ impl<T: Value + Sync> Held for At<T> {
         }
     }
     fn in_window(&self) -> bool {
-        matches!(self.what, What::Described(_))
+        matches!(self.what, What::Described(setting) if !setting.made)
+    }
+    fn is_made(&self) -> bool {
+        matches!(self.what, What::Described(setting) if setting.made)
     }
     fn is_unreadable(&self, settings: &Settings) -> bool {
         settings.is_unreadable(&self.setting())
@@ -192,9 +257,15 @@ impl<T: Value + Sync> Held for At<T> {
     }
 }
 
-/// Every value the app keeps, page by page.
+/// Every value the app keeps, page by page: the rows of the Settings
+/// window, then what is only remembered.
 pub(crate) fn all() -> impl Iterator<Item = &'static dyn Held> {
-    pages::ALL.iter().flat_map(|page| page.iter().copied())
+    let rows = pages::rows().map(|(_, _, row)| row as &'static dyn Held);
+    rows.chain(
+        pages::REMEMBERED
+            .iter()
+            .flat_map(|list| list.iter().copied()),
+    )
 }
 
 /// Fills `places` from `settings`. What has no setting stays as it is.
@@ -211,21 +282,16 @@ pub(crate) fn take(settings: &mut Settings, places: &InUse) {
     }
 }
 
-/// `now` with every setting in the Settings window as it is in `other`
-/// (standard, for the settings of a new app): what is remembered from
-/// elsewhere stays.
-pub(crate) fn window_settings_from(other: &Settings, mut now: Settings) -> Settings {
-    for held in all().filter(|h| h.in_window()) {
-        now.take(held.id(), other);
-    }
-    now
-}
-
 /// The settings that `places` hold, read from the file of an app before
 /// each setting was on its own (decision 0363).
 pub fn settings_in(mut places: InUse) -> Settings {
     let mut settings = Settings::default();
     places.view = places.view.migrated();
+    // Everything was written then, chosen or not: the standard of the time
+    // is no choice.
+    if places.uv.padding == crate::workbench::PADDING_BEFORE {
+        places.uv.padding = crate::workbench::STANDARD_PADDING;
+    }
     if let Some(size) = places.view.legacy_interface_size {
         settings.set(&pages::interface::SIZE, crate::interface_size::within(size));
     }

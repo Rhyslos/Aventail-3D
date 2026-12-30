@@ -39,6 +39,7 @@ mod paint_bar;
 mod paint_layers;
 mod paint_tools;
 pub mod pen;
+mod placed_window;
 mod shelf_cards;
 pub use pen::PenState;
 mod paint_view;

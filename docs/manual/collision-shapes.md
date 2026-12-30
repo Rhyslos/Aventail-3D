@@ -25,7 +25,7 @@ Wrapped fills in every dent: wrap an arch and the opening is closed, so the play
 3. For **Wrapped in parts**, two more rows appear under Collision: **Max parts** and **Detail**. Change them and watch the outline follow. Splitting takes a moment on a detailed shape; it's worked out in the background, and the old outline stays until the new one is ready.
 4. Export for **Godot** ([Export](export-and-import.md) with *Made for: Godot*, a Godot [game project folder](export-and-import.md#export-into-a-game-project), or [Export kit](kit-export.md)). Godot makes the collision shapes when it imports the file.
 
-To see every object's collision shapes at once, not only the selected ones', switch on **Display → Show collision** in the viewport's menu line (also in **Edit → Settings… → Viewport**, under *Viewport display*, or press **Space** and type *show collision*).
+To see every object's collision shapes at once, not only the selected ones', switch on **Display → Show collision** in the viewport's menu line (also in **Edit → Settings… → Viewport**, under *Shown over shapes*, or press **Space** and type *show collision*).
 
 ### How the parts are made
 

@@ -5,6 +5,7 @@
 
 use super::{FOUR_VIEWS_KEY, VIEW_KEYS, View, ViewOptions, ViewportPanel, cursor_for};
 use crate::icons::{self, Icon};
+use crate::settings::pages::Page;
 use crate::text::tr;
 use crate::theme;
 use egui::{
@@ -155,7 +156,7 @@ pub(super) fn menus(ui: &mut Ui, panel: &mut ViewportPanel) {
         ui.separator();
         ui.checkbox(&mut panel.options.flat_from_dice, tr(FLAT_FROM_DICE_ENTRY))
             .on_hover_text(tr(FLAT_FROM_DICE_HELP));
-        settings_entry(ui, panel);
+        settings_entry(ui, panel, Page::Viewport);
     });
     crate::dialog::menu(ui, tr("Options"), |ui| option_entries(ui, panel));
     crate::dialog::menu(ui, tr("Panel"), |ui| {
@@ -199,7 +200,7 @@ pub(crate) fn option_entries(ui: &mut Ui, panel: &mut ViewportPanel) {
         &mut navigation.alt_everywhere,
         tr("Alt + mouse works in every scheme"),
     );
-    settings_entry(ui, panel);
+    settings_entry(ui, panel, Page::Mouse);
 }
 
 /// Display → Surface: what the shapes show.
@@ -320,11 +321,10 @@ pub(super) fn entries_after_cavity(ui: &mut Ui, options: &mut ViewOptions) {
 }
 
 /// The entry at the foot of the Display and Options menus that opens the
-/// Settings window, where every one of these settings also lives
-/// (decision 0126).
+/// Settings window on the page about them (decision 0364).
 pub(crate) const SETTINGS_ENTRY: &str = crate::text!("All settings…");
 
-fn settings_entry(ui: &mut Ui, panel: &mut ViewportPanel) {
+fn settings_entry(ui: &mut Ui, panel: &mut ViewportPanel, page: Page) {
     ui.separator();
     let keys = ui
         .ctx()
@@ -336,7 +336,7 @@ fn settings_entry(ui: &mut Ui, panel: &mut ViewportPanel) {
         ))
         .clicked()
     {
-        panel.open_settings = true;
+        panel.open_settings = Some(page);
         ui.close();
     }
 }
@@ -370,7 +370,7 @@ pub(crate) const SOFT_CORNERS_EXPLANATION: &str = crate::text!(
 pub(crate) const FLAT_FROM_DICE_ENTRY: &str =
     crate::text!("Switch to orthographic when clicking the dice");
 /// What it does.
-const FLAT_FROM_DICE_HELP: &str = crate::text!(
+pub(crate) const FLAT_FROM_DICE_HELP: &str = crate::text!(
     "Clicking the view dice in the bottom-left corner (or snapping to it with Ctrl while \
      orbiting) also makes the view flat, with no perspective, so lines line up. Orbit away \
      and it goes back to perspective."

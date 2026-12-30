@@ -44,7 +44,7 @@ For laying pieces flat automatically, see [Unwrap, Relax and Straighten](unwrapp
 
 ## Settings
 
-The gizmo uses the viewport's snapping settings (the magnet button on the palette, **Tools → Snapping**, and **Edit → Settings… → Viewport → Snapping**):
+The gizmo uses the viewport's snapping settings (the magnet button on the palette, **Tools → Snapping**, and **Edit → Settings… → Selecting and snapping**):
 
 | Setting | What it does in the UV Editor |
 |---|---|

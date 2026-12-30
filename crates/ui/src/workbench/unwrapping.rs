@@ -307,7 +307,7 @@ impl Default for UvSettings {
         Self {
             live_unwrap: true,
             straighten_strips: true,
-            padding: 8,
+            padding: STANDARD_PADDING,
             rotate: true,
             stack: false,
             grain: false,
@@ -345,6 +345,31 @@ impl Default for UvSettings {
 
 /// The UV menu's name for laying strips on a trim row (decision 0106).
 pub(crate) const PUT_ON_TRIM_LABEL: &str = crate::text!("Put on trim row");
+
+/// The space between pieces as the app comes, in pixels: as much as the
+/// export paints beyond them (the project lead, 30 December 2026).
+pub(crate) const STANDARD_PADDING: u32 = 16;
+/// What it was before, and still is for the standard where 16 would leave
+/// too little room.
+pub(crate) const PADDING_BEFORE: u32 = 8;
+
+/// The space between `pieces` pieces packed on a texture of `size` pixels
+/// (`tiles` of them across), for a setting of `padding`. What a person chose
+/// is what they get. The standard is halved where many pieces share a small
+/// texture: with less room for each than three times the gap, most of the
+/// texture would be gaps.
+pub(super) fn gap_for(padding: u32, pieces: usize, size: u32, tiles: u32) -> u32 {
+    if padding != STANDARD_PADDING {
+        return padding;
+    }
+    let each = 3 * u64::from(padding);
+    let room = u64::from(size) * u64::from(size) * u64::from(tiles.max(1));
+    if pieces as u64 * each * each > room {
+        PADDING_BEFORE
+    } else {
+        padding
+    }
+}
 
 /// The most padding packing takes, in pixels.
 pub(crate) const MAX_PADDING: u32 = 256;
@@ -720,16 +745,20 @@ impl Workbench {
         let settings = self.uv_settings;
         let texture = self.document.scene().texture();
         let padding_px = settings.padding.min(MAX_PADDING);
-        let options = uv::pack::PackOptions {
-            padding: padding_px as f32 / texture.size as f32,
+        let texture_size = texture.size;
+        let tiles = settings.udim_tiles.clamp(1, uv::pack::MAX_TILES);
+        let options = |gap: u32| uv::pack::PackOptions {
+            padding: gap as f32 / texture.size as f32,
             rotate: settings.rotate,
             stack: settings.stack,
-            cells: settings.pack_quality.cells(texture.size, padding_px),
+            cells: settings.pack_quality.cells(texture.size, gap),
             region: settings
                 .pack_region
                 .map(|[x0, y0, x1, y1]| (glam::Vec2::new(x0, y0), glam::Vec2::new(x1, y1))),
-            tiles: settings.udim_tiles.clamp(1, uv::pack::MAX_TILES),
+            tiles,
         };
+        // The least gap any of the textures got, to say.
+        let mut least_gap = padding_px;
         // Locked pieces stay, and keep their space (decision 0240), by
         // texture.
         let mut filled: std::collections::BTreeMap<TextureGroup, Vec<uv::pack::Piece>> =
@@ -843,7 +872,9 @@ impl Workbench {
                 .collect();
             let asks: Vec<uv::pack::PieceAsks> = units.iter().map(|(_, a)| *a).collect();
             let kept = filled.get(&texture).map(Vec::as_slice).unwrap_or(&[]);
-            let Some(moves) = uv::pack::pack_with(&pieces, &asks, kept, &options) else {
+            let gap = gap_for(padding_px, pieces.len(), texture_size, tiles);
+            least_gap = least_gap.min(gap);
+            let Some(moves) = uv::pack::pack_with(&pieces, &asks, kept, &options(gap)) else {
                 continue;
             };
             for ((parts, _), t) in units.into_iter().zip(moves) {
@@ -894,7 +925,7 @@ impl Workbench {
             };
             // A region with no size (both ends level) packs into the whole
             // square; say so. One typed backwards is simply put in order.
-            let level = options
+            let level = options(padding_px)
                 .region
                 .is_some_and(|(a, b)| (b - a).abs().min_element() <= 1e-6);
             let whole = if level {
@@ -907,7 +938,7 @@ impl Workbench {
             self.note = Some(crate::trf!(
                 "{}, {} px apart. Ctrl + Z takes it back.{}{}",
                 label,
-                padding_px,
+                least_gap,
                 kept,
                 whole
             ));

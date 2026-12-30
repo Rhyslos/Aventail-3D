@@ -40,7 +40,7 @@ All remembered, and kept in [recipes](auto-unwrap.md#recipes-the-same-unwrap-for
 
 | Action | Shortcut |
 |---|---|
-| Player view settings | UV menu → Settings → **Player view** |
+| Player view settings | **UV → Settings → Player view** |
 | Texels per screen pixel | UV Editor → View → **Texels per screen pixel** |
 
 No keys; ask if you'd like one.
