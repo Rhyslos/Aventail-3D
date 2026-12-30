@@ -4,7 +4,7 @@
 //! spacing).
 
 use super::{FOUR_VIEWS_KEY, VIEW_KEYS, View, ViewOptions, ViewportPanel, cursor_for};
-use crate::focus::When;
+use crate::focus::{self, When};
 use crate::icons::{self, Icon};
 use crate::marks::{self, Marks};
 use crate::settings::pages::Page;
@@ -70,7 +70,7 @@ pub(super) fn header(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) {
     // The buttons that only repeat what dragging in the view does go
     // first when the panel is too narrow for all of them.
     let fits = ((whole - width) / NAVIGATION_BUTTON).floor() as usize;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    let buttons = |ui: &mut Ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let four = panel.four_views();
         let (label, explanation) = if four {
@@ -106,6 +106,9 @@ pub(super) fn header(ui: &mut Ui, rect: Rect, panel: &mut ViewportPanel) {
             }
             response.on_hover_text(label);
         }
+    };
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        focus::one_stop(ui, "view buttons", buttons);
     });
 }
 

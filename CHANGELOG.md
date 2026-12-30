@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **The keyboard in the main window** ([decision 0371](docs/decisions/0371-the-keyboard-kept.md)), from the accessibility review:
+  - **You see where it is.** Every button, row, tab and card has the frame that windows have, once you use a key, and panels, lists and shelves scroll to it. With a mouse nothing looks different.
+  - **It isn't lost any more:** after Enter in a number it stays there, after renaming it is on the object, after a menu or a window it is back where it was, and when a button greys out it is on the one beside it. If you clicked the number with the mouse, the tools' keys work again at once, as before.
+  - **`Esc` on a button, or in a field, no longer deselects your object.**
+  - **Far fewer presses of `Tab`:** a row of tools, a panel's menus or tabs, a shelf and a list are one stop each, and the arrows, `Home` and `End` move inside. The empty app takes 15 presses instead of 73, the Paint page 44 instead of 126, and the window with eight levels in the Levels panel 28 instead of 422.
+  - **The view dice** opens its 26 sides as a list when it is pressed with a key or by a screen reader. It did nothing.
 - **Everything can be reached at every interface size** ([decision 0370](docs/decisions/0370-bars-that-fit.md)), from the accessibility review. At 200% on a laptop many buttons were cut off or lay under others; now, from 75 to 200% and in every window:
   - **Buttons that have no room are behind a » at the bar's end,** as a list with their pictures and names: the tools along the top, the modes on the left, the painting and sculpting tools, menus and panel tabs. Those used least go first.
   - **In a small window the panels share one place beside the view,** with tabs, so that the view and the panel in front are both large enough. In a very small one the view is a tab too. Your own arrangement is kept, and is back in a larger window.

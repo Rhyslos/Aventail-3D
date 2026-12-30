@@ -7,7 +7,7 @@
 //! falloff, stroke and alpha, and Remesh for sculpting's voxel size
 //! (decision 0312).
 
-use crate::focus::WithKeys;
+use crate::focus::{InSight, WithKeys};
 use crate::icons::Icon;
 use crate::paint_bar::{icon_switch, switch_named};
 use crate::sculpt_tab::{SculptSettings, brush_key_text};
@@ -104,7 +104,7 @@ fn brush_list(ui: &mut Ui, settings: &mut SculptSettings) {
             ui.set_width(LIST_WIDTH - 12.0);
             egui::ScrollArea::vertical()
                 .max_height(360.0)
-                .show(ui, |ui| {
+                .show_in_sight(ui, |ui| {
                     for kind in BrushKind::ALL {
                         let on = settings.brush == kind;
                         let row = ui

@@ -16,6 +16,12 @@
 //!   has it is scrolled into sight ([`show_focused`]).
 //! - **The keyboard goes back where it was** when the window closes.
 //!
+//! The window itself is one such round too, for a keyboard that is in it
+//! ([decision 0371](../../../docs/decisions/0371-the-keyboard-kept.md)):
+//! what belongs together is one stop with the arrows inside ([`round`]), and
+//! the keyboard is never lost: it stays on a number after Enter, goes to the
+//! row whose name was typed ([`then_to`]), or beside a button that is gone.
+//!
 //! A bar that is part of the window itself ([`keep_bar`]) is one more such
 //! place: `Tab` goes into it when it came as the answer to a key, until Esc.
 //!
@@ -26,14 +32,18 @@ use egui::accesskit::{NodeId, Role};
 use egui::{
     Context, Event, Id, LayerId, Popup, Rect, Response, Sense, Ui, Vec2, WidgetInfo, WidgetType,
 };
-use std::collections::HashSet;
+use round::{Marks, Stop};
+use std::collections::{HashMap, HashSet};
 
 mod bar;
+mod in_sight;
 mod keeper;
+mod round;
 mod telling;
 mod tree;
 
 pub(crate) use bar::{go_to_bar, keep_bar};
+pub(crate) use in_sight::{InSight, show_focused};
 #[cfg(test)]
 use keeper::after_opening;
 pub(crate) use telling::*;
@@ -63,13 +73,6 @@ pub(crate) enum Kind {
 const TRAIL: usize = 8;
 /// How many frames a thing that had the keyboard may take to come back.
 const PATIENCE: u8 = 3;
-
-/// Somewhere the keyboard can stop.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Stop {
-    id: Id,
-    rect: Rect,
-}
 
 /// One thing drawn over the app.
 #[derive(Debug)]
@@ -140,6 +143,35 @@ struct Keeper {
     notes: tree::Notes,
     /// Places laid out from the right: `Tab` goes from the left in them.
     backwards: Vec<(LayerId, Rect)>,
+    /// What the parts of the window said this frame of how they are gone
+    /// through.
+    marks: Marks,
+    /// Where the keyboard can stop in the window itself, in the order drawn.
+    stops: Vec<Stop>,
+    /// Where it was last in each set.
+    last_in: HashMap<Id, Id>,
+    /// Fields in which `Tab` writes a tab.
+    writes_tabs: HashSet<Id>,
+    /// Whether the mouse gave the keyboard its place, from where it went on.
+    by_mouse: bool,
+    /// The last pass in which `Tab` was pressed with the keyboard nowhere.
+    free_tab: Option<u64>,
+    /// The last pass in which a screen reader sent the keyboard somewhere.
+    sent: Option<u64>,
+    /// What the app gave the keyboard while the view had it: a name to type.
+    from_view: Option<Id>,
+    /// The field something was typed in since it got the keyboard.
+    written: Option<Id>,
+    /// The last pass in which Esc took the keyboard off a control.
+    left_by_escape: Option<u64>,
+    /// The last pass in which the keyboard was meant to go to the view.
+    given_up: Option<u64>,
+    /// Who gets the keyboard from a field that is there only for a while.
+    heirs: HashMap<Id, Id>,
+    /// Where the keyboard was last, and in which set, should that go.
+    was_at: Option<(Rect, Option<Id>)>,
+    /// What is being scrolled into sight, and until which pass it is tried.
+    bringing: Option<(Id, u64)>,
 }
 
 /// Has `ctx` keep the keyboard as said above. Called each frame, before
@@ -266,38 +298,130 @@ pub(crate) fn in_use(ctx: &Context) -> bool {
     })
 }
 
+/// Whether Esc took the keyboard off a control in the window this frame: it
+/// has done its work, and nothing is deselected or left.
+pub(crate) fn left_by_escape(ctx: &Context) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    with(ctx, |k| k.left_by_escape == Some(pass)).unwrap_or(false)
+}
+
+/// Gives the keyboard to the app's own keys, as the panel it is in goes.
+pub(crate) fn let_go(ctx: &Context) {
+    let pass = ctx.cumulative_pass_nr();
+    with(ctx, |k| k.given_up = Some(pass));
+    ctx.memory_mut(|m| {
+        if let Some(id) = m.focused() {
+            m.surrender_focus(id);
+        }
+    });
+}
+
+/// `field` is there only while something is typed in it: the keyboard goes
+/// to `heir` afterwards, the row or the button it stands for.
+pub(crate) fn then_to(ctx: &Context, field: Id, heir: Id) {
+    with(ctx, |k| k.heirs.insert(field, heir));
+}
+
+/// Draws with `add` things that belong together: a row of buttons, the cards
+/// of a shelf. They are one stop for `Tab`, and the arrows, `Home` and `End`
+/// move inside. A number or a text between them stays a stop of its own.
+/// `name` sets them apart from others in `ui`. (The rows of a list and the
+/// tabs of a panel are so by themselves: [`tell_rows`], [`tell_tab`].)
+pub(crate) fn one_stop<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let set = ui.id().with(("one stop", name));
+    let (added, new) = telling::new_in(ui, add);
+    with(ui.ctx(), |k| k.marks.one_stop(set, new));
+    added
+}
+
+/// Draws with `add` what one of the dock's panels shows, scrolled to what
+/// has the keyboard: what else the dock draws (its lines and handles) is
+/// nowhere to stop.
+pub(crate) fn dock_panel(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let ((), new) = telling::new_in(ui, add);
+    with(ui.ctx(), |k| k.marks.in_panel(new));
+    show_focused(ui);
+}
+
+/// What is drawn straight into `ui` belongs together, as in [`one_stop`].
+pub(crate) fn together(ui: &Ui) {
+    let (host, own) = (ui.id(), ui.unique_id());
+    with(ui.ctx(), |k| k.marks.host(host, own));
+}
+
+/// Draws with `add` one of the many like parts of the list `name`, each with
+/// settings of its own: a level of detail. `Tab` goes through the one the
+/// keyboard is in and passes the others by; up and down go from one to the
+/// next, on the first thing in each.
+pub(crate) fn one_of_many<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let list = ui.id().with(("one of many", name));
+    let (added, new) = telling::new_in(ui, add);
+    with(ui.ctx(), |k| k.marks.one_of_many(list, &new));
+    added
+}
+
+/// Draws with `add` a control that uses the arrows itself.
+pub(crate) fn with_arrows<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let (added, new) = telling::new_in(ui, add);
+    with(ui.ctx(), |k| k.marks.fields(new));
+    added
+}
+
+/// `part` does with the mouse what the control beside it does with keys (the
+/// small arrows of a number): `Tab` passes it by.
+pub(crate) fn for_the_mouse(part: &Response) {
+    let id = part.id;
+    with(&part.ctx, |k| k.marks.skip(id));
+}
+
+/// `Tab` writes a tab in `field`; Esc is the way out of it.
+pub(crate) fn writes_tabs(ctx: &Context, field: Id) {
+    with(ctx, |k| k.writes_tabs.insert(field));
+}
+
+/// Where the keyboard can go in what is open now, or in the window.
+#[cfg(test)]
+pub(crate) struct Reached {
+    /// Where `Tab` stops, in its order.
+    pub(crate) tour: Vec<Id>,
+    /// All that it and the arrows reach.
+    pub(crate) all: HashSet<Id>,
+    /// What does with the mouse what something else does with keys.
+    pub(crate) for_the_mouse: HashSet<Id>,
+}
+
+/// See [`Reached`].
+#[cfg(test)]
+pub(crate) fn reached(ctx: &Context) -> Reached {
+    let reached = with(ctx, |k| k.reached(ctx));
+    reached.expect("the keeper is there")
+}
+
+/// Whether something is open over the app that has the keyboard's round.
+#[cfg(test)]
+pub(crate) fn something_is_open(ctx: &Context) -> bool {
+    with(ctx, |k| k.scopes.iter().any(|s| s.kind != Kind::Bar)).unwrap_or(false)
+}
+
+/// The frames that show where the keyboard is, now on screen.
+#[cfg(test)]
+pub(crate) fn frames<S>(harness: &egui_kittest::Harness<'_, S>) -> Vec<Rect> {
+    // (The dark line is theirs alone; the light one is just outside it.)
+    let dark = crate::theme::KEYBOARD_DARK;
+    let framed = |shape: &egui::Shape| match shape {
+        egui::Shape::Rect(r) if r.stroke.color == dark && r.stroke.width == 1.0 => {
+            Some(r.rect.expand(2.0))
+        }
+        _ => None,
+    };
+    let shapes = harness.output().shapes.iter();
+    shapes.filter_map(|s| framed(&s.shape)).collect()
+}
+
 /// Notes that what has the keyboard has had its frame drawn.
 pub(crate) fn framed(ctx: &Context) {
     let pass = ctx.cumulative_pass_nr();
     with(ctx, |k| k.framed = Some(pass));
-}
-
-/// In a scroll area, at its end: brings what has just got the keyboard into
-/// sight, if it is in the area and a key took it there.
-pub(crate) fn show_focused(ui: &mut Ui) {
-    let ctx = ui.ctx().clone();
-    let pass = ctx.cumulative_pass_nr();
-    let Some(focused) = ctx.memory(|m| m.focused()) else {
-        return;
-    };
-    let fresh = with(&ctx, |k| {
-        let since = match k.moved {
-            Some((id, since)) if id == focused => since,
-            _ => pass,
-        };
-        k.by_keys && pass <= since + 2
-    });
-    if fresh != Some(true) {
-        return;
-    }
-    let widget = ctx.viewport(|v| v.this_pass.widgets.get(focused).copied());
-    if let Some(widget) = widget
-        && widget.layer_id == ui.layer_id()
-        && ui.min_rect().expand(1.0).contains_rect(widget.rect)
-        && !ui.clip_rect().contains_rect(widget.rect.expand(2.0))
-    {
-        ui.scroll_to_rect(widget.rect.expand(6.0), None);
-    }
 }
 
 /// A pop-up that can be used with the keyboard. Every pop-up the app makes
@@ -305,6 +429,21 @@ pub(crate) fn show_focused(ui: &mut Ui) {
 pub(crate) trait WithKeys {
     /// `show`, with the keyboard kept in it, and scrolling in a low window.
     fn show_with_keys<R>(self, add: impl FnOnce(&mut Ui) -> R) -> Option<egui::InnerResponse<R>>;
+}
+
+/// A menu, or a list in one, that takes the keyboard as it opens by a key.
+/// Every one of the app is made so (a test fails on any other).
+pub(crate) fn menu_button<R>(
+    ui: &mut Ui,
+    title: impl Into<egui::WidgetText>,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> egui::InnerResponse<Option<R>> {
+    let menu = ui.menu_button(title.into(), |ui| {
+        keep(ui, Kind::PopUp);
+        add(ui)
+    });
+    tell_menu(&menu.response);
+    menu
 }
 
 impl WithKeys for Popup<'_> {

@@ -52,21 +52,25 @@ pub(crate) enum ShelfTab {
 
 /// The tab buttons at the shelf's top left.
 pub(crate) fn tabs(ui: &mut Ui, tab: &mut ShelfTab) {
-    for (which, label, name) in [
-        (ShelfTab::Brushes, tr("Brushes"), tr(BRUSHES_TAB)),
-        (ShelfTab::Tips, tr("Tips"), tr(TIPS_TAB)),
-        (ShelfTab::Colours, tr("Colours"), tr(COLOURS_TAB)),
-        (ShelfTab::Materials, tr("Materials"), tr(MATERIALS_TAB)),
-        (ShelfTab::SmartMasks, tr("Smart masks"), tr(SMART_MASKS_TAB)),
-        (ShelfTab::Stencils, tr("Stencils"), tr(STENCILS_TAB)),
-    ] {
-        let on = *tab == which;
-        let button = ui.add(egui::Button::selectable(on, label));
-        button.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, name));
-        if button.clicked() {
-            *tab = which;
+    crate::focus::one_stop(ui, "shelf tabs", |ui| {
+        for (which, label, name) in [
+            (ShelfTab::Brushes, tr("Brushes"), tr(BRUSHES_TAB)),
+            (ShelfTab::Tips, tr("Tips"), tr(TIPS_TAB)),
+            (ShelfTab::Colours, tr("Colours"), tr(COLOURS_TAB)),
+            (ShelfTab::Materials, tr("Materials"), tr(MATERIALS_TAB)),
+            (ShelfTab::SmartMasks, tr("Smart masks"), tr(SMART_MASKS_TAB)),
+            (ShelfTab::Stencils, tr("Stencils"), tr(STENCILS_TAB)),
+        ] {
+            let on = *tab == which;
+            let button = ui.add(egui::Button::selectable(on, label));
+            button.widget_info(|| {
+                egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, name)
+            });
+            if button.clicked() {
+                *tab = which;
+            }
         }
-    }
+    });
     ui.separator();
 }
 
@@ -205,7 +209,7 @@ impl ColourShelf {
                 }
                 // Ready-made palettes to start from: one click copies it
                 // into the project, to use and change.
-                ui.menu_button(tr(STARTER_LABEL), |ui| {
+                crate::focus::menu_button(ui, tr(STARTER_LABEL), |ui| {
                     for starter in paint::palette::starters() {
                         if ui.button(&starter.name).clicked()
                             && palettes.len() < paint::palette::MAX_PALETTES

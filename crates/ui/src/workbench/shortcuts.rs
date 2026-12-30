@@ -16,7 +16,7 @@
 use super::Workbench;
 use super::{copying, modelling, showing};
 use crate::commands::{self, CommandId};
-use crate::focus::{self, Kind};
+use crate::focus::{self, InSight, Kind};
 use crate::keyboard::{self, Cap, KeyId, KeyboardLayout};
 use crate::palette::Mode;
 use crate::selecting::SelectKeys;
@@ -1139,7 +1139,7 @@ impl Workbench {
                 let listed = small && !viewer.keyboard_all_the_same;
                 egui::ScrollArea::new([small && !listed, true])
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
+                    .show_in_sight(ui, |ui| {
                         if listed {
                             every_key(ui, viewer, &bindings);
                         } else {
@@ -1147,7 +1147,6 @@ impl Workbench {
                         }
                         ui.add_space((unit * 0.3).round());
                         mouse_section(ui, viewer, select_keys);
-                        focus::show_focused(ui);
                     });
             });
         self.shortcuts.open = open;
@@ -1166,7 +1165,9 @@ fn keyboard_and_jobs(
     unit: f32,
 ) {
     ui.horizontal_top(|ui| {
-        let hovered = draw_keyboard(ui, viewer, caps, bindings, unit);
+        let hovered = focus::one_stop(ui, "keys", |ui| {
+            draw_keyboard(ui, viewer, caps, bindings, unit)
+        });
         // A line between the keyboard and the jobs, as tall as
         // the keyboard.
         let (line, _) = ui.allocate_exact_size(
@@ -1276,6 +1277,7 @@ fn header(ui: &mut Ui, viewer: &mut ShortcutViewer, layout: &mut KeyboardLayout,
     // The situations, each a chip with its colour: click one to hide or
     // show its keys.
     ui.horizontal_wrapped(|ui| {
+        focus::together(ui);
         ui.spacing_mut().item_spacing.x = (ui.spacing().item_spacing.x * 0.5).round();
         for situation in Situation::ALL {
             let shown = !viewer.hidden.contains(&situation);

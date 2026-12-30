@@ -7,6 +7,7 @@ use super::{automation, unwrapping};
 use crate::attributes::{AttributesPanel, Shared};
 use crate::coordinates::{CoordinatesView, Interaction};
 use crate::drawing::SceneSummary;
+use crate::focus::InSight;
 use crate::objects::{self, DocRequest, ObjectManager};
 use crate::palette::Mode;
 use crate::panel::Panel;
@@ -129,6 +130,28 @@ pub(super) fn tab_places(dock: &egui_dock::DockState<Panel>) -> Vec<TabPlace> {
 }
 
 impl PanelViewer<'_> {
+    /// The panel `tab` in a small window, under the `row` of tabs it shares
+    /// its place with.
+    fn under_its_tabs(&mut self, ui: &mut Ui, tab: &mut Panel, row: &super::small_window::Row) {
+        let full = ui.max_rect();
+        let line = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), TABS_HEIGHT));
+        if let Some(chosen) = super::small_window::row_of_tabs(ui, line, row) {
+            *self.tab_chosen = Some(chosen);
+        }
+        let under = egui::Rect::from_min_max(line.left_bottom(), full.max);
+        let mut under_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("under its tabs")
+                .max_rect(under),
+        );
+        under_ui.shrink_clip_rect(under);
+        egui::ScrollArea::new(scrolls(*tab)).show_in_sight(&mut under_ui, |ui| {
+            ui.expand_to_include_rect(ui.available_rect_before_wrap());
+            self.panel(ui, tab);
+        });
+        ui.advance_cursor_after_rect(full);
+    }
+
     /// What the panel `tab` shows.
     fn panel(&mut self, ui: &mut Ui, tab: &mut Panel) {
         let name = crate::trf!("{} panel", tab.title());
@@ -369,27 +392,12 @@ impl TabViewer for PanelViewer<'_> {
 
     fn ui(&mut self, ui: &mut Ui, tab: &mut Panel) {
         let Some(row) = self.rows.of(*tab) else {
-            return self.panel(ui, tab);
+            crate::focus::dock_panel(ui, |ui| self.panel(ui, tab));
+            return;
         };
         // More tabs than have room side by side: a row of its own, with »
         // for the rest, and the panel under it.
-        let full = ui.max_rect();
-        let line = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), TABS_HEIGHT));
-        if let Some(chosen) = super::small_window::row_of_tabs(ui, line, &row) {
-            *self.tab_chosen = Some(chosen);
-        }
-        let under = egui::Rect::from_min_max(line.left_bottom(), full.max);
-        let mut under_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .id_salt("under its tabs")
-                .max_rect(under),
-        );
-        under_ui.shrink_clip_rect(under);
-        egui::ScrollArea::new(scrolls(*tab)).show(&mut under_ui, |ui| {
-            ui.expand_to_include_rect(ui.available_rect_before_wrap());
-            self.panel(ui, tab);
-        });
-        ui.advance_cursor_after_rect(full);
+        crate::focus::dock_panel(ui, |ui| self.under_its_tabs(ui, tab, &row));
     }
 
     fn is_closeable(&self, _tab: &Panel) -> bool {

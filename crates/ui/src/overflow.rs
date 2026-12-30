@@ -14,7 +14,7 @@
 //!   ([`crate::dialog::menu`] does).
 //! - [`WordBar`] is a bar of words, which takes a second line instead.
 
-use crate::focus::{When, WithKeys};
+use crate::focus::{InSight, When, WithKeys};
 use crate::text::tr;
 use crate::theme;
 use egui::{Rect, Sense, Stroke, Ui, Vec2, WidgetInfo, WidgetType, vec2};
@@ -106,7 +106,7 @@ pub(crate) fn more_at<R>(
             ui.set_max_height(room);
             egui::ScrollArea::vertical()
                 .max_height(room)
-                .show(ui, |ui| {
+                .show_in_sight(ui, |ui| {
                     ui.set_min_width(crate::dialog::MENU_WIDTH);
                     add(ui)
                 })
@@ -312,11 +312,12 @@ impl WordBar {
         };
         let mut words = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(layout));
         let (fitted, used) = if self.one_line {
-            (add(&mut words), words.min_rect())
+            let fitted = crate::focus::one_stop(&mut words, "bar", add);
+            (fitted, words.min_rect())
         } else {
             words.spacing_mut().interact_size.y = self.line - 6.0;
             words.spacing_mut().item_spacing.y = 4.0;
-            let lines = words.horizontal_wrapped(add);
+            let lines = words.horizontal_wrapped(|ui| crate::focus::one_stop(ui, "bar", add));
             (lines.inner, lines.response.rect)
         };
         let mut known: WordsKnown = ui.data(|d| d.get_temp(self.id)).unwrap_or_default();

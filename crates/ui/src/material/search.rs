@@ -8,7 +8,7 @@
 
 use super::MaterialEditor;
 use super::drags::WireEnd;
-use crate::focus::{self, Kind};
+use crate::focus::{self, InSight, Kind};
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, Id, Key, Modifiers, Order, Rect, RichText};
@@ -218,7 +218,7 @@ impl MaterialEditor {
                     focus::tell_count(ui, "boxes", &crate::trf!("{} found", flat.len()));
                     egui::ScrollArea::vertical()
                         .max_height(LIST_HEIGHT)
-                        .show(ui, |ui| {
+                        .show_in_sight(ui, |ui| {
                             focus::tell_list(ui, tr("Boxes found"), None);
                             let mut index = 0;
                             for (heading, boxes) in &groups {

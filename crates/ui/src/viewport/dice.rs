@@ -8,7 +8,11 @@
 //! the strips along its sides are the edges, the squares in its corners
 //! are the corners. The dice is drawn flat (no perspective) whatever the
 //! view, so its parts keep their shape.
+//!
+//! Pressed with a key, or by a screen reader, it opens the 26 sides as a
+//! list (F-917): there is no place on it then to look from.
 
+use crate::focus::{self, InSight, WithKeys};
 use crate::text::tr;
 use crate::theme::{self, tint};
 use egui::{Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Shape, Stroke, Ui, vec2};
@@ -28,6 +32,32 @@ const INNER: f32 = 0.55;
 
 /// The accessible name of the dice.
 pub(crate) const DICE_LABEL: &str = crate::text!("View dice");
+
+/// How tall the list of sides may be, in points: it scrolls.
+const LIST_HEIGHT: f32 = 320.0;
+
+/// The 26 sides as a list under the dice, `open`ed with a key. Returns the
+/// one chosen.
+fn sides_list(ui: &Ui, dice: &egui::Response, open: bool) -> Option<IVec3> {
+    let mut chosen = None;
+    let mut list = egui::Popup::menu(dice).gap(4.0);
+    // (Not by the mouse, which looks from what it clicked.)
+    list = list.open_memory(open.then_some(egui::SetOpenCommand::Toggle));
+    let room = (ui.ctx().content_rect().height() - 40.0).clamp(80.0, LIST_HEIGHT);
+    list.show_with_keys(|ui| {
+        let scroll = egui::ScrollArea::vertical().max_height(room);
+        scroll.show_in_sight(ui, |ui| {
+            for side in tools::dice::sides() {
+                let name = crate::trf!("From the {}", tools::dice::name(side));
+                if ui.button(name).clicked() {
+                    chosen = Some(side);
+                    ui.close();
+                }
+            }
+        });
+    });
+    chosen
+}
 
 /// One part of the dice as seen: which side it stands for, and its
 /// outline on screen.
@@ -262,6 +292,12 @@ pub(super) fn show(ui: &Ui, rect: Rect, slot: usize, camera: &tools::Camera) -> 
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     let opposite = ui.input(|i| i.modifiers.command);
+    focus::tell_menu(&response);
+    let at = response.interact_pointer_pos();
+    let listed = sides_list(ui, &response, response.clicked() && at.is_none());
+    if listed.is_some() {
+        return listed;
+    }
     let response = match hovered {
         Some(side) => response.on_hover_text(crate::trf!(
             "Look from the {} (Ctrl + click: from the {})",
@@ -271,9 +307,7 @@ pub(super) fn show(ui: &Ui, rect: Rect, slot: usize, camera: &tools::Camera) -> 
         None => response,
     };
     if response.clicked() {
-        let side = response
-            .interact_pointer_pos()
-            .and_then(|p| side_at(camera, centre, p))?;
+        let side = at.and_then(|p| side_at(camera, centre, p))?;
         return Some(if opposite { -side } else { side });
     }
     None

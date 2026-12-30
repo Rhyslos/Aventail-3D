@@ -12,7 +12,7 @@
 
 use super::MaterialEditor;
 use super::look;
-use crate::focus::When;
+use crate::focus::{InSight, When};
 use crate::text::tr;
 use crate::theme;
 use egui::{Context, Id, Order, Rect, RichText, Ui};
@@ -322,7 +322,7 @@ impl MaterialEditor {
                     }
                     egui::ScrollArea::vertical()
                         .max_height(LIST_HEIGHT)
-                        .show(ui, |ui| {
+                        .show_in_sight(ui, |ui| {
                             for (i, (name, kind, detail)) in rows.iter().enumerate() {
                                 let mut row =
                                     crate::dialog::drop_down_entry(ui, at == Some(i), name, kind);

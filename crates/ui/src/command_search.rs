@@ -8,7 +8,7 @@
 //! ([`crate::focus`]).
 
 use crate::commands::CommandId;
-use crate::focus::{self, Kind};
+use crate::focus::{self, InSight, Kind};
 use crate::palette::Mode;
 use crate::text::tr;
 use egui::{Context, Key, KeyboardShortcut, Modifiers};
@@ -1204,7 +1204,7 @@ impl CommandSearch {
                     }
                     egui::ScrollArea::vertical()
                         .max_height(room)
-                        .show(ui, |ui| {
+                        .show_in_sight(ui, |ui| {
                             focus::tell_list(ui, tr(FOUND_LABEL), None);
                             for (i, entry) in found.iter().enumerate() {
                                 let row = show_found(ui, entry, i == self.highlight);

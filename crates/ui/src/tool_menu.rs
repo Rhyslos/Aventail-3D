@@ -27,7 +27,7 @@
 //! so the mouse is already near them ([decision 0109](../../../docs/decisions/0109-pins-and-unwrap-methods.md)).
 
 use crate::commands::{CommandId, Slot};
-use crate::focus::{self, Kind};
+use crate::focus::{self, InSight, Kind};
 use crate::icons::{self, Icon};
 use crate::palette::{Mode, icon_tint};
 use crate::text::tr;
@@ -566,7 +566,7 @@ impl ToolMenu {
                     let room = (ctx.content_rect().height() - 90.0).max(48.0);
                     egui::ScrollArea::vertical()
                         .max_height(room)
-                        .show(ui, |ui| {
+                        .show_in_sight(ui, |ui| {
                             for (index, entry) in entries.iter().enumerate() {
                                 let info = entry.slot.command.info();
                                 let (rect, response) = ui.allocate_exact_size(

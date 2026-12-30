@@ -114,6 +114,18 @@ A screen reader has to be told what everybody else sees: a control's **name**, i
 | A line or a ground that is only drawn | `focus::quiet` |
 | A colour | `colour_words::named` |
 
+**The keyboard** ([decision 0371](docs/decisions/0371-the-keyboard-kept.md)). The frame, `Tab` and scrolling come by themselves. What you say:
+
+| What you make | How |
+| --- | --- |
+| A row of buttons, a shelf of cards | One stop for `Tab`, by itself for what is drawn straight into a `focus::part` with the role of a toolbar; `focus::together(ui)` for what is drawn straight into any other `ui`; else inside `focus::one_stop` |
+| Many like parts, each with settings of its own (levels of detail) | Each inside `focus::one_of_many`: `Tab` goes through the one in use |
+| A menu, or a list in one | `dialog::menu` or `focus::menu_button` instead of `ui.menu_button` (a test fails on any other) |
+| A part that scrolls | `show_in_sight` instead of `show` (a test fails on any other) |
+| A control that uses the arrow keys itself | Drawn inside `focus::with_arrows`; `NumberField` and `NumberSlider` are |
+| A field that is there only while something is typed | `focus::then_to(ctx, field, row)`: who gets the keyboard afterwards |
+| A small button that repeats what a key does on its neighbour | `focus::for_the_mouse` |
+
 A new panel, window, tool or page is opened in `crates/ui/src/workbench/access_tests/` (`places.rs`, or `second.rs`), so that the walk comes past it.
 
 ## Bars that fit

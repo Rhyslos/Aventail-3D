@@ -480,6 +480,7 @@ impl BrushBar {
         let mut beside = false;
         ui.horizontal_wrapped(|ui| {
             lead(ui);
+            focus::together(ui);
             ui.selectable_value(&mut self.filter, Filter::All, tr("All"));
             ui.selectable_value(&mut self.filter, Filter::BuiltIn, tr("Built in"));
             ui.selectable_value(&mut self.filter, Filter::Effects, tr("Effects"));
@@ -559,6 +560,7 @@ impl BrushBar {
     ) {
         let (used, search_used) = ui
             .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                focus::together(ui);
                 let search = ui.add(
                     // Steady ids: the search and the name field move between
                     // the filters' line and a line of their own, and must keep

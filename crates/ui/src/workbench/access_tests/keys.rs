@@ -823,7 +823,6 @@ fn the_console_is_used_with_keys_alone() {
 
 /// What Tab goes to is brought into sight.
 #[test]
-#[ignore = "F-105: lists don't scroll to what has the keyboard"]
 fn what_has_the_keyboard_is_in_sight() {
     let mut harness = with_cube(Mode::Paint);
     let last = heard(&harness)
@@ -842,7 +841,6 @@ fn what_has_the_keyboard_is_in_sight() {
 /// Enter in a number keeps the keyboard there, and Esc on a control lets
 /// go of nothing but the control.
 #[test]
-#[ignore = "F-106, F-107: the keyboard is lost after Enter; Esc deselects too"]
 fn enter_and_esc_leave_the_keyboard_and_the_selection() {
     let mut harness = with_cube(Mode::Model);
     let number = heard(&harness)

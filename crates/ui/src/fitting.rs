@@ -17,6 +17,7 @@
 //! - [`shown_choice`]: a drop-down's words, cut short in the same way.
 //! - [`elided`]: one line of text cut short with "…" to fit a width.
 
+use crate::focus::InSight;
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, ScrollArea, Ui, Vec2};
 
 /// The width most settings grids need for a name beside its control: a
@@ -107,7 +108,7 @@ pub(crate) fn rest_of_panel(ui: &mut Ui, scroll: ScrollArea, add: impl FnOnce(&m
     if ui.available_height() < LEAST_BODY {
         add(ui);
     } else {
-        scroll.show(ui, add);
+        scroll.show_in_sight(ui, add);
     }
 }
 

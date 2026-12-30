@@ -2046,6 +2046,7 @@ From the middle to the centre of the ring's tube
 From the middle: it grows evenly round where you press. Even sides: a square or a circle
 From the model
 From the texture
+From the {}
 From top
 From top, {}
 Front

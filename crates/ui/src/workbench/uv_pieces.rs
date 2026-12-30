@@ -654,7 +654,8 @@ impl Workbench {
             .show(ui.ctx(), |ui| {
                 let response = ui.allocate_rect(
                     egui::Rect::from_min_size(rect.min, rect.size()),
-                    Sense::drag(),
+                    // (Nowhere for the keyboard to stop.)
+                    Sense::DRAG,
                 );
                 let mut marks = crate::marks::Marks::new(ui.ctx());
                 let n = LATTICE_SIZE;

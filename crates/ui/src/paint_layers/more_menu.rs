@@ -6,7 +6,7 @@
 use super::alone::SHOW_ONLY_LABEL;
 use super::{Change, GRAPH_FILL_MENU, PaintLayersPanel, Parts};
 use super::{add_mask, add_smart_mask, delete_layer, graph_layer, presets, remove_mask};
-use crate::focus::{WhyNot, WithKeys};
+use crate::focus::{InSight, WhyNot, WithKeys};
 use crate::text::tr;
 use crate::theme;
 use egui::containers::menu::MenuConfig;
@@ -472,6 +472,7 @@ impl PaintLayersPanel {
     ) -> Option<presets::PresetAsk> {
         let mut asked = None;
         ui.horizontal_wrapped(|ui| {
+            crate::focus::together(ui);
             for new in NewLayer::COMMON {
                 let (text, hint, _) = new.info();
                 if ui.button(tr(text)).on_hover_text(tr(hint)).clicked() {
@@ -529,7 +530,7 @@ impl PaintLayersPanel {
         crate::fitting::side_scroll("paint_more_menu")
             .auto_shrink([true, true])
             .max_height(most)
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 self.add_entries(ui, parts, out);
                 if let Some(path) = parts.active
                     && let Some(layer) = set.layer(path)
@@ -699,7 +700,7 @@ impl PaintLayersPanel {
 
 /// + Graph fill: the project's graphs, one entry each.
 fn graph_entries(ui: &mut Ui, parts: &Parts<'_>, out: &mut Vec<Change>) {
-    ui.menu_button(tr(GRAPH_FILL_MENU), |ui| {
+    crate::focus::menu_button(ui, tr(GRAPH_FILL_MENU), |ui| {
         ui.set_min_width(200.0);
         if parts.cards.is_empty() {
             entry(
@@ -761,7 +762,7 @@ fn copy_entries(
         entry(ui, tr(COPY_TO_LABEL), "", not_now);
         return;
     }
-    ui.menu_button(tr(COPY_TO_LABEL), |ui| {
+    crate::focus::menu_button(ui, tr(COPY_TO_LABEL), |ui| {
         ui.set_min_width(160.0);
         for other in parts.others {
             if entry(

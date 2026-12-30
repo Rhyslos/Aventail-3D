@@ -484,7 +484,7 @@ fn graph_menu(
     let mut picked = None;
     let response = ui
         .add_enabled_ui(!graphs.is_empty(), |ui| {
-            ui.menu_button(tr(GRAPH_BUTTON), |ui| {
+            crate::focus::menu_button(ui, tr(GRAPH_BUTTON), |ui| {
                 for (id, name) in &graphs {
                     if ui
                         .button(name)

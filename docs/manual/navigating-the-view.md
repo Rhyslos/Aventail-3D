@@ -53,6 +53,8 @@ That's 26 views in all, as on 3ds Max's view cube. Pointing at a part lights it 
 
 ![Straight from the front: the arrows lead to the top, bottom, left and right faces.](../screenshots/2026-10-16-view-dice-front.png)
 
+**Without a mouse:** with the keyboard on the dice, `Enter` opens its 26 sides as a list, from *left* to *top back right*. Choose one with the arrows and `Enter`. Screen readers can press the dice too. (See [The main window with the keyboard](interface-tour.md#the-main-window-with-the-keyboard).)
+
 The dice works in flat views too, and the view stays flat: from the Top view, the arrow to the right turns it into the Right view.
 
 ### Snap while orbiting

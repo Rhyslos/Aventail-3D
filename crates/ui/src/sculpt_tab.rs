@@ -12,7 +12,7 @@
 //! the brush bar in [`crate::sculpt_bar`].
 
 use crate::attributes::folds::fold;
-use crate::focus::When;
+use crate::focus::{InSight, When};
 use crate::number_field::NumberField;
 use crate::paint_bar::{Shown, fill_field, weak};
 use crate::pen::{Curve, PressureCurve};
@@ -610,7 +610,7 @@ fn stroke_rows(ui: &mut Ui, settings: &mut SculptSettings) {
 /// Stroke and alpha, Symmetry, Mask, Remesh (decision 0312), Pen and
 /// smoothing, Look, and the keys.
 pub(crate) fn panel(ui: &mut Ui, settings: &mut SculptSettings) {
-    crate::fitting::side_scroll("sculpt_tab").show(ui, |ui| {
+    crate::fitting::side_scroll("sculpt_tab").show_in_sight(ui, |ui| {
         ui.label(RichText::new(settings.status.as_str()).color(theme::TEXT_WEAK));
         crate::attributes::section(ui, tr(settings.brush.name()));
         let kind = settings.brush;

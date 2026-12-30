@@ -11,7 +11,8 @@
 //! **What runs on every pull request** holds what is mended: every window by
 //! keys, the lists, the console, what is told (`said`), and a walk through
 //! every place there is, which takes a minute and fails with the place and
-//! the control that has no name, kind or value. `fits` holds that nothing is
+//! the control that has no name, kind or value, or that no key gets to
+//! (`stops`). `fits` holds that nothing is
 //! cut off, covered or out of reach at any interface size (decision 0370).
 //!
 //! **The tests marked `ignore`** are of two kinds. Some hold what isn't mended
@@ -28,6 +29,7 @@ mod keys;
 mod places;
 mod said;
 mod second;
+mod stops;
 mod tree;
 
 use super::tests::State;

@@ -109,9 +109,12 @@ impl AttributesPanel {
         }
         let made = doc.scene().lods_if_ready(id);
         let counts = made.as_ref().map(|m| m.triangles());
-        self.full_row(ui, &mut lods, made.as_ref().map(|m| m.full), &mut rows);
+        let full = made.as_ref().map(|m| m.full);
+        crate::focus::one_of_many(ui, "levels", |ui| {
+            self.full_row(ui, &mut lods, full, &mut rows);
+        });
         for k in 0..lods.levels.len() {
-            ui.push_id(("level", id, k), |ui| {
+            let level = |ui: &mut Ui| {
                 let cx = LevelContext {
                     doc,
                     id,
@@ -120,7 +123,8 @@ impl AttributesPanel {
                     units,
                 };
                 self.level_rows(ui, &cx, &mut lods, &mut rows, out);
-            });
+            };
+            crate::focus::one_of_many(ui, "levels", |ui| ui.push_id(("level", id, k), level));
         }
         if let Some(why) = made.as_ref().and_then(|m| m.problem.as_ref()) {
             ui.label(RichText::new(why).color(theme::WARNING));

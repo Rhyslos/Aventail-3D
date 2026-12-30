@@ -319,6 +319,8 @@ fn arrows(ui: &mut Ui, label: &str, field: egui::Id) -> i32 {
         response.widget_info(|| {
             WidgetInfo::labeled(WidgetType::Button, true, crate::trf!("{} {}", name, label))
         });
+        // (The arrow keys do it with the keyboard on the number.)
+        crate::focus::for_the_mouse(&response);
         let color = if response.hovered() {
             theme::TEXT_STRONG
         } else {

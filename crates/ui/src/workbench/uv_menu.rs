@@ -15,38 +15,44 @@ impl Workbench {
     /// The UV menu: the seam tools, turns and flips, and what is coming,
     /// from the command list (decision 0098).
     pub(super) fn uv_menu_entries(&mut self, ui: &mut Ui, requests: &mut Vec<DocRequest>) {
-        ui.menu_button(tr(auto_unwrap::AUTO_UNWRAP_LABEL), |ui| {
+        crate::focus::menu_button(ui, tr(auto_unwrap::AUTO_UNWRAP_LABEL), |ui| {
             self.auto_unwrap_entries(ui)
         })
         .response
         .on_hover_text(tr(auto_unwrap::AUTO_UNWRAP_HELP));
         ui.separator();
-        ui.menu_button(tr(UV_SEAMS_MENU), |ui| self.uv_seams_entries(ui, requests))
-            .response
-            .on_hover_text(tr(
-                "Mark, clear, suggest and select seams, and say where they may go",
-            ));
-        ui.menu_button(tr(UV_TURN_MENU), |ui| self.uv_turn_entries(ui, requests))
-            .response
-            .on_hover_text(tr("Quarter turns and mirrors of the selected UVs"));
-        ui.menu_button(tr(UV_LAY_OUT_MENU), |ui| {
+        crate::focus::menu_button(ui, tr(UV_SEAMS_MENU), |ui| {
+            self.uv_seams_entries(ui, requests)
+        })
+        .response
+        .on_hover_text(tr(
+            "Mark, clear, suggest and select seams, and say where they may go",
+        ));
+        crate::focus::menu_button(ui, tr(UV_TURN_MENU), |ui| {
+            self.uv_turn_entries(ui, requests)
+        })
+        .response
+        .on_hover_text(tr("Quarter turns and mirrors of the selected UVs"));
+        crate::focus::menu_button(ui, tr(UV_LAY_OUT_MENU), |ui| {
             self.uv_lay_out_entries(ui, requests)
         })
         .response
         .on_hover_text(tr(
             "Unwrap, relax, straighten, pack, texel density and trim rows",
         ));
-        ui.menu_button(tr(projecting::PROJECT_LABEL), |ui| self.project_entries(ui))
-            .response
-            .on_hover_text(tr(projecting::PROJECT_HELP));
-        ui.menu_button(tr(UV_PIECES_MENU), |ui| {
+        crate::focus::menu_button(ui, tr(projecting::PROJECT_LABEL), |ui| {
+            self.project_entries(ui)
+        })
+        .response
+        .on_hover_text(tr(projecting::PROJECT_HELP));
+        crate::focus::menu_button(ui, tr(UV_PIECES_MENU), |ui| {
             self.uv_pieces_entries(ui, requests)
         })
         .response
         .on_hover_text(tr(
             "Pin UVs, lock pieces, and give pieces settings and budgets of their own",
         ));
-        ui.menu_button(tr(uv_select::UV_SELECT_MENU), |ui| {
+        crate::focus::menu_button(ui, tr(uv_select::UV_SELECT_MENU), |ui| {
             self.uv_select_entries(ui)
         })
         .response
@@ -54,35 +60,39 @@ impl Workbench {
             "Select overlapping, mirrored, stretched or similar pieces, grow and shrink in the \
                  texture, isolate pieces, and copy UVs between matching pieces",
         ));
-        ui.menu_button(tr(lightmap::LIGHTMAP_LABEL), |ui| self.lightmap_entries(ui))
-            .response
-            .on_hover_text(tr(lightmap::MAKE_LIGHTMAP_HELP));
-        ui.menu_button(tr(uv_sets::UV_SETS_LABEL), |ui| self.uv_sets_entries(ui))
-            .response
-            .on_hover_text(tr(
-                "Several UV layouts on one object: choose the one to work on, add, rename and \
+        crate::focus::menu_button(ui, tr(lightmap::LIGHTMAP_LABEL), |ui| {
+            self.lightmap_entries(ui)
+        })
+        .response
+        .on_hover_text(tr(lightmap::MAKE_LIGHTMAP_HELP));
+        crate::focus::menu_button(ui, tr(uv_sets::UV_SETS_LABEL), |ui| {
+            self.uv_sets_entries(ui)
+        })
+        .response
+        .on_hover_text(tr(
+            "Several UV layouts on one object: choose the one to work on, add, rename and \
                  delete them",
-            ));
+        ));
         ui.separator();
-        ui.menu_button(tr("Texture"), |ui| {
+        crate::focus::menu_button(ui, tr("Texture"), |ui| {
             crate::uv_editor::texture_menu(ui, &mut self.document);
         });
-        ui.menu_button(tr("Trim sheet"), |ui| {
+        crate::focus::menu_button(ui, tr("Trim sheet"), |ui| {
             crate::uv_editor::trim_menu(ui, &mut self.document);
         });
-        ui.menu_button(tr(uv_texture::TEXTURE_PICTURE_LABEL), |ui| {
+        crate::focus::menu_button(ui, tr(uv_texture::TEXTURE_PICTURE_LABEL), |ui| {
             self.uv_texture_entries(ui)
         })
         .response
         .on_hover_text(tr(uv_texture::TEXTURE_PICTURE_HELP));
         self.bake_entry(ui);
-        ui.menu_button(tr(crate::uv_editor::history::HISTORY_TITLE), |ui| {
+        crate::focus::menu_button(ui, tr(crate::uv_editor::history::HISTORY_TITLE), |ui| {
             self.unwrap_history_entries(ui)
         })
         .response
         .on_hover_text(tr(super::tabs::UNWRAP_HISTORY_HELP));
         ui.separator();
-        ui.menu_button(tr(UV_SETTINGS_MENU), |ui| self.automation_menus(ui))
+        crate::focus::menu_button(ui, tr(UV_SETTINGS_MENU), |ui| self.automation_menus(ui))
             .response
             .on_hover_text(tr("Every setting of the automatic UV tools"));
     }
@@ -237,7 +247,7 @@ impl Workbench {
                 ui.close();
             }
         }
-        ui.menu_button(tr(unwrapping::PUT_ON_TRIM_LABEL), |ui| {
+        crate::focus::menu_button(ui, tr(unwrapping::PUT_ON_TRIM_LABEL), |ui| {
             self.put_on_trim_menu(ui);
         });
     }
@@ -264,7 +274,7 @@ impl Workbench {
                 .push(selection::SelectRequest::ConnectedInUvs);
             ui.close();
         }
-        ui.menu_button(tr(intents::INTENTS_LABEL), |ui| self.intent_entries(ui))
+        crate::focus::menu_button(ui, tr(intents::INTENTS_LABEL), |ui| self.intent_entries(ui))
             .response
             .on_hover_text(tr(
                 "What pieces keep after modelling changes them: a strip, a density, a trim row, \
@@ -293,7 +303,7 @@ impl Workbench {
                 ui.close();
             }
         }
-        ui.menu_button(tr(uv_pieces::ALIGN_LABEL), |ui| self.align_entries(ui))
+        crate::focus::menu_button(ui, tr(uv_pieces::ALIGN_LABEL), |ui| self.align_entries(ui))
             .response
             .on_hover_text(tr(
                 "Line up the pieces holding the selection by a side or their middles, or spread them evenly",
@@ -306,14 +316,14 @@ impl Workbench {
             self.run_orient();
             ui.close();
         }
-        ui.menu_button(tr(pack_values::PACK_VALUES_LABEL), |ui| {
+        crate::focus::menu_button(ui, tr(pack_values::PACK_VALUES_LABEL), |ui| {
             self.pack_values_entries(ui)
         })
         .response
         .on_hover_text(tr(
             "A packing group, the grain and a texture scale for the selected pieces",
         ));
-        ui.menu_button(tr(uv_brushes::UV_BRUSH_MENU), |ui| {
+        crate::focus::menu_button(ui, tr(uv_brushes::UV_BRUSH_MENU), |ui| {
             self.uv_brush_entries(ui)
         })
         .response
@@ -354,12 +364,12 @@ impl Workbench {
                 ui.close();
             }
         }
-        ui.menu_button(tr(piece_settings::PIECE_SETTINGS_LABEL), |ui| {
+        crate::focus::menu_button(ui, tr(piece_settings::PIECE_SETTINGS_LABEL), |ui| {
             self.piece_settings_menu(ui);
         })
         .response
         .on_hover_text(tr("Give the selected pieces their own unwrap settings"));
-        ui.menu_button(tr(seam_preferences::BUDGET_LABEL), |ui| {
+        crate::focus::menu_button(ui, tr(seam_preferences::BUDGET_LABEL), |ui| {
             self.budget_menu(ui)
         })
         .response

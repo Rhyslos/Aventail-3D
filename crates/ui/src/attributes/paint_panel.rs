@@ -3,6 +3,7 @@
 //! about the selected object while painting.
 
 use super::AttributesPanel;
+use crate::focus::InSight;
 use crate::panels::placeholder;
 use crate::text::tr;
 use egui::Ui;
@@ -26,7 +27,7 @@ impl AttributesPanel {
         self.trim_rows = !doc.scene().trim().rows.is_empty();
         // Sideways too, so a row wider than the panel can't push the
         // scroll bar past its edge.
-        crate::fitting::side_scroll("paint_tab").show(ui, |ui| {
+        crate::fitting::side_scroll("paint_tab").show_in_sight(ui, |ui| {
             self.channel_row(ui);
             self.brush_section(ui, doc.scene().paint().palettes());
         });

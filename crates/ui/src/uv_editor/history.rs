@@ -12,7 +12,7 @@ use super::UvEditor;
 use super::comparing::{Comparing, Way};
 use super::shape::UvShape;
 use crate::background::Task;
-use crate::focus::{self, WhyNot};
+use crate::focus::{self, InSight, WhyNot};
 use crate::number_field::NumberSlider;
 use crate::text::tr;
 use crate::theme;
@@ -330,7 +330,7 @@ impl UvEditor {
             .id_salt("unwrap history list")
             .auto_shrink([false, true])
             .max_height(height)
-            .show(ui, |ui| {
+            .show_in_sight(ui, |ui| {
                 focus::tell_rows(ui, tr("Kept unwraps"), false, false);
                 let row = Row {
                     id: None,

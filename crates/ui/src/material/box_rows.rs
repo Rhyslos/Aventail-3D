@@ -348,6 +348,7 @@ impl MaterialEditor {
         if !info.comes_next.is_empty() {
             section(ui, tr(super::COMES_NEXT));
             ui.horizontal_wrapped(|ui| {
+                crate::focus::together(ui);
                 for kind in &info.comes_next {
                     let Some(next) = registry.get(kind).map(|t| t.info()) else {
                         continue;
@@ -397,6 +398,7 @@ impl MaterialEditor {
             ),
         );
         ui.horizontal_wrapped(|ui| {
+            crate::focus::together(ui);
             for spec in &info.settings {
                 let mut on = b.shown.contains(spec.key.as_ref());
                 let name = spec.name.show();

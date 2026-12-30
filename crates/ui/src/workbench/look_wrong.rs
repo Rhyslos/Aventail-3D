@@ -9,6 +9,7 @@
 use super::Workbench;
 use crate::dialog::{self, Dialog};
 use crate::drawing::SceneDrawing;
+use crate::focus::InSight;
 use crate::palette::Mode;
 use crate::text::tr;
 use crate::theme;
@@ -231,7 +232,7 @@ impl Workbench {
                      as one step Ctrl + Z can take back."),
                 );
                 ui.add_space(4.0);
-                egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(420.0).show_in_sight(ui, |ui| {
                     egui::Grid::new("look_wrong_found")
                         .num_columns(3)
                         .spacing([10.0, 6.0])
