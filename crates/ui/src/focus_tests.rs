@@ -415,6 +415,11 @@ fn every_pop_up_of_the_app_is_one_for_keys() {
         if text.contains("ui.menu_button(") && !name.ends_with("focus.rs") {
             left.push(name.to_string());
         }
+        // (`focus::RightClickMenu` is, for a right click's: Shift + F10
+        // opens it too.)
+        if text.contains(".context_menu(") {
+            left.push(name.to_string());
+        }
     });
     assert!(left.is_empty(), "shown without its keys: {left:?}");
 }

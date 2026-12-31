@@ -212,7 +212,7 @@ impl Workbench {
         if let Some(touch) = crate::pen::touch_pressure(ui.ctx()) {
             self.brushing.touch = touch;
         }
-        if crate::focus::in_use(ui.ctx()) || !self.material.over_paint_area(ui.ctx()) {
+        if crate::focus::typing(ui.ctx()) || !crate::material::has_the_keys(ui.ctx()) {
             return;
         }
         let pressed = |ui: &Ui, key: Key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));

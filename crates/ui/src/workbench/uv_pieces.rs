@@ -30,12 +30,12 @@ pub(crate) const CUT_KEY: Key = Key::X;
 pub(crate) const STITCH_LABEL: &str = crate::text!("Stitch");
 pub(crate) const STITCH_HELP: &str = crate::text!(
     "Join the selected edges where the texture is cut: the smaller piece is moved, turned and \
-     sized to meet the other, and the seam goes. C over the UV Editor."
+     sized to meet the other, and the seam goes. C in the UV Editor."
 );
 pub(crate) const CUT_LABEL: &str = crate::text!("Cut");
 pub(crate) const CUT_HELP: &str = crate::text!(
     "Cut the texture along the selected edges: they become seams, and a part cut off is nudged \
-     away so you can move it. X over the UV Editor."
+     away so you can move it. X in the UV Editor."
 );
 pub(crate) const ALIGN_LABEL: &str = crate::text!("Align and spread");
 pub(crate) const ORIENT_LABEL: &str = crate::text!("Orient by edge");
@@ -355,9 +355,9 @@ impl Workbench {
         }
     }
 
-    /// C and X over the UV Editor.
+    /// C and X while the UV Editor has the keys.
     pub(super) fn uv_piece_keys(&mut self, ui: &Ui) {
-        if !self.uv_editor.hovered(ui.ctx()) || crate::focus::in_use(ui.ctx()) {
+        if !self.uv_editor.has_the_keys(ui.ctx()) || crate::focus::typing(ui.ctx()) {
             return;
         }
         if crate::components::kind_for(self.mode).is_none() && self.mode != Mode::Uv {

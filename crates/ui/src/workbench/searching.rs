@@ -108,6 +108,7 @@ impl Workbench {
             });
         }
         setting_entries(&mut out);
+        self.going_entries(ctx, &mut out);
         out
     }
 
@@ -247,6 +248,10 @@ impl Workbench {
         if !self.search.open {
             return;
         }
+        // The names of the fields in sight, to go to one by its name.
+        if !std::mem::replace(&mut self.search.fields_read, true) {
+            crate::focus::read_fields(ctx);
+        }
         let entries = self.search_entries(ctx);
         if let Some(action) = self.search.show(ctx, &entries) {
             self.run_search(action, ctx, actions, requests);
@@ -287,6 +292,7 @@ impl Workbench {
             SearchAction::Setting(id) => self.settings.open_at(id),
             SearchAction::Layout(layout) => self.switch_layout(layout),
             SearchAction::Paint(entry) => self.run_paint_entry(entry, ctx),
+            SearchAction::GoTo(goal) => self.go_to(goal, ctx),
             SearchAction::Script(index) => {
                 if let Some(command) = self.scripts.commands().get(index) {
                     let key = command.key.clone();

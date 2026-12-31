@@ -349,7 +349,7 @@ impl Workbench {
         if self.window_open()
             || self.scripts.window_open()
             || self.scripts.is_running()
-            || crate::focus::in_use(ui.ctx())
+            || crate::focus::typing(ui.ctx())
         {
             return;
         }

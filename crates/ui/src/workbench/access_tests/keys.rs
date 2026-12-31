@@ -207,15 +207,22 @@ fn tab_through_every_place() {
     super::write_out("tab.tsv", &table);
 }
 
+/// `Tab` in the view is the app's "back"; `F6` leads into the interface, and
+/// there `Tab` goes from button to button (F-001, F-101, F-002).
 #[test]
-#[ignore = "F-001: Tab can't get into the interface yet"]
 fn tab_gets_into_the_interface() {
     for mode in [Mode::Model, Mode::Polygons, Mode::Paint, Mode::Sculpt] {
         for back in [false, true] {
             let mut harness = with_cube(mode);
             assert_eq!(focused(&harness), None);
             tab(&mut harness, back);
-            assert!(focused(&harness).is_some(), "{mode:?}, back: {back}");
+            assert_eq!(focused(&harness), None, "{mode:?}: Tab is back");
+            harness.key_press(crate::focus::NEXT_PART);
+            harness.run_steps(3);
+            let first = focused(&harness).expect("F6 leads somewhere");
+            tab(&mut harness, back);
+            let next = focused(&harness).expect("Tab goes on");
+            assert_ne!(next, first, "{mode:?}, back: {back}");
         }
     }
 }
@@ -391,7 +398,7 @@ fn lit(harness: &H) -> Option<Heard> {
 }
 
 /// What is told as it changes, now.
-fn news(harness: &H) -> Vec<String> {
+pub(super) fn news(harness: &H) -> Vec<String> {
     let all = heard(harness).into_iter();
     all.filter(|h| h.live).map(|h| h.name).collect()
 }

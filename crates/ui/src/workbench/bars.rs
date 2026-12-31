@@ -615,19 +615,22 @@ impl Workbench {
                 ui.horizontal(|ui| {
                     if low {
                         let side = super::layout_buttons::BAR_HEIGHT;
-                        let place =
-                            ui.allocate_exact_size(egui::Vec2::splat(side), egui::Sense::click());
-                        crate::overflow::more_at(
-                            ui,
-                            place,
-                            tr(MENUS_BUTTON),
-                            |painter, rect| {
-                                let icon = crate::icons::Icon::Menu;
-                                let at = rect.shrink(6.0);
-                                crate::icons::paint(painter, at, icon, theme::TEXT);
-                            },
-                            |ui| self.menu_bar(ui, actions, requests, false),
-                        );
+                        let name = tr("Menu bar");
+                        crate::focus::in_part(ui, crate::focus::Part::Menus, name, |ui| {
+                            let place = ui
+                                .allocate_exact_size(egui::Vec2::splat(side), egui::Sense::click());
+                            crate::overflow::more_at(
+                                ui,
+                                place,
+                                tr(MENUS_BUTTON),
+                                |painter, rect| {
+                                    let icon = crate::icons::Icon::Menu;
+                                    let at = rect.shrink(6.0);
+                                    crate::icons::paint(painter, at, icon, theme::TEXT);
+                                },
+                                |ui| self.menu_bar(ui, actions, requests, false),
+                            );
+                        });
                     }
                     self.tabs_and_layouts(ui);
                 });
@@ -640,7 +643,12 @@ impl Workbench {
         let style = self.viewport.options().layout_switch;
         let name = self.file.name();
         let tabs = self.tab_strip.as_mut();
-        if let Some(choice) = layout_switch(ui, &name, unsaved, self.layout_choice, style, tabs) {
+        let current = self.layout_choice;
+        let part = crate::focus::Part::Projects;
+        let choice = crate::focus::in_part(ui, part, tr(super::PROJECTS_PART), |ui| {
+            layout_switch(ui, &name, unsaved, current, style, tabs)
+        });
+        if let Some(choice) = choice {
             self.switch_layout(choice);
         }
     }

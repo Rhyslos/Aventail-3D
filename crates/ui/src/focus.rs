@@ -22,6 +22,12 @@
 //! the keyboard is never lost: it stays on a number after Enter, goes to the
 //! row whose name was typed ([`then_to`]), or beside a button that is gone.
 //!
+//! From the view into the window's parts lead `F6` and `F10`, and Esc leads
+//! back ([`parts`], [decision
+//! 0375](../../../docs/decisions/0375-into-the-interface.md)). With the
+//! keyboard on a view, or on a button, the app's own keys go on working
+//! ([`typing`]).
+//!
 //! A bar that is part of the window itself ([`keep_bar`]) is one more such
 //! place: `Tab` goes into it when it came as the answer to a key, until Esc.
 //!
@@ -38,6 +44,7 @@ use std::collections::{HashMap, HashSet};
 mod bar;
 mod in_sight;
 mod keeper;
+mod parts;
 mod round;
 mod telling;
 mod tree;
@@ -46,6 +53,13 @@ pub(crate) use bar::{go_to_bar, keep_bar};
 pub(crate) use in_sight::{InSight, show_focused};
 #[cfg(test)]
 use keeper::after_opening;
+pub(crate) use parts::{
+    Goal, NEXT_PART, Part, RIGHT_CLICK_KEY, RightClickMenu, TO_THE_MENUS, arrived, fields, go_to,
+    in_part, keys_go_to, main_panel, missed, mouse_over, nothing_opened, on_a_view, read_fields,
+    right_click_in_view, right_clicked, tab_over,
+};
+#[cfg(test)]
+pub(crate) use parts::{part_with, round_of_parts};
 pub(crate) use telling::*;
 
 /// What is drawn over the app.
@@ -160,6 +174,8 @@ struct Keeper {
     sent: Option<u64>,
     /// What the app gave the keyboard while the view had it: a name to type.
     from_view: Option<Id>,
+    /// Whether a key led it to its place this frame ([`parts`]).
+    led: bool,
     /// The field something was typed in since it got the keyboard.
     written: Option<Id>,
     /// The last pass in which Esc took the keyboard off a control.
@@ -172,6 +188,10 @@ struct Keeper {
     was_at: Option<(Rect, Option<Id>)>,
     /// What is being scrolled into sight, and until which pass it is tried.
     bringing: Option<(Id, u64)>,
+    /// The parts of the window, and the ways between them.
+    parts: parts::Parts,
+    /// What opens a menu, or a list in one, as drawn this frame.
+    menus: HashSet<Id>,
 }
 
 /// Has `ctx` keep the keyboard as said above. Called each frame, before
@@ -291,11 +311,77 @@ pub(crate) fn tabbed(ctx: &Context) -> bool {
 }
 
 /// Whether something that uses keys has the keyboard. A window's title has
-/// it only so that a window can be told from the app.
+/// it only so that a window can be told from the app, and a view uses none
+/// itself.
 pub(crate) fn in_use(ctx: &Context) -> bool {
     ctx.memory(|m| m.focused()).is_some_and(|id| {
-        with(ctx, |k| !k.scopes.iter().any(|s| s.title == Some(id))).unwrap_or(true)
+        let title = |k: &mut Keeper| k.scopes.iter().any(|s| s.title == Some(id));
+        with(ctx, |k| !title(k) && !k.is_view(id)).unwrap_or(true)
     })
+}
+
+/// Whether the app's own single keys have to wait: a text or a number is
+/// being typed, or something open has the keyboard. On a button in the window
+/// they go on working, but for those that press it and lead on from it, which
+/// [`HeldForButton`] keeps for it.
+pub(crate) fn typing(ctx: &Context) -> bool {
+    let Some(id) = ctx.memory(|m| m.focused()) else {
+        return false;
+    };
+    in_use(ctx) && !with(ctx, |k| k.is_plain_button(ctx, id)).unwrap_or(false)
+}
+
+/// The keys of the button that has the keyboard, held back while the app reads
+/// its own: Space presses it, and doesn't open the search.
+pub(crate) struct HeldForButton(Vec<Event>);
+
+impl HeldForButton {
+    /// Takes them out of the input, if a button in the window has the
+    /// keyboard.
+    pub(crate) fn hold(ctx: &Context) -> Self {
+        if !in_use(ctx) || typing(ctx) {
+            return Self(Vec::new());
+        }
+        let theirs = |e: &Event| {
+            use egui::Key;
+            matches!(
+                e,
+                Event::Key {
+                    key: Key::Space
+                        | Key::Enter
+                        | Key::ArrowUp
+                        | Key::ArrowDown
+                        | Key::ArrowLeft
+                        | Key::ArrowRight
+                        | Key::Home
+                        | Key::End,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if !modifiers.command && !modifiers.alt
+            )
+        };
+        Self(ctx.input_mut(|i| {
+            let (held, rest) = std::mem::take(&mut i.events).into_iter().partition(theirs);
+            i.events = rest;
+            held
+        }))
+    }
+
+    /// Puts them back, for the button. A view that has the keyboard isn't
+    /// pressed by what the app had no use for.
+    pub(crate) fn give_back(self, ctx: &Context) {
+        if !self.0.is_empty() {
+            ctx.input_mut(|i| i.events.extend(self.0));
+        }
+        let open = with(ctx, |k| k.scopes.iter().any(|s| s.kind != Kind::Bar));
+        if open == Some(false) && on_a_view(ctx) {
+            ctx.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Space);
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Enter);
+            });
+        }
+    }
 }
 
 /// Whether Esc took the keyboard off a control in the window this frame: it
@@ -334,11 +420,12 @@ pub(crate) fn one_stop<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> 
     added
 }
 
-/// Draws with `add` what one of the dock's panels shows, scrolled to what
-/// has the keyboard: what else the dock draws (its lines and handles) is
-/// nowhere to stop.
-pub(crate) fn dock_panel(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    let ((), new) = telling::new_in(ui, add);
+/// Draws with `add` what the dock's panel `panel` shows, a part of the window
+/// ([`Part`]), scrolled to what has the keyboard: what else the dock draws
+/// (its lines and handles) is nowhere to stop.
+pub(crate) fn dock_panel(ui: &mut Ui, panel: crate::panel::Panel, add: impl FnOnce(&mut Ui)) {
+    let name = crate::trf!("{} panel", panel.title());
+    let ((), new) = telling::new_in(ui, |ui| in_part(ui, Part::Panel(panel), &name, add));
     with(ui.ctx(), |k| k.marks.in_panel(new));
     show_focused(ui);
 }

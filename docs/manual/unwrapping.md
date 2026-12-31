@@ -18,7 +18,7 @@
 ## How to use it
 
 1. Select an object. To work on part of it, pick the UV mode or press **1**, **2** or **3** and select the pieces (or polygons, edges or points in them). With nothing selected inside it, the whole object is used.
-2. Press **E** with the mouse over the UV Editor (or in the UV mode) and choose **Unwrap & project → Unwrap**, **Relax** or **Straighten**. They're in **UV → Lay out** too, with **Unfold across only** and **Unfold up only** (also in the ring's Unwrap & project group). To throw the texture on from a flat, box, cylinder or ball shape instead, see [Projections](projections.md).
+2. Click in the UV Editor (not needed in the UV mode), press **E** and choose **Unwrap & project → Unwrap**, **Relax** or **Straighten**. They're in **UV → Lay out** too, with **Unfold across only** and **Unfold up only** (also in the ring's Unwrap & project group). To throw the texture on from a flat, box, cylinder or ball shape instead, see [Projections](projections.md).
 3. Each is one undo step (**Ctrl + Z**), saved with the project and recorded on the object's [edit list](edit-list.md).
 
 What **Unwrap** does with each piece holding the selection:
@@ -56,7 +56,7 @@ All are remembered between sessions. Where closed pieces are cut open is in **UV
 
 | Action | Shortcut |
 |---|---|
-| Unwrap, Relax, Straighten | **E** over the UV Editor (or in the UV mode), or the UV menu |
+| Unwrap, Relax, Straighten | **E** in the UV Editor (or the UV mode), or the UV menu |
 | Unfold across only, Unfold up only | **UV → Lay out** |
 | Their settings | **UV → Settings → Unwrapping**, **UV → Settings → Relaxing** |
 | Select pieces | UV mode, then click (or **1**, **2**, **3** for parts) |

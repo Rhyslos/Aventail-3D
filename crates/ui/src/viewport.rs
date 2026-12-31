@@ -1048,6 +1048,14 @@ impl ViewportPanel {
             {
                 self.right_click = Some(at);
             }
+            // Shift + F10: in the middle of the view.
+            if self.paint_brush.is_none() && crate::focus::right_click_in_view(&response) {
+                self.right_click = Some(rect.center());
+            }
+            // (A key brought the keyboard here: this is the view in use.)
+            if response.gained_focus() {
+                self.active = slot;
+            }
             if !gizmo_busy && self.paint_brush.is_none() {
                 self.views[slot].capture_selection(
                     ui,

@@ -3,7 +3,7 @@
 //! mockup draws them: a small square picture with the name under it, the
 //! chosen one outlined in the accent colour.
 
-use crate::focus::{self, InSight};
+use crate::focus::{self, InSight, RightClickMenu};
 use crate::paint_layers::{ShelfAsk, material_kind_name, smart_kind_hint, smart_kind_name};
 use crate::text::tr;
 use crate::theme;
@@ -468,7 +468,7 @@ pub(crate) fn tips(
                 settings.take_picture(this);
             }
             if alpha.made().is_none() {
-                response.context_menu(|ui| {
+                response.right_click_menu(|ui| {
                     if ui.button(tr("Take out of your pictures")).clicked() {
                         sculpt.alpha_forget = Some(alpha.name().to_string());
                         ui.close();

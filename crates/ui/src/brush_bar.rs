@@ -11,7 +11,7 @@
 
 use crate::attributes::BrushSettings;
 use crate::brush_pictures::{BrushPictures, CARD_PICTURE};
-use crate::focus::{self, WhyNot};
+use crate::focus::{self, RightClickMenu, WhyNot};
 use crate::icons::Icon;
 use crate::pen::Curve;
 use crate::text::tr;
@@ -535,7 +535,7 @@ impl BrushBar {
                     preset.apply(settings);
                 }
                 if let Some(i) = saved_at {
-                    card.context_menu(|ui| {
+                    card.right_click_menu(|ui| {
                         if ui.button(tr("Delete this brush")).clicked() {
                             change = Some(SavedChange::Remove(*i));
                             ui.close();

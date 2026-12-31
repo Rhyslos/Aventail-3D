@@ -122,6 +122,10 @@ A screen reader has to be told what everybody else sees: a control's **name**, i
 | Many like parts, each with settings of its own (levels of detail) | Each inside `focus::one_of_many`: `Tab` goes through the one in use |
 | A menu, or a list in one | `dialog::menu` or `focus::menu_button` instead of `ui.menu_button` (a test fails on any other) |
 | A part that scrolls | `show_in_sight` instead of `show` (a test fails on any other) |
+| A bar or a panel | Drawn inside `focus::in_part`, with a `focus::Part`: `F6` goes to it ([decision 0375](docs/decisions/0375-into-the-interface.md)). A panel of the dock and what floats over a view are parts by themselves |
+| What a right click opens | `right_click_menu` instead of `context_menu` (a test fails on any other): `Shift + F10` opens it too. A row that a right click chooses asks `focus::right_clicked` |
+| A key that means something else in one part than in the rest | Asked for with `focus::keys_go_to`, never by where the mouse is, and named in `Workbench::own_keys` |
+| A key of the app | Read unless `focus::typing` (not `in_use`): it works with the keyboard on a button |
 | A control that uses the arrow keys itself | Drawn inside `focus::with_arrows`; `NumberField` and `NumberSlider` are |
 | A field that is there only while something is typed | `focus::then_to(ctx, field, row)`: who gets the keyboard afterwards |
 | A small button that repeats what a key does on its neighbour | `focus::for_the_mouse` |

@@ -5,7 +5,7 @@
 //! the views (P); the project's palettes; and the colour as hex and RGB.
 
 use super::{label, section};
-use crate::focus::WithKeys;
+use crate::focus::{RightClickMenu, WithKeys};
 use crate::number_field::{NumberField, NumberSlider};
 use crate::text::tr;
 use crate::theme;
@@ -532,7 +532,7 @@ pub(crate) fn palette_colour_menu(
     colour: [u8; 3],
 ) -> Option<ColourPick> {
     let mut picked = None;
-    response.context_menu(|ui| {
+    response.right_click_menu(|ui| {
         ui.set_min_width(crate::dialog::MENU_WIDTH);
         ui.label(egui::RichText::new(crate::colour_words::named(colour)).color(theme::TEXT_WEAK));
         if ui.button(tr(USE_COLOUR)).clicked() {

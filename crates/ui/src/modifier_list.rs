@@ -16,7 +16,7 @@
 //!
 //! Every change is a command, so Ctrl + Z takes it back.
 
-use crate::focus::WhyNot;
+use crate::focus::{RightClickMenu, WhyNot};
 use crate::icons;
 use crate::objects::DocRequest;
 use crate::text::tr;
@@ -273,18 +273,16 @@ impl ModifierRows {
             ));
         }
 
-        if response.clicked() || response.secondary_clicked() {
+        if response.clicked() || crate::focus::right_clicked(&response) {
             pick(doc, id, modifier.id, picked, out);
         }
         if response.drag_started_by(egui::PointerButton::Primary) {
             pick(doc, id, modifier.id, picked, out);
             self.dragging = Some((id, index));
         }
-        response.context_menu(|ui| {
+        response.right_click_menu(|ui| {
             ui.set_min_width(crate::dialog::MENU_WIDTH);
-            crate::dialog::scrolls_when_low(ui, |ui| {
-                menu_entries(ui, id, index, modifier, count, out);
-            });
+            menu_entries(ui, id, index, modifier, count, out);
         });
         rect
     }

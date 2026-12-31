@@ -170,7 +170,8 @@ fn esc_leaves_the_bar_and_tab_is_itself_again() {
     harness.run();
     harness.key_press(Key::Escape);
     harness.run();
-    assert!(harness.ctx.memory(|m| m.focused()).is_none());
+    // (On the view the keys are the app's: decision 0375.)
+    assert!(crate::focus::on_a_view(&harness.ctx));
     assert_eq!(bench(&mut harness).mode, crate::Mode::Points);
     harness.key_press(Key::Tab);
     harness.run();

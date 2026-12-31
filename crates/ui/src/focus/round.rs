@@ -40,6 +40,10 @@ impl InSet {
     pub(super) fn set(self) -> Id {
         self.set
     }
+
+    pub(super) fn row(self) -> Option<Id> {
+        self.row
+    }
 }
 
 /// A row of a list, as it was drawn.
@@ -75,6 +79,8 @@ pub(super) struct Marks {
     places: HashMap<Id, Rect>,
     /// What only the mouse needs.
     skipped: HashSet<Id>,
+    /// The views: `Tab` is the app's own key in them, so it passes them by.
+    views: HashSet<Id>,
     /// Where the dock is, and what of its own can be used with keys.
     docks: Vec<(LayerId, Rect)>,
     in_dock: HashSet<Id>,
@@ -151,6 +157,29 @@ impl Marks {
         self.skipped.insert(part);
     }
 
+    pub(super) fn view(&mut self, canvas: Id) {
+        self.views.insert(canvas);
+    }
+
+    #[cfg(test)]
+    pub(super) fn views(&self) -> &HashSet<Id> {
+        &self.views
+    }
+
+    pub(super) fn is_tab(&self, id: Id) -> bool {
+        self.tabs.contains_key(&id)
+    }
+
+    pub(super) fn is_front_tab(&self, id: Id) -> bool {
+        self.fronts.contains(&id)
+    }
+
+    /// How many tabs stand in the row of `tab`.
+    pub(super) fn tabs_beside(&self, tab: Id) -> usize {
+        let row = self.tabs.get(&tab);
+        self.tabs.values().filter(|r| Some(*r) == row).count()
+    }
+
     #[cfg(test)]
     pub(super) fn skipped(&self) -> &HashSet<Id> {
         &self.skipped
@@ -205,6 +234,7 @@ impl Marks {
             if !super::keeper::usable(w)
                 || !rect.is_positive()
                 || self.skipped.contains(&w.id)
+                || self.views.contains(&w.id)
                 || self.dock_line(w)
             {
                 continue;

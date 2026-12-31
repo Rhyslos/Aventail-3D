@@ -35,7 +35,7 @@ Everything is in **UV → Select in UVs** (the UV Editor's own **UV** menu has i
 | Action | Shortcut |
 |---|---|
 | Every command here | **UV → Select in UVs** (no keys, as chosen for isolate and sync) |
-| Select the whole pieces | **Alt + A** over the UV Editor (see [Selecting](selecting.md)) |
+| Select the whole pieces | **Alt + A** in the UV Editor (see [Selecting](selecting.md)) |
 
 ## Tips and common problems
 

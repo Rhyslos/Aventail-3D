@@ -17,7 +17,7 @@ If you just want a whole piece left alone, wait for **Lock a piece** (coming in 
 ## How to use it
 
 1. In the UV Editor, pick the **Points**, **Edges** or **Polygons** mode (press **1**, **2** or **3**) or the **UV** mode, and select the UVs to hold.
-2. Press **E** with the mouse over the UV Editor and choose **Pin** (or **UV → Pieces → Pin**). The pinned UVs show as **magenta dots** in the UV Editor, in every mode.
+2. Click in the UV Editor, press **E** and choose **Pin** (or **UV → Pieces → Pin**). The pinned UVs show as **magenta dots** in the UV Editor, in every mode.
 3. Unwrap, Relax or Straighten as usual (see [Unwrap, Relax and Straighten](unwrapping.md)):
    - **two or more pins:** Unwrap lays the piece out around them. The pins don't move, and the piece keeps its place, size and turn. A mirrored piece stays mirrored;
    - **one pin:** the piece is unwrapped as usual, then moved so the pin is back where it was;
@@ -35,7 +35,7 @@ None of their own. **UV → Settings → Unwrapping → Method** decides how the
 
 | Action | Shortcut |
 |---|---|
-| Pin, Unpin | **E** over the UV Editor (or in the UV mode), or **UV → Pieces** |
+| Pin, Unpin | **E** in the UV Editor (or the UV mode), or **UV → Pieces** |
 | Select UVs | **1**, **2**, **3** or the UV mode, then click or drag in the UV Editor |
 | Undo | **Ctrl + Z** |
 

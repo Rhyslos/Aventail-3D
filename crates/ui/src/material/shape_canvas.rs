@@ -318,6 +318,20 @@ impl ShapeCanvas {
     }
 }
 
+/// Its keys without Ctrl.
+pub(super) const PLAIN_KEYS: [(Key, ShapeKey); 10] = [
+    (Key::Q, ShapeKey::Tool(ShapeTool::Select)),
+    (Key::W, ShapeKey::Tool(ShapeTool::Move)),
+    (Key::R, ShapeKey::Tool(ShapeTool::Rotate)),
+    (Key::S, ShapeKey::Tool(ShapeTool::Scale)),
+    (Key::T, ShapeKey::Tool(ShapeTool::All)),
+    (PEN_KEY, ShapeKey::Tool(ShapeTool::Pen)),
+    (SHAPES_KEY, ShapeKey::Shapes),
+    (MIRROR_KEY, ShapeKey::Mirror),
+    (Key::Delete, ShapeKey::Remove),
+    (Key::Enter, ShapeKey::Finish),
+];
+
 impl MaterialEditor {
     /// Opens the shape canvas on Shape box `node` of the graph shown.
     pub(crate) fn open_shape_canvas(&mut self, node: BoxId) {
@@ -372,7 +386,7 @@ impl MaterialEditor {
         self.shape.as_mut().map_or(k, |s| s.key(k))
     }
 
-    /// Takes the shape canvas's keys while the pointer is over it (and
+    /// Takes the shape canvas's keys while it is the part in use (and
     /// nothing is being typed): its tools, the shapes list, the mirror
     /// line, Delete, Enter and Esc. True when the canvas is open (the
     /// node canvas's keys then wait).
@@ -381,25 +395,9 @@ impl MaterialEditor {
             return false;
         };
         shape.keys.clear();
-        let over = shape
-            .rect
-            .zip(ctx.pointer_hover_pos())
-            .is_some_and(|(rect, at)| rect.contains(at));
-        if typing || !over {
+        if typing || !super::has_the_keys(ctx) {
             return true;
         }
-        let plain = [
-            (Key::Q, ShapeKey::Tool(ShapeTool::Select)),
-            (Key::W, ShapeKey::Tool(ShapeTool::Move)),
-            (Key::R, ShapeKey::Tool(ShapeTool::Rotate)),
-            (Key::S, ShapeKey::Tool(ShapeTool::Scale)),
-            (Key::T, ShapeKey::Tool(ShapeTool::All)),
-            (PEN_KEY, ShapeKey::Tool(ShapeTool::Pen)),
-            (SHAPES_KEY, ShapeKey::Shapes),
-            (MIRROR_KEY, ShapeKey::Mirror),
-            (Key::Delete, ShapeKey::Remove),
-            (Key::Enter, ShapeKey::Finish),
-        ];
         let shortcuts = [
             (super::COPY_KEYS, ShapeKey::Copy),
             (super::LINKED_COPY_KEYS, ShapeKey::Copy),
@@ -415,7 +413,7 @@ impl MaterialEditor {
                     shape.keys.push(what);
                 }
             }
-            for (key, what) in plain {
+            for (key, what) in PLAIN_KEYS {
                 if i.consume_key(Modifiers::NONE, key) {
                     shape.keys.push(what);
                 }
@@ -470,7 +468,8 @@ impl MaterialEditor {
                 ShapeKey::Shapes => {
                     let at = ctx.pointer_hover_pos();
                     if let Some(s) = self.shape.as_mut() {
-                        s.list = at.or(s.area.map(|a| a.center()));
+                        let inside = at.filter(|at| s.area.is_some_and(|a| a.contains(*at)));
+                        s.list = inside.or(s.area.map(|a| a.center()));
                     }
                 }
                 ShapeKey::Mirror => self.toggle_mirror(document, note),

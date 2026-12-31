@@ -65,8 +65,10 @@ ui/src/settings/window/bars.rs 1
 ui/src/settings/window/pieces.rs 1
 ui/src/viewport/chrome.rs 1
 ui/src/workbench.rs 2
+ui/src/workbench/access_tests/crate_story.rs 9
 ui/src/workbench/access_tests/fits.rs 45
-ui/src/workbench/access_tests/keys.rs 58
+ui/src/workbench/access_tests/into.rs 41
+ui/src/workbench/access_tests/keys.rs 59
 ui/src/workbench/access_tests/places.rs 73
 ui/src/workbench/access_tests/said.rs 14
 ui/src/workbench/access_tests/second.rs 70
@@ -78,5 +80,6 @@ ui/src/workbench/graph_giving.rs 1
 ui/src/workbench/long_work.rs 1
 ui/src/workbench/paint_bakes.rs 1
 ui/src/workbench/paint_entries.rs 5
+ui/src/workbench/script_sharing.rs 2
 ui/src/workbench/small_window.rs 1
 uv/src/seams.rs 1

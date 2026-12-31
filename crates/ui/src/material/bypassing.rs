@@ -189,6 +189,7 @@ impl MaterialEditor {
             .order(Order::Foreground)
             .fixed_pos(super::note::kept_inside(rect, at))
             .show(ctx, |ui| {
+                crate::focus::keep(ui, crate::focus::Kind::PopUp);
                 egui::Frame::menu(ui.style()).show(ui, |ui| {
                     ui.set_min_width(140.0);
                     // A Painted box: paint on it (decision 0282).

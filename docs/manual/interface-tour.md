@@ -168,13 +168,39 @@ In the bars and panels of the main window the same keys work, once the keyboard 
 | `Home`, `End` | To the first and the last of the row or list |
 | `↑` `↓` in a number | A step more or less, as its small arrows do |
 | `Enter` in a number or a name | Takes what you typed; the keyboard stays there |
-| `Esc` | In a field, puts back what was there. On a button, or with nothing typed, it goes back to the 3D view. Your selection stays |
+| `Esc` | In a field, puts back what was there. On a button, or with nothing typed, it goes back to the view. Your selection stays |
 
 ![Left: the frame round a number the panel scrolled to. Right: the view dice's sides as a list, the first one framed.](../screenshots/2026-12-30-keyboard-frame.png)
 
 A panel scrolls by itself to what the keyboard is on. After you rename an object the keyboard is on its row, and when a button greys out or goes, on the one next to it.
 
-**Getting there from the 3D view** isn't possible with a key yet: there `Tab` steps [back to the Model mode](modes.md). Click a field first, or let your screen reader go there. The [command search](command-search.md) (`Space`) finds every command from anywhere.
+### Getting about without a mouse
+
+In the 3D view `Tab` steps [back to the Model mode](modes.md), as always. These keys take you into the rest of the window and back:
+
+| Key | What it does |
+|---|---|
+| `F6`, `Shift + F6` | To the next part of the window, or the one before: menus, projects and layouts, tools, left bar, view, panels |
+| `F10` | Opens the menus. `←` and `→` go to the next menu, or into a list and out of it; `Esc` closes them |
+| `Esc` | Back to the view you used last |
+| `Shift + F10` | Opens what a right click opens, on what the keyboard is on |
+| `Space` in the view | The [command search](command-search.md). It finds panels and fields too: *position x*, *objects* |
+
+**Each part remembers where you were in it.** Where several panels share one place, `F6` goes to their tabs first: the arrows choose another panel, `Enter` opens it, and `Tab` goes into it.
+
+**On a button, the tools' keys go on working.** `W` takes the Move tool and `Ctrl + Z` undoes. Only `Space`, `Enter` and the arrows belong to the button.
+
+**Not yet possible with keys alone:** turning the view, choosing one point or edge, and joining boxes in the [material graph](material-graphs.md) by a wire. That is being worked on.
+
+### Which part the keys belong to
+
+A few keys mean one thing in the 3D view and another in the [UV Editor](uv-editor.md) or on the [material graph](material-graphs.md). `X` cuts a [slit](slit.md) in the shape, or cuts UVs apart; `H` and `Z` frame what you see there; `E` opens that part's tools.
+
+**They belong to the part you clicked last,** or reached with `F6`. It doesn't matter where the mouse rests. While one of those two is in sight, a **thin line** shows which part it is. Clicking a tool or a menu doesn't change it. A [layout](#layouts) opens with the keys in its main part.
+
+**This is new:** it used to be the part under the mouse. The first time a key goes elsewhere than you point, the status bar tells you.
+
+![The UV Edit layout with a thin line round the UV Editor, the part clicked last; the status bar says that H went there though the mouse is over the 3D view.](../screenshots/2026-12-30-part-in-use.png)
 
 ### With a screen reader
 
@@ -186,7 +212,7 @@ A screen reader, such as Windows' own Narrator (`Ctrl + Windows + Enter` turns i
 - **in a [search](command-search.md)**, how many were found, and the one that is lit;
 - **what a [script](scripts.md#the-console-line) prints.**
 
-Everything you can press or fill in says what it is as you come to it: its name, its number with the unit, whether it is on or chosen, and **why it is greyed out** if it is. Rows of a list say where they stand, such as *Leg, 3 of 12*. The window has parts with names (the menu bar, the command palette, each panel), so your screen reader can go from one to the next.
+Everything you can press or fill in says what it is as you come to it: its name, its number with the unit, whether it is on or chosen, and **why it is greyed out** if it is. Rows of a list say where they stand, such as *Leg, 3 of 12*. The window has parts with names (the menu bar, the command palette, each panel). `F6` goes from one to the next and tells you its name, and your screen reader can do it its own way.
 
 The 3D view, the UV Editor and the [material graph](material-graphs.md) say in a sentence what they show: *Perspective view, Shaded. Points mode, Move tool. Chosen: Table (mesh). 4 points selected. 1 m wide, 60 cm deep, 0 m high, at X 0 m, Y 0 m, Z 75 cm.* Ask your reader for the description of the view to hear it again after a change.
 
@@ -288,13 +314,15 @@ Every key is listed in the **Keys** window: click **Keys** on the menu bar, afte
 | Loop / ring | Double-click / `Alt` + double-click |
 | Grow / shrink the selection | `Ctrl` + wheel (with a tool that has a count, like Bevel's segments, Loop cut's cuts or Extrude's bend segments: that count) |
 | Select all / invert | `Ctrl + A` / `Ctrl + I` |
-| Select connected (the whole part; over the UV Editor or in the UV mode, whole pieces) | `Alt + A` |
+| Select connected (the whole part; in the UV Editor or the UV mode, whole pieces) | `Alt + A` |
 | Delete the selection | `Delete` or `Backspace` (in the Points, Edges and Polygons modes, `Delete` deletes elements and `Backspace` dissolves them) |
 | Frame everything / the selection | `H` / `Z` |
 | Hide / isolate / show everything | `Shift + H` / `Ctrl + H` / `Alt + H` or `Ctrl + Shift + H` (see [Hide and isolate](hide-and-isolate.md)) |
 | Copy; paste copies; paste instances | `Ctrl + C`; `Ctrl + V`; `Alt + V` (see [Copies and instances](copies-and-instances.md)) |
 | Connect / Bridge / Weld (Weld onto a point) / Fill hole | `A` / `C` / `M` (`Ctrl + M`) / `J` |
 | Straight back to the Model mode, tool put away, Edit pivot off | `Tab` |
+| To the next part of the window; the one before; back to the view | `F6`; `Shift + F6`; `Esc` ([Getting about without a mouse](#getting-about-without-a-mouse)) |
+| Open the menus; what a right click opens | `F10`; `Shift + F10` |
 | Perspective, top, right, front view; all four | `F1`, `F2`, `F3`, `F4`; `F5` |
 | Perspective or orthographic | `P` |
 | Orbit, pan, zoom the view | Depends on your navigation controls; as standard right drag to orbit, middle drag to pan and the mouse wheel to zoom (`Alt` + left, middle or right drag work too). See [Navigating the view](navigating-the-view.md) |
@@ -302,6 +330,7 @@ Every key is listed in the **Keys** window: click **Keys** on the menu bar, afte
 ## Tips and common problems
 
 - **Colours:** the app is always dark, whatever your system prefers. The accent colour marks what's active. Palette icons are soft white, except the shapes you can create (cube, cylinder, plane, sphere), which are blue. The axes are always X red, Y blue, Z green, in the viewport, the palette's axis locks and next to the Coordinates fields; their letters are always shown too, so colour is never the only clue. Slightly dimmed icons are commands that aren't built yet.
+- **Problem:** a key does something else than you expected, such as `X` cutting a slit instead of the UVs. **Why:** it belongs to the part you clicked last, not to the one you point at. **Fix:** undo with `Ctrl + Z`, click the part you mean (it gets the [thin line](#which-part-the-keys-belong-to)), and press the key again.
 - **Problem:** the panels are in a strange arrangement after an update. **Why:** a saved layout from an older version didn't fit. **Fix:** the app replaces it with the standard layout automatically and says so in the status bar; if it still looks wrong, use **View → Reset panel layout**.
 - **Problem:** the viewport shows a tab after you dropped another panel onto it. **Why:** when two panels share the space, both keep their tabs so neither gets lost. **Fix:** drag the other panel back out, or use **View → Reset panel layout**.
 - **Problem:** on Linux, the app says a library "could not be loaded". **Fix:** install the library it names with your package manager (on Ubuntu, for example, `libxkbcommon-x11-0` and `mesa-vulkan-drivers`).

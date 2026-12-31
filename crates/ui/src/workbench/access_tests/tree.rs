@@ -9,11 +9,11 @@ use std::fmt::Write as _;
 
 /// One thing in the tree, as AccessKit's Windows side passes it on.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Heard {
-    pub(super) id: u64,
-    pub(super) role: Role,
+pub(in crate::workbench) struct Heard {
+    pub(in crate::workbench) id: u64,
+    pub(in crate::workbench) role: Role,
     /// What a reader says first. A label's name is its text.
-    pub(super) name: String,
+    pub(in crate::workbench) name: String,
     pub(super) value: Option<String>,
     pub(super) number: Option<f64>,
     pub(super) range: Option<(f64, f64)>,
@@ -122,7 +122,7 @@ impl Heard {
 /// Everything in the tree, in the order a reader goes through it. What
 /// AccessKit leaves out for a reader (plain containers, runs of text,
 /// hidden things) is left out here.
-pub(super) fn heard<S>(harness: &egui_kittest::Harness<'_, S>) -> Vec<Heard> {
+pub(in crate::workbench) fn heard<S>(harness: &egui_kittest::Harness<'_, S>) -> Vec<Heard> {
     let mut out = Vec::new();
     let root = harness.root();
     walk(&root, ("", (0, Role::Window), None), 0, &mut out);

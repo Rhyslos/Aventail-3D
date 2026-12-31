@@ -35,7 +35,7 @@ Greyed-out entries can't be used right now; hover over one to see why. Each entr
 
 | Action | Shortcut |
 |---|---|
-| Open the quad menu | Right-click in the viewport |
+| Open the quad menu | Right-click in the viewport, or press `Shift + F10` there: its lists then stand under one another, and `↑` `↓` go through them |
 | Close it | **Esc**, or click elsewhere |
 
 ## Tips and common problems

@@ -3,7 +3,7 @@
 
 use super::console::language_name;
 use super::{Request, ScriptsPanel};
-use crate::focus::{InSight, When};
+use crate::focus::{InSight, RightClickMenu, When};
 use crate::text::tr;
 use egui::{RichText, Ui};
 use script::Language;
@@ -130,7 +130,7 @@ impl ScriptsPanel {
         if response.double_clicked() {
             self.edit(path, now);
         }
-        response.context_menu(|ui| {
+        response.right_click_menu(|ui| {
             if ui.button(tr("Edit")).clicked() {
                 self.edit(path, now);
                 ui.close();

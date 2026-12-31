@@ -127,7 +127,7 @@ impl Workbench {
         let left = self.mode != Mode::Points
             || self.viewport.select_tool() != SelectTool::Brush
             || self.tool != crate::transforming::Tool::Select;
-        let typing = crate::focus::in_use(ui.ctx());
+        let typing = crate::focus::typing(ui.ctx());
         if left || (!typing && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))) {
             self.stop_cage_brush();
             return;

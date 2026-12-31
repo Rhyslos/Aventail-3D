@@ -208,6 +208,23 @@ impl MaterialEditor {
                 _ => {}
             }
         }
+        // Shift + F10: the menu of the box that is chosen, or a new box in
+        // the middle.
+        if crate::focus::right_click_in_view(response) {
+            self.canvas.search = None;
+            let mut chosen = self.canvas.selected.iter();
+            match (chosen.next().copied(), chosen.next()) {
+                (Some(id), None) => {
+                    let mut boxes = places.boxes.iter();
+                    let at = boxes.find(|b| b.id == id).map(|b| b.rect.center());
+                    self.canvas.menu = Some((id, at.unwrap_or(rect.center())));
+                }
+                _ => {
+                    let middle = self.canvas.view.on_canvas(rect, rect.center());
+                    self.open_search(middle, None, document);
+                }
+            }
+        }
         if let Some(at) = response.hover_pos() {
             ui.ctx()
                 .set_cursor_icon(cursor(&places.hit(at, &problems), &self.canvas.drag));

@@ -35,7 +35,7 @@ Keys that do something are lit; dark keys aren't used. The small coloured marks 
 | Yellow | **Menus and questions**: the shape lists (B and Alt + B), the tool menu (E) and questions such as "Save changes?" |
 | Pink | **Paint mode**: the painter's keys ([Painting textures](painting-textures.md)) |
 | Clay brown | **Sculpt mode**: the sculpting brushes' keys: 1 Draw, 2 Clay strips, 3 Inflate, 4 Crease, 5 Flatten, 6 Grab, 7 Snake hook, 9 Mask (again: box, lasso), L symmetry, Ctrl + I invert the mask, Alt + M clear it, Ctrl + R remesh for sculpting, Shift held smooths, Ctrl held digs in, [ and ] the size, Esc, Tab ([Sculpting](sculpting.md#shortcuts), [Sculpt brushes](sculpt-brushes.md#shortcuts), [Symmetry and masks](sculpt-symmetry-and-masks.md#shortcuts), [Remesh for sculpting](remesh-for-sculpting.md#shortcuts)) |
-| Green (light) | **Material mode**: the node canvas's keys, with the mouse over the canvas: Space adds a box, C a comment frame, Z frames, Delete and Backspace remove, also with the mouse elsewhere (Delete also a selected reroute dot), Tab backs out of your own box ([Material graphs](material-graphs.md#shortcuts)) |
+| Green (light) | **Material mode**: the node canvas's keys, once you have clicked on it: Space adds a box, C a comment frame, Z frames, Delete and Backspace remove, from anywhere on the page (Delete also a selected reroute dot), Tab backs out of your own box ([Material graphs](material-graphs.md#shortcuts)) |
 
 The chips at the top have the same colours. Click a chip to hide that situation's keys, for example to see only what works in the Model mode; click it again to bring them back.
 
@@ -83,7 +83,7 @@ Keys can't be changed yet; custom keys are planned.
 | Keep a key's jobs shown | Click it on the drawing (again to let go) |
 | Find any command by name, with its key | `Space` ([Command search](command-search.md)) |
 | Do what the tool in use is set to, without a drag; let go of what it shows | `Enter`; `Esc` ([Tools by number](attributes.md#tools-by-number)) |
-| Find a box to add, on the material graph's canvas | `Space` with the mouse over the canvas ([Material graphs](material-graphs.md)) |
+| Find a box to add, on the material graph's canvas | `Space`, once you have clicked on the canvas ([Material graphs](material-graphs.md)) |
 | Come back out of your own box on the material graph's canvas | `Tab` ([Material graphs](material-graphs.md#your-own-boxes)) |
 | On the material graph's canvas: remove the selected [reroute dot](concepts.md#reroute-dot) | `Delete` ([Material graphs](material-graphs.md#reroute-dots)); click a wire to add one, drag it to move it |
 | On the material graph's canvas: find a box by name | No key yet: the **Find in the graph** field above the canvas (Enter in it goes to the next match, Esc empties it) ([Material graphs](material-graphs.md#finding-a-box)) |
@@ -102,6 +102,10 @@ Keys can't be changed yet; custom keys are planned.
 | Leave editing points, then the shape canvas, back to the graph | `Tab` (`Esc` only cancels a pen line or a drag) |
 | Stop a running script | `Esc`, only while a script runs (or **Stop** in the status bar) ([Scripting](scripts.md#stopping-a-script)) |
 | Go round in an open window or question | `Tab`, `Shift + Tab` ([Windows without a mouse](interface-tour.md#windows-without-a-mouse)) |
+| Go from part to part of the window (menus, tools, view, panels); back to the view | `F6`, `Shift + F6`; `Esc` ([Getting about without a mouse](interface-tour.md#getting-about-without-a-mouse)) |
+| Open the menus; go through them | `F10`; `↑` `↓` in a menu, `←` `→` to the next menu or into a list and out |
+| Open what a right click opens, at what the keyboard is on | `Shift + F10` (the menu key beside the right `Ctrl` doesn't reach the app) |
+| Give a part the keys that mean two things (`X`, `C`, `H`, `Z`, `E`) | Click in it, or `F6` ([Which part the keys belong to](interface-tour.md#which-part-the-keys-belong-to)) |
 | Go round the main window's bars and panels, once the keyboard is in one; move inside a row or a list | `Tab`, `Shift + Tab`; the arrows, `Home`, `End` ([The main window with the keyboard](interface-tour.md#the-main-window-with-the-keyboard)) |
 | Show the Scripts panel, the keyboard in its console line, or put it away | `F11` (or **Window → Scripts**) ([Scripting](scripts.md#the-scripts-panel)) |
 | Run the script you're editing, or only its selected lines | `Ctrl + Enter`, in the Scripts panel's editor ([Scripting](scripts.md#the-editor)) |

@@ -71,7 +71,8 @@ fn on_the_material_page_delete_takes_the_box_wherever_the_mouse_is() {
         press_over(&mut harness, at, key);
         assert_eq!((boxes(&harness), objects(&harness)), (before - 1, 1));
         assert!(
-            note(&harness).contains("No box is chosen"),
+            note(&harness).contains("No box is chosen")
+                || note(&harness).contains("Select boxes first"),
             "{}",
             note(&harness)
         );

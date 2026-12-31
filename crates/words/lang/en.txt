@@ -136,6 +136,7 @@
 3D viewport
 3d print slicer mm inches
 3d print union boolean stl
+3d view model camera panel
 4 GB
 4096 px
 48 × 48
@@ -293,6 +294,8 @@ A project keeps {} versions by hand at most: delete one first.
 A project's scripts can't be edited here. Copy one to your library to change it, then keep it with the project again.
 A quarter
 A quarter of a circle 1 m across, lying on the ground
+A right click opens nothing here. Space finds every command.
+A right click opens nothing in the view: the quad menu is off. Settings → Interface → Menus has its switch; Space finds every command.
 A right-click in the viewport opens four short lists around the mouse. A right drag that turns the view never opens it. Off, a right-click does nothing.
 A ring (doughnut) 1 m across, lying on the ground
 A ring instead of a loop, with a double-click
@@ -1424,7 +1427,7 @@ Cut a new loop of edges all the way around a shape: point at an edge, then click
 Cut a thin groove into the shape along the selected edges, like a panel line, or raise a ridge out of it: drag in or out
 Cut along
 Cut along hard edges
-Cut along the selected edges (over the UV Editor)
+Cut along the selected edges (in the UV Editor)
 Cut and join
 Cut corners sharper than
 Cut every polygon into triangles the same way the viewport does, so a bake in Substance Painter matches the game exactly
@@ -1440,7 +1443,7 @@ Cut the corner off the selected edges or points, with a width, segments and roun
 Cut the curve in two at the selected points: each piece becomes a curve of its own, with the same sweep or lathe. A closed curve opens there.
 Cut the other selected shapes out of the one selected first, like a hole or a notch. The cutters stay shapes of their own, drawn as outlines: move or edit one and the cut follows.
 Cut the shapes where they need it to lie flat, by the seam settings (UV → Settings)
-Cut the texture along the selected edges: they become seams, and a part cut off is nudged away so you can move it. X over the UV Editor.
+Cut the texture along the selected edges: they become seams, and a part cut off is nudged away so you can move it. X in the UV Editor.
 Cut through
 Cut to the strip
 Cut to the strip: a band of the material at its real-world size, so every strip keeps the same scale (bricks, planks, panels). Shrink to fit: the whole material made small enough to fill the strip's height, repeating along it (a pipe's round shape, a row of bolts).
@@ -1948,7 +1951,7 @@ Find a box
 Find a box by its name, your own box's name, the choice it is set to, or a comment frame's title or note
 Find a box in the graph…
 Find a box or a comment frame in the material graph by its name, and go to it (the search field on the canvas bar)
-Find a box to add to the material graph (Space over the canvas)
+Find a box to add to the material graph (Space on the canvas)
 Find a key or action
 Find any command by typing part of its name
 Find any command by typing part of its name (Space)
@@ -2144,6 +2147,7 @@ Go back to “{}”
 Go through them
 Go to its tab
 Go to the message at the top
+Go to {}
 Godot
 Godot toon
 Godot's look with its own toon shading (a material's Diffuse Mode set to Toon): the sun's light in a soft step
@@ -2804,6 +2808,7 @@ It is at
 It is at the bottom already
 It is at the top already
 It is in as many groups as a layer can be
+It is in the {} layout
 It is standard already
 It is still {}.
 It is the only layer, so it stays. Its eye hides it
@@ -2842,7 +2847,7 @@ Join pairs of triangles into four-sided polygons once, the squarest first: the s
 Join pairs of triangles into four-sided polygons, the squarest first, so a triangulated shape is easy to loop cut and smooth again. UV seams, hard edges and material borders stay.
 Join pairs of triangles lying flat together into four-sided polygons. Off, the result is all triangles.
 Join the last point to the first, and finish
-Join the selected edges where the texture is cut: the smaller piece is moved, turned and sized to meet the other, and the seam goes. C over the UV Editor.
+Join the selected edges where the texture is cut: the smaller piece is moved, turned and sized to meet the other, and the seam goes. C in the UV Editor.
 Join the selected points or edges with a new edge across their polygon
 Join the selected shapes into the first of them, as one plain mesh, each part staying where it was
 Join the texture along edges, or cut it apart: choose this to see the two
@@ -3364,6 +3369,7 @@ Mesh → Modifiers
 Mesh → Remove
 Mesh → Shading
 Mesh → Shape and object
+Message at the top
 Metal
 Metal only
 Metal plate
@@ -3860,6 +3866,7 @@ Open the Settings window, where every setting has its home
 Open the canvas
 Open the folder
 Open the graph to fix it: the box that can't run is marked there, with why.
+Open the menus
 Open the painting view and paint on this box with the painter's brushes
 Open the project as it was at the save before the last. The damaged file stays as it is until you save.
 Open the project as you last saved it. The backup copies are put away and kept for a week.
@@ -4004,6 +4011,7 @@ Palettes this project already has by the same name are its own: the pasted boxes
 Pan / zoom the canvas
 Panel
 Panel layout reset to the standard arrangement.
+Panels
 Parts of the object shade the parts behind them from the sun
 Paste
 Paste boxes
@@ -4194,6 +4202,9 @@ Polygons
 Polygons folded over or squashed flat get no pixels of their own, so the bake smears or comes out back to front there. Fix unwraps their pieces.
 Polygons mode (3): select polygons, then Assign.
 Position
+Position X
+Position Y
+Position Z
 Position, rotation and scale
 Positions are in the world. Type a value and press Enter, or drag the number sideways. Each change is one undo step.
 Prefer seams here
@@ -4237,6 +4248,7 @@ Projection cancelled: the UVs are as they were.
 Projection kept. Ctrl + Z takes it back.
 Projection stroke
 Projects
+Projects and layouts
 Projects you save or open are listed here
 Puff
 Pull the UVs under the brush towards its middle (Ctrl: push them out): to give a detail less, or more, of the texture
@@ -4280,6 +4292,8 @@ Put this bar away; the scripts stay off
 Put this layer's edits at the end of the layer below, making them one layer
 Put this layout's panels back where they were at first
 Puts more of the bevel on one side of the edges than the other: 0% is even. Along a loop it stays on the same side all the way round. Flip side swaps the side.
+Puts the keyboard in this field
+Puts the keyboard in this panel
 Q
 Q select, W move, R rotate, S scale, T all; P pen, B basic shapes, M mirror line. Double-click a piece to edit its points. Ctrl + C / V copy and paste; Alt + V pastes linked copies. Alt + G groups, Shift + G ungroups. Tab goes back; Esc cancels.
 Quadify
@@ -4459,6 +4473,9 @@ Rotate {}
 Rotate {}'s pivot
 Rotating: {:.1}°
 Rotation
+Rotation X
+Rotation Y
+Rotation Z
 Rotation and scale
 Rotation shows for one object, in the Model mode or with Edit pivot on
 Rough
@@ -4673,7 +4690,7 @@ Select connected works on points, edges or polygons: press 1, 2 or 3 (or use the
 Select connected works on points, edges or polygons: press 1, 2 or 3 (or use the UV mode) and select a little of the part first.
 Select connected: select a {} of the part first.
 Select connected: select a {} of the piece first.
-Select connected: the whole part the selection is on (over the UV Editor or in the UV mode, the whole pieces)
+Select connected: the whole part the selection is on (in the UV Editor or the UV mode, the whole pieces)
 Select curve
 Select every hard edge: where the shading breaks into a crisp edge. Shows the Edges mode.
 Select every object, or in the Points, Edges and Polygons modes every element of the selected objects
@@ -4969,6 +4986,9 @@ Sides
 Sides of a polygon, points of a star
 Size
 Size (sideways) and strength (up and down)
+Size X
+Size Y
+Size Z
 Size a comment frame
 Size a decal
 Size along X
@@ -5187,7 +5207,7 @@ Still painting: Tab doesn't leave the texture painter. Choose the Standard tab o
 Stipple
 Stitch
 Stitch & cut
-Stitch the selected edges (over the UV Editor)
+Stitch the selected edges (in the UV Editor)
 Stitches
 Stone
 Stone tiles
@@ -5943,11 +5963,10 @@ This project has a script. It won't run until you turn it on.
 This project has no other graph. Make one with New graph to compare them.
 This project has no palettes yet: make one in the Paint mode's colour picker (Palette, then New palette).
 This project has no room for more colour palettes (at most {}); delete one it doesn't use, then paste again.
-This project has {} {script|scripts} you haven't turned on. {It won't|They won't} run until you do.
-This project has {} {script|scripts}. They won't run until you turn them on.
 This project is now in {}: lengths show and are typed in {}. Ctrl + Z takes it back.
 This project isn't saved yet, so it has no folder: the script can't reach files until it is.
 This project's own are on the page This project
+This project's scripts
 This project's scripts are off on this computer: they won't run until you turn them on again.
 This project's scripts are off: turn them on first (right-click one, or the bar over the view).
 This project's scripts are off: turn them on first (the bar over the view).
@@ -6007,6 +6026,8 @@ To change it: select the edge (Edges mode, 2) and choose UV → Seams → Clear 
 To reach its buttons, press Space and type: message at the top.
 To stand an object on another: Z only, this object's Lowest with the other's Highest.
 To take the polygons away and leave a hole, use Delete instead. To keep the surface but lose a corner, Weld or Bevel are usually what you want.
+To the next part of the window: menus, tools, view, panels
+To the part of the window before
 Too big for the graphics card to draw: {}. Something simpler stands in its place in the views. The shape itself is whole, and saves and exports as usual.
 Too few points to sculpt: a brush only moves the points a shape has. Remesh (Ctrl + R) gives it an even surface of many.
 Too small: past {} million polygons remeshing is refused. Make the voxel size bigger.
@@ -6019,7 +6040,7 @@ Tool in use
 Tool menu
 Tool menu's look
 Tool menu: 
-Tool menu: every tool for the mode, at the mouse (over the UV Editor, the UV tools)
+Tool menu: every tool for the mode, at the mouse (in the UV Editor, the UV tools)
 Tools
 Tools for UVs
 Tools for objects
@@ -6340,6 +6361,7 @@ Welded 1 point away. Ctrl + Z takes it back; change the Distance under Last edit
 Welded {} {point|points} away. Ctrl + Z takes it back; change the Distance under Last edit.
 What Auto-unwrap does
 What a click fills: the polygon under the mouse, its whole UV piece, or every polygon with its material. Drag to fill several
+What a right click opens, at what the keyboard is on
 What an edit squashed or stretched is laid out again
 What dark (left) to light (right) becomes
 What decides where Top shows.
@@ -6910,7 +6932,10 @@ brown
 brownish grey
 brush
 brush paint tip
+brush size flow opacity hardness panel
+brush size strength detail panel
 brushes
+brushes tips colours materials smart masks stencils panel
 budget give the selection this budget clear the selection's budget
 build {} has no download address
 build {} has no setup program yet
@@ -6936,6 +6961,7 @@ code
 code editor console output
 colour
 connected
+console output panel
 context menu mouse button
 copy remove
 copy settings paste settings
@@ -6991,6 +7017,7 @@ edges between faces facing opposite ways
 edges shared by three or more faces
 edges with no length
 edit
+edits history stack panel
 environment hdri world sky preview reflection
 every polygon is a triangle already
 exit
@@ -7001,7 +7028,10 @@ face with no area
 faces with no area
 feeds nothing
 feeds {}
+field value
+field value brush
 file window document
+fill mask opacity panel
 fitted
 flags
 flat box cylinder ball flat, from the view world-aligned planar cubic sphere
@@ -7221,6 +7251,7 @@ local global
 local global orientation space coordinate world object gimbal
 locked
 locked piece
+lod detail panel
 lod levels of detail
 lod lods
 looking at the shape
@@ -7288,6 +7319,7 @@ no rows yet
 no two neighbouring triangles can be joined: raise Max angle or Max shape distortion, or untick a Keep setting
 no two points are closer together than the Distance: raise it to weld points further apart
 no version has been published yet
+node canvas boxes panel
 none
 none of its chosen points are left: choose them again, or use all points
 none of its polygons can be used: their points are missing or impossibly far away
@@ -7393,6 +7425,7 @@ polygons are given material {}, but an object has at most {}
 polygons kept
 position
 position rotation scale size everything freeze reset
+position size rotation x y z numbers panel
 pressure → flow
 pressure → size
 pressure → strength
@@ -7457,6 +7490,7 @@ selected
 selected edges
 selected polygons' edges
 separate detach
+settings properties dimensions modifiers panel
 sew weld
 shading look wire solid
 shape
@@ -7484,6 +7518,7 @@ snap magnet
 soft
 something in the app went wrong working it out. It is tried again when the shape or a setting changes; please report it
 spacing size ground floor metre
+sphere look panel
 split rip
 starter graph
 starting a new project
@@ -7512,6 +7547,7 @@ texel density pixels resolution
 texels
 text
 texture size texel density 256 512 1024 2048 4096 8192 16384 × px pixels per metre resolution
+texture unwrap pieces panel
 that edit no longer exists
 that element isn't in the mesh
 that layer no longer exists
@@ -7668,6 +7704,7 @@ top
 top left
 top right
 translucency
+tree outliner list scene names panel
 triangle
 triangles
 triangulation tris wire
@@ -7689,6 +7726,7 @@ undo memory
 units
 unlocked
 unwrap
+unwrap pack margin panel
 unwrap recipes
 update upgrade internet online privacy telemetry
 used colours
@@ -7789,6 +7827,7 @@ zoom to cursor pivot depth auto camera navigation
 {} came to this texture later: it has its own now, {}, and looks as it did.
 {} came to this texture later: with the old painting, it gets a texture of its own and looks as it does now.
 {} can't be brought in: {}
+{} can't be changed now: this is the panel it is in.
 {} can't change the scene while an export is starting: the export is made from the scene as it is. Warn instead (Script:warn), or stop the export with a reason (Export:cancel).
 {} can't change the scene: an earlier change couldn't be made, so nothing this run does will be kept.
 {} can't go inside itself, even through other boxes of yours.
@@ -8069,6 +8108,7 @@ zoom to cursor pivot depth auto camera navigation
 {} was written for scripting version {}; this app has {}. It runs with that version's calls, but the output says which ones to change.
 {} wasn't added: {}.
 {} wasn't saved.
+{} went to {}, which you clicked last (the thin line), not to {} under the mouse.
 {} wide, {} deep, {} high
 {} with Preset.{} writes a .{} file: end the path in .{} (such as models/chair.{}).
 {} with a bend

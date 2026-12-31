@@ -11,6 +11,12 @@ use crate::quad_menu::{QuadAction, QuadItem, Quadrant};
 use crate::text::tr;
 use crate::tool_menu::Ready;
 
+/// What Shift + F10 says in a view while the quad menu is off.
+const NO_QUAD_MENU: &str = crate::text!(
+    "A right click opens nothing in the view: the quad menu is off. Settings → Interface → Menus \
+     has its switch; Space finds every command."
+);
+
 impl Workbench {
     /// Whether something is under way that a right-click belongs to (a
     /// drag it cancels, a click being waited for, a window): then it never
@@ -38,12 +44,17 @@ impl Workbench {
 
     /// Opens the quad menu where the viewport was right-clicked, if it is
     /// switched on and nothing else wanted the click.
-    pub(super) fn open_quad_menu(&mut self) {
+    pub(super) fn open_quad_menu(&mut self, by_key: bool) {
         let Some(at) = self.viewport.take_right_click() else {
             return;
         };
-        if self.tool_menu.settings.quad_menu && !self.right_press_busy && !self.busy_for_quad() {
-            self.quad_menu.open(at);
+        let busy = self.busy_for_quad() || self.right_press_busy && !by_key;
+        let on = self.tool_menu.settings.quad_menu;
+        if on && !busy {
+            self.quad_menu.open(at, by_key);
+        } else if !on && by_key {
+            // (With the mouse nothing happens, and nothing is said.)
+            self.note = Some(tr(NO_QUAD_MENU).into());
         }
     }
 

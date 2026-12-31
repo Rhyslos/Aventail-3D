@@ -63,7 +63,7 @@ impl Workbench {
     /// `Q` steps through the select tools; Ctrl + A selects all and
     /// Ctrl + I inverts. Not while typing.
     pub(super) fn select_keys(&mut self, ui: &Ui) {
-        if crate::focus::in_use(ui.ctx()) || self.renaming() {
+        if crate::focus::typing(ui.ctx()) || self.renaming() {
             return;
         }
         let (next, all, invert, connected) = ui.input_mut(|i| {
@@ -75,9 +75,9 @@ impl Workbench {
             )
         });
         if connected {
-            // Over the UV Editor, or in the UV mode, Alt + A means the
-            // pieces in the texture, not the whole part (decision 0124).
-            let in_uvs = self.mode == Mode::Uv || self.uv_editor.hovered(ui.ctx());
+            // In the UV Editor, or in the UV mode, Alt + A means the pieces
+            // in the texture, not the whole part (decision 0124).
+            let in_uvs = self.mode == Mode::Uv || self.uv_editor.has_the_keys(ui.ctx());
             self.select_requests.push(if in_uvs {
                 SelectRequest::ConnectedInUvs
             } else {

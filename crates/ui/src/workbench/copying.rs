@@ -58,7 +58,7 @@ impl Workbench {
     /// Ctrl + C, Ctrl + V, Alt + C and Alt + V. Not while typing (text
     /// fields copy and paste text).
     pub(super) fn copying_keys(&mut self, ui: &Ui) {
-        if crate::focus::in_use(ui.ctx()) || self.renaming() {
+        if crate::focus::typing(ui.ctx()) || self.renaming() {
             return;
         }
         let (copy, paste, paste_instances) = ui.input_mut(|i| {

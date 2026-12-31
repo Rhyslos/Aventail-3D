@@ -319,15 +319,6 @@ impl MaterialEditor {
         self.paint.is_some()
     }
 
-    /// Whether the mouse is over the painting view's painting area.
-    pub(crate) fn over_paint_area(&self, ctx: &Context) -> bool {
-        self.paint
-            .as_ref()
-            .and_then(|p| p.area)
-            .zip(ctx.pointer_hover_pos())
-            .is_some_and(|(area, at)| area.contains(at))
-    }
-
     /// Tab on the painting view: back to the graph, or why not yet.
     pub(crate) fn paint_step_back(&mut self, stroking: bool, note: &mut Option<String>) {
         if self.paint.is_none() {

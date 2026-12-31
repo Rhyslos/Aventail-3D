@@ -6,7 +6,7 @@
 //! which phase brings them, so the layout is complete from the start.
 
 use crate::commands::CommandId;
-use crate::focus::{self, WhyNot, WithKeys};
+use crate::focus::{self, RightClickMenu, WhyNot, WithKeys};
 use crate::icons::{self, Icon};
 use crate::overflow::{self, Use};
 use crate::selecting::SelectTool;
@@ -957,7 +957,7 @@ fn script_button(
         clicked = Some(PaletteCommand::Script(index));
     }
     if !listed {
-        response.context_menu(|ui| {
+        response.right_click_menu(|ui| {
             if ui.button(tr(UNPIN_LABEL)).clicked() {
                 clicked = Some(PaletteCommand::Unpin(index));
                 ui.close();

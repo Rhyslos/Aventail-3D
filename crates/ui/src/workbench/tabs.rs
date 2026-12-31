@@ -111,6 +111,8 @@ pub(super) struct TabPlace {
     count: usize,
     /// Whether its panel is the one in front.
     front: bool,
+    /// The panel that is.
+    shown: Panel,
 }
 
 /// Where every panel's tab stands.
@@ -123,6 +125,7 @@ pub(super) fn tab_places(dock: &egui_dock::DockState<Panel>) -> Vec<TabPlace> {
                 at,
                 count,
                 front: leaf.active.0 == at,
+                shown: leaf.tabs().get(leaf.active.0).copied().unwrap_or(*panel),
             };
             leaf.tabs().iter().enumerate().map(place)
         })
@@ -392,12 +395,12 @@ impl TabViewer for PanelViewer<'_> {
 
     fn ui(&mut self, ui: &mut Ui, tab: &mut Panel) {
         let Some(row) = self.rows.of(*tab) else {
-            crate::focus::dock_panel(ui, |ui| self.panel(ui, tab));
+            crate::focus::dock_panel(ui, *tab, |ui| self.panel(ui, tab));
             return;
         };
         // More tabs than have room side by side: a row of its own, with »
         // for the rest, and the panel under it.
-        crate::focus::dock_panel(ui, |ui| self.under_its_tabs(ui, tab, &row));
+        crate::focus::dock_panel(ui, *tab, |ui| self.under_its_tabs(ui, tab, &row));
     }
 
     fn is_closeable(&self, _tab: &Panel) -> bool {
@@ -411,6 +414,7 @@ impl TabViewer for PanelViewer<'_> {
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
         if let Some(place) = self.tabs.iter().find(|t| t.panel == *tab) {
             crate::focus::tell_tab(response, place.at, place.count, place.front);
+            crate::focus::tab_over(response, place.shown);
         }
     }
 

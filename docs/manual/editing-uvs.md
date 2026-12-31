@@ -28,11 +28,11 @@ For laying pieces flat automatically, see [Unwrap, Relax and Straighten](unwrapp
    - **T**: all of them at once.
 
    You see the change while you drag, on the texture square and in the numbers of the model's UVs. Each drag is **one undo step**: **Ctrl + Z** takes it back. In the UV mode you can also drag in the viewport to move the texture right on the shape: see [Editing UVs on the model](uvs-on-the-model.md).
-4. For an exact quarter turn or a mirror, press **E** with the mouse over the editor and choose **Turn & flip**: its four tools open in its place on the ring. Choose **Turn left 90°**, **Turn right 90°**, **Flip left to right** or **Flip upside down**. They turn or mirror the selection about its middle. (They're in the **UV** menu too.)
+4. For an exact quarter turn or a mirror, click in the editor, press **E** and choose **Turn & flip**: its four tools open in its place on the ring. Choose **Turn left 90°**, **Turn right 90°**, **Flip left to right** or **Flip upside down**. They turn or mirror the selection about its middle. (They're in the **UV** menu too.)
 
 **Pieces stay whole.** When you move a polygon, its neighbours in the same piece keep their shared corners with it: the piece bends rather than tearing. Corners on the other side of a [seam](concepts.md#uvs-and-texturing) belong to another piece and stay where they are. (Other programs call this "sticky selection, shared location".)
 
-**The E menu follows the mouse.** With the mouse over the UV Editor, **E** shows the UV tools, in any of the Points, Edges, Polygons and UV modes; over the viewport, the modelling tools. In the UV mode it always shows the UV tools. [Mark seams and Clear seams](seams.md), [Unwrap, Relax and Straighten](unwrapping.md), [Pack](packing.md) and [Pin and Unpin](pins.md) are there too. See [The tool menu](tool-menu.md).
+**The E menu goes with the part you clicked last.** In the UV Editor, **E** shows the UV tools, in any of the Points, Edges, Polygons and UV modes; in the viewport, the modelling tools. A [thin line](interface-tour.md#which-part-the-keys-belong-to) shows which part that is. In the UV mode it always shows the UV tools. [Mark seams and Clear seams](seams.md), [Unwrap, Relax and Straighten](unwrapping.md), [Pack](packing.md) and [Pin and Unpin](pins.md) are there too. See [The tool menu](tool-menu.md).
 
 **Place pieces exactly** with the three menus in the UV Editor's menu line:
 
@@ -66,8 +66,8 @@ The gizmo uses the viewport's snapping settings (the magnet button on the palett
 | Cancel a drag | **Esc** or a right click |
 | Back to the Model mode | **Tab**, once the drag is let go (during a drag Tab waits, as in the viewport) |
 | Place your own pivot | **Ctrl + click** in the editor, with **Pivot → Your own point** chosen |
-| UV tools (turn, flip and those to come) | **E** with the mouse over the editor |
-| Frame the selection's UVs | **Z** with the mouse over the editor |
+| UV tools (turn, flip and those to come) | **E**, once you have clicked in the editor |
+| Frame the selection's UVs | **Z**, once you have clicked in the editor |
 | Undo | **Ctrl + Z** |
 
 The turn and flip commands have no keys yet; ask for them if you use them often.

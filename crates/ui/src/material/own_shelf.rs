@@ -8,6 +8,7 @@
 
 use super::MaterialEditor;
 use super::own_boxes::BoxFileAsk;
+use crate::focus::RightClickMenu;
 use crate::shelf_cards::card;
 use crate::text::tr;
 use crate::theme;
@@ -107,7 +108,7 @@ impl MaterialEditor {
                     if response.clicked() {
                         asked = file().map(Asked::Place);
                     }
-                    response.context_menu(|ui| {
+                    response.right_click_menu(|ui| {
                         if ui.button(tr("Place it")).clicked() {
                             asked = file().map(Asked::Place);
                         }
@@ -158,7 +159,7 @@ impl MaterialEditor {
                     if response.clicked() {
                         asked = Some(Asked::Place(file.clone()));
                     }
-                    response.context_menu(|ui| {
+                    response.right_click_menu(|ui| {
                         if ui.button(tr("Place it")).clicked() {
                             asked = Some(Asked::Place(file.clone()));
                         }

@@ -18,7 +18,7 @@ A projection stretches the texture wherever the surface turns away from it (the 
 ## How to use it
 
 1. Select the objects, or in the Points, Edges or Polygons mode the part you want (nothing selected in those modes means the whole object).
-2. Choose **UV → Project → Flat**, **Box**, **Cylinder**, **Ball** or **Flat, from the view**. With the mouse over the UV Editor (or in the UV mode), **E → Unwrap & project → Project** is the same as **Flat, from the view**.
+2. Choose **UV → Project → Flat**, **Box**, **Cylinder**, **Ball** or **Flat, from the view**. In the UV Editor (or the UV mode), **E → Unwrap & project → Project** is the same as **Flat, from the view**.
 3. The projection is placed round the selection and its shape is drawn over the model in the viewport: a square for Flat, a box, a cylinder (its back line is where the seam goes) or a ball. The UVs are laid on at once; open the UV Editor to watch them.
 4. Move, turn and size the projection with the usual gizmo: **W** to move, **R** to turn, **S** to size, **T** for all three. The UVs follow as you drag. Making the projection bigger makes the texture bigger on the model.
 5. Press **Enter** or click **Done** (at the top of the window) to keep it, or **Esc** / **Cancel** to take it back. The whole placing is one undo step (**Ctrl + Z**).
@@ -41,7 +41,7 @@ Projections are saved with the project and recorded on the object's [edit list](
 
 | Action | Shortcut |
 |---|---|
-| Projections | **UV → Project**; **E → Unwrap & project → Project** (flat, from the view) over the UV Editor or in the UV mode |
+| Projections | **UV → Project**; **E → Unwrap & project → Project** (flat, from the view) in the UV Editor or the UV mode |
 | Move, turn, size the projection | **W**, **R**, **S** (**T** for all three) |
 | Keep it | **Enter**, or **Done** |
 | Take it back | **Esc**, or **Cancel** |

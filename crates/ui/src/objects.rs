@@ -8,7 +8,7 @@
 //! Only the selection, which is not an undo step yet, is changed directly.
 
 use crate::commands::CommandId;
-use crate::focus::{self, InSight, When, WhyNot};
+use crate::focus::{self, InSight, RightClickMenu, When, WhyNot};
 use crate::icons::{self, Icon};
 use crate::text::tr;
 use crate::theme::{self, tint};
@@ -443,7 +443,7 @@ impl ObjectManager {
                 self.last_clicked = Some(id);
                 // The object's own settings, not a modifier's.
                 *picked = None;
-            } else if response.secondary_clicked() && !selected {
+            } else if focus::right_clicked(&response) && !selected {
                 doc.set_selection([id]);
                 self.anchor = Some(id);
             }
@@ -467,8 +467,8 @@ impl ObjectManager {
             };
             self.dragging = Some(ids);
         }
-        response.context_menu(|ui| {
-            crate::dialog::scrolls_when_low(ui, |ui| context_menu(ui, doc, self, out));
+        response.right_click_menu(|ui| {
+            context_menu(ui, doc, self, out);
         });
         rect
     }

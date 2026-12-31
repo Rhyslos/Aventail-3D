@@ -319,7 +319,7 @@ impl Workbench {
     /// Slit, Connect, Bridge, Weld and Fill hole, from the command list,
     /// and Ctrl + M for welding onto a target. Not while typing.
     pub(super) fn modelling_keys(&mut self, ui: &Ui) {
-        if crate::focus::in_use(ui.ctx()) || self.renaming() {
+        if crate::focus::typing(ui.ctx()) || self.renaming() {
             return;
         }
         if ui.input_mut(|i| i.consume_shortcut(&WELD_TARGET_KEYS)) {
