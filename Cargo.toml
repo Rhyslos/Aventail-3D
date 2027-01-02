@@ -41,12 +41,12 @@ serde = { version = "1.0", features = ["derive"] }
 # Vector maths. Must match the glam version used elsewhere in the workspace.
 glam = { version = "0.34", features = ["serde", "bytemuck"] }
 # Must match the wgpu version eframe uses (one GPU device is shared).
-wgpu = "30.0"
+wgpu = "31.0"
 bytemuck = { version = "1.25", features = ["derive"] }
 # The window and frame loop (winit + wgpu underneath); see
 # docs/decisions/0008-window-and-panels.md.
-eframe = { version = "0.36", features = ["persistence"] }
-egui = "0.36"
+eframe = { version = "0.37", features = ["persistence"] }
+egui = "0.37"
 egui_dock = { version = "0.21", features = ["serde"] }
 # The .avtl project file: a compact binary encoding of the file model and
 # zstd compression; see docs/decisions/0024-saving-projects.md.
